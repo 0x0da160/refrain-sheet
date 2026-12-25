@@ -1,9 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** Charts and the worksheets they show: ranges that go along with their cells, and data kept when these are gone. */
+import { chartData, type ChartCells, type ChartSheet } from './data';
 import {
-  chartData,
-  type ChartCells,
-  type ChartSheet,
   type ChartSource,
   chartSourceFits,
   type ChartSpec,

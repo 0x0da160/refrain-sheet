@@ -2,12 +2,8 @@
 /** The ranges of a chart as one line of text, and the series that several ranges make up. */
 import { describe, expect, it } from 'vitest';
 import { chartOfRanges, chartRangesText, readChartRanges } from '../../../../src/core/workbook/chart/ranges';
-import {
-  chartData,
-  type ChartSource,
-  type ChartSpec,
-  chartSpecValid,
-} from '../../../../src/core/workbook/sheet/charts';
+import { chartData } from '../../../../src/core/workbook/chart/data';
+import { type ChartSource, type ChartSpec, chartSpecValid } from '../../../../src/core/workbook/sheet/charts';
 import { RsfDocument } from '../../../../src/core/rsf/document';
 
 const CELLS = [

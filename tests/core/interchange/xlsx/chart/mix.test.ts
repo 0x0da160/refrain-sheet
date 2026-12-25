@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
 /** Charts of an `.xlsx` file with series of several types, two value axes, or cells in several places. */
 import { describe, expect, it } from 'vitest';
+import { chartData } from '../../../../../src/core/workbook/chart/data';
 import {
-  chartData,
   type ChartSpec,
   type MixedType,
   withSecondAxis,
@@ -78,6 +78,9 @@ describe('series of several types in one chart of an .xlsx file', () => {
       colors: expect.any(Array),
       // What a file means that does not say.
       lines: [null, { marker: 'square', smooth: true }],
+      bars: { gap: 150 },
+      blanks: 'zero',
+      card: { line: 'none', text: 10 },
       shownOnly: true,
     });
   });

@@ -2,21 +2,38 @@
 /** Drawings of `.xlsx` files written part by part, and their objects as the app has them, for tests. */
 import { expect } from 'vitest';
 import { type ChartAxis, shareFormat, WHOLE_SHARES } from '../../src/core/workbook/chart/axes';
-import { linesFor, lineOf } from '../../src/core/workbook/chart/lines';
+import { LINE_WIDTH, linesFor, lineOf } from '../../src/core/workbook/chart/lines';
 import type { RsfDocument } from '../../src/core/rsf/document';
+import { chartData } from '../../src/core/workbook/chart/data';
 import {
   chartColor,
-  chartData,
   type ChartSource,
   type ChartSpec,
+  type ChartType,
+  colorsCategories,
+  hasDates,
+  clearness,
+  isLined,
+  paintOf,
+  hasExtras,
+  hasLegend,
+  legendCount,
+  usualClearness,
+  hasLines,
+  hasPlaces,
   hasShares,
+  isDeep,
+  isFilled,
   isRound,
-  mapSources,
+  labelAt,
   labelPartsOf,
+  labelPlaceOf,
+  mapSources,
   onSecondAxis,
   seriesOn,
   seriesType,
   sourcesOf,
+  stackOf,
 } from '../../src/core/workbook/sheet/charts';
 import { objectDefaults, type SheetObject } from '../../src/core/workbook/sheet/objects';
 import type { Worksheet } from '../../src/core/workbook/worksheet';
@@ -250,6 +267,7 @@ function chartLooks(chart: ChartSpec, doc: RsfDocument): object {
   const data = chartData(doc, chart);
   const isPie = isRound(chart.type);
   const entries = (isPie ? data?.categories : data?.series) ?? [];
+  const listed = legendCount(chart, data?.series.length ?? 0, data?.categories.length ?? 0);
   // The worksheets by their number, and the names of the categories at every series.
   const at = ({ sheetId, ...cells }: ChartSource): ChartSource => ({
     ...cells,
@@ -260,8 +278,7 @@ function chartLooks(chart: ChartSpec, doc: RsfDocument): object {
   const second = entries.flatMap((_, i) => (onSecondAxis(chart, entries.length, i) ? [i] : []));
   const types = isPie ? [] : entries.map((_, i) => seriesType(chart, i));
   // Only the series of its own type are in stacks, and only then the type of a chart of several says something.
-  const isScatter = chart.type === 'scatter';
-  const isStack = chart.stacked !== undefined && types.includes(chart.type) && !isScatter;
+  const isStack = stackOf(chart, chart.type) !== undefined && types.includes(chart.type);
   const shown = data?.series.slice(0, chart.type === 'pie' ? 1 : undefined) ?? [];
   const labels = shown.map((_, i) => labelPartsOf(chart, i));
   const first = labels.find((parts) => parts.length > 0);
@@ -283,28 +300,112 @@ function chartLooks(chart: ChartSpec, doc: RsfDocument): object {
       ? { ...axis, format: undefined }
       : axis;
   };
+  const has = (...own: ChartType[]): boolean => types.some((type) => own.includes(type));
+  const isBars = has('bar', 'horizontalBar');
+  const usualOverlap = isStack && (chart.type === 'bar' || chart.type === 'horizontalBar') ? 100 : 0;
+  const { gap = 60, overlap = usualOverlap } = chart.bars ?? {};
+  const isBody = isDeep(chart, entries.length);
+  const isUsual = gap === 60 && (overlap === usualOverlap || isBody);
+  const { start, hole, apart } = chart.slices ?? {};
+  /** Whether the series number `i` shows its color: a line may have neither marks nor what is between these. */
+  const isDrawn = (i: number): boolean => {
+    const { marker, dash } = lineOf(chart, i);
+    return !isLined(types[i]) || isFilled(chart) || marker !== 'none' || dash !== 'none';
+  };
+  const isVaried = colorsCategories(chart, entries.length);
+  const hasAnyLine = hasLines(chart, isPie ? 0 : entries.length);
+  // Nothing at all is as good as no settings.
+  const some = (own: object): object | undefined =>
+    Object.values(own).some((value) => value !== undefined) ? own : undefined;
+  const extras = <T>(all: ReadonlyArray<T[] | null> | undefined, usual: (i: number) => Partial<T>): unknown =>
+    types.map((_, i) =>
+      hasExtras(chart, entries.length, i)
+        ? (all?.[i]?.map((own) => ({ ...usual(i), ...own })) ?? null)
+        : null,
+    );
+  // What is not filled does not say how clear it would be.
+  const seenThrough = types.find(
+    (type, i) => usualClearness(chart, type) > 0 && paintOf(chart, entries.length, i) !== 'none',
+  );
   return {
     ...ranges,
-    xAxis: isScatter ? xAxis : { hidden: xAxis.hidden, format: isText ? undefined : xAxis.format },
+    varied: isPie || !isVaried ? undefined : true,
+    // Without a title it does not matter how large it is.
+    card: some({ ...chart.card, heading: chart.title ? chart.card?.heading : undefined }),
+    blanks: hasAnyLine ? chart.blanks : undefined,
+    bars: isBars && !isUsual ? { gap, overlap: isBody ? undefined : overlap } : undefined,
+    slices: isPie
+      ? some({
+          start,
+          apart: apart?.slice(0, entries.length).some((far) => far > 0)
+            ? apart.slice(0, entries.length)
+            : undefined,
+          hole: chart.type === 'doughnut' ? hole : undefined,
+        })
+      : undefined,
+    bubbles: chart.type === 'bubble' ? chart.bubbles : undefined,
+    filled: chart.type === 'radar' ? chart.filled : undefined,
+    depth: isBody || undefined,
+    links: has('line') ? chart.links : has('area') ? some({ drop: chart.links?.drop }) : undefined,
+    trends: extras(chart.trends, (i) => ({ color: chartColor(chart, i), width: LINE_WIDTH })),
+    errors: extras(chart.errors, () => ({ color: '#595959' })),
+    points: shown.map((_, i) =>
+      (chart.points?.[i] ?? [])
+        .map(({ at: n, color }) => {
+          const label = labelAt(chart, i, n);
+          const isOwn = JSON.stringify(label) !== JSON.stringify(labels[i]);
+          return {
+            at: n,
+            color: isVaried || !isDrawn(i) ? undefined : color,
+            label: isOwn ? label : undefined,
+          };
+        })
+        .filter((own) => own.color !== undefined || own.label !== undefined),
+    ),
+    // It is as good as any other color that is not seen, and one of a category that is not there.
+    unpainted: (isVaried ? (data?.categories ?? []) : shown).flatMap((_, i) =>
+      paintOf(chart, entries.length, i) === 'none' ? [i] : [],
+    ),
+    unlisted: hasLegend(chart, listed) ? (chart.unlisted ?? []).filter((n) => n < listed) : [],
+    xAxis: hasPlaces(chart.type)
+      ? { ...xAxis, dates: undefined, lines: undefined }
+      : {
+          hidden: xAxis.hidden,
+          lines: chart.type === 'radar' ? undefined : xAxis.lines,
+          dates: hasDates(chart) || undefined,
+          format: isText ? undefined : xAxis.format,
+        },
     yAxis: written(yAxis, false),
-    y2Axis: { ...written(y2Axis, true), noLines: undefined },
+    y2Axis: { ...written(y2Axis, true), noLines: undefined, minorLines: undefined },
     ...(series
       ? { data: undefined, series: series.map((ser) => ({ ...(names && { categories: names }), ...ser })) }
       : {}),
     // It has the first series only.
     ...(series && chart.type === 'pie' ? { series: series.slice(0, 1) } : {}),
-    ...(entries.length < 2 ? { legend: undefined } : {}),
+    legend: hasLegend(chart, listed) ? chart.legend : listed > 1 || isPie ? 'none' : undefined,
+    legendAlways: listed === 1 && hasLegend(chart, 1) ? true : undefined,
+    clear: seenThrough === undefined ? undefined : clearness(chart, seenThrough),
     ...Object.fromEntries(without.map((key) => [key, undefined])),
     dataLabels: undefined,
-    labels: first && { parts: labels, format: isShare ? shareFormat(first, format) : format },
+    labels: first && {
+      parts: labels,
+      format: isShare ? shareFormat(first, format) : format,
+      places: labels.map((parts, i) =>
+        parts.length > 0 && !(isBody && !isPie) ? labelPlaceOf(chart, i) : undefined,
+      ),
+    },
     ...(isPie || isStack ? {} : { type: types[0] ?? chart.type }),
     ...(isStack ? {} : { stacked: undefined }),
     secondAxis: isPie ? [] : second,
     seriesTypes: types,
-    colors: entries.map((_, i) => chartColor(chart, i)),
+    colors: entries.map((_, i) => (isVaried || isDrawn(i) ? paintOf(chart, entries.length, i) : null)),
     lines: linesFor(
       chart.type,
-      types.map((type, i) => (['line', 'scatter'].includes(type) ? lineOf(chart, i) : null)),
+      types.map((type, i) =>
+        isLined(type) && !isFilled(chart)
+          ? { ...lineOf(chart, i), ...(type === 'radar' ? { smooth: undefined } : {}) }
+          : null,
+      ),
     ),
     // Without cells there is nothing to leave out.
     shownOnly: sourcesOf(chart).length > 0 ? chart.shownOnly : undefined,

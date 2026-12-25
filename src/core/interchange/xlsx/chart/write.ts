@@ -6,37 +6,58 @@ import {
   type ChartCell,
   chartCell,
   type ChartCells,
-  chartColor,
   chartData,
+  type ChartSheet,
+  isStripHidden,
+} from '../../../workbook/chart/data';
+import {
+  chartColor,
+  clearness,
   type ChartData,
   type ChartSeries,
-  type ChartSheet,
   type ChartSource,
   type ChartSpec,
   type ChartType,
+  colorsCategories,
+  hasDates,
+  hasExtras,
+  hasLegend,
+  hasPlaces,
+  isDeep,
+  isFilled,
   hasShares,
   isRound,
-  reachesEdges,
   isSource,
-  isStripHidden,
+  labelAt,
+  labelPartsIn,
   labelPartsOf,
+  labelPlaceOf,
+  legendCount,
+  overlapOf,
   MAX_CHART_SERIES,
+  paintOf,
+  reachesEdges,
   seriesOn,
   seriesType,
   stackOf,
   valueAxisOf,
 } from '../../../workbook/sheet/charts';
-import type { ChartAxis } from '../../../workbook/chart/axes';
+import type { ChartAxis, LabelPart } from '../../../workbook/chart/axes';
+import { dateUnitOf } from '../../../workbook/chart/dates';
 import { lineOf } from '../../../workbook/chart/lines';
 import type { NumberFormat } from '../../../workbook/cell/style';
 import type { DisplayLanguageId } from '../../../workbook/display-language';
 import { cellCount } from '../area';
+import { takeApart } from '../raw-xml';
+import { errorsXml, linksXml, trendsXml } from './extras';
 import { lineXml, smoothXml } from './lines';
-import { axisFormat, codeOf, LABEL_FLAGS, labelFormat } from './numbers';
+import { USUAL_GAP, USUAL_HOLE } from './looks';
+import { axisFormat, codeOf, impliedPlace, LABEL_FLAGS, labelFormat, PLACES, UNIT_NAMES } from './numbers';
 import { GROUPINGS, LEGEND_PLACES } from './read';
-import { POINT_PARTS } from './layout';
+import { POINT_PARTS, SIZES } from './layout';
 import { absoluteArea } from '../sheet/frame';
 import { DRAWING_NS, escapeXml, tag } from '../xml';
+import { headingSize, textSize, titleSize } from './texts';
 
 const CHART_NS = 'http://schemas.openxmlformats.org/drawingml/2006/chart';
 
@@ -49,6 +70,8 @@ interface SeriesCells {
   count: number;
   /** The same of the categories. */
   names: number;
+  /** The cells of the sizes of bubbles. */
+  sizes: string | null;
   /** What is in the cells of the categories: numbers or dates when all are, else texts. */
   stored: StoredNumbers | string[];
 }
@@ -64,6 +87,8 @@ interface Chart {
   data: ChartData;
   cells: readonly SeriesCells[];
   language: DisplayLanguageId;
+  /** The cells of `source` as text, or null when the file does not have them. */
+  reference(source: ChartSource): string | null;
 }
 
 export const val = (name: string, value: string | number | boolean): string =>
@@ -91,17 +116,55 @@ export function chartXml<S extends ChartSheet>(
     data,
     cells,
     language: book.displayLanguage,
+    reference: (source) => {
+      const sheet = sheetName(source.sheetId);
+      return sheet === null ? null : absoluteArea(sheet, source);
+    },
   });
-  const entries = isRound(spec.type) ? data.categories.length : data.series.length;
-  const legend = entries < 2 ? '' : legendXml(spec.legend);
+  const names = legendCount(spec, data.series.length, data.categories.length);
+  const legend = hasLegend(spec, names) ? legendXml(spec) : '';
+  const behind = spec.card?.plot;
   return (
     `<c:chartSpace xmlns:c="${CHART_NS}" xmlns:a="${DRAWING_NS}"><c:roundedCorners val="0"/><c:chart>` +
-    (spec.title ? titleXml(spec.title, 1200) : '') +
+    (spec.title ? titleXml(spec.title, headingSize(spec)) : '') +
     val('autoTitleDeleted', !spec.title) +
-    `<c:plotArea><c:layout/>${plot}</c:plotArea>${legend}` +
-    `${val('plotVisOnly', spec.shownOnly === true)}${val('dispBlanksAs', 'gap')}</c:chart></c:chartSpace>`
+    (isDeep(spec, data.series.length) ? viewXml(spec) : '') +
+    `<c:plotArea><c:layout/>${plot}${behind ? `<c:spPr>${paintXml(behind)}</c:spPr>` : ''}</c:plotArea>${legend}` +
+    `${val('plotVisOnly', spec.shownOnly === true)}${val('dispBlanksAs', spec.blanks ?? 'gap')}</c:chart>` +
+    takeApart(spaceXml(spec))
+      .children.map(({ xml }) => xml)
+      .join('') +
+    '</c:chartSpace>'
   );
 }
+
+/** The looks of a whole chart, in an element that has nothing else: its card, and all of its texts. */
+export function spaceXml(spec: ChartSpec): string {
+  const { fill, line, ink } = spec.card ?? {};
+  const card =
+    fill || line
+      ? `<c:spPr>${paintXml(fill)}${line ? `<a:ln w="9525">${paintXml(line)}</a:ln>` : ''}</c:spPr>`
+      : '';
+  return `<c:chartSpace>${card}${textsXml(textSize(spec), ink)}</c:chartSpace>`;
+}
+
+/** How texts look that are written somewhere else. */
+export const textsXml = (size: number, ink?: string): string =>
+  `<c:txPr><a:bodyPr/><a:lstStyle/><a:p><a:pPr><a:defRPr sz="${size}">${ink ? solid(ink) : ''}</a:defRPr>` +
+  '</a:pPr><a:endParaRPr/></a:p></c:txPr>';
+
+/** What something is filled with: a color, nothing, or as usual when that is left out. */
+const paintXml = (color: string | undefined): string =>
+  color === undefined ? '' : color === 'none' ? '<a:noFill/>' : solid(color);
+
+/** How far a pie with depth is turned. */
+export const rotationXml = ({ slices }: ChartSpec): string => val('rotY', Math.round(slices?.start ?? 0));
+
+/** From where bodies are looked at. */
+const viewXml = (spec: ChartSpec): string =>
+  spec.type === 'pie'
+    ? `<c:view3D>${val('rotX', 30)}${rotationXml(spec)}${val('rAngAx', false)}</c:view3D>`
+    : `<c:view3D>${val('rotX', 15)}${val('rotY', 20)}${val('rAngAx', true)}</c:view3D>`;
 
 /** Where each series has its name, categories and values. */
 function seriesCells<S extends ChartSheet>(
@@ -140,8 +203,9 @@ function seriesCells<S extends ChartSheet>(
   };
   if (!spec.series) {
     return spec.source && sheetName(spec.source.sheetId) !== null
-      ? blockCells(spec, data).map(({ name, categories, values }) => ({
+      ? blockCells(spec, data).map(({ name, categories, values, sizes }) => ({
           name: reference(name),
+          sizes: reference(sizes),
           categories: reference(categories),
           values: reference(values),
           count: valuesIn(values),
@@ -152,8 +216,9 @@ function seriesCells<S extends ChartSheet>(
   }
   // The names of the categories are those of the first series that has some.
   const names = spec.series.find((own) => own.categories !== undefined)?.categories;
-  return spec.series.map(({ name, categories, values }) => ({
+  return spec.series.map(({ name, categories, values, sizes }) => ({
     name: reference(name),
+    sizes: reference(sizes),
     categories: reference(categories ?? names),
     values: reference(values),
     count: valuesIn(values),
@@ -181,15 +246,17 @@ function storedAs(
 function blockCells(
   spec: ChartSpec,
   data: ChartData,
-): Array<Record<'name' | 'categories', ChartSource | null> & { values: ChartSource }> {
+): Array<Record<'name' | 'categories' | 'sizes', ChartSource | null> & { values: ChartSource }> {
   const { sheetId, top, left, bottom, right } = spec.source!;
   const inRows = spec.seriesInRows === true;
   // Along a series: its name, then its values. Across: the categories, then each series.
   const across = (inRows ? bottom - top : right - left) + 1;
   const along = inRows ? right - left : bottom - top;
   const named = data.series.some((s) => s.name !== null) ? 1 : 0;
+  // Bubbles have a column for their sizes after that of the values.
+  const each = spec.type === 'bubble' ? 2 : 1;
   const labelled =
-    (spec.type === 'scatter' && across > 1) ||
+    (hasPlaces(spec.type) && across > 1) ||
     across - data.series.length === 1 ||
     (across > data.series.length && data.categories[0] !== '1');
   const area = ([from, to]: readonly [number, number], at: number): ChartSource =>
@@ -197,15 +264,20 @@ function blockCells(
       ? { sheetId, top: top + at, bottom: top + at, left: left + from, right: left + to }
       : { sheetId, top: top + from, bottom: top + to, left: left + at, right: left + at };
   const points: readonly [number, number] = [named, along];
-  return data.series.map((_, i) => ({
-    name: named ? area([0, 0], i + (labelled ? 1 : 0)) : null,
-    categories: labelled ? area(points, 0) : null,
-    values: area(points, i + (labelled ? 1 : 0)),
-  }));
+  return data.series.map((_, i) => {
+    const at = i * each + (labelled ? 1 : 0);
+    return {
+      name: named ? area([0, 0], at) : null,
+      categories: labelled ? area(points, 0) : null,
+      values: area(points, at),
+      sizes: each > 1 && at + 1 < across ? area(points, at + 1) : null,
+    };
+  });
 }
 
-function seriesXml({ spec, data, cells: all, language }: Chart, i: number): string {
-  const { name, values, format } = data.series[i];
+function seriesXml({ spec, data, cells: all, language, reference }: Chart, i: number): string {
+  const { name, values, format, sizes, off = [] } = data.series[i];
+  const type = seriesType(spec, i);
   const cells = all[i] as SeriesCells | undefined;
   const formula = (own: string): string => `<c:f>${escapeXml(own)}</c:f>`;
   const count = cells?.count ?? values.length;
@@ -225,7 +297,8 @@ function seriesXml({ spec, data, cells: all, language }: Chart, i: number): stri
   const { categories } = data;
   // Numbers in place of names are what a chart shows by itself.
   const isNumbered = spec.source !== undefined || (spec.series !== undefined && !spec.series.some(hasNames));
-  const kept = seriesType(spec, i) === 'scatter' ? keptPlaces(spec, data, i) : categories;
+  const isPoints = hasPlaces(type);
+  const kept = isPoints ? keptPlaces(spec, data, i) : categories;
   const cat = cells?.categories
     ? Array.isArray(cells.stored)
       ? `<c:strRef>${formula(cells.categories)}<c:strCache>${strings(cells.stored, cells.names)}</c:strCache></c:strRef>`
@@ -235,16 +308,26 @@ function seriesXml({ spec, data, cells: all, language }: Chart, i: number): stri
       : isTexts(kept)
         ? `<c:strLit>${strings(kept)}</c:strLit>`
         : `<c:numLit>${numbersXml({ values: kept, format: data.series[i].xFormat }, kept.length)}</c:numLit>`;
-  const isPoints = seriesType(spec, i) === 'scatter';
-  const isLined = isPoints || seriesType(spec, i) === 'line';
+  const isLined = type === 'scatter' || type === 'line';
   const part = (own: 'cat' | 'val', xml: string): string =>
     `<c:${isPoints ? POINT_PARTS[own] : own}>${xml}</c:${isPoints ? POINT_PARTS[own] : own}>`;
   const value = cells?.values
     ? `<c:numRef>${formula(cells.values)}<c:numCache>${numbers}</c:numCache></c:numRef>`
     : `<c:numLit>${numbers}</c:numLit>`;
+  const isExtra = hasExtras(spec, data.series.length, i);
+  const extras = isExtra ? [...trendsXml(spec, i), ...errorsXml(spec, i, off, reference)].join('') : '';
+  const stored = numbersXml({ values: sizes ?? values.map(() => 1) }, values.length);
+  const size =
+    type !== 'bubble'
+      ? ''
+      : cells?.sizes
+        ? `<c:numRef>${formula(cells.sizes)}<c:numCache>${stored}</c:numCache></c:numRef>`
+        : `<c:numLit>${stored}</c:numLit>`;
   return (
-    `<c:ser>${val('idx', i)}${val('order', i)}${tx}${seriesLook(spec, i, categories.length)}${labelsXml(spec, i, language)}` +
-    `${cat === '' ? '' : part('cat', cat)}${part('val', value)}${isLined ? smoothXml(lineOf(spec, i)) : ''}</c:ser>`
+    `<c:ser>${val('idx', i)}${val('order', i)}${tx}${seriesLook(spec, i, data)}${labelsXml(spec, data.series.length, i, language)}` +
+    `${extras}${cat === '' ? '' : part('cat', cat)}${part('val', value)}` +
+    `${size === '' ? '' : `<c:${SIZES}>${size}</c:${SIZES}>${val('bubble3D', false)}`}` +
+    `${isLined ? smoothXml(lineOf(spec, i)) : ''}</c:ser>`
   );
 }
 
@@ -260,39 +343,121 @@ function keptPlaces({ series }: ChartSpec, data: ChartData, i: number): string[]
 
 const hasNames = ({ categories }: ChartSeries): boolean => categories !== undefined;
 
+/** What the series number `i` is filled with, or a value of it, in `color` (`none`: nothing). */
+export function fillXml(spec: ChartSpec, i: number, color: string): string {
+  const clear = clearness(spec, seriesType(spec, i));
+  return color === 'none' || clear === 0
+    ? paintXml(color)
+    : `<a:solidFill><a:srgbClr val="${color.slice(1).toUpperCase()}">${tag('a:alpha', { val: Math.round((100 - clear) * 1000) })}</a:srgbClr></a:solidFill>`;
+}
+
 /** The colors of the series number `i`, or those of its slices, one for each category. */
-function seriesLook(spec: ChartSpec, i: number, categories: number): string {
+function seriesLook(spec: ChartSpec, i: number, { series, categories }: ChartData): string {
   const color = solid(chartColor(spec, i));
-  if (isRound(spec.type)) {
+  const fill = fillXml(spec, i, paintOf(spec, series.length, i));
+  const type = seriesType(spec, i);
+  if (colorsCategories(spec, series.length)) {
     // The colors of slices that are not there now are for those that come with more cells.
-    const slices = Math.max(categories, Math.min(spec.colors?.length ?? 0, MAX_CHART_SERIES));
-    return Array.from(
-      { length: slices },
-      (_, n) =>
-        `<c:dPt>${val('idx', n)}${val('bubble3D', false)}<c:spPr>${solid(chartColor(spec, n))}` +
-        `<a:ln w="9525">${solid('#ffffff')}</a:ln></c:spPr></c:dPt>`,
-    ).join('');
+    const slices = Math.max(categories.length, Math.min(spec.colors?.length ?? 0, MAX_CHART_SERIES));
+    const own = isRound(type) ? '' : `<c:spPr>${color}</c:spPr>${val('invertIfNegative', false)}`;
+    return own + Array.from({ length: slices }, (_, n) => sliceXml(spec, n)).join('');
   }
-  switch (seriesType(spec, i)) {
+  const points = pointsXml(spec, i);
+  switch (type) {
     case 'line':
     case 'scatter':
-      return lineXml(lineOf(spec, i), color);
+      return lineXml(lineOf(spec, i), color) + points;
+    case 'radar':
+      return (isFilled(spec) ? `<c:spPr>${fill}</c:spPr>` : lineXml(lineOf(spec, i), color)) + points;
     case 'area':
-      return `<c:spPr>${color}</c:spPr>`;
+      return `<c:spPr>${fill}</c:spPr>${points}`;
     default:
-      return `<c:spPr>${color}</c:spPr>${val('invertIfNegative', false)}`;
+      return `<c:spPr>${fill}</c:spPr>${val('invertIfNegative', false)}${points}`;
   }
 }
 
-/** The labels at the values of the series number `i`. */
-export function labelsXml(spec: ChartSpec, i: number, language: DisplayLanguageId): string {
-  const parts = labelPartsOf(spec, i);
-  if (parts.length === 0) {
-    return '';
+/** The slice, or bar, number `n` in its color. */
+function sliceXml(spec: ChartSpec, n: number): string {
+  const apart = isRound(spec.type) ? (spec.slices?.apart?.[n] ?? 0) : 0;
+  const isPainted = !spec.unpainted?.includes(n);
+  const line = isPainted && isRound(spec.type) ? `<a:ln w="9525">${solid('#ffffff')}</a:ln>` : '';
+  return (
+    `<c:dPt>${val('idx', n)}${isRound(spec.type) ? '' : val('invertIfNegative', false)}${val('bubble3D', false)}` +
+    `${apart > 0 ? val('explosion', Math.round(apart)) : ''}` +
+    `<c:spPr>${isPainted ? solid(chartColor(spec, n)) : '<a:noFill/>'}${line}</c:spPr></c:dPt>`
+  );
+}
+
+/** The values of the series number `i` that have a color of their own. */
+const pointsXml = (spec: ChartSpec, i: number): string =>
+  (spec.points?.[i] ?? [])
+    .flatMap(({ at, color }) => (color === undefined ? [] : [pointXml(spec, i, at, color)]))
+    .join('');
+
+function pointXml(spec: ChartSpec, i: number, at: number, color: string): string {
+  const type = seriesType(spec, i);
+  if (type === 'line' || type === 'scatter' || (type === 'radar' && !isFilled(spec))) {
+    // A value without a mark has its part of the line in its color.
+    const look = lineOf(spec, i);
+    const [, line = '', marker = ''] = /^(.*)(<c:marker>.*)$/.exec(lineXml(look, solid(color))) ?? [];
+    return `<c:dPt>${val('idx', at)}${marker}${val('bubble3D', false)}${look.marker === 'none' ? line : ''}</c:dPt>`;
   }
+  const inverted = type === 'area' || type === 'radar' ? '' : val('invertIfNegative', false);
+  return `<c:dPt>${val('idx', at)}${inverted}${val('bubble3D', false)}<c:spPr>${fillXml(spec, i, color)}</c:spPr></c:dPt>`;
+}
+
+const LABEL_NAMES = [
+  'showLegendKey',
+  'showVal',
+  'showCatName',
+  'showSerName',
+  'showPercent',
+  'showBubbleSize',
+];
+
+/** What labels say, where they are, and how their numbers are written. */
+function labelXml(
+  spec: ChartSpec,
+  i: number,
+  parts: readonly LabelPart[],
+  isBody: boolean,
+  language: DisplayLanguageId,
+): string {
+  const type = seriesType(spec, i);
+  const place = labelPlaceOf(spec, i);
+  const isImplied = place === impliedPlace(type, stackOf(spec, type) !== undefined);
+  // Bodies have their labels in one place only.
+  const at = place && !isImplied && !(isBody && type !== 'pie') ? val('dLblPos', PLACES[place]) : '';
   const shown = parts.map((part) => LABEL_FLAGS[part]);
-  const flags = ['showLegendKey', 'showVal', 'showCatName', 'showSerName', 'showPercent', 'showBubbleSize'];
-  return `<c:dLbls>${labelFormat(spec, parts, language)}${flags.map((name) => val(name, shown.includes(name))).join('')}</c:dLbls>`;
+  return (
+    (parts.length > 0 ? labelFormat(spec, parts, language) : '') +
+    at +
+    LABEL_NAMES.map((name) => val(name, shown.includes(name))).join('')
+  );
+}
+
+/** The labels at the values of the series number `i`. */
+export function labelsXml(spec: ChartSpec, count: number, i: number, language: DisplayLanguageId): string {
+  const parts = labelPartsOf(spec, i);
+  const isBody = isDeep(spec, count);
+  const own = (spec.points?.[i] ?? []).flatMap(({ at, label }) => {
+    if (label === undefined) {
+      return [];
+    }
+    const said = labelAt(spec, i, at);
+    const text =
+      typeof said === 'string'
+        ? `<c:tx><c:rich><a:bodyPr/><a:lstStyle/><a:p><a:r><a:t>${escapeXml(said)}</a:t></a:r></a:p></c:rich></c:tx>`
+        : '';
+    const shown = typeof said === 'string' ? labelPartsIn(spec) : said;
+    return [
+      `<c:dLbl>${val('idx', at)}` +
+        `${label === false ? val('delete', true) : text + labelXml(spec, i, shown, isBody, language)}</c:dLbl>`,
+    ];
+  });
+  return parts.length === 0 && own.length === 0
+    ? ''
+    : `<c:dLbls>${own.join('')}${labelXml(spec, i, parts, isBody, language)}</c:dLbls>`;
 }
 
 export function titleXml(text: string, size: number): string {
@@ -307,16 +472,24 @@ export function titleXml(text: string, size: number): string {
 export const legendPlace = (legend: Exclude<ChartSpec['legend'], 'none'>): string =>
   legend ? LEGEND_PLACES[legend] : 'r';
 
-export const legendXml = (legend: ChartSpec['legend']): string =>
+export const legendXml = ({ legend, unlisted = [] }: ChartSpec): string =>
   legend === 'none'
     ? ''
-    : `<c:legend>${val('legendPos', legendPlace(legend))}${val('overlay', false)}</c:legend>`;
+    : `<c:legend>${val('legendPos', legendPlace(legend))}` +
+      unlisted.map((n) => `<c:legendEntry>${val('idx', n)}${val('delete', true)}</c:legendEntry>`).join('') +
+      `${val('overlay', false)}</c:legend>`;
 
 function roundXml(chart: Chart): string {
   const series = chart.data.series.map((_, i) => seriesXml(chart, i)).join('');
-  return chart.spec.type === 'pie'
-    ? `<c:pieChart>${val('varyColors', true)}${series}${val('firstSliceAng', 0)}</c:pieChart>`
-    : `<c:doughnutChart>${val('varyColors', true)}${series}${val('firstSliceAng', 0)}${val('holeSize', 55)}</c:doughnutChart>`;
+  const { type, depth, slices = {} } = chart.spec;
+  const own = `${val('varyColors', true)}${series}`;
+  if (type === 'pie' && depth) {
+    return `<c:pie3DChart>${own}</c:pie3DChart>`;
+  }
+  const start = val('firstSliceAng', Math.round(slices.start ?? 0));
+  return type === 'pie'
+    ? `<c:pieChart>${own}${start}</c:pieChart>`
+    : `<c:doughnutChart>${own}${start}${val('holeSize', Math.round(slices.hole ?? USUAL_HOLE))}</c:doughnutChart>`;
 }
 
 /** Ids that connect a plot to its two axes, within one chart: those of the chart, and the second ones. */
@@ -339,8 +512,11 @@ export const grouping = (type: ChartType, stacked: ChartSpec['stacked']): string
     stacked ? GROUPINGS[stacked] : type === 'line' || type === 'area' ? 'standard' : 'clustered',
   );
 
-/** Bars of one stack are not next to each other. */
-export const STACKED_OVERLAP = val('overlap', 100);
+/** How much the bars of `type` lie on each other, when they do. */
+export function overlapXml(spec: ChartSpec, type: ChartType): string {
+  const overlap = Math.round(overlapOf(spec, type));
+  return overlap === 0 ? '' : val('overlap', overlap);
+}
 
 /** The format of the numbers along a value axis of a chart of `count` series; `data` has that of the cells. */
 export function valueFormat(
@@ -364,25 +540,46 @@ export const namesFormat = (
 
 /** How the bars stand in their part of the axis: areas reach from one edge to the other, and points are not in parts. */
 export const crossBetween = (spec: ChartSpec, count: number): string =>
-  val('crossBetween', spec.type === 'scatter' || reachesEdges(spec, count) ? 'midCat' : 'between');
+  val('crossBetween', hasPlaces(spec.type) || reachesEdges(spec, count) ? 'midCat' : 'between');
 
 /** The types of the plots of one value axis, those drawn over the others last. */
-const PLOT_TYPES: readonly ChartType[] = ['area', 'bar', 'horizontalBar', 'line', 'scatter'];
+const PLOT_TYPES: readonly ChartType[] = [
+  ...(['area', 'bar', 'horizontalBar', 'line', 'scatter', 'bubble', 'radar'] as const),
+];
 
-function plotXml(spec: ChartSpec, type: ChartType, series: string, axes: (typeof AXES)[number]): string {
+function plotXml(
+  spec: ChartSpec,
+  type: ChartType,
+  series: string,
+  count: number,
+  axes: (typeof AXES)[number],
+): string {
   const stacked = stackOf(spec, type);
-  const own = `${grouping(type, stacked)}${val('varyColors', false)}${series}`;
+  const isVaried = colorsCategories(spec, count);
+  const own = `${grouping(type, stacked)}${val('varyColors', isVaried)}${series}`;
+  const { dropLines, hiLowLines, upDownBars } = linksXml(spec, type);
+  const links = [dropLines, hiLowLines, upDownBars].join('');
   const ids = val('axId', axes.categories) + val('axId', axes.values);
   switch (type) {
     case 'line':
-      return `<c:lineChart>${own}${val('marker', true)}${ids}</c:lineChart>`;
+      return `<c:lineChart>${own}${links}${val('marker', true)}${ids}</c:lineChart>`;
     case 'area':
-      return `<c:areaChart>${own}${ids}</c:areaChart>`;
+      return `<c:areaChart>${own}${links}${ids}</c:areaChart>`;
+    case 'radar':
+      return `<c:radarChart>${val('radarStyle', spec.filled ? 'filled' : 'marker')}${val('varyColors', false)}${series}${ids}</c:radarChart>`;
+    case 'bubble':
+      return (
+        `<c:bubbleChart>${val('varyColors', false)}${series}${val('bubbleScale', Math.round(spec.bubbles?.scale ?? 100))}` +
+        `${val('showNegBubbles', false)}${val('sizeRepresents', spec.bubbles?.byWidth ? 'w' : 'area')}${ids}</c:bubbleChart>`
+      );
     case 'scatter':
       return `<c:scatterChart>${val('scatterStyle', 'lineMarker')}${val('varyColors', false)}${series}${ids}</c:scatterChart>`;
     default: {
-      const apart = val('gapWidth', 60) + (stacked ? STACKED_OVERLAP : '');
-      return `<c:barChart>${barDirection(spec)}${own}${apart}${ids}</c:barChart>`;
+      const width = val('gapWidth', Math.round(spec.bars?.gap ?? USUAL_GAP));
+      if (isDeep(spec, count)) {
+        return `<c:bar3DChart>${barDirection(spec)}${own}${width}${val('shape', 'box')}${ids}${val('axId', 0)}</c:bar3DChart>`;
+      }
+      return `<c:barChart>${barDirection(spec)}${own}${width}${overlapXml(spec, type)}${ids}</c:barChart>`;
     }
   }
 }
@@ -398,7 +595,7 @@ function axesXml(chart: Chart): string {
     );
     return types.map((type) => {
       const own = known.filter((i) => seriesType(spec, i) === type);
-      return plotXml(spec, type, own.map((i) => seriesXml(chart, i)).join(''), axes);
+      return plotXml(spec, type, own.map((i) => seriesXml(chart, i)).join(''), count, axes);
     });
   });
   const hasSecond = seriesOn(spec, count, true).length > 0;
@@ -408,16 +605,32 @@ function axesXml(chart: Chart): string {
 /** The lines across the plot. */
 export const GRID_LINES = `<c:majorGridlines><c:spPr><a:ln w="9525">${solid('#e6e6e6')}</a:ln></c:spPr></c:majorGridlines>`;
 
+export const MINOR_LINES = `<c:minorGridlines><c:spPr><a:ln w="6350">${solid('#f2f2f2')}</a:ln></c:spPr></c:minorGridlines>`;
+
+/** The lines across the plot at the values of `axis`, those between them included. */
+const linesXml = ({ noLines, minorLines }: ChartAxis = {}): string =>
+  (noLines ? '' : GRID_LINES) + (minorLines ? MINOR_LINES : '');
+
+/** The number that the numbers of an axis are written as so many of. */
+export function unitXml({ unit }: ChartAxis = {}): string {
+  if (unit === undefined) {
+    return '';
+  }
+  const [name] = Object.entries(UNIT_NAMES).find(([, own]) => own === unit) ?? [];
+  return `<c:dispUnits>${name ? val('builtInUnit', name) : val('custUnit', unit)}<c:dispUnitsLbl/></c:dispUnits>`;
+}
+
 /** The axes of the chart, or its second ones, whose categories are not shown again. */
 function axisPair({ spec, data, cells, language }: Chart, isSecond: boolean): string {
   const { categories, values } = AXES[isSecond ? 1 : 0];
   const count = data.series.length;
-  const { hidden, noLines } = valueAxisOf(spec, isSecond);
+  const own = valueAxisOf(spec, isSecond);
+  const { hidden } = own;
   const lies = spec.type === 'horizontalBar';
   const line = `<c:spPr><a:ln w="9525">${solid('#c8c8c8')}</a:ln></c:spPr>`;
-  const start = (own: number, runs: string, isHidden: boolean, position: string): string =>
-    `${val('axId', own)}<c:scaling>${runs}</c:scaling>${val('delete', isHidden)}${val('axPos', position)}`;
-  const title = (text: string | undefined): string => (text ? titleXml(text, 1000) : '');
+  const start = (id: number, runs: string, isHidden: boolean, position: string): string =>
+    `${val('axId', id)}<c:scaling>${runs}</c:scaling>${val('delete', isHidden)}${val('axPos', position)}`;
+  const title = (text: string | undefined): string => (text ? titleXml(text, titleSize(spec)) : '');
   const end = (other: number, labels: string, crosses: string): string =>
     `${val('majorTickMark', 'none')}${val('minorTickMark', 'none')}` +
     `${val('tickLblPos', labels)}${line}${val('crossAx', other)}${val('crosses', crosses)}`;
@@ -425,31 +638,39 @@ function axisPair({ spec, data, cells, language }: Chart, isSecond: boolean): st
   // second ones are at the other side.
   const crosses = (directionOf(spec) === 'minMax') !== isSecond ? 'autoZero' : 'max';
   const valueAxis = (): string =>
-    `<c:valAx>${start(values, val('orientation', 'minMax') + limitsXml(valueAxisOf(spec, isSecond)), hidden === true, lies ? 'b' : isSecond ? 'r' : 'l')}` +
-    (isSecond || noLines ? '' : GRID_LINES) +
+    `<c:valAx>${start(values, scalingXml('minMax', own), hidden === true, lies ? 'b' : isSecond ? 'r' : 'l')}` +
+    (isSecond ? '' : linesXml(own)) +
     title(isSecond ? spec.y2Title : spec.yTitle) +
     `${valueFormat(spec, count, isSecond, language, data)}${end(categories, 'nextTo', crosses)}` +
-    `${crossBetween(spec, count)}${stepXml(valueAxisOf(spec, isSecond))}</c:valAx>`;
+    `${crossBetween(spec, count)}${stepXml(own)}${unitXml(own)}</c:valAx>`;
   const isNameless = isSecond || spec.xAxis?.hidden === true;
   const numbers = cells.flatMap(({ stored }) => (Array.isArray(stored) ? [] : [stored]));
   const linked = numbers[0]?.format ?? data.series[0]?.xFormat;
-  if (spec.type === 'scatter') {
+  if (hasPlaces(spec.type)) {
     // Both axes of points show numbers. The second lower one, which is not shown, runs like the first.
     return (
-      `<c:valAx>${start(categories, val('orientation', directionOf(spec)) + limitsXml(spec.xAxis), isNameless, 'b')}` +
-      (isSecond || spec.xAxis?.noLines ? '' : GRID_LINES) +
+      `<c:valAx>${start(categories, scalingXml(directionOf(spec), spec.xAxis), isNameless, 'b')}` +
+      (isSecond ? '' : linesXml(spec.xAxis)) +
       title(isSecond ? undefined : spec.xTitle) +
       `${namesFormat(spec, language, linked)}${end(values, 'low', 'autoZero')}` +
-      `${crossBetween(spec, count)}${stepXml(spec.xAxis)}</c:valAx>${valueAxis()}`
+      `${crossBetween(spec, count)}${stepXml(spec.xAxis)}${unitXml(spec.xAxis)}</c:valAx>${valueAxis()}`
     );
   }
+  const hasLines = spec.xAxis?.lines || spec.type === 'radar';
+  const name = hasDates(spec) ? 'dateAx' : 'catAx';
   return (
-    `<c:catAx>${start(categories, val('orientation', directionOf(spec)), isNameless, lies ? 'l' : 'b')}` +
+    `<c:${name}>${start(categories, val('orientation', directionOf(spec)), isNameless, lies ? 'l' : 'b')}` +
+    (hasLines && !isSecond ? GRID_LINES : '') +
     title(isSecond ? undefined : spec.xTitle) +
     `${namesFormat(spec, language, linked)}${end(values, 'low', 'autoZero')}` +
-    `${val('auto', false)}${val('lblAlgn', 'ctr')}${val('lblOffset', 100)}</c:catAx>${valueAxis()}`
+    `${val('auto', false)}${name === 'catAx' ? val('lblAlgn', 'ctr') : ''}${val('lblOffset', 100)}` +
+    `${name === 'dateAx' ? val('baseTimeUnit', dateUnitOf(data.dates ?? [])) : ''}</c:${name}>${valueAxis()}`
   );
 }
+
+/** Which way an axis runs, from where to where, and whether evenly. */
+const scalingXml = (direction: string, axis: ChartAxis = {}): string =>
+  (axis.log === undefined ? '' : val('logBase', axis.log)) + val('orientation', direction) + limitsXml(axis);
 
 const limitsXml = ({ min, max }: ChartAxis = {}): string =>
   (max === undefined ? '' : val('max', max)) + (min === undefined ? '' : val('min', min));

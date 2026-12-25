@@ -1,26 +1,38 @@
 // SPDX-License-Identifier: MIT
 /** The settings of each series of a chart in the objects panel: its color, its type and axis, and its cells. */
-import { t } from '../../app/i18n';
-import { chartRangesText, firstSheet, readChartRanges } from '../../core/workbook/chart/ranges';
+import { t } from '../../../app/i18n';
+import { chartRangesText, firstSheet, readChartRanges } from '../../../core/workbook/chart/ranges';
 import {
   chartColor,
   type ChartSpec,
+  colorsCategories,
+  hasPlaces,
   hasSides,
+  isFilled,
+  isLined,
   isMixed,
-  isRound,
   isSource,
   MAX_CHART_SERIES,
   MIXED_TYPES,
   type MixedType,
   onSecondAxis,
+  paintOf,
   seriesType,
   withSecondAxis,
   withSeriesType,
-} from '../../core/workbook/sheet/charts';
-import { colorField } from '../color-picker';
-import { formField } from '../dialogs/form-layout';
-import { el } from '../dom';
-import { type ChartPanelContext, checkedField, fieldPairs, input, select, seriesNames } from './chart-fields';
+} from '../../../core/workbook/sheet/charts';
+import { formField } from '../../dialogs/form-layout';
+import { el } from '../../dom';
+import {
+  type ChartPanelContext,
+  checkedField,
+  fieldPairs,
+  input,
+  paintField,
+  select,
+  seriesNames,
+  withSetting,
+} from './fields';
 
 const pairs = (note: string, fields: HTMLElement[]): HTMLElement[] =>
   fields.length === 0 ? [] : [el('p', { className: 'dialog-note', text: note }), fieldPairs(fields)];
@@ -31,20 +43,29 @@ function colorFields(ctx: ChartPanelContext): HTMLElement[] {
   if (!data) {
     return [];
   }
-  const names = isRound(spec.type)
+  const count = data.series.length;
+  const names = colorsCategories(spec, count)
     ? data.categories
     : data.series.map((s, i) => s.name ?? t('chart.series', { n: i + 1 }));
   return names.slice(0, MAX_CHART_SERIES).map((name, i) => {
     const label = name === '' ? t('chart.series', { n: i + 1 }) : name;
-    const box = colorField(null, chartColor(spec, i), label);
-    box.dataset.focusKey = `chart:color:${i}`;
-    box.disabled = ctx.disabled;
-    box.addEventListener('change', () => {
+    const isLine = isLined(seriesType(spec, i)) && !isFilled(spec);
+    // What is not filled keeps its place, as the lower bars of steps do.
+    const none = isLine ? undefined : t('panel.objects.fill.none');
+    return paintField(ctx, `color:${i}`, label, paintOf(spec, count, i), none, (color) => {
+      const unpainted = [
+        ...(spec.unpainted ?? []).filter((own) => own !== i),
+        ...(color === 'none' ? [i] : []),
+      ].sort((a, b) => a - b);
+      const next = withSetting(spec, 'unpainted', unpainted.length > 0 ? unpainted : undefined);
+      if (color === 'none') {
+        ctx.apply(next);
+        return;
+      }
       const colors = Array.from({ length: i + 1 }, (_, n) => chartColor(spec, n));
-      colors[i] = box.value.toLowerCase();
-      ctx.apply({ ...spec, colors: [...colors, ...(spec.colors?.slice(i + 1) ?? [])] });
+      colors[i] = color;
+      ctx.apply({ ...next, colors: [...colors, ...(spec.colors?.slice(i + 1) ?? [])] });
     });
-    return formField(label, box);
   });
 }
 
@@ -83,11 +104,11 @@ function typeFields(ctx: ChartPanelContext, names: readonly string[]): HTMLEleme
 /** The cells with the values of each series, and those that say where its points are, when the chart has some for each. */
 function cellFields(ctx: ChartPanelContext, names: readonly string[]): HTMLElement[] {
   const { spec, sheets, disabled } = ctx;
-  const field = (i: number, part: 'categories' | 'values', label: string): HTMLElement => {
+  const field = (i: number, part: 'categories' | 'values' | 'sizes', label: string): HTMLElement => {
     const cells = spec.series![i][part];
     const alone: ChartSpec = { type: spec.type, ...(isSource(cells) ? { source: cells } : {}) };
     const here = firstSheet(alone) ?? firstSheet(spec) ?? '';
-    const key = part === 'values' ? `chart:cells:${i}` : `chart:places:${i}`;
+    const key = `chart:${{ values: 'cells', categories: 'places', sizes: 'sizes' }[part]}:${i}`;
     const box = input('text', key, chartRangesText(alone, sheets) ?? '', disabled, () => {});
     return checkedField(label, box, () => {
       const ranges = readChartRanges(box.value, sheets, here);
@@ -103,10 +124,13 @@ function cellFields(ctx: ChartPanelContext, names: readonly string[]): HTMLEleme
   return names
     .slice(0, spec.series?.length ?? 0)
     .flatMap((name, i) =>
-      spec.type === 'scatter'
+      hasPlaces(spec.type)
         ? [
             field(i, 'categories', t('panel.objects.chart.xCells', { name })),
             field(i, 'values', t('panel.objects.chart.yCells', { name })),
+            ...(spec.type === 'bubble'
+              ? [field(i, 'sizes', t('panel.objects.chart.sizeCells', { name }))]
+              : []),
           ]
         : [field(i, 'values', name)],
     );

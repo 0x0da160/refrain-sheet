@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
-/** How each line of a chart looks, in the objects panel (`chart.ts`). */
-import { t } from '../../app/i18n';
+/** How each line of a chart looks, in the objects panel (`index.ts`). */
+import { t } from '../../../app/i18n';
 import {
   type LineLook,
   LINE_DASHES,
@@ -10,9 +10,9 @@ import {
   MAX_LINE_WIDTH,
   MIN_LINE_WIDTH,
   linesFor,
-} from '../../core/workbook/chart/lines';
-import { MAX_CHART_SERIES, seriesType } from '../../core/workbook/sheet/charts';
-import { formField, formSection } from '../dialogs/form-layout';
+} from '../../../core/workbook/chart/lines';
+import { isFilled, isLined, MAX_CHART_SERIES, seriesType } from '../../../core/workbook/sheet/charts';
+import { formField, formSection } from '../../dialogs/form-layout';
 import {
   type ChartPanelContext,
   checkedField,
@@ -23,7 +23,7 @@ import {
   select,
   seriesNames,
   withSetting,
-} from './chart-fields';
+} from './fields';
 
 /** The fields of the line number `i`, under its name. */
 function lineFields(ctx: ChartPanelContext, name: string, i: number): HTMLElement {
@@ -62,7 +62,7 @@ function lineFields(ctx: ChartPanelContext, name: string, i: number): HTMLElemen
       checkedField(t('panel.objects.chart.lineWidth'), width, () => {
         const typed = width.value.trim() === '' ? LINE_WIDTH : Number(width.value);
         if (width.validity.badInput || !(typed >= MIN_LINE_WIDTH && typed <= MAX_LINE_WIDTH)) {
-          return t('panel.objects.chart.lineWidthError', { min: MIN_LINE_WIDTH, max: MAX_LINE_WIDTH });
+          return t('panel.objects.chart.numberRange', { min: MIN_LINE_WIDTH, max: MAX_LINE_WIDTH });
         }
         set({ width: typed });
         return null;
@@ -82,7 +82,7 @@ function lineFields(ctx: ChartPanelContext, name: string, i: number): HTMLElemen
 /** The lines of a chart that has some, or its points. */
 export function linesSection(ctx: ChartPanelContext): HTMLElement[] {
   const lines = seriesNames(ctx).flatMap((name, i) =>
-    ['line', 'scatter'].includes(seriesType(ctx.spec, i)) ? [lineFields(ctx, name, i)] : [],
+    isLined(seriesType(ctx.spec, i)) && !isFilled(ctx.spec) ? [lineFields(ctx, name, i)] : [],
   );
   const title = ctx.spec.type === 'scatter' ? 'pointsAndLines' : 'lines';
   return lines.length > 0 ? [formSection(t(`panel.objects.chart.${title}`), lines)] : [];

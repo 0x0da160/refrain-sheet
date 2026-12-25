@@ -9,8 +9,9 @@ import { t } from '../../../src/app/i18n';
 import type { NumberFormat } from '../../../src/core/workbook/cell/style';
 import type { ChartAxis } from '../../../src/core/workbook/chart/axes';
 import { RsfDocument } from '../../../src/core/rsf/document';
-import { chartData, type ChartData, type ChartSpec } from '../../../src/core/workbook/sheet/charts';
-import { axisLines } from '../../../src/ui/chart/scale';
+import { chartData } from '../../../src/core/workbook/chart/data';
+import type { ChartData, ChartSpec } from '../../../src/core/workbook/sheet/charts';
+import { axisLines, endsOf } from '../../../src/ui/chart/scale';
 import { buildChartSvg } from '../../../src/ui/chart/view';
 import { shimDialogElement } from '../../support/dialog-shim';
 import { rsfFromTree, rsfTree } from '../../support/rsf-single-sheet';
@@ -21,8 +22,25 @@ const PERCENT: NumberFormat = { kind: 'percent', decimals: 0, thousands: false }
 const DAY: NumberFormat = { kind: 'number', decimals: 0, thousands: false, dateFormat: 'yyyy-mm-dd' };
 const MONTH: NumberFormat = { ...DAY, dateFormat: 'yyyy/mm' };
 
+describe('the ends of a value axis', () => {
+  it('are a bit beyond the values, and at zero unless these are all far from it', () => {
+    expect(endsOf([10, 100], false)).toEqual([0, 104.5]);
+    expect(endsOf([-50, 50], false)).toEqual([-55, 55]);
+    expect(endsOf([-100, -10], false)).toEqual([-104.5, 0]);
+    expect(endsOf([95, 100], false)).toEqual([92.5, 100.25]);
+    expect(endsOf([-100, -95], false)).toEqual([-100.25, -92.5]);
+    expect(endsOf([95, 100], true)).toEqual([0, 100.25]);
+  });
+
+  it('are there for one value, and for none', () => {
+    expect(endsOf([5], false)).toEqual([0, 5.25]);
+    expect(endsOf([0], false)).toEqual([0, 0]);
+    expect(endsOf([], false)).toEqual([0, 1]);
+  });
+});
+
 describe('the lines of a value axis', () => {
-  const lines = (low: number, high: number, axis: ChartAxis = {}) => axisLines(low, high, axis, String);
+  const lines = (low: number, high: number, axis: ChartAxis = {}) => axisLines([low, high], axis, 5, String);
 
   it('are at round values, from one to one, when nothing is set', () => {
     expect(lines(0, 45)).toEqual({ from: 0, to: 50, lines: [0, 10, 20, 30, 40, 50] });
@@ -40,14 +58,21 @@ describe('the lines of a value axis', () => {
     expect(lines(10, 45, { max: -10 })).toMatchObject({ from: -11, to: -10 });
   });
 
+  it('divide it in so many parts at most', () => {
+    const divided = (most: number, parts: number): number[] => axisLines([0, most], {}, parts, String).lines;
+    expect(divided(15.75, 10)).toEqual([0, 2, 4, 6, 8, 10, 12, 14, 16]);
+    expect(divided(104.5, 10)).toEqual([0, 20, 40, 60, 80, 100, 120]);
+    expect(divided(104.5, 2)).toEqual([0, 100, 200]);
+  });
+
   it('are not of a step that would be too many of them', () => {
     expect(lines(0, 45, { step: 0.01 }).lines).toHaveLength(6);
   });
 
   it('are never two of the same name, unless their step is set', () => {
     const whole = (value: number): string => value.toFixed(0);
-    expect(axisLines(0, 2, {}, whole).lines).toEqual([0, 1, 2]);
-    expect(axisLines(0, 2, { step: 0.5 }, whole).lines).toHaveLength(5);
+    expect(axisLines([0, 2], {}, 5, whole).lines).toEqual([0, 1, 2]);
+    expect(axisLines([0, 2], { step: 0.5 }, 5, whole).lines).toHaveLength(5);
   });
 });
 
@@ -63,6 +88,8 @@ const draw = (spec: Partial<ChartSpec>, data = DATA): SVGElement =>
   buildChartSvg({ type: 'bar', data, ...spec }, data, 480, 300, 1, {
     series: (n) => `Series ${n}`,
     noData: 'Nothing',
+    trend: (kind, name) => `${kind} ${name}`,
+    unit: String,
   });
 const textsOf = (svg: SVGElement): string[] =>
   [...svg.querySelectorAll('text')].map((own) => own.textContent!);

@@ -12,7 +12,8 @@ import {
   type SheetObjectKind,
 } from '../../core/workbook/sheet/objects';
 import { imageSize, MAX_IMAGE_BYTES, sniffImageType } from '../../core/workbook/sheet/images';
-import { chartDataFromRows, chartDataToRows, dataRegionAround } from '../../core/workbook/sheet/charts';
+import { chartDataFromRows, chartDataToRows, dataRegionAround } from '../../core/workbook/chart/data';
+import { hasPlaces } from '../../core/workbook/sheet/charts';
 import { copyObjects, pasteObjects, type ObjectClip } from '../../core/workbook/object-clipboard';
 import {
   arrangeBoxes,
@@ -364,7 +365,7 @@ export class ObjectCommands {
     if (!o?.chart?.data || o.chart.series) {
       return false;
     }
-    const { categories, series } = chartDataFromRows(rows);
+    const { categories, series } = chartDataFromRows(rows, o.chart.type);
     // The rows say nothing of the number formats.
     const was = o.chart.data.series;
     const data = {
@@ -406,8 +407,11 @@ export class ObjectCommands {
       };
       delete chart.data;
       delete chart.series;
-      const places = type === 'scatter' ? data.series[0]?.xFormat : undefined;
-      [places, ...data.series.map(({ format }) => format)].forEach((format, col) => {
+      const places = hasPlaces(type) ? data.series[0]?.xFormat : undefined;
+      const formats = data.series.flatMap(({ format }) =>
+        type === 'bubble' ? [format, undefined] : [format],
+      );
+      [places, ...formats].forEach((format, col) => {
         for (let row = 1; format && row < rows.length; row++) {
           added.setStyle(row, col, { numberFormat: format });
         }

@@ -4,7 +4,7 @@
  * the axes they go by, so that a series can go from one plot to another while
  * the rest stays the file's own.
  */
-import type { ChartType } from '../../../workbook/sheet/charts';
+import { type ChartType, hasPlaces } from '../../../workbook/sheet/charts';
 import { axisNumber, inOrder, namesAxis, PLOTS, readPlots, valueAxes } from './layout';
 import { attrOf, onTag } from '../move/xml';
 import { putTogether, type RawChild, type RawElement, takeApart, withAttr, within } from '../raw-xml';
@@ -15,9 +15,11 @@ export const isPlot = ({ name }: RawChild): boolean => name.endsWith('Chart');
 export const hasDepth = (name: string): boolean => name.endsWith('3DChart');
 
 /** What stands before the series of a plot. */
-const BEFORE_SERIES = new Set(['scatterStyle', 'barDir', 'grouping', 'varyColors']);
+const BEFORE_SERIES = new Set(['radarStyle', 'scatterStyle', 'barDir', 'grouping', 'varyColors']);
 /** Plots of one axis from the back to the front. */
-const FROM_BACK: readonly ChartType[] = ['area', 'bar', 'horizontalBar', 'line', 'scatter'];
+const FROM_BACK: readonly ChartType[] = [
+  ...(['area', 'bar', 'horizontalBar', 'line', 'scatter', 'bubble', 'radar'] as const),
+];
 
 /** Which plot a series is in: one for its type and the number of its value axis. */
 export interface PlotKind {
@@ -85,7 +87,7 @@ export class PlotArea {
       axis: axisNumber(idsOf(plot.element), this.valueAxes),
     }));
     this.placeAxes = this.plots.flatMap(({ type, element }) =>
-      type === 'scatter' ? idsOf(element).slice(0, 1) : [],
+      hasPlaces(type) ? idsOf(element).slice(0, 1) : [],
     );
     for (const { axis, element } of this.plots) {
       if (!this.ids.has(axis)) this.ids.set(axis, idsOf(element));

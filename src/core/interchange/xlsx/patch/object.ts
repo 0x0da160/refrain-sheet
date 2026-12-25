@@ -88,7 +88,7 @@ export const SHAPE_ORDER = [
 export const LINE_ORDER = [
   ...[...FILLS, 'prstDash', 'custDash', 'round', 'bevel', 'miter', 'headEnd', 'tailEnd', 'extLst'],
 ];
-const FONT_ORDER = [
+export const FONT_ORDER = [
   ...['ln', ...FILLS, 'effectLst', 'effectDag', 'highlight', 'uLnTx', 'uLn', 'uFillTx', 'uFill'],
   ...['latin', 'ea', 'cs', 'sym', 'hlinkClick', 'hlinkMouseOver', 'rtl', 'extLst'],
 ];

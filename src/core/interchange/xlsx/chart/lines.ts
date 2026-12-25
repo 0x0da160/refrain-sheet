@@ -11,8 +11,8 @@ import { onChild, pieceOf, putTogether, type RawChild, takeApart, withAttr } fro
 import { boolAttr, child, numAttr, tag, type XmlNode } from '../xml';
 
 /** How many of the units of the format a point is. */
-const UNITS = 12700;
-const DASHES: Readonly<Record<NonNullable<Exclude<LineLook['dash'], 'none'>>, string>> = {
+export const LINE_UNITS = 12700;
+export const DASHES: Readonly<Record<NonNullable<Exclude<LineLook['dash'], 'none'>>, string>> = {
   dash: 'dash',
   dot: 'sysDot',
   dashDot: 'dashDot',
@@ -41,7 +41,8 @@ export const isSet = (node: XmlNode | undefined, name: string, isUsual: boolean)
   return flag === undefined ? isUsual : boolAttr(flag.attrs.val, true);
 };
 
-function dashOf(line: XmlNode | undefined): LineLook['dash'] {
+/** The gaps of the line with the looks `line`. */
+export function dashOf(line: XmlNode | undefined): LineLook['dash'] {
   if (child(line, 'noFill')) {
     return 'none';
   }
@@ -61,7 +62,9 @@ function markerOf(series: XmlNode, plot: XmlNode, isLater: boolean): LineLook['m
   const index = numAttr(child(series, 'idx')?.attrs.val) ?? 0;
   // Points are marked anyway, and lines with depth never.
   const isMarked =
-    plot.name === 'scatterChart' || (plot.name === 'lineChart' && isSet(plot, 'marker', isLater));
+    plot.name === 'scatterChart' ||
+    (plot.name === 'lineChart' && isSet(plot, 'marker', isLater)) ||
+    (plot.name === 'radarChart' && child(plot, 'radarStyle')?.attrs.val === 'marker');
   return isMarked ? AUTOMATIC[index % AUTOMATIC.length] : 'none';
 }
 
@@ -69,19 +72,20 @@ function markerOf(series: XmlNode, plot: XmlNode, isLater: boolean): LineLook['m
 export function readLine(series: XmlNode, plot: XmlNode, isLater: boolean): LineLook {
   const line = child(child(series, 'spPr'), 'ln');
   const units = numAttr(line?.attrs.w);
-  const points = units === null ? LINE_WIDTH : Math.round((units / UNITS) * 100) / 100;
+  const points = units === null ? LINE_WIDTH : Math.round((units / LINE_UNITS) * 100) / 100;
   const [marker, dash] = [markerOf(series, plot, isLater), dashOf(line)];
   return {
     ...(marker ? { marker } : {}),
     ...(dash ? { dash } : {}),
     width: Math.min(MAX_LINE_WIDTH, Math.max(MIN_LINE_WIDTH, points)),
-    ...(isSet(series, 'smooth', isLater) ? { smooth: true } : {}),
+    // The lines of a radar chart are always straight.
+    ...(plot.name !== 'radarChart' && isSet(series, 'smooth', isLater) ? { smooth: true } : {}),
   };
 }
 
 // ----- Writing -----
 
-const widthOf = ({ width = LINE_WIDTH }: LineLook): number => Math.round(width * UNITS);
+const widthOf = ({ width = LINE_WIDTH }: LineLook): number => Math.round(width * LINE_UNITS);
 
 const dashXml = ({ dash }: LineLook): string | null =>
   dash && dash !== 'none' ? tag('a:prstDash', { val: DASHES[dash] }) : null;

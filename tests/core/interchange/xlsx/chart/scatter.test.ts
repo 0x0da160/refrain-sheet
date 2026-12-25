@@ -2,8 +2,8 @@
 /** Scatter charts in an `.xlsx` file: points at places that go by numbers along both axes. */
 import { describe, expect, it } from 'vitest';
 import { exportWorkbook } from '../../../../../src/core/interchange/xlsx/export';
+import { chartData } from '../../../../../src/core/workbook/chart/data';
 import {
-  chartData,
   type ChartSource,
   type ChartSpec,
   withSecondAxis,
@@ -164,13 +164,17 @@ describe('a scatter chart in an .xlsx file', () => {
     ]);
   });
 
-  it('says that its trend lines and error bars are left out, and keeps them', async () => {
+  it('has its trend lines and error bars, and leaves them as they are', async () => {
     const trend = '<c:trendline><c:trendlineType val="linear"/><c:dispRSqr val="0"/></c:trendline>';
     const errors = '<c:errBars><c:errBarType val="both"/><c:errValType val="stdErr"/></c:errBars>';
     for (const extra of [trend, errors]) {
       const xml = part(pointSeries(0, NO_LINE + DOT + extra, STRAIGHT));
-      expect(await lossesOf(xml)).toEqual(['chartDetail: 1 at S!F7']);
+      expect(await lossesOf(xml)).toEqual([]);
       const book = await openChart(xml);
+      const { trends, errors: off } = chartOf(book);
+      expect([trends?.[0]?.[0].kind, off?.[0]?.[0].kind]).toEqual(
+        extra === trend ? ['linear', undefined] : [undefined, 'error'],
+      );
       const out = await saved(book, { ...chartOf(book), lines: [{ dash: 'dot' }], colors: ['#123456'] });
       expect(out).toContain(extra);
     }

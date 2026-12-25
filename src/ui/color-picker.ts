@@ -302,16 +302,25 @@ export function buildColorPicker(options: ColorPickerOptions): HTMLElement {
 /**
  * A form field for a color: a button showing the color that opens the picker
  * next to it. Its `value` is the chosen `#rrggbb`, like a color input's, and
- * it fires `input` and `change` when a color is picked.
+ * it fires `input` and `change` when a color is picked. With a `noneLabel`
+ * there may be no color, for which its value is `none`.
  */
-export function colorField(id: string | null, value: string, label?: string): HTMLButtonElement {
+export function colorField(
+  id: string | null,
+  value: string,
+  label?: string,
+  noneLabel?: string,
+): HTMLButtonElement {
   const button = partButton('form-swatch', {
     className: 'color-field',
     attrs: { 'aria-haspopup': 'dialog', ...(id === null ? {} : { id }) },
   });
   const show = (): void => {
-    button.style.backgroundColor = button.value;
-    const text = label ? `${label}: ${button.value}` : button.value;
+    const isNone = button.value === 'none';
+    button.style.backgroundColor = isNone ? '' : button.value;
+    button.classList.toggle('is-none', isNone);
+    const shown = isNone ? (noneLabel ?? '') : button.value;
+    const text = label ? `${label}: ${shown}` : shown;
     button.setAttribute('aria-label', text);
     button.dataset.tooltip = text;
   };
@@ -340,10 +349,12 @@ export function colorField(id: string | null, value: string, label?: string): HT
       build: (root, close) => {
         root.append(
           buildColorPicker({
-            current: button.value,
+            current: button.value === 'none' ? null : button.value,
+            noneLabel,
             onPick: (color) => {
-              if (color !== null) {
-                button.value = color;
+              const next = color ?? (noneLabel === undefined ? null : 'none');
+              if (next !== null) {
+                button.value = next;
                 button.dispatchEvent(new Event('input', { bubbles: true }));
                 button.dispatchEvent(new Event('change', { bubbles: true }));
               }

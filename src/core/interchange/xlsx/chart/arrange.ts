@@ -6,7 +6,7 @@
  */
 import type { ChartAxis } from '../../../workbook/chart/axes';
 import type { DisplayLanguageId } from '../../../workbook/display-language';
-import { type ChartSpec, stackOf, valueAxisOf } from '../../../workbook/sheet/charts';
+import { type ChartSpec, hasDates, hasPlaces, stackOf, valueAxisOf } from '../../../workbook/sheet/charts';
 import type { Plot, PlotArea } from './plots';
 import {
   barDirection,
@@ -14,14 +14,16 @@ import {
   directionOf,
   GRID_LINES,
   grouping,
+  MINOR_LINES,
   namesFormat,
-  STACKED_OVERLAP,
+  overlapXml,
+  unitXml,
   val,
   valueFormat,
 } from './write';
 import { attrOf, mapElements, onTag } from '../move/xml';
 import type { Fitting } from '../patch/object';
-import { onChild, pieceOf, withAttr, within } from '../raw-xml';
+import { onChild, pieceOf, putTogether, takeApart, withAttr, within } from '../raw-xml';
 
 const BAR_PLOTS = ['barChart', 'bar3DChart'];
 const isBars = ({ type }: Pick<ChartSpec, 'type'>): boolean => type === 'bar' || type === 'horizontalBar';
@@ -30,7 +32,8 @@ const isBars = ({ type }: Pick<ChartSpec, 'type'>): boolean => type === 'bar' ||
 export const canTurn = (before: ChartSpec, now: ChartSpec, plots: readonly string[]): boolean =>
   isBars(before) && isBars(now) && plots.every((name) => BAR_PLOTS.includes(name));
 
-const PLOT_ORDER = [
+export const PLOT_ORDER = [
+  'radarStyle',
   ...[
     'scatterStyle',
     'barDir',
@@ -43,7 +46,8 @@ const PLOT_ORDER = [
     'serLines',
     'dropLines',
   ],
-  ...['hiLowLines', 'upDownBars', 'marker', 'smooth', 'gapDepth', 'shape', 'axId', 'extLst'],
+  ...['hiLowLines', 'upDownBars', 'marker', 'smooth', 'gapDepth', 'shape', 'firstSliceAng', 'holeSize'],
+  ...['bubble3D', 'bubbleScale', 'showNegBubbles', 'sizeRepresents', 'axId', 'extLst'],
 ];
 export const AXIS_ORDER = [
   ...['axId', 'scaling', 'delete', 'axPos', 'majorGridlines', 'minorGridlines', 'title', 'numFmt'],
@@ -119,11 +123,11 @@ function restacked(plot: string, { name, type }: Plot, { before, now, isTurned, 
     return plot;
   }
   const grouped = onChild(plot, PLOT_ORDER, 'grouping', () => fitting.child(grouping(type, is)));
-  // Bars in a stack lie on each other. Out of it they keep the distance they have.
-  const isStack = is !== undefined;
-  return name !== 'barChart' || isStack === (was !== undefined)
-    ? grouped
-    : onChild(grouped, PLOT_ORDER, 'overlap', () => (isStack ? fitting.child(STACKED_OVERLAP) : null));
+  if (name !== 'barChart' || (is === undefined) === (was === undefined)) {
+    return grouped;
+  }
+  const overlap = overlapXml(now.spec, isTurned ? now.spec.type : type);
+  return onChild(grouped, PLOT_ORDER, 'overlap', () => (overlap === '' ? null : fitting.child(overlap)));
 }
 
 /** The axis `xml`; `n` is its number when it is one of the values, and null when it is not. */
@@ -163,15 +167,39 @@ function axisOf(xml: string, n: number | null, change: Change): string {
   if (isOther) axis = onChild(axis, AXIS_ORDER, 'numFmt', () => fitting.child(formatOf(now)));
   if (between) axis = onChild(axis, AXIS_ORDER, 'crossBetween', () => fitting.child(between));
   const [was, is] = [before, now].map(({ spec }) => valueAxisOf(spec, n > 0));
-  return limited(shown(axis, was, is, 'nextTo', fitting), was, is, fitting);
+  const numbered = limited(shown(axis, was, is, 'nextTo', fitting), was, is, fitting);
+  // Lines go by the first axis.
+  return n > 0 ? numbered : ruled(numbered, was, is, fitting);
 }
 
 /** The axis `xml` of the categories with its names shown, and its numbers written, as they are now. */
 function namesOf(xml: string, { before, now, fitting, language }: Change): string {
   const [was, is] = [before, now].map(({ spec }) => spec.xAxis ?? {});
   const [old, format] = [before, now].map(({ spec }) => namesFormat(spec, language));
-  const axis = old === format ? xml : onChild(xml, AXIS_ORDER, 'numFmt', () => fitting.child(format));
+  let axis = old === format ? xml : onChild(xml, AXIS_ORDER, 'numFmt', () => fitting.child(format));
+  if (!hasPlaces(now.spec.type) && was.lines !== is.lines) {
+    axis = lined(axis, is.lines === true, fitting);
+  }
+  const [hadDates, isOfDates] = [before, now].map(({ spec }) => hasDates(spec));
+  if (hadDates !== isOfDates) axis = dated(axis, isOfDates);
   return shown(axis, was, is, 'low', fitting);
+}
+
+/** What only an axis of days has, and what only one of names. */
+const [OF_DATES, OF_NAMES] = [
+  ['baseTimeUnit', 'majorUnit', 'majorTimeUnit', 'minorUnit', 'minorTimeUnit'],
+  ['lblAlgn', 'tickLblSkip', 'tickMarkSkip', 'noMultiLvlLbl'],
+];
+
+/** The axis `xml` as one of days, or of names. */
+function dated(xml: string, isOfDates: boolean): string {
+  const { tag, children } = takeApart(xml);
+  const gone = isOfDates ? OF_NAMES : OF_DATES;
+  const name = isOfDates ? 'dateAx' : 'catAx';
+  return putTogether({
+    tag: tag.replace(/^(<(?:[^\s/>:]+:)?)[^\s/>]+/, `$1${name}`),
+    children: children.filter((own) => !gone.includes(own.name)),
+  });
 }
 
 /** The axis `xml` of the places of points with the limits it has now, and the first one with its lines too. */
@@ -179,7 +207,8 @@ function placesOf(xml: string, isFirst: boolean, { before, now, fitting }: Chang
   const [was, is] = [before, now].map(({ spec: { xAxis = {} } }): ChartAxis =>
     isFirst ? xAxis : { min: xAxis.min, max: xAxis.max },
   );
-  return limited(xml, was, is, fitting);
+  const axis = limited(xml, was, is, fitting);
+  return isFirst ? ruled(axis, was, is, fitting) : axis;
 }
 
 /** The axis `xml` with or without what stands along it, at `place`. */
@@ -197,7 +226,7 @@ function shown(xml: string, was: ChartAxis, is: ChartAxis, place: string, fittin
       );
 }
 
-/** The axis `xml`, which shows numbers, with the limits, the step and the lines it has now. */
+/** The axis `xml`, which shows numbers, with the limits and the step it has now. */
 function limited(xml: string, was: ChartAxis, is: ChartAxis, fitting: Fitting): string {
   const set = (own: string, order: readonly string[], name: string, before?: number, now?: number): string =>
     before === now
@@ -217,10 +246,30 @@ function limited(xml: string, was: ChartAxis, is: ChartAxis, fitting: Fitting): 
     }));
   }
   axis = set(axis, AXIS_ORDER, 'majorUnit', was.step, is.step);
-  return was.noLines === is.noLines
-    ? axis
-    : onChild(axis, AXIS_ORDER, 'majorGridlines', () => (is.noLines ? null : fitting.child(GRID_LINES)));
+  if (was.log !== is.log) {
+    axis = onChild(axis, AXIS_ORDER, 'scaling', (own) => ({
+      name: 'scaling',
+      xml: set(own ?? fitting.fit('<c:scaling/>'), SCALING_ORDER, 'logBase', was.log, is.log),
+    }));
+  }
+  if (was.unit !== is.unit) {
+    const unit = unitXml(is);
+    axis = onChild(axis, AXIS_ORDER, 'dispUnits', () => (unit === '' ? null : fitting.child(unit)));
+  }
+  return axis;
 }
+
+/** The axis `xml`, which shows numbers, with the lines it has now. */
+function ruled(xml: string, was: ChartAxis, is: ChartAxis, fitting: Fitting): string {
+  const axis = was.noLines === is.noLines ? xml : lined(xml, !is.noLines, fitting);
+  return was.minorLines === is.minorLines
+    ? axis
+    : onChild(axis, AXIS_ORDER, 'minorGridlines', () => (is.minorLines ? fitting.child(MINOR_LINES) : null));
+}
+
+/** The axis `xml` with or without the lines across the plot. */
+const lined = (xml: string, hasLines: boolean, fitting: Fitting): string =>
+  onChild(xml, AXIS_ORDER, 'majorGridlines', () => (hasLines ? fitting.child(GRID_LINES) : null));
 
 const unturned = (title: string): string => {
   const plain = (own: string): string =>

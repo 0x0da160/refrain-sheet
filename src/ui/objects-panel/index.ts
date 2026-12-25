@@ -6,7 +6,8 @@ import { t } from '../../app/i18n';
 import type { AppState, Tab } from '../../app/state';
 import { isWorkbook } from '../../core/editor-document';
 import { chartOfRanges } from '../../core/workbook/chart/ranges';
-import { chartData } from '../../core/workbook/sheet/charts';
+import { chartData } from '../../core/workbook/chart/data';
+import { showsDates } from '../../core/workbook/cell/number-format';
 import {
   isLineKind,
   isPositionLocked,
@@ -71,7 +72,7 @@ function withValue<K extends keyof SheetObject>(
  * also keeps its content and format as they are) and a step up or down the
  * stacking order; and, for the one selected object, its name, position,
  * size, rotation, fill, line and text (a picture: its crop, mirroring and
- * whether it keeps its shape; a chart: its settings, `chart.ts`). A dockable side panel like the
+ * whether it keeps its shape; a chart: its settings, `chart/index.ts`). A dockable side panel like the
  * comments list, closed only by its ×. Every change is one undoable step
  * through `Commands.updateObjects`, which refuses what a lock forbids.
  * - **Settings** (a settings panel): selecting one object opens the panel by
@@ -411,6 +412,7 @@ export class ObjectsPanel {
         ...chartSections({
           spec: o.chart,
           data: chartData(doc, o.chart),
+          hasDays: showsDates(chartData(doc, { ...o.chart, xAxis: { dates: true } })?.dateFormat),
           sheets: doc.sheets,
           language: doc.displayLanguage,
           ofRanges: (ranges, type) => chartOfRanges(doc, ranges, type),

@@ -11,14 +11,50 @@ import {
   type ChartNames,
   LABEL_PARTS,
   type LabelPart,
+  labelPlaces,
+  MAX_LOG_BASE,
   shareFormat,
   WHOLE_SHARES,
 } from '../../../workbook/chart/axes';
+import { LABEL_PLACES, type LabelPlace } from '../../../workbook/chart/looks';
 import type { DisplayLanguageId } from '../../../workbook/display-language';
 import { type ChartSpec, type ChartType, isRound } from '../../../workbook/sheet/charts';
 import { isSet } from './lines';
 import { numberFormatCode, readNumberFormat } from '../number-format';
 import { boolAttr, child, childrenOf, numAttr, tag, type XmlNode } from '../xml';
+
+/** What a chart has of its axes and labels. */
+export type ChartNumbers = Pick<ChartSpec, 'dataLabels' | 'labels' | 'xAxis' | 'yAxis' | 'y2Axis'>;
+
+/** What the format calls the places of labels. */
+export const PLACES: Readonly<Record<LabelPlace, string>> = {
+  center: 'ctr',
+  insideEnd: 'inEnd',
+  insideBase: 'inBase',
+  outsideEnd: 'outEnd',
+  above: 't',
+  below: 'b',
+  left: 'l',
+  right: 'r',
+  fit: 'bestFit',
+};
+
+/** Where labels are when the format does not say. */
+export const impliedPlace = (type: ChartType, isStacked: boolean): LabelPlace | undefined =>
+  ['line', 'scatter', 'bubble'].includes(type) ? 'right' : labelPlaces(type, isStacked)[0];
+
+/** What so many of a number are called that the numbers of an axis are written in. */
+export const UNIT_NAMES: Readonly<Record<string, number>> = {
+  hundreds: 1e2,
+  thousands: 1e3,
+  tenThousands: 1e4,
+  hundredThousands: 1e5,
+  millions: 1e6,
+  tenMillions: 1e7,
+  hundredMillions: 1e8,
+  billions: 1e9,
+  trillions: 1e12,
+};
 
 /** What the format calls each part of a label. */
 export const LABEL_FLAGS: Readonly<Record<LabelPart, string>> = {
@@ -96,33 +132,47 @@ export function readNames(axis: XmlNode | undefined, { language, isLater }: Read
   return {
     ...(axis && isHidden(axis, isLater) ? { hidden: true } : {}),
     ...(format === undefined ? {} : { format }),
+    ...(axis?.name === 'dateAx' ? { dates: true } : {}),
+    ...(axis && hasLines(axis) ? { lines: true } : {}),
   };
 }
 
 export const isBackwards = (axis: XmlNode | undefined): boolean =>
   child(child(axis, 'scaling'), 'orientation')?.attrs.val === 'maxMin';
 
-const hasLines = (axis: XmlNode): boolean => {
-  const lines = child(axis, 'majorGridlines');
+const hasLines = (axis: XmlNode, name = 'majorGridlines'): boolean => {
+  const lines = child(axis, name);
   return lines !== undefined && !child(child(child(lines, 'spPr'), 'ln'), 'noFill');
 };
 
-/** The value axis `axis`, the second one or not, and whether it says all the file does. */
+/** The number that the numbers of `axis` are written as so many of, or null. */
+function unitOf(axis: XmlNode): number | null {
+  const units = child(axis, 'dispUnits');
+  const unit =
+    UNIT_NAMES[child(units, 'builtInUnit')?.attrs.val ?? ''] ??
+    numAttr(child(units, 'custUnit')?.attrs.val) ??
+    (units && !child(units, 'custUnit') ? UNIT_NAMES.thousands : null);
+  return unit !== null && unit > 1 ? unit : null;
+}
+
+/** The value axis `axis`, the second one or not. */
 export function readValueAxis(
   axis: XmlNode | undefined,
   isSecond: boolean,
   hasShares: boolean,
   { language, isLater }: ReadingChart,
-): { own: ChartAxis; exact: boolean } {
+): ChartAxis {
   if (!axis) {
-    return { own: {}, exact: true };
+    return {};
   }
   const scaling = child(axis, 'scaling');
   const at = (name: string, from = scaling): number | null => numAttr(child(from, name)?.attrs.val);
   const [min, max, step] = [at('min'), at('max'), at('majorUnit', axis)];
   const isRange = min === null || max === null || min < max;
   const format = formatOf(axis, language);
-  const own: ChartAxis = {
+  const [log, unit] = [at('logBase'), unitOf(axis)];
+  const isLog = log !== null && log >= 2 && log <= MAX_LOG_BASE;
+  return {
     ...(min !== null && isRange ? { min } : {}),
     ...(max !== null && isRange ? { max } : {}),
     ...(step !== null && step > 0 ? { step } : {}),
@@ -130,14 +180,16 @@ export function readValueAxis(
     ...(isHidden(axis, isLater) ? { hidden: true } : {}),
     // The app has no lines for the second axis.
     ...(isSecond || hasLines(axis) ? {} : { noLines: true }),
+    ...(!isSecond && hasLines(axis, 'minorGridlines') ? { minorLines: true } : {}),
+    ...(isLog ? { log } : {}),
+    ...(unit === null ? {} : { unit }),
   };
-  return { own, exact: !child(scaling, 'logBase') && !child(axis, 'dispUnits') };
 }
 
 // ----- Labels -----
 
 /** What labels say; nothing when there are none. */
-function partsOf(labels: XmlNode | undefined, isRoundChart: boolean): LabelPart[] {
+export function partsOf(labels: XmlNode | undefined, isRoundChart: boolean): LabelPart[] {
   return isOn(labels, 'delete')
     ? []
     : LABEL_PARTS.filter((part) => isOn(labels, LABEL_FLAGS[part]) && (part !== 'percent' || isRoundChart));
@@ -145,34 +197,65 @@ function partsOf(labels: XmlNode | undefined, isRoundChart: boolean): LabelPart[
 
 /** The labels of the series `all`, each with its plot, and whether they say all the file does. */
 export function readLabels(
-  all: ReadonlyArray<{ node: XmlNode; plot: XmlNode }>,
+  all: ReadonlyArray<{ node: XmlNode; plot: XmlNode; kind: ChartType; isStacked: boolean }>,
   type: ChartType,
   language: DisplayLanguageId,
 ): { own: Pick<ChartSpec, 'dataLabels' | 'labels'>; exact: boolean } {
-  const read = all.map(({ node, plot }) => {
-    const labels = child(node, 'dLbls') ?? child(plot, 'dLbls');
+  const read = all.map(({ node, plot, kind, isStacked }) => {
+    const ofSeries = child(node, 'dLbls') ?? child(plot, 'dLbls');
+    const own = partsOf(ofSeries, isRound(type));
+    // Labels of single values only say what those of the chart would.
+    const single = childrenOf(ofSeries, 'dLbl').find((label) => partsOf(label, isRound(type)).length > 0);
+    const labels = own.length > 0 ? ofSeries : (single ?? ofSeries);
     const parts = partsOf(labels, isRound(type));
-    const exact = childrenOf(labels, 'dLbl').every((own) => !isOn(own, 'delete') && !child(own, 'tx'));
-    const own = formatOf(labels, language);
-    if (!isShareOnly(parts)) {
-      return { parts, format: own, exact };
-    }
+    const [usual] = labelPlaces(kind, isStacked);
+    const code = child(labels, 'dLblPos')?.attrs.val;
+    const said = LABEL_PLACES.find((own) => PLACES[own] === code);
+    const at = usual && (said ?? impliedPlace(kind, isStacked));
+    const place = at === usual ? undefined : at;
+    const known = formatOf(labels, language);
     // Linked to the cells, shares are written without decimals.
-    return { parts, format: shareFormat(parts, own ?? null), exact };
+    return {
+      isShown: own.length > 0,
+      parts,
+      place,
+      places: labelPlaces(kind, isStacked),
+      at,
+      format: isShareOnly(parts) ? shareFormat(parts, known ?? null) : known,
+    };
   });
-  const series = read.flatMap(({ parts }, i) => (parts.length > 0 ? [i] : []));
+  const numbers = (test: (own: (typeof read)[number]) => boolean): number[] =>
+    read.flatMap((own, i) => (test(own) ? [i] : []));
+  const shown = numbers(({ isShown }) => isShown);
+  const series = shown.length > 0 ? shown : numbers(({ parts }) => parts.length > 0);
   const first = read[series[0]];
   if (!first) {
     return { own: {}, exact: true };
   }
+  // The labels of a chart have one place, or the usual one where a type has no such place.
+  const othersAt = (place: LabelPlace | undefined): number =>
+    series.filter((i) => {
+      const { places, at } = read[i];
+      return at !== (places.find((own) => own === place) ?? places[0]);
+    }).length;
+  const place = [undefined, ...series.map((i) => read[i].place)].reduce((best, own) =>
+    othersAt(own) < othersAt(best) ? own : best,
+  );
   const usual: LabelPart[] = [isRound(type) ? 'percent' : 'value'];
   const labels: ChartLabels = {
-    ...(series.length < all.length ? { series } : {}),
+    ...(shown.length > 0 && shown.length < all.length ? { series } : {}),
     ...(isSame(first.parts, usual) ? {} : { parts: first.parts }),
     ...(first.format === undefined ? {} : { format: first.format }),
+    ...(place === undefined ? {} : { place }),
   };
-  const exact = series.every(
-    (i) => read[i].exact && isSame([read[i].parts, read[i].format], [first.parts, first.format]),
-  );
-  return { own: { dataLabels: true, ...(Object.keys(labels).length > 0 ? { labels } : {}) }, exact };
+  const exact =
+    othersAt(place) === 0 &&
+    series.every((i) => isSame([read[i].parts, read[i].format], [first.parts, first.format]));
+  return {
+    own: {
+      ...(shown.length > 0 ? { dataLabels: true } : {}),
+      ...(Object.keys(labels).length > 0 ? { labels } : {}),
+    },
+    exact,
+  };
 }

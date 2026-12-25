@@ -9,16 +9,14 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { NumberFormat } from '../../../src/core/workbook/cell/style';
 import { pointRows } from '../../../src/core/workbook/chart/points';
 import { RsfDocument } from '../../../src/core/rsf/document';
+import { chartData, chartDataFromRows, chartDataToRows } from '../../../src/core/workbook/chart/data';
 import {
-  chartData,
   type ChartData,
-  chartDataFromRows,
-  chartDataToRows,
   type ChartSource,
   type ChartSpec,
   withKeptData,
 } from '../../../src/core/workbook/sheet/charts';
-import { buildChartSvg } from '../../../src/ui/chart/view';
+import { drawChart, markOf, numberOf, textsOf, tipsOf } from '../../support/chart-svg';
 import { shimDialogElement } from '../../support/dialog-shim';
 import { rsfFromTree, rsfTree } from '../../support/rsf-single-sheet';
 import { chartObject, openSettings, setup } from '../../support/sheet-charts';
@@ -32,18 +30,11 @@ const DATA: ChartData = {
   ],
 };
 const draw = (spec: Partial<ChartSpec> = {}, data = DATA): SVGElement =>
-  buildChartSvg({ type: 'scatter', data, ...spec }, data, 480, 300, 1, {
-    series: (n) => `Series ${n}`,
-    noData: 'Nothing',
-  });
-const tipsOf = (svg: SVGElement): string[] =>
-  [...svg.querySelectorAll('[data-tooltip]')].map((own) => own.getAttribute('data-tooltip')!);
-const textsOf = (svg: SVGElement): string[] =>
-  [...svg.querySelectorAll('text')].map((own) => own.textContent!);
+  drawChart({ type: 'scatter', ...spec }, data);
 /** Where the mark `tip` is. */
 const placeOf = (svg: SVGElement, tip: string): [x: number, y: number] => {
-  const mark = svg.querySelector(`circle[data-tooltip="${tip}"]`)!;
-  return [Number(mark.getAttribute('cx')), Number(mark.getAttribute('cy'))];
+  const mark = markOf(svg, tip);
+  return [numberOf(mark, 'cx'), numberOf(mark, 'cy')];
 };
 /** The lines through the points, without those in the legend. */
 const pathsOf = (svg: SVGElement): string[] =>

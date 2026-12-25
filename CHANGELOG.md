@@ -89,12 +89,22 @@ really is internal, rather than inventing an entry to satisfy it.
 - Printed sheets end at the last cell that shows something, a border or fill included, and leave out pages with nothing on them. Text longer than the last cells of a sheet, or than a page, goes on instead of being cut.
 - Columns can be narrower than 40 pixels when the .xlsx file has them so. Before, narrow columns became wider when the file was opened.
 - Changing cells that many charts show and saving the .xlsx file takes about half the time.
+- Saving a large .xlsx file after a change is much faster: about half a second instead of two and a half for one cell of a file with two million. The parts of a sheet without a change stay compressed as they are in the file.
+- Formulas filled down a long table are calculated much faster, such as running totals, `SUMPRODUCT`, `MEDIAN`, `RANK`, `SUMIFS`, `COUNTIFS` and lookups in sorted lists. For 5,000 rows, most of them take a few hundredths of a second instead of several tenths, or even seconds.
+- Inserting, deleting and moving rows and columns takes about half the time in a sheet with many formulas.
+- Large sheets answer sooner: typing a value and moving with the arrow keys take less than a third of the time, and dates and formatted numbers are drawn in about a quarter of it. After opening a file, the row heights settle sooner.
+- Large sheets with conditional formatting open in about a third of the time, and no longer stop for a moment while you scroll.
+- Sorting 100,000 rows takes about 0.15 seconds instead of 1. In a column with both, numbers now come before texts, and the other way around from the largest. Before, such a column had no fixed order.
+- Large .rsf files are saved and opened faster, and are smaller. With formatting on two million cells, saving takes 1.3 seconds instead of 27, opening 1.1 instead of 11, and the file is less than half the size. **.rsf files saved from now on open only in this version and later ones.** Version 0.13 and earlier say that the file was saved by a newer version. Older .rsf files open as before.
 
 ### Fixed
 
 - .xlsx files with worksheets in UTF-16 or another encoding than UTF-8, with cells that name no text, or with unusual cell positions now open, and can be edited and saved.
 - On a phone, the toolbar over text selected in a cell no longer runs off the screen.
 - Lists with a search box, such as the one for fonts, have their usual look again: the rows were too close together and the check mark stood on a line of its own.
+- Large .rsf files with much formatting could no longer be saved after a number of saves, the largest from the second one on.
+- Sorting from the largest value put blank cells first. They are now last in both directions.
+- `MATCH`, `VLOOKUP` and `HLOOKUP` find a text with `*` or `?` in it when these are written as `~*` and `~?`.
 
 ## [0.13.0] - 2026-12-24
 

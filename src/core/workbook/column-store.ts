@@ -11,6 +11,7 @@
  * the rows a range actually covers are ever read, so a short range on a long
  * column does not evaluate the rest of the column.
  */
+import { ColumnNotes } from '../formula/column-notes';
 import {
   type ColumnData,
   ERROR_CODES,
@@ -38,8 +39,8 @@ export class ColumnStore {
   private readonly shared = new Map<string, number>();
   /** Rows that hold their cells' current values: sorted, disjoint `[start, end]` pairs, flattened. */
   private filled: number[] = [];
-  /** What scans derived from the rows above (see `ColumnData.derived`); emptied when any row changes. */
-  private readonly derived = new Map<string, Uint32Array>();
+  /** What scans found out about the rows above (see `ColumnData.notes`); a new one when any row changes. */
+  private notes = new ColumnNotes();
 
   constructor(rows: number) {
     this.kinds = new Uint8Array(rows);
@@ -71,8 +72,9 @@ export class ColumnStore {
     if (row <= bottom) {
       gaps.push(row, bottom);
     }
+    let settled = true;
     for (let i = 0; i < gaps.length; i += 2) {
-      this.fill(gaps[i], gaps[i + 1], read);
+      settled = this.fill(gaps[i], gaps[i + 1], read) && settled;
     }
     return {
       length: bottom - top + 1,
@@ -81,13 +83,14 @@ export class ColumnStore {
       nums: this.nums,
       ids: this.ids,
       strings: this.strings,
-      derived: this.derived,
+      // Nothing may be kept of a placeholder that the next scan reads again.
+      ...(settled ? { notes: this.notes } : {}),
     };
   }
 
   /** Rows `top..bottom` may have changed: read them again when next asked for. */
   invalidate(top: number, bottom: number): void {
-    this.derived.clear();
+    this.notes = new ColumnNotes();
     const next: number[] = [];
     for (let i = 0; i < this.filled.length; i += 2) {
       const start = this.filled[i];
@@ -121,7 +124,8 @@ export class ColumnStore {
     this.ids = ids;
   }
 
-  private fill(top: number, bottom: number, read: (row: number) => FormulaValue): void {
+  /** Read rows; whether each has what it settles to. */
+  private fill(top: number, bottom: number, read: (row: number) => FormulaValue): boolean {
     // A cell that is being evaluated right now reads as a #CYCLE! placeholder,
     // which is never what it settles to. Rows read while one was seen serve
     // the scan that asked for them and are then read again by the next one —
@@ -157,6 +161,7 @@ export class ColumnStore {
     if (!sawCycle) {
       this.markFilled(top, bottom);
     }
+    return !sawCycle;
   }
 
   private textId(text: string): number {

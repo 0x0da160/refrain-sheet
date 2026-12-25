@@ -7,7 +7,7 @@
  */
 import type { ZipData } from '../../csv/engine';
 import { boolAttr, childrenOf, parseXml, type XmlNode } from './xml';
-import { ZipArchive, type ZipPart } from './zip';
+import { type DeflatedEntry, type MadePart, ZipArchive, type ZipPart } from './zip';
 
 export interface Relationship {
   id: string;
@@ -58,12 +58,13 @@ export function relsPathOf(path: string): string {
 
 export class XlsxPackage {
   private readonly relationships = new Map<string, Relationships>();
+  private readonly entries = new Map<string, DeflatedEntry>();
   private treeText = 0;
 
   private constructor(
     private readonly zip: ZipArchive,
     /** Parts that hold something else than in the archive, or are gone, by their path in lower case. */
-    private readonly changed: ReadonlyMap<string, Uint8Array | null> = new Map(),
+    private readonly changed: ReadonlyMap<string, Uint8Array | MadePart | null> = new Map(),
   ) {}
 
   static open(bytes: Uint8Array): XlsxPackage | null {
@@ -72,7 +73,7 @@ export class XlsxPackage {
   }
 
   /** The package with other content for some of its parts, null for one that is gone. */
-  with(changed: ReadonlyMap<string, Uint8Array | null>): XlsxPackage {
+  with(changed: ReadonlyMap<string, Uint8Array | MadePart | null>): XlsxPackage {
     return new XlsxPackage(this.zip, new Map([...this.changed, ...changed]));
   }
 
@@ -98,7 +99,7 @@ export class XlsxPackage {
     if (own === undefined) {
       return this.zip.read(path, most);
     }
-    return own ? { ok: true, bytes: own } : { ok: false, error: 'missing' };
+    return own ? { ok: true, bytes: 'packed' in own ? own.bytes() : own } : { ok: false, error: 'missing' };
   }
 
   /** A part as the file holds it, or null when it is missing or cannot be read. */
@@ -126,13 +127,22 @@ export class XlsxPackage {
     const encoding = encodingOf(part.bytes);
     try {
       if (encoding === 'utf-8') {
-        return new TextDecoder(encoding, { fatal: true, ignoreBOM: true }).decode(part.bytes);
+        const text = new TextDecoder(encoding, { fatal: true, ignoreBOM: true }).decode(part.bytes);
+        if (part.entry) {
+          this.entries.set(path.toLowerCase(), part.entry);
+        }
+        return text;
       }
       const text = new TextDecoder(encoding, { fatal: true }).decode(part.bytes);
       return text.replace(/^<\?xml\s[^>]*>/, (tag) => tag.replace(DECLARED_ENCODING, '$1UTF-8'));
     } catch {
       return null; // not in the encoding it says, or longer than a string can be
     }
+  }
+
+  /** The entry whose bytes are those of the text {@link source} gave, or null when it is small or that is another text. */
+  entryOf(path: string): DeflatedEntry | null {
+    return this.entries.get(path.toLowerCase()) ?? null;
   }
 
   /** A part as a tree, or null when it is missing, is not XML, or is past what one package may hold. */

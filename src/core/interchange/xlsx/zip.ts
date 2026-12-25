@@ -10,7 +10,16 @@
  * an entry is decompressed only when it is asked for, never past the size it
  * declares, and its CRC-32 must match.
  */
-import { crc32Next, deflateRaw, getRsfCodec, inflateRaw, type ZipData } from '../../csv/engine';
+import {
+  crc32Next,
+  type DeflateBlock,
+  deflateRaw,
+  getRsfCodec,
+  inflateBlocks,
+  inflateRaw,
+  newZipPacker,
+  type ZipData,
+} from '../../csv/engine';
 import { sliceTimer } from '../../scheduler';
 
 const EOCD_SIGNATURE = 0x06054b50;
@@ -56,11 +65,22 @@ interface RawZipEntry {
   crc32: number;
 }
 
+/** An entry from this size on is compressed in pieces, so the page stays live meanwhile. */
+export const PIECE = 1 << 18;
+
 /** Why a part could not be read. */
 type ZipPartError = 'missing' | 'corrupt' | 'too-large';
 
-/** The part's bytes, or why there are none. */
-export type ZipPart = { ok: true; bytes: Uint8Array } | { ok: false; error: ZipPartError };
+/** A compressed entry as the archive holds it, and where its blocks are. */
+export interface DeflatedEntry {
+  readonly payload: Uint8Array;
+  /** Every block, and the end of the entry after the last. */
+  readonly blocks: readonly DeflateBlock[];
+}
+
+/** The part's bytes, with the entry they come from when that is a large one, or why there are none. */
+export type ZipPart =
+  { ok: true; bytes: Uint8Array; entry?: DeflatedEntry } | { ok: false; error: ZipPartError };
 
 /** An opened archive. Part names are matched without regard to case, as OPC asks. */
 export class ZipArchive {
@@ -98,6 +118,13 @@ export class ZipArchive {
       return { ok: false, error: 'too-large' };
     }
     this.inflated += entry.uncompressedSize;
+    if (entry.method === METHOD_DEFLATE && !entry.encrypted && entry.uncompressedSize >= PIECE) {
+      const payload = this.bytes.subarray(entry.dataOffset, entry.dataOffset + entry.compressedSize);
+      const read = inflateBlocks(payload, entry.uncompressedSize);
+      return read && read.blocks[read.blocks.length - 1].crc === entry.crc32
+        ? { ok: true, bytes: read.bytes, entry: { payload, blocks: read.blocks } }
+        : { ok: false, error: 'corrupt' };
+    }
     const data = entry.encrypted ? null : this.decompress(entry);
     return data && getRsfCodec().crc32(data) === entry.crc32
       ? { ok: true, bytes: data }
@@ -298,6 +325,13 @@ export interface PackedPart {
   crc: number;
 }
 
+/** New content of an entry that is put together only when it is asked for. */
+export interface MadePart {
+  bytes(): Uint8Array;
+  /** The same compressed, or null when that is not faster than compressing {@link bytes}. */
+  packed(): Promise<PackedPart | null>;
+}
+
 export interface ZipEntry {
   name: string;
   data: Uint8Array | PackedPart;
@@ -310,8 +344,25 @@ export const ZIP_VERSION = 20;
 /** Entries already compressed (pictures) gain nothing from DEFLATE. */
 const COMPRESSED_NAME = /\.(?:png|jpe?g|gif|webp)$/i;
 
-/** An entry from this size on is compressed in pieces, so the page stays live meanwhile. */
-const PIECE = 1 << 18;
+/** `data` with its checksum, taken in and compressed in the same pass; null without the WASM engine. */
+async function packInPieces(data: Uint8Array): Promise<{ pieces: Uint8Array[]; crc: number } | null> {
+  const packer = newZipPacker();
+  if (!packer) {
+    return null;
+  }
+  try {
+    const pieces: Uint8Array[] = [];
+    const pause = sliceTimer();
+    for (let at = 0; at < data.length; at += PIECE) {
+      pieces.push(packer.add(data.subarray(at, at + PIECE)));
+      await pause();
+    }
+    pieces.push(packer.finish());
+    return { pieces, crc: packer.crc() };
+  } finally {
+    packer.free();
+  }
+}
 
 /** The browser's own compression as raw DEFLATE, or null where it has none. */
 function deflateStream(): CompressionStream | null {
@@ -322,7 +373,11 @@ function deflateStream(): CompressionStream | null {
   }
 }
 
-/** `data` as raw DEFLATE made piece by piece, or null where the browser cannot. */
+/**
+ * `data` as raw DEFLATE made piece by piece by the browser, or null where it
+ * cannot. Its files are smaller by a few percent than those of
+ * {@link packInPieces}, and take several times as long.
+ */
 async function deflateInPieces(data: Uint8Array): Promise<Uint8Array[] | null> {
   const stream = deflateStream();
   if (!stream) {
@@ -361,14 +416,13 @@ async function crc32(data: Uint8Array): Promise<number> {
   return crc;
 }
 
-/** `data` compressed, in one piece or several, or null when it cannot be. */
-async function compress(data: Uint8Array): Promise<Uint8Array[] | null> {
-  const pieces = data.length < PIECE ? null : await deflateInPieces(data);
-  if (pieces) {
-    return pieces;
+/** `data` compressed, in one piece or several, or null when it cannot be; and its checksum. */
+async function compress(data: Uint8Array): Promise<{ pieces: Uint8Array[] | null; crc: number }> {
+  if (data.length < PIECE) {
+    const whole = deflateRaw(data);
+    return { pieces: whole && [whole], crc: await crc32(data) };
   }
-  const whole = deflateRaw(data);
-  return whole && [whole];
+  return (await packInPieces(data)) ?? { pieces: await deflateInPieces(data), crc: await crc32(data) };
 }
 
 const lengthOf = (pieces: readonly Uint8Array[]): number =>
@@ -396,7 +450,10 @@ export async function planEntry({ name, data }: ZipEntry): Promise<PlannedEntry>
       crc: data.crc,
     };
   }
-  const packed = data.length === 0 || COMPRESSED_NAME.test(name) ? null : await compress(data);
+  const { pieces: packed, crc } =
+    data.length === 0 || COMPRESSED_NAME.test(name)
+      ? { pieces: null, crc: await crc32(data) }
+      : await compress(data);
   const smaller = packed !== null && lengthOf(packed) < data.length;
   return {
     name: new TextEncoder().encode(name),
@@ -404,7 +461,7 @@ export async function planEntry({ name, data }: ZipEntry): Promise<PlannedEntry>
     packedSize: smaller ? lengthOf(packed) : data.length,
     method: smaller ? METHOD_DEFLATE : METHOD_STORE,
     size: data.length,
-    crc: await crc32(data),
+    crc,
   };
 }
 

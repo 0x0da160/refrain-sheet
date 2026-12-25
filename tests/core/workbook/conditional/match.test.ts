@@ -10,7 +10,8 @@ import {
   isInPeriod,
   saysYes,
 } from '../../../../src/core/workbook/conditional/match';
-import { RuleNumbers, repeatedKeys, repeatKey } from '../../../../src/core/workbook/conditional/numbers';
+import { isRepeatable, RuleFacts, RuleNumbers } from '../../../../src/core/workbook/conditional/numbers';
+import { ColumnStore } from '../../../../src/core/workbook/column-store';
 import { operandOf, operandValue } from '../../../../src/core/workbook/rules/operand';
 import type { Period } from '../../../../src/core/workbook/conditional/rule';
 import type { Comparison } from '../../../../src/core/workbook/rules/operand';
@@ -145,13 +146,15 @@ describe('what a person types as a value', () => {
   });
 });
 
+const numbersOf = (numbers: readonly number[]): RuleNumbers => new RuleNumbers(Float64Array.from(numbers));
+
 describe('the numbers of a rule', () => {
-  const numbers = RuleNumbers.of([30, 10, 50, 20, 40]);
+  const numbers = numbersOf([30, 10, 50, 20, 40]);
 
   it('have places by percent of the way and of the numbers', () => {
     expect([numbers.count, numbers.lowest, numbers.highest]).toEqual([5, 10, 50]);
     expect(numbers.atPercent(75)).toBe(40);
-    expect(RuleNumbers.of([0, 1, 100]).percentile(50)).toBe(1);
+    expect(numbersOf([0, 1, 100]).percentile(50)).toBe(1);
     expect(numbers.percentile(90)).toBeCloseTo(46);
     expect(numbers.percentile(101)).toBeNaN();
   });
@@ -165,14 +168,45 @@ describe('the numbers of a rule', () => {
   it('have an average and the standard deviation of a sample', () => {
     expect(numbers.spread.mean).toBe(30);
     expect(numbers.spread.deviation).toBeCloseTo(15.811388, 6);
-    expect(RuleNumbers.of([7]).spread).toEqual({ mean: 7, deviation: 0 });
+    expect(numbersOf([7]).spread).toEqual({ mean: 7, deviation: 0 });
   });
 });
 
 describe('values that repeat', () => {
+  const values = [num(1), num(2), num(1), str('A'), str('a'), str('1'), empty, empty, str(''), error, error];
+  const others = [bool(true), bool(false), bool(true), str('B'), str(''), num(3), str('b'), num(-0), num(0)];
+  const factsOf = (...columns: FormulaValue[][]): RuleFacts =>
+    new RuleFacts(
+      columns.map((cells) =>
+        new ColumnStore(cells.length + 1).view(1, cells.length, (row) => cells[row - 1]),
+      ),
+    );
+
   it('are the same in upper and lower case, but never a number and its text', () => {
-    const keys = [num(1), num(2), num(1), str('A'), str('a'), str('1'), empty, empty, str(''), error, error];
-    expect(repeatedKeys(keys.map(repeatKey))).toEqual(new Set([repeatKey(num(1)), repeatKey(str('a'))]));
-    expect([empty, str(''), error].map(repeatKey)).toEqual([null, null, null]);
+    const facts = factsOf(values);
+    expect(values.filter((value) => facts.repeats(value))).toEqual([num(1), num(1), str('A'), str('a')]);
+    expect(values.filter(isRepeatable)).toEqual(values.slice(0, 6));
+  });
+
+  it('are looked for in all columns of a rule', () => {
+    const facts = factsOf(others, [num(2), ...values.slice(1, 2), str('1')], [str('1'), num(3)]);
+    const repeated = [num(2), num(3), num(0), str('b'), str('1'), bool(true)];
+    expect([...repeated, num(-0), str('B')].map((value) => facts.repeats(value))).toEqual(
+      Array(8).fill(true),
+    );
+    const alone = [num(1), num(1.5), str('a'), bool(false), empty, error];
+    expect(alone.map((value) => facts.repeats(value))).toEqual(Array(6).fill(false));
+  });
+
+  it('are known until a cell of the rule changes', () => {
+    const store = new ColumnStore(3);
+    const cells = [num(1), num(2), num(2)];
+    const view = () => store.view(0, 2, (row) => cells[row]);
+    const facts = new RuleFacts([view()]);
+    expect([facts.holdFor([view()]), facts.holdFor([view(), view()]), facts.holdFor([])]).toEqual([
+      ...[true, false, false],
+    ]);
+    store.invalidate(1, 1);
+    expect(facts.holdFor([view()])).toBe(false);
   });
 });

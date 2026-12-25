@@ -1,12 +1,6 @@
 // SPDX-License-Identifier: MIT
-import { moveFormulaAxis, movedAxisIndex, sheetNameKey } from '../../core/formula';
-import type {
-  CellChange,
-  CommentChange,
-  HistoryEntry,
-  Operation,
-  StyleChange,
-} from '../../core/workbook/history';
+import { axisMover, bySheet, movedAxisIndex, sheetNameKey } from '../../core/formula';
+import type { CommentChange, HistoryEntry, Operation, StyleChange } from '../../core/workbook/history';
 import { formatPlaces } from '../../core/workbook/conditional/rule';
 import type { RangedRule } from '../../core/workbook/rules/area';
 import type { RulePlaces } from '../../core/workbook/rules/places';
@@ -43,6 +37,7 @@ import {
 } from '../../core/workbook/sheet/links';
 import { moveTables, shiftTablesForDelete, shiftTablesForInsert } from '../../core/workbook/sheet/tables';
 import { colWidthsAt } from './col-widths';
+import { rewritesOn, rewrittenFormulas } from './structural-rewrites';
 import { ruleRewrites } from './rule-rewrites';
 import { objectPlaceRewrites, type ObjectsOperation, placeRewrites } from './links';
 
@@ -94,29 +89,19 @@ export function planAxisMove(
   const sheetId = sheet.id;
   const targetKey = sheetNameKey(sheet.name);
   const shouldMapCoords = (name: string | null): boolean => name !== null && sheetNameKey(name) === targetKey;
-  const rewrite = (src: string, home: string): string =>
-    moveFormulaAxis(src, axis, from, count, to, { homeSheet: home, shouldMapCoords });
+  const rewrite = bySheet((homeSheet) => axisMover(axis, from, count, to, { homeSheet, shouldMapCoords }));
   const inSpan = (row: number, col: number): boolean => {
     const v = axis === 'row' ? row : col;
     return v >= from && v < from + count;
   };
 
-  const active: CellChange[] = [];
-  const rewritten = new Map<string, string>();
-  for (const { row, col, src } of sheet.listFormulaCells()) {
-    const after = rewrite(src, sheet.name);
-    if (after !== src) {
-      active.push({ row, col, before: src, after });
-      rewritten.set(`${row},${col}`, after);
-    }
-  }
+  const active = rewrittenFormulas(sheet, (src) => rewrite(src, sheet.name));
+  const rewritten = new Map(active.map(({ row, col, after }) => [`${row},${col}`, after]));
+  const elsewhere = doc.sheets.filter(({ id }) => id !== sheetId);
   const others = [
-    ...otherSheetRewrites(doc, sheetId, rewrite),
+    ...rewritesOn(elsewhere, rewrite),
     ...placeRewrites(doc, rewrite, sheetId),
-    ...ruleRewrites(
-      doc.sheets.filter(({ id }) => id !== sheetId),
-      rewrite,
-    ),
+    ...ruleRewrites(elsewhere, rewrite),
   ];
 
   // The moved span's values as they stand after the formula rewrites, in
@@ -178,7 +163,7 @@ export function planAxisMove(
     ...ranged.snapshot,
     ...charted,
     ...linked,
-    { type: 'cells', changes: active, sheetId },
+    { type: 'cells', changes: active, sheetId, following: true },
     ...others,
     { type: 'styles', changes: clearStyles, sheetId },
     { type: 'comments', changes: clearComments, sheetId },
@@ -295,31 +280,6 @@ function rangedOps(
       },
     ],
   };
-}
-
-/** The formula rewrites a move makes on every other worksheet, one operation each. */
-function otherSheetRewrites(
-  doc: RsfDocument,
-  sheetId: string,
-  rewrite: (src: string, home: string) => string,
-): Operation[] {
-  const others: Operation[] = [];
-  for (const other of doc.sheets) {
-    if (other.id === sheetId) {
-      continue;
-    }
-    const changes: CellChange[] = [];
-    for (const { row, col, src } of other.listFormulaCells()) {
-      const after = rewrite(src, other.name);
-      if (after !== src) {
-        changes.push({ row, col, before: src, after });
-      }
-    }
-    if (changes.length > 0) {
-      others.push({ type: 'cells', changes, sheetId: other.id });
-    }
-  }
-  return others;
 }
 
 /** Where the delete and insert of a move leave the objects on their own. */

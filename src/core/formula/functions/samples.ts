@@ -3,7 +3,7 @@
  * Lists of numbers read from arguments, and the sums that statistics are made of.
  */
 import { toNumber } from '../text-number';
-import { flattenGrid, type FormulaValue } from '../value';
+import { flattenGrid, type FormulaValue, type ValueGrid } from '../value';
 import type { FnArg } from './contract';
 import { collectNumbers, gridOf, isReference, NA_ERR, VALUE_ERR } from './helpers';
 
@@ -24,6 +24,27 @@ export function numbersOf(args: readonly FnArg[]): number[] | FormulaValue {
     if (error) {
       return error;
     }
+  }
+  return numbers;
+}
+
+/** The numbers of a range in order, kept with its cells: a column of ranks or percentiles reads one range. */
+const inOrder = new WeakMap<ValueGrid, number[]>();
+
+/** The numbers of an argument from the smallest to the largest, in a list that stays as it is, or the first error. */
+export function numbersInOrder(arg: FnArg): number[] | FormulaValue {
+  const read = arg.grid();
+  const known = read.ok ? inOrder.get(read.grid) : undefined;
+  if (known) {
+    return known;
+  }
+  const numbers = numbersOf([arg]);
+  if (!Array.isArray(numbers)) {
+    return numbers;
+  }
+  numbers.sort((a, b) => a - b);
+  if (read.ok) {
+    inOrder.set(read.grid, numbers);
   }
   return numbers;
 }

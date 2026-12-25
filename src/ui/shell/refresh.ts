@@ -3,7 +3,7 @@
 import { getLocale, onLocaleChange, t } from '../../app/i18n';
 import { applyGridLook } from '../../app/grid-look';
 import { getSheetTabsVertical } from '../../app/settings';
-import { sceneOfDocument } from '../../app/scene';
+import { sceneOfDocument, showsSheetTabs } from '../../app/scene';
 import { applySheetFont } from '../../app/sheet-font';
 import type { AppState } from '../../app/state';
 import { resolveGridLook, resolveSheetFont } from '../../app/state/view-layers';
@@ -145,8 +145,11 @@ export function subscribeSurfaces(
  * Mark the window with the scene the active document is in (`app/scene.ts`),
  * for the styles and the UI checks; each surface asks the scene itself.
  */
-function applyScene(state: AppState, app: HTMLElement): void {
-  app.dataset.scene = sceneOfDocument(state.activeTab?.doc);
+function applyScene({ activeTab }: AppState, app: HTMLElement): void {
+  app.dataset.scene = sceneOfDocument(activeTab?.doc);
+  // A class, since a rule that looks for the hidden strip with `:has()` has the
+  // browser work out the styles of the whole window at every change in it.
+  app.classList.toggle('no-sheet-tabs', !showsSheetTabs(activeTab?.doc));
 }
 
 /** The surfaces that show the active document's content. */

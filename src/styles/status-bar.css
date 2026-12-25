@@ -126,8 +126,7 @@
 }
 
 @media (width > 43.75em) {
-  .app-content:has(+ .sheet-bar[hidden]) ~ .status-bar,
-  #app:not(.welcome-mode):has(.sheet-bar[hidden]) .status-bar {
+  #app.no-sheet-tabs:not(.welcome-mode) .status-bar {
     border-top-color: var(--border-shell);
   }
 }

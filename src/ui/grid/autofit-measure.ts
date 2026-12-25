@@ -82,6 +82,14 @@ export function measureAutoFitColumns({
         }) + beside
       );
     };
+    const surelyFits = (text: string, row: number, col: number, width: number): boolean => {
+      const style = look?.(row, col) ?? null;
+      if (style?.rotation !== undefined || style?.runs) {
+        return false;
+      }
+      const beside = besideText(style, measurer.size(style), zoom);
+      return measurer.for(style).surelyFits?.(text, width - beside) ?? false;
+    };
     const filter = doc.filter?.headerRow ? doc.filter : null;
     const headingChrome = filterHeadingChrome(canvas, measurer, zoom);
     // Text in cells merged over several columns says nothing about the width of one.
@@ -101,6 +109,7 @@ export function measureAutoFitColumns({
         getDisplayValue: (r) => (isWide(r, col) ? '' : shownValue(doc, r, col)),
         visibleRows,
         measure: (text, row) => (row === undefined ? measurer.measure(text) : widthOf(text, row, col)),
+        surelyFits: (text, row, width) => surelyFits(text, row, col, width),
         cellChrome,
         headerChrome: cellChrome + 10, // the header also holds the resize handle
         sampleBudget: AUTOFIT_SAMPLE_BUDGET,

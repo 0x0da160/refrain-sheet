@@ -18,7 +18,7 @@ still governs; this adds only what is specific to `src/core/`.
 - **RSF is a persisted-format contract — high risk.** `src/core/rsf/codec.ts`
   and `src/core/rsf/document.ts` (with `workbook/worksheet-data.ts`) read files
   users saved with every earlier release of the current format (JSON document
-  version 1, since #602). Before changing either, read
+  versions 1 and 2, since #602). Before changing either, read
   `knowledge/formats/rsf/index.md` and `compatibility.md`. A new key must be
   optional; a change an older reader would misread needs a new document
   `version`, never a reinterpretation of an old key.

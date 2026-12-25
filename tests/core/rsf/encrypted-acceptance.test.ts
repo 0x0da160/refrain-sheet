@@ -194,7 +194,7 @@ describe('an encrypted .rsf file with the required sections in it', () => {
     expect(doc.sheets[1].kind).toBe('markdown');
     expect(doc.images.get('img-logo')).toBeDefined();
     expect(doc.history).toHaveLength(1);
-    expect(new TextDecoder().decode(doc.history[0].bytes)).toContain(MARK.history);
+    expect(JSON.stringify(doc.history[0].workbook())).toContain(MARK.history);
 
     expect(isRsfEncryptedContainer(sealed)).toBe(true);
     for (const marker of HIDDEN) {

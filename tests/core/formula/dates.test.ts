@@ -104,6 +104,23 @@ describe('the serial scale', () => {
     const almost = serial(2026, 7, 25) + 0.9999999;
     expect(serialToParts(almost)?.day).toBe(25);
   });
+
+  it('is the calendar of every day from March 1900 to the last one', () => {
+    const wrong: number[] = [];
+    const date = new Date(Date.UTC(1900, 2, 1));
+    for (let day = 61; day <= MAX_SERIAL; day++) {
+      const parts = serialToParts(day)!;
+      const same =
+        parts.day === date.getUTCDate() &&
+        parts.month === date.getUTCMonth() + 1 &&
+        parts.year === date.getUTCFullYear() &&
+        weekdayOf(day) === date.getUTCDay();
+      if (!same) wrong.push(day);
+      date.setTime(date.getTime() + 86_400_000);
+    }
+    expect(wrong).toEqual([]);
+    expect(date.getUTCFullYear()).toBe(10_000);
+  });
 });
 
 describe('DATE normalization', () => {

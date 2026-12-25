@@ -136,6 +136,7 @@ for (const [name, reduce] of ofNumbers) {
     signature: `${name}(number1, …)`,
     example: `=${name}(A1:A10)`,
     category: 'statistics',
+    ofNumbers: true,
     call: (args) => {
       const numbers = numbersOf(args);
       if (!Array.isArray(numbers)) {
@@ -175,6 +176,7 @@ for (const [name, reduce] of ofShape) {
     signature: `${name}(number1, …)`,
     example: `=${name}(A1:A10)`,
     category: 'statistics',
+    ofNumbers: true,
     call: (args) => {
       const numbers = numbersOf(args);
       if (!Array.isArray(numbers)) {
@@ -206,6 +208,7 @@ for (const [name, reduce] of ofValues) {
     signature: `${name}(value1, …)`,
     example: `=${name}(A1:A10)`,
     category: 'statistics',
+    ofNumbers: true,
     call: (args) => {
       const numbers = allAsNumbers(args);
       if (!Array.isArray(numbers)) {

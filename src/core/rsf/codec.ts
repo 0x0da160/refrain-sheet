@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 import type { DelimiterId } from '../csv/byte-csv-parser';
 import type { CellStyle } from '../workbook/cell/style';
+import { SparseCellMap } from '../workbook/sparse-cell-map';
 import type { SheetFilter } from '../workbook/filter';
 import { getRsfCodec } from '../csv/engine';
 import { MAX_COMMENT_LENGTH } from '../workbook/cell/comment';
@@ -10,7 +11,9 @@ import { hasViewSettings, sheetWrapFalse, viewFromJson, viewToJson, type RsfView
 import { filterFromJson, filterToJson } from './filter';
 import * as place from './sheet-extras';
 import * as cellStyle from './cell-style';
-import { applyJsonDelta, diffJson, HistoryDeltaError } from '../workbook/history-delta';
+import { applyJsonDelta, HistoryDeltaError, type Json } from '../workbook/history-delta';
+import { deltaOf, historyWithLooks, RsfHistorySnapshot } from './history';
+import { looksFromJson, looksToJson } from './looks';
 import { readSkippableFrame, readU32, writeSkippableFrame, writeU32, ZSTD_MAGIC } from './zstd-frame';
 
 /**
@@ -52,8 +55,12 @@ const HEADER_SIZE = 8 + HEADER_PAYLOAD_SIZE;
 
 /** The `format` value every document carries. */
 const RSF_FORMAT_NAME = 'refrain-sheet';
-/** The JSON document version this release writes and reads. */
-export const RSF_FORMAT_VERSION = 1;
+/**
+ * The JSON document version this release writes. Version 1 differs in one key:
+ * how cells look is in `styles`, one object for every cell, not in `looks`.
+ */
+export const RSF_FORMAT_VERSION = 2;
+const READABLE_VERSIONS: readonly unknown[] = [1, RSF_FORMAT_VERSION];
 
 export { RSF_ZOOM_MAX, RSF_ZOOM_MIN } from './view';
 export const RSF_COL_WIDTH_MIN = 10; // files of other applications have columns this narrow
@@ -86,20 +93,6 @@ export type RsfWorksheetKind = 'grid' | 'markdown' | 'json' | 'yaml' | 'text';
 
 const WORKSHEET_KINDS: readonly RsfWorksheetKind[] = ['grid', 'markdown', 'json', 'yaml', 'text'];
 
-/**
- * One entry of a document's version history: the workbook as it was at one
- * past successful save. `bytes` is that workbook's compact JSON text (UTF-8,
- * no history of its own — see {@link encodeRsfBody}), so history can never
- * nest. It is validated in full only when it is previewed or restored
- * ({@link decodeRsfHistorySnapshot}).
- */
-export interface RsfHistorySnapshot {
-  /** When this snapshot was captured (ms since epoch — the save time). */
-  timestamp: number;
-  /** The snapshot's compact JSON text, UTF-8. */
-  bytes: Uint8Array;
-}
-
 /** Validated presentational state of one worksheet (the shared keys: `view.ts`). */
 export interface RsfDisplaySettings extends RsfViewSettings {
   /** Overridden column widths as [columnIndex, widthPx-at-100%] pairs. */
@@ -124,7 +117,8 @@ export interface RsfWorksheetData extends place.RsfSheetExtras {
   filter?: SheetFilter;
   /** Set on decode when a stored filter failed validation and was dropped (never guessed at). */
   filterDropped?: boolean;
-  styles?: Array<[number, number, CellStyle]>;
+  /** How the cells look; the maps go to the worksheet that is made from this. */
+  styles?: SparseCellMap<CellStyle>;
   comments?: Array<[number, number, string]>;
   locked?: boolean;
 }
@@ -234,8 +228,6 @@ function parseA1(key: string, rows: number, cols: number): [number, number] {
 
 // ----- Encoding -----
 
-type Json = string | number | boolean | null | Json[] | { [key: string]: Json };
-
 function isoTime(ms: number): string {
   return new Date(ms).toISOString();
 }
@@ -291,21 +283,10 @@ function sheetToJson(sheet: RsfWorksheetData): { [key: string]: Json } {
   if (sheet.filter) {
     out.filter = filterToJson(sheet.filter);
   }
-  if (sheet.styles && sheet.styles.length > 0) {
-    const styles: { [key: string]: Json } = {};
-    const inputs = new Map<string, string>();
-    if (sheet.styles.some(([, , style]) => style.runs)) {
-      for (const [row, col, input] of sheet.cells) {
-        inputs.set(`${row},${col}`, input);
-      }
-    }
-    for (const [row, col, style] of sheet.styles) {
-      const json = cellStyle.styleToJson(style, inputs.get(`${row},${col}`) ?? '');
-      if (Object.keys(json).length > 0) {
-        styles[a1(row, col)] = json;
-      }
-    }
-    out.styles = styles;
+  if (sheet.styles) {
+    const lines = kind === 'grid' ? (out.cells as string[][]) : [];
+    const looks = looksToJson(sheet.styles, (row, col) => lines[row]?.[col] ?? '', sheet);
+    if (looks.length > 0) out.looks = looks;
   }
   if (sheet.comments && sheet.comments.length > 0) {
     const comments: { [key: string]: Json } = {};
@@ -317,8 +298,10 @@ function sheetToJson(sheet: RsfWorksheetData): { [key: string]: Json } {
   return out;
 }
 
-/** The workbook's JSON tree, without the `format`/`version` header or history. */
-function workbookContentToJson(data: RsfWorkbookData): { [key: string]: Json } {
+type JsonTree = { [key: string]: Json };
+
+/** The settings of the workbook, as they stand before its sheets in the file. */
+function settingsToJson(data: RsfWorkbookData): JsonTree {
   const out: { [key: string]: Json } = {};
   if (data.appName !== undefined || data.appVersion !== undefined) {
     out.app = { name: data.appName ?? '', version: data.appVersion ?? '' };
@@ -340,9 +323,23 @@ function workbookContentToJson(data: RsfWorkbookData): { [key: string]: Json } {
     viewToJson(fileView!, 'keep', view);
     out.view = view;
   }
-  Object.assign(out, place.fileExtrasToJson(data));
-  out.sheets = data.sheets.slice(0, MAX_RSF_SHEETS).map(sheetToJson);
   return out;
+}
+
+/** What the workbook holds: its folders, pictures and sheets. By far most of the file. */
+export function rsfSheets(data: RsfWorkbookData): JsonTree {
+  return {
+    ...place.fileExtrasToJson(data),
+    sheets: data.sheets.slice(0, MAX_RSF_SHEETS).map(sheetToJson),
+  };
+}
+
+/**
+ * The workbook's JSON tree, without the `format`/`version` header or history:
+ * what a version keeps. `sheets` is given when it has been worked out before.
+ */
+export function rsfContent(data: RsfWorkbookData, sheets = rsfSheets(data)): JsonTree {
+  return { ...settingsToJson(data), ...sheets };
 }
 
 /**
@@ -353,45 +350,29 @@ function workbookContentToJson(data: RsfWorkbookData): { [key: string]: Json } {
  * bytes, not a second copy of the workbook.
  */
 function historyToJson(data: RsfWorkbookData, content: Json): Json | undefined {
-  const dec = new TextDecoder();
-  const parsed: Array<{ at: string; workbook: Json }> = [];
-  let expanded = 0;
-  for (const snapshot of data.history ?? []) {
-    let workbook: Json;
-    try {
-      workbook = JSON.parse(dec.decode(snapshot.bytes)) as Json;
-    } catch {
-      continue; // never written by this codec; skip rather than corrupt the file
-    }
-    expanded += snapshot.bytes.length;
-    parsed.push({ at: isoTime(snapshot.timestamp), workbook });
-  }
-  if (expanded > MAX_RSF_BODY_BYTES) {
-    throw new RangeError('rsf: the version history is larger than the format allows');
-  }
+  const snapshots = data.history ?? [];
   const enabled = data.historyEnabled !== false;
-  if (enabled && parsed.length === 0 && data.historyMaxOverride === undefined) {
+  if (enabled && snapshots.length === 0 && data.historyMaxOverride === undefined) {
     return undefined; // all defaults: leave the section out
   }
-  const out: { [key: string]: Json } = { enabled };
+  const out: JsonTree = { enabled };
   if (data.historyMaxOverride !== undefined) {
     out.limit = data.historyMaxOverride;
   }
-  const deltas: Json[] = new Array<Json>(parsed.length);
-  let base = content;
-  for (let i = parsed.length - 1; i >= 0; i--) {
-    const { at, workbook } = parsed[i];
-    deltas[i] = { at, delta: diffJson(base, workbook) ?? { o: {} } };
-    base = workbook;
-  }
-  out.deltas = deltas;
+  out.deltas = snapshots.map((snapshot, i) => ({
+    at: isoTime(snapshot.timestamp),
+    delta:
+      i === snapshots.length - 1
+        ? deltaOf(content, snapshot.workbook())
+        : snapshot.deltaFrom(snapshots[i + 1]),
+  }));
   return out;
 }
 
 /** The document's full JSON text, as stored (before compression): compact, no whitespace. */
-export function rsfJsonText(data: RsfWorkbookData): string {
-  const content = workbookContentToJson(data);
-  const tree: { [key: string]: Json } = {
+export function rsfJsonText(data: RsfWorkbookData, sheets?: JsonTree): string {
+  const content = rsfContent(data, sheets);
+  const tree: JsonTree = {
     format: RSF_FORMAT_NAME,
     version: RSF_FORMAT_VERSION,
     ...content,
@@ -403,9 +384,12 @@ export function rsfJsonText(data: RsfWorkbookData): string {
   return JSON.stringify(tree);
 }
 
-/** Encode a workbook as a `.rsf` file (JSON text, Zstandard-compressed). */
-export function encodeRsfWorkbook(data: RsfWorkbookData): Uint8Array {
-  return packRsfJsonText(rsfJsonText(data));
+/**
+ * Encode a workbook as a `.rsf` file (JSON text, Zstandard-compressed). `sheets`
+ * is given when a version of the same content has just been kept ({@link rsfSheets}).
+ */
+export function encodeRsfWorkbook(data: RsfWorkbookData, sheets?: JsonTree): Uint8Array {
+  return packRsfJsonText(rsfJsonText(data, sheets));
 }
 
 /**
@@ -429,14 +413,6 @@ export function packRsfJsonText(text: string): Uint8Array {
   out.set(header, 0);
   out.set(frame, header.length);
   return out;
-}
-
-/**
- * A version-history snapshot's bytes for `data`: its compact JSON text with
- * no history of its own (see {@link RsfHistorySnapshot}).
- */
-export function encodeRsfBody(data: RsfWorkbookData): Uint8Array {
-  return new TextEncoder().encode(JSON.stringify(workbookContentToJson(data)));
 }
 
 // ----- Decoding -----
@@ -602,23 +578,7 @@ function sheetFromJson(value: unknown, totals: Totals): RsfWorksheetData {
       sheet.filterDropped = true;
     }
   }
-  if (value.styles !== undefined) {
-    if (!isObject(value.styles)) {
-      fail();
-    }
-    const styles: Array<[number, number, CellStyle]> = [];
-    for (const [key, raw] of Object.entries(value.styles)) {
-      const [row, col] = parseA1(key, sheet.rowCount, sheet.columnCount);
-      styles.push([row, col, cellStyle.styleFromJson(raw, MAX_RSF_CELL_LENGTH, fail)]);
-    }
-    totals.styles += styles.length;
-    if (totals.styles > MAX_RSF_CELLS) {
-      fail('too-large');
-    }
-    if (styles.length > 0) {
-      sheet.styles = styles;
-    }
-  }
+  readStyles(value, sheet, totals);
   if (value.comments !== undefined) {
     if (!isObject(value.comments)) {
       fail();
@@ -643,6 +603,38 @@ function sheetFromJson(value: unknown, totals: Totals): RsfWorksheetData {
     }
   }
   return sheet;
+}
+
+/** How the cells of a worksheet look: `looks`, or the `styles` of a version 1 file (never both). */
+function readStyles(value: JsonObject, sheet: RsfWorksheetData, totals: Totals): void {
+  const styleOf = (raw: unknown): CellStyle => cellStyle.styleFromJson(raw, MAX_RSF_CELL_LENGTH, fail);
+  if (value.looks !== undefined) {
+    if (value.styles !== undefined) {
+      fail();
+    }
+    const { styles, count } = looksFromJson(value.looks, sheet, styleOf, MAX_RSF_CELLS - totals.styles, fail);
+    totals.styles += count;
+    if (count > 0) sheet.styles = styles;
+    return;
+  }
+  if (value.styles === undefined) {
+    return;
+  }
+  if (!isObject(value.styles)) {
+    fail();
+  }
+  const cells = Object.entries(value.styles);
+  totals.styles += cells.length;
+  if (totals.styles > MAX_RSF_CELLS) {
+    fail('too-large');
+  }
+  if (cells.length > 0) {
+    sheet.styles = new SparseCellMap();
+    for (const [key, raw] of cells) {
+      const [row, col] = parseA1(key, sheet.rowCount, sheet.columnCount);
+      sheet.styles.put(row, col, styleOf(raw));
+    }
+  }
 }
 
 /** Validate a workbook tree (the document itself, or a history snapshot's). */
@@ -739,46 +731,54 @@ function historyFromJson(tree: JsonObject, data: RsfWorkbookData): void {
   if (entries.length > MAX_RSF_HISTORY_SNAPSHOTS) {
     fail('too-large');
   }
-  const enc = new TextEncoder();
-  const history: RsfHistorySnapshot[] = new Array<RsfHistorySnapshot>(entries.length);
-  // Deltas are applied newest first, each to the snapshot after it; full
-  // snapshots (files written before deltas) stand alone.
-  let base = value.deltas !== undefined ? historyBase(tree) : null;
-  let expanded = 0;
-  for (let i = entries.length - 1; i >= 0; i--) {
-    const entry: unknown = entries[i];
-    if (!isObject(entry)) {
-      fail();
-    }
-    const timestamp = optTime(entry, 'at');
-    if (timestamp === undefined) {
-      fail();
-    }
-    let workbook: unknown;
-    if (base === null) {
-      workbook = entry.workbook;
-    } else {
-      try {
-        workbook = base = applyJsonDelta(base, entry.delta);
-      } catch (err) {
-        if (err instanceof HistoryDeltaError) fail();
-        throw err;
-      }
-    }
-    if (!isObject(workbook)) {
-      fail();
-    }
-    // Kept as compact JSON; validated in full only when previewed or restored.
-    const bytes = enc.encode(JSON.stringify(workbook));
-    expanded += bytes.length;
-    if (expanded > MAX_RSF_BODY_BYTES) {
-      fail('too-large');
-    }
-    history[i] = { timestamp, bytes };
+  const history = entries.map((entry: unknown): { at: number; entry: JsonObject } => {
+    const at = isObject(entry) ? optTime(entry, 'at') : undefined;
+    return at === undefined ? fail() : { at, entry: entry as JsonObject };
+  });
+  data.history =
+    value.deltas !== undefined
+      ? historyOfDeltas(history, historyBase(tree))
+      : // Full copies (files written before deltas).
+        history.map(({ at, entry: { workbook } }) =>
+          isObject(workbook) ? new RsfHistorySnapshot(at, workbook as Json) : fail(),
+        );
+  if (data.history.length === 0) {
+    delete data.history;
+  } else if (tree.version === 1) {
+    data.history = applying(() => historyWithLooks(data.history!));
   }
-  if (history.length > 0) {
-    data.history = history;
+}
+
+/** Does what applies deltas of the file: one that does not fit fails it. */
+function applying<T>(work: () => T): T {
+  try {
+    return work();
+  } catch (err) {
+    if (err instanceof HistoryDeltaError) fail();
+    throw err;
   }
+}
+
+/**
+ * The versions told by deltas, of which only the newest is rebuilt here: a save
+ * compares with it. A delta further back that does not fit fails its version
+ * when that is opened, not the file.
+ */
+function historyOfDeltas(
+  entries: Array<{ at: number; entry: JsonObject }>,
+  base: Json,
+): RsfHistorySnapshot[] {
+  const history: RsfHistorySnapshot[] = [];
+  for (const { at, entry } of [...entries].reverse()) {
+    const next = history[history.length - 1];
+    if (next) {
+      history.push(RsfHistorySnapshot.from(at, next, entry.delta as Json));
+      continue;
+    }
+    const workbook = applying(() => applyJsonDelta(base, entry.delta));
+    history.push(isObject(workbook) ? new RsfHistorySnapshot(at, workbook) : fail());
+  }
+  return history.reverse();
 }
 
 function parseJsonText(body: Uint8Array): unknown {
@@ -859,7 +859,7 @@ export function decodeRsfWorkbook(bytes: Uint8Array): RsfWorkbookDecodeResult {
     if (!isObject(tree) || tree.format !== RSF_FORMAT_NAME) {
       fail();
     }
-    if (tree.version !== RSF_FORMAT_VERSION) {
+    if (!READABLE_VERSIONS.includes(tree.version)) {
       fail('bad-version');
     }
     const data = workbookFromJson(tree);
@@ -876,10 +876,7 @@ export function decodeRsfWorkbook(bytes: Uint8Array): RsfWorkbookDecodeResult {
 /** Decode one version-history snapshot into a workbook (see {@link RsfHistorySnapshot}). */
 export function decodeRsfHistorySnapshot(snapshot: RsfHistorySnapshot): RsfWorkbookDecodeResult {
   try {
-    if (snapshot.bytes.length > MAX_RSF_BODY_BYTES) {
-      fail('too-large');
-    }
-    return { ok: true, data: workbookFromJson(parseJsonText(snapshot.bytes)) };
+    return { ok: true, data: workbookFromJson(applying(() => snapshot.workbook())) };
   } catch (err) {
     if (err instanceof DecodeFailure) {
       return { ok: false, error: err.reason };

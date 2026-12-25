@@ -226,7 +226,7 @@ describe('RSF codec: number formats', () => {
     }
     for (const bad of [5, '', '0'.repeat(256)]) {
       const tree = rsfTree(encodeRsf(coded('0"個"')));
-      tree.sheets[0].styles.A1.numberFormat.code = bad;
+      tree.sheets[0].looks[0].style.numberFormat.code = bad;
       const decoded = decodeRsf(rsfFromTree(tree));
       expect(decoded.ok).toBe(false);
     }
@@ -245,7 +245,7 @@ describe('RSF codec: number formats', () => {
         styles: [[0, 0, { numberFormat: { kind: 'number', decimals: 0, thousands: false } }]],
       }),
     );
-    tree.sheets[0].styles.A1.numberFormat.kind = 'scientific';
+    tree.sheets[0].looks[0].style.numberFormat.kind = 'scientific';
     const decoded = decodeRsf(rsfFromTree(tree));
     expect(decoded.ok).toBe(false);
     if (!decoded.ok) expect(decoded.error).toBe('bad-shape');
@@ -258,7 +258,7 @@ describe('RSF codec: number formats', () => {
         styles: [[0, 0, { numberFormat: { kind: 'number', decimals: 0, thousands: false } }]],
       }),
     );
-    tree.sheets[0].styles.A1.numberFormat.decimals = 99;
+    tree.sheets[0].looks[0].style.numberFormat.decimals = 99;
     const decoded = decodeRsf(rsfFromTree(tree));
     expect(decoded.ok).toBe(false);
   });

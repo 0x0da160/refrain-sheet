@@ -18,10 +18,12 @@ import {
   textValue,
   type ValueGrid,
 } from '../value';
+import { KeptResults } from '../kept-results';
 import { cellAt, overCells } from '../spread';
 import { toNumber } from '../text-number';
 import { type FnArg, type FunctionDef, functionGroup } from './contract';
-import { collectNumbers, collectValues, VALUE_ERR } from './helpers';
+import { collectValues, VALUE_ERR } from './helpers';
+import { numbersInOrder } from './samples';
 
 /** How an argument is read. An error in any but a `value` is the result. */
 interface Reads {
@@ -75,6 +77,7 @@ export function valueFunctionGroup(): {
       const kinds = takes.map((taken) => taken.replace(/[?!]/, '') as Kind);
       const required = takes.filter((taken) => !/[?!]/.test(taken)).length;
       const run = apply as (...values: unknown[]) => Outcome;
+      const kept = new KeptResults<FormulaValue | ValueGrid>();
       def({
         ...entry,
         minArgs: required,
@@ -86,13 +89,21 @@ export function valueFunctionGroup(): {
           const operands = args.map(
             (arg, i) => operandOf(arg, kinds[i]) ?? (takes[i].endsWith('?') ? undefined : EMPTY_VALUE),
           );
-          return overCells(operands.filter(isCells), (row, col) =>
-            applyTo(
-              run,
-              kinds,
-              operands.map((operand) => (isCells(operand) ? cellAt(operand, row, col) : operand)),
-            ),
-          );
+          const work = (): FormulaValue | ValueGrid =>
+            overCells(operands.filter(isCells), (row, col) =>
+              applyTo(
+                run,
+                kinds,
+                operands.map((operand) => (isCells(operand) ? cellAt(operand, row, col) : operand)),
+              ),
+            );
+          const several = operands.flatMap((operand, i) => (isCells(operand) ? [i] : []));
+          const range = several.length === 1 && args[several[0]].isRange() ? operands[several[0]] : undefined;
+          if (!isCells(range) || operands.some((operand) => operand instanceof Whole)) {
+            return work();
+          }
+          const beside = operands.map((operand, i) => (i === several[0] ? 'range' : (operand ?? 'none')));
+          return kept.of(range, JSON.stringify(beside), work);
         },
       });
     },
@@ -109,14 +120,15 @@ type Single = FormulaValue | Whole | undefined;
 type Operand = Single | ValueGrid;
 
 const isCells = (operand: Operand): operand is ValueGrid =>
-  operand !== undefined && (operand as ValueGrid).cells !== undefined;
+  operand !== undefined && (operand as ValueGrid).rows !== undefined;
 
 function operandOf(arg: FnArg, kind: Kind): Operand {
   if (arg.isOmitted()) {
     return undefined;
   }
   if (kind === 'ordered') {
-    return orderedOf(arg);
+    const ordered = numbersInOrder(arg);
+    return Array.isArray(ordered) ? new Whole(ordered) : ordered;
   }
   if (kind === 'dates' || kind === 'texts') {
     const values: FormulaValue[] = [];
@@ -134,27 +146,6 @@ function operandOf(arg: FnArg, kind: Kind): Operand {
   }
   const { grid } = read;
   return grid.rows === 1 && grid.cols === 1 ? grid.cells[0][0] : grid;
-}
-
-/** The numbers of a range in order, kept with its cells: a column of ranks or percentiles reads one range. */
-const orderedLists = new WeakMap<ValueGrid, Whole>();
-
-function orderedOf(arg: FnArg): Operand {
-  const read = arg.grid();
-  const known = read.ok && orderedLists.get(read.grid);
-  if (known) {
-    return known;
-  }
-  const numbers: number[] = [];
-  const error = collectNumbers(arg, numbers);
-  if (error) {
-    return error;
-  }
-  const ordered = new Whole(numbers.sort((a, b) => a - b));
-  if (read.ok) {
-    orderedLists.set(read.grid, ordered);
-  }
-  return ordered;
 }
 
 function applyTo(

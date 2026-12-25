@@ -169,16 +169,10 @@ export class Navigator {
         this.core.element.scrollLeft = x + w - viewW;
       }
     }
-    if (
-      !renderIfUnmoved &&
-      this.core.element.scrollTop === scrollTop &&
-      this.core.element.scrollLeft === scrollLeft
-    ) {
-      return;
-    }
-    const current = this.core.state.activeTab;
-    if (current) {
-      this.core.renderer.render(current);
+    const { activeTab } = this.core.state;
+    const unmoved = this.core.element.scrollTop === scrollTop && this.core.element.scrollLeft === scrollLeft;
+    if (activeTab && !(unmoved && (!renderIfUnmoved || this.core.renderer.shows(activeTab)))) {
+      this.core.renderer.render(activeTab);
     }
   }
 

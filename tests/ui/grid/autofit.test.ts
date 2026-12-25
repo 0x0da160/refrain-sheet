@@ -130,6 +130,16 @@ describe('planAutoFit (measured displayed widths)', () => {
     expect(display).toHaveBeenCalled();
   });
 
+  it('measures only what may not fit, which changes no width', () => {
+    const values = ['mid-length value', 'short', 'x', 'a considerably longer value here', 'mid-length'];
+    const of = { rowCount: 5, getDisplayValue: (r: number) => values[r] };
+    const measure = vi.fn(fakeMeasure);
+    const surelyFits = (text: string, _: number, width: number): boolean => fakeMeasure(text) + 5 <= width;
+    const plan = planAutoFit(input({ ...of, measure, surelyFits }));
+    expect(plan).toEqual(planAutoFit(input(of)));
+    expect(measure.mock.calls.map(([text]) => text)).toEqual(['A', values[0], values[3]]);
+  });
+
   it('a different measurer (font change) produces a different width', () => {
     const narrow = planAutoFit(input({ rowCount: 1, getDisplayValue: () => 'some cell content here' }));
     const wide = planAutoFit(

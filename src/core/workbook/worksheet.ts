@@ -452,20 +452,25 @@ export class Worksheet {
     return true;
   }
 
-  /** Give a new worksheet all its styles at once, by row and column; every cell has to be inside it. */
-  adoptStyles(rows: Map<number, Map<number, CellStyle>>): void {
-    this.styles.adopt(rows);
-    const styles = new Set<CellStyle>(); // the cells of a file share a few
-    for (const cells of rows.values()) {
-      for (const style of cells.values()) styles.add(style);
+  /** Give a new worksheet all its styles at once; every cell has to be inside it, and the map is its own from now on. */
+  adoptStyles(styles: SparseCellMap<CellStyle>): void {
+    this.styles = styles;
+    const looks = new Set<CellStyle>(); // the cells of a file share a few
+    for (const row of styles.rowNumbers()) {
+      for (const style of styles.row(row)!.values()) looks.add(style);
     }
-    this.hasTallText = [...styles].some(mayNeedHeight);
+    this.hasTallText = [...looks].some(mayNeedHeight);
   }
 
   /** Take what a reader of this new worksheet's cells found out about its formulas (`FormulaRunBuilder`). */
   adoptFormulas({ runs, counts }: NonNullable<ReturnType<FormulaRunBuilder['finish']>>): void {
     this.formulas.adopt(runs);
     this.formulaPerRow = counts;
+  }
+
+  /** The styles themselves, for a reader that is done with them before anything changes. */
+  allStyles(): SparseCellMap<CellStyle> {
+    return this.styles;
   }
 
   /** Every styled cell as [row, col, style] triples (sparse). */

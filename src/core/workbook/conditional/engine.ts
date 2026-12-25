@@ -1,14 +1,20 @@
 // SPDX-License-Identifier: MIT
 /**
  * What the conditional formats of a worksheet make of each of its cells. The
- * looks are kept until something in the workbook changes, and so is what a
- * rule has to know of all its cells together.
+ * looks are kept until something in the workbook changes, and what a rule has
+ * to know of all its cells together until one of these does.
  */
 import { type AstNode, isFormula } from '../../formula';
-import { coerceToText, EMPTY_VALUE, errorValue, type FormulaValue } from '../../formula/value';
+import {
+  coerceToText,
+  type ColumnData,
+  EMPTY_VALUE,
+  errorValue,
+  type FormulaValue,
+} from '../../formula/value';
 import type { Worksheet } from '../worksheet';
 import { compares, hasText, holds, isInPeriod, saysYes } from './match';
-import { repeatedKeys, repeatKey, RuleNumbers } from './numbers';
+import { isRepeatable, RuleFacts, type RuleNumbers } from './numbers';
 import { movedAst, operandValue } from '../rules/operand';
 import {
   type CellConditionalFormat,
@@ -27,6 +33,8 @@ import { stylesTogether } from './style';
 /** What the engine asks of the workbook. */
 export interface FormatHost {
   evaluate(sheet: Worksheet, row: number, col: number): FormulaValue;
+  /** Rows `top..bottom` of a column at once; null outside the worksheet. */
+  column(sheet: Worksheet, col: number, top: number, bottom: number): ColumnData | null;
   /** A formula as it is `rows` rows further down, worked out for the cell at `row`, `col`. */
   evaluateFormula(sheet: Worksheet, ast: AstNode, rows: number, row: number, col: number): FormulaValue;
   /** Today as a serial number. */
@@ -49,45 +57,20 @@ const MAX_KEPT_LOOKS = 200_000;
 /** More than the columns of any worksheet, to number its cells. */
 const COLUMNS = 1 << 15;
 
-/** What a rule has to know of all its cells, found out when it is first asked for. */
-class RuleFacts {
-  private numbersKnown?: RuleNumbers;
-  private repeatedKnown?: ReadonlySet<string>;
-  /** The limits that are the same for every cell. */
-  readonly limits = new Map<Limit, number | null>();
-
-  constructor(private readonly values: () => Iterable<FormulaValue>) {}
-
-  get numbers(): RuleNumbers {
-    if (!this.numbersKnown) {
-      const found: number[] = [];
-      for (const value of this.values()) {
-        if (value.type === 'number') found.push(value.value);
-      }
-      this.numbersKnown = RuleNumbers.of(found);
-    }
-    return this.numbersKnown;
-  }
-
-  get repeated(): ReadonlySet<string> {
-    this.repeatedKnown ??= repeatedKeys(keysOf(this.values()));
-    return this.repeatedKnown;
-  }
-}
-
-function* keysOf(values: Iterable<FormulaValue>): Iterable<string | null> {
-  for (const value of values) yield repeatKey(value);
-}
-
+/** What was found out since the last change. */
 interface Kept {
   revision: number;
   /** By the number of the cell. */
   looks: Map<number, ConditionalLook | null>;
   facts: Map<CellConditionalFormat, RuleFacts>;
+  /** The limits that are the same for every cell. */
+  limits: Map<Limit, number | null>;
 }
 
 export class ConditionalFormats {
-  private kept = new WeakMap<Worksheet, Kept>();
+  private readonly kept = new WeakMap<Worksheet, Kept>();
+  /** What was last found out of the cells of each rule, which may still hold after a change. */
+  private readonly facts = new WeakMap<Worksheet, WeakMap<CellConditionalFormat, RuleFacts>>();
 
   constructor(private readonly host: FormatHost) {}
 
@@ -111,7 +94,7 @@ export class ConditionalFormats {
     const revision = this.host.revision();
     let kept = this.kept.get(sheet);
     if (kept?.revision !== revision) {
-      kept = { revision, looks: new Map(), facts: new Map() };
+      kept = { revision, looks: new Map(), facts: new Map(), limits: new Map() };
       this.kept.set(sheet, kept);
     }
     return kept;
@@ -170,10 +153,8 @@ export class ConditionalFormats {
         return isInPeriod(value, rule.period, this.host.today());
       case 'formula':
         return saysYes(this.operand(rule.formula, at));
-      case 'repeat': {
-        const key = repeatKey(value);
-        return key !== null && this.factsOf(at, kept).repeated.has(key) === (rule.which === 'duplicate');
-      }
+      case 'repeat':
+        return isRepeatable(value) && this.factsOf(at, kept).repeats(value) === (rule.which === 'duplicate');
       case 'rank': {
         if (value.type !== 'number') return false;
         const { numbers } = this.factsOf(at, kept);
@@ -192,13 +173,12 @@ export class ConditionalFormats {
   }
 
   private scaled(rule: ScaleRule, value: number, at: Place, kept: Kept): ConditionalLook | null {
-    const facts = this.factsOf(at, kept);
     if (rule.kind === 'colorScale') {
-      const stops = this.limits(rule.stops, at, facts);
+      const stops = this.limits(rule.stops, at, kept);
       return stops && { style: { backgroundColor: scaleColor(rule, stops, value) } };
     }
     if (rule.kind === 'dataBar') {
-      const ends = this.limits([rule.min, rule.max], at, facts);
+      const ends = this.limits([rule.min, rule.max], at, kept);
       return (
         ends && {
           style: {},
@@ -207,7 +187,7 @@ export class ConditionalFormats {
         }
       );
     }
-    const limits = this.limits(rule.limits, at, facts);
+    const limits = this.limits(rule.limits, at, kept);
     const icon = limits && iconFor(rule, limits, value);
     // Where no icon is for a number, the cell still leaves out the number.
     return limits && (icon !== null || rule.iconOnly)
@@ -218,18 +198,28 @@ export class ConditionalFormats {
   private factsOf({ sheet, cf }: Place, { facts }: Kept): RuleFacts {
     let own = facts.get(cf);
     if (!own) {
-      own = new RuleFacts(() => this.valuesOf(sheet, cf));
+      let known = this.facts.get(sheet);
+      if (!known) this.facts.set(sheet, (known = new WeakMap()));
+      const columns = this.columnsOf(sheet, cf);
+      own = known.get(cf);
+      if (!own?.holdFor(columns)) {
+        own = new RuleFacts(columns);
+        known.set(cf, own);
+      }
       facts.set(cf, own);
     }
     return own;
   }
 
-  private *valuesOf(sheet: Worksheet, cf: CellConditionalFormat): Iterable<FormulaValue> {
+  private columnsOf(sheet: Worksheet, cf: CellConditionalFormat): ColumnData[] {
+    const columns: ColumnData[] = [];
     for (const { top, left, bottom, right } of areasOf(cf)) {
-      for (let row = top; row <= bottom; row++) {
-        for (let col = left; col <= right; col++) yield this.host.evaluate(sheet, row, col);
+      for (let col = left; col <= right; col++) {
+        const column = this.host.column(sheet, col, top, bottom);
+        if (column) columns.push(column);
       }
     }
+    return columns;
   }
 
   private operand(operand: Operand, { sheet, cf, row, col }: Place): FormulaValue {
@@ -241,10 +231,10 @@ export class ConditionalFormats {
   }
 
   /** The limits of a scale as numbers, or null when one of them is none. */
-  private limits(limits: readonly Limit[], at: Place, facts: RuleFacts): number[] | null {
-    const { numbers } = facts;
+  private limits(limits: readonly Limit[], at: Place, kept: Kept): number[] | null {
+    const { numbers } = this.factsOf(at, kept);
     const found = limits.map((limit, i) => {
-      let known = facts.limits.get(limit);
+      let known = kept.limits.get(limit);
       if (known === undefined) {
         // An end of a bar that takes in 0.
         known =
@@ -253,7 +243,7 @@ export class ConditionalFormats {
               ? Math.min(0, numbers.lowest)
               : Math.max(0, numbers.highest)
             : this.limit(limit, at, numbers);
-        facts.limits.set(limit, known);
+        kept.limits.set(limit, known);
       }
       return known;
     });

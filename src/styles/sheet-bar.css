@@ -131,7 +131,7 @@
   }
 
   /* A plain CSV document has no worksheet strip: the grid takes the row. */
-  #app.sheet-tabs-vertical .app-content:has(+ .sheet-bar[hidden]) {
+  #app.sheet-tabs-vertical.no-sheet-tabs .app-content {
     grid-column: 1 / -1;
   }
 

@@ -6,15 +6,16 @@ import { numberValue, type ValueGrid } from '../value';
 import {
   collectNumbers,
   DIV0_ERR,
-  gridOf,
   NUM_ERR,
   numberOf,
   optionalNumber,
   roundTo,
   sameShape,
+  scannedGrid,
   VALUE_ERR,
 } from './helpers';
 import { EACH, functionGroup, type FunctionDef } from './contract';
+import { sumOfProducts } from './whole-columns';
 
 const { defs, def } = functionGroup();
 
@@ -95,6 +96,7 @@ def({
   signature: 'PRODUCT(number1, …)',
   example: '=PRODUCT(A1:A5)',
   category: 'math',
+  ofNumbers: true,
   call: (args) => {
     const numbers: number[] = [];
     for (const arg of args) {
@@ -118,7 +120,7 @@ def({
   call: (args) => {
     const grids: ValueGrid[] = [];
     for (const arg of args) {
-      const g = gridOf(arg);
+      const g = scannedGrid(arg);
       if (!g.ok) {
         return g.error;
       }
@@ -128,6 +130,10 @@ def({
         return VALUE_ERR;
       }
       grids.push(g.grid);
+    }
+    const sum = sumOfProducts(grids);
+    if (sum) {
+      return sum;
     }
     const { rows, cols } = grids[0];
     let total = 0;

@@ -23,12 +23,19 @@ formula/value.ts          value model, error set, coercion rules, documented lim
       ↑
       ├── formula/criteria.ts      criteria parsing, safe wildcard matching
       ├── formula/columnar.ts      criteria scans over typed columns (COUNTIFS, SUMIFS, …)
+      ├── formula/row-groups.ts    the rows of a column by the value they hold
+      ├── formula/column-notes.ts  what scans found out about a column, kept with it
+      ├── formula/tally.ts         running sums, counts and extremes of a range (SUM, AVERAGE, MIN, …)
+      ├── formula/in-order.ts      searches in numbers that are in order
+      ├── formula/column-grid.ts   a computed array of one long column, as typed arrays
+      ├── formula/kept-results.ts  what was worked out from a range alone, kept with the range
       ├── formula/date.ts          the UTC date-serial scale, DATEDIF
       ├── formula/text.ts          code-point-safe text helpers
       ├── formula/text-format.ts   TEXT(): plain numbers and dates, the rest through format-draw.ts
       ├── formula/format-*.ts      number format codes: reading (code), drawing (draw, date), names
       ├── formula/text-number.ts   numbers, dates and times written as text (VALUE, DATEVALUE)
       ├── formula/refs.ts          A1 references and quoted worksheet names
+      ├── formula/plain-refs.ts    the references of a formula in plain notation, without its tokens
       ├── formula/spread.ts        one result per cell of ranges and arrays
       ├── formula/special-functions.ts   gamma, beta, error and Bessel functions
       ↑
@@ -43,6 +50,7 @@ formula/tokenizer.ts, ref-toggle.ts   lexing, F4 cycling
 formula/ast.ts            what a parsed formula is made of
 formula/parser.ts, evaluator.ts, rewrite.ts, ref-scan.ts, completion.ts
 formula/operators.ts      what `+`, `&`, `=` and the others do with two values
+formula/column-math.ts    the same for whole columns, by the rules of operators.ts
 formula/areas.ts          the cells that references, their operators and OFFSET or INDIRECT name
 formula/eval-context.ts   what a formula is evaluated against (the workbook supplies it)
 formula/range-grid.ts     worksheet ranges as grids, read once per context
@@ -100,7 +108,11 @@ recomputing everything after every change, and it was removed inside the
 TypeScript engine — shared parsed formulas, typed-column criteria scans
 that call the same `matchesCriterion`, and narrow invalidation — with the
 cell-by-cell paths kept as the reference the new ones are tested against
-(see [million-row-demo.md](../operations/million-row-demo.md)). The same
+(see [million-row-demo.md](../operations/million-row-demo.md)). The work of
+2026-12 did the same for running totals, sorted lists and operators over whole
+columns, and measured the alternative: a sum or a comparison over a column is
+as fast in TypeScript as in Rust once the column has been copied there (see
+[performance-principles.md](../operations/performance-principles.md)). The same
 reasoning applies to moving evaluation into a worker:
 the engine has no worker infrastructure, and the existing cooperative
 time-slicer (`scheduler.ts`) is the established pattern for keeping long

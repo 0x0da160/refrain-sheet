@@ -238,7 +238,7 @@ describe('RSF codec: date formats', () => {
 
   it('writes the date code inside a number format an older reader still reads as a plain number', () => {
     const tree = rsfTree(encodeRsf(withDate(date('yyyy/mm/dd'))));
-    expect(tree.sheets[0].styles.A1.numberFormat).toEqual({
+    expect(tree.sheets[0].looks[0].style.numberFormat).toEqual({
       kind: 'number',
       decimals: 0,
       thousands: false,
@@ -256,18 +256,18 @@ describe('RSF codec: date formats', () => {
 
   it('keeps a code this release cannot draw, so the file opens and saves it back unchanged', () => {
     const tree = rsfTree(encodeRsf(withDate(date('yyyy/mm/dd'))));
-    tree.sheets[0].styles.A1.numberFormat.dateFormat = 'yyyy年mm月dd日';
+    tree.sheets[0].looks[0].style.numberFormat.dateFormat = 'yyyy年mm月dd日';
     const decoded = decodeRsf(rsfFromTree(tree));
     expect(decoded.ok).toBe(true);
     if (!decoded.ok) return;
     expect(decoded.data.styles?.[0][2].numberFormat).toEqual(date('yyyy年mm月dd日'));
     const again = rsfTree(encodeRsf(decoded.data));
-    expect(again.sheets[0].styles.A1.numberFormat.dateFormat).toBe('yyyy年mm月dd日');
+    expect(again.sheets[0].looks[0].style.numberFormat.dateFormat).toBe('yyyy年mm月dd日');
   });
 
   it('reads a date code with any valid decimals and separator as the one spelling', () => {
     const tree = rsfTree(encodeRsf(withDate(date('yyyy/mm/dd'))));
-    Object.assign(tree.sheets[0].styles.A1.numberFormat, { decimals: 2, thousands: true });
+    Object.assign(tree.sheets[0].looks[0].style.numberFormat, { decimals: 2, thousands: true });
     const decoded = decodeRsf(rsfFromTree(tree));
     expect(decoded.ok).toBe(true);
     if (decoded.ok) expect(decoded.data.styles?.[0][2].numberFormat).toEqual(date('yyyy/mm/dd'));
@@ -281,7 +281,7 @@ describe('RSF codec: date formats', () => {
     ['longer than 64 characters', { dateFormat: 'y'.repeat(MAX_DATE_FORMAT_LENGTH + 1) }],
   ])('refuses a date code %s as bad-shape', (_, change) => {
     const tree = rsfTree(encodeRsf(withDate(date('yyyy/mm/dd'))));
-    Object.assign(tree.sheets[0].styles.A1.numberFormat, change);
+    Object.assign(tree.sheets[0].looks[0].style.numberFormat, change);
     const decoded = decodeRsf(rsfFromTree(tree));
     expect(decoded.ok).toBe(false);
     if (!decoded.ok) expect(decoded.error).toBe('bad-shape');
@@ -289,13 +289,17 @@ describe('RSF codec: date formats', () => {
 
   it('accepts a 64-character code', () => {
     const tree = rsfTree(encodeRsf(withDate(date('yyyy/mm/dd'))));
-    tree.sheets[0].styles.A1.numberFormat.dateFormat = 'y'.repeat(MAX_DATE_FORMAT_LENGTH);
+    tree.sheets[0].looks[0].style.numberFormat.dateFormat = 'y'.repeat(MAX_DATE_FORMAT_LENGTH);
     expect(decodeRsf(rsfFromTree(tree)).ok).toBe(true);
   });
 
   it('writes a number format without a date code exactly as before', () => {
     const tree = rsfTree(encodeRsf(withDate({ kind: 'number', decimals: 2, thousands: true })));
-    expect(tree.sheets[0].styles.A1.numberFormat).toEqual({ kind: 'number', decimals: 2, thousands: true });
+    expect(tree.sheets[0].looks[0].style.numberFormat).toEqual({
+      kind: 'number',
+      decimals: 2,
+      thousands: true,
+    });
   });
 });
 

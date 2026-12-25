@@ -14,8 +14,7 @@ import { sliceTimer } from '../../../scheduler';
 import { type Area, areaLabel, LAST_ROW, readArea } from '../area';
 import type { FormatChange } from '../format-change';
 import { shiftStoredFormula } from '../formula-shift';
-import { XmlSink } from '../write/package';
-import { type ElementSpan, opened, prefixed, type Splice, spliced, withAttr } from '../raw-xml';
+import { type ElementSpan, opened, prefixed, type Splice, withAttr } from '../raw-xml';
 import { sameValue } from '../result-check';
 import { textElement } from '../write/shared-strings';
 import { eachLine, type RowVisibility } from '../hidden-change';
@@ -71,8 +70,8 @@ export interface SheetPatch {
 }
 
 export interface PatchedSheet {
-  /** The new part, or null when nothing in it changed. */
-  bytes: Uint8Array | null;
+  /** What is replaced in the part; nothing when it stays as it is. */
+  splices: readonly Splice[];
   /** Whether a cell got a formula that had none, or lost the one it had. */
   formulasMoved: boolean;
 }
@@ -183,14 +182,9 @@ class SheetPatcher {
   }
 
   result(): PatchedSheet {
-    const { src, splices, formulasMoved } = this;
-    if (splices.length === 0) {
-      return { bytes: null, formulasMoved };
-    }
     // What is put in front of a cell was made before it.
-    const sink = new XmlSink('');
-    spliced(src, splices).forEach((text) => sink.push(text));
-    return { bytes: sink.bytes(), formulasMoved };
+    const { splices, formulasMoved } = this;
+    return { splices, formulasMoved };
   }
 
   private splice(from: number, to: number, text: string): void {
@@ -270,12 +264,23 @@ class SheetPatcher {
    */
   private endOfPlainCells(from: number): number {
     const { src, prefix } = this;
-    const end = src.indexOf(`</${prefix}sheetData`, from);
-    const plain = ['<!', '<?', prefix === '' ? ':row' : '<row'].every((text) => {
-      const at = src.indexOf(text, from);
-      return at < 0 || at > end;
-    });
+    // One in a comment after the cells is found out below, by the comment.
+    const end = src.lastIndexOf(`</${prefix}sheetData`);
+    const plain = ['<!', '<?', prefix === '' ? ':row' : '<row'].every((text) => !this.has(text, from, end));
     return plain ? end : -1;
+  }
+
+  /** Whether `text` stands between two offsets. A search for a rare character is many times faster than one for `<`. */
+  private has(text: string, from: number, to: number): boolean {
+    const { src } = this;
+    const rare = text.startsWith('<') ? text.slice(1) : text;
+    const before = text.length - rare.length;
+    for (let at = src.indexOf(rare[0], from); at >= 0 && at < to; at = src.indexOf(rare[0], at + 1)) {
+      if (src.startsWith(text, at - before)) {
+        return true;
+      }
+    }
+    return false;
   }
 
   private async patchRows(): Promise<boolean> {

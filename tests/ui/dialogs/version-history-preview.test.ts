@@ -8,7 +8,9 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { getLocale, setLocale, t } from '../../../src/app/i18n';
-import { encodeRsfBody, type RsfHistorySnapshot, type RsfWorkbookData } from '../../../src/core/rsf/codec';
+import type { RsfWorkbookData } from '../../../src/core/rsf/codec';
+import { RsfHistorySnapshot } from '../../../src/core/rsf/history';
+import { versionOf } from '../../support/rsf-data';
 import { shimDialogElement } from '../../support/dialog-shim';
 
 beforeEach(() => {
@@ -34,7 +36,7 @@ function snapshotWithSheets(
       cells: sheet.cells,
     })),
   };
-  return { timestamp: Date.UTC(2026, 0, 1, 12, 0, 0), bytes: encodeRsfBody(workbook) };
+  return versionOf(Date.UTC(2026, 0, 1, 12, 0, 0), workbook);
 }
 
 function snapshotWith(cells: Array<[number, number, string]>): RsfHistorySnapshot {
@@ -126,9 +128,9 @@ describe('Version history: Preview action', () => {
     expect(cellText(preview, 0, 0)).toBe('b');
   });
 
-  it('reports a decode failure for bytes that are not a valid snapshot', async () => {
+  it('reports a decode failure for a version that is not a workbook', async () => {
     const { Dialogs } = await import('../../../src/ui/dialogs');
-    const corrupt: RsfHistorySnapshot = { timestamp: Date.UTC(2026, 0, 1), bytes: new Uint8Array([1, 2, 3]) };
+    const corrupt = new RsfHistorySnapshot(Date.UTC(2026, 0, 1), [1, 2, 3]);
     void new Dialogs().chooseVersionHistory(true, undefined, [corrupt]);
 
     clickPreviewButton();

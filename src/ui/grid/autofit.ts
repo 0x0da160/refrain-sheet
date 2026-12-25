@@ -35,6 +35,8 @@ export interface AutoFitInput {
   visibleRows: number[];
   /** The width the text of a data row needs in px, in the look of its cell; of the header without a row. */
   measure(text: string, row?: number): number;
+  /** Says of most text that needs no more than `width` that it does so, in less time than measuring takes. */
+  surelyFits?(text: string, row: number, width: number): boolean;
   /** Non-text horizontal chrome of a cell (padding + borders) in px. */
   cellChrome: number;
   /** Non-text horizontal chrome of the header (padding + resize handle) in px. */
@@ -96,11 +98,11 @@ export function planAutoFit(input: AutoFitInput): AutoFitResult {
   let measuredRows = 0;
   for (const r of rows) {
     const chrome = roomy?.row === r ? roomy.chrome : input.cellChrome;
-    const w = input.measure(input.getDisplayValue(r), r) + chrome;
-    if (w > needed) {
-      needed = w;
-    }
+    const text = input.getDisplayValue(r);
     measuredRows += 1;
+    if (!input.surelyFits?.(text, r, needed - chrome)) {
+      needed = Math.max(needed, input.measure(text, r) + chrome);
+    }
   }
   return {
     width: Math.max(min, Math.min(max, Math.ceil(needed))),

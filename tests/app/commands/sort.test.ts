@@ -50,6 +50,12 @@ describe('sort value comparison', () => {
     expect(compareSortValues('apple', '')).toBeLessThan(0);
     expect(compareSortValues('  ', '')).toBe(0); // both blank (whitespace-only counts as blank)
   });
+
+  it('numbers sort before texts, so a column that mixes them has one order', () => {
+    const mixed = ['9', '1a', '10', 'b', '-3', '', '2 5'];
+    expect([...mixed].sort(compareSortValues)).toEqual(['-3', '9', '10', '1a', '2 5', 'b', '']);
+    expect([...mixed].reverse().sort(compareSortValues)).toEqual(['-3', '9', '10', '1a', '2 5', 'b', '']);
+  });
 });
 
 describe('sortDataTop', () => {
@@ -122,6 +128,39 @@ describe('computeSortOrder', () => {
     };
     const order = computeSortOrder(sort, 4, null, get);
     expect(order.slice(1).map((r) => values[r][0])).toEqual(['banana', 'apple', 'cherry']);
+  });
+
+  it('puts texts before numbers in descending order, and blanks last in both directions', () => {
+    const mixed = ['9', '', '1a', '10', 'b'];
+    const sorted = (ascending: boolean): string[] =>
+      computeSortOrder(
+        { top: 0, left: 0, bottom: 4, right: 0, headerRow: false, keys: [{ col: 0, ascending }] },
+        5,
+        null,
+        (r) => mixed[r],
+      ).map((r) => mixed[r]);
+    expect(sorted(true)).toEqual(['9', '10', '1a', 'b', '']);
+    expect(sorted(false)).toEqual(['b', '1a', '10', '9', '']);
+  });
+
+  it('reads each sorted cell once', () => {
+    let reads = 0;
+    const sort: SheetSort = {
+      top: 0,
+      left: 0,
+      bottom: 99,
+      right: 1,
+      headerRow: false,
+      keys: [
+        { col: 0, ascending: true },
+        { col: 1, ascending: false },
+      ],
+    };
+    computeSortOrder(sort, 100, null, (r, c) => {
+      reads++;
+      return String((r * 37 + c) % 10);
+    });
+    expect(reads).toBe(200);
   });
 
   it('is stable: rows tying on every key keep their original relative order', () => {

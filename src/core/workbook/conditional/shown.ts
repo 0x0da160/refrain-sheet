@@ -4,7 +4,7 @@ import { formatCellValue } from '../cell/number-format';
 import type { CellStyle } from '../cell/style';
 import type { Workbook } from '../workbook';
 import type { Worksheet } from '../worksheet';
-import type { IconChoice } from './rule';
+import { type CellConditionalFormat, type IconChoice, isStyled } from './rule';
 import type { CellBar } from './scale';
 import type { SparklinePicture } from '../sparkline/picture';
 import { styleUnder } from './style';
@@ -49,12 +49,28 @@ export function shownStyle(
   return out;
 }
 
+const changingText = new WeakMap<readonly CellConditionalFormat[], boolean>();
+
+/** Whether one of the rules of a worksheet can have a cell show its value otherwise, or not at all. */
+export function rulesChangeText(rules: readonly CellConditionalFormat[]): boolean {
+  let changes = changingText.get(rules);
+  if (changes === undefined) {
+    changes = rules.some(({ rule }) =>
+      isStyled(rule)
+        ? rule.style.numberFormat !== undefined
+        : (rule.kind === 'dataBar' && rule.barOnly) || (rule.kind === 'iconSet' && rule.iconOnly),
+    );
+    changingText.set(rules, changes);
+  }
+  return changes;
+}
+
 /**
  * A cell's text: in the number format a rule gives it, and none where a bar
  * or an icon stands alone or the sheet does not show zeros.
  */
 export function shownText(doc: Workbook, sheet: Worksheet, row: number, col: number): string {
-  const look = doc.getConditionalLook(row, col, sheet);
+  const look = rulesChangeText(sheet.conditionalFormats) ? doc.getConditionalLook(row, col, sheet) : null;
   const value = doc.evaluateInSheet(sheet, row, col);
   const isHiddenZero = sheet.displayLook.hidesZeros && value.type === 'number' && value.value === 0;
   return look?.hidesValue || isHiddenZero

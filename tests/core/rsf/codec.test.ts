@@ -12,11 +12,11 @@ import { getRsfCodec, initCsvEngine, setCsvEngineForTesting } from '../../../src
 import {
   decodeRsfHistorySnapshot,
   decodeRsfWorkbook,
-  encodeRsfBody,
   encodeRsfWorkbook,
   MAX_RSF_BODY_BYTES,
   MAX_RSF_HISTORY_SNAPSHOTS,
   packRsfJsonText,
+  rsfContent,
   rsfJsonText,
   unpackRsfJsonText,
   type RsfWorkbookData,
@@ -24,6 +24,7 @@ import {
 } from '../../../src/core/rsf/codec';
 import { RsfDocument } from '../../../src/core/rsf/document';
 import { readSimpleZstdFrame, writeRawZstdFrame } from '../../../src/core/rsf/zstd-frame';
+import { stylesOf, versionOf, versionsOf } from '../../support/rsf-data';
 import { rsfFromTree, rsfTree } from '../../support/rsf-single-sheet';
 import type { CellValidation } from '../../../src/core/workbook/validation/rule';
 
@@ -217,7 +218,7 @@ describe('.rsf codec: round trips', () => {
   });
 
   it('round-trips version history snapshots, which decode on their own', () => {
-    const snapshot = { timestamp: 1_700_000_000_000, bytes: encodeRsfBody(book) };
+    const snapshot = versionOf(1_700_000_000_000, book);
     const decoded = decodeRsfWorkbook(
       encodeRsfWorkbook({ ...book, history: [snapshot], historyMaxOverride: 3 }),
     );
@@ -253,25 +254,40 @@ describe('.rsf codec: round trips', () => {
         { id: 's2', name: 'Two', rowCount: 1, columnCount: 1, cells: [[0, 0, 'new sheet']] },
       ],
     };
-    const history = [v1, v2, v3].map((v, i) => ({
-      timestamp: 1_700_000_000_000 + i,
-      bytes: encodeRsfBody(v),
-    }));
+    const history = [v1, v2, v3].map((v, i) => versionOf(1_700_000_000_000 + i, v));
     const encoded = encodeRsfWorkbook({ ...v3, history });
     const stored = rsfTree(encoded).history as { deltas: unknown[]; snapshots?: unknown };
     expect(stored.snapshots).toBeUndefined();
     expect(stored.deltas).toHaveLength(3);
     const decoded = decodeRsfWorkbook(encoded);
-    expect(decoded.ok && decoded.data.history).toEqual(history);
+    expect(decoded.ok && JSON.stringify(versionsOf(decoded.data.history))).toBe(
+      JSON.stringify(versionsOf(history)),
+    );
+  });
+
+  it('opens a file whose version further back does not fit, and fails only that version', () => {
+    const t = rsfTree(
+      encodeRsfWorkbook({ ...book, history: [1, 2, 3].map((n) => versionOf(1_700_000_000_000 + n, book)) }),
+    );
+    t.history.deltas[0].delta = { o: { sheets: { a: [[5, { v: 1 }]] } } };
+    const decoded = decodeTree(t);
+    if (!decoded.ok) throw new Error(decoded.error);
+    expect(decoded.data.history!.map((version) => decodeRsfHistorySnapshot(version).ok)).toEqual([
+      false,
+      true,
+      true,
+    ]);
   });
 
   it('keeps a long history small: each save adds only what changed', () => {
     const rows = Array.from({ length: 500 }, (_, r): [number, number, string] => [r, 0, `row ${r}`]);
     const big: RsfWorksheetData = { id: 's1', name: 'S', rowCount: 500, columnCount: 1, cells: rows };
-    const history = Array.from({ length: 20 }, (_, i) => ({
-      timestamp: 1_700_000_000_000 + i,
-      bytes: encodeRsfBody({ delimiter: ',', sheets: [{ ...big, cells: [...rows, [499, 0, `save ${i}`]] }] }),
-    }));
+    const history = Array.from({ length: 20 }, (_, i) =>
+      versionOf(1_700_000_000_000 + i, {
+        delimiter: ',',
+        sheets: [{ ...big, cells: [...rows, [499, 0, `save ${i}`]] }],
+      }),
+    );
     const withHistory = rsfJsonText({ delimiter: ',', sheets: [big], history }).length;
     const without = rsfJsonText({ delimiter: ',', sheets: [big] }).length;
     // Twenty full copies would add about 150 KB; twenty deltas add about 2.4 KB.
@@ -280,11 +296,11 @@ describe('.rsf codec: round trips', () => {
 
   it('reads full-copy snapshots, as earlier releases wrote them', () => {
     const t = JSON.parse(rsfJsonText(book)) as Record<string, unknown>;
-    const workbook = JSON.parse(new TextDecoder().decode(encodeRsfBody(book))) as unknown;
+    const workbook = JSON.parse(JSON.stringify(rsfContent(book))) as unknown;
     t.history = { enabled: true, snapshots: [{ at: '2023-11-14T22:13:20.000Z', workbook }] };
     const decoded = decodeTree(t);
-    expect(decoded.ok && decoded.data.history).toEqual([
-      { timestamp: 1_700_000_000_000, bytes: encodeRsfBody(book) },
+    expect(decoded.ok && versionsOf(decoded.data.history)).toEqual([
+      { timestamp: 1_700_000_000_000, workbook },
     ]);
   });
 
@@ -340,14 +356,16 @@ describe('.rsf codec: compact JSON', () => {
     expect(tree.sheets[0].lines).toBeUndefined();
   });
 
-  it('keys styles and comments by A1 reference', () => {
+  it('says a style once, with the cells that have it, and keys comments by A1 reference', () => {
     const tree = rsfTree(
       encodeRsfWorkbook({
         ...book,
-        sheets: [{ ...sheet, styles: [[2, 1, { bold: true }]], comments: [[0, 2, 'note']] }],
+        sheets: [{ ...sheet, styles: stylesOf([[2, 1, { bold: true }]]), comments: [[0, 2, 'note']] }],
       }),
     );
-    expect(tree.sheets[0].styles).toEqual({ B3: { bold: true } });
+    expect(tree.version).toBe(2);
+    expect(tree.sheets[0].looks).toEqual([{ cells: ['B3'], style: { bold: true } }]);
+    expect(tree.sheets[0].styles).toBeUndefined();
     expect(tree.sheets[0].comments).toEqual({ C1: 'note' });
   });
 });
@@ -370,7 +388,7 @@ describe('.rsf codec: validation of hand-edited files', () => {
 
   it('rejects an unknown document version as bad-version', () => {
     const t = tree();
-    t.version = 2;
+    t.version = 3;
     expect(decodeTree(t)).toEqual({ ok: false, error: 'bad-version' });
   });
 

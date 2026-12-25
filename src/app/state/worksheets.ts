@@ -15,13 +15,14 @@ import { sortReader } from './cell-text';
 import { filterSourceOf } from './filter-source';
 import { firstCell } from './hidden-lines';
 import { ruleRewrites } from './rule-rewrites';
+import { rewritesOn } from './structural-rewrites';
 import { objectPlaceRewrites, placeRewrites } from './links';
 import {
   formulaReferencesSheet,
   invalidateSheetRefsInFormula,
   renameSheetInFormula,
 } from '../../core/formula';
-import type { CellChange, HistoryEntry, Operation } from '../../core/workbook/history';
+import type { HistoryEntry, Operation } from '../../core/workbook/history';
 import { MAX_WORKSHEETS, NEW_DOC_COLS, NEW_DOC_ROWS, type RsfDocument } from '../../core/rsf/document';
 import { computeSortOrder, sortsEqual, type SheetSort } from '../../core/workbook/sort';
 import type { Worksheet } from '../../core/workbook/worksheet';
@@ -517,19 +518,8 @@ export class WorksheetsState {
     const ops: Operation[] = [{ type: 'sheets', op: { action: 'rename', sheetId, before, after: name } }];
     // Redo renames first, then rewrites the references; undo replays these in
     // reverse, restoring the references before restoring the old name.
-    for (const target of doc.sheets) {
-      const changes: CellChange[] = [];
-      for (const { row, col, src } of target.listFormulaCells()) {
-        const after = renameSheetInFormula(src, before, name);
-        if (after !== src) {
-          changes.push({ row, col, before: src, after });
-        }
-      }
-      if (changes.length > 0) {
-        ops.push({ type: 'cells', changes, sheetId: target.id });
-      }
-    }
     const renamed = (formula: string): string => renameSheetInFormula(formula, before, name);
+    ops.push(...rewritesOn(doc.sheets, renamed));
     ops.push(...placeRewrites(doc, renamed), ...objectPlaceRewrites(doc, renamed));
     ops.push(...ruleRewrites(doc.sheets, renamed));
     const applied = this.state.pushEntry(tab, { label: 'history.renameSheet', ops });
@@ -601,18 +591,7 @@ export class WorksheetsState {
     const withoutThem = (src: string): string =>
       doomed.reduce((text, sheet, i) => invalidateSheetRefsInFormula(text, sheet.name, orders[i]), src);
     const kept = doc.sheets.filter((sheet) => !doomed.includes(sheet));
-    for (const target of kept) {
-      const changes: CellChange[] = [];
-      for (const { row, col, src } of target.listFormulaCells()) {
-        const after = withoutThem(src);
-        if (after !== src) {
-          changes.push({ row, col, before: src, after });
-        }
-      }
-      if (changes.length > 0) {
-        ops.push({ type: 'cells', changes, sheetId: target.id });
-      }
-    }
+    ops.push(...rewritesOn(kept, withoutThem));
     ops.push(...ruleRewrites(kept, withoutThem));
     // Charts showing a deleted worksheet keep its data; undo puts their ranges back.
     ops.push(...embedChartData(doc.sheets, ids, doc).map((own) => ({ type: 'objects' as const, ...own })));

@@ -96,8 +96,8 @@ describe('cell fonts: the .rsf file', () => {
       runs: [{ text: 'Hello ' }, { text: 'world', fontFamily: 'Courier New', fontSize: 18 }],
     };
     doc.setCellStyleOn(undefined, 0, 0, style);
-    const tree = rsfTree(doc.toBytes()) as { sheets: Array<{ styles: Record<string, unknown> }> };
-    expect(tree.sheets[0].styles.A1).toEqual(style);
+    const tree = rsfTree(doc.toBytes()) as { sheets: Array<{ looks: Array<{ style: unknown }> }> };
+    expect(tree.sheets[0].looks[0].style).toEqual(style);
     const loaded = RsfDocument.fromBytes(doc.toBytes(), 't.rsf');
     expect(loaded.ok && loaded.doc.getStyle(0, 0)).toEqual(style);
   });

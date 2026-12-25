@@ -111,7 +111,9 @@ function detailCells(i, overrides = new Map()) {
 /** What the summary sheet must display: the result of every one of its formulas. */
 function summaryCells(conditions, overrides = new Map()) {
   const cells = [];
-  const put = (a1, value) => cells.push([...ref(a1), String(value)]);
+  // A cell shows a number to 15 significant digits.
+  const shown = (value) => String(typeof value === 'number' ? Number(value.toPrecision(15)) : value);
+  const put = (a1, value) => cells.push([...ref(a1), shown(value)]);
   const total = aggregate(data, conditions, overrides);
   put(SUMMARY.sales, total.sales);
   put(SUMMARY.count, total.count);
@@ -467,7 +469,7 @@ async function run() {
 
   // 3. Search every cell of the detail sheet (the cell inputs).
   const settled = { texts: [{ selector: '.find-count, .find-error' }] };
-  await page.keyboard.press('Control+f');
+  await page.keyboard.press('Control+h'); // the Find and Replace panel, which reports the exact counts
   await page.waitForSelector('.find-input');
   const lastSlip = `SL-${pad(args.rows, 7)}`;
   await step(page, 'search: one slip number (1 match)', 'all', settled, () =>
@@ -567,8 +569,9 @@ async function run() {
   const dept2 = DEPARTMENTS[1].name;
   const category = CATEGORIES[1].name;
   await change(`department = ${dept2}`, SUMMARY.dept, dept2, { ...conditions, dept: dept2 });
-  await change('start date = 2025-04-01', SUMMARY.from, '2025-04-01', { ...conditions, from: '2025-04-01' });
-  await change('end date = 2025-09-30', SUMMARY.to, '2025-09-30', { ...conditions, to: '2025-09-30' });
+  // The workbook keeps its days as text; the leading apostrophe keeps a typed one text too.
+  await change('start date = 2025-04-01', SUMMARY.from, "'2025-04-01", { ...conditions, from: '2025-04-01' });
+  await change('end date = 2025-09-30', SUMMARY.to, "'2025-09-30", { ...conditions, to: '2025-09-30' });
   ok = await change(`category = ${category}`, SUMMARY.category, category, { ...conditions, category });
   if (!ok) return;
 

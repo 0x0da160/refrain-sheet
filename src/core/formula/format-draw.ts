@@ -17,7 +17,7 @@ import {
   type NumberParts,
   readFormatCode,
 } from './format-code';
-import { type CodeParts, drawDateParts, namesNeeded, partsShown } from './format-date';
+import { type CodeParts, drawDate, namesNeeded, partsShown } from './format-date';
 import { type DigitStyle, kanjiNumber, namesOf, plainNames, restyleDigits } from './format-names';
 import { numberToText } from './value';
 
@@ -104,10 +104,14 @@ function split({ digits, point }: Decimal): { whole: string; decimals: string } 
 export function fixedDigits(value: number, places: number, scale = 0): { whole: string; decimals: string } {
   const moved = value * 10 ** (places + scale);
   // Away from a half, the rounding errors of `moved` change nothing.
-  if (moved < 1e9 && Math.abs((moved % 1) - 0.5) > 1e-4) {
-    const digits = String(Math.round(moved)).padStart(places + 1, '0');
-    const point = digits.length - places;
-    return { whole: digits.slice(0, point), decimals: digits.slice(point) };
+  if (moved < 1e12 && Math.abs((moved % 1) - 0.5) > 0.01) {
+    const digits = String(Math.round(moved));
+    if (places === 0) {
+      return { whole: digits, decimals: '' };
+    }
+    const all = digits.padStart(places + 1, '0');
+    const point = all.length - places;
+    return { whole: all.slice(0, point), decimals: all.slice(point) };
   }
   const { digits, point } = decimalOf(value);
   const { whole, decimals } = split(
@@ -160,7 +164,85 @@ function drawDecimals(out: Drawing, parts: readonly CodePart[], decimals: string
   }
 }
 
+/** Digits in groups of three. */
+export function groupThousands(digits: string): string {
+  let at = digits.length % 3 || 3;
+  let out = digits.slice(0, at);
+  for (; at < digits.length; at += 3) {
+    out += `,${digits.slice(at, at + 3)}`;
+  }
+  return out;
+}
+
+/** A number code whose digits stand together, zeros last: `#,##0.00`, with text before and after it. */
+interface PlainNumber {
+  before: readonly CodePart[];
+  /** The fewest digits before the point. */
+  whole: number;
+  decimals: number;
+  after: readonly CodePart[];
+}
+
+/** By the number it is of; null for one that is not that plain. */
+const plainNumbers = new WeakMap<NumberParts, PlainNumber | null>();
+
+function plainNumberOf(number: NumberParts): PlainNumber | null {
+  let plain = plainNumbers.get(number);
+  if (plain === undefined) {
+    plain = readPlainNumber(number);
+    plainNumbers.set(number, plain);
+  }
+  return plain;
+}
+
+function readPlainNumber({ whole, decimals, exponent }: NumberParts): PlainNumber | null {
+  const isDigit = (part: CodePart): boolean => part.kind === 'digit';
+  const isZero = (part: CodePart): boolean => part.kind === 'digit' && part.place === '0';
+  const start = whole.findIndex(isDigit);
+  if (exponent || start < 0) {
+    return null;
+  }
+  const digits = whole.slice(start);
+  const ofDigits = (parts: readonly CodePart[]): number => {
+    const end = parts.findIndex((part) => !isDigit(part));
+    return end < 0 ? parts.length : end;
+  };
+  const count = ofDigits(digits);
+  const places = ofDigits(decimals ?? []);
+  const after = [...digits.slice(count), ...(decimals ?? []).slice(places)];
+  const zeros = digits.slice(0, count).filter(isZero).length;
+  return after.some(isDigit) ||
+    (decimals && digits.length > count) ||
+    !digits.slice(count - zeros, count).every(isZero) ||
+    digits.slice(0, count).some((part) => part.kind === 'digit' && part.place === '?') ||
+    !(decimals ?? []).slice(0, places).every(isZero)
+    ? null
+    : { before: whole.slice(0, start), whole: zeros, decimals: decimals ? places : -1, after };
+}
+
+function drawPlainNumber(
+  out: Drawing,
+  plain: PlainNumber,
+  { grouped, scale }: NumberParts,
+  value: number,
+): void {
+  const { before, after } = plain;
+  for (const part of before) out.add(part);
+  const { whole, decimals } = fixedDigits(value, Math.max(0, plain.decimals), scale);
+  const digits = (whole === '0' ? '' : whole).padStart(plain.whole, '0');
+  out.put(grouped ? groupThousands(digits) : digits);
+  if (plain.decimals >= 0) {
+    out.put(`.${decimals}`);
+  }
+  for (const part of after) out.add(part);
+}
+
 function drawNumber(out: Drawing, number: NumberParts, value: number): void {
+  const plain = plainNumberOf(number);
+  if (plain) {
+    drawPlainNumber(out, plain, number, value);
+    return;
+  }
   const { whole, decimals, exponent, grouped } = number;
   // The power of ten says the size of a scientific number, so that a `%` or a `,` there is only a mark.
   const scale = exponent ? 0 : number.scale;
@@ -214,6 +296,11 @@ const GENERAL_WIDTH = 11;
 
 /** A number from 0 up as `General` shows it: rounded to `width` characters, or with a power of ten. */
 export function generalNumber(value: number, width = GENERAL_WIDTH): string {
+  const written = String(value);
+  // With at most 15 digits, and a point, it is the number as it is.
+  if (written.length <= Math.min(width, 16) && !written.includes('e')) {
+    return written;
+  }
   const exact = decimalOf(value);
   const { point } = exact;
   const places = Math.max(0, width - 1 - Math.max(1, point));
@@ -379,13 +466,8 @@ function drawWith(section: CodeSection, value: number, language: DisplayLanguage
           ? plainNames(language)
           : (namesOf(section.language) ?? (namesNeeded(section.parts) ? null : plainNames(language)));
       const gannen = section.gannen || digits === 1;
-      const drawn = names && drawDateParts(section.parts, value, { names, digits, gannen });
-      if (!drawn) {
-        return null;
-      }
-      const out = new Drawing(color);
-      section.parts.forEach((part, i) => out.add(part, drawn[i]));
-      return out;
+      const drawn = names && drawDate(section.parts, value, { names, digits, gannen });
+      return drawn && { ...drawn, color };
     }
   }
 }

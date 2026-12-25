@@ -3,6 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import type { RsfWorkbookData, RsfWorksheetData } from '../../../src/core/rsf/codec';
 import { cellKey, diffVersions } from '../../../src/core/workbook/version-diff';
+import { stylesOf } from '../../support/rsf-data';
 
 const sheet = (id: string, name: string, extra: Partial<RsfWorksheetData> = {}): RsfWorksheetData => ({
   id,
@@ -24,7 +25,7 @@ describe('diffVersions', () => {
           [2, 0, 'gone'],
           [3, 0, '=A1'],
         ],
-        styles: [[0, 0, { bold: true }]],
+        styles: stylesOf([[0, 0, { bold: true }]]),
       }),
     );
     const after = book(
@@ -35,11 +36,11 @@ describe('diffVersions', () => {
           [3, 0, '=A2'],
           [4, 1, 'added'],
         ],
-        styles: [
+        styles: stylesOf([
           [0, 0, { bold: true, italic: true }],
           [1, 0, { bold: true }],
           [5, 2, { textColor: '#ff0000' }],
-        ],
+        ]),
       }),
     );
     const changes = diffVersions(before, after).sheets.get('s1')!;

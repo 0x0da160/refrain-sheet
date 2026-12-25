@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   applyJsonDelta,
+  DeltaBudget,
   diffJson,
   HistoryDeltaError,
   type Json,
@@ -91,6 +92,18 @@ describe('history deltas', () => {
     ['an order with a duplicate', { o: {}, k: ['a', 'a'] }],
   ])('refuses %s', (_label, delta) => {
     expect(() => applyJsonDelta({ a: 1, b: 2 }, delta)).toThrow(HistoryDeltaError);
+  });
+
+  it('says nothing about keys that only changed places', () => {
+    expect(diffJson({ a: 1, b: { c: 2, d: 3 } }, { b: { d: 3, c: 2 }, a: 1 })).toBeNull();
+  });
+
+  it('refuses a few bytes that would copy an array over and over', () => {
+    const base = Array.from({ length: 100_000 }, () => 0);
+    const budget = new DeltaBudget();
+    budget.spend(1_000_000_000 - 150_000);
+    expect(applyJsonDelta(base, { a: [[0, { v: 1 }]] }, budget)).toHaveLength(100_000);
+    expect(() => applyJsonDelta(base, { a: [[0, { v: 1 }]] }, budget)).toThrow(HistoryDeltaError);
   });
 
   it('refuses a delta nested deeper than any workbook', () => {

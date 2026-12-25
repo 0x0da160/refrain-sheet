@@ -2,6 +2,7 @@
 /**
  * Argument readers and numeric helpers shared by the function groups.
  */
+import { columnOf } from '../column-grid';
 import { toNumber } from '../text-number';
 import {
   coerceToBoolean,
@@ -112,6 +113,21 @@ export function gridWithErrors(arg: FnArg): GridResult {
   const read = arg.lazyGrid ? arg.lazyGrid() : gridOf(arg);
   return read.ok || arg.isRange() ? read : { ok: true, grid: scalarGrid(read.error) };
 }
+
+/** `read` with its cells read, now and before another argument is; one long column of them without an object for each. */
+export function readNow(read: GridResult): GridResult {
+  if (read.ok && !columnOf(read.grid)) {
+    void read.grid.cells;
+  }
+  return read;
+}
+
+/** An argument as a grid that is gone through once, by its typed column when it has one. */
+export const scannedGrid = (arg: FnArg): GridResult => readNow(arg.lazyGrid?.() ?? gridOf(arg));
+
+/** One of the cells of a grid, without an object for each of the others. */
+export const cellIn = (grid: ValueGrid, row: number, col: number): FormulaValue =>
+  grid.one?.(row, col) ?? grid.cells[row][col];
 
 /**
  * Collect the numeric contributions of one argument. **Cells and arrays** give

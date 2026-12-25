@@ -62,41 +62,77 @@ export function sortDataTop(sort: SheetSort): number {
   return sort.headerRow ? sort.top + 1 : sort.top;
 }
 
-/**
- * Parse a displayed value as a finite number, or null (blank
- * text is not a number).
- */
-function sortNumericValue(display: string): number | null {
-  const trimmed = display.trim();
+/** What a value is sorted as, in the order they come: numbers, then texts, then blank cells. */
+const NUMBER = 0;
+const TEXT = 1;
+const BLANK = 2;
+
+/** What `text` is sorted as; `number` is told what a number is. */
+function kindOf(text: string, number: (value: number) => void): number {
+  const trimmed = text.trim();
   if (trimmed === '') {
-    return null;
+    return BLANK;
   }
-  const n = Number(trimmed);
-  return Number.isFinite(n) ? n : null;
+  const value = Number(trimmed);
+  if (!Number.isFinite(value)) {
+    return TEXT;
+  }
+  number(value);
+  return NUMBER;
 }
 
 /**
- * Compare two displayed cell values for one sort key's ascending order.
- * Numbers compare numerically; anything else compares by code-point order
- * (deterministic, locale-independent — no `Intl.Collator`). Blank values
- * always sort after every non-blank value, in both directions, matching
- * conventional spreadsheet sort behavior.
+ * Compare two cell values for ascending order. Numbers come before texts and
+ * compare by their value; texts compare by code-point order (deterministic,
+ * locale-independent: no `Intl.Collator`). Blank values come last.
  */
 export function compareSortValues(a: string, b: string): number {
-  const aBlank = a.trim() === '';
-  const bBlank = b.trim() === '';
-  if (aBlank || bBlank) {
-    if (aBlank && bBlank) {
-      return 0;
+  let [x, y] = [0, 0];
+  const kind = kindOf(a, (value) => (x = value));
+  const other = kindOf(b, (value) => (y = value));
+  if (kind !== other) {
+    return kind - other;
+  }
+  if (kind === NUMBER) {
+    return x === y ? 0 : x < y ? -1 : 1;
+  }
+  return kind === BLANK || a === b ? 0 : a < b ? -1 : 1;
+}
+
+/** The values of one key of the rows that are sorted, read once: comparing reads them over and over. */
+class KeyValues {
+  private readonly kinds: Uint8Array;
+  private readonly numbers: Float64Array;
+  private readonly texts: string[] = [];
+
+  constructor(
+    count: number,
+    read: (at: number) => string,
+    private readonly ascending: boolean,
+  ) {
+    this.kinds = new Uint8Array(count);
+    this.numbers = new Float64Array(count);
+    for (let at = 0; at < count; at++) {
+      const text = read(at);
+      this.kinds[at] = kindOf(text, (value) => (this.numbers[at] = value));
+      this.texts.push(text);
     }
-    return aBlank ? 1 : -1;
   }
-  const an = sortNumericValue(a);
-  const bn = sortNumericValue(b);
-  if (an !== null && bn !== null) {
-    return an === bn ? 0 : an < bn ? -1 : 1;
+
+  /** Which of two rows comes first by this key. Blank cells come last in both directions. */
+  compare(a: number, b: number): number {
+    const kind = this.kinds[a];
+    const other = this.kinds[b];
+    if (kind === BLANK || other === BLANK) {
+      return kind === other ? 0 : kind - other;
+    }
+    let order = kind - other;
+    if (order === 0) {
+      const [x, y] = kind === NUMBER ? [this.numbers[a], this.numbers[b]] : [this.texts[a], this.texts[b]];
+      order = x === y ? 0 : x < y ? -1 : 1;
+    }
+    return this.ascending ? order : -order;
   }
-  return a === b ? 0 : a < b ? -1 : 1;
 }
 
 /**
@@ -130,18 +166,21 @@ export function computeSortOrder(
       visible.push(r);
     }
   }
-  const decorated = visible.map((r, i) => ({ r, i }));
-  decorated.sort((x, y) => {
-    for (const key of sort.keys) {
-      const cmp = compareSortValues(get(x.r, key.col), get(y.r, key.col));
+  const keys = sort.keys.map(
+    ({ col, ascending }) => new KeyValues(visible.length, (at) => get(visible[at], col), ascending),
+  );
+  const sorted = visible.map((_, at) => at);
+  sorted.sort((a, b) => {
+    for (const key of keys) {
+      const cmp = key.compare(a, b);
       if (cmp !== 0) {
-        return key.ascending ? cmp : -cmp;
+        return cmp;
       }
     }
-    return x.i - y.i; // stable: ties keep their original relative order
+    return a - b; // stable: ties keep their original relative order
   });
   for (let i = 0; i < visible.length; i++) {
-    order[visible[i]] = decorated[i].r;
+    order[visible[i]] = visible[sorted[i]];
   }
   return order;
 }

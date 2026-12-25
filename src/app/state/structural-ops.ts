@@ -89,7 +89,7 @@ export class StructuralOpsState {
           data: Array.from({ length: count }, () => []),
           sheetId,
         },
-        { type: 'cells', changes: rewrites.active, sheetId },
+        rewrites.active,
         ...rewrites.others,
       ],
     };
@@ -237,7 +237,7 @@ export class StructuralOpsState {
         sheetId,
         heights: rowHeightsAt(doc.activeSheet.rowHeights, index, count),
       },
-      { type: 'cells', changes: rewrites.active, sheetId },
+      rewrites.active,
       ...rewrites.others,
     ];
   }
@@ -276,7 +276,7 @@ export class StructuralOpsState {
           data: Array.from({ length: count }, () => []),
           sheetId,
         },
-        { type: 'cells', changes: rewrites.active, sheetId },
+        rewrites.active,
         ...rewrites.others,
       ],
     };
@@ -335,7 +335,7 @@ export class StructuralOpsState {
           sheetId,
           widths: colWidthsAt(tab.colWidths, index, count),
         },
-        { type: 'cells', changes: rewrites.active, sheetId },
+        rewrites.active,
         ...rewrites.others,
       ],
     };
@@ -416,10 +416,7 @@ export class StructuralOpsState {
           styles: broughtFormats(doc, inputs, formatIn(looks, { top: at.row, left: at.col }), true),
         }
       : pastedCells(doc, inputs, true);
-    ops.push(
-      { type: 'cells', changes: [...rewrites.active, ...changes], sheetId },
-      ...styleOps(styles, sheetId),
-    );
+    ops.push(rewrites.active, { type: 'cells', changes, sheetId }, ...styleOps(styles, sheetId));
     if (links && links.length > 0) {
       ops.push(
         ...insertedLinks(doc.activeSheet, direction === 'down' ? 'row' : 'col', matrix, at, links, ops),

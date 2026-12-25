@@ -193,10 +193,12 @@ export class Toasts {
   private place(): void {
     const area = sheetArea();
     if (area) {
+      // What a fixed element stands on, as `innerHeight` is more while anything is wider than a phone.
+      const { clientHeight } = document.documentElement;
       this.element.style.setProperty('--toasts-center', `${Math.round(area.left + area.width / 2)}px`);
       this.element.style.setProperty(
         '--toasts-below',
-        `${Math.max(0, Math.round(window.innerHeight - area.bottom))}px`,
+        `${Math.max(0, Math.round(clientHeight - area.bottom))}px`,
       );
     } else {
       this.element.style.removeProperty('--toasts-center');

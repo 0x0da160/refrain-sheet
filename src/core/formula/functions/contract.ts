@@ -4,6 +4,7 @@
  * (see `./index.ts`).
  */
 import type { DisplayLanguageId } from '../../workbook/display-language';
+import { KeptResults } from '../kept-results';
 import { cellAt, overCells } from '../spread';
 import { type FormulaValue, scalarGrid, type ValueGrid } from '../value';
 
@@ -19,7 +20,7 @@ export type FnResult = FormulaValue | ValueGrid;
 
 /** True when a function result is a grid rather than a single value. */
 export function isGrid(result: FnResult): result is ValueGrid {
-  return (result as ValueGrid).cells !== undefined;
+  return (result as ValueGrid).rows !== undefined;
 }
 
 /**
@@ -214,6 +215,11 @@ export interface FunctionDef {
    */
   readonly perCell?: (argument: number) => boolean;
   /**
+   * True when the result depends on the numbers in the arguments alone, so
+   * that of a single range is kept with the range (see `../kept-results.ts`).
+   */
+  readonly ofNumbers?: boolean;
+  /**
    * The cells that the result is, for a function that can give a reference
    * (`INDEX` of a range); null when it gives values. It is asked where cells
    * are wanted, as in `ROW(INDEX(A1:A9,3))`.
@@ -245,10 +251,11 @@ export function functionGroup(): {
 } {
   const defs: FunctionDef[] = [];
   const def = (entry: FunctionDef): void => {
-    const { perCell, dynamic, call, areas } = entry;
+    const { perCell, dynamic, areas } = entry;
+    const call = entry.ofNumbers ? keptWithRange(entry.call) : entry.call;
     // One that is `dynamic` anyway gives arrays for other reasons too.
     const spreading = perCell && {
-      call: calledPerCell(call, perCell),
+      call: calledPerCell(call, perCell, !entry.areas && !entry.volatile && !entry.subtotal),
       dynamic: true,
       // Worked out once per cell, it gives values.
       areas:
@@ -256,16 +263,30 @@ export function functionGroup(): {
         ((args: readonly FnArg[], ctx: FnContext) =>
           args.some((arg, i) => perCell(i) && arg.isSingle?.() === false) ? null : areas(args, ctx)),
     };
-    defs.push({ ...entry, ...spreading, ...(perCell && !dynamic ? { spreadsOver: perCell } : {}) });
+    defs.push({ ...entry, call, ...spreading, ...(perCell && !dynamic ? { spreadsOver: perCell } : {}) });
   };
   return { defs, def };
 }
 
-/** `call` for each cell of the arguments that have several where it takes one value. */
+/** `call`, asked once for a range that is its only argument. */
+function keptWithRange(call: FunctionDef['call']): FunctionDef['call'] {
+  const kept = new KeptResults<FnResult>();
+  return (args, ctx) => {
+    const read = args.length === 1 && args[0].isRange() ? args[0].grid() : null;
+    return read?.ok ? kept.of(read.grid, '', () => call(args, ctx)) : call(args, ctx);
+  };
+}
+
+/**
+ * `call` for each cell of the arguments that have several where it takes one
+ * value; `keeps` when the result depends on the values of the arguments alone.
+ */
 function calledPerCell(
   call: FunctionDef['call'],
   perCell: (argument: number) => boolean,
+  keeps: boolean,
 ): FunctionDef['call'] {
+  const kept = new KeptResults<FormulaValue | ValueGrid>();
   return (args, ctx) => {
     if (!args.some((arg, i) => perCell(i) && arg.isSingle?.() === false)) {
       return call(args, ctx);
@@ -278,17 +299,27 @@ function calledPerCell(
       values.push(read && perCell(i) ? (read.ok ? read.grid : read.error) : null);
       reads += read?.ok && !perCell(i) ? read.grid.rows * read.grid.cols : 0;
     });
-    return overCells(
-      values.filter((value) => value !== null),
-      (row, col) => {
-        const result = call(
-          args.map((arg, i) => (values[i] === null ? arg : singleArg(cellAt(values[i], row, col)))),
-          ctx,
-        );
-        return isGrid(result) ? result.cells[0][0] : result;
-      },
-      reads,
+    const work = (): FormulaValue | ValueGrid =>
+      overCells(
+        values.filter((value) => value !== null),
+        (row, col) => {
+          const result = call(
+            args.map((arg, i) => (values[i] === null ? arg : singleArg(cellAt(values[i], row, col)))),
+            ctx,
+          );
+          return isGrid(result) ? result.cells[0][0] : result;
+        },
+        reads,
+      );
+    const several = args.flatMap((arg, i) => (arg.isSingle?.() === false ? [i] : []));
+    const range = several.length === 1 && args[several[0]].isRange() ? values[several[0]] : null;
+    if (!keeps || !range || !isGrid(range)) {
+      return work();
+    }
+    const beside = args.map((arg, i) =>
+      i === several[0] ? 'range' : arg.isOmitted() ? 'none' : arg.value(),
     );
+    return kept.of(range, JSON.stringify([ctx.displayLanguage, beside]), work);
   };
 }
 

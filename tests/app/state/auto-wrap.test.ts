@@ -80,6 +80,16 @@ describe('auto-enable wrap on newline entry', () => {
     expect(lookOf(tab, 0, 1)).toBeNull();
   });
 
+  it('leaves a formula alone that only follows the cells it names', () => {
+    const state = new AppState();
+    const tab = rsfTab(state);
+    state.editCell(tab, 0, 0, 'a\nb');
+    (tab.doc as RsfDocument).setCell(1, 1, '=A1&"c"');
+    expect(state.insertRows(tab, 0, 1)).toBe(true);
+    expect(tab.doc.getValue(2, 1)).toBe('=A2&"c"');
+    expect([lookOf(tab, 1, 0), lookOf(tab, 2, 1)]).toEqual([{ wrap: true }, null]);
+  });
+
   it('covers every cell of a paste', () => {
     const state = new AppState();
     const tab = rsfTab(state);
@@ -93,7 +103,7 @@ describe('auto-enable wrap on newline entry', () => {
     const tab = rsfTab(state);
     state.editCell(tab, 0, 0, 'a\nb');
     const decoded = decodeRsfWorkbook((tab.doc as RsfDocument).toBytes());
-    expect(decoded.ok && decoded.data.sheets[0].styles).toEqual([[0, 0, { wrap: true }]]);
+    expect(decoded.ok && decoded.data.sheets[0].styles?.collect()).toEqual([[0, 0, { wrap: true }]]);
     expect(decoded.ok && decoded.data.sheets[0].display?.wrap).toBeFalsy();
   });
 

@@ -7,6 +7,7 @@
  */
 import { XmlSink } from '../write/package';
 import { relsPathOf, type XlsxPackage } from '../package';
+import type { MadePart } from '../zip';
 import { attrOf, mapTags } from '../move/xml';
 import { prefixOf, withAttr } from '../raw-xml';
 import { attrs, RELATIONSHIP_NS, SPREADSHEET_NS, XML_DECLARATION, XmlScanner } from '../xml';
@@ -79,7 +80,7 @@ export class PackagePatch {
   /** Set when a part that has to change cannot be read, so that nothing can be written. */
   failed = false;
   /** The new content of each part that changes, by its path in lower case; null when it goes. */
-  readonly parts: Map<string, Uint8Array | null>;
+  readonly parts: Map<string, Uint8Array | MadePart | null>;
   /** The paths of the parts as they are written, by the same in lower case. */
   readonly names: Map<string, string>;
 
@@ -103,9 +104,9 @@ export class PackagePatch {
     return this.base.with(this.parts);
   }
 
-  set(path: string, text: string | Uint8Array | readonly string[]): void {
+  set(path: string, text: string | Uint8Array | MadePart | readonly string[]): void {
     this.names.set(path.toLowerCase(), path);
-    if (text instanceof Uint8Array) {
+    if (typeof text === 'object' && ('packed' in text || text instanceof Uint8Array)) {
       this.parts.set(path.toLowerCase(), text);
       return;
     }

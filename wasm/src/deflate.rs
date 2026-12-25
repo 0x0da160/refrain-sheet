@@ -7,6 +7,8 @@
 //! search through all of them (`miniz_oxide`, level 4) for a file about 6%
 //! larger. The `.rsf` container does not use it.
 
+use crate::blocks::bits_at;
+
 /// How far back a copy can reach.
 pub const WINDOW: usize = 1 << 15;
 const MAX_MATCH: usize = 258;
@@ -84,6 +86,26 @@ impl Bits {
         }
     }
 
+    /// Add the bits `from..to` of another stream.
+    fn copy(&mut self, stream: &[u8], from: u64, to: u64, out: &mut Vec<u8>) {
+        let mut at = from;
+        // Whole bytes of both streams at once, when they have them at the same places.
+        if at % 8 == u64::from(self.count % 8) && to - at >= 64 {
+            let odd = (8 - at % 8) % 8;
+            self.put(bits_at(stream, at, odd as u32) as u32, odd as u32, out);
+            at += odd;
+            self.align(out);
+            out.extend_from_slice(&stream[(at / 8) as usize..(to / 8) as usize]);
+            at = to / 8 * 8;
+        }
+        out.reserve(((to - at) / 8) as usize + 8);
+        while at < to {
+            let count = (to - at).min(32) as u32;
+            self.put(bits_at(stream, at, count) as u32, count, out);
+            at += u64::from(count);
+        }
+    }
+
     /// Go on at the next whole byte.
     fn align(&mut self, out: &mut Vec<u8>) {
         let bytes = self.count.div_ceil(8) as usize;
@@ -146,6 +168,16 @@ impl Deflate {
         self.find(data, seen);
         self.position = self.position.wrapping_add((data.len() - seen) as u32);
         self.write(&data[seen..], out);
+    }
+
+    /// Go on with whole blocks of another stream, its bits `from..to`; the last block of the stream
+    /// is among them when `last`. What they copy from has to stand before them here too, and one
+    /// that is not compressed has to start at the same bit of a byte.
+    pub fn copy_blocks(&mut self, stream: &[u8], from: u64, to: u64, last: bool, out: &mut Vec<u8>) {
+        self.bits.copy(stream, from, to, out);
+        if last {
+            self.bits.align(out);
+        }
     }
 
     /// End what was written on a whole byte with an empty block, the last of

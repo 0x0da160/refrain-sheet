@@ -183,6 +183,7 @@ for (const [name, reduce] of ofMany) {
     signature: `${name}(number1, …)`,
     example: name === 'SUMSQ' ? '=SUMSQ(A1:A5)' : `=${name}(12, 18)`,
     category: 'math',
+    ofNumbers: true,
     call: (args) => {
       const numbers: number[] = [];
       for (const arg of args) {

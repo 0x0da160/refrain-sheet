@@ -120,8 +120,9 @@ undo/redo are all preserved.
 
 **Data > Sort…** reorders how rows _display_ by up to **8 compound sort
 levels** (column + ascending/descending) — visually only, exactly like
-Filter's hide-only model, but never persisted. Numbers compare numerically;
-everything else compares by code-point order; blanks always sort last;
+Filter's hide-only model, but never persisted. Numbers compare numerically
+and come before texts, which compare by code-point order; descending is the
+other way around; blanks sort last in both directions;
 ties keep original relative order (a stable sort). Only rows the active
 filter leaves visible participate. **Editing is disabled inside the sorted
 range** while a sort is active (the header stays editable) — clear the sort

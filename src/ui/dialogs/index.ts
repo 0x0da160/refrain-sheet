@@ -56,7 +56,7 @@ import type {
 import type { CsvExportOptions } from '../../core/interchange/csv-export';
 import type { EncodingId } from '../../core/csv/encoding';
 import type { OpenAsKind } from '../../core/interchange/open-kind';
-import type { RsfHistorySnapshot } from '../../core/rsf/codec';
+import type { RsfHistorySnapshot } from '../../core/rsf/history';
 import type { NcrCellReport, SaveOptions, UnrepresentableCell } from '../../core/csv/serializer';
 import type { ValidationSummary } from '../../core/csv/validation';
 import type { AddSheetKind } from '../../core/workbook/grid-paper';

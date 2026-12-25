@@ -4,7 +4,7 @@
  * numbers written as text.
  */
 import { dateFromText, momentFromText, numberFromText, timeFromText } from '../text-number';
-import { groupThousands } from '../text-format';
+import { groupThousands } from '../format-draw';
 import { byteLength, sliceBytes } from '../text';
 import { MAX_TEXT_LENGTH } from '../value';
 import type { FunctionDef } from './contract';

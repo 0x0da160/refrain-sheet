@@ -2,6 +2,7 @@
 /**
  * Statistical functions.
  */
+import { countBelow } from '../in-order';
 import { numberValue } from '../value';
 import {
   boundedGrid,
@@ -15,7 +16,7 @@ import {
   variance,
 } from './helpers';
 import { functionGroup, type FunctionDef } from './contract';
-import { numbersOf } from './samples';
+import { numbersInOrder, numbersOf } from './samples';
 
 const { defs, def } = functionGroup();
 
@@ -28,6 +29,7 @@ def({
   signature: 'MEDIAN(number1, …)',
   example: '=MEDIAN(A1:A10)',
   category: 'statistics',
+  ofNumbers: true,
   call: (args) => {
     const numbers: number[] = [];
     for (const arg of args) {
@@ -66,6 +68,7 @@ for (const name of ['MODE.SNGL', 'MODE.MULT'] as const) {
     example: `=${name}(A1:A10)`,
     category: 'statistics',
     dynamic: name === 'MODE.MULT',
+    ofNumbers: true,
     call: (args) => {
       const numbers = numbersOf(args);
       if (!Array.isArray(numbers)) {
@@ -90,6 +93,7 @@ for (const name of ['STDEV.S', 'STDEV.P', 'VAR.S', 'VAR.P'] as const) {
     signature: `${name}(number1, …)`,
     example: `=${name}(A1:A10)`,
     category: 'statistics',
+    ofNumbers: true,
     call: (args) => {
       const numbers = numbersOf(args);
       if (!Array.isArray(numbers)) {
@@ -117,10 +121,9 @@ for (const name of ['RANK.EQ', 'RANK.AVG'] as const) {
       if (!target.ok) {
         return target.error;
       }
-      const numbers: number[] = [];
-      const err = collectNumbers(args[1], numbers);
-      if (err) {
-        return err;
+      const ordered = numbersInOrder(args[1]);
+      if (!Array.isArray(ordered)) {
+        return ordered;
       }
       let ascending = false;
       if (args.length > 2 && !args[2].isOmitted()) {
@@ -133,15 +136,9 @@ for (const name of ['RANK.EQ', 'RANK.AVG'] as const) {
       // Ties share the best (lowest) rank, and the ranks that would have
       // followed are skipped — the "EQ" in the name. RANK.AVG gives them the
       // mean of the ranks they take up.
-      let better = 0;
-      let ties = 0;
-      for (const n of numbers) {
-        if (n === target.n) {
-          ties += 1;
-        } else if (ascending ? n < target.n : n > target.n) {
-          better += 1;
-        }
-      }
+      const [below, upTo] = [countBelow(ordered, target.n, false), countBelow(ordered, target.n, true)];
+      const better = ascending ? below : ordered.length - upTo;
+      const ties = upTo - below;
       if (ties === 0) {
         return NA_ERR;
       }

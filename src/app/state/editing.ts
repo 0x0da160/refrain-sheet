@@ -236,7 +236,7 @@ export class EditingState {
     const wasDirty = tab.doc.isDirty;
     this.applyEntry(tab, entry, 'after');
     for (const op of entry.ops) {
-      if (op.type === 'cells' && op.changes.length > 0) {
+      if (op.type === 'cells' && !op.following && op.changes.length > 0) {
         this.structuralOps.appendAutoWrap(tab, op.changes, entry.ops, op.sheetId);
         break;
       }

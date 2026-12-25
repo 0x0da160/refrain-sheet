@@ -8,11 +8,8 @@
 import { History } from 'lucide';
 import type { VersionHistoryChoice } from '../../app/commands';
 import { formatDateTime, t } from '../../app/i18n';
-import {
-  DEFAULT_HISTORY_SNAPSHOT_LIMIT,
-  MAX_RSF_HISTORY_SNAPSHOTS,
-  type RsfHistorySnapshot,
-} from '../../core/rsf/codec';
+import { DEFAULT_HISTORY_SNAPSHOT_LIMIT, MAX_RSF_HISTORY_SNAPSHOTS } from '../../core/rsf/codec';
+import type { RsfHistorySnapshot } from '../../core/rsf/history';
 import { el } from '../dom';
 import { tFormatted } from '../formatted-text';
 import { formCheck, formSection } from './form-layout';

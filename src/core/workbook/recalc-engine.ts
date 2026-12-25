@@ -144,6 +144,8 @@ export class RecalcEngine {
   private readonly forRules: FormatHost & ValidationHost = {
     sheetByName: (name) => this.host.sheetByName(name),
     evaluate: (sheet, row, col) => this.evaluate(sheet, row, col),
+    column: (sheet, col, top, bottom) =>
+      this.settledContext(sheet).readColumn?.(undefined, col, top, bottom) ?? null,
     evaluateFormula: (sheet, ast, rows, row, col) =>
       evaluateAst(ast, this.settledContext(sheet), rows, { row, col }),
     evaluateCells: (sheet, ast, rows, row, col) =>

@@ -74,8 +74,12 @@ const ENGLISH: DateNames = {
 const JAPANESE_MONTHS = MONTH_NAMES.map((_, i) => `${i + 1}月`);
 
 /** The names a code in no language of its own is drawn with: English, with weekdays in `language`. */
-export const plainNames = (language: DisplayLanguageId): DateNames =>
-  language === 'en' ? ENGLISH : { ...ENGLISH, weekdays: WEEKDAY_NAMES[language] };
+export const plainNames = (language: DisplayLanguageId): DateNames => PLAIN_NAMES[language];
+
+const PLAIN_NAMES: Readonly<Record<DisplayLanguageId, DateNames>> = {
+  en: ENGLISH,
+  ja: { ...ENGLISH, weekdays: WEEKDAY_NAMES.ja },
+};
 
 const HALVES: Readonly<Record<string, readonly [string, string]>> = {
   ja: ['午前', '午後'],

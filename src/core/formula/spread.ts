@@ -9,11 +9,12 @@
  * reads a table by both of its headings. Where one is shorter than the others
  * and is not a single row or column, the cells it has none for are `#N/A`.
  */
+import { ColumnBuilder, ColumnGrid, MIN_COLUMN_ROWS } from './column-grid';
 import { errorValue, type FormulaValue, makeGrid, MAX_ARRAY_CELLS, type ValueGrid } from './value';
 
 /** Whether a value is several: a range or an array and not the value of one cell. */
 export const isSeveral = (value: ValueGrid | FormulaValue): value is ValueGrid =>
-  (value as ValueGrid).cells !== undefined;
+  (value as ValueGrid).rows !== undefined;
 
 /** What stands where a shorter array has no cell. */
 const NO_CELL = errorValue('#N/A');
@@ -23,8 +24,11 @@ export function cellAt(value: ValueGrid | FormulaValue, row: number, col: number
   if (!isSeveral(value)) {
     return value;
   }
-  const line = value.cells[value.rows === 1 ? 0 : row];
-  return line?.[value.cols === 1 ? 0 : col] ?? NO_CELL;
+  const line = value.rows === 1 ? 0 : row;
+  if (value instanceof ColumnGrid) {
+    return line < value.rows ? value.one(line) : NO_CELL;
+  }
+  return value.cells[line]?.[value.cols === 1 ? 0 : col] ?? NO_CELL;
 }
 
 /**
@@ -57,6 +61,13 @@ export function overCells(
   }
   if (rows === 1 && cols === 1) {
     return once(0, 0);
+  }
+  if (cols === 1 && rows >= MIN_COLUMN_ROWS) {
+    const column = new ColumnBuilder(rows);
+    for (let row = 0; row < rows; row++) {
+      column.set(row, once(row, 0));
+    }
+    return column.done();
   }
   const cells: FormulaValue[][] = [];
   for (let row = 0; row < rows; row++) {

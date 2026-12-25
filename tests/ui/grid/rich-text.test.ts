@@ -132,16 +132,18 @@ describe('rich text: the .rsf file', () => {
     const doc = RsfDocument.empty('t.rsf', 1, 1);
     doc.setCell(0, 0, 'Hello world');
     doc.setCellStyleOn(undefined, 0, 0, { runs: WORLD_BOLD });
-    const tree = rsfTree(doc.toBytes()) as { sheets: Array<{ styles: Record<string, unknown> }> };
-    expect(tree.sheets[0].styles.A1).toEqual({ runs: [{ text: 'Hello ' }, { text: 'world', bold: true }] });
+    const tree = rsfTree(doc.toBytes()) as { sheets: Array<{ looks: Array<{ style: unknown }> }> };
+    expect(tree.sheets[0].looks[0].style).toEqual({
+      runs: [{ text: 'Hello ' }, { text: 'world', bold: true }],
+    });
   });
 
   it('drops runs that no longer match the cell text when saving', () => {
     const doc = RsfDocument.empty('t.rsf', 1, 1);
     doc.setCell(0, 0, 'Changed');
     doc.setCellStyleOn(undefined, 0, 0, { italic: true, runs: WORLD_BOLD });
-    const tree = rsfTree(doc.toBytes()) as { sheets: Array<{ styles: Record<string, unknown> }> };
-    expect(tree.sheets[0].styles.A1).toEqual({ italic: true });
+    const tree = rsfTree(doc.toBytes()) as { sheets: Array<{ looks: Array<{ style: unknown }> }> };
+    expect(tree.sheets[0].looks[0].style).toEqual({ italic: true });
   });
 
   it('refuses malformed runs', () => {

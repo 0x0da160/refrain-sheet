@@ -67,6 +67,7 @@ import {
 } from '../patch/workbook';
 import { asWorksheet, needsCells, patchChartSheet, WORKSHEET_TYPE } from '../patch/chart-sheet';
 import { type Book, type BookSheet, readBook, relatedXml } from '../read/workbook';
+import { SplicedPart } from '../patch/spliced-part';
 import { patchZip } from '../patch/zip';
 
 /**
@@ -709,8 +710,9 @@ export class EditWriter {
         return null;
       }
       formulasMoved ||= patched.formulasMoved;
-      if (patched.bytes || plan.isChart) {
-        patch.set(path, patched.bytes ?? xml);
+      if (patched.splices.length > 0 || plan.isChart) {
+        const entry = plan.isChart ? null : this.pack.entryOf(path);
+        patch.set(path, new SplicedPart(xml, patched.splices, entry));
       }
       if (plan.isChart) {
         patch.retype(path, WORKSHEET_TYPE, this.book.path, 'worksheet');

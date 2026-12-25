@@ -6,15 +6,16 @@
  * encoder and decoder that drift together still pass. These fixtures are
  * committed bytes (tests/fixtures/rsf/), checked two ways:
  *
- *  1. **Decode (the compatibility guarantee).** The committed bytes of the
- *     current format (`v1/`) must still decode to the input they were
- *     written from. A fixture is never rewritten: a file saved by a release
- *     must open in every later release that reads its format version.
+ *  1. **Decode (the compatibility guarantee).** The committed bytes of both
+ *     document versions (`v1/`, `v2/`) must still decode to the input they
+ *     were written from. A fixture is never rewritten: a file saved by a
+ *     release must open in every later release that reads its version.
  *  2. **Encode (output stability).** Encoding the same input must still
- *     reproduce the fixture byte-for-byte — for the compressed fixtures this
- *     also pins the embedded WASM codec's output (src/generated/). An
- *     intentional output change fails here: keep the old fixture (its decode
- *     check stays), mark its `encodes` as `false`, and add a new fixture.
+ *     reproduce the fixture of the version this release writes (`v2/`)
+ *     byte-for-byte — for the compressed fixtures this also pins the embedded
+ *     WASM codec's output (src/generated/). An intentional output change fails
+ *     here: keep the old fixture (its decode check stays), mark its `encodes`
+ *     as `false`, and add a new fixture.
  *
  * The files directly in tests/fixtures/rsf/ are the binary format releases
  * up to 0.8.x wrote. That format is no longer read (#602); they stay, never
@@ -27,15 +28,18 @@
  * See knowledge/formats/rsf/compatibility.md.
  */
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'fs';
+import { dirname } from 'path';
+import { fileURLToPath } from 'url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { initCsvEngine, setCsvEngineForTesting, type CsvEngineName } from '../../../src/core/csv/engine';
 import {
   decodeRsfWorkbook,
-  encodeRsfBody,
   encodeRsfWorkbook,
   type RsfWorkbookData,
   type RsfWorksheetData,
 } from '../../../src/core/rsf/codec';
+import { stylesOf, versionOf, versionsOf } from '../../support/rsf-data';
+import type { CellStyle } from '../../../src/core/workbook/cell/style';
 import type { ValidationRule } from '../../../src/core/workbook/validation/rule';
 import type { ChartSpec } from '../../../src/core/workbook/sheet/charts';
 import type { SheetObject } from '../../../src/core/workbook/sheet/objects';
@@ -48,7 +52,6 @@ const FIXTURE_PNG = new Uint8Array([
 ]);
 
 const LEGACY_DIR = new URL('../../fixtures/rsf/', import.meta.url);
-const V1_DIR = new URL('../../fixtures/rsf/v1/', import.meta.url);
 const WRITE_MISSING = import.meta.env.RSF_FIXTURES_WRITE === '1';
 
 /** Charts with what came to them with those of .xlsx files. */
@@ -264,11 +267,11 @@ const prettyCases: FixtureCase[] = [
               },
             ],
           },
-          styles: [
+          styles: stylesOf([
             [1, 1, { bold: true, italic: true, textColor: '#c0392b', backgroundColor: '#fdf2e9' }],
             [1, 0, { numberFormat: { kind: 'currency', decimals: 2, thousands: true, currencySymbol: '¥' } }],
             [2, 2, { borderTop: '#000000', borderTopStyle: 'dashed', borderTopWidth: 'thick' }],
-          ],
+          ]),
           comments: [[1, 1, 'a note — ünïcödé']],
         },
       ],
@@ -321,14 +324,11 @@ const prettyCases: FixtureCase[] = [
       sheets: [grid],
       historyMaxOverride: 7,
       history: [
-        {
-          timestamp: 1_758_585_600_000,
-          bytes: encodeRsfBody({
-            delimiter: ',',
-            activeSheetId: 's1',
-            sheets: [{ ...grid, cells: [[0, 0, 'old']] }],
-          }),
-        },
+        versionOf(1_758_585_600_000, {
+          delimiter: ',',
+          activeSheetId: 's1',
+          sheets: [{ ...grid, cells: [[0, 0, 'old']] }],
+        }),
       ],
     },
   },
@@ -356,23 +356,14 @@ const historyDeltas: RsfWorkbookData = {
     { ...bulk, rowCount: 201 },
   ],
   history: [
-    {
-      timestamp: 1_758_585_600_000,
-      bytes: encodeRsfBody({ delimiter: ',', activeSheetId: 's1', sheets: [grid] }),
-    },
-    {
-      timestamp: 1_758_589_200_000,
-      bytes: encodeRsfBody({ delimiter: ',', activeSheetId: 's1', sheets: [grid, bulk] }),
-    },
-    {
-      timestamp: 1_758_592_800_000,
-      bytes: encodeRsfBody({
-        delimiter: ',',
-        activeSheetId: 's1',
-        timezone: 'Asia/Tokyo',
-        sheets: [{ ...grid, cells: [...grid.cells, [3, 2, 'third save']] }, bulk],
-      }),
-    },
+    versionOf(1_758_585_600_000, { delimiter: ',', activeSheetId: 's1', sheets: [grid] }),
+    versionOf(1_758_589_200_000, { delimiter: ',', activeSheetId: 's1', sheets: [grid, bulk] }),
+    versionOf(1_758_592_800_000, {
+      delimiter: ',',
+      activeSheetId: 's1',
+      timezone: 'Asia/Tokyo',
+      sheets: [{ ...grid, cells: [...grid.cells, [3, 2, 'third save']] }, bulk],
+    }),
   ],
 };
 
@@ -380,7 +371,7 @@ const historyDeltas: RsfWorkbookData = {
  * Compact JSON with history stored as deltas, as this release writes: the
  * same inputs as the pretty-printed fixtures, plus a longer history.
  */
-const legacyCases: FixtureCase[] = [
+const writtenCases: FixtureCase[] = [
   ...prettyCases,
   ...prettyCases.map((c) => ({ ...c, file: c.file.replace('.rsf', '-compact.rsf'), encodes: true })),
   { file: 'history-deltas.rsf', engine: 'wasm', encodes: true, data: historyDeltas },
@@ -487,7 +478,7 @@ const legacyCases: FixtureCase[] = [
       sheets: [
         {
           ...grid,
-          styles: [
+          styles: stylesOf([
             [0, 0, { fontFamily: 'Meiryo UI', fontSize: 10.5 }],
             [
               0,
@@ -498,7 +489,7 @@ const legacyCases: FixtureCase[] = [
                 runs: [{ text: 'na' }, { text: 'me', fontFamily: 'Courier New', fontSize: 20, bold: false }],
               },
             ],
-          ],
+          ]),
         },
       ],
     },
@@ -1100,7 +1091,7 @@ const legacyCases: FixtureCase[] = [
             [3, 2, 'B-2'],
             [3, 3, '2026-12-18'],
           ],
-          styles: [
+          styles: stylesOf([
             [
               1,
               0,
@@ -1128,7 +1119,7 @@ const legacyCases: FixtureCase[] = [
                 numberFormat: { kind: 'number', decimals: 0, thousands: false, dateFormat: 'mm/dd' },
               },
             ],
-          ],
+          ]),
           conditionalFormats: [
             {
               top: 1,
@@ -1423,7 +1414,7 @@ const legacyCases: FixtureCase[] = [
             [0, 2, '0'],
             [0, 3, '-4'],
           ],
-          styles: [[0, 1, { unlocked: true, bold: true }]],
+          styles: stylesOf([[0, 1, { unlocked: true, bold: true }]]),
           sparklines: [
             {
               ...{ top: 0, left: 4, bottom: 5, right: 4 },
@@ -1476,11 +1467,11 @@ const legacyCases: FixtureCase[] = [
             [4, 0, 'covered'],
             [4, 1, '90'],
           ],
-          styles: [
+          styles: stylesOf([
             [0, 0, { bold: true, horizontalAlign: 'center' }],
             [0, 3, { borderRight: '#444444' }],
             [3, 0, { verticalAlign: 'middle' }],
-          ],
+          ]),
           mergedCells: [
             { top: 0, left: 0, bottom: 0, right: 3 },
             { top: 1, left: 0, bottom: 2, right: 0 },
@@ -1550,7 +1541,7 @@ const legacyCases: FixtureCase[] = [
             [1, 1, 'トップページ'],
             [1, 2, '明細'],
           ],
-          styles: [[1, 1, { textColor: '#006ae5', underline: true }]],
+          styles: stylesOf([[1, 1, { textColor: '#006ae5', underline: true }]]),
           links: [
             {
               top: 1,
@@ -1590,7 +1581,7 @@ const legacyCases: FixtureCase[] = [
             [3, 0, '山田'],
             [4, 0, '5'],
           ],
-          styles: [
+          styles: stylesOf([
             [
               0,
               0,
@@ -1625,7 +1616,7 @@ const legacyCases: FixtureCase[] = [
             ],
             [3, 0, { numberFormat: { kind: 'number', decimals: 2, thousands: false, code: '@"様"' } }],
             [4, 0, { numberFormat: { kind: 'number', decimals: 2, thousands: false, code: '[Later]0' } }],
-          ],
+          ]),
         },
       ],
     },
@@ -1657,7 +1648,7 @@ const legacyCases: FixtureCase[] = [
             [4, 0, '合計'],
             [4, 2, '=SUM(C3:C4)'],
           ],
-          styles: [[2, 0, { backgroundColor: '#ffff99' }]],
+          styles: stylesOf([[2, 0, { backgroundColor: '#ffff99' }]]),
           tables: [
             {
               ...{ top: 1, left: 0, bottom: 4, right: 2 },
@@ -1691,10 +1682,64 @@ const legacyCases: FixtureCase[] = [
   },
 ];
 
+/** Cases of their own of version 2: how the cells look (`looks`), in the workbook and in its versions. */
+const lookedSheet = (styles: Array<[number, number, CellStyle]>): RsfWorksheetData => ({
+  id: 's1',
+  name: 'Looks',
+  rowCount: 40,
+  columnCount: 6,
+  cells: [
+    [0, 0, 'Name'],
+    [3, 2, 'Red and blue'],
+  ],
+  styles: stylesOf(styles),
+});
+/** A header row, a column of dates, and a table with a border around each cell. */
+const looked: Array<[number, number, CellStyle]> = [
+  ...[0, 1, 2, 3, 4, 5].map((col): [number, number, CellStyle] => [0, col, { bold: true, wrap: true }]),
+  ...Array.from({ length: 39 }, (_, i): [number, number, CellStyle] => [
+    i + 1,
+    1,
+    { numberFormat: { kind: 'number', decimals: 0, thousands: false, dateFormat: 'yyyy-mm-dd' } },
+  ]),
+  ...[20, 21, 22].flatMap((row) =>
+    [3, 4].map((col): [number, number, CellStyle] => [
+      row,
+      col,
+      { borderTop: '#000000', borderLeft: '#000000' },
+    ]),
+  ),
+  [3, 2, { runs: [{ text: 'Red', textColor: '#ff0000' }, { text: ' and blue' }] }],
+];
+const newCases: FixtureCase[] = [
+  {
+    file: 'looks.rsf',
+    engine: 'wasm',
+    encodes: true,
+    data: {
+      delimiter: ',',
+      activeSheetId: 's1',
+      sheets: [lookedSheet(looked)],
+      history: [
+        versionOf(1_798_000_000_000, {
+          delimiter: ',',
+          activeSheetId: 's1',
+          sheets: [lookedSheet(looked.slice(0, 20))],
+        }),
+        versionOf(1_798_000_100_000, {
+          delimiter: ',',
+          activeSheetId: 's1',
+          sheets: [lookedSheet([...looked, [39, 5, { italic: true }]])],
+        }),
+      ],
+    },
+  },
+];
+
 /**
- * ruzstd 0.9.1 changed the compressed bytes these cases produce. Each keeps its
- * 0.9.0 fixture, which still decodes, with `encodes` off. A copy with the same
- * data pins the 0.9.1 output under ruzstd-0-9-1/.
+ * ruzstd 0.9.1 changed the compressed bytes these cases produced. Each keeps its
+ * 0.9.0 fixture, and a copy with the same data has the 0.9.1 bytes, under
+ * v1/ruzstd-0-9-1/.
  */
 const RUZSTD_091_CHANGED = new Set([
   'features-compact.rsf',
@@ -1712,17 +1757,23 @@ const RUZSTD_091_CHANGED = new Set([
   'charts.rsf',
 ]);
 const cases: FixtureCase[] = [
-  ...legacyCases.map((c) => (RUZSTD_091_CHANGED.has(c.file) ? { ...c, encodes: false } : c)),
-  ...legacyCases
+  // What earlier releases wrote.
+  ...writtenCases.map((c) => ({ ...c, file: `v1/${c.file}`, encodes: false })),
+  ...writtenCases
     .filter((c) => RUZSTD_091_CHANGED.has(c.file))
-    .map((c) => ({ ...c, file: `ruzstd-0-9-1/${c.file}` })),
+    .map((c) => ({ ...c, file: `v1/ruzstd-0-9-1/${c.file}`, encodes: false })),
+  // The same data as this release writes it.
+  ...writtenCases
+    .filter((c) => c.encodes)
+    .map((c) => ({ ...c, file: `v2/${c.file.replace('-compact', '')}` })),
+  ...newCases.map((c) => ({ ...c, file: `v2/${c.file}` })),
 ];
 
 function loadFixture(file: string, encode: () => Uint8Array): Uint8Array {
-  const url = new URL(file, V1_DIR);
+  const url = new URL(file, LEGACY_DIR);
   if (!existsSync(url)) {
-    if (!WRITE_MISSING) throw new Error(`missing fixture v1/${file} (see this file's header to add one)`);
-    mkdirSync(V1_DIR, { recursive: true });
+    if (!WRITE_MISSING) throw new Error(`missing fixture ${file} (see this file's header to add one)`);
+    mkdirSync(dirname(fileURLToPath(url)), { recursive: true });
     writeFileSync(url, encode());
   }
   return new Uint8Array(readFileSync(url));
@@ -1737,7 +1788,7 @@ function withEngine<T>(engine: CsvEngineName, run: () => T): T {
   }
 }
 
-describe('frozen .rsf fixtures (format version 1)', () => {
+describe('frozen .rsf fixtures (document versions 1 and 2)', () => {
   beforeAll(async () => {
     // Compressed fixtures need the embedded WASM codec engine.
     await initCsvEngine();
@@ -1751,7 +1802,10 @@ describe('frozen .rsf fixtures (format version 1)', () => {
     it('decodes to the workbook it was written from', () => {
       const decoded = decodeRsfWorkbook(bytes());
       expect(decoded.ok).toBe(true);
-      if (decoded.ok) expect(decoded.data).toMatchObject(data);
+      if (!decoded.ok) return;
+      const { history, ...rest } = data;
+      expect(decoded.data).toMatchObject(rest);
+      expect(versionsOf(decoded.data.history)).toEqual(versionsOf(history));
     });
 
     it.runIf(encodes)('is still reproduced byte-for-byte by the encoder', () => {
@@ -1760,18 +1814,18 @@ describe('frozen .rsf fixtures (format version 1)', () => {
   });
 
   it('reads the Raw-block fixture without the WASM engine too', () => {
-    const decoded = withEngine('js', () => decodeRsfWorkbook(bytes('raw-blocks.rsf')));
+    const decoded = withEngine('js', () => decodeRsfWorkbook(bytes('v1/raw-blocks.rsf')));
     expect(decoded.ok).toBe(true);
   });
 
   it('refuses a compressed fixture without the WASM engine, rather than misreading it', () => {
-    const decoded = withEngine('js', () => decodeRsfWorkbook(bytes('bulk-zstd.rsf')));
+    const decoded = withEngine('js', () => decodeRsfWorkbook(bytes('v1/bulk-zstd.rsf')));
     expect(decoded).toEqual({ ok: false, error: 'unsupported-compression' });
   });
 });
 
 function bytes(file: string): Uint8Array {
-  return new Uint8Array(readFileSync(new URL(file, V1_DIR)));
+  return new Uint8Array(readFileSync(new URL(file, LEGACY_DIR)));
 }
 
 describe('frozen binary-format files from releases up to 0.8.x', () => {

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { AppState } from '../../../src/app/state';
+import { AppState, type Tab } from '../../../src/app/state';
 import { ClipboardController } from '../../../src/app/clipboard-controller';
 import { Commands } from '../../../src/app/commands';
 import { t } from '../../../src/app/i18n';
@@ -99,6 +99,33 @@ describe('virtualized rendering', () => {
     await scrollTo(2_100 * ROW_HEIGHT);
     expect(cellEl(grid, 2_100, 0).textContent).toBe('r2100c0');
     expect(grid.element.querySelector('[data-row="2000"][data-col="0"]')).toBeNull();
+  });
+
+  it('draws the cells again for a move of the selection only when there is something new to show', () => {
+    const { state, grid, tab } = setup(bigCsv(200));
+    state.subscribe((event) => (event === 'selection' ? grid.refreshSelection() : grid.refresh()));
+    const { cells } = (grid as unknown as { core: { cells: { paintWindowCells(tab: Tab): void } } }).core;
+    const paint = vi.spyOn(cells, 'paintWindowCells');
+    const press = (key: string): boolean =>
+      (document.activeElement ?? grid.element).dispatchEvent(
+        new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }),
+      );
+    grid.select(tab, 1, 1);
+    paint.mockClear();
+    press('ArrowDown');
+    expect(tab.selection).toEqual({ row: 2, col: 1 });
+    expect(cellEl(grid, 2, 1).classList.contains('selected')).toBe(true);
+    expect(paint).not.toHaveBeenCalled();
+    // An editor that closes gives its cell back, whether or not the value changed.
+    press('F2');
+    press('Enter');
+    expect(tab.selection).toEqual({ row: 3, col: 1 });
+    expect(paint).toHaveBeenCalled();
+    paint.mockClear();
+    press('ArrowUp');
+    expect(paint).not.toHaveBeenCalled();
+    grid.select(tab, 150, 1, true);
+    expect(cellEl(grid, 150, 1).textContent).toBe('r150c1');
   });
 
   it('sizes the scroll canvas to the full document height', () => {

@@ -13,8 +13,9 @@ import {
   decodeRsfHistorySnapshot,
   decodeRsfWorkbook,
   encodeRsfWorkbook,
+  rsfContent,
+  rsfSheets,
   type RsfDecodeError,
-  type RsfHistorySnapshot,
   type RsfWorkbookData,
   type RsfWorksheetData,
 } from './codec';
@@ -25,6 +26,7 @@ import { isLineHidden } from '../workbook/shown-rows';
 import type { SheetImageEntry } from '../workbook/sheet/images';
 import { viewToJson, type RsfViewSettings } from './view';
 import { VersionHistory } from '../workbook/version-history';
+import type { RsfHistorySnapshot } from './history';
 import { spansEqual, tidySpans, type HiddenSpans } from '../workbook/hidden-lines';
 import { mergesEqual, tidyMerges, type MergedRange } from '../workbook/merged-cells';
 import { linksEqual, type SheetLinks, tidyLinks } from '../workbook/sheet/links';
@@ -525,7 +527,7 @@ export class RsfDocument extends Workbook {
    * undo/redo history (see `Commands`'s `sheet.versionHistory` handling)
    * since its entries describe edits to content this call just replaced.
    * Returns false without changing anything when `index` is out of range or
-   * the snapshot's bytes fail to decode.
+   * the snapshot fails to decode.
    */
   restoreFromSnapshot(index: number): boolean {
     const snapshot = this.versions.list[index];
@@ -660,7 +662,12 @@ export class RsfDocument extends Workbook {
     // Version history: while enabled, a save that changed something since
     // the newest snapshot appends one of exactly the content being saved
     // (see `VersionHistory.record`).
-    this.versions.record(content, this.updatedAt, fileSettingsKey(display, this.autoFormatSourceFlag));
+    const written = rsfSheets(content);
+    this.versions.record(
+      rsfContent(content, written),
+      this.updatedAt,
+      fileSettingsKey(display, this.autoFormatSourceFlag),
+    );
     const payload: RsfWorkbookData = {
       ...content,
       historyEnabled: this.versions.enabled,
@@ -669,7 +676,7 @@ export class RsfDocument extends Workbook {
       autoFormatSource: this.autoFormatSourceFlag,
       ...(display ? { display } : {}),
     };
-    return encodeRsfWorkbook(payload);
+    return encodeRsfWorkbook(payload, written);
   }
 
   /**

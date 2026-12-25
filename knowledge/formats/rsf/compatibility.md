@@ -14,8 +14,8 @@ generated:
 # Versioning and compatibility
 
 This is the container identified by `RSF2`, holding a JSON document with
-`"version": 1` (see [overview.md](overview.md) and
-[json-document.md](json-document.md)).
+`"version": 2`, or `"version": 1` in older files (see [overview.md](overview.md)
+and [json-document.md](json-document.md)).
 
 ## Lossy CSV → RSF conversion
 
@@ -47,7 +47,7 @@ this release does **not** read those files:
 ## How the format may change
 
 - **Additions that older readers can ignore** (a new optional key) keep
-  `"version": 1`: the reader ignores unknown keys, so a file written by a
+  the `version`: the reader ignores unknown keys, so a file written by a
   later release still opens, minus the new feature. A new key must be
   optional and must not change the meaning of any existing key.
 - **Anything an older reader must not misread** (a changed meaning, a new
@@ -57,7 +57,25 @@ this release does **not** read those files:
   identifier in place of `RSF2`, which older readers refuse as
   `bad-magic`.
 
-Two changes kept `"version": 1` this way. After 0.9.14 the writer emits
+## Version 2
+
+Version 2 (after 0.13) changes how the looks of cells are kept: `looks`, which
+says each style once with the blocks of cells that have it, takes the place of
+`styles`, which had a style object for every cell
+([json-document.md](json-document.md#looks)). A reader of version 1 would open
+such a file with all its formatting gone, and saving it there would lose it, so
+the version was raised. Releases up to 0.13 refuse the file with `bad-version`,
+whose message says to open it with the latest release. This release reads
+version 1 files, and writes version 2 for every file, also one without styles.
+
+Two things came with it that need no new version. How much history a file can
+hold is no longer bound by the size of its versions written out in full: a
+worksheet of 30,000 rows and 12 columns with formatting reached that bound after 14 saves, and could
+then not be saved. And a version is rebuilt when it is opened, not with the file.
+
+## Changes that kept version 1
+
+Two changes kept `"version": 1`. After 0.9.14 the writer emits
 compact JSON instead of pretty-printed JSON (layout was never part of the
 format), and stores version history as `history.deltas` instead of
 `history.snapshots` (a new optional key; see
@@ -202,7 +220,9 @@ the same content always serializes to the same text.
 
 ## Frozen fixture corpus
 
-`tests/fixtures/rsf/v1/` holds committed files in this format — every
+`tests/fixtures/rsf/v2/` holds committed files as this release writes them, one
+for each case below and one for `looks` in several patterns, in the workbook and
+in its versions. `tests/fixtures/rsf/v1/` holds the files of version 1 — every
 feature on one sheet, the four source worksheet kinds, version history, a
 compressed bulk sheet, and a Raw-block file written by the JavaScript
 fallback, each both pretty-printed with full-copy history (as releases up
@@ -214,7 +234,7 @@ kinds of them in `conditional-format-kinds.rsf`, `validation-rules.rsf`,
 `sparklines.rsf`, for example) — and `tests/core/rsf/fixtures.test.ts` checks each two ways: the
 committed bytes must still **decode** to the data they were written from (a
 fixture is never rewritten), and the current encoder must still
-**reproduce** them byte-for-byte (output stability, which also pins the
+**reproduce** those of version 2 byte-for-byte (output stability, which also pins the
 embedded WASM codec). An intentional output change keeps the old fixture's
 decode check, marks it `encodes: false`, and adds a new fixture.
 

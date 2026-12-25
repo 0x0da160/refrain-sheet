@@ -171,7 +171,7 @@ describe('StatusBar groups and Details (design system D-55)', () => {
     expect(statusBar.element.querySelector('.status-version')).toBeNull();
   });
 
-  it('keeps to one line: the zoom, then the file items from the right make way, and Details offers the zoom', () => {
+  it('keeps to one line: the zoom, then the file items from the right make way, and Details offers the zoom', async () => {
     localStorage.clear();
     setLocale('en');
     const state = new AppState();
@@ -205,15 +205,20 @@ describe('StatusBar groups and Details (design system D-55)', () => {
         [...statusBar.element.querySelectorAll('.status-made-way')].map(
           (node) => node.className.split(' ')[0]!,
         );
-      statusBar.render();
+      // The bar is measured when what is going on is through.
+      const rendered = async (): Promise<void> => {
+        statusBar.render();
+        await Promise.resolve();
+      };
+      await rendered();
       // Kind, format, figure, protection, zoom and Details (jsdom has no full screen).
       expect(shown()).toBe(6);
       expect(madeWay()).toEqual([]);
       width = 260;
-      statusBar.render();
+      await rendered();
       expect(madeWay()).toEqual(['status-zoom']);
       width = 160;
-      statusBar.render();
+      await rendered();
       // Then the file's items, from the right end: the format before the kind.
       expect(madeWay()).toEqual(['doc-kind', 'bar-button', 'status-zoom']);
       // The figure, protection and Details stay.
@@ -223,7 +228,7 @@ describe('StatusBar groups and Details (design system D-55)', () => {
       expect(popover.querySelector('.status-details-controls .status-zoom')).not.toBeNull();
       expect(tableRows(popover)).toContainEqual(['Delimiter', 'Comma']);
       width = 1000;
-      statusBar.render();
+      await rendered();
       expect(madeWay()).toEqual([]);
     } finally {
       rects.mockRestore();

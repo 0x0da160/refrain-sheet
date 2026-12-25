@@ -15,9 +15,10 @@ import {
   unpackRsfJsonText,
   type RsfDecodeError,
   type RsfDisplaySettings,
-  type RsfHistorySnapshot,
   type RsfWorksheetKind,
 } from '../../src/core/rsf/codec';
+import type { RsfHistorySnapshot } from '../../src/core/rsf/history';
+import { stylesOf } from './rsf-data';
 
 export interface RsfData {
   name: string;
@@ -63,7 +64,7 @@ export function encodeRsf(data: RsfData): Uint8Array {
         kind: data.kind,
         display: data.display,
         filter: data.filter,
-        styles: data.styles,
+        styles: data.styles && stylesOf(data.styles),
         comments: data.comments,
         locked: data.locked,
       },
@@ -99,7 +100,7 @@ export function decodeRsf(
     filterDropped: sheet.filterDropped,
     timezone: book.timezone,
     displayLanguage: book.displayLanguage,
-    styles: sheet.styles,
+    styles: sheet.styles?.collect(),
     comments: sheet.comments,
     history: book.history,
     historyMaxOverride: book.historyMaxOverride,

@@ -48,25 +48,34 @@ progress.
 
 ## What is optimized where
 
-| Path                                                             | Mechanism                                                                                                                                                            | Code                                                                                                                                          |
-| ---------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| Opening / parsing CSV                                            | Rust/WASM byte parser + indexer, busy indicator painted first                                                                                                        | `wasm/src/csv.rs`, `src/core/csv/engine.ts`, `withBusy` in `src/app/commands/shared.ts`                                                       |
-| Startup                                                          | WASM engine initializes in the background; UI paints without waiting; first open awaits the same idempotent promise                                                  | `src/ui/shell/preferences.ts`, `initCsvEngine`                                                                                                |
-| Grid rendering                                                   | Virtualization (visible window + overscan), in-place repaint unless a layout input changed                                                                           | `src/ui/grid/core.ts` (`LayoutSignature`)                                                                                                     |
-| Scroll / drag selection / column resize / fill preview           | Passive scroll listener; rAF-scheduled re-render; leading-edge frame coalescing for pointer drags                                                                    | `src/ui/grid/dom-support.ts` (`frameCoalesced`)                                                                                               |
-| Scroll within the overscan                                       | No DOM work while the rendered window (overscan included) still covers the viewport; rows rebuild once per overscan's worth of rows scrolled                         | `src/ui/grid/renderer.ts` (`windowCoversViewport`)                                                                                            |
-| CSV cell text (every value read: render, scans, conversion)      | Short pure-ASCII fields built directly from the bytes; value-only reads skip the `FieldNode` cache; per-field strict decode only when the file has undecodable bytes | `src/core/csv/lossless-document.ts` (`decodeField`, `asciiString`)                                                                            |
-| Selection statistics                                             | ≤ 20,000 cells synchronous; larger selections deferred: debounce, time-sliced scan, cancellation on newer selection/edit/tab, "Calculating…" placeholder             | `src/ui/status-bar/index.ts`, `src/core/stats.ts` (`SelectionStatsAccumulator`)                                                               |
-| Replace All                                                      | Time-sliced read-only match scan with % progress and cancellation, then one synchronous atomic `bulkEdit`                                                            | `src/app/commands/range-ops.ts` (`replaceAll`), `src/core/scheduler.ts`                                                                       |
-| Find-as-you-type counts                                          | 120 ms debounce + wall-clock search budget (partial results instead of a freeze)                                                                                     | `src/ui/find/bar.ts`, `src/core/search.ts`                                                                                                    |
-| Formula recalculation                                            | Lazy evaluation with memoization; only displayed cells are computed; a cell change drops only the results that can read it                                           | `src/core/workbook/recalc-engine.ts`, `recalc-dependents.ts`                                                                                  |
-| Filled-down formulas                                             | Consecutive copies of one formula share a single parsed tree, evaluated with a row shift; membership is decided by exact text                                        | `src/core/formula/template.ts`, `src/core/workbook/formula-runs.ts`                                                                           |
-| `COUNTIFS` / `SUMIFS` / `AVERAGEIFS` over long columns           | Typed column copies and one cached bit mask per (column, criterion); sums added in row order                                                                         | `src/core/formula/columnar.ts`, `src/core/workbook/column-store.ts`                                                                           |
-| Formula-cell enumeration                                         | Per-row formula index (built lazily, maintained by every mutator) so the status-bar count and reference-rewrite scan skip formula-free rows                          | `src/core/rsf/document.ts` (`formulaPerRow`)                                                                                                  |
-| `.rsf` save / open                                               | JSON + WASM Zstandard + CRC-32 behind the busy indicator; decompression bounded by the header length (512 MiB ceiling)                                               | `src/core/rsf/codec.ts`, `wasm/src/compress.rs`                                                                                               |
-| `.xlsx` cells, both directions                                   | Rust inflates and reads, or writes and compresses, a worksheet in chunks; only plain cells cross as numbers and joined text, and TypeScript decides anything unusual | `wasm/src/xlsx_read.rs`, `wasm/src/xlsx_write.rs`, `src/core/interchange/xlsx/sheet/scan.ts`, `src/core/interchange/xlsx/write/sheet-core.ts` |
-| CSV field decoding (per-cell text, every field, every load/save) | One cached `TextDecoder` per (encoding, fatal) pair, reused across all fields                                                                                        | `src/core/csv/encoding.ts` (`decodeBytes`, `decodesCleanly`)                                                                                  |
-| `VLOOKUP` / `MATCH` / `XLOOKUP` exact-match lookup               | Hash index over the lookup range, built once and cached per (range grid, revision); a wildcard or approximate lookup still scans linearly                            | `src/core/formula/functions/index.ts` (`findExactIndexed`, `exactIndexCache`)                                                                 |
+| Path                                                             | Mechanism                                                                                                                                                                            | Code                                                                                                                                          |
+| ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| Opening / parsing CSV                                            | Rust/WASM byte parser + indexer, busy indicator painted first                                                                                                                        | `wasm/src/csv.rs`, `src/core/csv/engine.ts`, `withBusy` in `src/app/commands/shared.ts`                                                       |
+| Startup                                                          | WASM engine initializes in the background; UI paints without waiting; first open awaits the same idempotent promise                                                                  | `src/ui/shell/preferences.ts`, `initCsvEngine`                                                                                                |
+| Grid rendering                                                   | Virtualization (visible window + overscan), in-place repaint unless a layout input changed                                                                                           | `src/ui/grid/core.ts` (`LayoutSignature`)                                                                                                     |
+| Scroll / drag selection / column resize / fill preview           | Passive scroll listener; rAF-scheduled re-render; leading-edge frame coalescing for pointer drags                                                                                    | `src/ui/grid/dom-support.ts` (`frameCoalesced`)                                                                                               |
+| Scroll within the overscan                                       | No DOM work while the rendered window (overscan included) still covers the viewport; rows rebuild once per overscan's worth of rows scrolled                                         | `src/ui/grid/renderer.ts` (`windowCoversViewport`)                                                                                            |
+| CSV cell text (every value read: render, scans, conversion)      | Short pure-ASCII fields built directly from the bytes; value-only reads skip the `FieldNode` cache; per-field strict decode only when the file has undecodable bytes                 | `src/core/csv/lossless-document.ts` (`decodeField`, `asciiString`)                                                                            |
+| Selection statistics                                             | ≤ 20,000 cells synchronous; larger selections deferred: debounce, time-sliced scan, cancellation on newer selection/edit/tab, "Calculating…" placeholder                             | `src/ui/status-bar/index.ts`, `src/core/stats.ts` (`SelectionStatsAccumulator`)                                                               |
+| Replace All                                                      | Time-sliced read-only match scan with % progress and cancellation, then one synchronous atomic `bulkEdit`                                                                            | `src/app/commands/range-ops.ts` (`replaceAll`), `src/core/scheduler.ts`                                                                       |
+| Find-as-you-type counts                                          | 120 ms debounce + wall-clock search budget (partial results instead of a freeze)                                                                                                     | `src/ui/find/bar.ts`, `src/core/search.ts`                                                                                                    |
+| Formula recalculation                                            | Lazy evaluation with memoization; only displayed cells are computed; a cell change drops only the results that can read it                                                           | `src/core/workbook/recalc-engine.ts`, `recalc-dependents.ts`                                                                                  |
+| `SUM`, `AVERAGE`, `MIN`, `MAX`, `COUNT` filled down a table      | One pass over the column keeps the sums and extremes so far, added in row order, so the last bit is that of a sum from the first row on                                              | `src/core/formula/tally.ts`                                                                                                                   |
+| `MEDIAN`, `STDEV`, `RANK`, `SMALL` and others of one range       | What was worked out from a range alone is kept with the range as read, until one of its cells changes                                                                                | `src/core/formula/kept-results.ts`, `src/core/formula/range-grid.ts`                                                                          |
+| Operators over whole columns (`SUMPRODUCT((A:A="x")*B:B)`)       | Typed arrays instead of a value object per row; anything but two numbers goes to the ordinary operator, once per different text                                                      | `src/core/formula/column-math.ts`, `src/core/formula/column-grid.ts`, `src/core/formula/functions/whole-columns.ts`                           |
+| Filled-down formulas                                             | Consecutive copies of one formula share a single parsed tree, evaluated with a row shift; membership is decided by exact text                                                        | `src/core/formula/template.ts`, `src/core/workbook/formula-runs.ts`                                                                           |
+| `COUNTIFS` / `SUMIFS` / `AVERAGEIFS` over long columns           | Typed column copies and one cached bit mask per (column, criterion), 32 rows at a time; sums added in row order. A column asked for one value after another is grouped by value once | `src/core/formula/columnar.ts`, `src/core/formula/row-groups.ts`, `src/core/formula/column-notes.ts`, `src/core/workbook/column-store.ts`     |
+| Formula-cell enumeration                                         | Per-row formula index (built lazily, maintained by every mutator) so the status-bar count and reference-rewrite scan skip formula-free rows                                          | `src/core/rsf/document.ts` (`formulaPerRow`)                                                                                                  |
+| `.rsf` save / open                                               | JSON + WASM Zstandard + CRC-32 behind the busy indicator; each look once with the blocks of cells that have it; a kept version is what changed, and is rebuilt when it is opened     | `src/core/rsf/codec.ts`, `src/core/rsf/looks.ts`, `src/core/rsf/history.ts`, `wasm/src/compress.rs`                                           |
+| `.xlsx` cells, both directions                                   | Rust inflates and reads, or writes and compresses, a worksheet in chunks; only plain cells cross as numbers and joined text, and TypeScript decides anything unusual                 | `wasm/src/xlsx_read.rs`, `wasm/src/xlsx_write.rs`, `src/core/interchange/xlsx/sheet/scan.ts`, `src/core/interchange/xlsx/write/sheet-core.ts` |
+| Saving changes into an `.xlsx` file                              | The compressed blocks of a worksheet that hold no change are copied as they are; only the others are compressed again                                                                | `wasm/src/blocks.rs`, `wasm/src/packed.rs`, `src/core/interchange/xlsx/patch/spliced-part.ts`                                                 |
+| CSV field decoding (per-cell text, every field, every load/save) | One cached `TextDecoder` per (encoding, fatal) pair, reused across all fields                                                                                                        | `src/core/csv/encoding.ts` (`decodeBytes`, `decodesCleanly`)                                                                                  |
+| `VLOOKUP` / `MATCH` / `XLOOKUP`                                  | What is searched is kept with what was found out about it: a hash index for exact matches, the numbers in order for the nearest one; only a wildcard goes through all cells          | `src/core/formula/functions/searched-line.ts`                                                                                                 |
+| Inserting, deleting and moving rows and columns                  | The references of a formula in plain notation are found without its tokens; what holds for all formulas of a worksheet is worked out once                                            | `src/core/formula/plain-refs.ts`, `src/core/formula/rewrite.ts`                                                                               |
+| Conditional formats                                              | The numbers of a rule's cells in order, and which values repeat, are kept until one of these cells changes                                                                           | `src/core/workbook/conditional/numbers.ts`, `src/core/workbook/conditional/engine.ts`                                                         |
+| Dates and numbers in their formats                               | A format code is read once; the calendar is counted out instead of going through `Date`                                                                                              | `src/core/formula/format-draw.ts`, `src/core/formula/format-date.ts`                                                                          |
+| Row heights of a document                                        | What a look asks of its row is worked out once per look; numbers, empty cells and text that fits by the widths of its characters are never measured                                  | `src/ui/grid/row-fit.ts`                                                                                                                      |
+| Sort                                                             | The values of a key column are read and parsed once, then compared as numbers and texts                                                                                              | `src/core/workbook/sort.ts`                                                                                                                   |
 
 ## Deliberate non-optimizations
 
@@ -154,10 +163,11 @@ in `wasm/src/ops.rs` (`aggregate` for selection statistics, `count_literal`
 for long literal search) remain the only general-purpose data primitives
 moved into the Rust core.
 
-- **Column/range sort** (`src/core/workbook/sort.ts`) — the comparator calls back
-  into JavaScript once per key per comparison via an injected
-  `get(row, col)` closure; materializing every cell's displayed text
-  first would cost more than the sort itself.
+- **Column/range sort** (`src/core/workbook/sort.ts`) — the comparator used to read
+  and parse two cells through `get(row, col)` for every comparison. Since
+  2026-12 the values of each key are read once into typed arrays, which made
+  a sort of 100,000 rows about seven times faster (1,039 to 141 ms) with no
+  second implementation. What is left is mostly reading the cells.
 - **Filter row matching** (`src/core/workbook/filter/match.ts`, `computeHiddenRows`) — a
   linear scan of per-column closures compiled once per filter: plain
   `includes`/`startsWith`/`===` comparisons and a linear-time wildcard scan,
@@ -166,8 +176,8 @@ moved into the Rust core.
   [performance-measurements.md](performance-measurements.md)), the cost is
   dominated by `Number()` parsing and string comparisons V8 already
   optimizes well, not by anything a Rust loop would meaningfully speed up;
-  offloading it would hit the same `get(row, col)`-closure-per-cell problem
-  as sort, at a larger call count.
+  offloading it would hit the same problem as sort: reading every cell
+  through `get(row, col)` costs more than comparing it.
 - **`SUMIFS`/`COUNTIFS`/wildcard criteria matching**
   (`src/core/formula/functions/index.ts`, `src/core/formula/criteria.ts`) — the
   closest real candidate (~166–244 ms per 100,000 cells measured), but the
@@ -239,3 +249,39 @@ What made the difference, and what to keep:
 What is left of the time to open a file is spread thin: garbage collection is
 about a sixth, inflating an eighth, and the rest many small steps. A worker would
 add a copy of every cell to that.
+
+## Rust or TypeScript: what the 2026-12 speed pass measured
+
+The pass went through every operation on large files with the question whether
+Rust would make it faster. In most places the time was not in the arithmetic but
+in doing the same work again: once per row, per comparison or per save. With that
+gone, the work takes from a half down to a four-hundredth of the time, which
+another language could not have given. The times are in
+[performance-measurements.md](performance-measurements.md).
+
+| Work                                                        | TypeScript                                | Rust in WebAssembly                                            | Decision                                            |
+| ----------------------------------------------------------- | ----------------------------------------- | -------------------------------------------------------------- | --------------------------------------------------- |
+| Compare a column of numbers with a criterion, per row       | 1.07 ns                                   | 0.74–0.81 ns, with the copy into WASM memory 0.89–1.36 ns      | TypeScript; 128-bit SIMD was slower still           |
+| Add a column of numbers in row order, per row               | 0.50–0.73 ns                              | 0.51 ns, with the copy 0.66–1.10 ns                            | TypeScript                                          |
+| Rewrite the references of formulas                          | mostly building strings                   | WebAssembly cannot make JavaScript strings                     | TypeScript                                          |
+| Draw a number or date in its format                         | 116–364 ns a cell                         | a string for every cell would cross the boundary               | TypeScript                                          |
+| Inflate worksheets with the browser's `DecompressionStream` | n/a                                       | at most 70 of 1,086 ms less                                    | keep the Rust reader, which works in chunks         |
+| Save an `.xlsx` file with a few changes                     | n/a                                       | copies the compressed blocks without a change: 2,390 to 420 ms | Rust                                                |
+| Save and open `.rsf`                                        | building the JSON of `looks` and versions | Zstandard and CRC-32                                           | as before; the size of the document was the problem |
+
+What to keep from it:
+
+- **Copying decides.** A column lives in JavaScript memory, because the editor
+  changes it there. Copying eight bytes a row into WebAssembly takes about as
+  long as adding or comparing them. Rust pays off where the bytes are there
+  already (a file being read or written) or where the work per byte is large
+  (compression).
+- **Remember, but only what cannot go stale.** What a scan found out is kept
+  with the range or column object it was read from, and a change of a cell makes
+  another object. Nothing has to be taken back.
+- **The slow path stays as the reference.** Each fast path is compared with it on
+  random data (`tests/core/formula/whole-columns.test.ts`,
+  `tests/core/formula/columnar.test.ts`, `tests/core/formula/plain-refs.test.ts`).
+- **Measure kinds of data one by one.** A first version of the row masks made
+  numbers faster and columns of texts 1.4 times slower. A benchmark of numbers
+  alone would not have shown it.

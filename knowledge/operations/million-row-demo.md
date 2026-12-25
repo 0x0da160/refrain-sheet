@@ -1,7 +1,7 @@
 ---
 type: operations-concept
 title: Million-row demo workbook and browser benchmark
-description: The deterministic sales-analysis workbook (one million detail rows, a product master, a summary), how to generate it, how the real-operation browser benchmark measures it, and the before/after numbers of the 2026-11 recalculation work. Time-sensitive — re-run before relying on the numbers.
+description: The deterministic sales-analysis workbook (one million detail rows, a product master, a summary), how to generate it, how the real-operation browser benchmark measures it, and the before/after numbers of the 2026-11 recalculation work and the 2026-12 speed pass. Time-sensitive — re-run before relying on the numbers.
 sources:
   - resource: ../../scripts/bench/million-rows-data.mjs
   - resource: ../../scripts/bench/million-rows-workbook.mjs
@@ -331,6 +331,58 @@ and highest in brackets.
 - Memory did not change: the JavaScript heap after clearing is 1,137 to
   1,138 MiB after and 1,146 to 1,168 MiB before.
 
+## Results after the speed pass (snapshot, 2026-12-25)
+
+Machine: 4 vCPU (Intel Xeon, 2.30 GHz), 15 GB of memory, Linux; Chromium
+159.0.8154.112 (headless); Node 24. "Before" is main at 8be57726, "after" the
+speed pass described in [performance-measurements.md](performance-measurements.md).
+Both builds ran the whole script on the same generated file, alternating, five
+rounds each, and every step showed the right values. Medians, with the lowest
+and highest in brackets; the last column is the longest single main-thread task
+seen in any run.
+
+| Step                                             | Scope     |         Before (ms) |          After (ms) | Longest main-thread task, before → after (ms) |
+| ------------------------------------------------ | --------- | ------------------: | ------------------: | --------------------------------------------: |
+| open: first rows on screen                       | all rows  | 3,508 (3,322–3,696) | 3,311 (3,118–3,510) |                                 3,651 → 3,460 |
+| open: accepts a key press                        | on screen |          50 (46–54) |          13 (11–19) |                                         0 → 0 |
+| move: to the last row                            | on screen |        108 (73–115) |          48 (44–55) |                                       96 → 50 |
+| move: to the middle row                          | on screen |        103 (83–121) |          72 (55–79) |                                      103 → 73 |
+| move: back to the first row                      | on screen |       156 (129–170) |          73 (45–75) |                                       90 → 55 |
+| search: one slip number (1 match)                | all rows  |       735 (598–867) |       630 (577–857) |                                     735 → 733 |
+| search: a department name (89872 matches)        | all rows  |   1,018 (915–1,071) |       897 (837–967) |                                     941 → 843 |
+| filter: open the panel (lists the column values) | all rows  |       509 (449–740) |       555 (465–751) |                                         0 → 0 |
+| filter: apply department = 福岡営業部            | all rows  | 1,356 (1,282–1,482) | 1,132 (1,102–1,642) |                                     608 → 566 |
+| filter: clear                                    | all rows  |         90 (83–101) |          54 (37–60) |                                      102 → 59 |
+| summary: first display of all results            | all rows  | 3,032 (2,959–3,697) | 2,420 (2,063–2,751) |                                 3,699 → 2,751 |
+| summary: department = 大阪営業部                 | all rows  |       134 (120–159) |         96 (79–107) |                                     147 → 104 |
+| summary: start date = 2025-04-01                 | all rows  |        121 (98–137) |          50 (48–58) |                                      124 → 55 |
+| summary: end date = 2025-09-30                   | all rows  |       121 (100–132) |          48 (44–69) |                                      120 → 65 |
+| summary: category = 家電                         | all rows  |        115 (95–124) |          48 (39–62) |                                      111 → 58 |
+| edit: quantity of one row, its own sales updates | on screen |       178 (131–195) |          76 (65–97) |                                      182 → 93 |
+| edit: summary shows the new totals               | all rows  |       114 (108–129) |          73 (69–97) |                                       79 → 67 |
+| undo: the row is back                            | on screen |          73 (65–90) |          40 (32–45) |                                        74 → 0 |
+| undo: summary shows the earlier totals           | all rows  |       106 (105–127) |          77 (74–96) |                                       81 → 69 |
+| redo: the row is edited again                    | on screen |          69 (62–79) |          28 (23–42) |                                        63 → 0 |
+| redo: summary shows the new totals               | all rows  |       118 (103–126) |          80 (76–84) |                                       73 → 58 |
+| save: file handed to the browser                 | all rows  | 8,729 (8,409–9,723) | 4,314 (4,253–4,539) |                                 8,306 → 3,247 |
+| reopen: saved file, summary results on screen    | all rows  | 6,723 (6,618–7,212) | 5,180 (5,102–5,350) |                                 7,156 → 5,295 |
+| reopen: the edited row is as saved               | on screen |       243 (204–293) |       209 (180–232) |                                      111 → 91 |
+
+Peak memory of the renderer over a run: before 3,863 MiB, after 3,068 MiB.
+Reopening the saved file peaks at 1,927 MiB instead of 2,687 MiB.
+
+- **No step got slower.** 23 medians are lower. The Filter panel's list of
+  values has a median of 555 ms against 509 ms, with ranges that lie on top of
+  each other (449 to 740 ms and 465 to 751 ms); the code of the filter is the same in both.
+- **Saving takes half the time** and a fifth less memory, and the longest task
+  in it fell from 8.3 to 3.2 seconds.
+- **Opening is the same**, within the spread. What is left there is Zstandard,
+  `JSON.parse` and garbage collection.
+- The script changed with the application: the exact counts of a search come
+  from the Find and Replace panel, numbers are expected with up to 15 digits,
+  and the days typed as conditions begin with an apostrophe, since the days of
+  the workbook are texts.
+
 ## What the measurements led to
 
 Before the change, opening, moving, searching and opening the filter panel
@@ -369,22 +421,21 @@ against the row limit (see Known limits).
   million-row sheet with a header could not be filtered to its last row. A
   `.rsf` file saved with a filter over a whole million-row sheet opens without
   that filter in versions before this change, because they refuse the range.
-  The JSON document version stays at 1. Earlier versions drop such a filter with
-  a warning and open the rest of the file; the rule is in
-  [compatibility.md](../formats/rsf/compatibility.md). In the Filter panel,
+  That change did not raise the version of the JSON document. Earlier versions
+  drop such a filter with a warning and open the rest of the file; the rule is
+  in [compatibility.md](../formats/rsf/compatibility.md). In the Filter panel,
   turning the header row off for a range of 1,000,001 rows is refused with the
   invalid-filter message, because every row would then be a data row.
 - **A workbook holding a dynamic array, or one where a circular reference has
   been met, recomputes everything on each change**, as every workbook did
   before. Formulas that only _could_ return an array (`IFERROR`, `INDEX`,
   `XLOOKUP`) do not have this effect unless one actually does.
-- **The first display of the summary still blocks once** (about 3 seconds at
+- **The first display of the summary still blocks once** (2 to 3 seconds at
   one million rows): two million detail formulas are evaluated the first time
   something reads their columns.
-- **Open and save are the next obstacles.** Both hold the whole JSON document
-  (about 147 MB) as text and as objects at once. Opening takes about 5.7
-  seconds. Saving took 13.6 seconds in the batch that compared it with
-  v0.9.40, and 13 to 24 seconds across batches; it holds the main thread for
-  11 to 13 seconds in one task and peaks near 3,924 MiB.
+- **Open and save hold the whole JSON document** (about 147 MB) as text and as
+  objects at once. In the latest snapshot opening takes about 3.3 seconds and
+  saving 4.3; saving holds the main thread for up to 3.2 seconds in one task and
+  the renderer peaks near 3,070 MiB.
 - Structural edits (inserting or deleting rows or columns) and any change to
   worksheets or settings still drop every result.

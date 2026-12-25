@@ -120,12 +120,15 @@ export class AppState {
    * (File > Open, drag-and-drop, Google Drive open, the legacy `.rcsv` and
    * `.xlsx` import paths) and false for a newly created blank document or one
    * derived in memory (e.g. the explicit `Convert to RSF…` copy) — see `Tab.readOnly`.
+   * What `more` says of the tab is known when it is shown first, which saves
+   * showing it again.
    */
   addTab(
     name: string,
     doc: EditorDocument,
     handle: FileSystemFileHandle | null,
     startsReadOnly = false,
+    more: Partial<Tab> = {},
   ): Tab {
     // Zoom and wrap are layered: worksheet > file > browser (see
     // `state/view-layers.ts`); column widths come from the document alone.
@@ -151,6 +154,7 @@ export class AppState {
       neverSaved: false,
       textFile: null,
       fileSize: null,
+      ...more,
     };
     this.tabs.push(tab);
     this.activeTabId = tab.id;

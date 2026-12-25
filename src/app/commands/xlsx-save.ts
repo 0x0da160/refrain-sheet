@@ -191,9 +191,8 @@ export class XlsxSaving {
     }
     copy.doc.markUnsaved();
     copy.doc.sheets.forEach((sheet, i) => (sheet.view.freeze = doc.sheets[i].view.freeze));
-    const opened = state.addTab(name, copy.doc, null);
-    opened.rsfSaveExplained = true; // the conversion itself said so
-    state.setTabFreeze(opened, freeze);
+    // The conversion itself says what saving as .rsf means.
+    state.addTab(name, copy.doc, null, false, { rsfSaveExplained: true, freeze });
     ui.notify(t('notify.convertedNewTab', { name }), 'info');
   }
 }

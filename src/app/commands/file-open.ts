@@ -460,16 +460,15 @@ export class FileOpening {
     if (!original) {
       doc.markUnsaved();
     }
-    const tab = this.core.state.addTab(name, doc, handle, true);
-    tab.rsfSaveExplained = true; // opened as a spreadsheet file; no explanation needed
-    if (original) {
-      tab.xlsx = { original, accepted: new Set(), zoomed: new Set() };
-      tab.diskStamp = handle ? (file.stamp ?? null) : null;
-      tab.fileSize = file.bytes.length;
-      // The tab was shown before it knew its kind: show it again (the status bar names the kind).
-      this.core.state.emit('tabs');
-    }
-    this.core.state.setTabFreeze(tab, doc.activeSheet.view.freeze);
+    const tab = this.core.state.addTab(name, doc, handle, true, {
+      rsfSaveExplained: true, // opened as a spreadsheet file; no explanation needed
+      freeze: doc.activeSheet.view.freeze,
+      ...(original && {
+        xlsx: { original, accepted: new Set(), zoomed: new Set() },
+        diskStamp: handle ? (file.stamp ?? null) : null,
+        fileSize: file.bytes.length,
+      }),
+    });
     this.core.ui.notify(t(original ? 'notify.xlsxOpened' : 'notify.xlsxImported', { name }), 'info');
     await this.autoFitOnOpen(tab);
     if (tab.xlsx) {

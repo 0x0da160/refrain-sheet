@@ -20,7 +20,11 @@
  * without bound.
  */
 
-export type WrapMeasure = (text: string) => number;
+export interface WrapMeasure {
+  (text: string): number;
+  /** True only for text that is certainly no wider than `width`, which takes far less time to say than how wide it is. */
+  surelyFits?: (text: string, width: number) => boolean;
+}
 /** The same for `text` that starts at `at`; -1 for a space that may be anywhere. */
 export type PlacedMeasure = (text: string, at: number) => number;
 
@@ -142,7 +146,7 @@ export function countVisualLines(
   contentWidth: number,
   maxLines: number,
 ): number {
-  if (contentWidth <= 0 || maxLines <= 1) {
+  if (contentWidth <= 0 || maxLines <= 1 || measure.surelyFits?.(value, contentWidth)) {
     return 1;
   }
   let total = 0;

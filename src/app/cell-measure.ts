@@ -97,8 +97,46 @@ function measureWith(ctx: CanvasRenderingContext2D | null, font: SheetFont): Wra
     return null;
   }
   ctx.font = canvasFont(font);
-  return (text) => ctx.measureText(text).width + font.spacing * text.length;
+  const measure = (text: string): number => ctx.measureText(text).width + font.spacing * text.length;
+  return Object.assign(measure, { surelyFits: fitsBy(measure, font) });
 }
+
+/** What the width of a text can be above the widths of its characters, where two stand further apart than usual. */
+const KERNING = 1.03;
+
+/**
+ * Whether text fits by the widths of its characters. It is asked for every cell
+ * of a document, and measuring takes many times as long. True only for text of
+ * ASCII and full-width characters, without line breaks.
+ */
+function fitsBy(measure: WrapMeasure, { size }: SheetFont): NonNullable<WrapMeasure['surelyFits']> {
+  let widths: Float64Array | null = null;
+  let full = 0;
+  return (text, width) => {
+    if (!widths) {
+      const one = (ch: string): number => (ch < ' ' || ch === '\x7f' ? Infinity : measure(ch) * KERNING);
+      widths = Float64Array.from({ length: 128 }, (_, code) => one(String.fromCharCode(code)));
+      full = Math.max(size * KERNING, one('漢'), one('あ'), one('한'));
+    }
+    let sum = 0;
+    for (let i = 0; i < text.length; i++) {
+      const code = text.charCodeAt(i);
+      sum += code < 128 ? widths[code] : isFullWidth(code) ? full : Infinity;
+      if (sum > width) {
+        return false;
+      }
+    }
+    return true;
+  };
+}
+
+/** Whether a character is of Chinese, Japanese or Korean text, all of which are as wide as they are tall, or less. */
+const isFullWidth = (code: number): boolean =>
+  (code >= 0x3000 && code <= 0x3002) ||
+  (code >= 0x3041 && code <= 0x30ff) ||
+  (code >= 0x3400 && code <= 0x9fff) ||
+  (code >= 0xac00 && code <= 0xd7a3) ||
+  (code >= 0xff01 && code <= 0xff9f);
 
 /** How wide a whole text is in the fonts of its parts. */
 export function widthOfText(fonts: Pick<CellMeasurer, 'for'>, text: string, style: CellStyle | null): number {

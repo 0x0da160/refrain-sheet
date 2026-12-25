@@ -4,8 +4,9 @@ import type { SpillAnchor } from '../formula/spill';
 import { formatCellValue, readsOtherwise } from './cell/number-format';
 import type { CellStyle } from './cell/style';
 import type { ConditionalLook } from './conditional/engine';
-import { type CellConditionalFormat, conditionalFormatListsEqual } from './conditional/rule';
-import { validationListsEqual, type CellValidation } from './data-validation';
+import type { CellConditionalFormat } from './conditional/rule';
+import { sameRules } from './rules/area';
+import type { CellValidation } from './validation/rule';
 import { objectListsEqual, type SheetObject } from './sheet/objects';
 import { ImageStore } from './sheet/images';
 import { followCharts } from './chart/follow';
@@ -560,7 +561,7 @@ export class Workbook {
   /** Replace a worksheet's rules (persisted, so this marks the workbook changed). */
   setConditionalFormatsOn(sheetId: string | undefined, rules: readonly CellConditionalFormat[]): void {
     const sheet = this.resolveSheet(sheetId);
-    if (this.bumpIf(!conditionalFormatListsEqual(sheet.conditionalFormats, rules))) {
+    if (this.bumpIf(!sameRules(sheet.conditionalFormats, rules))) {
       sheet.conditionalFormats = rules.slice();
     }
   }
@@ -587,7 +588,7 @@ export class Workbook {
   /** Replace a worksheet's rules (persisted, so this marks the workbook changed). */
   setValidationsOn(sheetId: string | undefined, rules: readonly CellValidation[]): void {
     const sheet = this.resolveSheet(sheetId);
-    if (this.bumpIf(!validationListsEqual(sheet.validations, rules))) {
+    if (this.bumpIf(!sameRules(sheet.validations, rules))) {
       sheet.validations = rules.slice();
     }
   }

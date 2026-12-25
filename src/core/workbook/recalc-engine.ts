@@ -2,7 +2,8 @@
 /**
  * The workbook's recalculation engine: formula evaluation, the workbook-wide
  * memo, dynamic-array spill placement, the volatile-function clock, and what
- * conditional formats make of the results (`./conditional/engine.ts`).
+ * conditional formats and data validation make of the results
+ * (`./conditional/engine.ts`, `./validation/engine.ts`).
  *
  * It is owned by `RsfDocument` and reads the workbook only through
  * {@link RecalcHost}, so the workbook keeps sole ownership of its worksheets
@@ -15,7 +16,14 @@
  * mutation, and any workbook the narrow rule does not cover, drops
  * everything.
  */
-import { errorValue, evaluateAst, evaluateAstArray, isFormula, type EvalContext } from '../formula';
+import {
+  errorValue,
+  evaluateAst,
+  evaluateAstArray,
+  evaluateCells,
+  type EvalContext,
+  isFormula,
+} from '../formula';
 import type { RefArea } from '../formula/functions';
 import { dropCachedRanges } from '../formula/range-grid';
 import { todaySerial } from '../formula/date';
@@ -24,13 +32,14 @@ import { type ColumnData, EMPTY_VALUE, type FormulaValue, type ValueGrid } from 
 import { CellMemo } from './cell/memo';
 import { typedValue } from './cell/number-format';
 import { ColumnStore } from './column-store';
-import { ConditionalFormats } from './conditional/engine';
+import { ConditionalFormats, type FormatHost } from './conditional/engine';
 import { DeepChains } from './deep-chains';
 import type { DisplayLanguageId } from './display-language';
 import { type CellRect, formulaCellsReading } from './recalc-dependents';
 import { leftOutOf, learnFilteredRows } from './shown-rows';
 import { SpillRounds } from './spill-rounds';
 import { timeZoneOffsetMs } from './timezone';
+import { type ValidationHost, Validations } from './validation/engine';
 import type { Worksheet } from './worksheet';
 
 /** What the engine reads from the workbook that owns it. */
@@ -131,19 +140,23 @@ export class RecalcEngine {
     },
   });
 
-  /** What the conditional formats make of each cell. */
-  readonly formats = new ConditionalFormats({
+  /** What the rules for ranges of a worksheet ask, conditional formats and data validation alike. */
+  private readonly forRules: FormatHost & ValidationHost = {
+    sheetByName: (name) => this.host.sheetByName(name),
     evaluate: (sheet, row, col) => this.evaluate(sheet, row, col),
-    evaluateFormula: (sheet, ast, rows, row, col) => {
-      if (!this.ready) {
-        this.prepare();
-      }
-      return evaluateAst(ast, this.contextFor(sheet), rows, { row, col });
-    },
+    evaluateFormula: (sheet, ast, rows, row, col) =>
+      evaluateAst(ast, this.settledContext(sheet), rows, { row, col }),
+    evaluateCells: (sheet, ast, rows, row, col) =>
+      evaluateCells(ast, this.settledContext(sheet), rows, { row, col }),
+    display: (sheet, row, col) => this.host.getSheetDisplayValue(sheet.id, row, col),
     today: () => todaySerial(this.nowFor()),
     // Counted apart from the workbook's changes: a recalculation alone can change a result too.
     revision: () => this.changeCount + this.host.revisionCounter,
-  });
+  };
+  /** What the conditional formats make of each cell. */
+  readonly formats = new ConditionalFormats(this.forRules);
+  /** Which cells break their data validation, and what its lists offer. */
+  readonly validations = new Validations(this.forRules);
   /** How many times something was dropped. */
   private changeCount = 0;
 
@@ -560,6 +573,14 @@ export class RecalcEngine {
     };
     this.evalContexts.set(sheet, ctx);
     return ctx;
+  }
+
+  /** {@link contextFor} for a formula that is in no cell: recorded changes are applied first. */
+  private settledContext(sheet: Worksheet): EvalContext {
+    if (!this.ready) {
+      this.prepare();
+    }
+    return this.contextFor(sheet);
   }
 
   /** Rows `top..bottom` of one worksheet column as typed arrays (see `column-store.ts`). */

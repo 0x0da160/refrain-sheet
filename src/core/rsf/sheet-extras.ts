@@ -12,15 +12,8 @@
  * (`pivot.ts`), and the file's `images` (`images.ts`). Like every key in the codec, a
  * known key with the wrong shape fails the whole file.
  */
-import { cellLabel, columnIndex, parseRef } from '../formula';
-import {
-  MAX_VALIDATION_LIST_VALUES,
-  MAX_VALIDATION_RULES,
-  MAX_VALIDATION_VALUE_LENGTH,
-  validateValidation,
-  type CellValidation,
-  type ValidationRule,
-} from '../workbook/data-validation';
+import { columnIndex } from '../formula';
+import type { CellValidation } from '../workbook/validation/rule';
 import {
   foldersFromJson,
   foldersToJson,
@@ -32,6 +25,7 @@ import {
 import { checkImageReferences, imagesFromJson, imagesToJson, type RsfImageList } from './images';
 import type { CellConditionalFormat } from '../workbook/conditional/rule';
 import { conditionalFormatsFromJson, conditionalFormatsToJson } from './conditional-formats';
+import { firstValidationsFromJson, validationRulesFromJson, validationsToJson } from './validations';
 import { checkChartSources } from './sheet-charts';
 import { objectsFromJson, objectsToJson } from './sheet-objects';
 import type { SheetObject } from '../workbook/sheet/objects';
@@ -122,7 +116,7 @@ type Json = string | number | boolean | null | Json[] | { [key: string]: Json };
 export function sheetExtrasToJson(sheet: RsfSheetExtras): { [key: string]: Json } {
   const out: { [key: string]: Json } = { ...placementToJson(sheet) };
   if (sheet.validations && sheet.validations.length > 0) {
-    out.validations = sheet.validations.map(validationToJson);
+    Object.assign(out, validationsToJson(sheet.validations));
   }
   if (sheet.conditionalFormats && sheet.conditionalFormats.length > 0) {
     out.conditionalFormats = conditionalFormatsToJson(sheet.conditionalFormats);
@@ -173,19 +167,10 @@ export function sheetExtrasFromJson(
   fail: Fail,
 ): RsfSheetExtras {
   const out: RsfSheetExtras = placementFromJson(value, fail);
-  if (value.validations !== undefined) {
-    if (!Array.isArray(value.validations) || (sheet.kind ?? 'grid') !== 'grid') {
-      return fail();
-    }
-    if (value.validations.length > MAX_VALIDATION_RULES) {
-      return fail('too-large');
-    }
-    const rules = value.validations.map((raw: unknown) =>
-      validationFromJson(raw, sheet.rowCount, sheet.columnCount, fail),
-    );
-    if (rules.length > 0) {
-      out.validations = rules;
-    }
+  const validations = gridList(value.validationRules, sheet, fail, validationRulesFromJson);
+  const first = gridList(value.validations, sheet, fail, firstValidationsFromJson);
+  if (validations ?? first) {
+    out.validations = validations ?? first;
   }
   const formats = gridList(value.conditionalFormats, sheet, fail, conditionalFormatsFromJson);
   if (formats) {
@@ -375,101 +360,4 @@ function rowHeightsFromJson(
     }
   }
   return out.sort((a, b) => a[0] - b[0]);
-}
-
-/**
- * `{ "range": "B2:C10", "list": [...] }`, `{ "range": ..., "min"?, "max"?,
- * "integer"? }` (a number), or `{ "range": ..., "type": "textLength" |
- * "date", "min"?, "max"? }`; `required` and `toEnd` when set.
- */
-function validationToJson(v: CellValidation): { [key: string]: Json } {
-  const out: { [key: string]: Json } = {
-    range: `${cellLabel(v.top, v.left)}:${cellLabel(v.bottom, v.right)}`,
-  };
-  const { rule } = v;
-  if (rule.kind === 'list') {
-    out.list = rule.values.slice();
-  } else {
-    if (rule.kind !== 'number') out.type = rule.kind;
-    if (rule.min !== null) out.min = rule.min;
-    if (rule.max !== null) out.max = rule.max;
-    if (rule.kind === 'number' && rule.integer === true) out.integer = true;
-  }
-  if (v.required === true) out.required = true;
-  if (v.toEnd === true) out.toEnd = true;
-  return out;
-}
-
-function validationFromJson(raw: unknown, rows: number, cols: number, fail: Fail): CellValidation {
-  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) {
-    return fail();
-  }
-  const entry = raw as { [key: string]: unknown };
-  const range = typeof entry.range === 'string' ? entry.range.split(':') : [];
-  const from = range.length === 2 ? canonicalRef(range[0]) : null;
-  const to = range.length === 2 ? canonicalRef(range[1]) : null;
-  if (!from || !to) {
-    return fail();
-  }
-  const flag = (key: string): true | undefined =>
-    entry[key] === undefined ? undefined : entry[key] === true ? true : fail();
-  let rule: ValidationRule;
-  if (entry.list !== undefined) {
-    const extra = ['type', 'min', 'max', 'integer'].some((key) => entry[key] !== undefined);
-    if (extra || !Array.isArray(entry.list)) {
-      return fail();
-    }
-    if (entry.list.length > MAX_VALIDATION_LIST_VALUES) {
-      return fail('too-large');
-    }
-    const values = entry.list.map((item: unknown) =>
-      typeof item === 'string' && item.length <= MAX_VALIDATION_VALUE_LENGTH ? item : fail(),
-    );
-    rule = { kind: 'list', values };
-  } else if (entry.type === 'date') {
-    const day = (key: 'min' | 'max'): string | null =>
-      entry[key] === undefined ? null : typeof entry[key] === 'string' ? entry[key] : fail();
-    rule = { kind: 'date', min: day('min'), max: day('max') };
-  } else if (entry.type === undefined || entry.type === 'textLength') {
-    const bound = (key: 'min' | 'max'): number | null => {
-      const n = entry[key];
-      return n === undefined ? null : typeof n === 'number' && Number.isFinite(n) ? n : fail();
-    };
-    rule =
-      entry.type === 'textLength'
-        ? { kind: 'textLength', min: bound('min'), max: bound('max') }
-        : {
-            kind: 'number',
-            min: bound('min'),
-            max: bound('max'),
-            ...(flag('integer') ? { integer: true } : {}),
-          };
-  } else {
-    return fail();
-  }
-  if (rule.kind !== 'number' && entry.integer !== undefined) {
-    return fail();
-  }
-  const required = flag('required');
-  const toEnd = flag('toEnd');
-  const validation = validateValidation(
-    {
-      top: from.row,
-      left: from.col,
-      bottom: to.row,
-      right: to.col,
-      rule,
-      ...(required ? { required } : {}),
-      ...(toEnd ? { toEnd } : {}),
-    },
-    rows,
-    cols,
-  );
-  return validation ?? fail();
-}
-
-/** A1 reference exactly as the writer spells it (upper case, no `$`). */
-function canonicalRef(text: string): { row: number; col: number } | null {
-  const ref = parseRef(text);
-  return ref && cellLabel(ref.row, ref.col) === text ? ref : null;
 }

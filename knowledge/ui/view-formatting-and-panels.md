@@ -42,7 +42,7 @@ differ sharply in one dimension: **what survives a save**.
 | **Filter**                 | Yes (the worksheet's `filter`)             | Yes (as one atomic step; moving or clearing it via structural edits is too) | Yes                   |
 | **Cell Formatting**        | Yes                                        | Yes (one atomic history entry per change)                                   | Yes                   |
 | **Sort**                   | No — session-only view state               | No                                                                          | No                    |
-| **Data Validation**        | Yes (the worksheet's `validations`)        | Yes (one atomic history entry per change)                                   | Yes                   |
+| **Data Validation**        | Yes (the worksheet's validation rules)     | Yes (one atomic history entry per change)                                   | Yes                   |
 | **Conditional Formatting** | Yes (the worksheet's `conditionalFormats`) | Yes (one atomic history entry per change)                                   | Yes                   |
 
 This split is deliberate and recorded as an invariant in
@@ -187,20 +187,46 @@ Remove Notes Above Table, alone in the submenu.
 
 ## Data Validation
 
-**Data > Validation > Data Validation…** restricts which values a cell accepts: a
-**list** rule (allowed values, one per line), a **number** rule (optional
-min/max, optionally whole numbers only), a **text length** rule (fewest
-and/or most characters), or a **date** rule (`YYYY-MM-DD`, optional
-earliest/latest). A blank cell is valid unless **Don't allow blank cells**
-is ticked. **Apply to all of columns …** turns the rule into a column rule
-(a simple column schema): it covers the selected columns from row 1, or
-from row 2 when the header row is skipped, to the last row, including rows
-added later; selecting any cell in those columns reopens it. Editing a cell
-covered by a list rule shows a keyboard-accessible dropdown popup below the
-cell; typing narrows it. Invalid edits are refused with the reason, the
-same refusal pattern as editing inside a sorted range. Up to 64 rules per
-worksheet, up to 500 values in one list rule; overlapping ranges resolve to
-the most recently applied rule.
+**Data > Validation > Data Validation…** (`src/ui/dialogs/data-validation.ts`)
+restricts which values the cells of a range accept
+(`src/core/workbook/validation/rule.ts`):
+
+- **A list of values**, one per line, or **a list from cells**: a range on this
+  sheet or another, or a formula that gives one, such as `=INDIRECT($B2)`. The
+  list follows the cells.
+- **A whole number, a number, a date, a time or a text length**, alone or
+  compared with one or two values, which can be formulas.
+- **A formula** that comes to `TRUE` for what is allowed, such as
+  `=COUNTIF($B$2:$B$100,B2)=1`. It is written for the first cell of the range.
+- **Anything**, for a rule that only shows a message.
+
+A blank cell is valid unless **Don't allow blank cells** is ticked. **Apply to
+all of columns …** turns the rule into a column rule (a simple column schema):
+it covers the selected columns from row 1, or from row 2 when the header row is
+skipped, to the last row, including rows added later; selecting any cell in
+those columns reopens it. A rule read from an .xlsx file can be for several
+ranges; the panel then offers to change it for all of them.
+
+- **The list of a cell.** The selected cell has a button for it
+  (`src/ui/grid/rule-marks.ts`) unless the rule hides that; Alt+Down opens it
+  from the keyboard, and so does editing the cell. Typing narrows it, and Enter
+  takes the value that fits best (`src/ui/validation-picker.ts`).
+- **A message while a cell is selected** stands beside the cell, never over it,
+  and is read out by screen readers.
+- **A value that breaks its rule** is refused with the reason, or the rule's own
+  message, like an edit inside a sorted range. Typed in the cell, it stays in
+  the editor to be put right (Esc gives it up). A rule can also keep the value
+  and warn, say so, or say nothing; Check Data still lists the cell. Every
+  change of a value is checked, typed, pasted, filled or replaced, and one cell
+  that is refused takes back the whole change (`src/app/state/validations.ts`).
+- **Where the rules are worked out:** `src/core/workbook/validation/engine.ts`,
+  which the edit, the button, the list and Check Data all ask. A cell counts by
+  its computed value. A formula with a function the app does not have allows
+  everything, and so does a limit in a blank cell unless blank cells are not
+  allowed.
+
+Up to 1,000 rules per worksheet and 500 values in one list rule; where ranges
+overlap, the most recently applied rule counts.
 
 **Data > Validation > Check Data…** opens a dockable panel (like the comments panel)
 listing every cell whose value breaks its rule — values that got in before
@@ -308,12 +334,14 @@ them (an existing name is skipped, never replaced; the source folder is
 refused) or downloads; the files picked are never changed. A dialog lists
 each file's changes, differences, check and result.
 
-Rules are saved with the file (the worksheet's `validations`, see
+Rules are saved with the file (the worksheet's `validations` or
+`validationRules`, see
 [../formats/rsf/json-document.md](../formats/rsf/json-document.md)), and
 applying or clearing one is undoable. They follow row and column insertion,
 deletion, and moves the way a formula's range does: an insert inside a
 rule's range grows it, a delete shrinks it, and a rule whose cells are all
-deleted goes away (undo brings it back).
+deleted goes away (undo brings it back). The formulas of a rule follow the way
+those of cells do, also when another worksheet gets another name.
 
 ## Conditional Formatting
 
@@ -353,7 +381,7 @@ moves with inserted, deleted and moved rows and columns: an insert inside it
 grows it, a delete shrinks it, a rule whose cells are all deleted goes away
 (undo brings it back), and a duplicated worksheet copies its rules. The
 formulas of a rule follow the way those of cells do, also when another
-worksheet gets another name (`src/core/workbook/conditional/places.ts`).
+worksheet gets another name (`src/core/workbook/rules/places.ts`).
 
 Under the rule being edited, the panel lists **every rule on the sheet**
 (`src/ui/dialogs/conditional-format-rules.ts`), the one that counts first at

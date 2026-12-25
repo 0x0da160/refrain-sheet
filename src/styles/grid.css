@@ -1438,6 +1438,42 @@
   text-overflow: ellipsis;
 }
 
+/* ---------- The validation rule of the active cell (src/ui/grid/rule-marks.ts) ---------- */
+
+/* The button for the list of the cell, with the look of the one of a filter
+   (column-menu.css). It lies on the cell beside it, so it has an edge. */
+.cell-list-button {
+  z-index: var(--z-raised);
+  border-color: var(--canvas-selection-border);
+}
+
+.cell-editor ~ .cell-list-button {
+  display: none;
+}
+
+/* The message for whoever fills in the cell. The cells under it stay in reach. */
+.cell-rule-note {
+  position: absolute;
+  z-index: var(--z-raised);
+  box-sizing: border-box;
+  width: max-content;
+  padding: var(--space-1-5) var(--space-2);
+  border: var(--stroke-thin) solid var(--border-float);
+  border-radius: var(--radius-md);
+  background: var(--bg-raised);
+  box-shadow: var(--shadow-float);
+  color: var(--fg-default);
+  font-size: var(--text-sm);
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  pointer-events: none;
+}
+
+.cell-rule-note > p {
+  max-width: 24em;
+  margin: 0;
+}
+
 /* Forced colors: the selection stays visible in the system palette (the cues
    that are not colors carry the meaning: outline patterns, marks, bold error
    text). */

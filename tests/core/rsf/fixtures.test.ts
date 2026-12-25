@@ -36,6 +36,7 @@ import {
   type RsfWorkbookData,
   type RsfWorksheetData,
 } from '../../../src/core/rsf/codec';
+import type { ValidationRule } from '../../../src/core/workbook/validation/rule';
 
 /** A 2 × 1 PNG (a red and a blue pixel). */
 const FIXTURE_PNG = new Uint8Array([
@@ -291,7 +292,10 @@ const legacyCases: FixtureCase[] = [
           ...grid,
           validations: [
             { top: 1, left: 1, bottom: 3, right: 1, rule: { kind: 'list', values: ['Yes', 'No', '保留'] } },
-            { top: 1, left: 0, bottom: 3, right: 0, rule: { kind: 'number', min: 0, max: null } },
+            {
+              ...{ top: 1, left: 0, bottom: 3, right: 0 },
+              rule: { kind: 'number', operator: 'greaterThanOrEqual', value1: '0' },
+            },
           ],
         },
       ],
@@ -314,17 +318,20 @@ const legacyCases: FixtureCase[] = [
               left: 0,
               bottom: 3,
               right: 0,
-              rule: { kind: 'number', min: 1, max: null, integer: true },
+              rule: { kind: 'integer', operator: 'greaterThanOrEqual', value1: '1' },
               required: true,
               toEnd: true,
             },
-            { top: 1, left: 1, bottom: 3, right: 1, rule: { kind: 'textLength', min: null, max: 40 } },
+            {
+              ...{ top: 1, left: 1, bottom: 3, right: 1 },
+              rule: { kind: 'textLength', operator: 'lessThanOrEqual', value1: '40' },
+            },
             {
               top: 0,
               left: 2,
               bottom: 3,
               right: 2,
-              rule: { kind: 'date', min: '2026-01-01', max: '2026-12-31' },
+              rule: { kind: 'date', operator: 'between', value1: '2026-01-01', value2: '2026-12-31' },
             },
           ],
         },
@@ -1092,6 +1099,60 @@ const legacyCases: FixtureCase[] = [
                 icons: [null, { set: '5Boxes', index: 4 }, { set: '3Arrows', index: 2 }],
               },
             },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    // Every kind of data validation, with what a rule says beside it (`validationRules`).
+    file: 'validation-rules.rsf',
+    engine: 'wasm',
+    encodes: true,
+    data: {
+      delimiter: ',',
+      activeSheetId: 's1',
+      sheets: [
+        {
+          ...{ id: 's1', name: 'Rules', rowCount: 6, columnCount: 4 },
+          cells: [
+            [0, 3, 'x'],
+            [1, 3, 'y'],
+          ],
+          validations: [
+            {
+              ...{ top: 0, left: 0, bottom: 5, right: 2 },
+              areas: [
+                { top: 0, left: 0, bottom: 1, right: 0 },
+                { top: 4, left: 2, bottom: 5, right: 2 },
+              ],
+              toEnd: true,
+              rule: { kind: 'source', formula: '=$D$1:$D$2' },
+              reaction: 'warning',
+              hidesList: true,
+            },
+            {
+              ...{ top: 0, left: 1, bottom: 0, right: 1 },
+              rule: { kind: 'any' },
+              prompt: { title: 'コード', text: 'Two letters\nand a number' },
+            },
+            ...(
+              [
+                { kind: 'list', values: ['a, b', 'c'] },
+                { kind: 'formula', formula: '=COUNTIF($B$1:$B$6,B2)=1' },
+                { kind: 'number' },
+                { kind: 'integer', operator: 'notBetween', value1: '=D1', value2: '9' },
+                { kind: 'date', operator: 'greaterThan', value1: '=TODAY()' },
+                { kind: 'time', operator: 'lessThan', value1: '17:30' },
+                { kind: 'textLength', operator: 'notEqual', value1: '3' },
+              ] satisfies ValidationRule[]
+            ).map((rule) => ({
+              ...{ top: 1, left: 1, bottom: 2, right: 1 },
+              rule,
+              required: true as const,
+              reaction: 'information' as const,
+              error: { text: 'Please check it' },
+            })),
           ],
         },
       ],

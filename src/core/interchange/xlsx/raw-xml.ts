@@ -90,9 +90,9 @@ export function isBound(xml: string): boolean {
   return true;
 }
 
-/** XML of this app's own making with `prefix` on its elements. */
+/** XML of this app's own making with `prefix` on its elements that have none of their own. */
 export const prefixed = (xml: string, prefix: string): string =>
-  prefix === '' ? xml : xml.replace(/<(\/?)/g, `<$1${prefix}`);
+  prefix === '' ? xml : xml.replace(/<(\/?)(?![\w.-]+:)/g, `<$1${prefix}`);
 
 export function takeApart(xml: string): RawElement {
   const scan = new XmlScanner(xml);

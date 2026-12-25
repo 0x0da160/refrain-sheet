@@ -5,7 +5,8 @@ import { setRowHeights } from './row-height';
 import { showHiddenLines } from './hidden';
 import type { HiddenSpans } from '../../core/workbook/hidden-lines';
 import type { CellRange, TableCopyFormat } from '../../core/clipboard';
-import type { CellValidation } from '../../core/workbook/data-validation';
+import type { Choice } from '../../core/workbook/validation/engine';
+import type { CellValidation } from '../../core/workbook/validation/rule';
 import { isFormula } from '../../core/formula';
 import type { TextRun } from '../../core/workbook/rich-text';
 import type { RsfDocument } from '../../core/rsf/document';
@@ -588,11 +589,16 @@ export class Commands {
     return this.parts.sort.clearSort(tab);
   }
 
-  // ----- Data validation (RSF spreadsheet documents only; view-only, unsaved) -----
+  // ----- Data validation (RSF spreadsheet documents only) -----
 
   /** The rule applying to one cell on the active worksheet, or null. See `ValidationCommands.validationAt`. */
   validationAt(tab: Tab, row: number, col: number): CellValidation | null {
     return this.parts.validation.validationAt(tab, row, col);
+  }
+
+  /** The values a cell can be given from its list, or null when it has none. See `ValidationCommands.choicesAt`. */
+  validationChoices(tab: Tab, row: number, col: number): Choice[] | null {
+    return this.parts.validation.choicesAt(tab, row, col);
   }
 
   /** Data > Data Validation…: open the dialog for the selected range and apply the result. */

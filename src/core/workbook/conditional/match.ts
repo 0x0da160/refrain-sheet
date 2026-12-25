@@ -5,7 +5,8 @@ import { serialToParts, weekdayOf } from '../../formula/date';
 import { applyBinary } from '../../formula/operators';
 import { toNumber } from '../../formula/text-number';
 import { coerceToText, foldCase, type FormulaValue } from '../../formula/value';
-import type { Comparison, ContentTest, Period, TextTest } from './rule';
+import type { ContentTest, Period, TextTest } from './rule';
+import type { Comparison } from '../rules/operand';
 
 const isTrue = (value: FormulaValue): boolean => value.type === 'boolean' && value.value;
 

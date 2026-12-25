@@ -15,8 +15,7 @@
 import { isFormula } from '../../formula';
 import type { PrintArea } from '../../print-layout';
 import { cellStylesEqual, type CellStyle } from '../../workbook/cell/style';
-import { conditionalFormatListsEqual } from '../../workbook/conditional/rule';
-import { validationListsEqual } from '../../workbook/data-validation';
+import { sameRules } from '../../workbook/rules/area';
 import { filtersEqual } from '../../workbook/filter';
 import type { CommentChange } from './patch/comments';
 import type { HistoryEntry, Operation } from '../../workbook/history';
@@ -40,7 +39,7 @@ import {
   objectsNow,
   type PlaceChange,
   printAreaNow,
-  rulesNow,
+  validationsNow,
   tablesNow,
 } from './history-places';
 import type { ObjectPlaces } from './patch/drawing';
@@ -631,11 +630,11 @@ function changedFeatures(
     const known = first && after(first.value, id, places.slice(first.since));
     return known === undefined || isSame(known) ? undefined : known;
   };
-  edit.validations = changed(before.validations, rulesNow, (known) =>
-    validationListsEqual(known, sheet.validations),
+  edit.validations = changed(before.validations, validationsNow, (known) =>
+    sameRules(known, sheet.validations),
   );
   edit.conditionalFormats = changed(before.conditionalFormats, formatsNow, (known) =>
-    conditionalFormatListsEqual(known, sheet.conditionalFormats),
+    sameRules(known, sheet.conditionalFormats),
   );
   const isPrinted = (area: PrintArea | null): boolean => printAreasEqual(area, sheet.printArea ?? null);
   if (changed(before.printArea, printAreaNow, isPrinted) !== undefined) {

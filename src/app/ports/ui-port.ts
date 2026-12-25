@@ -9,7 +9,7 @@ import type { NoticeStep } from '../commands/cell-hints';
 import type { DelimiterId } from '../../core/csv/byte-csv-parser';
 import type { OpenAsKind } from '../../core/interchange/open-kind';
 import type { EncodingId } from '../../core/csv/encoding';
-import type { ValidationRule } from '../../core/workbook/data-validation';
+import type { ValidationSettings } from '../../core/workbook/validation/rule';
 import type { DiffOptions, DiffResult } from '../../core/diff-engine';
 import type { SqlQueryResult } from '../../core/sql/engine';
 import type { ColumnFilter } from '../../core/workbook/filter';
@@ -262,32 +262,27 @@ export interface SortDialogInput {
 /** What the sort dialog resolved to (null = cancelled, nothing changes). */
 export type SortDialogResult = { action: 'apply'; headerRow: boolean; keys: SortKey[] } | { action: 'clear' };
 
-/**
- * Everything the data-validation dialog needs to edit the selected range's
- * rule — mirrors `SortDialogInput`.
- */
+/** Everything the data-validation panel needs to edit the rule of the selected range. */
 export interface DataValidationDialogInput {
-  /** Human-readable A1 range the rule would apply to, e.g. "A1:A20". */
+  /** The selected range, such as "A1:A20". */
   rangeLabel: string;
-  /** The rule already covering this exact range (or these whole columns), or null when creating one. */
-  existing: ValidationRule | null;
-  /** Whether the existing rule makes its cells required. */
-  required?: boolean;
-  /**
-   * The whole-column choice: the selected columns' label (e.g. "B:C"),
-   * whether the rule starts as a column rule, and whether it skips a header row.
-   */
-  columns?: { label: string; checked: boolean; headerRow: boolean };
+  /** The first cell of that range: the formulas are the ones for it. */
+  firstCell: string;
+  /** What the rule there is now says, or null when there is none. */
+  existing: ValidationSettings | null;
+  /** The ranges of that rule, when it is not for exactly the selected one, and whether they take that in. */
+  all?: { label: string; checked: boolean };
+  /** The selected columns' label (e.g. "B:C"), whether the rule is for all of them, and whether it skips a header row. */
+  columns: { label: string; checked: boolean; headerRow: boolean };
 }
 
-/**
- * What the data-validation dialog resolved to (null = cancelled, nothing
- * changes). `columns` is set when the rule covers the selected columns to the
- * last row (a column rule), starting below the header row when `headerRow`.
- */
+/** The cells a rule is applied to: the selected range, all of those it was for, or the selected columns to the last row. */
+export type ValidationScope = 'range' | 'all' | { headerRow: boolean };
+
+/** What the data-validation panel resolved to (null = cancelled, nothing changes). */
 export type DataValidationDialogResult =
-  | { action: 'apply'; rule: ValidationRule; required?: boolean; columns?: { headerRow: boolean } }
-  | { action: 'clear' };
+  | { action: 'apply'; settings: ValidationSettings; scope: ValidationScope }
+  | { action: 'clear'; scope: ValidationScope };
 
 /** Everything the cell-comment dialog needs to edit the active cell's comment. */
 export interface CellCommentDialogInput {

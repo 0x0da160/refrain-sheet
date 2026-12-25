@@ -16,9 +16,9 @@ import {
 import { RsfDocument } from '../../../src/core/rsf/document';
 import {
   MAX_CONDITIONAL_FORMAT_RULES,
-  MAX_CONDITIONAL_FORMAT_VALUE_LENGTH,
   type CellConditionalFormat,
 } from '../../../src/core/workbook/conditional/rule';
+import { MAX_OPERAND_LENGTH } from '../../../src/core/workbook/rules/operand';
 import { rsfFromTree, rsfTree } from '../../support/rsf-single-sheet';
 
 const sheet: RsfWorksheetData = {
@@ -397,7 +397,7 @@ describe('.rsf conditionalFormats: what the reader refuses', () => {
           rule: {
             kind: 'cellValue',
             operator: 'textContains',
-            value1: 'x'.repeat(MAX_CONDITIONAL_FORMAT_VALUE_LENGTH + 1),
+            value1: 'x'.repeat(MAX_OPERAND_LENGTH + 1),
             style,
           },
         },

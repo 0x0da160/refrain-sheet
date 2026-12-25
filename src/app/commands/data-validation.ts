@@ -1,31 +1,42 @@
 // SPDX-License-Identifier: MIT
-import type { NotifyPort, RangeDialogsPort } from '../ports/ui-port';
-import {
-  findColumnValidation,
-  replacesValidation,
-  validateValidation,
-  MAX_VALIDATION_RULES,
-  type CellValidation,
-} from '../../core/workbook/data-validation';
+import { type EditorDocument, isWorkbook } from '../../core/editor-document';
 import { cellLabel, columnLabel } from '../../core/formula';
+import type { PrintArea } from '../../core/print-layout';
 import type { RsfDocument } from '../../core/rsf/document';
-import type { AppState, Tab } from '../state';
-import { t } from '../i18n';
+import { printAreaToText } from '../../core/workbook/print-area';
+import { areasOf, isOnRange, outside } from '../../core/workbook/rules/area';
+import { validateValidation } from '../../core/workbook/validation/check';
+import type { Choice } from '../../core/workbook/validation/engine';
+import {
+  type CellValidation,
+  findColumnValidation,
+  hasChoices,
+  MAX_VALIDATION_RULES,
+  settingsOf,
+  validationPlaces,
+  type ValidationSettings,
+} from '../../core/workbook/validation/rule';
 import type { ConvertReason, DataValidationDialogInput, DataValidationDialogResult } from '../commands';
+import { t } from '../i18n';
+import type { NotifyPort, RangeDialogsPort, ValidationScope } from '../ports/ui-port';
+import type { AppState, Tab } from '../state';
 import { applyWhileOpen } from './shared';
 
+/** Most ranges of a rule that the panel names one by one. */
+const MAX_NAMED_AREAS = 3;
+
+const namesOf = (areas: readonly PrintArea[]): string =>
+  areas
+    .slice(0, MAX_NAMED_AREAS)
+    .map((area) => printAreaToText(area))
+    .join(', ') + (areas.length > MAX_NAMED_AREAS ? ', …' : '');
+
 /**
- * Data-validation commands for RSF spreadsheet documents: the dialog flow for
- * applying or clearing a rule on the selected range, and the query used by the
- * grid to show a value picker. This is the `Commands`-layer dispatch code,
- * distinct from (and a consumer of) the pure logic in
- * `src/core/workbook/data-validation.ts`.
- *
- * A worksheet's rules are saved with the file (see `Worksheet.validations`):
- * applying or clearing one is an undoable `HistoryEntry` that marks the
- * document changed. Writing a value that violates the rule covering its cell is
- * refused by `AppState` (`refuseInvalidWrite`), the same way
- * `refuseSortedWrite` protects a sorted range.
+ * Data-validation commands for spreadsheet documents: the panel that sets a
+ * rule for the selected range, and what the grid shows of the rule for a
+ * cell. Whether a value keeps to its rule is worked out in
+ * `src/core/workbook/validation/engine.ts`, and what is entered is checked in
+ * `src/app/state/validations.ts`.
  */
 export class ValidationCommands {
   constructor(
@@ -39,92 +50,134 @@ export class ValidationCommands {
     return this.state.validationAt(tab, row, col);
   }
 
+  /** The values a cell can be given from its list, or null when its rule offers none. */
+  choicesAt(tab: Tab, row: number, col: number): Choice[] | null {
+    const { doc }: { doc: EditorDocument } = tab;
+    const own = this.state.validationAt(tab, row, col);
+    return own && !own.hidesList && hasChoices(own.rule) && isWorkbook(doc)
+      ? doc.validationChoices(own, row, col)
+      : null;
+  }
+
   /**
-   * Data > Data Validation…: open the dialog for the selected range and
-   * apply the result as one undoable change.
-   *
-   * RSF-only: on a plain CSV document the explicit-conversion dialog explains
-   * that data validation requires converting to RSF and offers to do so
-   * right there (`ensureRsf`, same pattern as paste/fill); declining leaves
-   * the document unchanged. The range is the current selection (1x1 when nothing is
-   * dragged out); when a rule already covers that exact range, the dialog
-   * preloads it for editing and offers a Clear button.
+   * Data > Data Validation…: open the panel for the selected range and apply
+   * the result as one undoable change. On a CSV document the conversion
+   * dialog is offered first (`ensureRsf`).
    */
   async validationDialog(tab: Tab): Promise<boolean> {
     if (!tab.selection) {
       return false;
     }
     const doc = await this.ensureRsf(tab, 'validation');
-    if (!doc) {
+    const range = doc && this.state.selectedRange(tab);
+    if (!doc || !range) {
       return false;
     }
-    const range = this.state.selectedRange(tab);
-    if (!range) {
-      return false;
-    }
-    const existing =
-      this.state.validationForRange(tab, range) ??
-      findColumnValidation(doc.validations, range.left, range.right);
-    const wholeColumns = range.top === 0 && range.bottom === doc.rowCount - 1;
-    const input: DataValidationDialogInput = {
-      rangeLabel: `${cellLabel(range.top, range.left)}:${cellLabel(range.bottom, range.right)}`,
-      existing: existing?.rule ?? null,
-      required: existing?.required === true,
-      columns: {
-        label: `${columnLabel(range.left)}:${columnLabel(range.right)}`,
-        checked: existing ? existing.toEnd === true : wholeColumns,
-        headerRow: existing?.toEnd === true ? existing.top > 0 : true,
-      },
-    };
     const sheet = doc.activeSheet;
+    const place = this.placeOf(tab, doc, range);
     return applyWhileOpen<DataValidationDialogResult>(
-      (onApply) => this.ui.chooseDataValidation(input, onApply),
+      (onApply) => this.ui.chooseDataValidation(place.input, onApply),
       async (result) => {
         if (tab.doc !== doc || this.state.activeTab !== tab || doc.activeSheet !== sheet) {
           return false; // replaced document, or the user switched away: nothing changes
         }
-        if (result.action === 'clear') {
-          const applied = existing !== null && this.state.clearValidation(tab, existing);
-          if (applied) {
-            this.ui.notify(t('notify.validationCleared'), 'info');
-          }
-          return applied;
-        }
-
-        // A column rule runs from the first row (below the header) to the last.
-        const target = result.columns
-          ? {
-              top: result.columns.headerRow ? 1 : 0,
-              left: range.left,
-              bottom: doc.rowCount - 1,
-              right: range.right,
-            }
-          : range;
-        const candidate = validateValidation(
-          {
-            ...target,
-            rule: result.rule,
-            ...(result.required === true ? { required: true } : {}),
-            ...(result.columns ? { toEnd: true } : {}),
-          },
-          doc.rowCount,
-          doc.columnCount,
-        );
-        if (!candidate) {
-          await this.ui.showMessage(t('dialog.dataValidation.title'), t('dialog.dataValidation.invalid'));
-          return false;
-        }
-        const replacingExisting = doc.validations.some((v) => replacesValidation(candidate, v));
-        if (!replacingExisting && doc.validations.length >= MAX_VALIDATION_RULES) {
-          await this.ui.showMessage(t('dialog.dataValidation.title'), t('dialog.dataValidation.tooMany'));
-          return false;
-        }
-        const applied = this.state.setValidation(tab, candidate);
-        if (applied) {
-          this.ui.notify(t('notify.validationApplied'), 'info');
-        }
-        return applied;
+        return result.action === 'clear'
+          ? this.clear(tab, result.scope, place)
+          : this.apply(tab, doc, result, place);
       },
     );
   }
+
+  /** The rule the panel is about: the one for exactly `range`, or its columns, or else for the active cell. */
+  private placeOf(tab: Tab, doc: RsfDocument, range: PrintArea): RulePlace {
+    const { row, col } = tab.selection!;
+    const exact =
+      [...doc.validations].reverse().find((own) => !own.toEnd && isOnRange(own, range)) ??
+      findColumnValidation(doc.validations, range.left, range.right);
+    const existing = exact ?? this.state.validationAt(tab, row, col);
+    const areas = existing ? areasOf(existing) : [];
+    const isWhole = range.top === 0 && range.bottom === doc.rowCount - 1;
+    const isColumns = exact?.toEnd === true;
+    const asShown = existing && validationPlaces.onAreas(existing, [range]);
+    return {
+      range,
+      existing,
+      isExact: exact !== null,
+      input: {
+        rangeLabel: printAreaToText(range),
+        firstCell: cellLabel(range.top, range.left),
+        existing: asShown && settingsOf(asShown),
+        ...(existing && !exact
+          ? { all: { label: namesOf(areas), checked: areas.reduce(outside, [range]).length === 0 } }
+          : {}),
+        columns: {
+          label: `${columnLabel(range.left)}:${columnLabel(range.right)}`,
+          checked: existing ? isColumns : isWhole,
+          headerRow: isColumns ? exact.top > 0 : true,
+        },
+      },
+    };
+  }
+
+  private clear(tab: Tab, scope: ValidationScope, { existing, isExact, range }: RulePlace): boolean {
+    const areas = existing && (isExact || scope === 'all') ? areasOf(existing) : [range];
+    const applied = this.state.clearValidation(tab, areas);
+    if (applied) {
+      this.ui.notify(t('notify.validationCleared'), 'info');
+    }
+    return applied;
+  }
+
+  private async apply(
+    tab: Tab,
+    doc: RsfDocument,
+    { settings, scope }: { settings: ValidationSettings; scope: ValidationScope },
+    place: RulePlace,
+  ): Promise<boolean> {
+    const { existing, isExact } = place;
+    const instead = existing && (isExact || scope === 'all') ? existing : undefined;
+    const placed = ruleFor(settings, scope, place, doc.rowCount);
+    const candidate = placed && validateValidation(placed, doc.rowCount, doc.columnCount);
+    if (!candidate) {
+      await this.ui.showMessage(t('dialog.dataValidation.title'), t('dialog.dataValidation.invalid'));
+      return false;
+    }
+    if (!instead && doc.validations.length >= MAX_VALIDATION_RULES) {
+      await this.ui.showMessage(t('dialog.dataValidation.title'), t('dialog.dataValidation.tooMany'));
+      return false;
+    }
+    const applied = this.state.setValidation(tab, candidate, instead);
+    if (applied) {
+      this.ui.notify(t('notify.validationApplied'), 'info');
+    }
+    return applied;
+  }
+}
+
+interface RulePlace {
+  range: PrintArea;
+  existing: CellValidation | null;
+  /** The rule is for exactly the range, or for its columns. */
+  isExact: boolean;
+  input: DataValidationDialogInput;
+}
+
+/** `settings`, whose formulas are the ones for the first cell of the range, for the cells of `scope`. */
+function ruleFor(
+  settings: ValidationSettings,
+  scope: ValidationScope,
+  { range, existing }: RulePlace,
+  rowCount: number,
+): CellValidation | null {
+  const own: CellValidation = { ...range, ...settings };
+  if (scope === 'range') {
+    return own;
+  }
+  if (scope === 'all') {
+    const placed = existing && validationPlaces.onAreas(own, areasOf(existing));
+    return placed && { ...placed, ...(existing.toEnd ? { toEnd: true } : {}) };
+  }
+  const columns = { ...range, top: scope.headerRow ? 1 : 0, bottom: rowCount - 1 };
+  const placed = validationPlaces.onAreas(own, [columns]);
+  return placed && { ...placed, toEnd: true };
 }

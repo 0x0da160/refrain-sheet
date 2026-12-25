@@ -10,26 +10,22 @@
  * `this.core`.
  */
 import { isWorkbook } from '../../core/editor-document';
-import type { Selection, Tab } from '../../app/state';
+import type { Tab } from '../../app/state';
 import { textToEdit, yearChoices } from '../../app/state/entered';
-import { isOneRowTall, mergesOf } from '../../app/state/merged-cells';
+import { isOneRowTall } from '../../app/state/merged-cells';
 import { shownLook } from '../../app/state/shown-look';
 import { t } from '../../app/i18n';
 import { getAutoGrowCells, getEditHints } from '../../app/settings';
 import { dateStampKeyOf, localDateStamp } from '../../app/shortcuts';
 import { runsForText } from '../../core/workbook/rich-text';
-import { countExplicitLines, countVisualLines } from '../../core/text-wrap';
 import { extractFormulaRefs } from '../../core/formula';
 import { FormulaAutocomplete, FormulaFieldRef, isRefToggleKey } from '../formula-autocomplete';
 import { isComposingKey } from '../ime';
-import { MAX_WRAP_LINES } from './geometry';
 import { createSink, richFormatKeyOf, typedEntry } from './dom-support';
+import { editorWidth, liveEditLines } from './editor-size';
 import { ValidationPicker } from '../validation-picker';
 import { RichCellEditor } from '../rich-cell-editor';
 import type { GridCore } from './core';
-
-/** Pixels kept free after the longest line of a widened editor, so the caret never sits on its border. */
-const EDITOR_CARET_ROOM = 8;
 
 export class EditSession {
   /** The pending {@link positionSink} frame, if one is requested. */
@@ -285,11 +281,13 @@ export class EditSession {
     // bar) when the editor closes.
     const prevRefTarget = this.core.state.formulaRefTarget;
     this.core.state.formulaRefTarget = ref;
-    // The dropdown of allowed values for a `list`-kind data-validation rule
-    // covering this cell, or null when none applies (always so for a CSV document).
-    const rule = this.core.commands.validationAt(tab, row, col);
-    const pickerValues = rule?.rule.kind === 'list' ? rule.rule.values : null;
-    const picker = new ValidationPicker(input, document.body);
+    const choices = this.core.commands.validationChoices(tab, row, col) ?? [];
+    const picker = new ValidationPicker(
+      input,
+      document.body,
+      choices.map(({ text }) => text),
+      () => this.finishEditing(true),
+    );
     // Rich text applies only to a grid worksheet of an RSF file.
     const doc = tab.doc;
     const rich =
@@ -319,7 +317,6 @@ export class EditSession {
       prevRefTarget,
       updateRefs,
       picker,
-      pickerValues,
       rich,
       // Merged cells over several rows have room of their own.
       grow: getAutoGrowCells() && isOneRowTall(tab, row, col),
@@ -341,7 +338,7 @@ export class EditSession {
     // Offer completions immediately when a formula is being started/edited.
     autocomplete.update();
     updateRefs();
-    this.refreshValidationPicker(this.core.editor);
+    picker.update(autocomplete.isOpen, initial === null);
     // A cell that already has formatted parts is edited showing them.
     rich?.begin(input.selectionStart ?? input.value.length);
     // A value that already spans several lines opens at its own height.
@@ -349,18 +346,12 @@ export class EditSession {
     this.editorTextChanged();
   }
 
-  /**
-   * Show or hide the value-picker dropdown for the open editor: shown only
-   * when the cell carries a `list`-kind validation rule and the field is not
-   * currently a formula (the autocomplete popup owns that case instead) —
-   * the two floating popups are mutually exclusive.
-   */
-  private refreshValidationPicker(editor: NonNullable<GridCore['editor']>): void {
-    if (editor.pickerValues && !editor.autocomplete.isOpen) {
-      editor.picker.update(editor.pickerValues);
-    } else {
-      editor.picker.hide();
-    }
+  /** Open the list of the cell at `row`, `col`: the value picked there goes into the cell at once. */
+  openList(tab: Tab, row: number, col: number): void {
+    this.openEditor(tab, row, col, null);
+    // The list is what is asked for, not the on-screen keyboard.
+    this.core.sink.setAttribute('inputmode', 'none');
+    this.core.editor?.picker.open();
   }
 
   /** Handle a keydown on the sink while it is promoted to the cell editor. */
@@ -439,8 +430,9 @@ export class EditSession {
         this.askToStartEditing(tab, move);
         return;
       }
-      this.commitEditor();
-      move();
+      if (this.commitOrKeep()) {
+        move();
+      }
     } else if (event.key === 'Escape') {
       event.preventDefault();
       event.stopPropagation();
@@ -496,7 +488,7 @@ export class EditSession {
     // refreshes them from the committed text).
     if (!this.core.composing) {
       editor.autocomplete.update();
-      this.refreshValidationPicker(editor);
+      editor.picker.update(editor.autocomplete.isOpen);
       this.updateEditGrowth();
     }
     editor.updateRefs();
@@ -519,7 +511,7 @@ export class EditSession {
     if (!editor || !tab || this.core.composing) {
       return;
     }
-    const lines = editor.grow ? this.liveEditLines(tab, editor, editor.input.value) : 1;
+    const lines = editor.grow ? liveEditLines(this.core, tab, editor, editor.input.value) : 1;
     const current = this.core.editGrowth;
     if (lines <= 1 && current === null) {
       return; // single-line, as it has always been
@@ -542,22 +534,6 @@ export class EditSession {
     }
   }
 
-  /**
-   * Visual lines the editor's text takes, capped at `MAX_WRAP_LINES`. With
-   * wrapping on, the text wraps at the cell's width exactly as the committed
-   * value would. A formula cell counts its source, which is what the editor
-   * shows. With wrapping off, only the text's own line breaks count: a long
-   * line is shown clipped, as a non-wrapping cell shows it.
-   */
-  private liveEditLines(tab: Tab, { row, col }: Selection, value: string): number {
-    const measurer = this.core.text.wraps(tab, row, col) ? this.core.wrap.buildWrapMeasurer() : null;
-    if (measurer === null) {
-      return countExplicitLines(value, MAX_WRAP_LINES);
-    }
-    const contentWidth = this.core.metrics.cellWidth(tab, row, col) - measurer.chrome;
-    return countVisualLines(value, measurer.measure, contentWidth, MAX_WRAP_LINES);
-  }
-
   /** Position the sink exactly over a rendered cell (canvas coordinates). */
   placeSinkOverCell(cell: HTMLElement): void {
     const rect = cell.getBoundingClientRect();
@@ -565,47 +541,9 @@ export class EditSession {
     const s = this.core.sink.style;
     s.left = `${rect.left - origin.left}px`;
     s.top = `${rect.top - origin.top}px`;
-    s.width = `${this.editorWidth(rect)}px`;
+    s.width = `${editorWidth(this.core, rect)}px`;
     s.height = `${rect.height}px`;
     this.core.editor?.rich?.place();
-  }
-
-  /**
-   * The open editor's width over the cell at `rect`. With Wrap Long Cell Text
-   * off, a line too long for the cell widens the editor to the right, a whole
-   * column at a time, so the text being typed stays readable instead of
-   * wrapping inside a one-line box. It stops at the right edge of the visible
-   * grid: past it the line scrolls inside the editor. With wrapping on, the
-   * row grows instead (see {@link updateEditGrowth}), and the editor keeps the
-   * cell's width. Only the editor widens: the cells under it keep their
-   * widths and contents.
-   */
-  private editorWidth(rect: DOMRect): number {
-    const editor = this.core.editor;
-    const tab = this.core.state.activeTab;
-    if (!editor || !tab || !editor.input.classList.contains('nowrap')) {
-      return rect.width;
-    }
-    const measurer = this.core.wrap.buildWrapMeasurer();
-    if (!measurer) {
-      return rect.width;
-    }
-    let longest = 0;
-    for (const line of editor.input.value.split('\n')) {
-      longest = Math.max(longest, measurer.measure(line));
-    }
-    // The editor's 2px border on each side, and room for the caret after the last character.
-    const needed = longest + measurer.chrome + EDITOR_CARET_ROOM;
-    let width = rect.width;
-    const last = mergesOf(tab).at(editor.row, editor.col)?.right ?? editor.col;
-    for (let col = last + 1; width < needed && col < tab.doc.columnCount; col++) {
-      width += this.core.metrics.colWidth(tab, col);
-    }
-    // Past the last column there is no boundary to stop at.
-    width = Math.max(width, needed);
-    const grid = this.core.element;
-    const visibleRight = grid.getBoundingClientRect().left + grid.clientLeft + grid.clientWidth;
-    return Math.max(rect.width, Math.min(width, visibleRight - rect.left));
   }
 
   /**
@@ -702,24 +640,42 @@ export class EditSession {
     }
   }
 
-  /** Commit the inline editor if open. */
-  commitEditor(): void {
+  /** Commit the inline editor if open. False when a rule of data validation refuses the value. */
+  commitEditor(): boolean {
     const editor = this.core.editor;
     if (!editor) {
-      return;
+      return true;
     }
+    let isTaken = true;
     this.core.editor = null;
     const tab = this.core.state.activeTab;
     const entry = typedEntry(editor);
     this.disposeEditor(editor);
     this.demoteSink();
     if (tab && tab.doc === this.core.lastDoc) {
+      this.core.state.valueRefused = () => {
+        isTaken = false;
+      };
       void this.core.commands.commitCellEdit(tab, editor.row, editor.col, ...entry);
+      this.core.state.valueRefused = null;
     }
     // After the commit, which writes the cell before its first await, so the
     // formula bar reads the new value rather than flashing the old one. (A
     // formula typed into a CSV waits for the conversion question first.)
     this.textListener?.(null);
+    return isTaken;
+  }
+
+  /** Commit the editor, or open it again with a value that is refused, to be put right. False then. */
+  private commitOrKeep(): boolean {
+    const { editor } = this.core;
+    const tab = this.core.state.activeTab;
+    const text = editor?.input.value ?? '';
+    if (this.commitEditor() || !tab || !editor) {
+      return true;
+    }
+    this.openEditor(tab, editor.row, editor.col, text);
+    return false;
   }
 
   closeEditor(commit: boolean): void {
@@ -741,7 +697,8 @@ export class EditSession {
    * The phone input bar's Apply (`keep`) or Cancel (design system D-56): end
    * the edit and stay on the cell. Apply on a protected file asks in the
    * protection banner, exactly as Enter does, and keeps the text in the
-   * editor: `false` then, so the keyboard stays up for the answer.
+   * editor: `false` then, so the keyboard stays up for the answer. So does a
+   * value that is refused.
    */
   finishEditing(keep: boolean): boolean {
     const tab = this.core.state.activeTab;
@@ -756,8 +713,7 @@ export class EditSession {
       this.askToStartEditing(tab, () => undefined);
       return false;
     }
-    this.commitEditor();
-    return true;
+    return this.commitOrKeep();
   }
 
   /**

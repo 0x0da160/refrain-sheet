@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: MIT
 /**
  * The checks every user-initiated write passes before it touches a document:
- * read-only protection, locked worksheets, dynamic-array spill ranges, an
- * active sort, and data validation. Each `refuse…` method announces why and
- * returns true when the caller must stop. Undo and redo deliberately bypass
- * these: they restore inputs rather than make new ones.
+ * read-only protection, locked worksheets, dynamic-array spill ranges and an
+ * active sort. Each `refuse…` method announces why and returns true when the
+ * caller must stop. Undo and redo deliberately bypass these: they restore
+ * inputs rather than make new ones. Data validation looks at what a write
+ * comes to, so it has its say right after it (`./validations.ts`).
  */
 import { isCsv, isWorkbook } from '../../core/editor-document';
 import { cellLabel } from '../../core/formula';
-import { findValidation, validationProblem } from '../../core/workbook/data-validation';
 import { mergeIndex } from '../../core/workbook/merged-cells';
 import { printAreaToText } from '../../core/workbook/print-area';
 import { sortDataTop } from '../../core/workbook/sort';
@@ -176,35 +176,5 @@ export class WriteGuards {
     const rest = changes.filter((change) => change.row !== 0);
     this.state.announce?.(t(rest.length === 0 ? 'notify.jsonlKeysFixed' : 'notify.jsonlKeysKept'));
     return rest;
-  }
-
-  /**
-   * Refuse a write whose new value violates the data-validation rule covering
-   * that cell, announcing why. A blank value passes unless the rule makes the
-   * cell required, and only RSF documents carry rules. Returns true when the
-   * caller must stop.
-   */
-  refuseInvalidWrite(
-    tab: Tab,
-    changes: ReadonlyArray<{ row: number; col: number; after: string | null }>,
-  ): boolean {
-    const doc = tab.doc;
-    if (!isWorkbook(doc) || doc.validations.length === 0) {
-      return false;
-    }
-    for (const change of changes) {
-      const rule = findValidation(doc.validations, change.row, change.col);
-      const problem = rule ? validationProblem(rule, change.after ?? '') : null;
-      if (problem) {
-        this.state.announce?.(
-          t('notify.invalidValue', {
-            cell: cellLabel(change.row, change.col),
-            reason: t(`validation.problem.${problem}`),
-          }),
-        );
-        return true;
-      }
-    }
-    return false;
   }
 }

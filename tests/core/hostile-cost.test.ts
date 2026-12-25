@@ -252,7 +252,7 @@ describe.each(['the Rust core', 'TypeScript'])('XLSX, its cells read by %s', (re
     const { losses } = opened(
       await read(`${far}${rules}<dataValidations>${lists}</dataValidations>`, { styles }),
     );
-    expect(losses).toEqual(['conditionalFormat: 2000 at S!A1', 'validation: 5000 at S!A1']);
+    expect(losses).toEqual(['conditionalFormat: 2000 at S!A1', 'validation: 4000 at S!A1']);
   });
 
   it('writes out names that stand for names once, and not without end', async () => {
@@ -353,7 +353,7 @@ describe.each(['the Rust core', 'TypeScript'])('XLSX, its cells read by %s', (re
     );
     const { state, tab, doc } = book;
     const area = { top: 0, left: 0, bottom: 0, right: 0 };
-    state.setValidation(tab, { ...area, rule: { kind: 'number', min: 1, max: null } });
+    state.setValidation(tab, { ...area, rule: { kind: 'number', operator: 'greaterThan', value1: '1' } });
     state.setConditionalFormat(tab, {
       ...area,
       rule: { kind: 'repeat', which: 'duplicate', style: { textColor: '#ff0000' } },

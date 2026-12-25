@@ -7,41 +7,43 @@
  * the app has nothing like is left out, and one it only comes close to is
  * kept; both are counted for the report.
  */
-import { type AstNode, isFormula, parseFormula, partsOf, shiftFormulaRefs } from '../../../formula';
-import { lookupFunction } from '../../../formula/functions';
+import { type AstNode, isFormula, parseFormula, partsOf } from '../../../formula';
 import { coerceToText } from '../../../formula/value';
 import { validateConditionalFormat } from '../../../workbook/conditional/check';
 import { ICON_SETS, isIconSet } from '../../../workbook/conditional/icons';
-import { operandOf, textOperand } from '../../../workbook/conditional/operand';
 import {
   type CellConditionalFormat,
-  type Comparison,
-  COMPARISONS,
   type CompareRule,
   type ConditionalFormatRule,
   type ConditionalStyle,
   type DataBarRule,
+  formatPlaces,
   type IconChoice,
   type IconLimit,
   type IconSetRule,
   type Limit,
   type LimitType,
-  mapOperands,
   MAX_CONDITIONAL_FORMAT_RULES,
-  type Operand,
   PERIODS,
-  placedOn,
   type StyledRule,
-  takesTwo,
 } from '../../../workbook/conditional/rule';
+import {
+  type Comparison,
+  COMPARISONS,
+  type Operand,
+  operandOf,
+  takesTwo,
+  textOperand,
+} from '../../../workbook/rules/operand';
 import type { Worksheet } from '../../../workbook/worksheet';
 import { type Area, boxAround, clipArea, readAreas } from '../area';
 import { constantOf } from '../cell-reader';
 import { sheetColor } from '../color';
 import type { LossLog } from '../losses';
-import { type FormulaScope, translateFormula } from '../read/formula';
+import type { FormulaScope } from '../read/formula';
 import type { RawSheet } from '../read/sheet';
 import type { StyleSheet } from '../read/styles';
+import { OperandReader, placedRule } from '../rules/read';
 import { boolAttr, child, childrenOf, descendants, numAttr, type XmlNode } from '../xml';
 import { isOwnCell, readContentFormula, readTextFormula } from './formulas';
 
@@ -124,32 +126,8 @@ export function placedFormat(
   areas: readonly Area[],
   sheet: Worksheet,
 ): CellConditionalFormat | null {
-  const own = areas.flatMap((area) => clipped(area, sheet) ?? []);
-  const box = boxAround(areas);
-  const cf = placedOn(
-    {
-      ...box,
-      rule,
-      ...(stop ? { stop } : {}),
-      ...(sheet.rowCount > 1 && box.bottom >= sheet.rowCount ? { toEnd: true } : {}),
-    },
-    own,
-  );
-  if (!cf) {
-    return null;
-  }
-  // The range the first cell was in can be one of those that are not there.
-  const [down, right] = [cf.top - box.top, cf.left - box.left];
-  const written =
-    down === 0 && right === 0
-      ? cf
-      : {
-          ...cf,
-          rule: mapOperands(rule, (operand) =>
-            isFormula(operand) ? shiftFormulaRefs(operand, down, right) : operand,
-          ),
-        };
-  return validateConditionalFormat(written, sheet.rowCount, sheet.columnCount);
+  const cf = placedRule(formatPlaces, { rule, ...(stop ? { stop } : {}) }, areas, sheet);
+  return cf && validateConditionalFormat(cf, sheet.rowCount, sheet.columnCount);
 }
 
 /**
@@ -204,15 +182,13 @@ const NUMBERS_ONLY = /^=AND\(ISNUMBER\((\$?[A-Z]{1,3}\$?\d{1,7})\),(.+)\)$/is;
 /** The same cell compared with a formula. */
 const WITH_FORMULA = /^(\$?[A-Z]{1,3}\$?\d{1,7})(<=|>=|<>|<|>|=)\((.+)\)$/is;
 
-class FormatReader {
-  /** The rule has a formula or a look that the app cannot do all of. */
-  changed = false;
-
+class FormatReader extends OperandReader {
   constructor(
-    /** The range around all of the rule's; its formulas are the ones for the first cell of it. */
-    private readonly box: Area,
+    box: Area,
     private readonly source: FormatSource,
-  ) {}
+  ) {
+    super(box, source.scope);
+  }
 
   rule(node: XmlNode, details: XmlNode | undefined): ConditionalFormatRule | null {
     switch (node.attrs.type) {
@@ -395,29 +371,6 @@ class FormatReader {
     return holds ? { kind: 'content', holds, style } : { kind: 'formula', formula: src, style };
   }
 
-  // ----- Formulas -----
-
-  /** A formula of the file as the app writes it, or null for one that reads another file or cannot be written. */
-  private formula(text: string | undefined): string | null {
-    const source = (text ?? '').trim().replace(/^=/, '');
-    const { top, left } = this.box;
-    const translated = source === '' ? null : translateFormula(source, this.source.scope, top, left);
-    if (!translated?.ok) {
-      return null;
-    }
-    const parsed = parseFormula(translated.src);
-    this.changed ||= !parsed.ok || !isComputed(parsed.ast);
-    return translated.src;
-  }
-
-  /** What a value of a rule stands for: a constant, or a formula. */
-  private operand(text: string | undefined): Operand | null {
-    const src = this.formula(text);
-    const parsed = src === null ? null : parseFormula(src);
-    const constant = parsed?.ok ? constantOf(parsed.ast) : null;
-    return constant ? operandOf(constant) : src;
-  }
-
   private limit(node: XmlNode): Limit | null {
     const type = LIMITS[node.attrs.type ?? ''];
     if (type === undefined || type === 'min' || type === 'max' || type === 'auto') {
@@ -537,7 +490,3 @@ class FormatReader {
     };
   }
 }
-
-/** Whether the app has every function of a formula. */
-const isComputed = (ast: AstNode): boolean =>
-  (ast.kind !== 'call' || lookupFunction(ast.name) !== null) && partsOf(ast).every(isComputed);

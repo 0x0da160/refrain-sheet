@@ -2,7 +2,7 @@
 import { ListChecks } from 'lucide';
 import type { AppState } from '../app/state';
 import { t } from '../app/i18n';
-import { checkValidations, MAX_VALIDATION_ISSUES } from '../core/workbook/validation-check';
+import { checkValidations, MAX_VALIDATION_ISSUES } from '../core/workbook/validation/scan';
 import type { RsfDocument } from '../core/rsf/document';
 import { CellListPanel, type CellListScope } from './cell/list-panel';
 import { el } from './dom';
@@ -14,7 +14,7 @@ const MAX_SHOWN_VALUE = 80;
 
 /**
  * Data > Check Data…: every cell whose value breaks its data-validation rule
- * (`checkValidations`, `src/core/workbook/validation-check.ts`), on the
+ * (`checkValidations`, `src/core/workbook/validation/scan.ts`), on the
  * active worksheet or across the file. A `CellListPanel` like the Comments
  * panel: a dockable side panel created once and opened/closed, closed only
  * from its header ×, and re-checked whenever the document changes, so a
@@ -77,7 +77,7 @@ export class ValidationCheckPanel {
       message.replaceChildren(tFormatted('panel.checkData.noRules'));
       return;
     }
-    const { issues, truncated } = checkValidations(sheets);
+    const { issues, truncated } = checkValidations(doc, sheets);
     message.textContent =
       issues.length === 0 ? t('panel.checkData.allValid') : t('panel.checkData.count', { n: issues.length });
     for (const issue of issues) {

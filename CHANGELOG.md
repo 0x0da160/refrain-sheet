@@ -50,6 +50,9 @@ really is internal, rather than inventing an entry to satisfy it.
 - Conditional formatting has many more rules: data bars, icon sets, color scales with three colors and limits of your own, dates around today, blank cells and errors, unique values, top and bottom values, values above or below the average, text that begins or ends with something, and formulas such as `=$D2="open"`. Values can be formulas too, and matching cells can get borders and bold, italic, underlined or struck-through text.
 - The list of rules in the Conditional Formatting panel changes the rule you pick and puts rules in another order. The one at the top counts first.
 - The conditional formatting of .xlsx files is now shown as in the file, printed, copied as an image, and written back, with rules for several ranges and those that name other sheets. Before, only a few kinds of rules were shown.
+- Data validation has more rules: a list that comes from cells, on the same sheet or another, times, every comparison instead of only a smallest and a largest value, limits that are formulas such as `=TODAY()`, and formulas of your own such as `=COUNTIF($B$2:$B$100,B2)=1`. A rule can show a message while a cell is selected, say in your own words what is wrong, and keep a value with a warning instead of refusing it. A sheet can have 1,000 rules instead of 64.
+- A selected cell with a list of allowed values has a button that opens the list. Alt+↓ opens it, too.
+- The data validation of .xlsx files now works as in the file, with its messages, and is written back, also for rules with several ranges and lists with a comma in a value. Before, a list from cells became a fixed one, and rules with dates, times or formulas were left out.
 
 ### Changed
 
@@ -64,6 +67,8 @@ really is internal, rather than inventing an entry to satisfy it.
 - `SORT` takes its arguments as other spreadsheets do: `=SORT(A1:C9, 2, -1)` sorts from the largest, several columns are written as `{2,1}`, and a fourth argument `TRUE` sorts columns instead of rows. `FALSE` as the order is now `#VALUE!`. Empty cells come last in either order.
 - `XLOOKUP` and `XMATCH` can search sorted lists by halving them (search mode 2 and -2), and `VLOOKUP`, `HLOOKUP`, `LOOKUP` and `MATCH` give the same result as other spreadsheets for lists that are not sorted.
 - Dates before March 1900 are counted as in other spreadsheets: 1 is 1900-01-01. `DATEDIF` with `"MD"` and `"YD"` and `ISOWEEKNUM` follow them, too.
+- A value that a data validation rule refuses stays in the cell editor after Enter or Tab, so you can put it right. Before, it was gone.
+- A data validation rule for dates accepts a date typed in any way the sheet reads as one, such as `2026/9/1`, not only `2026-09-01`.
 - `TEXT` with `General` rounds a number to eleven characters (`3.141592654`), `a/p` shows small letters, and `[h]` with `h` in one code shows the same hours.
 
 ### Fixed

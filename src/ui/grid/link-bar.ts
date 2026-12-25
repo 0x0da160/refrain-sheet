@@ -16,18 +16,13 @@ import { Pencil, Unlink } from 'lucide';
 import { getLocale, t } from '../../app/i18n';
 import type { Tab } from '../../app/state';
 import { goalAt, linkAt } from '../../app/state/links';
-import { isOneCell } from '../../app/state/merged-cells';
 import { linkPlace, openableAddress, shownTarget } from '../../core/link-target';
 import { type LinkGoal, sameGoal } from '../../core/workbook/sheet/links';
 import { noteInvoker } from '../anchored-popover';
 import { iconButton, linkButton } from '../components/button';
 import { clearChildren, el } from '../dom';
+import { oneSelectedCell, placeBesideCell } from './beside-cell';
 import type { GridCore } from './core';
-
-/** Gap (px) between the cell and the bar, and between the bar and the edge of the view. */
-const GAP = 4;
-/** The most (px) that is left free under a cell with no room at its corners. */
-const MAX_FREE_ROW = 48;
 
 export class LinkBar {
   readonly element: HTMLElement;
@@ -46,7 +41,7 @@ export class LinkBar {
 
   /** Show the bar for the selected cell, put it where that cell now is, or hide it. */
   refresh(tab: Tab | null): void {
-    const cell = tab && this.cellOf(tab);
+    const cell = tab && oneSelectedCell(this.core, tab);
     const link = cell && goalAt(tab, tab.selection!.row, tab.selection!.col);
     this.element.hidden = !link;
     if (!link) {
@@ -60,17 +55,7 @@ export class LinkBar {
       this.filled = { link, doc, editable, locale };
       this.fill(link, editable);
     }
-    this.place(cell);
-  }
-
-  /** The element of the one selected cell, when it is on screen and nothing else is going on. */
-  private cellOf(tab: Tab): HTMLElement | null {
-    const { state, dragging, pointer } = this.core;
-    const range = tab.selectionKind === 'cell' ? state.selectedRange(tab) : null;
-    if (!range || dragging || !isOneCell(tab, range) || state.objectSelection.selected(tab).length > 0) {
-      return null;
-    }
-    return pointer.cellAt(range.top, range.left);
+    placeBesideCell(this.core, this.element, cell);
   }
 
   private fill(link: LinkGoal, editable: boolean): void {
@@ -117,42 +102,5 @@ export class LinkBar {
       text,
       attrs: { ...attrs, href, target: '_blank', rel: 'noopener noreferrer' },
     });
-  }
-
-  /**
-   * Beside a corner of `cell`, so that the cells next to it stay free for the
-   * pointer: a press meant for the next row must not follow a link. Where no
-   * corner has the room (a phone), a row is left free under the cell.
-   */
-  private place(cell: HTMLElement): void {
-    const { clientWidth, clientHeight } = this.core.element;
-    const view = this.core.element.getBoundingClientRect();
-    const [right, bottom] = [view.left + clientWidth, view.top + clientHeight];
-    const at = cell.getBoundingClientRect();
-    if (at.bottom < view.top || at.top > bottom || at.right < view.left || at.left > right) {
-      this.element.hidden = true;
-      return;
-    }
-    this.element.style.maxWidth = `${clientWidth - 2 * GAP}px`;
-    const { offsetWidth: width, offsetHeight: height } = this.element;
-    const fitsAt = (left: number, top: number): boolean =>
-      left >= view.left && left + width <= right && top >= view.top && top + height <= bottom;
-    const [under, over] = [at.bottom + GAP, at.top - GAP - height];
-    const [after, before] = [at.right + GAP, at.left - GAP - width];
-    const corners = [
-      [after, under],
-      [before, under],
-      [after, over],
-      [before, over],
-    ];
-    const free = Math.min(at.height, MAX_FREE_ROW);
-    const across = Math.max(view.left + GAP, Math.min(at.left, right - GAP - width));
-    const [left, top] = corners.find(([x, y]) => fitsAt(x, y)) ?? [
-      across,
-      under + free + height <= bottom ? under + free : over - free,
-    ];
-    const canvas = this.core.canvas.getBoundingClientRect();
-    this.element.style.left = `${left - canvas.left}px`;
-    this.element.style.top = `${top - canvas.top}px`;
   }
 }

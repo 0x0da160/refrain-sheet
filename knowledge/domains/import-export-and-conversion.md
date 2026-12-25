@@ -184,7 +184,11 @@ themes.
     and axis, some icons, and every rule that names another worksheet. A bar can
     be in both, tied by an id, and is one rule here.
   - Validations (`src/core/interchange/xlsx/patch/validations.ts`): matched the
-    same way. Where they overlap, the later one keeps the cells, as in the app.
+    same way, so a rule that only lost some of its cells is still the file's.
+    Where they overlap, the later one keeps the cells, as in the app. A list
+    with a comma in one of its values is written twice: in the element later
+    versions of the format have for it, and for applications without that as the
+    values between commas.
   - Comments (`src/core/interchange/xlsx/patch/comments.ts`): an edited note
     keeps the runs its text still starts with, such as the author's name in
     bold. An edited thread becomes a note, and is listed.

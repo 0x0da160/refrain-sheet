@@ -13,11 +13,9 @@
    so it sits quietly in the header; tinted like a selected header once the
    column narrows the rows or orders them. It is in the sheet, so it takes the
    sheet's colours: they stay light under the hybrid theme. */
-.header-filter-button {
+.header-filter-button,
+.cell-list-button {
   position: absolute;
-  top: 50%;
-  right: calc(4px * var(--sheet-zoom, 1));
-  transform: translateY(-50%);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -33,7 +31,14 @@
   cursor: pointer;
 }
 
-.header-filter-button:hover {
+.header-filter-button {
+  top: 50%;
+  right: calc(4px * var(--sheet-zoom, 1));
+  transform: translateY(-50%);
+}
+
+.header-filter-button:hover,
+.cell-list-button:hover {
   color: var(--canvas-header-selected-text);
   background: var(--canvas-header-selected-bg);
 }
@@ -45,7 +50,8 @@
   border-color: var(--canvas-selection-border);
 }
 
-.header-filter-button:focus-visible {
+.header-filter-button:focus-visible,
+.cell-list-button:focus-visible {
   outline-color: var(--canvas-focus-ring);
 }
 

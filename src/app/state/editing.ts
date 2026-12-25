@@ -9,8 +9,7 @@
 import { isCsv, isWorkbook } from '../../core/editor-document';
 import { enteredFormats } from '../../core/workbook/entered-format';
 import { filtersEqual } from '../../core/workbook/filter';
-import { validationListsEqual } from '../../core/workbook/data-validation';
-import { conditionalFormatListsEqual } from '../../core/workbook/conditional/rule';
+import { sameRules } from '../../core/workbook/rules/area';
 import { objectListsEqual } from '../../core/workbook/sheet/objects';
 import { spansEqual } from '../../core/workbook/hidden-lines';
 import { mergesEqual, mergeSplitBySort } from '../../core/workbook/merged-cells';
@@ -28,6 +27,7 @@ import { deleteColWidths, insertColWidths } from './col-widths';
 import { leaveHidden } from './hidden-lines';
 import { emptiedLinks, formulaLinkLooks } from './links';
 import { setPivotLinkOn } from './pivot-links';
+import { announceBroken, brokenRule } from './validations';
 import type { WriteGuards } from './write-guards';
 
 /**
@@ -95,17 +95,20 @@ export class EditingState {
       this.guards.refusePaperWrite(tab) ||
       this.guards.refuseSpillWrite(tab, [{ row, col }]) ||
       this.guards.refuseSortedWrite(tab, [{ row, col }]) ||
-      this.guards.refuseMergedWrite(tab, [{ row, col, before, after: value }]) ||
-      this.guards.refuseInvalidWrite(tab, [{ row, col, after: value }])
+      this.guards.refuseMergedWrite(tab, [{ row, col, before, after: value }])
     ) {
       return false;
     }
     const sheetId = tab.doc.activeSheetId;
     const changes = [{ row, col, before, after: value }];
     const ops = this.withLinksOf(tab, [{ type: 'cells', changes, sheetId }]);
+    const wasDirty = tab.doc.isDirty;
     this.applyEntry(tab, { label, ops }, 'after');
     this.structuralOps.appendAutoWrap(tab, changes, ops, sheetId);
     this.appendDateFormats(tab, changes, ops, sheetId);
+    if (this.breaksRule(tab, ops, wasDirty)) {
+      return false;
+    }
     tab.history.push({ label, ops, sheetId });
     this.state.emit('doc');
     return true;
@@ -124,8 +127,7 @@ export class EditingState {
       this.guards.refusePaperWrite(tab) ||
       this.guards.refuseSpillWrite(tab, effective) ||
       this.guards.refuseMergedWrite(tab, effective) ||
-      this.guards.refuseSortedWrite(tab, effective) ||
-      this.guards.refuseInvalidWrite(tab, effective)
+      this.guards.refuseSortedWrite(tab, effective)
     ) {
       return false;
     }
@@ -136,9 +138,13 @@ export class EditingState {
     const sheetId = isWorkbook(tab.doc) ? tab.doc.activeSheetId : undefined;
     const edit: Operation = { type: 'cells', changes: effective, ...(sheetId ? { sheetId } : {}) };
     const ops = this.withLinksOf(tab, [edit]);
+    const wasDirty = tab.doc.isDirty;
     this.applyEntry(tab, { label, ops }, 'after');
     this.structuralOps.appendAutoWrap(tab, effective, ops, sheetId);
     this.appendDateFormats(tab, effective, ops, sheetId);
+    if (this.breaksRule(tab, ops, wasDirty)) {
+      return false;
+    }
     tab.history.push({ label, ops, ...(sheetId ? { sheetId } : {}) });
     this.state.emit('doc');
     return true;
@@ -162,10 +168,10 @@ export class EditingState {
         return op.before !== op.after;
       }
       if (op.type === 'validations') {
-        return !validationListsEqual(op.before, op.after);
+        return !sameRules(op.before, op.after);
       }
       if (op.type === 'conditionalFormats') {
-        return !conditionalFormatListsEqual(op.before, op.after);
+        return !sameRules(op.before, op.after);
       }
       if (op.type === 'objects') {
         return !objectListsEqual(op.before, op.after);
@@ -215,6 +221,7 @@ export class EditingState {
     // Applied before the entry is recorded so the automatic wrap enable — which
     // is decided from the *committed* values — can join the same entry and
     // therefore undo together with the edit that caused it.
+    const wasDirty = tab.doc.isDirty;
     this.applyEntry(tab, entry, 'after');
     for (const op of entry.ops) {
       if (op.type === 'cells' && op.changes.length > 0) {
@@ -223,6 +230,9 @@ export class EditingState {
       }
     }
     this.appendDateFormats(tab, entered, entry.ops, entry.sheetId);
+    if (this.breaksRule(tab, entry.ops, wasDirty)) {
+      return false;
+    }
     tab.history.push(entry);
     this.state.clampSelection(tab);
     this.state.emit('doc');
@@ -243,6 +253,7 @@ export class EditingState {
       return false;
     }
     const ops: Operation[] = [];
+    const wasDirty = tab.doc.isDirty;
     let sheetId = onSheet;
     for (const step of steps) {
       const entry = onActiveSheet(tab, { label, sheetId, ops: step() });
@@ -254,6 +265,9 @@ export class EditingState {
       }
       this.applyEntry(tab, { label, sheetId, ops: stepOps }, 'after');
       ops.push(...stepOps);
+      if (this.breaksRule(tab, stepOps, wasDirty, ops)) {
+        return false;
+      }
     }
     if (ops.length === 0) {
       return false;
@@ -265,9 +279,31 @@ export class EditingState {
   }
 
   /**
+   * Whether a rule of data validation refuses what `ops`, which are made
+   * already, have left in a cell. Then the user is told, and `made` (all that
+   * was done) is taken back, so the file has unsaved changes only if it had
+   * some (`wasDirty`). A rule that only warns has its message shown.
+   */
+  private breaksRule(tab: Tab, ops: Operation[], wasDirty: boolean, made = ops): boolean {
+    const broken = brokenRule(tab, ops);
+    if (broken) {
+      announceBroken(this.state, broken);
+    }
+    const isRefused = broken !== null && broken.own.reaction === undefined;
+    if (isRefused) {
+      this.applyEntry(tab, { label: '', ops: made }, 'before');
+      if (!wasDirty && isWorkbook(tab.doc)) {
+        tab.doc.markSaved();
+      }
+      this.state.valueRefused?.();
+    }
+    return isRefused;
+  }
+
+  /**
    * The per-operation write guards of a prebuilt entry: a worksheet's lock
-   * (per `op.sheetId`), grid paper, spills, the sorted range and data
-   * validation. True (after telling the user) when any refuses.
+   * (per `op.sheetId`), grid paper, spills and the sorted range. True (after
+   * telling the user) when any refuses.
    */
   private refusesOps(tab: Tab, ops: Operation[], retry: () => void): boolean {
     // A worksheet's lock blocks its own cell/structural/filter/wrap changes,
@@ -306,8 +342,7 @@ export class EditingState {
         op.type === 'cells' &&
         ((!moved && this.guards.refuseSpillWrite(tab, op.changes, op.sheetId)) ||
           (!placed && this.guards.refuseMergedWrite(tab, op.changes, op.sheetId)) ||
-          this.guards.refuseSortedWrite(tab, op.changes) ||
-          this.guards.refuseInvalidWrite(tab, op.changes))
+          this.guards.refuseSortedWrite(tab, op.changes))
       ) {
         return true;
       }

@@ -11,7 +11,7 @@ import type { CellChange, CommentChange, Operation, StyleChange } from '../../co
 import type { RsfDocument } from '../../core/rsf/document';
 import { showsSheet } from '../../core/workbook/chart/follow';
 import { shiftLinksForDelete, shiftLinksForInsert, withPlaces } from '../../core/workbook/sheet/links';
-import { formatRewrites } from './conditional-formats';
+import { ruleRewrites } from './rule-rewrites';
 import { placeRewrites } from './links';
 
 /**
@@ -100,7 +100,7 @@ export function formulaRewrites(
   others.push(...placeRewrites(doc, rewrite, target.id));
   // The target's own rules follow with its rows and columns.
   others.push(
-    ...formatRewrites(
+    ...ruleRewrites(
       doc.sheets.filter((sheet) => sheet !== target),
       rewrite,
     ),

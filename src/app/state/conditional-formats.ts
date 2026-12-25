@@ -7,11 +7,9 @@
  * rule per exact range: applying a rule replaces the one on the same range.
  */
 import { activeSheetOf, isWorkbook } from '../../core/editor-document';
-import { withFormulas } from '../../core/workbook/conditional/places';
-import { type CellConditionalFormat, isOnRange, samePlaces } from '../../core/workbook/conditional/rule';
-import type { Operation } from '../../core/workbook/history';
+import type { CellConditionalFormat } from '../../core/workbook/conditional/rule';
+import { isOnRange, samePlaces } from '../../core/workbook/rules/area';
 import type { PrintArea } from '../../core/print-layout';
-import type { RsfDocument } from '../../core/rsf/document';
 import type { AppState } from './index';
 import type { Tab } from './types';
 
@@ -107,17 +105,3 @@ export function conditionalFormatForRange(tab: Tab, range: PrintArea): CellCondi
     ? (doc.activeSheet.conditionalFormats.filter((cf) => isOnRange(cf, range)).pop() ?? null)
     : null;
 }
-
-/**
- * What `rewrite` makes of the formulas in the rules of `sheets` where a
- * change of places or names reaches them: the same it makes of a formula on
- * the worksheet `home`.
- */
-export const formatRewrites = (
-  sheets: RsfDocument['sheets'],
-  rewrite: (formula: string, home: string) => string,
-): Operation[] =>
-  sheets.flatMap(({ id: sheetId, name, conditionalFormats: before }) => {
-    const after = withFormulas(before, (formula) => rewrite(formula, name));
-    return after === before ? [] : [{ type: 'conditionalFormats' as const, before, after, sheetId }];
-  });

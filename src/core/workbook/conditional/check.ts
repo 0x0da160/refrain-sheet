@@ -1,24 +1,18 @@
 // SPDX-License-Identifier: MIT
 /** Whether a conditional-formatting rule, which can come from an untrusted file, is one the app can show. */
 import { isFormula } from '../../formula';
-import { MAX_FORMULA_LENGTH } from '../../formula/value';
-import type { PrintArea } from '../../print-layout';
 import { normalizeHexColor } from '../cell/style';
+import { hasValidAreas } from '../rules/area';
+import { isNumberOrFormula, isOperand, takesTwo } from '../rules/operand';
 import { ICON_SETS, isIconSet } from './icons';
-import { operandValue } from './operand';
 import {
-  areasOf,
   type CellConditionalFormat,
   type ConditionalFormatRule,
   type ConditionalStyle,
   type IconSetRule,
   type Limit,
-  MAX_CONDITIONAL_FORMAT_VALUE_LENGTH,
   MAX_DEVIATIONS,
   MAX_RANK,
-  MAX_RULE_AREAS,
-  type Operand,
-  takesTwo,
 } from './rule';
 
 const isColor = (color: string | undefined): boolean =>
@@ -31,19 +25,6 @@ const isStyle = (style: ConditionalStyle): boolean =>
     ...[style.borderTop, style.borderRight, style.borderBottom, style.borderLeft],
     ...(style.fillGradient?.stops ?? []).map(({ color }) => color),
   ].every(isColor);
-
-/**
- * Whether an operand is something, of an allowed length. A formula need not be
- * one the app can read, as in a cell: a later release may have more functions.
- * The rule then matches nothing.
- */
-const isOperand = (operand: Operand | undefined): operand is Operand =>
-  operand !== undefined &&
-  operand.trim() !== '' &&
-  operand.length <= (isFormula(operand) ? MAX_FORMULA_LENGTH : MAX_CONDITIONAL_FORMAT_VALUE_LENGTH);
-
-const isNumberOrFormula = (operand: Operand | undefined): boolean =>
-  isOperand(operand) && (isFormula(operand) || operandValue(operand).type === 'number');
 
 function isLimit({ type, value }: Limit): boolean {
   switch (type) {
@@ -121,18 +102,5 @@ export function validateConditionalFormat(
   rowCount: number,
   columnCount: number,
 ): CellConditionalFormat | null {
-  const areas = areasOf(candidate);
-  const isInside = ({ top, left, bottom, right }: PrintArea): boolean =>
-    [top, left, bottom, right].every((n) => Number.isInteger(n) && n >= 0) &&
-    top <= bottom &&
-    left <= right &&
-    bottom < rowCount &&
-    right < columnCount;
-  return areas.length > 0 &&
-    areas.length <= MAX_RULE_AREAS &&
-    areas.every(isInside) &&
-    isInside(candidate) &&
-    isRule(candidate.rule)
-    ? candidate
-    : null;
+  return hasValidAreas(candidate, rowCount, columnCount) && isRule(candidate.rule) ? candidate : null;
 }

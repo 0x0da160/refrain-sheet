@@ -8,41 +8,33 @@
  * first list does not have.
  */
 import {
-  type AstNode,
   cellLabel,
   isFormula,
   parseFormula,
   parseRefEx,
   parseWholeColumnEx,
-  partsOf,
   refLabel,
-  sheetNameKey,
 } from '../../../formula';
 import { tokenize } from '../../../formula/tokenizer';
-import type { FormulaValue } from '../../../formula/value';
 import type { IconSetName } from '../../../workbook/conditional/icons';
-import { operandValue } from '../../../workbook/conditional/operand';
 import {
-  areasOf,
   type CellConditionalFormat,
   type ColorScaleRule,
   type CompareRule,
-  type Comparison,
   type ConditionalStyle,
   type DataBarRule,
   type IconSetRule,
   isStyled,
   type Limit,
   type LimitType,
-  type Operand,
   type StyledRule,
-  takesTwo,
 } from '../../../workbook/conditional/rule';
 import { isEmptyStyle } from '../../../workbook/conditional/style';
-import { type Area, areaLabel, LAST_ROW } from '../area';
-import { escapeXml, tag } from '../xml';
-import { MAX_LITERAL_LENGTH } from '../write/formula';
+import { type Comparison, type Operand, operandValue, takesTwo } from '../../../workbook/rules/operand';
+import { type Area, areaLabel } from '../area';
+import { areasInFile, type FormulaTarget, OperandWriter, quoted, unlessUnwritable } from '../rules/write';
 import { argb } from '../write/styles';
+import { escapeXml, tag } from '../xml';
 import { CONTENT_TYPES, contentFormula, periodFormula, TEXT_TYPES, textFormula } from './formulas';
 
 /** The settings of later versions: conditional formats, and the id that ties a rule to its own there. */
@@ -52,14 +44,10 @@ const LATER_NS = 'xmlns:x14="http://schemas.microsoft.com/office/spreadsheetml/2
 const LATER_FORMULA_NS = 'xmlns:xm="http://schemas.microsoft.com/office/excel/2006/main"';
 
 /** What writing a rule takes of the file it goes into. */
-export interface FormatTarget {
+export interface FormatTarget extends FormulaTarget {
   /** The number a look has among the differential formats (`dxfId`), and its text, what is in a `<dxf>`. */
   differentialIndex(style: ConditionalStyle): number;
   differential(style: ConditionalStyle): string;
-  /** A formula as the file stores it, or null when it cannot hold it. */
-  stored(formula: string): string | null;
-  /** The name of the worksheet the rule is on. */
-  sheet: string;
 }
 
 /** A rule in each of the two lists; empty where it has nothing. */
@@ -67,15 +55,6 @@ export interface WrittenFormat {
   main: string;
   later: string;
 }
-
-/** The cells a rule is for, those the worksheet does not have yet included. */
-export const formattedAreas = (cf: CellConditionalFormat): Area[] =>
-  areasOf(cf).map(({ top, left, bottom, right }) => ({
-    top,
-    left,
-    bottom: cf.toEnd && bottom === cf.bottom ? LAST_ROW : bottom,
-    right,
-  }));
 
 const listOf = (areas: readonly Area[]): string => areas.map(areaLabel).join(' ');
 
@@ -122,7 +101,7 @@ export function conditionalFormats(
       lost(cf);
       continue;
     }
-    const areas = formattedAreas(cf);
+    const areas = areasInFile(cf);
     if (written.main) main.push(mainBlock(areas, written.main));
     if (written.later) later.push(laterBlock(areas, written.later));
   }
@@ -136,18 +115,8 @@ export function writeFormat(
   target: FormatTarget,
   newId: () => string,
 ): WrittenFormat | null {
-  try {
-    return new FormatWriter(cf, priority, target, newId).written();
-  } catch (err) {
-    if (err instanceof Unwritable) {
-      return null;
-    }
-    throw err;
-  }
+  return unlessUnwritable(() => new FormatWriter(cf, priority, target, newId).written());
 }
-
-/** A value or a formula of a rule that the format does not allow in one. */
-class Unwritable extends Error {}
 
 const LIMIT_TYPES: Readonly<Record<Exclude<LimitType, 'auto'>, string>> = {
   min: 'min',
@@ -181,16 +150,16 @@ interface StyledParts {
   from?: string;
 }
 
-class FormatWriter {
-  /** The rule names cells of another worksheet, which only the later list allows. */
-  private reaches = false;
-
+/** A rule that names cells of another worksheet goes into the later list, which alone allows it. */
+class FormatWriter extends OperandWriter {
   constructor(
     private readonly cf: CellConditionalFormat,
     private readonly priority: number,
-    private readonly target: FormatTarget,
+    private readonly looks: FormatTarget,
     private readonly newId: () => string,
-  ) {}
+  ) {
+    super(looks);
+  }
 
   written(): WrittenFormat {
     const { rule } = this.cf;
@@ -211,10 +180,10 @@ class FormatWriter {
 
   private styled(rule: StyledRule): WrittenFormat {
     const { type, more, text, formulas = [], from } = this.asRule(rule);
-    const { priority, target } = this;
+    const { priority, looks } = this;
     const stopIfTrue = this.cf.stop;
     if (!this.reaches && from === undefined) {
-      const dxfId = isEmptyStyle(rule.style) ? undefined : target.differentialIndex(rule.style);
+      const dxfId = isEmptyStyle(rule.style) ? undefined : looks.differentialIndex(rule.style);
       const inside = formulas.map((formula) => `<formula>${escapeXml(formula)}</formula>`).join('');
       const main = tag('cfRule', { type, dxfId, priority, stopIfTrue, ...more, text }, inside);
       return { main, later: '' };
@@ -222,7 +191,7 @@ class FormatWriter {
     const inside = [...formulas, ...(from === undefined ? [] : [from])]
       .map((formula) => `<xm:f>${escapeXml(formula)}</xm:f>`)
       .join('');
-    const look = `<x14:dxf>${target.differential(rule.style)}</x14:dxf>`;
+    const look = `<x14:dxf>${looks.differential(rule.style)}</x14:dxf>`;
     const id = this.newId();
     return {
       main: '',
@@ -304,23 +273,9 @@ class FormatWriter {
 
   // ----- Values and formulas -----
 
-  private operand(operand: Operand): string {
-    return isFormula(operand) ? this.formula(operand) : constant(operandValue(operand));
-  }
-
-  private formula(formula: string): string {
-    const parsed = parseFormula(formula);
-    const stored = parsed.ok && isAllowed(parsed.ast) ? this.target.stored(formula) : null;
-    if (!parsed.ok || stored === null) {
-      throw new Unwritable();
-    }
-    this.reaches ||= namesOther(parsed.ast, sheetNameKey(this.target.sheet));
-    return stored;
-  }
-
   /** The value of a limit. The app works it out once, for the first cell, so that is the one it stays fixed to. */
   private limitValue({ value = '' }: Limit): string {
-    return isFormula(value) ? this.formula(fixed(value)) : constant(operandValue(value));
+    return this.operand(isFormula(value) ? fixed(value) : value);
   }
 
   /** The limits in the worksheet's own list; an end that takes in 0 is only known to the later one. */
@@ -448,38 +403,6 @@ function constantText(formula: string): string | null {
   const parsed = parseFormula(formula);
   return parsed.ok && parsed.ast.kind === 'string' ? parsed.ast.value : null;
 }
-
-/** Text as a formula writes it. */
-function quoted(text: string): string {
-  if (text.length > MAX_LITERAL_LENGTH) {
-    throw new Unwritable();
-  }
-  return `"${text.replace(/"/g, '""')}"`;
-}
-
-function constant(value: FormulaValue): string {
-  switch (value.type) {
-    case 'number':
-      return String(value.value).toUpperCase();
-    case 'boolean':
-      return value.value ? 'TRUE' : 'FALSE';
-    case 'string':
-      return quoted(value.value);
-    default:
-      throw new Unwritable();
-  }
-}
-
-/** What applications refuse in the formula of a rule, though they allow it in a cell. */
-const REFUSED: ReadonlySet<AstNode['kind']> = new Set<AstNode['kind']>([
-  ...(['array', 'union', 'intersection', 'spill', 'sheets'] as const),
-]);
-const isAllowed = (ast: AstNode): boolean => !REFUSED.has(ast.kind) && partsOf(ast).every(isAllowed);
-
-/** Whether a formula names cells of another worksheet than the one with the name `key`. */
-const namesOther = (ast: AstNode, key: string): boolean =>
-  ('sheet' in ast && ast.sheet !== undefined && sheetNameKey(ast.sheet) !== key) ||
-  partsOf(ast).some((part) => namesOther(part, key));
 
 /** `formula` with every reference fixed to its cells by `$`. */
 function fixed(formula: string): string {

@@ -20,10 +20,8 @@ import { compileWildcard, unescapeWildcard } from '../formula/criteria';
 import { type CellStyle, normalizeHexColor } from '../workbook/cell/style';
 import { validateConditionalFormat } from '../workbook/conditional/check';
 import { isIconSet } from '../workbook/conditional/icons';
-import { textOperand } from '../workbook/conditional/operand';
 import {
   type CellConditionalFormat,
-  COMPARISONS,
   type ConditionalFormatRule,
   type ConditionalStyle,
   CONTENT_TESTS,
@@ -34,24 +32,21 @@ import {
   type Limit,
   LIMIT_TYPES,
   MAX_CONDITIONAL_FORMAT_RULES,
-  MAX_RULE_AREAS,
   PERIODS,
-  placedOn,
-  sameValue,
-  takesTwo,
   TEXT_TESTS,
 } from '../workbook/conditional/rule';
-import { parsePrintArea, printAreaToText } from '../workbook/print-area';
-import type { PrintArea } from '../print-layout';
+import { COMPARISONS, takesTwo, textOperand } from '../workbook/rules/operand';
 import { styleFromJson, styleToJson } from './cell-style';
-
-type Fail = (reason?: 'too-large') => never;
-type Json = string | number | boolean | null | Json[] | { [key: string]: Json };
-type JsonObject = { [key: string]: unknown };
-
-function isObject(value: unknown): value is JsonObject {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
+import {
+  compact,
+  type Fail,
+  isObject,
+  type Json,
+  type JsonObject,
+  placesToJson,
+  RuleReader,
+  Unknown,
+} from './rule-reader';
 
 /** What a rule can take away from a cell's look, which a cell's own style has no word for. */
 const FLAGS = ['bold', 'italic', 'underline', 'strike'] as const;
@@ -73,10 +68,6 @@ const limitToJson = ({ type, value }: Limit): { [key: string]: Json } => ({
   type,
   ...(value === undefined ? {} : { value }),
 });
-
-/** `value` without the keys that are not there. */
-const compact = (value: object): { [key: string]: Json } =>
-  Object.fromEntries(Object.entries(value).filter(([, own]) => own !== undefined));
 
 /** The comparisons the first releases knew. */
 const FIRST_COMPARISONS = ['greaterThan', 'lessThan', 'between', 'equal'] as const;
@@ -140,19 +131,13 @@ function ruleToJson(rule: ConditionalFormatRule): { [key: string]: Json } {
 
 /** The worksheet's rules for its JSON object, in the order they were applied. */
 export const conditionalFormatsToJson = (rules: readonly CellConditionalFormat[]): Json[] =>
-  rules.map(({ rule, areas, stop, toEnd, ...box }) => ({
-    range: printAreaToText(box),
-    ...(areas ? { areas: areas.map(printAreaToText) } : {}),
+  rules.map(({ rule, stop, ...places }) => ({
     // The rules of the first releases all stop, so it is the other ones that say so.
-    ...(stop ? {} : { stop: false }),
-    ...(toEnd ? { toEnd: true } : {}),
-    rule: (areas ? null : firstForm(rule)) ?? ruleToJson(rule),
+    ...placesToJson(places, stop ? {} : { stop: false }),
+    rule: (places.areas ? null : firstForm(rule)) ?? ruleToJson(rule),
   }));
 
 // ----- Reading -----
-
-/** Thrown for a rule that names something this release does not know. */
-class Unknown extends Error {}
 
 /**
  * Reads a grid worksheet's rules against its size. More than
@@ -168,68 +153,21 @@ export function conditionalFormatsFromJson(
   columnCount: number,
   fail: Fail,
 ): CellConditionalFormat[] {
-  if (!Array.isArray(value)) {
-    return fail();
-  }
-  if (value.length > MAX_CONDITIONAL_FORMAT_RULES) {
-    return fail('too-large');
-  }
-  const read = new RuleReader(fail);
-  return (value as unknown[]).flatMap((raw) => {
-    try {
-      return [validateConditionalFormat(read.entry(raw), rowCount, columnCount) ?? fail()];
-    } catch (err) {
-      if (err instanceof Unknown) {
-        return [];
-      }
-      throw err;
-    }
-  });
+  const read = new FormatReader(fail);
+  return read.rules(
+    value,
+    MAX_CONDITIONAL_FORMAT_RULES,
+    (raw) =>
+      isObject(raw.rule) && validateConditionalFormat(read.entry(raw, raw.rule), rowCount, columnCount),
+  );
 }
 
-/** Readers of the parts of a rule, each failing through `fail`. */
-class RuleReader {
-  constructor(private readonly fail: Fail) {}
-
-  entry(raw: unknown): CellConditionalFormat {
-    if (!isObject(raw) || !isObject(raw.rule)) {
-      return this.fail();
-    }
-    const rest = {
-      rule: this.rule(raw.rule),
+class FormatReader extends RuleReader {
+  entry(raw: JsonObject, rule: JsonObject): CellConditionalFormat {
+    return this.placed(raw, {
+      rule: this.rule(rule),
       ...(this.flag(raw, 'stop') === false ? {} : { stop: true as const }),
-      ...(this.flag(raw, 'toEnd') ? { toEnd: true as const } : {}),
-    };
-    const range = this.area(raw.range);
-    if (raw.areas === undefined) {
-      return { ...range, ...rest };
-    }
-    if (!Array.isArray(raw.areas) || raw.areas.length < 2) {
-      return this.fail();
-    }
-    if (raw.areas.length > MAX_RULE_AREAS) {
-      return this.fail('too-large');
-    }
-    const placed = placedOn(
-      { ...range, ...rest },
-      raw.areas.map((area: unknown) => this.area(area)),
-    );
-    const { top, left, bottom, right } = placed ?? this.fail();
-    return sameValue({ top, left, bottom, right }, range) ? placed! : this.fail();
-  }
-
-  private area(value: unknown): PrintArea {
-    const area = typeof value === 'string' ? parsePrintArea(value) : null;
-    return area && printAreaToText(area) === value ? area : this.fail();
-  }
-
-  private flag(raw: JsonObject, key: string): boolean | undefined {
-    const value = raw[key];
-    return value === undefined || typeof value === 'boolean' ? value : this.fail();
-  }
-
-  private text(value: unknown): string {
-    return typeof value === 'string' ? value : this.fail();
+    });
   }
 
   private number(value: unknown): number {
@@ -238,15 +176,6 @@ class RuleReader {
 
   private color(value: unknown): string {
     return (typeof value === 'string' ? normalizeHexColor(value) : null) ?? this.fail();
-  }
-
-  /** One of the words `known`; any other word is a later release's. */
-  private word<T extends string>(value: unknown, known: readonly T[]): T {
-    const word = this.text(value);
-    if (!(known as readonly string[]).includes(word)) {
-      throw new Unknown();
-    }
-    return word as T;
   }
 
   private style(value: unknown): ConditionalStyle {

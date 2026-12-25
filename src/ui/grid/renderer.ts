@@ -55,7 +55,7 @@ export class GridRenderer {
       clearChildren(this.core.stickyEl);
       clearChildren(this.core.rowsLayer);
       this.core.objects.render(null);
-      this.core.linkBar.refresh(null);
+      this.core.refreshBesideCell(null);
       this.core.canvas.style.width = '';
       this.core.canvas.style.height = '';
       this.core.addRowAnchor.hidden = true;

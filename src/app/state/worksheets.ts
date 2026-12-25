@@ -1,12 +1,6 @@
 // SPDX-License-Identifier: MIT
 import { embedChartData } from '../../core/workbook/chart/follow';
-import { activeSheetOf, isCsv, isWorkbook, workbookOf } from '../../core/editor-document';
-import {
-  findValidation,
-  replacesValidation,
-  validationRangesEqual,
-  type CellValidation,
-} from '../../core/workbook/data-validation';
+import { isCsv, isWorkbook, workbookOf } from '../../core/editor-document';
 import {
   computeHiddenRows,
   filteredRowsOf,
@@ -20,7 +14,7 @@ import {
 import { sortReader } from './cell-text';
 import { filterSourceOf } from './filter-source';
 import { firstCell } from './hidden-lines';
-import { formatRewrites } from './conditional-formats';
+import { ruleRewrites } from './rule-rewrites';
 import { placeRewrites } from './links';
 import {
   formulaReferencesSheet,
@@ -240,71 +234,6 @@ export class WorksheetsState {
     }
     this.state.emit('doc');
     return true;
-  }
-
-  /**
-   * Apply (add or replace) a data-validation rule on the active worksheet,
-   * as one undoable history entry (rules are saved in the file). An existing
-   * rule on the exact same range (or, for a column rule, on the same
-   * columns) is replaced; other rules are left as-is, so several ranges can
-   * each carry their own rule at once.
-   */
-  setValidation(tab: Tab, validation: CellValidation): boolean {
-    const sheet = activeSheetOf(tab.doc);
-    if (!sheet) {
-      return false;
-    }
-    const next = sheet.validations.filter((v) => !replacesValidation(validation, v));
-    next.push(validation);
-    return this.replaceValidations(tab, sheet.id, sheet.validations, next, 'history.setValidation');
-  }
-
-  /** Clear the data-validation rule covering exactly `range`, if one exists (undoable). */
-  clearValidation(tab: Tab, range: Pick<CellValidation, 'top' | 'left' | 'bottom' | 'right'>): boolean {
-    const sheet = activeSheetOf(tab.doc);
-    if (!sheet) {
-      return false;
-    }
-    const next = sheet.validations.filter((v) => !validationRangesEqual(v, range));
-    if (next.length === sheet.validations.length) {
-      return false;
-    }
-    return this.replaceValidations(tab, sheet.id, sheet.validations, next, 'history.clearValidation');
-  }
-
-  private replaceValidations(
-    tab: Tab,
-    sheetId: string,
-    before: readonly CellValidation[],
-    after: readonly CellValidation[],
-    label: string,
-  ): boolean {
-    return this.state.pushEntry(tab, {
-      label,
-      sheetId,
-      ops: [{ type: 'validations', before, after, sheetId }],
-    });
-  }
-
-  /** The rule covering exactly `range` on the active worksheet, or null. */
-  validationForRange(
-    tab: Tab,
-    range: Pick<CellValidation, 'top' | 'left' | 'bottom' | 'right'>,
-  ): CellValidation | null {
-    const doc = tab.doc;
-    if (!isWorkbook(doc)) {
-      return null;
-    }
-    return doc.activeSheet.validations.find((v) => validationRangesEqual(v, range)) ?? null;
-  }
-
-  /** The rule applying to one cell on the active worksheet, or null. */
-  validationAt(tab: Tab, row: number, col: number): CellValidation | null {
-    const doc = tab.doc;
-    if (!isWorkbook(doc)) {
-      return null;
-    }
-    return findValidation(doc.activeSheet.validations, row, col);
   }
 
   /** The comment on one cell of the active worksheet, or null. */
@@ -601,7 +530,7 @@ export class WorksheetsState {
       }
     }
     const renamed = (formula: string): string => renameSheetInFormula(formula, before, name);
-    ops.push(...placeRewrites(doc, renamed), ...formatRewrites(doc.sheets, renamed));
+    ops.push(...placeRewrites(doc, renamed), ...ruleRewrites(doc.sheets, renamed));
     const applied = this.state.pushEntry(tab, { label: 'history.renameSheet', ops });
     if (applied) {
       this.state.emit('sheets');
@@ -683,7 +612,7 @@ export class WorksheetsState {
         ops.push({ type: 'cells', changes, sheetId: target.id });
       }
     }
-    ops.push(...formatRewrites(kept, withoutThem));
+    ops.push(...ruleRewrites(kept, withoutThem));
     // Charts showing a deleted worksheet keep its data; undo puts their ranges back.
     ops.push(...embedChartData(doc.sheets, ids, doc).map((own) => ({ type: 'objects' as const, ...own })));
     // Last first, so each recorded index is still right when the removals

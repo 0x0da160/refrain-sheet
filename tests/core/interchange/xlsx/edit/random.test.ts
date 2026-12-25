@@ -5,7 +5,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import type { CellConditionalFormat } from '../../../../../src/core/workbook/conditional/rule';
-import type { CellValidation } from '../../../../../src/core/workbook/data-validation';
+import type { CellValidation } from '../../../../../src/core/workbook/validation/rule';
 import type { RsfDocument } from '../../../../../src/core/rsf/document';
 import { numbers, OpenXlsx } from '../../../../support/xlsx-edits';
 import { rowsXml, TYPES, typesXml, xlsxFile } from '../../../../support/xlsx-files';
@@ -92,8 +92,18 @@ function change({ state, tab, doc }: OpenXlsx, next: (below: number) => number, 
     () => state.setActiveSheet(tab, sheet),
     () => comment(`note ${step}`),
     () => comment(null),
-    () => state.setValidation(tab, { ...area, rule: { kind: 'number', min: step, max: null } }),
-    () => state.clearValidation(tab, activeSheet.validations[0] ?? area),
+    () =>
+      state.setValidation(tab, {
+        ...area,
+        reaction: 'warning',
+        rule: { kind: 'number', operator: 'greaterThan', value1: String(step) },
+      }),
+    () =>
+      state.setValidation(tab, {
+        ...area,
+        rule: { kind: 'formula', formula: `=ROW()+A${row + 1}<${step}00` },
+      }),
+    () => state.clearValidation(tab, [activeSheet.validations[0] ?? area]),
     () =>
       state.setConditionalFormat(tab, {
         ...area,

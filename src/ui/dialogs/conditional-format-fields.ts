@@ -7,11 +7,10 @@
 import { t } from '../../app/i18n';
 import { isFormula } from '../../core/formula';
 import { BORDER_SIDES } from '../../core/workbook/cell/style';
-import { operandValue } from '../../core/workbook/conditional/operand';
+import { operandValue } from '../../core/workbook/rules/operand';
 import {
   type AverageRule,
   type CompareRule,
-  COMPARISONS,
   type ConditionalFormatRule,
   type ConditionalStyle,
   CONTENT_TESTS,
@@ -22,14 +21,14 @@ import {
   type PeriodRule,
   type RankRule,
   type RepeatRule,
-  takesTwo,
   TEXT_TESTS,
   type TextRule,
 } from '../../core/workbook/conditional/rule';
+import { COMPARISONS, takesTwo } from '../../core/workbook/rules/operand';
 import { colorField } from '../color-picker';
 import { CF_DEFAULT_BACKGROUND, CF_DEFAULT_TEXT } from '../document-colors';
 import { el } from '../dom';
-import { formCheck, formField, formGrid, formSection } from './form-layout';
+import { checkBox, choiceOf, formCheck, formField, formGrid, formSection, textInput } from './form-layout';
 
 const label = (key: string): string => t(`dialog.conditionalFormat.${key}`);
 
@@ -41,28 +40,6 @@ export interface RuleFields {
   show(rule: ConditionalFormatRule | null): void;
   /** The rule as the fields say, or null while something is missing; `style` is for the kinds that have one. */
   read(style: ConditionalStyle): ConditionalFormatRule | null;
-}
-
-export function textInput(id: string, attrs: Record<string, string> = {}): HTMLInputElement {
-  return el('input', { attrs: { type: 'text', id, ...attrs } });
-}
-
-export function checkBox(id: string, attrs: Record<string, string> = {}): HTMLInputElement {
-  return el('input', { attrs: { type: 'checkbox', id, ...attrs } });
-}
-
-/** A `<select>` of `values`, each named by the text at `name(value)`. */
-export function choiceOf<T extends string>(
-  id: string,
-  values: readonly T[],
-  name: (value: T) => string,
-  attrs: Record<string, string> = {},
-): HTMLSelectElement {
-  return el(
-    'select',
-    { attrs: { id, ...attrs } },
-    values.map((value) => el('option', { text: name(value), attrs: { value } })),
-  );
 }
 
 /** A label for an operator: those of text begin with "text" in the locale files. */

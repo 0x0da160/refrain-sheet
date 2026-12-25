@@ -103,3 +103,27 @@ export function formSection(title: string | null, children: Node[]): HTMLElement
 export function formGrid(children: Node[]): HTMLElement {
   return el('div', { className: 'form-grid' }, children);
 }
+
+// ----- Controls -----
+
+export function textInput(id: string, attrs: Record<string, string> = {}): HTMLInputElement {
+  return el('input', { attrs: { type: 'text', id, ...attrs } });
+}
+
+export function checkBox(id: string, attrs: Record<string, string> = {}): HTMLInputElement {
+  return el('input', { attrs: { type: 'checkbox', id, ...attrs } });
+}
+
+/** A `<select>` of `values`, each named by the text at `name(value)`. */
+export function choiceOf<T extends string>(
+  id: string,
+  values: readonly T[],
+  name: (value: T) => string,
+  attrs: Record<string, string> = {},
+): HTMLSelectElement {
+  return el(
+    'select',
+    { attrs: { id, ...attrs } },
+    values.map((value) => el('option', { text: name(value), attrs: { value } })),
+  );
+}

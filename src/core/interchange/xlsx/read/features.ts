@@ -13,7 +13,7 @@ import { MAX_FILE_IMAGES, type SheetImage } from '../../../workbook/sheet/images
 import { tidyLinks } from '../../../workbook/sheet/links';
 import { type SheetObject, validateObject } from '../../../workbook/sheet/objects';
 import type { Worksheet } from '../../../workbook/worksheet';
-import { type Area, cellCount, clipArea, LAST_ROW, readArea, readAreas } from '../area';
+import { type Area, cellCount, clipArea, LAST_ROW, readArea } from '../area';
 import { readOperand, StoredCells } from '../cell-reader';
 import { readChart } from '../chart/read';
 import { sheetColor } from '../color';
@@ -24,7 +24,7 @@ import { readLinks } from './links';
 import type { LossLog } from '../losses';
 import type { XlsxPackage } from '../package';
 import { readConditionalFormats } from '../conditional/read';
-import { readValidations, type ValidationContext, validationNodes } from './validations';
+import { readValidations, validatedAreas, validationNodes } from './validations';
 import { ScanBudget } from '../scan-budget';
 import { addTables, type ReadTable } from './sheet-tables';
 import type { SheetBuilder } from '../sheet/build';
@@ -85,7 +85,7 @@ export function reachOf(sheet: Pick<LoadedSheet, 'builder' | 'comments' | 'objec
     reach(bottom < LAST_ROW ? bottom : top, right < MAX_COL_INDEX ? right : left);
   }
   for (const node of validationNodes(sheet.builder.parts)) {
-    for (const area of readAreas(node.attrs.sqref ?? child(node, 'sqref')?.text)) {
+    for (const area of validatedAreas(node)) {
       if (area.bottom < LAST_ROW && area.right - area.left < 256) {
         reach(Math.min(area.bottom, MAX_RULE_ROWS - 1), area.right);
       } else if (area.right - area.left < 256) {
@@ -140,7 +140,6 @@ export function addFilters(doc: RsfDocument, losses: LossLog, sheets: readonly L
 /** Add every worksheet's other features to `ctx.doc`. */
 export function addFeatures(ctx: FeatureContext, sheets: readonly LoadedSheet[]): void {
   const pictures = new Map<SheetImage, string>();
-  const budget = new ScanBudget();
   const cells = storedCells(ctx.doc, sheets);
   for (const loaded of sheets) {
     const { sheet, builder, source, comments } = loaded;
@@ -155,9 +154,9 @@ export function addFeatures(ctx: FeatureContext, sheets: readonly LoadedSheet[])
         sheet.setComment(row, col, text);
       }
     }
-    const rules: ValidationContext = { sheet, cells, scope: source.scope, losses: ctx.losses, budget };
+    const rules = { sheet, scope: source.scope, losses: ctx.losses };
     sheet.conditionalFormats = readConditionalFormats(parts, { ...rules, styles: ctx.styles });
-    sheet.validations = readValidations(parts, rules);
+    sheet.validations = readValidations(parts, { ...rules, date1904: ctx.book.date1904 });
     addTables(sheet, loaded.tables, ctx.losses);
     sheet.printArea = printAreaOf(ctx.book, source, sheet);
     sheet.objects = buildObjects(ctx, loaded, cells, pictures);

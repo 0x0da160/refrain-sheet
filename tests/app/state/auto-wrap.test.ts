@@ -103,7 +103,7 @@ describe('auto-enable wrap on newline entry', () => {
     const tab = rsfTab(state);
     state.editCell(tab, 0, 0, 'a\nb');
     const decoded = decodeRsfWorkbook((tab.doc as RsfDocument).toBytes());
-    expect(decoded.ok && decoded.data.sheets[0].styles).toEqual([[0, 0, { wrap: true }]]);
+    expect(decoded.ok && decoded.data.sheets[0].styles?.collect()).toEqual([[0, 0, { wrap: true }]]);
     expect(decoded.ok && decoded.data.sheets[0].display?.wrap).toBeFalsy();
   });
 

@@ -50,7 +50,7 @@ const MAX_SOURCE_LINES = 800;
  * whole (see src/core/CLAUDE.md); nothing else may exceed the limit.
  */
 const LINE_BUDGET = {
-  'src/core/rsf/codec.ts': 889,
+  'src/core/rsf/codec.ts': 886,
 };
 
 const errors = [];

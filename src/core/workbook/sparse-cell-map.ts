@@ -6,10 +6,16 @@
  * attached to; annotations on removed rows or columns are dropped.
  */
 export class SparseCellMap<T> {
-  private rows: Map<number, Map<number, T>> = new Map();
+  /** `rows` holds the values by row and column; the maps are this one's from now on. */
+  constructor(private rows: Map<number, Map<number, T>> = new Map()) {}
 
   get(row: number, col: number): T | null {
     return this.rows.get(row)?.get(col) ?? null;
+  }
+
+  /** The rows that have values, in no particular order. */
+  rowNumbers(): number[] {
+    return [...this.rows.keys()];
   }
 
   /** One row's values by column, or undefined when it has none. */
@@ -33,11 +39,6 @@ export class SparseCellMap<T> {
       this.rows.set(row, cells);
     }
     cells.set(col, value);
-  }
-
-  /** Hold `rows` (row, then column) and nothing else; the maps are this one's from now on. */
-  adopt(rows: Map<number, Map<number, T>>): void {
-    this.rows = rows;
   }
 
   /** Every annotated cell as [row, col, value] triples, row-major. */
@@ -98,9 +99,7 @@ export class SparseCellMap<T> {
 
   /** An independent copy (values are shared; they are treated as immutable). */
   clone(): SparseCellMap<T> {
-    const copy = new SparseCellMap<T>();
-    copy.rows = new Map([...this.rows].map(([row, cells]) => [row, new Map(cells)]));
-    return copy;
+    return new SparseCellMap(new Map([...this.rows].map(([row, cells]) => [row, new Map(cells)])));
   }
 
   /** Copy one row's annotations into `target` (a worksheet shell being filled row by row). */

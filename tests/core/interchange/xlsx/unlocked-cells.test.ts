@@ -131,7 +131,7 @@ describe('cells to fill in on a protected worksheet', () => {
     expect([unlocked(first), first.locked]).toEqual([['B1', 'B2'], true]);
     expect(first.getStyle(1, 1)).toEqual({ unlocked: true, bold: true });
     const back = decodeRsfWorkbook(doc.toBytes());
-    expect(back.ok && back.data.sheets[0].styles).toEqual([
+    expect(back.ok && back.data.sheets[0].styles?.collect()).toEqual([
       [0, 1, { unlocked: true }],
       [1, 1, { bold: true, unlocked: true }],
     ]);

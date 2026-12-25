@@ -82,8 +82,8 @@ function diffSheet(before: RsfWorksheetData, after: RsfWorksheetData): SheetChan
       changes.cells.set(key, 'value');
     }
   }
-  const oldStyles = byCell(before.styles ?? []);
-  const newStyles = byCell(after.styles ?? []);
+  const oldStyles = byCell(before.styles?.collect() ?? []);
+  const newStyles = byCell(after.styles?.collect() ?? []);
   const styleChanged = (key: string): void => {
     if (!changes.cells.has(key) && !cellStylesEqual(oldStyles.get(key) ?? null, newStyles.get(key) ?? null)) {
       changes.cells.set(key, 'format');

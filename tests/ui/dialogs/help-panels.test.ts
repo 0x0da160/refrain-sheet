@@ -10,6 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DiffDialogInput } from '../../../src/app/commands';
 import { getLocale, setLocale, t } from '../../../src/app/i18n';
 import { DiffError } from '../../../src/core/diff-engine';
+import { RsfHistorySnapshot } from '../../../src/core/rsf/history';
 import { Dialogs } from '../../../src/ui/dialogs';
 
 const locale = getLocale();
@@ -214,7 +215,7 @@ describe('Terms and How It Works panel', () => {
 });
 
 describe('File Version History panel', () => {
-  const snapshot = { timestamp: Date.UTC(2026, 0, 1), bytes: new Uint8Array() };
+  const snapshot = new RsfHistorySnapshot(Date.UTC(2026, 0, 1), {});
 
   it('saves the settings with Save Settings and closes', async () => {
     const result = new Dialogs().chooseVersionHistory(false, undefined, [snapshot]);
@@ -232,7 +233,7 @@ describe('File Version History panel', () => {
 
   it('answers a version’s Restore with its index, and × with nothing', async () => {
     const dialogs = new Dialogs();
-    const restored = dialogs.chooseVersionHistory(true, undefined, [snapshot, { ...snapshot, timestamp: 2 }]);
+    const restored = dialogs.chooseVersionHistory(true, undefined, [snapshot, new RsfHistorySnapshot(2, {})]);
     // Newest first: the first Restore is the second (index 1) version.
     const restore = Array.from(
       document.querySelectorAll<HTMLButtonElement>('.version-history-entry-actions button'),

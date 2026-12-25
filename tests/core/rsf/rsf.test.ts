@@ -340,19 +340,20 @@ describe('version history (snapshots)', () => {
   });
 
   it('a snapshot never nests another snapshot list inside itself', () => {
-    // Each snapshot is the compact JSON of the content alone (see
-    // `encodeRsfBody`), so repeated saves grow the snapshot count linearly,
-    // not each individual snapshot's own byte length.
+    // Each snapshot is the content alone (see `rsfContent`), so repeated
+    // saves grow the snapshot count linearly, not each snapshot's own size.
     const sheet = rcsvFromCells([[0, 0, 'v']]);
     sheet.toBytes();
-    const firstSnapshotSize = sheet.history[0].bytes.length;
+    const sizeOf = (snapshot: (typeof sheet.history)[0]): number =>
+      JSON.stringify(snapshot.workbook()).length;
+    const firstSnapshotSize = sizeOf(sheet.history[0]);
     for (let i = 0; i < 5; i++) {
       sheet.setCell(0, 0, `v${i}`);
       sheet.toBytes();
     }
     for (const snapshot of sheet.history) {
       // A small, roughly constant size — not compounding with each save.
-      expect(snapshot.bytes.length).toBeLessThan(firstSnapshotSize * 4);
+      expect(sizeOf(snapshot)).toBeLessThan(firstSnapshotSize * 4);
     }
   });
 

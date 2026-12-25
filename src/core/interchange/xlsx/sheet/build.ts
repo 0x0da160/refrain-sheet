@@ -13,6 +13,7 @@ import { MAX_SPILL_ANCHORS, MAX_SPILL_CELLS } from '../../../formula/spill';
 import type { FormulaValue } from '../../../formula/value';
 import { isFormula, parseFormula } from '../../../formula';
 import { CellMemo } from '../../../workbook/cell/memo';
+import { SparseCellMap } from '../../../workbook/sparse-cell-map';
 import type { CellStyle } from '../../../workbook/cell/style';
 import type { DisplayLanguageId } from '../../../workbook/display-language';
 import { tidySpans } from '../../../workbook/hidden-lines';
@@ -603,7 +604,7 @@ export class SheetBuilder implements SheetHandler {
     const fills = this.columnFills || this.rowFormats.size > 0;
     if (!fills && !this.revisit && sheet.contains(this.maxStyledRow, this.maxStyledCol)) {
       // Without a fill to keep off, no cell was noted as having no style.
-      sheet.adoptStyles(this.styles as Map<number, Map<number, CellStyle>>);
+      sheet.adoptStyles(new SparseCellMap(this.styles as Map<number, Map<number, CellStyle>>));
       return;
     }
     this.fillBlanks(sheet);

@@ -17,7 +17,7 @@ import type { ColumnFilter } from '../../core/workbook/filter';
 import type { SortKey } from '../../core/workbook/sort';
 import type { NcrCellReport, SaveOptions, UnrepresentableCell } from '../../core/csv/serializer';
 import type { ValidationSummary } from '../../core/csv/validation';
-import type { RsfHistorySnapshot } from '../../core/rsf/codec';
+import type { RsfHistorySnapshot } from '../../core/rsf/history';
 import type { AddSheetKind } from '../../core/workbook/grid-paper';
 import type { Tab } from '../state';
 import type { LocaleId } from '../i18n';

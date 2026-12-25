@@ -8,13 +8,9 @@
  * reports a change. Nothing here touches cell content; restoring a snapshot's
  * content is the workbook's job.
  */
-import {
-  DEFAULT_HISTORY_SNAPSHOT_LIMIT,
-  encodeRsfBody,
-  MAX_RSF_HISTORY_SNAPSHOTS,
-  type RsfHistorySnapshot,
-  type RsfWorkbookData,
-} from '../rsf/codec';
+import { DEFAULT_HISTORY_SNAPSHOT_LIMIT, MAX_RSF_HISTORY_SNAPSHOTS } from '../rsf/codec';
+import { RsfHistorySnapshot } from '../rsf/history';
+import { type Json, jsonEqual } from './history-delta';
 
 export class VersionHistory {
   /**
@@ -41,9 +37,6 @@ export class VersionHistory {
    * explicit cap. See {@link effectiveMax}.
    */
   private maxOverrideValue: number | null | undefined;
-
-  /** {@link contentKey} of the newest snapshot, once worked out (null: not yet). */
-  private newestKey: string | null = null;
 
   /**
    * The file-level settings (see `RsfDocument`) as of the newest snapshot:
@@ -113,7 +106,6 @@ export class VersionHistory {
       return false;
     }
     this.snapshots = [];
-    this.newestKey = null;
     return true;
   }
 
@@ -135,50 +127,42 @@ export class VersionHistory {
   }
 
   /**
-   * Record one save. While enabled, appends a snapshot of `content` — which
-   * carries no history of its own, so its raw body encoding is exactly this
-   * save's document state (see `encodeRsfBody`) — and drops the oldest
-   * snapshots beyond the retained cap ("unlimited" still falls back to the
-   * hard ceiling). Disabled recording never clears existing snapshots.
+   * Record one save. While enabled, appends a snapshot of `content`, the JSON
+   * tree of this save's document (`rsfContent`; nothing may change it from now
+   * on), and drops the oldest snapshots beyond the retained cap ("unlimited"
+   * still falls back to the hard ceiling). Disabled recording never clears
+   * existing snapshots.
    *
    * A save that changes nothing since the newest snapshot adds none: not the
    * content (cells, styles, each worksheet's own settings…) and not the
    * file-level `settingsKey`. The save time, the writing release, and which
    * worksheet is shown do not count as changes. True when a snapshot was added.
    */
-  record(content: RsfWorkbookData, timestamp: number, settingsKey = ''): boolean {
+  record(content: { [key: string]: Json }, timestamp: number, settingsKey = ''): boolean {
     if (!this.enabledFlag) {
       return false;
     }
-    const bytes = encodeRsfBody(content);
-    const key = contentKey(bytes);
+    const added = new RsfHistorySnapshot(timestamp, content);
     const newest = this.snapshots[this.snapshots.length - 1];
-    if (newest && settingsKey === this.settingsKey && (this.newestKey ?? contentKey(newest.bytes)) === key) {
-      this.newestKey = key;
-      return false;
+    if (newest) {
+      if (settingsKey === this.settingsKey && sameContent(newest.workbook(), content)) {
+        return false;
+      }
+      newest.tellFrom(added);
     }
     const limit = this.effectiveMax ?? MAX_RSF_HISTORY_SNAPSHOTS;
-    this.snapshots = [...this.snapshots, { timestamp, bytes }].slice(-limit);
-    this.newestKey = key;
+    this.snapshots = [...this.snapshots, added].slice(-limit);
     this.settingsKey = settingsKey;
     return true;
   }
 }
 
-/**
- * A snapshot's content without what changes on every save or does not
- * change the document: the save time, the writing release, and the shown
- * worksheet. Unreadable bytes key as themselves (never equal to a real save).
- */
-function contentKey(bytes: Uint8Array): string {
-  const text = new TextDecoder().decode(bytes);
-  try {
-    const json = JSON.parse(text) as Record<string, unknown>;
-    delete json.app;
-    delete json.updated;
-    delete json.activeSheet;
-    return JSON.stringify(json);
-  } catch {
-    return `raw:${text}`;
-  }
+/** What changes on every save or does not change the document: the save time, the writing release, and the shown worksheet. */
+const NOT_CONTENT = ['app', 'updated', 'activeSheet'];
+
+/** Whether two workbooks hold the same, whenever and by whatever release they were saved. */
+function sameContent(a: Json, b: Json): boolean {
+  const contentOf = (tree: Json): Json =>
+    Object.fromEntries(Object.entries(tree as object).filter(([key]) => !NOT_CONTENT.includes(key)));
+  return jsonEqual(contentOf(a), contentOf(b));
 }

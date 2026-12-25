@@ -23,8 +23,9 @@ generated:
 
 After the container is unwrapped (see [overview.md](overview.md)), a `.rsf`
 file is one UTF-8 JSON document (no BOM). This page is its full
-specification for format **version 1**. The reference implementation is
-`src/core/rsf/codec.ts`.
+specification for document **version 2**, and says where version 1, which readers
+still read, differs: only in how the cells look ([Looks](#looks)) are kept. The
+reference implementation is `src/core/rsf/codec.ts`.
 
 ## Layout
 
@@ -40,7 +41,7 @@ the same content is the same document.
 | Key                | Type             | Required | Meaning                                                                                  |
 | ------------------ | ---------------- | -------- | ---------------------------------------------------------------------------------------- |
 | `format`           | string           | yes      | Always `"refrain-sheet"`. Anything else is `bad-shape`.                                  |
-| `version`          | integer          | yes      | The document version, `1`. Any other value is `bad-version`.                             |
+| `version`          | integer          | yes      | The document version: `2`, or `1` in older files. Any other value is `bad-version`.      |
 | `app`              | object           | no       | `{ "name", "version" }` of the application that last saved the file.                     |
 | `id`               | string           | no       | Stable workbook identifier, kept across saves.                                           |
 | `created`          | ISO 8601 string  | no       | When the workbook was created. Unparseable values are ignored.                           |
@@ -100,7 +101,7 @@ every row and column `paper` pixels wide (at 100% zoom), keeps its cells
 empty (text goes in text boxes, which are `objects`), and snaps objects to
 the squares. Its `cells`, `styles` and other grid keys keep their usual
 meaning. A reader that does not know `paper` ignores it and shows an
-ordinary grid with the same objects, so the key keeps `"version": 1`.
+ordinary grid with the same objects, so the key does not raise `version`.
 
 ### Row heights
 
@@ -112,7 +113,7 @@ is not a row number, a height that is not a number, or the key on a
 non-grid worksheet is `bad-shape`. A row not listed takes the default
 height, or the height its wrapped text needs. A reader that does not know
 the key ignores it and shows every row at its usual height, so the key
-keeps `"version": 1`.
+does not raise `version`.
 
 ### Print area
 
@@ -125,7 +126,7 @@ key on a non-grid worksheet is `bad-shape`. A range reaching past `rows`
 or `cols` is cut to the worksheet, and one wholly outside it is dropped.
 Inserting, deleting and moving rows and columns move the area with them.
 A reader that does not know the key ignores it and prints the whole sheet,
-so the key keeps `"version": 1`.
+so the key does not raise `version`.
 
 ### Page setup
 
@@ -158,8 +159,8 @@ A number out of range is brought into it, and rows and columns outside the
 worksheet are dropped. A key of another type, an unknown paper, a flag that is not
 `true`, or the key on a non-grid worksheet is `bad-shape`; a longer text is
 `too-large`; an unknown key is ignored. A reader that does not know `pageSetup`
-ignores it and prints with the settings of the browser, so the key keeps
-`"version": 1`.
+ignores it and prints with the settings of the browser, so the key does not raise
+`version`.
 
 ### Merged cells
 
@@ -174,7 +175,7 @@ non-grid worksheet is `bad-shape`, and more than 200,000 entries are
 `too-large`. A block reaching past `rows` or `cols` is cut to the worksheet.
 A single cell, and a block that overlaps one before it, is dropped. A reader
 that does not know the key ignores it and shows every cell on its own, with
-the covered cells' values, so the key keeps `"version": 1`.
+the covered cells' values, so the key does not raise `version`.
 
 ### Links
 
@@ -204,7 +205,7 @@ more than 200,000 entries are `too-large`. A range reaching past `rows` or
 knows to be harmless and only when a person asks for it; see
 [../../ui/links-in-cells.md](../../ui/links-in-cells.md#what-is-opened). A
 reader that does not know the key ignores it and shows the text of the cells, so
-the key keeps `"version": 1`.
+the key does not raise `version`.
 
 ### Tables
 
@@ -252,8 +253,8 @@ longer name or more than 1,000 entries are `too-large`. A part or a key of one
 that a reader does not know is ignored. A range reaching past `rows` or `cols`
 is cut to the worksheet, without its totals when they are cut off, and one that
 overlaps one before it is dropped. A reader that does not know the key ignores
-it and shows the cells with their own formatting, so the key keeps
-`"version": 1`.
+it and shows the cells with their own formatting, so the key does not raise
+`version`.
 
 ### Hidden rows, columns and worksheets
 
@@ -274,7 +275,7 @@ worksheet is hidden, a reader shows the first one, and it opens on a shown one
 when `activeSheetId` names a hidden one.
 
 A reader that does not know these keys ignores them and shows everything, so
-they keep `"version": 1`.
+they do not raise `version`.
 
 ### Pivot table
 
@@ -317,7 +318,7 @@ summary with that one row field and that one value, and any other shape is
 `bad-shape` as before; it is no longer written. When a worksheet has both
 keys, `pivotTable` is used. A reader that does not know `pivotTable`
 ignores it and opens the sheet as an ordinary grid with its values and
-formatting, so the keys keep `"version": 1`.
+formatting, so the keys do not raise `version`.
 
 ### Folders
 
@@ -385,10 +386,36 @@ Settings… — so the order is worksheet > file > browser
 application does not know counts as "not specified".
 Readers older than this key ignore it and use the worksheet settings.
 
+### Looks
+
+`looks` lists each different style of the worksheet's cells once, with the
+cells that have it:
+
+```json
+"looks": [
+  { "cells": ["A1:F1", "A40:F40"], "style": { "bold": true } },
+  { "cells": ["B2:B39"], "style": { "numberFormat": { "kind": "percent", "decimals": 1, "thousands": false } } }
+]
+```
+
+`cells` holds blocks as `"A1:C5"`, from the top left cell to the bottom right
+one, and a single cell as `"A1"`. A block outside the grid, one spelled
+another way, and a cell in two blocks are `bad-shape`; more styled cells than
+a workbook may have cells is `too-large`. The writer lists the styles in the
+order their first cells come, row by row, and joins the cells of a row, and
+then the rows that look alike, into blocks.
+
+Version 1 files have `styles` in its place, which maps the A1 reference of every
+styled cell (`"B2"`) to its style object. A large sheet with a style on each cell
+is many times longer that way: one of 1.9 million styled cells took 313 MB of
+JSON next to 20 MB for what is in the cells, and takes 13 MB as `looks`. Readers
+read either key; both on one worksheet are `bad-shape`. Reading a version 1 file
+also turns the `styles` of the versions it keeps into `looks`, so the first save
+does not write them out in full next to the new ones.
+
 ### Styles
 
-`styles` maps an A1 reference (`"B2"`) to a style object; a reference
-outside the grid, or a malformed one, is `bad-shape`.
+A style object has these keys:
 
 | Key                                                      | Type    | Meaning                                                                       |
 | -------------------------------------------------------- | ------- | ----------------------------------------------------------------------------- |
@@ -1039,12 +1066,14 @@ its own. A delta is one of:
 `d` and `k` are optional. Keys keep the base's order with new keys
 appended, unless `k` lists the result's keys in order. An index, count, or
 key that does not fit, an unknown form, nesting deeper than 32, or a
-result that is not a workbook object is `bad-shape`; the rebuilt snapshots
-together may not exceed 512 MiB of JSON (`too-large`). A file with no
+result that is not a workbook object is `bad-shape`, and so is a chain of deltas
+that would copy more than about a billion elements. A file with no
 changes since its newest snapshot stores `{ "o": {} }` for it.
 
-Snapshots are validated as workbooks in full only when one is previewed or
-restored; a bad one fails then, not the file. Readers older than `deltas`
+Opening a file rebuilds only the newest snapshot, which the next save compares
+with; one that does not fit fails the file. The others are rebuilt, and each
+validated as a workbook, only when they are previewed or restored; a bad one
+fails then, not the file. Readers older than `deltas`
 ignore the key: they open the file without its history, and saving there drops it.
 
 ## What the reader rejects

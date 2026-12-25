@@ -65,8 +65,8 @@ export function worksheetFromData(entry: RsfWorksheetData): Worksheet {
   sheet.conditionalFormats = entry.conditionalFormats?.slice() ?? [];
   sheet.sparklines = entry.sparklines ?? [];
   sheet.objects = entry.objects?.slice() ?? [];
-  for (const [r, c, style] of entry.styles ?? []) {
-    sheet.setStyle(r, c, style);
+  if (entry.styles) {
+    sheet.adoptStyles(entry.styles);
   }
   for (const [r, c, text] of entry.comments ?? []) {
     sheet.setComment(r, c, text);
@@ -211,9 +211,8 @@ export function worksheetToData(sheet: Worksheet, cells: Array<[number, number, 
   if (objects.length > 0 && sheet.kind === 'grid') {
     entry.objects = objects.slice(0, MAX_SHEET_OBJECTS);
   }
-  const styles = sheet.collectStyles();
-  if (styles.length > 0) {
-    entry.styles = styles;
+  if (sheet.styledCellCount > 0) {
+    entry.styles = sheet.allStyles();
   }
   const comments = sheet.collectComments();
   if (comments.length > 0) {

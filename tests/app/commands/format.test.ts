@@ -253,8 +253,9 @@ describe('RSF codec: cell styles', () => {
   });
 
   it('rejects a style referencing a row or column outside the sheet as bad-shape', () => {
-    const bad: RsfData = { ...base, styles: [[99, 99, { bold: true }]] };
-    const decoded = decodeRsf(encodeRsf(bad));
+    const tree = rsfTree(encodeRsf(base));
+    tree.sheets[0].looks = [{ cells: ['CV100'], style: { bold: true } }];
+    const decoded = decodeRsf(rsfFromTree(tree));
     expect(decoded.ok).toBe(false);
     if (!decoded.ok) expect(decoded.error).toBe('bad-shape');
   });
@@ -521,7 +522,7 @@ describe('FormatCommands via Commands (RSF worksheets)', () => {
     const decoded = decodeRsf(encodeRsf(data));
     expect(decoded.ok && decoded.data.styles).toEqual([[0, 0, { verticalAlign: 'bottom' }]]);
     const tree = rsfTree(encodeRsf(data));
-    tree.sheets[0].styles = { A1: { verticalAlign: 'baseline' } };
+    tree.sheets[0].looks = [{ cells: ['A1'], style: { verticalAlign: 'baseline' } }];
     expect(decodeRsf(rsfFromTree(tree)).ok).toBe(false);
   });
 

@@ -10,6 +10,7 @@ import { shownValue } from '../../app/state/shown-look';
 import { isWorkbook } from '../../core/editor-document';
 import type { CellStyle } from '../../core/workbook/cell/style';
 import { mayNeedHeight, wrapsText } from '../../core/workbook/cell/tall-text';
+import { rulesChangeText } from '../../core/workbook/conditional/shown';
 import { heightForText, INDENT_WIDTH, lineHeightOf, type TextRoom } from '../../core/workbook/cell/text-fit';
 import { countVisualLines, rowHeightForLines } from '../../core/text-wrap';
 import type { GridCore } from './core';
@@ -63,7 +64,7 @@ export function rowFitter({ metrics, state }: GridCore, tab: Tab, m: GridMeasure
 
   const numbersShown =
     book !== null &&
-    book.activeSheet.conditionalFormats.length === 0 &&
+    !rulesChangeText(book.activeSheet.conditionalFormats) &&
     !book.activeSheet.displayLook.hidesZeros;
   let isNumber = false;
   /** Null for a look that asks for nothing, whatever the text. */

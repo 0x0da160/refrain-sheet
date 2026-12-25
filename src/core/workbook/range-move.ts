@@ -37,7 +37,7 @@
  * same reason.
  */
 import { normalizeRange, type CellRange } from '../clipboard';
-import { isFormula, rewriteFormulaRefs, MAX_REF_COLUMN, MAX_REF_ROW, type CellRefEx } from '../formula';
+import { refRewriter, type RefMaps, MAX_REF_COLUMN, MAX_REF_ROW, type CellRefEx } from '../formula';
 import type { CellChange } from './history';
 
 /** The minimal worksheet surface a move needs (satisfied by `Worksheet`). */
@@ -114,24 +114,20 @@ export interface RangeMovePlan {
 }
 
 /**
- * Rewrite one formula for a move: references to cells inside `source` (on the
+ * Rewrites the formulas of a worksheet for a move: references to cells inside `source` (on the
  * moved worksheet) are shifted by the move delta; everything else is untouched.
  *
  * `homeSheetName` is the moved worksheet's name; `qualifiedOnly` is true when
  * rewriting a formula that lives on a *different* worksheet, where only
  * `Name!`-qualified references can possibly point at the moved cells.
  */
-function rewriteForMove(
-  src: string,
+function moveRewriter(
   source: CellRange,
   deltaRow: number,
   deltaCol: number,
   homeSheetName: string,
   qualifiedOnly: boolean,
-): string {
-  if (!isFormula(src)) {
-    return src;
-  }
+): (src: string) => string {
   const shift = (ref: CellRefEx): { row: number; col: number } | 'REF_ERROR' => {
     if (!inside(source, ref.row, ref.col)) {
       return { row: ref.row, col: ref.col };
@@ -143,15 +139,15 @@ function rewriteForMove(
     }
     return { row, col };
   };
-  return rewriteFormulaRefs(
-    src,
-    shift,
-    (from, to) => {
+  // Whole-column / whole-row spans are never rewritten by a move.
+  const maps: RefMaps = {
+    mapRef: shift,
+    mapRange: (from, to) => {
       // A range follows the move only when it lies wholly inside it; a partial
       // overlap is left exactly as written (see the module comment).
       const whole = inside(source, from.row, from.col) && inside(source, to.row, to.col);
       if (!whole) {
-        return { from: { row: from.row, col: from.col }, to: { row: to.row, col: to.col } };
+        return { from, to };
       }
       const a = shift(from);
       const b = shift(to);
@@ -160,17 +156,14 @@ function rewriteForMove(
       }
       return { from: a, to: b };
     },
-    // Whole-column / whole-row spans are never rewritten by a move.
-    undefined,
-    undefined,
-    {
-      // On another worksheet the formula's own sheet is deliberately unknown,
-      // so an *unqualified* reference is never treated as pointing here.
-      homeSheet: qualifiedOnly ? undefined : homeSheetName,
-      shouldMapCoords: (sheetName) =>
-        sheetName !== null && sheetName.toLocaleLowerCase() === homeSheetName.toLocaleLowerCase(),
-    },
-  );
+  };
+  return refRewriter(maps, {
+    // On another worksheet the formula's own sheet is deliberately unknown,
+    // so an *unqualified* reference is never treated as pointing here.
+    homeSheet: qualifiedOnly ? undefined : homeSheetName,
+    shouldMapCoords: (sheetName) =>
+      sheetName !== null && sheetName.toLocaleLowerCase() === homeSheetName.toLocaleLowerCase(),
+  });
 }
 
 /**
@@ -194,6 +187,8 @@ export function planRangeMove(
   otherSheets: readonly MovableSheet[] = [],
 ): RangeMovePlan {
   const target = shiftRange(source, deltaRow, deltaCol);
+  const rewrite = moveRewriter(source, deltaRow, deltaCol, sheet.name, false);
+  const rewriteElsewhere = moveRewriter(source, deltaRow, deltaCol, sheet.name, true);
   const changes: CellChange[] = [];
   let overwriteCount = 0;
   // 1. Write the moved values into the destination, rewriting the formulas
@@ -201,7 +196,7 @@ export function planRangeMove(
   for (let r = source.top; r <= source.bottom; r++) {
     for (let c = source.left; c <= source.right; c++) {
       const value = sheet.getValue(r, c);
-      const moved = rewriteForMove(value, source, deltaRow, deltaCol, sheet.name, false);
+      const moved = rewrite(value);
       const dr = r + deltaRow;
       const dc = c + deltaCol;
       const before = sheet.getValue(dr, dc);
@@ -234,7 +229,7 @@ export function planRangeMove(
       // Inside the destination: about to be overwritten by the moved value.
       continue;
     }
-    const rewritten = rewriteForMove(cell.src, source, deltaRow, deltaCol, sheet.name, false);
+    const rewritten = rewrite(cell.src);
     if (rewritten !== cell.src) {
       changes.push({ row: cell.row, col: cell.col, before: cell.src, after: rewritten });
     }
@@ -246,7 +241,7 @@ export function planRangeMove(
     }
     const list: CellChange[] = [];
     for (const cell of other.listFormulaCells()) {
-      const rewritten = rewriteForMove(cell.src, source, deltaRow, deltaCol, sheet.name, true);
+      const rewritten = rewriteElsewhere(cell.src);
       if (rewritten !== cell.src) {
         list.push({ row: cell.row, col: cell.col, before: cell.src, after: rewritten });
       }

@@ -97,8 +97,18 @@ export function quoteSheetSpan(first: string, last: string): string {
 export const MAX_REF_COLUMN = 16_383; // 'XFD', a conventional spreadsheet limit
 export const MAX_REF_ROW = 9_999_999;
 
+/** The letters of the columns up to `ZZ`, which nearly every reference names. */
+const COLUMN_LABELS: string[] = [];
+
 /** Convert a 0-based column index to spreadsheet letters (0 -> A, 26 -> AA). */
 export function columnLabel(col: number): string {
+  if (col >= 0 && col < 702) {
+    return (COLUMN_LABELS[col] ??= lettersOf(col));
+  }
+  return lettersOf(col);
+}
+
+function lettersOf(col: number): string {
   let label = '';
   let n = col;
   for (;;) {
@@ -122,7 +132,8 @@ export function cellLabel(row: number, col: number): string {
   return `${columnLabel(col)}${row + 1}`;
 }
 
-const REF_PATTERN = /^(\$?)([A-Za-z]{1,3})(\$?)([1-9][0-9]{0,6})$/;
+const [DOLLAR, ZERO, SMALL_A] = Array.from('$0a', (ch) => ch.charCodeAt(0));
+
 const COL_LABEL_PATTERN = /^(\$?)([A-Za-z]{1,3})$/;
 const ROW_NUMBER_PATTERN = /^(\$?)([1-9][0-9]{0,6})$/;
 
@@ -149,16 +160,35 @@ export function parseRef(text: string): { row: number; col: number } | null {
 
 /** Like {@link parseRef} but also reports the `$` absolute markers. */
 export function parseRefEx(text: string): CellRefEx | null {
-  const m = REF_PATTERN.exec(text);
-  if (!m) {
+  const absCol = text.charCodeAt(0) === DOLLAR;
+  const letters = absCol ? 1 : 0;
+  let at = letters;
+  let col = 0;
+  // `| 32` makes a capital letter a small one, and no other character a letter.
+  for (let code = text.charCodeAt(at) | 32; code >= SMALL_A && code < SMALL_A + 26;) {
+    col = col * 26 + (code - SMALL_A + 1);
+    code = text.charCodeAt(++at) | 32;
+  }
+  if (at === letters || at > letters + 3) {
     return null;
   }
-  const col = columnIndex(m[2]);
-  const row = Number(m[4]) - 1;
-  if (col > MAX_REF_COLUMN || row > MAX_REF_ROW) {
+  const absRow = text.charCodeAt(at) === DOLLAR;
+  const digits = absRow ? at + 1 : at;
+  const { length } = text;
+  if (digits === length || length > digits + 7 || text.charCodeAt(digits) === ZERO) {
     return null;
   }
-  return { row, col, absCol: m[1] === '$', absRow: m[3] === '$' };
+  let row = 0;
+  for (at = digits; at < length; at++) {
+    const digit = text.charCodeAt(at) - ZERO;
+    if (!(digit >= 0 && digit <= 9)) {
+      return null;
+    }
+    row = row * 10 + digit;
+  }
+  return col - 1 > MAX_REF_COLUMN || row - 1 > MAX_REF_ROW
+    ? null
+    : { row: row - 1, col: col - 1, absCol, absRow };
 }
 
 /** Render a reference, preserving `$` absolute markers ("A1", "$A$1", …). */

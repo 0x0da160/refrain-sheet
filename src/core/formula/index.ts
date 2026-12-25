@@ -116,17 +116,21 @@ export { isFormulaSyntax, parseFormula, parseFormulaPlaces, type ParseResult } f
 export type { EvalContext } from './eval-context';
 export { evaluateAst, evaluateAstArray, evaluateCells } from './evaluator';
 export {
+  bySheet,
   formulaReferencesSheet,
   invalidateSheetRefsInFormula,
   type RangeMap,
   type RefMap,
+  type RefMaps,
+  refRewriter,
   renameSheetInFormula,
-  rewriteFormulaRefs,
   type SheetRewriteOptions,
   type SpanMap,
 } from './rewrite';
 export {
   adjustFormulaForAxis,
+  axisAdjuster,
+  axisMover,
   extractFormulaRefs,
   type FormulaRefRange,
   moveFormulaAxis,

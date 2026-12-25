@@ -6,9 +6,10 @@
  * and snapshots of what it shrinks (validation rules, the print area,
  * merged cells, links, tables, hidden rows and columns, objects and charts) so undo puts them back. Used by `StructuralOpsState`.
  */
-import { adjustFormulaForAxis, sheetNameKey } from '../../core/formula';
+import { axisAdjuster, bySheet, sheetNameKey } from '../../core/formula';
 import type { CellChange, CommentChange, Operation, StyleChange } from '../../core/workbook/history';
 import type { RsfDocument } from '../../core/rsf/document';
+import type { Worksheet } from '../../core/workbook/worksheet';
 import { showsSheet } from '../../core/workbook/chart/follow';
 import { shiftLinksForDelete, shiftLinksForInsert, withPlaces } from '../../core/workbook/sheet/links';
 import { ruleRewrites } from './rule-rewrites';
@@ -16,9 +17,31 @@ import { objectPlaceRewrites, placeRewrites } from './links';
 
 export interface StructuralRewrites {
   ahead: Operation[];
-  active: CellChange[];
+  active: Operation;
   others: Operation[];
 }
+
+/** The changes of the formulas on a worksheet that `rewrite` gives another text. */
+export function rewrittenFormulas(sheet: Worksheet, rewrite: (src: string) => string): CellChange[] {
+  const changes: CellChange[] = [];
+  for (const { row, col, src } of sheet.listFormulaCells()) {
+    const after = rewrite(src);
+    if (after !== src) {
+      changes.push({ row, col, before: src, after });
+    }
+  }
+  return changes;
+}
+
+/** An operation for each of `sheets` with formulas that `rewrite` gives another text. */
+export const rewritesOn = (
+  sheets: readonly Worksheet[],
+  rewrite: (src: string, homeSheet: string) => string,
+): Operation[] =>
+  sheets.flatMap((sheet) => {
+    const changes = rewrittenFormulas(sheet, (src) => rewrite(src, sheet.name));
+    return changes.length > 0 ? [{ type: 'cells', changes, sheetId: sheet.id, following: true }] : [];
+  });
 
 /**
  * Formula rewrites for a structural change on the active worksheet.
@@ -48,52 +71,26 @@ export function formulaRewrites(
   const shouldMapCoords = (sheet: string | null): boolean =>
     sheet !== null && sheetNameKey(sheet) === targetKey;
 
-  const active: CellChange[] = [];
-  for (const { row, col, src } of target.listFormulaCells()) {
-    const pos = axis === 'row' ? row : col;
-    if (op === 'delete' && pos >= index && pos < index + count) {
+  const rewrite = bySheet((homeSheet) =>
+    axisAdjuster(axis, op, index, count, { homeSheet, shouldMapCoords }),
+  );
+
+  const changes: CellChange[] = [];
+  for (const change of rewrittenFormulas(target, (src) => rewrite(src, target.name))) {
+    const pos = axis === 'row' ? change.row : change.col;
+    if (op === 'insert') {
+      if (pos >= index) change[axis] += count;
+    } else if (pos >= index + count) {
+      change[axis] -= count;
+    } else if (pos >= index) {
       continue; // the cell itself is deleted with its row/column
     }
-    const after = adjustFormulaForAxis(src, axis, op, index, count, {
-      homeSheet: target.name,
-      shouldMapCoords,
-    });
-    if (after === src) {
-      continue;
-    }
-    let postRow = row;
-    let postCol = col;
-    if (axis === 'row') {
-      postRow =
-        op === 'insert' ? (row >= index ? row + count : row) : row >= index + count ? row - count : row;
-    } else {
-      postCol =
-        op === 'insert' ? (col >= index ? col + count : col) : col >= index + count ? col - count : col;
-    }
-    active.push({ row: postRow, col: postCol, before: src, after });
+    changes.push(change);
   }
-
-  const others: Operation[] = [];
-  for (const sheet of doc.sheets) {
-    if (sheet.id === target.id) {
-      continue;
-    }
-    const changes: CellChange[] = [];
-    for (const { row, col, src } of sheet.listFormulaCells()) {
-      const after = adjustFormulaForAxis(src, axis, op, index, count, {
-        homeSheet: sheet.name,
-        shouldMapCoords,
-      });
-      if (after !== src) {
-        changes.push({ row, col, before: src, after });
-      }
-    }
-    if (changes.length > 0) {
-      others.push({ type: 'cells', changes, sheetId: sheet.id });
-    }
-  }
-  const rewrite = (formula: string, homeSheet: string): string =>
-    adjustFormulaForAxis(formula, axis, op, index, count, { homeSheet, shouldMapCoords });
+  const others = rewritesOn(
+    doc.sheets.filter((sheet) => sheet !== target),
+    rewrite,
+  );
   const shifted = (op === 'insert' ? shiftLinksForInsert : shiftLinksForDelete)(
     target.links,
     axis,
@@ -112,7 +109,11 @@ export function formulaRewrites(
       rewrite,
     ),
   );
-  return { active, others, ahead: objectPlaceRewrites(doc, rewrite) };
+  return {
+    active: { type: 'cells', changes, sheetId: target.id, following: true },
+    others,
+    ahead: objectPlaceRewrites(doc, rewrite),
+  };
 }
 
 /** What stands ahead of a deletion of rows or columns so that undoing it brings back all it took. */

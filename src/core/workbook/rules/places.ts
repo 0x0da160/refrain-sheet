@@ -10,9 +10,9 @@
  * the rule do, one of those stands in for the first.
  */
 import {
-  adjustFormulaForAxis,
+  axisAdjuster,
+  axisMover,
   isFormula,
-  moveFormulaAxis,
   movedAxisIndex,
   sheetNameKey,
   shiftFormulaRefs,
@@ -66,7 +66,7 @@ export class RulePlaces<T extends RangedRule> {
       axis,
       areas: (areas) => areasAfterInsert(areas, axis, index, count),
       before: (place) => (place >= index + count ? place - count : place),
-      formula: (formula) => adjustFormulaForAxis(formula, axis, 'insert', index, count, onSheet(sheet)),
+      formula: axisAdjuster(axis, 'insert', index, count, onSheet(sheet)),
     });
   }
 
@@ -76,7 +76,7 @@ export class RulePlaces<T extends RangedRule> {
       axis,
       areas: (areas) => areasAfterDelete(areas, axis, index, count),
       before: (place) => (place >= index ? place + count : place),
-      formula: (formula) => adjustFormulaForAxis(formula, axis, 'delete', index, count, onSheet(sheet)),
+      formula: axisAdjuster(axis, 'delete', index, count, onSheet(sheet)),
       beside: index,
     });
   }
@@ -89,7 +89,7 @@ export class RulePlaces<T extends RangedRule> {
       axis,
       areas: (areas) => areasAfterMove(areas, axis, from, count, to),
       before: (place) => movedAxisIndex(place, now, count, back),
-      formula: (formula) => moveFormulaAxis(formula, axis, from, count, to, onSheet(sheet)),
+      formula: axisMover(axis, from, count, to, onSheet(sheet)),
     });
   }
 

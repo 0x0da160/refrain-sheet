@@ -98,7 +98,8 @@ export type SheetOperation =
  * applies to the active worksheet.
  */
 export type Operation =
-  | { type: 'cells'; changes: CellChange[]; sheetId?: string }
+  /** `following`: formulas that only follow the cells they point at, so nothing new is shown by them. */
+  | { type: 'cells'; changes: CellChange[]; sheetId?: string; following?: true }
   /**
    * A change to one or more cells' visual style (bold/italic/underline,
    * colors, borders). Purely presentational, like `filter`: it never touches

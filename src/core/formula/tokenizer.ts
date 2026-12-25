@@ -53,10 +53,10 @@ export class FormulaError extends Error {
  * reference, then a `$`-marked whole-column / whole-row span endpoint.
  */
 const DOLLAR_REF_TOKEN =
-  /^(?:\$[A-Za-z]{1,3}\$?[0-9]{1,7}|[A-Za-z]{1,3}\$[0-9]{1,7}|\$[A-Za-z]{1,3}|\$[0-9]{1,7})/;
+  /\$[A-Za-z]{1,3}\$?[0-9]{1,7}|[A-Za-z]{1,3}\$[0-9]{1,7}|\$[A-Za-z]{1,3}|\$[0-9]{1,7}/y;
 
-/** Single-character tokens other than operators. */
-const PUNCTUATION: ReadonlyMap<string, TokenType> = new Map([
+/** The types of the tokens of one character. */
+const SINGLE_CHARS: ReadonlyMap<string, TokenType> = new Map([
   ['(', 'lparen'],
   [')', 'rparen'],
   [',', 'comma'],
@@ -65,9 +65,22 @@ const PUNCTUATION: ReadonlyMap<string, TokenType> = new Map([
   ['{', 'lbrace'],
   ['}', 'rbrace'],
   [';', 'semicolon'],
+  ...Array.from('+-*/^%=&@', (op) => [op, 'op'] as const),
 ]);
 
-const SINGLE_CHAR_OPS: ReadonlySet<string> = new Set(['+', '-', '*', '/', '^', '%', '=', '&', '@']);
+/** What an ASCII character can be in a name: a letter, something that goes on with it, or what needs a closer look. */
+const enum InName {
+  no,
+  letter,
+  part,
+  rare,
+}
+const IN_NAME = Uint8Array.from({ length: 128 }, (_, code) => {
+  const ch = String.fromCharCode(code);
+  if (/[A-Za-z]/.test(ch)) return InName.letter;
+  if (/[0-9_]/.test(ch)) return InName.part;
+  return /[.?\\]/.test(ch) ? InName.rare : InName.no;
+});
 
 export function tokenize(src: string): Token[] {
   const tokens: Token[] = [];
@@ -107,6 +120,10 @@ function scanToken(src: string, i: number, ch: string): Token {
     }
     return { type: 'sheetname', start: i, end, text: src.slice(i, end), value };
   }
+  const single = SINGLE_CHARS.get(ch);
+  if (single) {
+    return { type: single, start: i, end: i + 1, text: ch };
+  }
   if (ch === '$' || startsName(src, i)) {
     return scanIdentifier(src, i, ch);
   }
@@ -124,17 +141,10 @@ function scanToken(src: string, i: number, ch: string): Token {
   if (ch === '[') {
     return scanOptional(src, i);
   }
-  const punctuation = PUNCTUATION.get(ch);
-  if (punctuation) {
-    return { type: punctuation, start: i, end: i + 1, text: ch };
-  }
   if (ch === '<' || ch === '>') {
     const two = src.slice(i, i + 2);
     const text = two === '<=' || two === '<>' || two === '>=' ? two : ch;
     return { type: 'op', start: i, end: i + text.length, text };
-  }
-  if (SINGLE_CHAR_OPS.has(ch)) {
-    return { type: 'op', start: i, end: i + 1, text: ch };
   }
   throw new FormulaError('#ERROR!');
 }
@@ -144,6 +154,9 @@ const NAME_START = /[\p{L}_\\]/uy;
 const NAME_PART = /(?:[\p{L}\p{M}\p{N}_?\\\u30FC]|\.(?=[\p{L}\p{N}_]))+/uy;
 
 function startsName(src: string, i: number): boolean {
+  if (IN_NAME[src.charCodeAt(i)] === InName.letter) {
+    return true;
+  }
   NAME_START.lastIndex = i;
   return NAME_START.test(src);
 }
@@ -164,9 +177,11 @@ function isDigit(ch: string | undefined): boolean {
   return ch !== undefined && ch >= '0' && ch <= '9';
 }
 
+const [ZERO, NINE, DOLLAR] = Array.from('09$', (ch) => ch.charCodeAt(0));
+
 /** End of the run of ASCII digits starting at `j`. */
 function skipDigits(src: string, j: number): number {
-  while (j < src.length && isDigit(src[j])) j++;
+  while (src.charCodeAt(j) >= ZERO && src.charCodeAt(j) <= NINE) j++;
   return j;
 }
 
@@ -226,10 +241,22 @@ function scanQuoted(src: string, i: number, quote: string): { value: string; end
 
 /** An identifier, function name, or (possibly `$`-marked) reference. */
 function scanIdentifier(src: string, i: number, ch: string): Token {
+  // Most names are ASCII letters and digits only, and end where they do.
+  let plain = i;
+  while (IN_NAME[src.charCodeAt(plain)] === InName.letter) plain++;
+  const letters = plain - i;
+  while (IN_NAME[src.charCodeAt(plain)] === InName.letter || IN_NAME[src.charCodeAt(plain)] === InName.part) {
+    plain++;
+  }
+  const next = src.charCodeAt(plain);
+  if (letters > 0 && (plain === src.length || (IN_NAME[next] === InName.no && next !== DOLLAR))) {
+    return { type: 'ident', start: i, end: plain, text: src.slice(i, plain) };
+  }
   // `$`-marked references tokenize as one ident-shaped token so absolute
   // and mixed forms ($A$1, $A1, A$1) and `$`-marked span endpoints ($A,
   // $1) survive as single units; plain identifiers fall through below.
-  const m = DOLLAR_REF_TOKEN.exec(src.slice(i));
+  DOLLAR_REF_TOKEN.lastIndex = i;
+  const m = DOLLAR_REF_TOKEN.exec(src);
   if (m) {
     return { type: 'ident', start: i, end: i + m[0].length, text: m[0] };
   }

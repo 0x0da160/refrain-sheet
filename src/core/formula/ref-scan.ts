@@ -14,7 +14,8 @@ import {
 import {
   type RangeMap,
   type RefMap,
-  rewriteFormulaRefs,
+  type RefMaps,
+  refRewriter,
   type SheetRewriteOptions,
   type SpanMap,
 } from './rewrite';
@@ -165,10 +166,9 @@ export function shiftFormulaRefs(src: string, deltaRow: number, deltaCol: number
       }
       return { from: a, to: b };
     };
-  return rewriteFormulaRefs(
-    src,
-    mapOne,
-    (from, to) => {
+  return refRewriter({
+    mapRef: mapOne,
+    mapRange: (from, to) => {
       const a = mapOne(from);
       const b = mapOne(to);
       if (a === 'REF_ERROR' || b === 'REF_ERROR') {
@@ -176,13 +176,13 @@ export function shiftFormulaRefs(src: string, deltaRow: number, deltaCol: number
       }
       return { from: a, to: b };
     },
-    spanShift(deltaCol, MAX_REF_COLUMN),
-    spanShift(deltaRow, MAX_REF_ROW),
-  );
+    mapColSpan: spanShift(deltaCol, MAX_REF_COLUMN),
+    mapRowSpan: spanShift(deltaRow, MAX_REF_ROW),
+  })(src);
 }
 
 /**
- * Adjust references for a row or column insertion/deletion along one axis.
+ * Adjusts references for a row or column insertion/deletion along one axis.
  * `index`/`count` describe the affected rows (axis 'row') or columns
  * (axis 'col'). Deletion follows conventional spreadsheet behavior:
  * references into the deleted span become #REF!; ranges are clamped and
@@ -191,14 +191,13 @@ export function shiftFormulaRefs(src: string, deltaRow: number, deltaCol: number
  * cell's new position — and every `$` marker is preserved in the rewritten
  * text (`$` only fixes references against copy/fill, not structural edits).
  */
-export function adjustFormulaForAxis(
-  src: string,
+export function axisAdjuster(
   axis: 'row' | 'col',
   op: 'insert' | 'delete',
   index: number,
   count: number,
   sheetOpts?: SheetRewriteOptions,
-): string {
+): (src: string) => string {
   const shiftPoint = (v: number): number | 'deleted' => {
     if (op === 'insert') {
       return v >= index ? v + count : v;
@@ -266,8 +265,42 @@ export function adjustFormulaForAxis(
   // whole-row spans. The orthogonal span kind is left untouched.
   const mapColSpan = axis === 'col' ? mapSpan : undefined;
   const mapRowSpan = axis === 'row' ? mapSpan : undefined;
-  return rewriteFormulaRefs(src, mapRef, mapRange, mapColSpan, mapRowSpan, sheetOpts);
+  return ifRowsReach(
+    axis === 'row' ? index : -1,
+    refRewriter({ mapRef, mapRange, mapColSpan, mapRowSpan }, sheetOpts),
+  );
 }
+
+/** {@link axisAdjuster} for one formula. */
+export const adjustFormulaForAxis = (
+  src: string,
+  axis: 'row' | 'col',
+  op: 'insert' | 'delete',
+  index: number,
+  count: number,
+  sheetOpts?: SheetRewriteOptions,
+): string => axisAdjuster(axis, op, index, count, sheetOpts)(src);
+
+/**
+ * `rewrite` for a change of the rows from `first` on (0-based): a formula is
+ * read only when it has a number that can be one of them, which in a long
+ * table spares all formulas above the change.
+ */
+function ifRowsReach(first: number, rewrite: (src: string) => string): (src: string) => string {
+  return (src) => {
+    let number = 0;
+    for (let i = 0; i < src.length; i++) {
+      const digit = src.charCodeAt(i) - ZERO;
+      number = digit >= 0 && digit <= 9 ? number * 10 + digit : 0;
+      if (number > first) {
+        return rewrite(src);
+      }
+    }
+    return src;
+  };
+}
+
+const ZERO = '0'.charCodeAt(0);
 
 /**
  * Where index `v` along an axis ends up when the `count` rows/columns
@@ -330,7 +363,7 @@ export function movedAxisSpan(
 }
 
 /**
- * Adjust references for moving whole rows or columns (a reorder, not an
+ * Adjusts references for moving whole rows or columns (a reorder, not an
  * overwrite): every reference follows the cell it pointed at to its new
  * position, so a formula keeps reading the same values. A range that still
  * covers one unbroken block afterwards becomes that block (a total over rows
@@ -338,14 +371,13 @@ export function movedAxisSpan(
  * keeps its two endpoint cells, like any spreadsheet. `$` markers are
  * preserved.
  */
-export function moveFormulaAxis(
-  src: string,
+export function axisMover(
   axis: 'row' | 'col',
   from: number,
   count: number,
   to: number,
   sheetOpts?: SheetRewriteOptions,
-): string {
+): (src: string) => string {
   const p = (v: number): number => movedAxisIndex(v, from, count, to);
   const span = (a: number, b: number): [number, number] => {
     const [low, high] = movedAxisSpan(Math.min(a, b), Math.max(a, b), from, count, to);
@@ -365,12 +397,21 @@ export function moveFormulaAxis(
     const [fa, fb] = span(a.index, b.index);
     return { from: fa, to: fb };
   };
-  return rewriteFormulaRefs(
-    src,
+  const maps: RefMaps = {
     mapRef,
     mapRange,
-    axis === 'col' ? mapSpan : undefined,
-    axis === 'row' ? mapSpan : undefined,
-    sheetOpts,
-  );
+    mapColSpan: axis === 'col' ? mapSpan : undefined,
+    mapRowSpan: axis === 'row' ? mapSpan : undefined,
+  };
+  return ifRowsReach(axis === 'row' ? Math.min(from, to) : -1, refRewriter(maps, sheetOpts));
 }
+
+/** {@link axisMover} for one formula. */
+export const moveFormulaAxis = (
+  src: string,
+  axis: 'row' | 'col',
+  from: number,
+  count: number,
+  to: number,
+  sheetOpts?: SheetRewriteOptions,
+): string => axisMover(axis, from, count, to, sheetOpts)(src);

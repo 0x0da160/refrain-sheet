@@ -7,7 +7,7 @@
  * reference on random tables.
  */
 import { describe, expect, it } from 'vitest';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { DuplicateRowFinder, findDuplicateRows } from '../../../src/core/csv/row-dedupe';
 import { concat, deleteRows, doc, enc, saved, utf8 } from '../../support/helpers';
 
@@ -91,10 +91,10 @@ describe('findDuplicateRows', () => {
     expect(() => new DuplicateRowFinder(d, [])).toThrow();
   });
 
-  it('agrees with a plain reference on random tables, and deleting what it finds leaves each row once', () => {
+  it('agrees with a plain reference on random tables, and deleting what it finds leaves each row once', async () => {
     const cell = fc.constantFrom('', 'a', 'A', 'b', ' a', '1', '01');
     const table = fc.array(fc.array(cell, { minLength: 1, maxLength: 3 }), { minLength: 1, maxLength: 12 });
-    fc.assert(
+    await fc.assert(
       fc.property(table, fc.subarray([0, 1, 2], { minLength: 1 }), (rows, columns) => {
         const quote = (v: string): string => (v === '' ? '' : `"${v}"`);
         const d = doc(rows.map((r) => r.map(quote).join(',')).join('\n') + '\n');

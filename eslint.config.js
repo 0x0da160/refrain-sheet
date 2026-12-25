@@ -141,6 +141,21 @@ export default tseslint.config(
     rules: { complexity: 'off', 'max-lines-per-function': 'off' },
   },
   {
+    // fast-check's assert reports a failed property as a rejected promise, even
+    // when the property is synchronous, so a test that does not await it passes.
+    files: ['tests/**/*.ts'],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector:
+            "ExpressionStatement > CallExpression[callee.object.name='fc'][callee.property.name='assert']",
+          message: 'Await fc.assert(…): a property that is not awaited cannot fail its test.',
+        },
+      ],
+    },
+  },
+  {
     // Before the narrower blocks below, which repeat these lists.
     files: ['src/**/*.ts'],
     rules: {

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // UTF-16 CSV and TSV files: told apart when opened, edited through the same
 // engine as every other file, and saved with every unedited byte kept.
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import {
   decodeBytes,
@@ -35,8 +35,8 @@ describe.each(BOTH)('%s table bytes', (encoding) => {
     expect(utf16ToTableBytes(file(text, encoding), encoding)).toEqual(utf8(`\ufeff${text}`));
   });
 
-  it('turn back into any file byte for byte, broken ones included', () => {
-    fc.assert(
+  it('turn back into any file byte for byte, broken ones included', async () => {
+    await fc.assert(
       fc.property(fc.uint8Array({ maxLength: 200 }), (bytes) => {
         expect(tableBytesToUtf16(utf16ToTableBytes(bytes, encoding), encoding)).toEqual(bytes);
       }),
@@ -153,10 +153,10 @@ describe.each(BOTH)('a %s file', (encoding) => {
     expect(saveEffect(plain, options)).toMatchObject({ bom: { from: false, to: true } });
   });
 
-  it('saves edits and deletions as the UTF-8 file with the same text does', () => {
+  it('saves edits and deletions as the UTF-8 file with the same text does', async () => {
     const char = fc.constantFrom('a', '"', '\t', ' ', '\r\n', '\n', 'あ', '😀', '7');
     const content = fc.array(char, { minLength: 1, maxLength: 60 }).map((chars) => chars.join(''));
-    fc.assert(
+    await fc.assert(
       fc.property(content, char, fc.nat(), fc.nat(), fc.boolean(), (body, value, at, gone, deletes) => {
         const as = { delimiter: '\t' as const };
         const wide = doc(file(body, encoding), { encoding, ...as });

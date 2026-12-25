@@ -4,7 +4,7 @@
 // checked against `bytesWithoutRecords`, an oracle built from record spans
 // alone, for arbitrary bytes and CSV-flavoured text under every supported
 // encoding and delimiter.
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import type { DelimiterId } from '../../../src/core/csv/byte-csv-parser';
 import type { EncodingId } from '../../../src/core/csv/encoding';
@@ -109,8 +109,8 @@ function startsWithBom(bytes: Uint8Array): boolean {
 }
 
 describe('row deletion properties', () => {
-  it('saves exactly the remaining records, and refuses exactly the deletions that would read differently', () => {
-    fc.assert(
+  it('saves exactly the remaining records, and refuses exactly the deletions that would read differently', async () => {
+    await fc.assert(
       fc.property(input, picks, ({ bytes, encoding, delimiter }, rawRows) => {
         const d = open(bytes, encoding, delimiter);
         if (d.rowCount < 2) return;
@@ -142,8 +142,8 @@ describe('row deletion properties', () => {
     );
   });
 
-  it('saves the original buffer again after the deletion is undone', () => {
-    fc.assert(
+  it('saves the original buffer again after the deletion is undone', async () => {
+    await fc.assert(
       fc.property(input, picks, ({ bytes, encoding, delimiter }, rawRows) => {
         const d = open(bytes, encoding, delimiter);
         if (d.rowCount < 2) return;
@@ -159,8 +159,8 @@ describe('row deletion properties', () => {
     );
   });
 
-  it('gives the same bytes whether rows are deleted in one step or two', () => {
-    fc.assert(
+  it('gives the same bytes whether rows are deleted in one step or two', async () => {
+    await fc.assert(
       fc.property(input, picks, picks, ({ bytes, encoding, delimiter }, firstRaw, secondRaw) => {
         const twoSteps = open(bytes, encoding, delimiter);
         if (twoSteps.rowCount < 3) return;
@@ -182,9 +182,9 @@ describe('row deletion properties', () => {
     );
   });
 
-  it('with edits, equals deleting first and then saving the same edits as today', () => {
+  it('with edits, equals deleting first and then saving the same edits as today', async () => {
     const value = fc.constantFrom('', 'x', 'a b', 'q"q', 'c,d', 'line\nbreak', 'あい', ' pad ');
-    fc.assert(
+    await fc.assert(
       fc.property(
         input,
         picks,
@@ -219,13 +219,13 @@ describe('row deletion properties', () => {
     );
   });
 
-  it('applies save options to the remaining rows exactly as to a file that never had the deleted ones', () => {
+  it('applies save options to the remaining rows exactly as to a file that never had the deleted ones', async () => {
     const options = fc.record<SaveOptions>({
       encoding: fc.constantFrom<SaveOptions['encoding']>('keep', 'utf-8', 'shift_jis', 'euc-jp'),
       bom: fc.constantFrom<SaveOptions['bom']>('keep', 'add', 'remove'),
       lineEnding: fc.constantFrom<SaveOptions['lineEnding']>('keep', 'crlf', 'lf', 'cr'),
     });
-    fc.assert(
+    await fc.assert(
       fc.property(input, picks, options, ({ bytes, encoding, delimiter }, rawRows, opts) => {
         const d = open(bytes, encoding, delimiter);
         if (d.rowCount < 2) return;
@@ -258,8 +258,8 @@ describe('saving without deleted rows (#880)', () => {
     lineEnding: fc.constantFrom<SaveOptions['lineEnding']>('keep', 'crlf', 'lf', 'cr'),
   });
 
-  it('reads back as the same rows, with the BOM asked for, whatever the edits and save options', () => {
-    fc.assert(
+  it('reads back as the same rows, with the BOM asked for, whatever the edits and save options', async () => {
+    await fc.assert(
       fc.property(
         input,
         fc.array(fc.tuple(fc.nat(1000), fc.nat(10), value), { maxLength: 6 }),
@@ -279,8 +279,8 @@ describe('saving without deleted rows (#880)', () => {
     );
   });
 
-  it('keeps every value when saved as it is', () => {
-    fc.assert(
+  it('keeps every value when saved as it is', async () => {
+    await fc.assert(
       fc.property(
         input,
         fc.array(fc.tuple(fc.nat(1000), fc.nat(10), value), { maxLength: 6 }),

@@ -3,7 +3,7 @@
 // byte sequences, under every supported encoding interpretation and
 // delimiter, because unedited saves reuse the original buffer and the parser
 // must tolerate any input without crashing.
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import type { DelimiterId } from '../../../src/core/csv/byte-csv-parser';
 import type { EncodingId } from '../../../src/core/csv/encoding';
@@ -29,8 +29,8 @@ function roundTrips(bytes: Uint8Array, encoding: EncodingId, delimiter: Delimite
 }
 
 describe('fuzzed identity round-trips', () => {
-  it('arbitrary byte sequences round-trip for every encoding and delimiter', () => {
-    fc.assert(
+  it('arbitrary byte sequences round-trip for every encoding and delimiter', async () => {
+    await fc.assert(
       fc.property(
         fc.uint8Array({ maxLength: 2048 }),
         fc.constantFrom(...ENCODINGS),
@@ -41,7 +41,7 @@ describe('fuzzed identity round-trips', () => {
     );
   });
 
-  it('CSV-flavoured random text round-trips', () => {
+  it('CSV-flavoured random text round-trips', async () => {
     const csvChar = fc.constantFrom(
       'a',
       'z',
@@ -60,7 +60,7 @@ describe('fuzzed identity round-trips', () => {
       '漢',
       '🙂',
     );
-    fc.assert(
+    await fc.assert(
       fc.property(
         fc.array(csvChar, { maxLength: 400 }).map((chars) => chars.join('')),
         fc.constantFrom(...DELIMITERS),
@@ -70,8 +70,8 @@ describe('fuzzed identity round-trips', () => {
     );
   });
 
-  it('parsing arbitrary bytes never throws and never repairs content', () => {
-    fc.assert(
+  it('parsing arbitrary bytes never throws and never repairs content', async () => {
+    await fc.assert(
       fc.property(fc.uint8Array({ maxLength: 1024 }), (bytes) => {
         const doc = new LosslessDocument(bytes, { encoding: 'utf-8', hasBom: false, delimiter: ',' });
         expect(doc.bytes).toBe(bytes);

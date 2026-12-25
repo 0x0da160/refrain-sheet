@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { detectDelimiterJs, parseCsvIndexJs, type DelimiterId } from '../../../src/core/csv/byte-csv-parser';
 import {
@@ -93,8 +93,8 @@ describe('WASM/JS engine parity', () => {
     }
   });
 
-  it('produces identical indexes on fuzzed arbitrary bytes', () => {
-    fc.assert(
+  it('produces identical indexes on fuzzed arbitrary bytes', async () => {
+    await fc.assert(
       fc.property(
         fc.uint8Array({ maxLength: 300 }),
         fc.constantFrom<DelimiterId>(',', ';', '\t'),
@@ -113,8 +113,8 @@ describe('WASM/JS engine parity', () => {
     }
   });
 
-  it('plans and applies replacements identically', () => {
-    fc.assert(
+  it('plans and applies replacements identically', async () => {
+    await fc.assert(
       fc.property(
         fc.uint8Array({ minLength: 0, maxLength: 120 }),
         fc.array(
@@ -187,8 +187,8 @@ describe('WASM/JS engine parity', () => {
     }
   }
 
-  it('rejects overlapping ranges in both engines, and plans the rest identically', () => {
-    fc.assert(
+  it('rejects overlapping ranges in both engines, and plans the rest identically', async () => {
+    await fc.assert(
       fc.property(
         fc.uint8Array({ minLength: 0, maxLength: 60 }),
         fc.array(fc.record({ start: fc.nat(60), len: fc.nat(8), payload: fc.uint8Array({ maxLength: 4 }) }), {
@@ -260,9 +260,9 @@ describe('WASM/JS engine parity', () => {
     );
   });
 
-  it('saves a CSV with deleted rows to the same bytes in both engines', () => {
+  it('saves a CSV with deleted rows to the same bytes in both engines', async () => {
     const csvChar = fc.constantFrom('a', '"', ',', ' ', '\r', '\n', '\r\n', 'あ', '﻿');
-    fc.assert(
+    await fc.assert(
       fc.property(
         fc.array(csvChar, { maxLength: 120 }).map((chars) => utf8(chars.join(''))),
         fc.array(fc.nat(1000), { minLength: 1, maxLength: 5 }),
@@ -308,8 +308,8 @@ describe('WASM/JS engine parity', () => {
 });
 
 describe('stats and search primitives (WASM/JS parity)', () => {
-  it('aggregates finite numbers identically to the JS fallback', () => {
-    fc.assert(
+  it('aggregates finite numbers identically to the JS fallback', async () => {
+    await fc.assert(
       fc.property(fc.array(fc.double({ min: -1e6, max: 1e6, noNaN: true }), { maxLength: 200 }), (arr) => {
         const values = Float64Array.from(arr);
         const wasm = getCsvEngine().statsAggregate(values);
@@ -340,8 +340,8 @@ describe('stats and search primitives (WASM/JS parity)', () => {
     }
   });
 
-  it('byte-count matches the JS indexOf loop for ASCII substrings', () => {
-    fc.assert(
+  it('byte-count matches the JS indexOf loop for ASCII substrings', async () => {
+    await fc.assert(
       fc.property(
         fc.string({ maxLength: 300 }).filter((s) => /^[\x20-\x7e]*$/.test(s)),
         fc.string({ minLength: 1, maxLength: 4 }).filter((s) => /^[\x20-\x7e]+$/.test(s)),

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // JSON Lines files as a table: what each cell shows, and that a save changes
 // the edited values in their lines and nothing else.
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { nestedJson, readJsonl } from '../../../src/core/csv/jsonl';
 import { LosslessDocument } from '../../../src/core/csv/lossless-document';
@@ -99,7 +99,7 @@ describe('a JSONL file as a table', () => {
     expect(problemOf(lines)).toEqual({ kind: 'tooLarge' });
   });
 
-  it('reads as an object exactly the lines JSON.parse does, with the same values', () => {
+  it('reads as an object exactly the lines JSON.parse does, with the same values', async () => {
     const piece = fc.constantFrom(
       ...['{', '}', '[', ']', ':', ',', '"', '\\', '\\u00e9', '\\u12', 'true', 'null', 'x', ' ', '\t'],
       ...['0', '01', '-', '1', '.5', 'e3', '"a"', '"b":', '"é"', '{"a":1}', '\u0001'],
@@ -108,7 +108,7 @@ describe('a JSONL file as a table', () => {
     const valid = fc
       .dictionary(fc.string({ unit: 'binary', maxLength: 4 }), fc.jsonValue(), { minKeys: 1, maxKeys: 5 })
       .map((value) => JSON.stringify(value));
-    fc.assert(
+    await fc.assert(
       fc.property(fc.oneof(broken, valid), (line) => {
         let expected: Record<string, unknown> | null = null;
         try {
@@ -232,7 +232,7 @@ describe('saving a JSONL file', () => {
     expect(rowsOf(again.reread(saved(again)))).toEqual([['b', 'a']]);
   });
 
-  it('gives the saved file the values the table shows, whatever was edited', () => {
+  it('gives the saved file the values the table shows, whatever was edited', async () => {
     const value = fc.oneof(
       fc.constantFrom('', '1', '-0.5', 'true', '{"a":1}', '[', '007', ' 5 ', 'null'),
       fc.string({ unit: 'grapheme', maxLength: 6 }),
@@ -240,7 +240,7 @@ describe('saving a JSONL file', () => {
     const object = fc.dictionary(fc.constantFrom('a', 'b', 'c', 'あ'), fc.jsonValue({ maxDepth: 1 }), {
       minKeys: 1,
     });
-    fc.assert(
+    await fc.assert(
       fc.property(
         fc.array(object, { minLength: 1, maxLength: 6 }),
         fc.array(fc.tuple(fc.nat(), fc.nat(), value), { maxLength: 6 }),

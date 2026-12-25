@@ -4,7 +4,7 @@
 // error or a result, never an exception, whatever bytes it is given; and markup
 // inside a file comes out as the same text that went in. The dynamic check
 // (npm run security:dynamic) opens the same files in a browser.
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { hostileFiles } from '../../scripts/security/hostile-files.mjs';
 import { initCsvEngine } from '../../src/core/csv/engine';
@@ -61,7 +61,7 @@ describe('hostile files', () => {
     it(`never make the reader throw, whatever bytes are changed (${name})`, async () => {
       const original = bytesOf(file);
       await fc.assert(
-        fc.asyncProperty(
+        fc.property(
           fc.array(fc.tuple(fc.nat(original.length - 1), fc.nat(255)), { minLength: 1, maxLength: 8 }),
           fc.nat(original.length),
           async (changes, length) => {

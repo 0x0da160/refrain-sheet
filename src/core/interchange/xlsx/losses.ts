@@ -30,6 +30,7 @@ export const XLSX_IMPORT_LOSSES = [
   'conditionalFormat',
   // Features
   'validation',
+  'sparkline',
   'filter',
   'table',
   'pivotTable',
@@ -55,6 +56,7 @@ export const XLSX_EXPORT_LOSSES = [
   'pivotTable',
   'conditionalFormat',
   'validation',
+  'sparkline',
   'filter',
   'table',
   'hyperlink',
@@ -103,6 +105,7 @@ export const XLSX_EDIT_LOSSES = [
   'style',
   'conditionalFormat',
   'validation',
+  'sparkline',
   'filter',
   'table',
   'tableMerged',

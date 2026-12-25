@@ -395,6 +395,30 @@ the panel is open (it redraws on each document change, through
 closes; a rule is changed only while the panel's sheet is still the one
 shown, since the list acts on the active sheet.
 
+## Sparklines
+
+**Insert > Sparklines…** draws a small chart in each cell of a row or column of
+cells: a line, bars, or blocks that say only whether a number is above or
+below 0. The panel (`src/ui/dialogs/sparklines.ts`) starts with ranges it takes from
+the selection (`src/app/commands/sparklines.ts`): the numbers selected and the
+cells after them, or the blank cells selected and the numbers before them. It
+gives each cell a row or a column of the values, whichever there are as many
+of. Cells past the last column are added in the same undoable step.
+
+On a cell that has a sparkline, the panel changes the look of all that were made with it, and
+their ranges too while those are still one range of values and one of
+cells. A file can have others, such as one for a block of cells; those keep
+their ranges.
+
+What a sparkline shows is worked out once for all outputs
+(`src/core/workbook/sparkline/picture.ts`) in shares of the cell's size: the grid
+and print draw it as SVG (`src/ui/cell/sparkline.ts`), and Copy as Image on a canvas
+(`src/app/cell-canvas.ts`). It lies behind the cell's text and over its fill, and
+says nothing to a screen reader, which has the values themselves in their cells.
+Text counts as 0, an error as blank. Values in hidden rows and columns are left
+out unless the panel says otherwise. Copying cells does not take their
+sparklines along.
+
 ## Value Types
 
 What type a value has (number, date, time, text, true/false, error) follows

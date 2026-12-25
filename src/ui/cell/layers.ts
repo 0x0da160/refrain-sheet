@@ -19,6 +19,7 @@ import { BAR_INSET, type CellBar, FADED } from '../../core/workbook/conditional/
 import type { IconChoice } from '../../core/workbook/conditional/rule';
 import type { ShownStyle } from '../../core/workbook/conditional/shown';
 import { svgNode } from '../svg';
+import { sparklineNode } from './sparkline';
 
 /** One layer of a background, each part as CSS writes it. */
 export interface Layer {
@@ -154,7 +155,14 @@ export function paintLayers(cell: HTMLElement, layers: readonly Layer[]): void {
 
 /** What is drawn in a cell over its background: the lines through it, and the icon of a conditional format. */
 export const drawings = (style: ShownStyle | null): SVGElement[] =>
-  [diagonalNode(style), style?.icon ? iconNode(style, style.icon) : null].filter((node) => node !== null);
+  [sparklineOf(style), diagonalNode(style), style?.icon ? iconNode(style, style.icon) : null].filter(
+    (node) => node !== null,
+  );
+
+function sparklineOf(style: ShownStyle | null): SVGElement | null {
+  const picture = style?.sparkline?.();
+  return picture ? sparklineNode(picture) : null;
+}
 
 /** An icon as large as the text of its cell, at the start of it, or in place of the text where that would be. */
 function iconNode(style: ShownStyle, icon: IconChoice): SVGElement {

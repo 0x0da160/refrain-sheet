@@ -3,7 +3,7 @@ import type { NotifyPort, EditDialogsPort } from '../ports/ui-port';
 import { isCsv } from '../../core/editor-document';
 import type { CellRange } from '../../core/clipboard';
 import { isFormula, shiftFormulaRefs } from '../../core/formula';
-import type { CellChange, HistoryEntry, Operation } from '../../core/workbook/history';
+import type { CellChange, HistoryEntry } from '../../core/workbook/history';
 import { mergeIndex } from '../../core/workbook/merged-cells';
 import type { RsfDocument } from '../../core/rsf/document';
 import type { SheetLinks } from '../../core/workbook/sheet/links';
@@ -21,7 +21,7 @@ import { linkOps, linksAfterPaste } from '../state/links';
 import { isOneCell } from '../state/merged-cells';
 import { t } from '../i18n';
 import type { ConvertReason } from '../commands';
-import { LARGE_OP_CELLS, pct, withBusy } from './shared';
+import { growOps, LARGE_OP_CELLS, pct, withBusy } from './shared';
 import { tellAfterPaste } from './cell-hints';
 import { FillCommands } from './fill';
 import { InsertCopiedCommands } from './insert-copied';
@@ -239,27 +239,7 @@ export class PasteFillCommands {
       applied = this.state.bulkEdit(tab, inputs, 'history.paste');
     } else {
       // RSF: the grid may grow to fit the paste (atomically undoable).
-      const needRows = Math.max(0, at.row + height - doc.rowCount);
-      const needCols = Math.max(0, at.col + width - doc.columnCount);
-      const ops: Operation[] = [];
-      if (needRows > 0) {
-        ops.push({
-          type: 'rows',
-          action: 'insert',
-          index: doc.rowCount,
-          count: needRows,
-          data: Array.from({ length: needRows }, () => []),
-        });
-      }
-      if (needCols > 0) {
-        ops.push({
-          type: 'cols',
-          action: 'insert',
-          index: doc.columnCount,
-          count: needCols,
-          data: Array.from({ length: needCols }, () => []),
-        });
-      }
+      const ops = growOps(doc, { bottom: at.row + height - 1, right: at.col + width - 1 });
       const { changes, styles } = looks
         ? {
             changes: inputs,

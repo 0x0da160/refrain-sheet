@@ -1383,6 +1383,51 @@ const legacyCases: FixtureCase[] = [
     },
   },
   {
+    // Sparklines (`sparklines`), one with every setting and one with none, on a
+    // locked worksheet that shows no zeros (`hidesZeros`) and has cells to fill
+    // in (`unlocked`).
+    file: 'sparklines.rsf',
+    engine: 'wasm',
+    encodes: true,
+    data: {
+      delimiter: ',',
+      activeSheetId: 's1',
+      sheets: [
+        {
+          ...{ id: 's1', name: '売上', rowCount: 6, columnCount: 6, locked: true },
+          display: { look: { hidesZeros: true } },
+          cells: [
+            [0, 1, '10'],
+            [0, 2, '0'],
+            [0, 3, '-4'],
+          ],
+          styles: [[0, 1, { unlocked: true, bold: true }]],
+          sparklines: [
+            {
+              ...{ top: 0, left: 4, bottom: 5, right: 4 },
+              areas: [
+                { top: 0, left: 4, bottom: 1, right: 4 },
+                { top: 3, left: 4, bottom: 5, right: 4 },
+              ],
+              ...{ source: '=B1:D1', dates: "='売上'!$B$6:$D$6", kind: 'line', color: '#2a78d6', width: 1.5 },
+              marks: {
+                ...{ first: '#000001', last: '#000002', high: '#000003', low: '#000004' },
+                ...{ negative: '#000005', all: '#000006' },
+              },
+              ...{ axis: '#808080', blanks: 'span', min: 'same', max: 12.5, withHidden: true, reverse: true },
+            },
+            {
+              ...{ top: 0, left: 5, bottom: 0, right: 5 },
+              source: '=B1:D1',
+              kind: 'winLoss',
+              color: '#111111',
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
     // Merged cells (`mergedCells`: A1 text, top to bottom and left to right). A
     // covered cell keeps a value and a style of its own.
     file: 'merged-cells.rsf',

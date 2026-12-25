@@ -21,6 +21,7 @@ import { RemoveDuplicatesCommands } from './remove-duplicates';
 import { CommentCommands } from './comment';
 import { ConditionalFormatCommands } from './conditional-format';
 import { ValidationCommands } from './data-validation';
+import { SparklineCommands } from './sparklines';
 import { type CopiedCells, typedInput } from '../state/entered';
 import { FileIoCommands } from './file-io';
 import type { NewTextFileKind } from './new-documents';
@@ -164,6 +165,7 @@ export class Commands {
       filter: new FilterCommands(state, ui, sort, (tab) => this.gridActions?.fitFilterHeadings(tab)),
       validation: new ValidationCommands(state, ui, ensureRsf),
       conditionalFormat: new ConditionalFormatCommands(state, ui, ensureRsf),
+      sparklines: new SparklineCommands(state, ui, ensureRsf),
       comment: new CommentCommands(state, ui, ensureRsf),
       links: new LinkCommands(state, ui, dom, ensureRsf, () => this.gridActions),
       tables: new TableCommands(state, ui, ensureRsf),

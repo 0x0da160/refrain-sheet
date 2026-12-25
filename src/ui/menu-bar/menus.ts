@@ -272,6 +272,7 @@ function insertMenu(): MenuDef {
       { labelKey: 'menu.insert.textBox', command: 'insert.textBox' },
       { labelKey: 'menu.insert.image', command: 'insert.image' },
       { labelKey: 'menu.insert.chart', command: 'insert.chart' },
+      { labelKey: 'menu.insert.sparklines', command: 'insert.sparklines' },
       { labelKey: 'menu.insert.objectList', command: 'insert.objectList' },
       'separator',
       { labelKey: 'menu.data.comment', command: 'data.comment' },

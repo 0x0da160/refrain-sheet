@@ -69,6 +69,9 @@ function changesSomething(op: Operation): boolean {
   if (op.type === 'conditionalFormats') {
     return !sameRules(op.before, op.after);
   }
+  if (op.type === 'sparklines') {
+    return !sameRules(op.before, op.after);
+  }
   if (op.type === 'objects') {
     return !objectListsEqual(op.before, op.after);
   }
@@ -702,7 +705,7 @@ const growsAtEnd = (tab: Tab, op: Extract<Operation, { type: 'rows' | 'cols' }>)
 
 /**
  * Apply an operation that swaps one of a worksheet's whole saved settings —
- * its filter, data-validation rules, conditional formats, objects, print
+ * its filter, data-validation rules, conditional formats, sparklines, objects, print
  * area, merged cells, links, tables or hidden rows and columns — to its `before` or `after` value.
  */
 function applySwapOp(
@@ -714,6 +717,7 @@ function applySwapOp(
         | 'filter'
         | 'validations'
         | 'conditionalFormats'
+        | 'sparklines'
         | 'objects'
         | 'printArea'
         | 'pageSetup'
@@ -735,6 +739,9 @@ function applySwapOp(
       return;
     case 'conditionalFormats':
       doc.setConditionalFormatsOn(op.sheetId, pick(op));
+      return;
+    case 'sparklines':
+      doc.setSparklinesOn(op.sheetId, pick(op));
       return;
     case 'objects':
       doc.setObjectsOn(op.sheetId, pick(op));

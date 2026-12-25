@@ -17,6 +17,8 @@ import {
   tableIndex,
   tablePainter,
 } from '../../core/workbook/sheet/tables';
+import { sparklinePicture } from '../../core/workbook/sparkline/picture';
+import { findSparkline } from '../../core/workbook/sparkline/rule';
 import { styleOver } from '../../core/workbook/table/look';
 import type { Worksheet } from '../../core/workbook/worksheet';
 import { hiddenLinesOn, unseenCols, unseenRows } from './hidden-lines';
@@ -53,9 +55,18 @@ function lookWith(doc: RsfDocument, sheet: Worksheet, rows: ShownLines, cols: Sh
     return table ? styleOver(lookOf(table, rows, cols)(row, col), own) : own;
   };
   const look = sheet.tables.length > 0 ? inTables : (row: number, col: number) => sheet.getStyle(row, col);
-  return sheet.conditionalFormats.length > 0
-    ? (row, col) => shownStyle(doc, sheet, row, col, look(row, col))
-    : look;
+  const shown =
+    sheet.conditionalFormats.length > 0
+      ? (row: number, col: number) => shownStyle(doc, sheet, row, col, look(row, col))
+      : look;
+  if (sheet.sparklines.length === 0) {
+    return shown;
+  }
+  return (row, col) => {
+    const own = findSparkline(sheet.sparklines, row, col);
+    const style = shown(row, col);
+    return own ? { ...style, sparkline: () => sparklinePicture(doc, sheet, own, row, col) } : style;
+  };
 }
 
 /** The look of the cells of the sheet a tab shows, as the grid shows them now (none for a CSV table). */

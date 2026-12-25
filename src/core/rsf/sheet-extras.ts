@@ -4,7 +4,7 @@
  * rather than itself (knowledge/formats/rsf/json-document.md): a
  * worksheet's `tabColor` and `folder` and the file's `folders`
  * (`folders.ts`), a worksheet's `validations`, its
- * `conditionalFormats` (`conditional-formats.ts`), its `objects`
+ * `conditionalFormats` (`conditional-formats.ts`), its `sparklines` (`sparklines.ts`), its `objects`
  * (`sheet-objects.ts`), its `paper` square (`grid-paper.ts`), its
  * `rowHeights` (`row-heights.ts`), its `printArea` (`print-area.ts`), its
  * `pageSetup` (`page-setup.ts`), its `mergedCells` (`merged-cells.ts`), its `links` (`links.ts`), its `hiddenRows` and `hiddenColumns`
@@ -25,6 +25,8 @@ import {
 import { checkImageReferences, imagesFromJson, imagesToJson, type RsfImageList } from './images';
 import type { CellConditionalFormat } from '../workbook/conditional/rule';
 import { conditionalFormatsFromJson, conditionalFormatsToJson } from './conditional-formats';
+import type { SheetSparklines } from '../workbook/sparkline/rule';
+import { sparklinesFromJson, sparklinesToJson } from './sparklines';
 import { firstValidationsFromJson, validationRulesFromJson, validationsToJson } from './validations';
 import { checkChartSources } from './sheet-charts';
 import { objectsFromJson, objectsToJson } from './sheet-objects';
@@ -99,6 +101,8 @@ export interface RsfSheetExtras extends RsfSheetPlacement {
   mergedCells?: readonly MergedRange[];
   /** Links of cells, top to bottom and left to right; none overlaps another (`links.ts`). */
   links?: SheetLinks;
+  /** The small charts in cells (`sparklines.ts`). */
+  sparklines?: SheetSparklines;
   /** Tables, top to bottom and left to right; none overlaps another (`tables.ts`). */
   tables?: SheetTables;
   /** The rows and columns a person hid, as spans in order; never all of them. */
@@ -124,6 +128,9 @@ export function sheetExtrasToJson(sheet: RsfSheetExtras): { [key: string]: Json 
   }
   if (sheet.conditionalFormats && sheet.conditionalFormats.length > 0) {
     out.conditionalFormats = conditionalFormatsToJson(sheet.conditionalFormats);
+  }
+  if (sheet.sparklines && sheet.sparklines.length > 0) {
+    out.sparklines = sparklinesToJson(sheet.sparklines);
   }
   if (sheet.objects && sheet.objects.length > 0) {
     out.objects = objectsToJson(sheet.objects);
@@ -182,6 +189,10 @@ export function sheetExtrasFromJson(
   const formats = gridList(value.conditionalFormats, sheet, fail, conditionalFormatsFromJson);
   if (formats) {
     out.conditionalFormats = formats;
+  }
+  const sparklines = gridList(value.sparklines, sheet, fail, sparklinesFromJson);
+  if (sparklines) {
+    out.sparklines = sparklines;
   }
   const objects = gridList(value.objects, sheet, fail, objectsFromJson);
   if (objects) {

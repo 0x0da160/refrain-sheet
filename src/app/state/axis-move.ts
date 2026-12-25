@@ -10,6 +10,7 @@ import type {
 import { formatPlaces } from '../../core/workbook/conditional/rule';
 import type { RangedRule } from '../../core/workbook/rules/area';
 import type { RulePlaces } from '../../core/workbook/rules/places';
+import { sparklinePlaces } from '../../core/workbook/sparkline/rule';
 import { validationPlaces } from '../../core/workbook/validation/rule';
 import type { RsfDocument } from '../../core/rsf/document';
 import type { Worksheet } from '../../core/workbook/worksheet';
@@ -201,7 +202,7 @@ function rangedOps(
   to: number,
 ): { snapshot: Operation[]; placed: Operation[] } {
   const { id: sheetId, validations: rules, conditionalFormats: formats, objects, merges, tables } = sheet;
-  const { printArea: area, pageSetup: pages } = sheet;
+  const { printArea: area, pageSetup: pages, sparklines } = sheet;
   const lines = axis === 'row' ? sheet.hiddenRows : sheet.hiddenCols;
   const dest = to > from ? to - count : to;
   /** Where the delete and insert alone leave the rules. */
@@ -211,6 +212,7 @@ function rangedOps(
     snapshot: [
       { type: 'validations', before: rules, after: rules, sheetId },
       { type: 'conditionalFormats', before: formats, after: formats, sheetId },
+      { type: 'sparklines', before: sparklines, after: sparklines, sheetId },
       { type: 'objects', before: objects, after: objects, sheetId },
       { type: 'printArea', before: area, after: area, sheetId },
       { type: 'pageSetup', before: pages, after: pages, sheetId },
@@ -230,6 +232,12 @@ function rangedOps(
         type: 'conditionalFormats',
         before: structuralMove(formatPlaces, formats),
         after: formatPlaces.afterMove(formats, sheet.name, axis, from, count, to),
+        sheetId,
+      },
+      {
+        type: 'sparklines',
+        before: structuralMove(sparklinePlaces, sparklines),
+        after: sparklinePlaces.afterMove(sparklines, sheet.name, axis, from, count, to),
         sheetId,
       },
       {

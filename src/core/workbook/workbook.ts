@@ -7,6 +7,7 @@ import type { ConditionalLook } from './conditional/engine';
 import type { CellConditionalFormat } from './conditional/rule';
 import { sameRules } from './rules/area';
 import type { CellValidation } from './validation/rule';
+import type { SheetSparklines } from './sparkline/rule';
 import { objectListsEqual, type SheetObject } from './sheet/objects';
 import { ImageStore } from './sheet/images';
 import { followCharts } from './chart/follow';
@@ -446,11 +447,7 @@ export class Workbook {
 
   /** Count of formula cells across every worksheet. */
   countWorkbookFormulaCells(): number {
-    let total = 0;
-    for (const sheet of this.sheets) {
-      total += sheet.countFormulaCells();
-    }
-    return total;
+    return this.sheets.reduce((total, sheet) => total + sheet.countFormulaCells(), 0);
   }
 
   /** Formula cells of the active worksheet as [row, col, source]. */
@@ -515,12 +512,9 @@ export class Workbook {
 
   /**
    * Set a worksheet's lock state (Sheet ▸ Lock Sheet, or its tab context
-   * menu). A plain, non-cryptographic protection flag — no password — that
-   * blocks that worksheet's own cell edits and structural changes; every
-   * other worksheet in the workbook stays editable. Cell data, formula
-   * results, and the evaluation cache are untouched, but the workbook is
-   * marked as having unsaved changes because the flag is persisted in the
-   * saved container, exactly like {@link setFilterStateOn}.
+   * menu): a plain flag, with no password, that keeps this worksheet's own
+   * cells and structure from being edited. It is saved with the file, so the
+   * workbook then has unsaved changes, as with {@link setFilterStateOn}.
    */
   setLockedOn(sheetId: string | undefined, locked: boolean): void {
     const sheet = this.resolveSheet(sheetId);
@@ -590,6 +584,14 @@ export class Workbook {
     const sheet = this.resolveSheet(sheetId);
     if (this.bumpIf(!sameRules(sheet.validations, rules))) {
       sheet.validations = rules.slice();
+    }
+  }
+
+  /** Replace a worksheet's sparklines (persisted, so this marks the workbook changed). */
+  setSparklinesOn(sheetId: string | undefined, list: SheetSparklines): void {
+    const sheet = this.resolveSheet(sheetId);
+    if (this.bumpIf(!sameRules(sheet.sparklines, list))) {
+      sheet.sparklines = list;
     }
   }
 

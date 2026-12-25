@@ -95,7 +95,7 @@ pattern and gradient fills, borders and diagonal lines, alignment, indents,
 rotation, wrapping and shrinking, text with parts of its own font, column widths
 and row heights, merged cells, links, tables, hidden rows, columns and worksheets, frozen panes,
 zoom, grid lines, tab colors, the print area and page settings, sheet protection, filters, conditional formatting, data validation, comments,
-pictures, shapes, and charts. `src/core/interchange/xlsx/` has one module per
+pictures, shapes, charts, and sparklines. `src/core/interchange/xlsx/` has one module per
 part of the format in `read/`, and `src/core/interchange/xlsx/sheet/build.ts`
 turns a worksheet part into the app's cells. The cells and shared strings are
 read by the Rust core (`wasm/src/xlsx_read.rs` through
@@ -189,6 +189,10 @@ themes.
     with a comma in one of its values is written twice: in the element later
     versions of the format have for it, and for applications without that as the
     values between commas.
+  - Sparklines (`src/core/interchange/xlsx/sparkline/patch.ts`): the file has
+    them in groups that share a look, in the settings of later versions of a
+    worksheet. Those that are as the file has them stay in their group; the
+    others leave it, and new ones get a group of their own.
   - Comments (`src/core/interchange/xlsx/patch/comments.ts`): an edited note
     keeps the runs its text still starts with, such as the author's name in
     bold. An edited thread becomes a note, and is listed.
@@ -428,7 +432,7 @@ same from both.
 
 - **A workbook** is written with its formulas and their results, number
   formats, styles, sizes, frozen panes, filters, conditional formatting, data
-  validation, comments, pictures, shapes and charts. The dialog can write the
+  validation, comments, pictures, shapes, charts and sparklines. The dialog can write the
   results instead of the formulas. A formula the format or other applications
   do not have becomes its value, and so does one naming a function that
   connects to a server or starts a program there

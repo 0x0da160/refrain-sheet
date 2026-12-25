@@ -4,6 +4,7 @@ import { cellStylesEqual, type CellStyle } from './cell/style';
 import { mayNeedHeight } from './cell/tall-text';
 import type { CellConditionalFormat } from './conditional/rule';
 import type { CellValidation } from './validation/rule';
+import type { SheetSparklines } from './sparkline/rule';
 import type { HiddenSpans } from './hidden-lines';
 import type { MergedRange } from './merged-cells';
 import type { SheetLinks } from './sheet/links';
@@ -110,20 +111,14 @@ export class Worksheet {
    */
   merges: readonly MergedRange[] = [];
 
-  /**
-   * Links of cells to addresses and to places in this file, none overlapping
-   * another (see `src/core/workbook/sheet/links.ts`). Persisted in the RSF container (`links`),
-   * changed only through undoable history entries, and moved with row/column
-   * insertion and deletion. Treat the list as immutable, like {@link merges}.
-   */
+  /** Links of cells, none overlapping another (`sheet/links.ts`); kept and changed like {@link merges}. */
   links: SheetLinks = [];
 
-  /**
-   * Tables: blocks of cells drawn as one, none overlapping another (see
-   * `src/core/workbook/sheet/tables.ts`). Persisted in the RSF container (`tables`), changed
-   * and moved like {@link links}.
-   */
+  /** Tables: blocks of cells drawn as one (`sheet/tables.ts`); kept and changed like {@link merges}. */
   tables: SheetTables = [];
+
+  /** The small charts in cells (`sparkline/rule.ts`); kept and changed like {@link merges}. */
+  sparklines: SheetSparklines = [];
 
   /**
    * Rows and columns a person hid (see `hidden-lines.ts`). Persisted in the
@@ -756,8 +751,8 @@ export class Worksheet {
   /**
    * Everything a copy shares with this worksheet but its cells, their styles
    * and comments: the filter, display settings, lock state, tab color,
-   * folder, paper, pivot, validations, conditional formats, print area, merges, links, tables, hidden
-   * rows and columns, and objects (a copy of a hidden worksheet is shown). One list for
+   * folder, paper, pivot, validations, conditional formats, print area, merges, links, tables, sparklines,
+   * hidden rows and columns, and objects (a copy of a hidden worksheet is shown). One list for
    * {@link clone} and {@link cloneShell}, so the two copies never drift.
    */
   private copySettingsInto(copy: Worksheet): void {
@@ -781,6 +776,7 @@ export class Worksheet {
     copy.merges = this.merges;
     copy.links = this.links;
     copy.tables = this.tables;
+    copy.sparklines = this.sparklines;
     copy.hiddenRows = this.hiddenRows;
     copy.hiddenCols = this.hiddenCols;
     copy.objects = this.objects.slice();

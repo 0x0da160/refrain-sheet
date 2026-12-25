@@ -767,6 +767,22 @@ export const STATES = [
   dialog('version-history', 'Version history', 'sheet.versionHistory'),
   dialog('chart', 'Chart inserted', 'insert.chart'),
   {
+    id: 'sparklines',
+    group: 'dialogs',
+    title: 'Panel of sparklines, bars with the highest value in its own color, and what it made',
+    doc: 'rsf',
+    act: async (app) => {
+      await app.command('insert.sparklines');
+      const field = (name) => app.page.locator(`#sparklines-${name}`);
+      await field('source').fill('D2:E7');
+      await field('cells').fill('G2:G7');
+      await field('kind').selectOption('bars');
+      await field('high-enable').check();
+      await app.click('.side-panel .dialog-buttons button.primary:visible');
+      await app.page.locator('.cell-sparkline').first().waitFor({ state: 'attached' });
+    },
+  },
+  {
     id: 'chart-arranged',
     group: 'dialogs',
     title: 'Chart of bars that lie in stacks, each a share of its row, with the legend at the top',

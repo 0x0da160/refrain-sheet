@@ -28,6 +28,7 @@ import { hyperlinks } from './links';
 import { mergeCells } from './merges';
 import { rowBreaksInFile } from './page-breaks';
 import { storedFormula } from './formula';
+import { laterSparklines, sparklineGroups } from '../sparkline/write';
 import { dataValidations } from './validations';
 import { conditionalFormats } from '../conditional/write';
 import { MAX_COL_INDEX } from '../read/sheet';
@@ -202,11 +203,17 @@ class GridWriter {
         rowBreaksInFile(ctx.doc, sheet, setup, (row) => losses.add('pageBreaks', sheet.name, row, 0)),
       ),
     ];
+    const sparklines = sparklineGroups(
+      sheet.sparklines,
+      { sheet: sheet.name, sheetName: this.nameInFile },
+      lost('sparkline'),
+    );
+    const later = formats.later + laterSparklines(sparklines);
     const last = [
       await this.drawing(path),
       this.comments(path),
       this.tableParts(path),
-      formats.later && `<extLst>${formats.later}</extLst>`,
+      later && `<extLst>${later}</extLst>`,
     ];
     const data = this.out.finish({
       tabColor: sheet.tabColor === undefined ? undefined : argb(sheet.tabColor),

@@ -71,6 +71,11 @@ export const INSERT_COMMANDS = {
   ),
   // The new chart is selected, so its settings open beside the sheet by
   // themselves (the objects panel follows the selection, D-53).
+  // On a CSV tab it says that it needs an RSF spreadsheet, and offers to convert.
+  'insert.sparklines': {
+    enabled: hasCellSelection,
+    run: ({ tab, parts }) => tab && parts.sparklines.open(tab),
+  },
   'insert.chart': withTab(
     (ctx, tab) => ctx.parts.objects.insertChart(tab),
     (ctx, tab) => ctx.parts.objects.canInsert(tab),

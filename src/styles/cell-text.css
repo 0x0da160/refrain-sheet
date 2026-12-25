@@ -26,6 +26,24 @@
   pointer-events: none;
 }
 
+/* The small chart in a cell, under its text and over its fill: 3px from the edges, as
+   `SPARKLINE_INSET` has it for a copied picture. */
+.cell-sparkline {
+  position: absolute;
+  inset: calc(3px * var(--sheet-zoom, 1));
+  z-index: -1;
+  width: calc(100% - 6px * var(--sheet-zoom, 1));
+  height: calc(100% - 6px * var(--sheet-zoom, 1));
+  overflow: visible;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+
+:is(.vcell, .print-table td):has(> .cell-sparkline) {
+  isolation: isolate;
+}
+
 /* The icon a conditional format puts beside a number, or in its place. */
 .cell-icon {
   position: absolute;

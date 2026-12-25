@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MIT
-/** The formulas of the rules of worksheets, conditional formats and data validation, when places or names change. */
+/** The formulas of the rules of worksheets, conditional formats, data validation and sparklines, when places or names change. */
 import { formatPlaces } from '../../core/workbook/conditional/rule';
 import type { Operation } from '../../core/workbook/history';
+import { sparklinePlaces } from '../../core/workbook/sparkline/rule';
 import { validationPlaces } from '../../core/workbook/validation/rule';
 import type { RsfDocument } from '../../core/rsf/document';
 
@@ -14,10 +15,11 @@ export const ruleRewrites = (
   sheets: RsfDocument['sheets'],
   rewrite: (formula: string, home: string) => string,
 ): Operation[] =>
-  sheets.flatMap(({ id: sheetId, name, conditionalFormats, validations }): Operation[] => {
+  sheets.flatMap(({ id: sheetId, name, conditionalFormats, validations, sparklines }): Operation[] => {
     const own = (formula: string): string => rewrite(formula, name);
     const formats = formatPlaces.withFormulas(conditionalFormats, own);
     const rules = validationPlaces.withFormulas(validations, own);
+    const charts = sparklinePlaces.withFormulas(sparklines, own);
     return [
       ...(formats === conditionalFormats
         ? []
@@ -25,5 +27,8 @@ export const ruleRewrites = (
       ...(rules === validations
         ? []
         : [{ type: 'validations' as const, before: validations, after: rules, sheetId }]),
+      ...(charts === sparklines
+        ? []
+        : [{ type: 'sparklines' as const, before: sparklines, after: charts, sheetId }]),
     ];
   });

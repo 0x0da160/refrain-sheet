@@ -2,6 +2,7 @@
 import type { CellStyle } from './cell/style';
 import type { CellConditionalFormat } from './conditional/rule';
 import type { CellValidation } from './validation/rule';
+import type { SheetSparklines } from './sparkline/rule';
 import type { SheetFilter } from './filter';
 import type { LosslessDocument } from '../csv/lossless-document';
 import type { PrintArea } from '../print-layout';
@@ -161,6 +162,8 @@ export type Operation =
       after: readonly CellConditionalFormat[];
       sheetId?: string;
     }
+  /** Swap a worksheet's whole list of sparklines. Like `validations`, a structural entry carries a snapshot. */
+  | { type: 'sparklines'; before: SheetSparklines; after: SheetSparklines; sheetId?: string }
   /**
    * Swap a worksheet's whole object list (shapes; see `src/core/workbook/sheet/objects.ts`).
    * Like `validations`, a structural entry carries a snapshot (`before` and
@@ -286,6 +289,7 @@ function isEmpty(entry: HistoryEntry): boolean {
     if (
       op.type === 'validations' ||
       op.type === 'conditionalFormats' ||
+      op.type === 'sparklines' ||
       op.type === 'objects' ||
       op.type === 'printArea' ||
       op.type === 'pageSetup' ||

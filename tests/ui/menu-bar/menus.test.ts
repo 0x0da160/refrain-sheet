@@ -245,6 +245,7 @@ describe('menus by what they act on (design system D-54)', () => {
       'insert.textBox',
       'insert.image',
       'insert.chart',
+      'insert.sparklines',
       'insert.objectList',
       'data.comment',
       '▸ menu.insert.cellLink',

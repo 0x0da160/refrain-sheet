@@ -192,6 +192,13 @@ describe('the cells a print of all of a worksheet has', () => {
     expect(printExtent(sheetOf([[9, 4, { bold: true }]]))).toEqual({ rows: 3, cols: 2 });
   });
 
+  it('go on for a sparkline, whether or not it has something to show', () => {
+    const doc = RsfDocument.empty('b.rsf', 50, 20, 'Sheet1');
+    const own = { source: '=A1:C1', kind: 'line', color: '#0000ff' } as const;
+    doc.setSparklinesOn(undefined, [{ top: 0, left: 3, bottom: 6, right: 3, ...own }]);
+    expect(printExtent(doc.activeSheet)).toEqual({ rows: 7, cols: 4 });
+  });
+
   it('do not go on for the looks of whole columns and rows', () => {
     expect(printExtent(sheetOf(whole(400, (row) => [row, 1])))).toEqual({ rows: 3, cols: 2 });
     expect(printExtent(sheetOf(whole(60, (col) => [1, col])))).toEqual({ rows: 3, cols: 2 });

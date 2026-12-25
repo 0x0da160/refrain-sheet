@@ -42,6 +42,7 @@ import type {
   VersionHistoryChoice,
   WorkbookReplaceConfirmInput,
 } from '../../app/commands';
+import type { SparklinesDialogInput, SparklinesDialogResult } from '../../app/ports/ui-port';
 import { Undo2 } from 'lucide';
 import { t, type LocaleId } from '../../app/i18n';
 import type { DelimiterId } from '../../core/csv/byte-csv-parser';
@@ -86,6 +87,7 @@ import { confirmImportFix } from './import-fix';
 import { showLossReport } from './loss-report';
 import { chooseXlsxSave } from './xlsx-save';
 import { chooseConditionalFormat } from './conditional-format';
+import { chooseSparklines } from './sparklines';
 import { FormatDialogs } from './format';
 import { chooseNumberFormat } from './number-format';
 import { chooseFont } from './font';
@@ -543,6 +545,13 @@ export class Dialogs {
     onApply?: ApplyHandler<ConditionalFormatDialogResult>,
   ): Promise<ConditionalFormatDialogResult | null> {
     return chooseConditionalFormat(input, onApply);
+  }
+
+  chooseSparklines(
+    input: SparklinesDialogInput,
+    onApply?: ApplyHandler<SparklinesDialogResult>,
+  ): Promise<SparklinesDialogResult | null> {
+    return chooseSparklines(input, onApply);
   }
 
   chooseRecentFile(entries: RecentFileChoice[]): Promise<string | 'clear' | null> {

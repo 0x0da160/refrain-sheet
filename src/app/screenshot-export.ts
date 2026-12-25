@@ -34,7 +34,7 @@ import {
   type VisualDisplaySource,
 } from '../core/screenshot-layout';
 import { type ShownLook, shownStyle } from '../core/workbook/conditional/shown';
-import { type Box, paintFill, paintIcon, paintLines } from './cell-canvas';
+import { type Box, paintFill, paintIcon, paintLines, paintSparkline } from './cell-canvas';
 import { paintText, type TextPen } from './cell-canvas-text';
 import { CellMeasurer, type SheetFont, sheetFontOf, widthOfText } from './cell-measure';
 import type { Tab } from './state';
@@ -341,6 +341,7 @@ function paintCells(
     textColor ?? (fill && isLightFill(fill) ? appearance.textOnLight : appearance.textColor);
   for (const { style, box } of cells) {
     paintFill(ctx, style, box, colorOf(style));
+    paintSparkline(ctx, style, box, zoom);
     paintIcon(ctx, style, box, measurer.size(style.look) * ICON_SIZE, 4 * zoom);
   }
   const pen: TextPen = {

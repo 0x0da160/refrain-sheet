@@ -191,6 +191,11 @@ Hidden zeros (`hidesZeros` of a worksheet's `view`) and cells to fill in on a lo
 worksheet (`unlocked` of a style) are such keys as well: an earlier reader shows the
 zeros and keeps the whole worksheet locked, and saving the file there drops both.
 
+So are the small charts in cells, `sparklines` (see
+[json-document.md](json-document.md#sparklines)): an earlier reader shows what the
+cells hold without them, and saving the file there drops them. One with a word
+a reader does not know is skipped, so a later release can add kinds of them.
+
 Defaults are left out when writing (UTC timezone, English, unlocked,
 `grid`, solid/thin borders, history on with no snapshots and no limit), so
 the same content always serializes to the same text.
@@ -205,7 +210,8 @@ to 0.9.14 wrote, `encodes: false`) and compact with history deltas
 (`*-compact.rsf`, `history-deltas.rsf`), and one file per later feature
 (date and conditional formats in `date-and-conditional-formats.rsf`, the later
 kinds of them in `conditional-format-kinds.rsf`, `validation-rules.rsf`,
-`chart-looks.rsf`, `shapes.rsf` and `page-setup.rsf`, for example) — and `tests/core/rsf/fixtures.test.ts` checks each two ways: the
+`chart-looks.rsf`, `shapes.rsf`, `page-setup.rsf` and `sparklines.rsf`, for
+example) — and `tests/core/rsf/fixtures.test.ts` checks each two ways: the
 committed bytes must still **decode** to the data they were written from (a
 fixture is never rewritten), and the current encoder must still
 **reproduce** them byte-for-byte (output stability, which also pins the

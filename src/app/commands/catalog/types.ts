@@ -16,6 +16,7 @@ import type { CleanUpCommands } from '../clean-up';
 import type { ConditionalFormatCommands } from '../conditional-format';
 import type { CommentCommands } from '../comment';
 import type { ValidationCommands } from '../data-validation';
+import type { SparklineCommands } from '../sparklines';
 import type { DiffCommands } from '../diff';
 import type { DriveIoCommands } from '../drive-io';
 import type { FileIoCommands } from '../file-io';
@@ -42,6 +43,7 @@ export interface CommandParts {
   readonly filter: FilterCommands;
   readonly sort: SortCommands;
   readonly validation: ValidationCommands;
+  readonly sparklines: SparklineCommands;
   readonly conditionalFormat: ConditionalFormatCommands;
   readonly comment: CommentCommands;
   readonly links: LinkCommands;

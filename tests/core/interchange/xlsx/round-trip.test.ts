@@ -37,6 +37,7 @@ function write(doc: RsfDocument, options: Partial<XlsxExportOptions> = {}): Prom
       look: (sheet) => ({
         wrap: sheet.displayWrap ?? false,
         gridlines: sheet.displayLook?.gridlines ?? true,
+        zeros: !sheet.displayLook.hidesZeros,
         zoom: sheet.displayZoom,
         font: null,
         colWidths: sheet.displayColWidths,
@@ -276,7 +277,7 @@ describe('looks', () => {
     sheet.rowHeights = new Map([[1, 48]]);
     sheet.view.freeze = { rows: 1, cols: 0 };
     sheet.displayZoom = 75;
-    sheet.displayLook = { gridlines: false };
+    sheet.displayLook = { gridlines: false, hidesZeros: true };
     sheet.tabColor = '#00b050';
     sheet.printArea = { top: 0, left: 0, bottom: 1, right: 1 };
     sheet.locked = true;
@@ -287,7 +288,7 @@ describe('looks', () => {
     expect([...first.rowHeights]).toEqual([[1, 48]]);
     expect(first.view.freeze).toEqual({ rows: 1, cols: 0 });
     expect(first.displayZoom).toBe(75);
-    expect(first.displayLook?.gridlines).toBe(false);
+    expect(first.displayLook).toEqual({ gridlines: false, hidesZeros: true });
     expect(first.tabColor).toBe('#00b050');
     expect(first.printArea).toEqual(sheet.printArea);
     expect(first.locked).toBe(true);

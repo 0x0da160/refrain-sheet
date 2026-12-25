@@ -27,12 +27,12 @@ export const showsBlank = (style: CellStyle | null): boolean =>
 
 /**
  * The number of rows and columns up to the last cell that shows something:
- * a value, a fill or a line, or merged cells and tables that start among
- * those. A look given to whole rows or columns goes on for ever, so it does
+ * a value, a fill, a line or a small chart, or merged cells and tables that
+ * start among those. A look given to whole rows or columns goes on for ever, so it does
  * not count.
  */
 export function printExtent(sheet: Worksheet): { rows: number; cols: number } {
-  const { rows, cols } = looksExtent(sheet, sheet.usedExtent());
+  const { rows, cols } = looksExtent(sheet, withSparklines(sheet, sheet.usedExtent()));
   const blocks: readonly CellBlock[] = [...sheet.merges, ...sheet.tables.filter(({ look }) => look)];
   return blocks.reduce(
     (at, { top, left, bottom, right }) =>
@@ -42,6 +42,15 @@ export function printExtent(sheet: Worksheet): { rows: number; cols: number } {
     { rows, cols },
   );
 }
+
+const withSparklines = (sheet: Worksheet, used: { rows: number; cols: number }): typeof used =>
+  sheet.sparklines.reduce(
+    ({ rows, cols }, { bottom, right }) => ({
+      rows: Math.max(rows, bottom + 1),
+      cols: Math.max(cols, right + 1),
+    }),
+    used,
+  );
 
 function looksExtent(sheet: Worksheet, used: { rows: number; cols: number }): { rows: number; cols: number } {
   const { rowCount, columnCount } = sheet;

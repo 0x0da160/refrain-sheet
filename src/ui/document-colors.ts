@@ -77,6 +77,9 @@ export function documentColorsOf(doc: EditorDocument): string[] {
     for (const { rule } of sheet.conditionalFormats) {
       colorsOfRule(rule).forEach(count);
     }
+    for (const { color, axis, marks } of sheet.sparklines) {
+      [color, axis, ...Object.values(marks ?? {})].forEach(count);
+    }
   }
   return [...counts].sort((a, b) => b[1] - a[1]).map(([color]) => color);
 }

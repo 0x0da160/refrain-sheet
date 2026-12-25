@@ -2,7 +2,7 @@
 /**
  * What a worksheet has beside its cells, written into its `.xlsx` file where
  * the user changed it: comments, the filter, tables, merged cells, links, data validation,
- * conditional formats, objects, the print area and the lock. Whatever did not change stays as the
+ * conditional formats, sparklines, objects, the print area and the lock. Whatever did not change stays as the
  * file has it, and a worksheet the file does not have yet gets all of them.
  */
 import type { CellConditionalFormat } from '../../../workbook/conditional/rule';
@@ -25,6 +25,7 @@ import type { ObjectEdit, ObjectPlaces } from './drawing';
 import type { SheetSizes } from '../write/drawing';
 import type { PackagePatch } from './package';
 import { prefixed, prefixOf, withAttr } from '../raw-xml';
+import { patchSparklines } from '../sparkline/patch';
 import { patchConditionalFormats, withPriorities } from '../conditional/patch';
 import { patchValidations } from './validations';
 import { absoluteArea, SHEET_LOCK } from '../sheet/frame';
@@ -50,6 +51,7 @@ export interface FeatureEdit {
   /** The rules the file has, as the app has them. */
   validations?: readonly CellValidation[];
   conditionalFormats?: readonly CellConditionalFormat[];
+  sparklines?: true;
   objects?: ObjectEdit;
   printArea?: true;
   /** How the file has its pages made, as the app has it. */
@@ -162,6 +164,10 @@ export async function patchFeatures(edit: FeatureEdit, ctx: FeatureContext): Pro
       { prefix, source: { scope }, stored },
       lost('validation'),
     );
+  }
+  if (edit.sparklines) {
+    const source = { scope, palette: read.palette };
+    patchSparklines(tail, sheet, { prefix, source, sheetName: nameInFile }, lost('sparkline'));
   }
   if (edit.links) {
     patchLinks(tail, {

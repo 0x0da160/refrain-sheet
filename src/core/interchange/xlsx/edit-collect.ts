@@ -46,6 +46,7 @@ import {
   type PlaceChange,
   pageSetupNow,
   printAreaNow,
+  sparklinesNow,
   validationsNow,
   tablesNow,
 } from './history-places';
@@ -200,6 +201,7 @@ type Ranged = Extract<
       | 'filter'
       | 'validations'
       | 'conditionalFormats'
+      | 'sparklines'
       | 'objects'
       | 'printArea'
       | 'pageSetup'
@@ -207,13 +209,17 @@ type Ranged = Extract<
       | 'tables';
   }
 >;
+/** What `op` changed was before it, or nothing when it changed nothing. */
+const firstOf = <T>({ before, after }: { before: T; after: T }, since: number): First<T> | undefined =>
+  before === after ? undefined : { value: before, since };
+
 type RangedOf<K extends Ranged['type']> = First<Extract<Ranged, { type: K }>['before']>;
 
-/** What a worksheet held before its first change, for everything a change was made to. */
 /** The kinds that are looks of one element, told by one of them: a shape made round, a line with a head. */
 const elementOf = (kind: SheetObjectKind): SheetObjectKind =>
   isLineKind(kind) ? 'line' : kind === 'ellipse' ? 'rect' : kind;
 
+/** What a worksheet held before its first change, for everything a change was made to. */
 class SheetBefore {
   /** By the cells' places in the file. */
   readonly cells: CellMap<First<string>> = new Map();
@@ -225,6 +231,7 @@ class SheetBefore {
   filter?: RangedOf<'filter'>;
   validations?: RangedOf<'validations'>;
   conditionalFormats?: RangedOf<'conditionalFormats'>;
+  sparklines?: RangedOf<'sparklines'>;
   objects?: RangedOf<'objects'>;
   /** The ids of objects that were gone or something else at some time, which may be given to new ones. */
   readonly goneObjects = new Set<string>();
@@ -248,6 +255,7 @@ class SheetBefore {
         filter: { value: null, since: 0 },
         validations: none,
         conditionalFormats: none,
+        sparklines: none,
         objects: none,
         printArea: { value: null, since: 0 },
         pageSetup: { value: null, since: 0 },
@@ -301,14 +309,17 @@ class SheetBefore {
         this.noteFilter(op, since, placed, deletes);
         break;
       case 'validations':
-        if (op.before !== op.after) this.validations ??= { value: op.before, since };
+        this.validations ??= firstOf(op, since);
         break;
       case 'conditionalFormats':
-        if (op.before !== op.after) this.conditionalFormats ??= { value: op.before, since };
+        this.conditionalFormats ??= firstOf(op, since);
+        break;
+      case 'sparklines':
+        this.sparklines ??= firstOf(op, since);
         break;
       case 'objects':
+        this.objects ??= firstOf(op, since);
         if (op.before !== op.after) {
-          this.objects ??= { value: op.before, since };
           const left = new Map(op.after.map(({ id, kind }) => [id, elementOf(kind)]));
           op.before
             .filter(({ id, kind }) => left.get(id) !== elementOf(kind))
@@ -316,16 +327,16 @@ class SheetBefore {
         }
         break;
       case 'printArea':
-        if (op.before !== op.after) this.printArea ??= { value: op.before, since };
+        this.printArea ??= firstOf(op, since);
         break;
       case 'pageSetup':
-        if (op.before !== op.after) this.pageSetup ??= { value: op.before, since };
+        this.pageSetup ??= firstOf(op, since);
         break;
       case 'merges':
-        if (op.before !== op.after) this.merges ??= { value: op.before, since };
+        this.merges ??= firstOf(op, since);
         break;
       case 'tables':
-        if (op.before !== op.after) this.tables ??= { value: op.before, since };
+        this.tables ??= firstOf(op, since);
         break;
       case 'links':
         this.links ||= op.before !== op.after;
@@ -666,6 +677,9 @@ function changedFeatures(
   edit.conditionalFormats = changed(before.conditionalFormats, formatsNow, (known) =>
     sameRules(known, sheet.conditionalFormats),
   );
+  if (changed(before.sparklines, sparklinesNow, (known) => sameRules(known, sheet.sparklines))) {
+    edit.sparklines = true;
+  }
   const isPrinted = (area: PrintArea | null): boolean => printAreasEqual(area, sheet.printArea ?? null);
   if (changed(before.printArea, printAreaNow, isPrinted) !== undefined) {
     edit.printArea = true;

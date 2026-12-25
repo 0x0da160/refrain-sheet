@@ -12,6 +12,7 @@ import { shiftMergesForDelete, shiftMergesForInsert, type MergedRange } from '..
 import { shiftPrintAreaForDelete, shiftPrintAreaForInsert } from '../print-area';
 import { type PageSetup, shiftPageSetupForDelete, shiftPageSetupForInsert } from '../page-setup';
 import type { PrintArea } from '../../print-layout';
+import { type SheetSparklines, sparklinePlaces } from '../sparkline/rule';
 import { shiftLinksForDelete, shiftLinksForInsert, type SheetLinks } from './links';
 import { shiftObjectsForDelete, shiftObjectsForInsert, type SheetObject } from './objects';
 import { shiftTablesForDelete, shiftTablesForInsert, type SheetTables } from './tables';
@@ -20,6 +21,7 @@ interface RangeHolder {
   name: string;
   validations: CellValidation[];
   conditionalFormats: CellConditionalFormat[];
+  sparklines: SheetSparklines;
   printArea: PrintArea | null;
   pageSetup: PageSetup | null;
   merges: readonly MergedRange[];
@@ -39,6 +41,7 @@ export function shiftRangesForInsert(
 ): void {
   sheet.validations = validationPlaces.afterInsert(sheet.validations, sheet.name, axis, at, count);
   sheet.conditionalFormats = formatPlaces.afterInsert(sheet.conditionalFormats, sheet.name, axis, at, count);
+  sheet.sparklines = sparklinePlaces.afterInsert(sheet.sparklines, sheet.name, axis, at, count);
   sheet.printArea = shiftPrintAreaForInsert(sheet.printArea, axis, at, count);
   sheet.pageSetup = shiftPageSetupForInsert(sheet.pageSetup, axis, at, count);
   sheet.merges = shiftMergesForInsert(sheet.merges, axis, at, count);
@@ -65,6 +68,7 @@ export function shiftRangesForDelete(
     index,
     count,
   );
+  sheet.sparklines = sparklinePlaces.afterDelete(sheet.sparklines, sheet.name, axis, index, count);
   sheet.printArea = shiftPrintAreaForDelete(sheet.printArea, axis, index, count);
   sheet.pageSetup = shiftPageSetupForDelete(sheet.pageSetup, axis, index, count);
   sheet.merges = shiftMergesForDelete(sheet.merges, axis, index, count);

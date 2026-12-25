@@ -32,6 +32,7 @@ import { followCharts } from '../../workbook/chart/follow';
 import { formatPlaces } from '../../workbook/conditional/rule';
 import type { RangedRule } from '../../workbook/rules/area';
 import type { RulePlaces } from '../../workbook/rules/places';
+import { sparklinePlaces } from '../../workbook/sparkline/rule';
 import { validationPlaces } from '../../workbook/validation/rule';
 import {
   moveObjects,
@@ -129,6 +130,7 @@ const rulesNow =
 
 export const formatsNow = rulesNow(formatPlaces);
 export const validationsNow = rulesNow(validationPlaces);
+export const sparklinesNow = rulesNow(sparklinePlaces);
 
 type Side = 'row' | 'col';
 type Shift<T> = (value: T, side: Side, at: number, count: number) => T;

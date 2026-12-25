@@ -10,6 +10,7 @@ import type { DelimiterId } from '../../core/csv/byte-csv-parser';
 import type { OpenAsKind } from '../../core/interchange/open-kind';
 import type { EncodingId } from '../../core/csv/encoding';
 import type { ValidationSettings } from '../../core/workbook/validation/rule';
+import type { SparklineLook } from '../../core/workbook/sparkline/rule';
 import type { DiffOptions, DiffResult } from '../../core/diff-engine';
 import type { SqlQueryResult } from '../../core/sql/engine';
 import type { ColumnFilter } from '../../core/workbook/filter';
@@ -106,6 +107,7 @@ export type ConvertReason =
   | 'command'
   | 'validation'
   | 'conditionalFormat'
+  | 'sparklines'
   | 'comment'
   | 'link'
   | 'table'
@@ -283,6 +285,29 @@ export type ValidationScope = 'range' | 'all' | { headerRow: boolean };
 export type DataValidationDialogResult =
   | { action: 'apply'; settings: ValidationSettings; scope: ValidationScope }
   | { action: 'clear'; scope: ValidationScope };
+
+/** The range the values of sparklines are in, and the cells that show them, as text. */
+export interface SparklineRanges {
+  source: string;
+  cells: string;
+}
+
+/** What is wrong with them: one of the two, or that they do not go together. */
+export type SparklineProblem = 'source' | 'cells' | 'fit';
+
+/** Everything the sparklines panel needs to change the ones of a cell, or to make new ones. */
+export interface SparklinesDialogInput {
+  /** What the ranges start as; null when they are not in one range each, and stay as they are. */
+  ranges: SparklineRanges | null;
+  /** The cells of the sparklines it changes, or null for new ones, and their look. */
+  where: string | null;
+  look: SparklineLook | null;
+  check(ranges: SparklineRanges): SparklineProblem | null;
+}
+
+/** What the sparklines panel resolved to (null = cancelled, nothing changes). */
+export type SparklinesDialogResult =
+  { action: 'apply'; ranges: SparklineRanges | null; look: SparklineLook } | { action: 'clear' };
 
 /** Everything the cell-comment dialog needs to edit the active cell's comment. */
 export interface CellCommentDialogInput {
@@ -492,6 +517,11 @@ export interface RangeDialogsPort extends CsvStepsDialogsPort, LinkDialogPort, T
     input: DataValidationDialogInput,
     onApply?: ApplyHandler<DataValidationDialogResult>,
   ): Promise<DataValidationDialogResult | null>;
+  /** The panel that puts small charts in cells, or null when it was closed (nothing changes). */
+  chooseSparklines(
+    input: SparklinesDialogInput,
+    onApply?: ApplyHandler<SparklinesDialogResult>,
+  ): Promise<SparklinesDialogResult | null>;
   /**
    * The accessible conditional-formatting panel for the selected range and
    * the rules of its sheet: a rule of any kind and its parameters. Resolves

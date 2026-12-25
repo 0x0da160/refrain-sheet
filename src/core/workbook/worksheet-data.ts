@@ -11,6 +11,7 @@ import { validateValidation } from './validation/check';
 import { MAX_VALIDATION_RULES } from './validation/rule';
 import { validateConditionalFormat } from './conditional/check';
 import { MAX_CONDITIONAL_FORMAT_RULES } from './conditional/rule';
+import { isValidSparklines, MAX_SPARKLINES } from './sparkline/rule';
 import type { RsfWorksheetData } from '../rsf/codec';
 import { MAX_SHEET_OBJECTS, validateObject } from './sheet/objects';
 import { tidySpans } from './hidden-lines';
@@ -62,6 +63,7 @@ export function worksheetFromData(entry: RsfWorksheetData): Worksheet {
   sheet.hidden = entry.hidden === true;
   sheet.validations = entry.validations?.slice() ?? [];
   sheet.conditionalFormats = entry.conditionalFormats?.slice() ?? [];
+  sheet.sparklines = entry.sparklines ?? [];
   sheet.objects = entry.objects?.slice() ?? [];
   for (const [r, c, style] of entry.styles ?? []) {
     sheet.setStyle(r, c, style);
@@ -193,6 +195,12 @@ export function worksheetToData(sheet: Worksheet, cells: Array<[number, number, 
   );
   if (formats.length > 0 && sheet.kind === 'grid') {
     entry.conditionalFormats = formats.slice(-MAX_CONDITIONAL_FORMAT_RULES);
+  }
+  const sparklines = sheet.sparklines.filter((own) =>
+    isValidSparklines(own, sheet.rowCount, sheet.columnCount),
+  );
+  if (sparklines.length > 0 && sheet.kind === 'grid') {
+    entry.sparklines = sparklines.slice(-MAX_SPARKLINES);
   }
   // Likewise only objects that fit (an anchor past the last row never reads
   // back), each id once.

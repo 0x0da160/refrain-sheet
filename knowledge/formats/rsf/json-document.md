@@ -77,6 +77,7 @@ the same content is the same document.
 | `validations`        | array of objects | Grid only: data-validation rules (below), at most 64. Left out when none.                |
 | `validationRules`    | array of objects | Grid only: the same rules when `validations` cannot say them all (below), at most 1,000. |
 | `conditionalFormats` | array of objects | Grid only: conditional-formatting rules (below), at most 1,000. Left out when none.      |
+| `sparklines`         | array of objects | Grid only: small charts in cells (below), at most 10,000. Left out when none.            |
 | `objects`            | array of objects | Grid only: shapes over the grid (below), bottom to top, at most 1,000. Left out if none. |
 | `paper`              | integer          | Grid only: makes it a grid-paper sheet (below), the side of one square in px (8–64).     |
 | `rowHeights`         | object           | Grid only: row heights a person set (below), `{ "3": 40 }`. Left out when none.          |
@@ -685,6 +686,41 @@ is `bad-shape`; more than 1,000 entries or ranges is `too-large`. Inserting,
 deleting and moving rows and columns move the ranges with them, as for
 `validations`, and the formulas as those of cells. Releases older than this
 key ignore it and open the worksheet without the colors.
+
+### Sparklines
+
+`sparklines` lists the small charts in the worksheet's cells (Insert >
+Sparklines…; `src/core/workbook/sparkline/rule.ts`). An entry is for all cells
+whose sparklines look the same and have their values as far away; where two
+have a cell, the later one counts. An entry has:
+
+| Key              | Type             | Meaning                                                                                                          |
+| ---------------- | ---------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `range`, `areas` | string, array    | The cells, as for `conditionalFormats`                                                                           |
+| `source`         | string           | A formula that names the values of the first cell of `range`: `=B2:E2`, `=Data!B2:E2` (at most 1,000 characters) |
+| `dates`          | string           | Likewise, the dates that say how far apart the values stand                                                      |
+| `kind`           | string           | `line`, `bars`, or `winLoss` (a block up above 0 and one down below it, all of one size)                         |
+| `color`          | string           | `#rrggbb`, as all its colors                                                                                     |
+| `width`          | number           | How thick the line is, in points, above 0 and up to 20; 0.75 when left out                                       |
+| `marks`          | object           | The color of the `first`, `last`, `high`, `low` or `negative` values, and of `all` points of a line              |
+| `axis`           | string           | The color of a line at 0, shown when values are on both sides of it                                              |
+| `blanks`         | string           | `zero` or `span` (the line goes on) for blank cells; a gap when left out                                         |
+| `min`, `max`     | number or string | Where the scale ends: a number, or `same` for one end in all cells; the cell's own values when left out          |
+| `withHidden`     | boolean          | `true` when values in hidden rows and columns count too                                                          |
+| `reverse`        | boolean          | `true` when the first value is on the right                                                                      |
+
+```json
+"sparklines": [
+  { "range": "F2:F9", "source": "=B2:E2", "kind": "line", "color": "#2a78d6", "marks": { "high": "#d03b3b" } }
+]
+```
+
+A value that has several marks takes the color of the first in the order
+above. An entry whose `kind`, `blanks`, limit or mark the reader does not know is
+skipped, and the rest of the file loads. Anything else wrong with one, or the
+key on a source worksheet, is `bad-shape`, and more than 10,000 entries is
+`too-large`. The ranges and references follow rows, columns and names, as for
+`conditionalFormats`. Releases older than this key ignore it.
 
 ### Objects
 

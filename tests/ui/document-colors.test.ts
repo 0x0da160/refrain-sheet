@@ -97,6 +97,11 @@ describe('document colours (design system D-13)', () => {
     book.setCellStyleOn(undefined, 0, 0, null);
     book.setCellStyleOn(undefined, 1, 0, null);
     const box = { top: 0, left: 0, bottom: 1, right: 0 };
+    const cells = { top: 0, left: 1, bottom: 0, right: 1, source: '=A1:A4' };
+    const marks = { high: '#000007', low: undefined };
+    book.setSparklinesOn(undefined, [{ ...cells, kind: 'line', color: '#000006', marks, axis: '#000008' }]);
+    expect(documentColorsOf(book)).toEqual(['#000006', '#000008', '#000007']);
+    book.setSparklinesOn(undefined, []);
     book.setConditionalFormatsOn(undefined, [
       {
         ...box,

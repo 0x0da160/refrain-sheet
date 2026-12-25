@@ -96,7 +96,7 @@ const dot = (a: readonly number[], b: readonly number[]): number =>
 const NOTHING_NEW = 1e-9;
 
 /** Least squares, by making the variables stand at right angles to one another one by one. */
-function fit({ x, y }: Points, withStart: boolean): Fit {
+export function leastSquares({ x, y }: Points, withStart: boolean): Fit {
   const centers = x.map((values) => (withStart ? mean(values) : 0));
   const middle = withStart ? mean(y) : 0;
   const upright: number[][] = [];
@@ -187,7 +187,7 @@ for (const name of ['LINEST', 'LOGEST'] as const) {
       if (!withStart.ok || !statistics.ok) {
         return withStart.ok ? (statistics as { error: FormulaValue }).error : withStart.error;
       }
-      const line = fit(points, withStart.b);
+      const line = leastSquares(points, withStart.b);
       const shown = (value: number): number => (curve ? Math.exp(value) : value);
       // The variables are listed from the last to the first.
       const rows: FormulaValue[][] = [
@@ -239,7 +239,7 @@ for (const name of ['TREND', 'GROWTH'] as const) {
       if (!withStart.ok) {
         return withStart.error;
       }
-      const line = fit(points, withStart.b);
+      const line = leastSquares(points, withStart.b);
       const at = (values: readonly number[]): FormulaValue => {
         const height = line.start + dot(line.slopes, values);
         return numberValue(curve ? Math.exp(height) : height);

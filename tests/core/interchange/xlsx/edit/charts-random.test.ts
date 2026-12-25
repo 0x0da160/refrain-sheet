@@ -8,11 +8,18 @@ import { hideLines, showLines } from '../../../../../src/app/state/hidden-lines'
 import { cellLabel } from '../../../../../src/core/formula';
 import type { NumberFormat } from '../../../../../src/core/workbook/cell/style';
 import { type ChartAxis, LABEL_PARTS } from '../../../../../src/core/workbook/chart/axes';
+import {
+  type ChartErrors,
+  type ChartLinks,
+  type ChartTrend,
+  TREND_KINDS,
+} from '../../../../../src/core/workbook/chart/analysis';
+import { type ChartPoint, LABEL_PLACES } from '../../../../../src/core/workbook/chart/looks';
 import { linesFor, type LineLook } from '../../../../../src/core/workbook/chart/lines';
+import { chartData } from '../../../../../src/core/workbook/chart/data';
 import {
   CHART_LEGENDS,
   CHART_TYPES,
-  chartData,
   type ChartSource,
   type ChartSpec,
   MIXED_TYPES,
@@ -144,9 +151,13 @@ function change(book: OpenXlsx, next: (below: number) => number, step: number): 
     const isNumber = /^\d+$/.test(doc.getValue(row, col));
     book.type({ [cellLabel(row, col)]: isNumber && next(3) === 0 ? 'text' : String(next(100)) });
   };
-  const pick = <K extends keyof LineLook>(key: K, all: ReadonlyArray<LineLook[K]>): Pick<LineLook, K> => {
+  /** One of `all` under the name `key`, or nothing for undefined. */
+  const pickOf = <K extends string, T>(
+    key: K,
+    all: readonly T[],
+  ): { [name in K]?: Exclude<T, undefined> } => {
     const value = all[next(all.length)];
-    return (value === undefined ? {} : { [key]: value }) as Pick<LineLook, K>;
+    return (value === undefined ? {} : { [key]: value }) as { [name in K]?: Exclude<T, undefined> };
   };
   // An object is at the top of a hidden row in the file, wherever it is in one in the app.
   const freeRow = (): number => {
@@ -210,10 +221,10 @@ function change(book: OpenXlsx, next: (below: number) => number, step: number): 
     () => chart?.source && set({ seriesInRows: next(2) === 0 ? undefined : true }),
     () => {
       const look = (): LineLook => ({
-        ...pick('marker', [undefined, 'none', 'square', 'x', 'star', 'dot']),
-        ...pick('dash', [undefined, 'none', 'dash', 'dot', 'dashDot']),
-        ...pick('width', [undefined, 0.25, 2.25, 6]),
-        ...pick('smooth', [undefined, true]),
+        ...pickOf('marker', [undefined, 'none', 'square', 'x', 'star', 'dot'] as const),
+        ...pickOf('dash', [undefined, 'none', 'dash', 'dot', 'dashDot'] as const),
+        ...pickOf('width', [undefined, 0.25, 2.25, 6]),
+        ...pickOf('smooth', [undefined, true]),
       });
       set({
         lines: linesFor(
@@ -223,6 +234,91 @@ function change(book: OpenXlsx, next: (below: number) => number, step: number): 
       });
     },
     () => set({ shownOnly: next(3) === 0 ? undefined : true }),
+    () => set({ varied: next(2) ? true : undefined }),
+    () => set({ blanks: ([undefined, 'zero', 'span'] as const)[next(3)] }),
+    () => set({ filled: next(2) ? true : undefined }),
+    () => set({ depth: next(2) ? true : undefined }),
+    () =>
+      set({
+        bars: ([undefined, { gap: 20 }, { gap: 100, overlap: -30 }, { overlap: 40 }] as const)[next(4)],
+      }),
+    () => {
+      const [start, hole, far] = [next(4) * 45, 10 + next(8) * 10, next(3) * 10];
+      const slices = {
+        ...(start > 0 ? { start } : {}),
+        ...(hole !== 50 ? { hole } : {}),
+        ...(far > 0 ? { apart: next(2) ? [far] : [0, far] } : {}),
+      };
+      set({ slices: Object.keys(slices).length > 0 ? slices : undefined });
+    },
+    () => set({ bubbles: next(2) ? { scale: 50, byWidth: true } : undefined }),
+    () => {
+      const card = {
+        ...pickOf('fill', [undefined, 'none', '#fff2cc']),
+        ...pickOf('line', [undefined, 'none', '#7f7f7f']),
+        ...pickOf('plot', [undefined, '#eeeeee']),
+        ...pickOf('ink', [undefined, '#123456']),
+        ...pickOf('text', [undefined, 10, 12.5]),
+        ...pickOf('heading', [undefined, 18]),
+      };
+      set({ card: Object.keys(card).length > 0 ? card : undefined });
+    },
+    () => {
+      const links: ChartLinks = {
+        ...pickOf('highLow', [undefined, true] as const),
+        ...pickOf('upDown', [undefined, true] as const),
+        ...pickOf('drop', [undefined, true] as const),
+      };
+      set({ links: Object.keys(links).length > 0 ? links : undefined });
+    },
+    () => {
+      const trend = (): ChartTrend => ({
+        kind: TREND_KINDS[next(3)],
+        ...pickOf('forward', [undefined, 1.5]),
+        ...pickOf('equation', [undefined, true]),
+        color: COLORS[next(4)],
+        width: 1.5,
+      });
+      set({ trends: Array.from({ length: 1 + next(2) }, () => (next(3) ? [trend()] : null)) });
+    },
+    () => {
+      const own = (): ChartErrors => ({
+        ...pickOf('side', [undefined, 'plus', 'minus'] as const),
+        ...pickOf('noCaps', [undefined, true]),
+        kind: next(2) ? 'error' : 'own',
+        color: '#000000',
+      });
+      const errors = (one = own()): ChartErrors =>
+        one.kind === 'own' ? { ...one, plus: next(2) ? cells() : [next(5)], minus: [1, 2] } : one;
+      set({ errors: Array.from({ length: 1 + next(2) }, () => (next(3) ? [errors()] : null)) });
+    },
+    () => {
+      const point = (at: number): ChartPoint => ({
+        at,
+        ...pickOf('label', [undefined, true, false, 'Own']),
+        color: COLORS[next(4)],
+      });
+      set({
+        points: Array.from({ length: 1 + next(2) }, () => (next(3) ? [point(next(2)), point(2)] : null)),
+      });
+    },
+    () => {
+      const place = LABEL_PLACES[next(LABEL_PLACES.length)];
+      set({ dataLabels: true, labels: { ...chart?.labels, place } });
+    },
+    () => {
+      const axis: ChartAxis = {
+        ...pickOf('log', [undefined, 10, 2]),
+        ...pickOf('minorLines', [undefined, true]),
+        ...pickOf('unit', [undefined, 1000]),
+      };
+      set({ [(['xAxis', 'yAxis', 'y2Axis'] as const)[next(3)]]: axis });
+    },
+    () => set({ xAxis: { ...pickOf('lines', [undefined, true]), ...pickOf('dates', [undefined, true]) } }),
+    () => set({ unlisted: next(2) ? [next(2)] : undefined }),
+    () => set({ unpainted: next(2) ? [next(3)] : undefined }),
+    () => set({ clear: ([undefined, 0, 40] as const)[next(3)] }),
+    () => set({ legendAlways: next(2) ? true : undefined }),
     () => {
       const [axis, size] = next(2) ? (['row', 6] as const) : (['col', 3] as const);
       const line = next(size);

@@ -729,11 +729,27 @@ as they change: one rectangular range, or ranges for each series.
 | `xAxis`        | object | How the category axis is written (below).                                                                     |
 | `yAxis`        | object | How the value axis runs and is written (below).                                                               |
 | `y2Axis`       | object | The same for the second value axis.                                                                           |
+| `trends`       | array  | Per series, the lines its values follow, or `null` (below).                                                   |
+| `errors`       | array  | Per series, how far its values may be off, or `null` (below).                                                 |
+| `links`        | object | What joins the lines of a chart in each category (below).                                                     |
+| `points`       | array  | Per series, the values with looks of their own, or `null` (below).                                            |
+| `blanks`       | string | A line where a value is missing: `zero` or `span` (to the next value). Left out: it has a gap.                |
+| `bars`         | object | How wide bars are and how far apart (below).                                                                  |
+| `slices`       | object | Where slices begin, how far they are apart, and the hole (below).                                             |
+| `bubbles`      | object | How large the bubbles are (below).                                                                            |
+| `card`         | object | What is behind and around the chart, and its texts (below).                                                   |
+| `varied`       | `true` | Each bar of the only series has a color of its own (`colors` per category).                                   |
+| `unpainted`    | array  | The numbers of the series (or slices) that keep their place but are not filled.                               |
+| `filled`       | `true` | The lines of a `radar` are filled.                                                                            |
+| `depth`        | `true` | Bars or a pie are drawn as bodies.                                                                            |
+| `clear`        | number | How much shows through areas, bubbles and filled radars, in percent (0 to 100).                               |
+| `legendAlways` | `true` | The legend is there for a single name, too.                                                                   |
+| `unlisted`     | array  | The numbers of the names that the legend leaves out: the series, then their trend lines, or the slices.       |
 
 `variant` is `horizontal` beside `bar` (bars that lie, the first category at the
 top), `area` or `scatter` beside `line` (`scatter`: points by numbers along both
-axes, below), and `doughnut` beside `pie` (one ring for each
-series, the first one inside; a pie shows the first series only). A `variant`
+axes, below), `bubble` or `radar` beside `line`, and `doughnut` beside `pie` (one
+ring for each series, the first one inside; a pie shows the first series only). A `variant`
 that a reader does not know, or that is not one of its `type`, is ignored: the
 chart is shown as its `type`.
 
@@ -762,26 +778,74 @@ at 1, 2, 3 and so on. In `data`, a series can have these numbers in `x`, an arra
 long as `values`, of numbers and `null`, and their format in `xFormat`; without `x`
 they are read from `categories`. Its series are not `stacked`.
 
+A `bubble` is a `scatter` whose points have sizes: in `source` every second column
+after the first one has the sizes of the values before it, and an entry of `series`
+has them in `sizes`, a range or an array like `values`. In `data` they are in `sizes`
+beside `values`.
+
 `seriesTypes` says something only in a chart of bars that stand, lines or areas,
 and `secondAxis` in these and in a `scatter`. Both may be shorter or longer than
 the number of series. Only series of the chart's own type are `stacked`, in one
 stack for each axis. When all series would go by the second axis, there is only the
 first one.
 
+An entry of `trends` is an array of 1 to 10 lines with the keys `kind` (`linear`,
+`exponential`, `logarithmic`, `power`, `polynomial` or `average`), and optional:
+`order` (of a `polynomial`, 2 to 6; left out: 2), `period` (how many values an
+`average` is of, 2 to 255; left out: 2), `forward` and `backward` (how far the line
+goes on after the last value and before the first, in categories or in units of the
+lower axis), `start` (where it crosses the value axis), `name`, `equation` and `fit`
+(`true`: written beside the line), `color`, and `dash` and `width` as in `lines`.
+
+An entry of `errors` is an array of one or two objects with the keys `kind` and,
+optional, `along` (`x`: along the lower axis of points), `side` (`plus` or `minus`;
+left out: both), `amount`, `noCaps` (`true`: without lines at the ends) and `color`.
+`kind` is `fixed` (`amount`), `percent` (`amount` percent of the value), `deviation`
+(`amount` standard deviations), `error` (the standard error) or `own`: then `plus`
+and `minus` say it for each value, as a range or an array of numbers; one number
+counts for all values. Series in stacks have neither trend lines nor errors.
+
+`links` has the optional keys `highLow` (`true`: a line from the highest value of the
+lines to the lowest), `drop` (`true`: a line from the highest value to the axis) and
+`upDown` (`true`: a bar from the first line to the last one, in the color `up` when
+that is higher and `down` when it is not).
+
+An entry of `points` is an array of objects with `at` (the number of the value, from 0) and one or both of `color` and `label` (`true` or `false`: whether it has one,
+whatever `dataLabels` says; a string: what the label says). The slices of round charts
+have their colors in `colors`.
+
+`bars` has `gap` (what is free between two categories, 0 to 500) and `overlap` (how
+much two bars lie on each other, -100 to 100), both in percent of the width of a bar;
+`slices` has `start` (degrees clockwise from the top), `hole` (of a doughnut, 1 to 90
+percent of its width) and `apart` (per slice, how far it is moved out, 0 to 400 percent of the
+radius); `bubbles` has `scale` (1 to 300 percent of the usual size) and `byWidth`
+(`true`: the sizes are widths, not areas); `card` has the colors `fill`, `line` and
+`plot` (behind the marks only), each of which may be `none`, `ink` (the color of the
+texts), and the sizes `text` and `heading` in points (4 to 96). All of them are optional.
+
 `yAxis` and `y2Axis` have the optional keys `min`, `max` and `step` (the lowest
 and highest value, and the distance between two grid lines, above 0; `min` is
 below `max`), `format`, `hidden` (`true`: no numbers along it) and `noLines`
 (`true`: no grid lines; only the first axis has any). Along an axis of shares, 1
 is 100%. A `step` that would make more than 200 lines counts as left out. `xAxis`
-has the same keys, all of them for the lower axis of a `scatter`. For the axis of
-categories, only `format`, where they are numbers or dates, and `hidden` say
-something.
+has the same keys, all of them for the lower axis of a `scatter` or `bubble`. For
+the axis of categories, only `format`, where they are numbers or dates, and `hidden`
+say something, and two more keys: `dates` (`true`: the categories are days, each at
+its place in time; in `data`, these are in `dates`, an array of serial numbers and
+`null`, and their format in `dateFormat`) and `lines` (`true`: lines between the
+categories). Axes of numbers can have `minorLines` (`true`: thinner lines between
+the others), `log` (each line is this many times the one before, 2 to 1,000) and
+`unit` (numbers are written as so many of this one, above 1).
 
 `labels` has the optional keys `series` (the numbers of the series that are
 labeled, from 0 and rising; left out: all), `parts` (one or more of `series`,
 `category`, `value` and `percent`, in this order: the name of the series, that of
 the category or the place of the point, the value, and its share, which only a pie
-or doughnut has; left out: `percent` in these, `value` in others) and `format`.
+or doughnut has; left out: `percent` in these, `value` in others), `format` and
+`place` (`center`, `insideEnd`, `insideBase` or `outsideEnd` of a bar; `above`,
+`below`, `left`, `right` or `center` of a point; `fit`, `outsideEnd`, `insideEnd` or
+`center` for a pie, where `fit` puts a label beside a slice that has no room for it).
+A place that a chart does not have counts as left out.
 
 An entry of `lines` has the optional keys `marker` (`circle`, `square`, `diamond`,
 `triangle`, `x`, `plus`, `star`, `dash`, `dot` or `none`; left out: `circle`),

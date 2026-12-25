@@ -1,32 +1,43 @@
 // SPDX-License-Identifier: MIT
 /** What the plots of a chart part say together: the order of their series, and the value axis each goes by. */
-import type { ChartType } from '../../../workbook/sheet/charts';
+import { type ChartType, hasPlaces } from '../../../workbook/sheet/charts';
 import type { Area } from '../area';
 
 /** The app's chart type for each plot of the format, bars that stand and lie alike, and whether it looks the same. */
 export const PLOTS: Readonly<Record<string, readonly [ChartType, boolean]>> = {
   barChart: ['bar', true],
-  bar3DChart: ['bar', false],
+  bar3DChart: ['bar', true],
   lineChart: ['line', true],
+  stockChart: ['line', true],
   line3DChart: ['line', false],
   areaChart: ['area', true],
   area3DChart: ['area', false],
   pieChart: ['pie', true],
-  pie3DChart: ['pie', false],
+  pie3DChart: ['pie', true],
+  ofPieChart: ['pie', false],
   doughnutChart: ['doughnut', true],
   scatterChart: ['scatter', true],
+  bubbleChart: ['bubble', true],
+  radarChart: ['radar', true],
 };
 
-const isPoints = (name: string): boolean => PLOTS[name]?.[0] === 'scatter';
+const typeOf = (name: string): ChartType | undefined => PLOTS[name]?.[0];
+const isPoints = (name: string): boolean => PLOTS[name] !== undefined && hasPlaces(PLOTS[name][0]);
 
-/** Those of the plots called `names` that the app reads together: points have no other plots beside them. */
+/** Those of the plots called `names` that the app reads together: points and radars have no other plots beside them. */
 export const readPlots = (names: readonly string[]): boolean[] => {
-  const first = names.find((name) => PLOTS[name]) ?? '';
-  return names.map((name) => PLOTS[name] !== undefined && isPoints(name) === isPoints(first));
+  const first = typeOf(names.find((name) => PLOTS[name]) ?? '');
+  const isAlone = (type: ChartType | undefined): boolean =>
+    type !== undefined && (hasPlaces(type) || type === 'radar');
+  return names
+    .map(typeOf)
+    .map((own) => own !== undefined && (own === first || !(isAlone(own) || isAlone(first))));
 };
 
 /** What a series of points calls its places and its values, which others call its categories and values. */
 export const POINT_PARTS: Readonly<Record<string, string>> = { cat: 'xVal', val: 'yVal' };
+/** The sizes of bubbles. */
+export const SIZES = 'bubbleSize';
 
 /** `series`, as they stand in the file, in the order the chart has them. `orderOf` gives the number the file has. */
 export function inOrder<T>(series: readonly T[], orderOf: (series: T) => number | null): T[] {

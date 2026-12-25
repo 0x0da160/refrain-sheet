@@ -5,7 +5,8 @@
  * not by the names of categories.
  */
 import type { NumberFormat } from '../cell/style';
-import type { ChartCell, ChartData } from '../sheet/charts';
+import type { ChartCell } from './data';
+import type { ChartData } from '../sheet/charts';
 
 type Series = ChartData['series'][number];
 /** Where the values of a series are, and how these numbers are written. */
@@ -59,10 +60,11 @@ export function withPlaces(data: ChartData): ChartData {
 
 /**
  * The points of `data` as rows, each with a place and the value of every
- * series there: the rows of one series after those of another where they
- * are not at the same places.
+ * series there, and after it how large its bubble is when they have sizes:
+ * the rows of one series after those of another where they are not at the
+ * same places.
  */
-export function pointRows(data: ChartData): Array<Array<number | null>> {
+export function pointRows(data: ChartData, hasSizes = false): Array<Array<number | null>> {
   const { series } = withPlaces(data);
   const groups: Series[][] = [];
   for (const own of series) {
@@ -72,7 +74,13 @@ export function pointRows(data: ChartData): Array<Array<number | null>> {
   }
   return groups.flatMap((group) =>
     group[0].x!.flatMap((x, i) => {
-      const values = series.map((own) => (group.includes(own) ? own.values[i] : null));
+      const values = series.flatMap((own) => {
+        const isHere = group.includes(own);
+        return [
+          isHere ? own.values[i] : null,
+          ...(hasSizes ? [isHere ? (own.sizes?.[i] ?? null) : null] : []),
+        ];
+      });
       return x === null && values.every((v) => v === null) ? [] : [[x, ...values]];
     }),
   );

@@ -2,19 +2,29 @@
 /** What every kind of chart is drawn with (`view.ts`, `plot.ts`): its inks, texts and marks. */
 import { formatCellNumber } from '../../core/workbook/cell/number-format';
 import type { NumberFormat } from '../../core/workbook/cell/style';
+import type { TrendKind } from '../../core/workbook/chart/analysis';
 import { type LabelPart, shareFormat } from '../../core/workbook/chart/axes';
+import type { LabelPlace } from '../../core/workbook/chart/looks';
 import type { DisplayLanguageId } from '../../core/workbook/display-language';
-import type { ChartData, ChartSpec } from '../../core/workbook/sheet/charts';
+import { type ChartData, type ChartSpec, hasPlaces } from '../../core/workbook/sheet/charts';
 import { svgNode } from '../svg';
 
 export const SURFACE = '#ffffff';
 export const INK = '#1f1f1f';
-const INK_SOFT = '#595959';
+export const INK_SOFT = '#595959';
+/** The lines of an axis, the thinner ones between them, and the one that bars stand on. */
+export const GRID = '#e6e6e6';
+export const THIN_GRID = '#f2f2f2';
+export const BASELINE = '#a6a6a6';
 
 /** The words the chart shows that come from the application, not the file. */
 export interface ChartWords {
   series: (n: number) => string;
   noData: string;
+  /** The name of a line that the values of `series` follow. */
+  trend: (kind: TrendKind, series: string) => string;
+  /** What so many of something are called. */
+  unit: (n: number) => string;
   /** The language weekdays are written in, when it is not the usual one. */
   language?: DisplayLanguageId;
 }
@@ -23,6 +33,8 @@ export interface ChartWords {
 export interface Frame {
   svg: SVGElement;
   z: number;
+  /** How high its texts are, on the screen. */
+  text: number;
   x: number;
   y: number;
   w: number;
@@ -46,13 +58,38 @@ export const formatNumber = (
 /** A share of a whole, 1 for all of it. */
 export const formatShare = (share: number): string => `${Math.round(share * 1000) / 10}%`;
 
+/** About how wide a letter is, in parts of its height: those of East Asian writing are as wide as high. */
+const letterWidth = (letter: string): number => (letter >= '\u2e80' ? 1 : 0.6);
+
 /** About how wide `text` is at `size` (an estimate: no layout pass). */
-export const widthOf = (text: string, size: number): number => text.length * size * 0.6;
+export const widthOf = (text: string, size: number): number =>
+  [...text].reduce((sum, letter) => sum + letterWidth(letter), 0) * size;
 
 /** Text cut to about `px` pixels at `size`. */
 export function fit(text: string, px: number, size: number): string {
-  const max = Math.max(1, Math.floor(px / (size * 0.6)));
-  return text.length <= max ? text : `${text.slice(0, Math.max(1, max - 1))}…`;
+  if (widthOf(text, size) <= px + 0.5) {
+    return text;
+  }
+  const letters = [...text];
+  let [kept, width] = [0, size * 0.6];
+  while (kept < letters.length && width + letterWidth(letters[kept]) * size <= px) {
+    width += letterWidth(letters[kept]) * size;
+    kept += 1;
+  }
+  return `${letters.slice(0, Math.max(1, kept)).join('')}…`;
+}
+
+/** Text in lines of about `px` pixels at `size`, at most `most` of them, broken between words where it has any. */
+export function wrapped(text: string, px: number, size: number, most: number): string[] {
+  const lines = [''];
+  for (const word of text.match(/[^\s\u2e80-\uffff]+\s*|\s+|[\u2e80-\uffff]\s*/gu) ?? []) {
+    const last = lines[lines.length - 1];
+    if (last === '' || widthOf((last + word).trimEnd(), size) <= px) lines[lines.length - 1] += word;
+    else lines.push(word);
+  }
+  const shown = lines.slice(0, most).map((line) => line.trim());
+  if (lines.length > most) shown[most - 1] += ` ${lines[most].trim()}`;
+  return shown.map((line) => fit(line, px, size));
 }
 
 type Look = Record<string, string | number>;
@@ -69,6 +106,30 @@ export const onMark = (z: number): Look => ({
   'paint-order': 'stroke',
 });
 
+/** A text at the `place` of the mark at `x`, `y` that is `far` from its middle to its edge. */
+export function besideMark(
+  place: LabelPlace | undefined,
+  text: string,
+  [x, y]: readonly [number, number],
+  far: number,
+  size: number,
+  z: number,
+): SVGElement {
+  const [beside, middle] = [far + 3 * z, y + size * 0.35];
+  switch (place) {
+    case 'above':
+      return label(text, x, y - far - z, size, onMark(z));
+    case 'below':
+      return label(text, x, y + far + size, size, onMark(z));
+    case 'left':
+      return label(text, x - beside, middle, size, { ...onMark(z), 'text-anchor': 'end' });
+    case 'right':
+      return label(text, x + beside, middle, size, { ...onMark(z), 'text-anchor': 'start' });
+    default:
+      return label(text, x, middle, size, onMark(z));
+  }
+}
+
 export function seriesName(data: ChartData, i: number, words: ChartWords): string {
   return data.series[i].name || words.series(i + 1);
 }
@@ -82,7 +143,7 @@ export function placeName(
   words: ChartWords,
   format: NumberFormat | null | undefined = series[si].xFormat,
 ): string {
-  return type === 'scatter' ? formatNumber(series[si].x?.[i] ?? 0, format, words).trim() : categories[i];
+  return hasPlaces(type) ? formatNumber(series[si].x?.[i] ?? 0, format, words).trim() : categories[i];
 }
 
 /** What the label at the value `i` of the series `si` says, `parts` of it. A part beside others stands by itself. */

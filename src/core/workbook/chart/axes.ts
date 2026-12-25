@@ -11,6 +11,8 @@ import {
   type NumberFormat,
   numberFormatsEqual,
 } from '../cell/style';
+import { isFlag, isObject, optional, within } from './analysis';
+import { LABEL_PLACES, type LabelPlace } from './looks';
 
 export interface ChartAxis {
   /** The lowest and the highest value of the axis, and the distance between two of its lines. */
@@ -23,10 +25,23 @@ export interface ChartAxis {
   hidden?: true;
   /** Without the lines across the chart. */
   noLines?: true;
+  /** Thinner lines between these. */
+  minorLines?: true;
+  /** Each of its lines is this many times the one before. */
+  log?: number;
+  /** Its numbers are written as so many of this one, and the axis says so. */
+  unit?: number;
 }
 
 /** The axis of the categories, whose numbers and dates may have a format of their own. */
-export type ChartNames = Pick<ChartAxis, 'format' | 'hidden'>;
+export interface ChartNames extends Pick<ChartAxis, 'format' | 'hidden'> {
+  /** The categories are days, each at its place in time. */
+  dates?: true;
+  /** Lines between the categories. */
+  lines?: true;
+}
+/** Whichever the lower axis is: of categories or of numbers. */
+export type LowerAxis = ChartAxis & ChartNames;
 
 /** What a label can say, in the order it does. */
 export const LABEL_PARTS = ['series', 'category', 'value', 'percent'] as const;
@@ -39,6 +54,28 @@ export interface ChartLabels {
   parts?: LabelPart[];
   /** How the numbers in them are written, like {@link ChartAxis.format}. */
   format?: NumberFormat | null;
+  /** Where they are; left out: as each type of chart has them. */
+  place?: LabelPlace;
+}
+
+/** Where labels at the values of series of `type` can be, the usual place first; those of others have one place only. */
+export function labelPlaces(type: string, isStacked: boolean): readonly LabelPlace[] {
+  switch (type) {
+    case 'bar':
+    case 'horizontalBar':
+      return isStacked
+        ? ['center', 'insideEnd', 'insideBase']
+        : ['outsideEnd', 'insideEnd', 'center', 'insideBase'];
+    case 'line':
+    case 'scatter':
+      return ['above', 'below', 'left', 'right', 'center'];
+    case 'bubble':
+      return ['center', 'above', 'below', 'left', 'right'];
+    case 'pie':
+      return ['fit', 'outsideEnd', 'insideEnd', 'center'];
+    default:
+      return [];
+  }
 }
 
 /** The format of shares: along an axis and beside values, and in labels that say nothing else. */
@@ -62,8 +99,7 @@ export function shareFormat(
 /** Most lines that a step may ask for; with more, the chart chooses the step. */
 export const MAX_AXIS_LINES = 200;
 
-const isObject = (value: unknown): boolean =>
-  typeof value === 'object' && value !== null && !Array.isArray(value);
+export const MAX_LOG_BASE = 1000;
 
 function formatValid(format: NumberFormat | null | undefined): boolean {
   if (format === undefined || format === null) {
@@ -77,25 +113,26 @@ function formatValid(format: NumberFormat | null | undefined): boolean {
   );
 }
 
-const isFlag = (value: unknown): boolean => value === undefined || value === true;
 const isNumber = (value: unknown): boolean =>
   value === undefined || (typeof value === 'number' && Number.isFinite(value));
 
-export const axisValid = (axis: ChartAxis): boolean =>
+export const axisValid = (axis: LowerAxis): boolean =>
   isObject(axis) &&
   [axis.min, axis.max, axis.step].every(isNumber) &&
   (axis.min === undefined || axis.max === undefined || axis.min < axis.max) &&
   (axis.step === undefined || axis.step > 0) &&
   formatValid(axis.format) &&
-  isFlag(axis.hidden) &&
-  isFlag(axis.noLines);
+  [axis.hidden, axis.noLines, axis.minorLines, axis.dates, axis.lines].every(isFlag) &&
+  optional(axis.log, within(2, MAX_LOG_BASE)) &&
+  optional(axis.unit, (unit) => isNumber(unit) && unit > 1);
 
 /** Whether `list` has at least one of the numbers from 0 to below `end`, each once and in order. */
 export const isRising = (list: readonly number[], end: number): boolean =>
   Array.isArray(list) &&
   list.every((n, i) => Number.isInteger(n) && n < end && n > (i === 0 ? -1 : list[i - 1]));
 
-export const labelsValid = ({ series, parts, format }: ChartLabels, count: number): boolean =>
+export const labelsValid = ({ series, parts, format, place }: ChartLabels, count: number): boolean =>
+  optional(place, (own) => LABEL_PLACES.includes(own)) &&
   (series === undefined || (isRising(series, count) && series.length > 0)) &&
   (parts === undefined ||
     (Array.isArray(parts) &&

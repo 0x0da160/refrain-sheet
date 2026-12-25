@@ -37,6 +37,7 @@ import {
   type RsfWorksheetData,
 } from '../../../src/core/rsf/codec';
 import type { ValidationRule } from '../../../src/core/workbook/validation/rule';
+import type { ChartSpec } from '../../../src/core/workbook/sheet/charts';
 
 /** A 2 × 1 PNG (a red and a blue pixel). */
 const FIXTURE_PNG = new Uint8Array([
@@ -48,6 +49,86 @@ const FIXTURE_PNG = new Uint8Array([
 const LEGACY_DIR = new URL('../../fixtures/rsf/', import.meta.url);
 const V1_DIR = new URL('../../fixtures/rsf/v1/', import.meta.url);
 const WRITE_MISSING = import.meta.env.RSF_FIXTURES_WRITE === '1';
+
+/** Charts with what came to them with those of .xlsx files. */
+const CHART_LOOKS: ChartSpec[] = [
+  {
+    type: 'line',
+    data: {
+      categories: ['2026-01', '2026-02', ''],
+      series: [
+        { name: 'Sales', values: [10, 1000, null] },
+        { name: 'Plan', values: [20, 900, 5] },
+      ],
+      dates: [46023, 46054, null],
+      dateFormat: { kind: 'number', decimals: 0, thousands: false, dateFormat: 'yyyy-mm' },
+    },
+    dataLabels: true,
+    labels: { place: 'below' },
+    blanks: 'span',
+    legendAlways: true,
+    unlisted: [1, 2],
+    xAxis: { dates: true, lines: true },
+    yAxis: { minorLines: true, log: 10, unit: 1000 },
+    links: { highLow: true, upDown: true, up: '#00ff00', down: '#ff0000', drop: true },
+    trends: [
+      [
+        { kind: 'polynomial', order: 3, forward: 1.5, start: 0, equation: true, fit: true },
+        { kind: 'average', period: 2, name: 'Mean', color: '#123456', dash: 'dot', width: 2.25 },
+      ],
+    ],
+    errors: [
+      null,
+      [
+        {
+          side: 'plus',
+          kind: 'own',
+          plus: { sheetId: 's1', top: 1, left: 0, bottom: 2, right: 0 },
+          minus: [1, 2.5],
+          noCaps: true,
+          color: '#7f7f7f',
+        },
+      ],
+    ],
+    points: [[{ at: 1, color: '#ff0000', label: 'Record' }], [{ at: 0, label: false }]],
+    card: {
+      fill: 'none',
+      line: '#7f7f7f',
+      plot: '#eeeeee',
+      ink: '#102030',
+      text: 10.5,
+      heading: 18,
+    },
+  },
+  {
+    type: 'bubble',
+    data: {
+      categories: ['1', '2'],
+      series: [{ name: null, values: [3, 4], x: [1, 2], sizes: [10, null] }],
+    },
+    errors: [[{ along: 'x', kind: 'percent', amount: 5 }]],
+    bubbles: { scale: 50, byWidth: true },
+    clear: 40,
+  },
+  {
+    type: 'radar',
+    source: { sheetId: 's1', top: 0, left: 0, bottom: 2, right: 0 },
+    filled: true,
+    unpainted: [0],
+  },
+  {
+    type: 'bar',
+    source: { sheetId: 's1', top: 0, left: 0, bottom: 2, right: 0 },
+    varied: true,
+    depth: true,
+    bars: { gap: 50, overlap: -20 },
+  },
+  {
+    type: 'doughnut',
+    source: { sheetId: 's1', top: 0, left: 0, bottom: 2, right: 0 },
+    slices: { start: 90, hole: 70, apart: [0, 25] },
+  },
+];
 
 const grid: RsfWorksheetData = {
   id: 's1',
@@ -852,6 +933,36 @@ const legacyCases: FixtureCase[] = [
               },
             },
           ],
+        },
+      ],
+    },
+  },
+  {
+    // What came to charts with those of .xlsx files: bubbles (`sizes`) and
+    // radar charts, axes of days, powers and units, trend lines, errors,
+    // what joins lines, values with looks of their own, and the looks of
+    // bars, slices, the card and the legend.
+    file: 'chart-looks.rsf',
+    engine: 'wasm',
+    encodes: true,
+    data: {
+      delimiter: ',',
+      activeSheetId: 's1',
+      sheets: [
+        {
+          ...grid,
+          objects: CHART_LOOKS.map((chart, i) => ({
+            id: `o${i + 1}`,
+            name: `Chart ${i + 1}`,
+            kind: 'chart',
+            row: i % 4,
+            col: 0,
+            dx: 0,
+            dy: 0,
+            width: 480,
+            height: 300,
+            chart,
+          })),
         },
       ],
     },

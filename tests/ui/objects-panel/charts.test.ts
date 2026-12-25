@@ -9,13 +9,8 @@
  */
 import { describe, expect, it, vi } from 'vitest';
 import { RsfDocument } from '../../../src/core/rsf/document';
-import {
-  chartData,
-  chartRangeLabel,
-  dataRegionAround,
-  parseChartRange,
-  type ChartSpec,
-} from '../../../src/core/workbook/sheet/charts';
+import { chartData, dataRegionAround } from '../../../src/core/workbook/chart/data';
+import { chartRangeLabel, parseChartRange, type ChartSpec } from '../../../src/core/workbook/sheet/charts';
 import { validateObject } from '../../../src/core/workbook/sheet/objects';
 import { ObjectsPanel } from '../../../src/ui/objects-panel';
 import { rsfFromTree, rsfTree } from '../../support/rsf-single-sheet';
@@ -64,7 +59,7 @@ describe('sheet charts: the data', () => {
     const source = { sheetId: 's1', top: 0, left: 0, bottom: 1, right: 1 };
     expect(validateObject(chartObject({ type: 'pie', source }), 10, 10)).not.toBeNull();
     for (const bad of [
-      chartObject({ type: 'radar' as 'bar', source }),
+      chartObject({ type: 'surface' as 'bar', source }),
       chartObject({ type: 'bar' }),
       chartObject({ type: 'bar', source, data: { categories: [], series: [] } }),
       chartObject({ type: 'bar', source: { ...source, top: 2 } }),

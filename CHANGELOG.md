@@ -53,6 +53,9 @@ really is internal, rather than inventing an entry to satisfy it.
 - Data validation has more rules: a list that comes from cells, on the same sheet or another, times, every comparison instead of only a smallest and a largest value, limits that are formulas such as `=TODAY()`, and formulas of your own such as `=COUNTIF($B$2:$B$100,B2)=1`. A rule can show a message while a cell is selected, say in your own words what is wrong, and keep a value with a warning instead of refusing it. A sheet can have 1,000 rules instead of 64.
 - A selected cell with a list of allowed values has a button that opens the list. Alt+↓ opens it, too.
 - The data validation of .xlsx files now works as in the file, with its messages, and is written back, also for rules with several ranges and lists with a comma in a value. Before, a list from cells became a fixed one, and rules with dates, times or formulas were left out.
+- Two more types of charts: radar charts and bubble charts, in which a third number says how large each bubble is.
+- The settings of a chart have much more to choose: trend lines with their equation, error bars, lines and bars between the lines of a chart, logarithmic axes, axes that count in thousands or millions, categories spaced by date, finer grid lines, where labels stand, how wide bars are and how far apart, where the first slice begins and how far slices are moved out, solid bars and pies, the color and label of a single value, the names in the legend, and the background, border and text of the chart.
+- The charts of .xlsx files are shown with all of this as in the file and written back with it. Changing one setting of such a chart leaves everything else in it as the file has it, also what the app does not show, such as shadows and fonts. Before, trend lines, error bars, bubble and radar charts and most of the looks were left out.
 
 ### Changed
 

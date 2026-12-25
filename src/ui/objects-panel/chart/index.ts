@@ -3,31 +3,44 @@
  * The chart settings in the objects panel (`index.ts`): the chart's
  * type, the worksheet and ranges it shows, whether series run down the
  * columns or across the rows and are stacked, its title and legend, what each
- * series has of its own (`chart-series.ts`, and for lines
- * `chart-lines.ts`), and its axes and labels
- * (`chart-axes.ts`).
+ * series has of its own (`series.ts`, and for lines
+ * `lines.ts`), its axes and labels (`axes.ts`), and, folded, how
+ * its marks and its card look (`looks.ts`), its trend lines and errors
+ * (`analysis.ts`) and what single values have (`points.ts`).
  * Each change hands the whole new chart to `apply`, one undoable step
  * through the panel.
  */
-import { t } from '../../app/i18n';
-import { chartRangesText, firstSheet, readChartRanges } from '../../core/workbook/chart/ranges';
+import { t } from '../../../app/i18n';
+import { chartRangesText, firstSheet, readChartRanges } from '../../../core/workbook/chart/ranges';
+import { chartDataToRows } from '../../../core/workbook/chart/data';
 import {
   CHART_LEGENDS,
   CHART_STACKS,
   CHART_TYPES,
-  chartDataToRows,
-  isRound,
   type ChartSpec,
   type ChartType,
+  canStack,
+  hasPlaces,
   without,
-} from '../../core/workbook/sheet/charts';
-import { formField, formSection } from '../dialogs/form-layout';
-import { el } from '../dom';
-import { textButton } from '../components/button';
-import { axesSection, labelsSection, titleField } from './chart-axes';
-import { type ChartPanelContext, checkedField, checkField, input, select, withSetting } from './chart-fields';
-import { linesSection } from './chart-lines';
-import { seriesFields } from './chart-series';
+} from '../../../core/workbook/sheet/charts';
+import { formField, formSection } from '../../dialogs/form-layout';
+import { el } from '../../dom';
+import { textButton } from '../../components/button';
+import { analysisSection } from './analysis';
+import { axesSection, labelsSection, titleField } from './axes';
+import {
+  type ChartPanelContext,
+  checkedField,
+  checkField,
+  input,
+  select,
+  tidied,
+  withSetting,
+} from './fields';
+import { linesSection } from './lines';
+import { cardFold, legendFields, marksFold } from './looks';
+import { pointSection } from './points';
+import { seriesFields } from './series';
 
 /** `spec` with the cells `own` in place of the cells or the data it has. */
 function withCells(spec: ChartSpec, own: Pick<ChartSpec, 'source' | 'series'>): ChartSpec {
@@ -43,7 +56,9 @@ function withCells(spec: ChartSpec, own: Pick<ChartSpec, 'source' | 'series'>): 
 function retyped({ spec, sheets, ofRanges }: ChartPanelContext, type: ChartType): ChartSpec {
   const next = { ...spec, type };
   const text = spec.series ? chartRangesText(spec, sheets) : null;
-  if (text === null || (type === 'scatter') === (spec.type === 'scatter')) {
+  // Bubbles have their sizes beside their values, which another chart has as values.
+  const isAlike = hasPlaces(type) === hasPlaces(spec.type) && type !== 'bubble' && spec.type !== 'bubble';
+  if (text === null || isAlike) {
     return next;
   }
   const ranges = readChartRanges(text, sheets, firstSheet(spec) ?? '');
@@ -133,7 +148,12 @@ function keptDataFields(ctx: ChartPanelContext): HTMLElement[] {
   toSheet.addEventListener('click', () => ctx.dataToSheet());
   return [
     el('p', { className: 'dialog-note', text: t('panel.objects.chart.keptNote') }),
-    formField(t(`panel.objects.chart.${type === 'scatter' ? 'dataOfPoints' : 'data'}`), text),
+    formField(
+      t(
+        `panel.objects.chart.${type === 'bubble' ? 'dataOfBubbles' : hasPlaces(type) ? 'dataOfPoints' : 'data'}`,
+      ),
+      text,
+    ),
     toSheet,
   ];
 }
@@ -159,9 +179,16 @@ export function chartSections(ctx: ChartPanelContext): HTMLElement[] {
     'chart:stacked',
     ['none', ...CHART_STACKS].map((value) => [value, t(`panel.objects.chart.stacked.${value}`)]),
     spec.stacked ?? 'none',
-    disabled || isRound(spec.type) || spec.type === 'scatter',
-    (value) =>
-      ctx.apply(withSetting(spec, 'stacked', value === 'none' ? undefined : (value as ChartSpec['stacked']))),
+    disabled || !canStack(spec.type),
+    (value) => {
+      const next = withSetting(
+        spec,
+        'stacked',
+        value === 'none' ? undefined : (value as ChartSpec['stacked']),
+      );
+      // Bars in a stack are on each other, and those side by side are not.
+      ctx.apply(withSetting(next, 'bars', tidied({ ...spec.bars, overlap: undefined })));
+    },
   );
   return [
     formSection(t('panel.objects.chart'), [
@@ -170,10 +197,15 @@ export function chartSections(ctx: ChartPanelContext): HTMLElement[] {
       ...dataFields(ctx),
       titleField(ctx, 'title'),
       formField(t('panel.objects.chart.legend'), legend),
+      ...legendFields(ctx),
       ...seriesFields(ctx),
+      ...marksFold(ctx),
+      cardFold(ctx),
     ]),
     ...linesSection(ctx),
     ...axesSection(ctx),
     labelsSection(ctx),
+    ...analysisSection(ctx),
+    ...pointSection(ctx),
   ];
 }

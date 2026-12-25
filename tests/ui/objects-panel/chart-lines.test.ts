@@ -9,8 +9,8 @@ import { hideLines, showLines } from '../../../src/app/state/hidden-lines';
 import { type ChartLine, linesValid, linesFor, MARKERS } from '../../../src/core/workbook/chart/lines';
 import { setFilteredRows, type SheetFilter } from '../../../src/core/workbook/filter';
 import { RsfDocument } from '../../../src/core/rsf/document';
+import { chartData } from '../../../src/core/workbook/chart/data';
 import {
-  chartData,
   type ChartData,
   type ChartSource,
   type ChartSpec,
@@ -33,6 +33,8 @@ const draw = (spec: Partial<ChartSpec>, data = DATA): SVGElement =>
   buildChartSvg({ type: 'line', data, ...spec }, data, 480, 300, 1, {
     series: (n) => `Series ${n}`,
     noData: 'Nothing',
+    trend: (kind, name) => `${kind} ${name}`,
+    unit: String,
   });
 const markOf = (svg: SVGElement, tip: string): Element | null => svg.querySelector(`[data-tooltip="${tip}"]`);
 /** The paths of the lines in the plot, one for each series that is drawn (not the pieces in the legend). */

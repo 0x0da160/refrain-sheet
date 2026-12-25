@@ -6,17 +6,14 @@
  * cells of their own.
  */
 import { quoteSheetName } from '../../formula';
+import { chartCell, type ChartCells, type ChartSheet, headingsOf } from './data';
 import {
-  chartCell,
-  type ChartCells,
   chartRangeLabel,
   type ChartSeries,
-  type ChartSheet,
   type ChartSource,
   chartSourceFits,
   type ChartSpec,
   type ChartType,
-  headingsOf,
   isSource,
   MAX_CHART_SERIES,
   parseChartRange,
@@ -98,16 +95,18 @@ export function chartOfRanges<S extends ChartSheet>(
   if (!isDown && cols.size !== 1) {
     return null;
   }
-  // Each series is a strip, and the names of the categories may be the first one.
+  // Each series is a strip, bubbles with their sizes in the next one, and the names of the categories may be the first.
+  const each = type === 'bubble' ? 2 : 1;
+  const most = MAX_CHART_SERIES * each + 1;
   const strips = ranges
     .flatMap((range) =>
-      Array.from({ length: Math.min(MAX_CHART_SERIES + 1, (isDown ? columnsIn : rowsIn)(range)) }, (_, n) =>
+      Array.from({ length: Math.min(most, (isDown ? columnsIn : rowsIn)(range)) }, (_, n) =>
         isDown
           ? { ...range, left: range.left + n, right: range.left + n }
           : { ...range, top: range.top + n, bottom: range.top + n },
       ),
     )
-    .slice(0, MAX_CHART_SERIES + 1);
+    .slice(0, most);
   const length = (isDown ? rowsIn : columnsIn)(ranges[0]);
   const { names, categories } = headingsOf(
     (i, n) => {
@@ -119,11 +118,19 @@ export function chartOfRanges<S extends ChartSheet>(
     type,
   );
   const valuesOf = (strip: ChartSource): ChartSource => (names ? split(strip, isDown).rest : strip);
-  const series = strips.slice(categories ? 1 : 0).map((strip): ChartSeries => ({
-    ...(names ? { name: split(strip, isDown).first } : {}),
-    ...(categories ? { categories: valuesOf(strips[0]) } : {}),
-    values: valuesOf(strip),
-  }));
+  const own = strips.slice(categories ? 1 : 0);
+  const series = own.flatMap((strip, n): ChartSeries[] =>
+    n % each > 0
+      ? []
+      : [
+          {
+            ...(names ? { name: split(strip, isDown).first } : {}),
+            ...(categories ? { categories: valuesOf(strips[0]) } : {}),
+            values: valuesOf(strip),
+            ...(each > 1 && own[n + 1] ? { sizes: valuesOf(own[n + 1]) } : {}),
+          },
+        ],
+  );
   return { series: series.slice(0, MAX_CHART_SERIES) };
 }
 
@@ -157,10 +164,11 @@ function rangesOf(spec: ChartSpec): ChartSource[] | null {
     all.length > 0 &&
     (names === undefined || add(names)) &&
     all.every(
-      ({ name, categories, values }) =>
+      ({ name, categories, values, sizes }) =>
         (hasNames ? name !== undefined : name === undefined) &&
         (categories === undefined || JSON.stringify(categories) === JSON.stringify(names)) &&
-        add(values, name),
+        add(values, name) &&
+        (sizes === undefined || add(sizes)),
     );
   return isBlock ? strips.reduce<ChartSource[]>((known, strip) => joined(known, strip, isDown), []) : null;
 }

@@ -9,16 +9,8 @@
  * keeps the copied data instead, so it never depends on the first file
  * (`embedChartData` does the same when a chart's worksheet is deleted).
  */
-import {
-  type ChartCells,
-  chartData,
-  type ChartData,
-  type ChartSheet,
-  chartSourceFits,
-  type ChartSpec,
-  sourcesOf,
-  withKeptData,
-} from './sheet/charts';
+import { type ChartCells, chartData, type ChartSheet } from './chart/data';
+import { type ChartData, chartSourceFits, type ChartSpec, sourcesOf, withKeptData } from './sheet/charts';
 import { nextGroupId } from './object-arrange';
 import type { ImageStore, SheetImageEntry } from './sheet/images';
 import { MAX_OBJECT_EXTENT, nextObjectId, type SheetObject } from './sheet/objects';

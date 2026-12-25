@@ -56,40 +56,63 @@ const backwards = (own: string): string => own.replace('"minMax"', '"maxMin"');
 const turned = (own: string): string =>
   own.replace('axPos val="b"', 'axPos val=""').replace('"l"', '"b"').replace('axPos val=""', 'axPos val="l"');
 
+/** The distance of bars that a file says nothing of, next to each other and in stacks. */
+const BARS = { bars: { gap: 150 } } as const;
+const APART = { bars: { gap: 150, overlap: 0 } } as const;
 /** What a line is that its file says nothing of. */
 const CURVED = { smooth: true } as const;
 
 describe('the types of charts read from an .xlsx file', () => {
   it.each<[string, string, Partial<ChartSpec>]>([
-    ['bars that lie, from the bottom up', lying(bars()) + axes(), { type: 'horizontalBar', reverse: true }],
-    ['bars that lie, from the top', lying(bars()) + backwards(axes()), { type: 'horizontalBar' }],
-    ['bars from right to left', bars() + backwards(axes()), { type: 'bar', reverse: true }],
-    ['stacked bars', grouped(bars(), 'stacked') + axes(), { type: 'bar', stacked: 'sum' }],
+    [
+      'bars that lie, from the bottom up',
+      lying(bars()) + axes(),
+      { type: 'horizontalBar', reverse: true, ...BARS },
+    ],
+    ['bars that lie, from the top', lying(bars()) + backwards(axes()), { type: 'horizontalBar', ...BARS }],
+    ['bars from right to left', bars() + backwards(axes()), { type: 'bar', reverse: true, ...BARS }],
+    ['stacked bars', grouped(bars(), 'stacked') + axes(), { type: 'bar', stacked: 'sum', ...APART }],
     [
       'shares',
       lying(grouped(bars(), 'percentStacked')) + backwards(axes()),
-      { type: 'horizontalBar', stacked: 'percent' },
+      { type: 'horizontalBar', stacked: 'percent', ...APART },
     ],
-    ['areas', plot('areaChart', 'standard') + axes(), { type: 'area' }],
-    ['stacked areas', plot('areaChart', 'percentStacked') + axes(), { type: 'area', stacked: 'percent' }],
+    ['areas', plot('areaChart', 'standard') + axes(), { type: 'area', clear: 0 }],
+    [
+      'stacked areas',
+      plot('areaChart', 'percentStacked') + axes(),
+      { type: 'area', stacked: 'percent', clear: 0 },
+    ],
     [
       'stacked lines',
       plot('lineChart', 'stacked') + axes(),
       {
         type: 'line',
         stacked: 'sum',
+        blanks: 'zero',
         lines: [
           { marker: 'diamond', ...CURVED },
           { marker: 'square', ...CURVED },
         ],
       },
     ],
-    ['rings', `<c:doughnutChart>${BOTH}<c:holeSize val="50"/></c:doughnutChart>`, { type: 'doughnut' }],
+    [
+      'rings',
+      `<c:doughnutChart>${BOTH}<c:holeSize val="50"/></c:doughnutChart>`,
+      { type: 'doughnut', slices: { hole: 50 } },
+    ],
+    ['bodies', bars().replaceAll('barChart', 'bar3DChart') + axes(), { type: 'bar', depth: true, ...BARS }],
   ])('has %s, and nothing is left out', async (_, own, spec) => {
     const part = chartPart(own, { after: '<c:legend/>' });
     const chart = chartOf(await openChart(part));
     const source = { sheetId: expect.any(String), top: 0, left: 0, bottom: 4, right: 2 };
-    expect(chart).toEqual({ ...spec, source, shownOnly: true, colors: expect.any(Array) });
+    expect(chart).toEqual({
+      ...spec,
+      source,
+      shownOnly: true,
+      colors: expect.any(Array),
+      card: { line: 'none', text: 10 },
+    });
     expect(await lossesOf(part)).toEqual([]);
   });
 
@@ -109,9 +132,9 @@ describe('the types of charts read from an .xlsx file', () => {
     ]);
   });
 
-  it('says that a chart with depth, or of two types, looks different', async () => {
+  it('says that lines with depth, or a chart of two types, look different', async () => {
     const two = `<c:pieChart>${series(0)}</c:pieChart>` + plot('lineChart', 'standard', series(1));
-    for (const own of [bars().replaceAll('barChart', 'bar3DChart'), two]) {
+    for (const own of [plot('line3DChart', 'standard'), two]) {
       expect(await lossesOf(chartPart(own + axes()))).toEqual(['chartDetail: 1 at S!F2']);
     }
   });

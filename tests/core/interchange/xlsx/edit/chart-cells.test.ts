@@ -2,12 +2,8 @@
 /** Cells that charts of an `.xlsx` file show, changed in the app and saved back into it. */
 import { describe, expect, it } from 'vitest';
 import { hideLines, showLines } from '../../../../../src/app/state/hidden-lines';
-import {
-  chartData,
-  type ChartSource,
-  MAX_CHART_SERIES,
-  without,
-} from '../../../../../src/core/workbook/sheet/charts';
+import { chartData } from '../../../../../src/core/workbook/chart/data';
+import { type ChartSource, MAX_CHART_SERIES, without } from '../../../../../src/core/workbook/sheet/charts';
 import {
   axes,
   bars,

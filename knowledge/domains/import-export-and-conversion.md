@@ -237,9 +237,20 @@ themes.
     is the lower one, whatever its position (`axPos`) says. Whether a series has a
     line, marks or a curve is read from the series, since the style of the plot
     (`scatterStyle`) can say something else. Bars or lines beside points in one
-    chart are not read, and neither is a second lower axis that is shown. As the trend
-    lines and error bars of any chart, they stay in the file and are listed as left
-    out.
+    chart are not read, and neither is a second lower axis that is shown. They stay
+    in the file and are listed as left out.
+  - Trend lines and errors (`src/core/interchange/xlsx/chart/extras-patch.ts`),
+    what joins lines, and the card and its texts are written anew only where the app
+    would now write them otherwise than before: `merged`
+    (`src/core/interchange/xlsx/chart/merge.ts`) compares the two element by element
+    and attribute by attribute and puts the differences into what the file has, so a
+    shadow, an arrow or a font the app does not have stays.
+  - The size and the color of a chart's texts are read from those along its axes,
+    since the ones set for the whole chart are often overridden there
+    (`src/core/interchange/xlsx/chart/texts.ts`). Changed ones are written to all texts.
+  - Surface charts, those of the newer kinds (`cx:chart`), and combinations of types
+    that the app cannot draw together are shown as a stand-in or as something near,
+    and are listed.
 - **Charts follow their cells.** A chart part stores the values of the cells it
   shows. They are written again when the cells change
   (`src/core/interchange/xlsx/chart/cache.ts`), also in charts the app does not

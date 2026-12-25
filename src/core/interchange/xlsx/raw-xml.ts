@@ -215,3 +215,7 @@ export function spliced(src: string, splices: readonly Splice[]): string[] {
   out.push(src.slice(at));
   return out;
 }
+
+/** The first child `name` of an element taken apart. */
+export const childOf = ({ children }: RawElement, name: string): string | undefined =>
+  children.find((own) => own.name === name)?.xml;

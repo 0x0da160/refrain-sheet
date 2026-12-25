@@ -6,24 +6,15 @@
  * as an `<img>` (where an SVG picture's scripts never run). Colours come only from validated `#rrggbb` values and
  * text is set with `textContent`, never parsed as markup.
  */
-import { t } from '../app/i18n';
 import type { RsfDocument } from '../core/rsf/document';
-import { chartData } from '../core/workbook/sheet/charts';
+import { chartData } from '../core/workbook/chart/data';
 import { bytesToBase64, type SheetImage } from '../core/workbook/sheet/images';
 import { isLineKind, objectDefaults, type SheetObject } from '../core/workbook/sheet/objects';
-import type { ChartWords } from './chart/parts';
 import { buildChartSvg } from './chart/view';
+import { CHART_WORDS } from './chart/words';
 import { el } from './dom';
 import { fontSizeCss } from './font-choices';
 import { svgNode } from './svg';
-
-/** The words a chart shows that come from the application. */
-const CHART_WORDS: ChartWords = {
-  series: (n) => t('chart.series', { n }),
-  get noData() {
-    return t('chart.noData');
-  },
-};
 
 /** A box in grid-canvas pixels (already zoomed). */
 export interface ObjectBox {

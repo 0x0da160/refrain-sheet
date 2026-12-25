@@ -8,15 +8,15 @@
 import { describe, expect, it } from 'vitest';
 import { copyObjects, pasteObjects } from '../../../src/core/workbook/object-clipboard';
 import { RsfDocument } from '../../../src/core/rsf/document';
+import { chartData } from '../../../src/core/workbook/chart/data';
 import {
-  chartData,
   type ChartData,
   type ChartSeries,
   type ChartSource,
   type ChartSpec,
   chartSpecValid,
 } from '../../../src/core/workbook/sheet/charts';
-import { buildChartSvg } from '../../../src/ui/chart/view';
+import { drawChart, markOf, numberOf as number } from '../../support/chart-svg';
 import { rsfFromTree, rsfTree } from '../../support/rsf-single-sheet';
 import { chartObject, openSettings, setup } from '../../support/sheet-charts';
 
@@ -30,14 +30,8 @@ const DATA: ChartData = {
 };
 const [SALES, COST, RATE] = ['#2a78d6', '#eb6834', '#1baf7a'];
 
-const draw = (spec: Partial<ChartSpec>, data = DATA): SVGElement =>
-  buildChartSvg({ type: 'bar', data, ...spec }, data, 420, 300, 1, {
-    series: (n) => `Series ${n}`,
-    noData: 'Nothing',
-  });
-const markOf = (svg: SVGElement, tip: string): Element => svg.querySelector(`[data-tooltip="${tip}"]`)!;
-const number = (own: Element, name: string): number => Number(own.getAttribute(name));
-const textAt = (svg: SVGElement, text: string): Element[] =>
+const draw = (spec: Partial<ChartSpec>, data = DATA): SVGElement => drawChart(spec, data);
+const textsAt = (svg: SVGElement, text: string): Element[] =>
   [...svg.querySelectorAll('text')].filter((own) => own.textContent === text);
 /** Where the first point of a bar is across the plot. */
 const leftOf = (svg: SVGElement, tip: string): number =>
@@ -53,22 +47,21 @@ describe('charts of several types', () => {
     expect(at(COST)).toBeLessThan(at(SALES));
     expect(at(SALES)).toBeLessThan(at(RATE));
     // With bars, the areas are in the middle of each category's band.
-    expect(number(markOf(svg, 'Cost: Jan = 50'), 'cx')).toBeCloseTo(number(textAt(svg, 'Jan')[0], 'x'));
+    expect(number(markOf(svg, 'Cost: Jan = 50'), 'cx')).toBeCloseTo(number(textsAt(svg, 'Jan')[0], 'x'));
   });
 
   it('puts some of the series by an axis at the right, with its own values and title', () => {
     const svg = draw({ seriesTypes: [null, null, 'line'], secondAxis: [2], yTitle: 'Yen', y2Title: 'Share' });
-    const [zero, other] = textAt(svg, '0');
+    const [zero, other] = textsAt(svg, '0');
     expect(number(other, 'x')).toBeGreaterThan(number(zero, 'x'));
     expect(number(other, 'y')).toBeCloseTo(number(zero, 'y'));
-    // Half of a unit is as high as the axis goes, where 200 is by the other one.
-    const top = number(textAt(svg, '0.5')[0], 'y');
-    expect(number(textAt(svg, '200')[0], 'y')).toBeCloseTo(top);
-    expect(number(markOf(svg, 'Rate: Jan = 0.5'), 'cy')).toBeCloseTo(top - 3.5);
+    const half = number(textsAt(svg, '0.5')[0], 'y');
+    expect(number(textsAt(svg, '200')[0], 'y')).not.toBeCloseTo(half);
+    expect(number(markOf(svg, 'Rate: Jan = 0.5'), 'cy')).toBeCloseTo(half - 12 * 0.35);
     const turned = [...svg.querySelectorAll('text[transform]')].map((own) => own.textContent);
     expect(turned).toEqual(['Yen', 'Share']);
     // The lines across are those of the first axis.
-    expect(svg.querySelectorAll('line')).toHaveLength(5);
+    expect(svg.querySelectorAll('line')).toHaveLength(6);
   });
 
   it('has bars of both axes beside each other', () => {
@@ -81,15 +74,15 @@ describe('charts of several types', () => {
   it('stacks the series of its own type only, one stack for each axis', () => {
     const svg = draw({ stacked: 'sum', seriesTypes: [null, null, 'line'] });
     expect(leftOf(svg, 'Cost: Jan = 50')).toBeCloseTo(leftOf(svg, 'Sales: Jan = 100'));
-    expect(textAt(svg, '300')).toHaveLength(1);
+    expect(textsAt(svg, '300')).toHaveLength(1);
     const two = draw({ stacked: 'sum', secondAxis: [2] });
     expect(leftOf(two, 'Rate: Jan = 0.5')).toBeGreaterThan(leftOf(two, 'Sales: Jan = 100') + 2);
   });
 
   it('shows 1 as all of it beside shares', () => {
     const svg = draw({ stacked: 'percent', seriesTypes: [null, null, 'line'] });
-    const [zero, all] = ['0%', '100%'].map((text) => number(textAt(svg, text)[0], 'y'));
-    expect(number(markOf(svg, 'Rate: Jan = 0.5'), 'cy')).toBeCloseTo((zero + all) / 2 - 3.5);
+    const [zero, all] = ['0%', '100%'].map((text) => number(textsAt(svg, text)[0], 'y'));
+    expect(number(markOf(svg, 'Rate: Jan = 0.5'), 'cy')).toBeCloseTo((zero + all) / 2 - 12 * 0.35);
   });
 
   it('has one axis when all series would go by the second', () => {

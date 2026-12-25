@@ -12,11 +12,8 @@ import { AppState } from '../../../../src/app/state';
 import { Commands, type UiPort } from '../../../../src/app/commands';
 import { ClipboardController } from '../../../../src/app/clipboard-controller';
 import { RsfDocument } from '../../../../src/core/rsf/document';
-import {
-  chartDataFromRows,
-  chartDataToRows,
-  type ChartData,
-} from '../../../../src/core/workbook/sheet/charts';
+import { chartDataFromRows, chartDataToRows } from '../../../../src/core/workbook/chart/data';
+import type { ChartData } from '../../../../src/core/workbook/sheet/charts';
 import type { SheetObject } from '../../../../src/core/workbook/sheet/objects';
 import { Grid } from '../../../../src/ui/grid';
 import { ObjectsPanel } from '../../../../src/ui/objects-panel';

@@ -2,7 +2,8 @@
 /** How the axes of a chart in an `.xlsx` file run and are written, and what the labels at its values say. */
 import { describe, expect, it } from 'vitest';
 import type { NumberFormat } from '../../../../../src/core/workbook/cell/style';
-import { chartData, type ChartSpec, without } from '../../../../../src/core/workbook/sheet/charts';
+import { chartData } from '../../../../../src/core/workbook/chart/data';
+import { type ChartSpec, without } from '../../../../../src/core/workbook/sheet/charts';
 import { exportWorkbook } from '../../../../../src/core/interchange/xlsx/export';
 import {
   axes,
@@ -94,15 +95,32 @@ describe('the axes of a chart in an .xlsx file', () => {
     expect(chartOf(await openChart(part))).not.toHaveProperty('yAxis');
   });
 
+  it('say that values from high to low look different', async () => {
+    const axis = VALUES.replace('val="minMax"', 'val="maxMin"');
+    expect(await lossesOf(chartPart(bars() + NAMES + axis, LEGEND))).toEqual(['chartDetail: 1 at S!F2']);
+  });
+
   it.each([
-    ['a logarithmic scale', VALUES.replace(SCALING, scaling(100, 1, '<c:logBase val="10"/>'))],
-    ['values from high to low', VALUES.replace('val="minMax"', 'val="maxMin"')],
+    ['a logarithmic scale', VALUES.replace(SCALING, scaling(100, 1, '<c:logBase val="10"/>')), { log: 10 }],
     [
       'numbers in thousands',
       VALUES.replace('</c:valAx>', '<c:dispUnits><c:builtInUnit val="thousands"/></c:dispUnits></c:valAx>'),
+      { unit: 1000 },
     ],
-  ])('say that %s look different', async (_, axis) => {
-    expect(await lossesOf(chartPart(bars() + NAMES + axis, LEGEND))).toEqual(['chartDetail: 1 at S!F2']);
+    [
+      'numbers in units of their own',
+      VALUES.replace('</c:valAx>', '<c:dispUnits><c:custUnit val="12"/></c:dispUnits></c:valAx>'),
+      { unit: 12 },
+    ],
+    [
+      'lines between the others',
+      VALUES.replace('<c:majorGridlines/>', '<c:majorGridlines/><c:minorGridlines/>'),
+      { minorLines: true },
+    ],
+  ])('have %s', async (_, axis, own) => {
+    const part = chartPart(bars() + NAMES + axis, LEGEND);
+    expect(await lossesOf(part)).toEqual([]);
+    expect(chartOf(await openChart(part)).yAxis).toMatchObject(own);
   });
 });
 
@@ -165,10 +183,23 @@ describe('the labels of a chart in an .xlsx file', () => {
     expect(chart).not.toHaveProperty('labels');
   });
 
-  it('that differ, or have a text of their own, look different, which it says', async () => {
+  it('that differ from series to series look different, which it says', async () => {
     expect(await lossesOf(withLabels(labels('Val'), labels('SerName')))).toEqual(['chartDetail: 1 at S!F2']);
+  });
+
+  it('can be left out at one value, or have a text of their own', async () => {
     const gone = '<c:dLbl><c:idx val="1"/><c:delete val="1"/></c:dLbl>';
-    expect(await lossesOf(withLabels(labels('Val', gone)))).toEqual(['chartDetail: 1 at S!F2']);
+    const text =
+      '<c:dLbl><c:idx val="2"/><c:tx><c:rich><a:bodyPr/><a:p><a:r><a:t>Peak</a:t></a:r></a:p></c:rich></c:tx><c:showVal val="1"/></c:dLbl>';
+    const part = withLabels(labels('Val', gone + text));
+    expect(await lossesOf(part)).toEqual([]);
+    const { points } = chartOf(await openChart(part));
+    expect(points).toEqual([
+      [
+        { at: 1, label: false },
+        { at: 2, label: 'Peak' },
+      ],
+    ]);
   });
 
   it('change in the file, and those of the other series stay away', async () => {

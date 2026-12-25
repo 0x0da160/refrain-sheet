@@ -491,7 +491,8 @@ it sits at the left edge and the rest at the right one (`fillerNode` in
 `src/ui/grid/cell-paint.ts`).
 
 Every color choice (cells, borders, conditional formats, sheet tabs, shapes,
-charts) uses one picker, `src/ui/color-picker.ts`. Its **palette** is
+charts) uses one picker, `src/ui/color-picker.ts`. Where no color is a choice,
+the field shows it as a diagonal line. Its **palette** is
 Standard (muted, every hue of a row equally light) or Vivid (each hue as
 bright and saturated as a screen can show it), switched beside the heading
 and remembered in this browser (`refrain-csv-html.swatchPalette`; design
@@ -836,6 +837,13 @@ instead of separate popup layouts:
   to the cells when none is selected.
   Insert > Object List… (or Show All Objects in the settings) shows the
   list of every object instead, which stays open.
+- **Chart settings.** `src/ui/objects-panel/chart/` has a module for each part of
+  them. What most charts need no change of is behind a name that opens it
+  (`folded` in `fields.ts`): the names in the legend, how the marks are drawn, a
+  single value, trend lines and errors, and the background and text. An open one
+  stays open when the panel is drawn again. A setting is shown only where the type
+  of the chart has it, and the usual value of one is stored as none, so that a
+  chart goes on looking as the app draws it.
 - **Shape bar.** One picked shape (not a picture or a chart, and not one
   locked, hidden or in a protected file) gets a small toolbar 8 px under
   its box (`src/ui/grid/objects/bar.ts`, drawn by the object layer): Fill

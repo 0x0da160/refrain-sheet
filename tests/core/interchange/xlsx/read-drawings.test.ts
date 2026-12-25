@@ -229,7 +229,7 @@ describe('charts read from an .xlsx file', () => {
   });
 
   it('leaves out a kind of chart it does not have', async () => {
-    const book = await chart(`<c:radarChart>${series('B', 0)}</c:radarChart>`);
+    const book = await chart(`<c:surfaceChart>${series('B', 0)}</c:surfaceChart>`);
     expect(book.first.objects).toEqual([]);
     expect(book.losses).toEqual(['chart: 1 at S!E1']);
   });

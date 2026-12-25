@@ -10,29 +10,54 @@
  * grows or shrinks a range with the cells ({@link shiftChartSources}).
  * When the worksheet is deleted, the chart keeps the data it showed then
  * (`data` in place of `source`, see {@link embedChartData}); undoing the
- * deletion brings the range back.
- *
- * Which cells are names and which are values is read from the one range
- * itself (see {@link headingsOf}): the first row holds the series names when
- * any of its cells is text or a date, and the first column the category
- * names likewise. Names are written as their cells show them.
+ * deletion brings the range back. What the cells say is read in
+ * `src/core/workbook/chart/data.ts`.
  */
-import { cellLabel, parseRef, type FormulaValue } from '../../formula';
-import { formatCellValue, showsDates } from '../cell/number-format';
+import { cellLabel, parseRef } from '../../formula';
 import { normalizeHexColor, type NumberFormat } from '../cell/style';
+import {
+  allErrorsValid,
+  type ChartErrors,
+  type ChartLimits,
+  type ChartLinks,
+  type ChartTrend,
+  eachValid,
+  type ErrorNumbers,
+  isFlag,
+  linksValid,
+  optional,
+  trendsValid,
+  within,
+} from '../chart/analysis';
 import {
   axisValid,
   type ChartAxis,
   type ChartLabels,
   isRising,
   type LabelPart,
+  labelPlaces,
   labelsValid,
+  type LowerAxis,
 } from '../chart/axes';
 import { type ChartLine, linesValid } from '../chart/lines';
-import { type Places, placesIn, placesOf, pointRows, spread, withPlaces } from '../chart/points';
-import type { DisplayLanguageId } from '../display-language';
+import {
+  barsValid,
+  bubblesValid,
+  cardValid,
+  CHART_BLANKS,
+  type ChartBars,
+  type ChartBubbles,
+  type ChartCard,
+  type ChartPoint,
+  type ChartSlices,
+  type LabelPlace,
+  pointValid,
+  slicesValid,
+} from '../chart/looks';
 
-export const CHART_TYPES = ['bar', 'horizontalBar', 'line', 'area', 'scatter', 'pie', 'doughnut'] as const;
+export const CHART_TYPES = [
+  ...(['bar', 'horizontalBar', 'line', 'area', 'scatter', 'bubble', 'radar', 'pie', 'doughnut'] as const),
+] as const;
 export type ChartType = (typeof CHART_TYPES)[number];
 export const CHART_LEGENDS = ['right', 'left', 'top', 'bottom', 'none'] as const;
 /** `sum`: the values of a category add up. `percent`: each is its share of them all. */
@@ -40,6 +65,11 @@ export const CHART_STACKS = ['sum', 'percent'] as const;
 
 /** Whether charts of `type` show the parts of a whole, one per category, in place of two axes. */
 export const isRound = (type: ChartType): boolean => type === 'pie' || type === 'doughnut';
+
+export const isBar = (type: ChartType): boolean => type === 'bar' || type === 'horizontalBar';
+
+/** Whether the lower axis of charts of `type` has numbers, which say where each value is, in place of categories. */
+export const hasPlaces = (type: ChartType): boolean => type === 'scatter' || type === 'bubble';
 
 /** The cells a chart shows: a range of one worksheet (document rows and columns, inclusive). */
 export interface ChartSource {
@@ -57,8 +87,10 @@ export interface ChartData {
    * `name` null: the series has no name of its own ("Series 1"…). A value
    * null: no number there. `format`: the one of the first cell with a number.
    * `isHidden`: its cells are hidden, and the chart leaves such cells out.
-   * `x`: in a scatter chart, where each value is along the lower axis (null:
-   * nowhere), and `xFormat` how these numbers are written.
+   * `x`: in a scatter or bubble chart, where each value is along the lower
+   * axis (null: nowhere), and `xFormat` how these numbers are written.
+   * `sizes`: how large each bubble is. `off`: what the cells of each of its
+   * errors say, as the chart shows them now.
    */
   series: Array<{
     name: string | null;
@@ -67,16 +99,23 @@ export interface ChartData {
     isHidden?: true;
     x?: Array<number | null>;
     xFormat?: NumberFormat;
+    sizes?: Array<number | null>;
+    off?: Array<ErrorNumbers | undefined>;
   }>;
+  /** The days the categories are, for an axis of these, and how they are written. */
+  dates?: Array<number | null>;
+  dateFormat?: NumberFormat;
 }
 
 /** Where one series has its cells, each a part of one row or column, or what it has in their place. */
 export interface ChartSeries {
   /** The texts of several cells are one name. */
   name?: ChartSource | string;
-  /** In a scatter chart the numbers along the lower axis. */
+  /** In a scatter or bubble chart the numbers along the lower axis. */
   categories?: ChartSource | string[];
   values: ChartSource | Array<number | null>;
+  /** In a bubble chart how large the bubbles are. */
+  sizes?: ChartSource | Array<number | null>;
 }
 
 /** The types that one chart can have side by side. */
@@ -118,26 +157,57 @@ export interface ChartSpec {
   /** The numbers of the series that go by a second value axis, at the right, in such charts and in scatter charts. */
   secondAxis?: number[];
   y2Title?: string;
-  /** `#rrggbb` per series (round charts: per slice), in order; left out or short: the default colors. */
+  /** `#rrggbb` per series, or per category as {@link colorsCategories} says, in order; left out or short: the default colors. */
   colors?: string[];
+  /** The numbers of the series, or of the categories, that keep their place but are not filled with their color. */
+  unpainted?: number[];
+  /** Each bar of the only series has a color of its own. */
+  varied?: true;
+  /** What some of the values have of their own, per series. */
+  points?: Array<ChartPoint[] | null>;
   /** Per series, how its line looks when it is one, in order; null, left out or short: as usual. */
   lines?: Array<ChartLine | null>;
   /** Show each value next to its bar, point or slice, as `labels` says. */
   dataLabels?: true;
   labels?: ChartLabels;
   /**
-   * The axis of the categories ({@link ChartNames}), or the lower one of a
-   * scatter chart, that of the values, and the second one of these.
+   * The axis of the categories, or the lower one of a scatter or bubble
+   * chart, that of the values, and the second one of these.
    */
-  xAxis?: ChartAxis;
+  xAxis?: LowerAxis;
   yAxis?: ChartAxis;
   y2Axis?: ChartAxis;
+  /** The lines that the values of each series follow, and how far these may be off. */
+  trends?: Array<ChartTrend[] | null>;
+  errors?: Array<ChartErrors[] | null>;
+  /** Lines and bars between the lines of a chart. */
+  links?: ChartLinks;
+  /** What a line does where a value is missing; left out: it has a gap. */
+  blanks?: Exclude<(typeof CHART_BLANKS)[number], 'gap'>;
+  bars?: ChartBars;
+  slices?: ChartSlices;
+  bubbles?: ChartBubbles;
+  /** A radar chart whose lines are filled. */
+  filled?: true;
+  /** Bars and pies drawn as bodies. */
+  depth?: true;
+  card?: ChartCard;
+  /** How much shows through areas and bubbles, in percent; left out: as {@link usualClearness} says. */
+  clear?: number;
+  /** The legend is there for one name too. */
+  legendAlways?: true;
+  /** The numbers of the names ({@link legendCount}) that the legend leaves out. */
+  unlisted?: number[];
 }
 
 export const isMixed = (type: ChartType): type is MixedType => MIXED_TYPES.includes(type as MixedType);
 
 /** Whether some series of a chart of `type` can go by a second value axis. */
-export const hasSides = (type: ChartType): boolean => isMixed(type) || type === 'scatter';
+export const hasSides = (type: ChartType): boolean => isMixed(type) || hasPlaces(type);
+
+/** Whether the categories of a chart are days, each at its place in time. */
+export const hasDates = ({ type, xAxis }: ChartSpec): boolean =>
+  xAxis?.dates === true && (isMixed(type) || type === 'horizontalBar');
 
 /** The type the series number `index` is drawn as. */
 export const seriesType = ({ type, seriesTypes }: ChartSpec, index: number): ChartType =>
@@ -153,9 +223,16 @@ export function onSecondAxis({ type, secondAxis }: ChartSpec, count: number, ind
 export const seriesOn = (spec: ChartSpec, count: number, isSecond: boolean): number[] =>
   Array.from({ length: count }, (_, i) => i).filter((i) => onSecondAxis(spec, count, i) === isSecond);
 
-/** How the series of `type` are stacked: those of the chart's own type only, and points never. */
+/** Whether series of `type` can be on top of each other. */
+export const canStack = (type: ChartType): boolean => isMixed(type) || type === 'horizontalBar';
+
+/** How the series of `type` are stacked: those of the chart's own type only. */
 export const stackOf = (spec: ChartSpec, type: ChartType): ChartSpec['stacked'] =>
-  type === spec.type && type !== 'scatter' ? spec.stacked : undefined;
+  type === spec.type && canStack(type) ? spec.stacked : undefined;
+
+/** How much bars of `type` lie on each other, in percent of their width: those in a stack do as a whole. */
+export const overlapOf = (spec: ChartSpec, type: ChartType): number =>
+  spec.bars?.overlap ?? (stackOf(spec, type) === undefined ? 0 : 100);
 
 /** Whether the value axis that `series` go by shows shares of 0 to 1. */
 export const hasShares = (spec: ChartSpec, series: readonly number[]): boolean =>
@@ -176,10 +253,91 @@ export function labelPartsOf({ type, dataLabels, labels = {} }: ChartSpec, index
   return own.length > 0 ? own : ['value'];
 }
 
+/** What the labels of a chart say where there are some. */
+export function labelPartsIn({ type, labels }: ChartSpec): LabelPart[] {
+  return labelPartsOf({ type, dataLabels: true, labels: { ...labels, series: undefined } }, 0);
+}
+
+/** What the label at the value `at` of the series number `index` says: a text of its own, or the same as others. */
+export function labelAt(spec: ChartSpec, index: number, at: number): string | LabelPart[] {
+  const own = pointOf(spec, index, at)?.label;
+  if (typeof own === 'string') {
+    return own;
+  }
+  return own === true ? labelPartsIn(spec) : own === false ? [] : labelPartsOf(spec, index);
+}
+
+/** Where the labels of the series number `index` are; undefined where these have one place only. */
+export function labelPlaceOf(spec: ChartSpec, index: number): LabelPlace | undefined {
+  const type = seriesType(spec, index);
+  const places = labelPlaces(type, stackOf(spec, type) !== undefined);
+  return places.find((place) => place === spec.labels?.place) ?? places[0];
+}
+
 /** Whether the first and the last category of a chart of `count` series are at the edges: with areas, but no bars. */
 export function reachesEdges(spec: ChartSpec, count: number): boolean {
   const types = Array.from({ length: count }, (_, i) => seriesType(spec, i));
   return types.includes('area') && !types.includes('bar');
+}
+
+/** Whether the values of a series of `type` are on a line. */
+export const isLined = (type: ChartType): boolean =>
+  type === 'line' || type === 'scatter' || type === 'radar';
+
+/** Whether a chart of `count` series has lines, for which a missing value can be something else than a gap. */
+export const hasLines = (spec: ChartSpec, count: number): boolean =>
+  Array.from({ length: count }, (_, i) => seriesType(spec, i)).some(isLined);
+
+/** Whether a chart of `count` series is drawn as bodies: one of bars alone, or a pie. */
+export const isDeep = (spec: ChartSpec, count: number): boolean =>
+  spec.depth === true &&
+  (spec.type === 'pie' ||
+    (isBar(spec.type) &&
+      Array.from({ length: count }, (_, i) => i).every(
+        (i) => seriesType(spec, i) === spec.type && !onSecondAxis(spec, count, i),
+      )));
+
+/** Whether the series of a chart are areas around its middle. */
+export const isFilled = ({ type, filled }: ChartSpec): boolean => type === 'radar' && filled === true;
+
+/** How much shows through what series of `type` are filled with, in percent: areas in stacks hide none of the others. */
+export const usualClearness = (spec: ChartSpec, type: ChartType): number =>
+  type === 'area'
+    ? stackOf(spec, type) === undefined
+      ? 75
+      : 30
+    : type === 'bubble'
+      ? 25
+      : type === 'radar' && isFilled(spec)
+        ? 50
+        : 0;
+
+export const clearness = (spec: ChartSpec, type: ChartType): number => {
+  const usual = usualClearness(spec, type);
+  return usual === 0 ? 0 : (spec.clear ?? usual);
+};
+
+/**
+ * How many names a legend has: those of the series and, after them, of their
+ * trend lines, or in charts with colors for the categories those of these.
+ */
+export const legendCount = (spec: ChartSpec, series: number, categories: number): number =>
+  colorsCategories(spec, series) ? categories : series + trendsOf(spec, series).length;
+
+/** Whether a chart with `count` names for a legend shows one. */
+export const hasLegend = ({ legend, legendAlways }: ChartSpec, count: number): boolean =>
+  legend !== 'none' && (count >= 2 || (legendAlways === true && count === 1));
+
+/** The trend lines of the `count` series of a chart, in order, each with the number of its series. */
+export const trendsOf = (spec: ChartSpec, count: number): Array<{ trend: ChartTrend; index: number }> =>
+  Array.from({ length: count }, (_, index) => index).flatMap((index) =>
+    hasExtras(spec, count, index) ? (spec.trends?.[index] ?? []).map((trend) => ({ trend, index })) : [],
+  );
+
+/** Whether the series number `index` of a chart of `count` can have trend lines and errors. */
+export function hasExtras(spec: ChartSpec, count: number, index: number): boolean {
+  const type = seriesType(spec, index);
+  return !isRound(type) && type !== 'radar' && !isDeep(spec, count) && stackOf(spec, type) === undefined;
 }
 
 /** `spec` without the settings `keys`. */
@@ -234,7 +392,25 @@ const DEFAULT_CHART_COLORS = [
   '#e34948',
 ] as const;
 
-/** The color of series (round charts: slice) `index`. */
+/** Whether the colors of a chart of `count` series are those of its categories: in round charts, and in others that say so. */
+export const colorsCategories = (spec: ChartSpec, count: number): boolean =>
+  isRound(spec.type) || (spec.varied === true && count === 1 && isBar(seriesType(spec, 0)));
+
+/** What the value `at` of the series number `index` has of its own. */
+export const pointOf = ({ points }: ChartSpec, index: number, at: number): ChartPoint | undefined =>
+  points?.[index]?.find((point) => point.at === at);
+
+/** The color of the value `at` of the series number `index` of `count`; `none` when it is not filled. */
+export const pointColor = (spec: ChartSpec, count: number, index: number, at: number): string =>
+  pointOf(spec, index, at)?.color ?? paintOf(spec, count, colorsCategories(spec, count) ? at : index);
+
+/** What the series, or the category, `index` of a chart of `count` series is filled with; lines and marks always are. */
+export function paintOf(spec: ChartSpec, count: number, index: number): string {
+  const isLine = !colorsCategories(spec, count) && !isFilled(spec) && isLined(seriesType(spec, index));
+  return !isLine && spec.unpainted?.includes(index) ? 'none' : chartColor(spec, index);
+}
+
+/** The color of the series, or of the category, `index` ({@link colorsCategories}). */
 export function chartColor(spec: ChartSpec, index: number): string {
   return spec.colors?.[index] ?? DEFAULT_CHART_COLORS[index % DEFAULT_CHART_COLORS.length];
 }
@@ -266,11 +442,13 @@ function sourceValid(s: ChartSource): boolean {
 /** Whether `s` is a part of one row or one column. */
 const isStrip = (s: ChartSource): boolean => sourceValid(s) && (s.top === s.bottom || s.left === s.right);
 
+/** Whether `value` is a strip of cells, or a list in place of them whose items pass `test`. */
+const list = (value: unknown, test: (item: unknown) => boolean): boolean =>
+  Array.isArray(value)
+    ? value.length <= MAX_CHART_CATEGORIES && value.every(test)
+    : isStrip(value as ChartSource);
+
 function seriesValid(all: ChartSeries[]): boolean {
-  const list = (value: unknown, test: (item: unknown) => boolean): boolean =>
-    Array.isArray(value)
-      ? value.length <= MAX_CHART_CATEGORIES && value.every(test)
-      : isStrip(value as ChartSource);
   return (
     Array.isArray(all) &&
     all.length <= MAX_CHART_SERIES &&
@@ -280,6 +458,7 @@ function seriesValid(all: ChartSeries[]): boolean {
         s !== null &&
         (s.name === undefined || text(s.name) || (typeof s.name !== 'string' && isStrip(s.name))) &&
         (s.categories === undefined || list(s.categories, text)) &&
+        (s.sizes === undefined || list(s.sizes, isValue)) &&
         list(s.values, isValue),
     )
   );
@@ -292,10 +471,14 @@ function dataValid(d: ChartData): boolean {
     return false;
   }
   const n = d.categories.length;
+  const isList = (own: Array<number | null> | undefined): boolean =>
+    own === undefined || (Array.isArray(own) && own.length === n && own.every(isValue));
   return (
     n <= MAX_CHART_CATEGORIES &&
     d.series.length <= MAX_CHART_SERIES &&
     d.categories.every(text) &&
+    isList(d.dates) &&
+    axisValid({ format: d.dateFormat }) &&
     d.series.every(
       (s) =>
         typeof s === 'object' &&
@@ -306,7 +489,8 @@ function dataValid(d: ChartData): boolean {
         s.values.every(isValue) &&
         axisValid({ format: s.format }) &&
         axisValid({ format: s.xFormat }) &&
-        (s.x === undefined || (Array.isArray(s.x) && s.x.length === n && s.x.every(isValue))),
+        isList(s.x) &&
+        isList(s.sizes),
     )
   );
 }
@@ -325,8 +509,6 @@ function mixValid({ seriesTypes, secondAxis }: ChartSpec): boolean {
  * ranges exist is checked against the workbook, {@link chartSourceFits}).
  */
 export function chartSpecValid(spec: ChartSpec): boolean {
-  const optional = <T>(value: T | undefined, test: (value: T) => boolean): boolean =>
-    value === undefined || test(value);
   return (
     typeof spec === 'object' &&
     spec !== null &&
@@ -354,11 +536,35 @@ export function chartSpecValid(spec: ChartSpec): boolean {
         colors.every((c) => typeof c === 'string' && normalizeHexColor(c) === c),
     ) &&
     optional(spec.lines, (lines) => linesValid(lines, MAX_CHART_SERIES)) &&
-    [spec.seriesInRows, spec.shownOnly, spec.dataLabels, spec.reverse].every(
-      (flag) => flag === undefined || flag === true,
-    )
+    [spec.seriesInRows, spec.shownOnly, spec.dataLabels, spec.reverse].every(isFlag) &&
+    extrasValid(spec)
   );
 }
+
+const LIMITS: ChartLimits = {
+  series: MAX_CHART_SERIES,
+  isText: text,
+  isCells: (value) => list(value, (n) => typeof n === 'number' && Number.isFinite(n)),
+};
+
+/** Whether what a chart shows beside its values, and how it looks, is in range. */
+const extrasValid = (spec: ChartSpec): boolean =>
+  trendsValid(spec.trends, LIMITS) &&
+  allErrorsValid(spec.errors, LIMITS) &&
+  eachValid(spec.points, LIMITS, MAX_CHART_CATEGORIES, (own) =>
+    pointValid(own, MAX_CHART_CATEGORIES, text),
+  ) &&
+  linksValid(spec.links) &&
+  barsValid(spec.bars) &&
+  slicesValid(spec.slices, MAX_CHART_CATEGORIES) &&
+  bubblesValid(spec.bubbles) &&
+  cardValid(spec.card) &&
+  optional(spec.blanks, (own) => own !== ('gap' as string) && CHART_BLANKS.includes(own)) &&
+  [spec.unlisted, spec.unpainted].every((all) =>
+    optional(all, (own) => isRising(own, MAX_CHART_CATEGORIES)),
+  ) &&
+  optional(spec.clear, within(0, 100)) &&
+  [spec.varied, spec.filled, spec.depth, spec.legendAlways].every(isFlag);
 
 /** Whether a chart's range lies inside a worksheet of `rows` × `cols`. */
 export function chartSourceFits(source: ChartSource, rows: number, cols: number): boolean {
@@ -368,11 +574,21 @@ export function chartSourceFits(source: ChartSource, rows: number, cols: number)
 export const isSource = (value: unknown): value is ChartSource =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
+/** The cells that say how far values of `errors` may be off. */
+const errorCells = ({ errors }: ChartSpec): ChartSource[] =>
+  (errors ?? []).flatMap((own) =>
+    (own ?? []).flatMap(({ plus, minus }) => [plus, minus].filter((cells) => isSource(cells))),
+  );
+
 /** Every range of cells the chart shows. */
-export const sourcesOf = ({ source, series }: ChartSpec): ChartSource[] =>
-  source
-    ? [source]
-    : (series ?? []).flatMap((s) => [s.name, s.categories, s.values].filter((own) => isSource(own)));
+export const sourcesOf = (spec: ChartSpec): ChartSource[] => [
+  ...(spec.source
+    ? [spec.source]
+    : (spec.series ?? []).flatMap((s) =>
+        [s.name, s.categories, s.values, s.sizes].filter((own) => isSource(own)),
+      )),
+  ...errorCells(spec),
+];
 
 /** `spec` with each of its ranges as `change` gives it back; itself when that changes none. */
 export function mapSources(spec: ChartSpec, change: (source: ChartSource) => ChartSource): ChartSpec {
@@ -391,21 +607,50 @@ export function mapSources(spec: ChartSpec, change: (source: ChartSource) => Cha
             ...(s.name === undefined ? {} : { name: own(s.name) }),
             ...(s.categories === undefined ? {} : { categories: own(s.categories) }),
             values: own(s.values),
+            ...(s.sizes === undefined ? {} : { sizes: own(s.sizes) }),
           })),
         }
+      : {}),
+    ...(errorCells(spec).length > 0
+      ? { errors: spec.errors!.map((all) => all && all.map((one) => withErrorCells(one, own))) }
       : {}),
   };
   return isOther ? next : spec;
 }
 
+/** `errors` with its cells as `change` gives them back. */
+const withErrorCells = (
+  errors: ChartErrors,
+  change: (own: ChartSource | number[]) => ChartSource | number[],
+): ChartErrors => ({
+  ...errors,
+  ...(errors.plus ? { plus: change(errors.plus) } : {}),
+  ...(errors.minus ? { minus: change(errors.minus) } : {}),
+});
+
 /** `spec` with `data` in place of the cells it shows. */
 export const withKeptData = (spec: ChartSpec, data: ChartData | null | undefined): ChartSpec => ({
   ...without(spec, 'source', 'series', 'seriesInRows', 'shownOnly'),
+  ...(errorCells(spec).length > 0 ? { errors: keptErrors(spec, data) } : {}),
   data: {
     categories: data?.categories ?? [],
-    series: (data?.series ?? []).map(({ isHidden: _, ...own }) => own),
+    series: (data?.series ?? []).map(({ isHidden: _, off: _off, ...own }) => own),
+    ...(data?.dates ? { dates: data.dates } : {}),
+    ...(data?.dateFormat ? { dateFormat: data.dateFormat } : {}),
   },
 });
+
+/** The errors of `spec` with the numbers in `data` in place of the cells they were read from. */
+const keptErrors = ({ errors }: ChartSpec, data: ChartData | null | undefined): ChartSpec['errors'] =>
+  errors!.map(
+    (all, i) =>
+      all &&
+      all.map((one, n) => {
+        const numbers = data?.series[i]?.off?.[n];
+        const listed = (side: 'plus' | 'minus'): number[] => (numbers?.[side] ?? []).map((v) => v ?? 0);
+        return withErrorCells(one, (own) => (own === one.plus ? listed('plus') : listed('minus')));
+      }),
+  );
 
 /** A chart's range as `A1:C5` (top-left first, as the file writes it). */
 export function chartRangeLabel(s: Omit<ChartSource, 'sheetId'>): string {
@@ -426,347 +671,4 @@ export function parseChartRange(text: string): Omit<ChartSource, 'sheetId'> | nu
     bottom: Math.max(a.row, b.row),
     right: Math.max(a.col, b.col),
   };
-}
-
-// ----- The data a chart shows -----
-
-/** A worksheet, as far as a chart looks at it: how its cells are to be written. */
-export interface ChartSheet {
-  getStyle(row: number, col: number): { numberFormat?: NumberFormat } | null;
-}
-
-/** What a chart reads its cells through (a `Workbook`). */
-export interface ChartCells<S extends ChartSheet> {
-  readonly displayLanguage: DisplayLanguageId;
-  sheetById(id: string): S | null;
-  evaluateInSheet(sheet: S, row: number, col: number): FormulaValue;
-  /** Whether a row or column is hidden, by hand or by the filter of its worksheet. */
-  isLineHidden(sheet: S, axis: 'row' | 'col', line: number): boolean;
-}
-
-/** One cell of a chart: its value, and how it is written. */
-export interface ChartCell {
-  value: FormulaValue;
-  format?: NumberFormat;
-}
-
-export const chartCell = <S extends ChartSheet>(
-  book: ChartCells<S>,
-  sheet: S | null,
-  row: number,
-  col: number,
-): ChartCell =>
-  sheet
-    ? { value: book.evaluateInSheet(sheet, row, col), format: sheet.getStyle(row, col)?.numberFormat }
-    : { value: { type: 'empty' } };
-
-type Shown = Pick<ChartSpec, 'shownOnly'>;
-type SheetAxis = 'row' | 'col';
-
-/** The first rows or columns `from` to `to` that a chart shows, as many as it can. */
-function linesShown<S extends ChartSheet>(
-  book: ChartCells<S>,
-  sheet: S,
-  axis: SheetAxis,
-  [from, to]: readonly [from: number, to: number],
-  { shownOnly }: Shown,
-): number[] {
-  const lines: number[] = [];
-  for (let line = from; line <= to && lines.length < MAX_CHART_CATEGORIES; line++) {
-    if (!shownOnly || !book.isLineHidden(sheet, axis, line)) lines.push(line);
-  }
-  return lines;
-}
-
-/** A strip of cells in one row or column: the axis it runs along, its lines there, and the line it is in. */
-const runOf = ({
-  top,
-  left,
-  bottom,
-  right,
-}: ChartSource): { axis: SheetAxis; along: [number, number]; at: number } =>
-  bottom > top
-    ? { axis: 'row', along: [top, bottom], at: left }
-    : { axis: 'col', along: [left, right], at: top };
-
-/**
- * The cells of the strip `source` that a chart shows, as many as it can. The
- * names of a series and of the categories count also where they are in a
- * hidden line themselves ({@link isStripHidden}). Strips in the same lines
- * are looked at once when they are given the same `known`.
- */
-export function cellsShown<S extends ChartSheet>(
-  book: ChartCells<S>,
-  source: ChartSource,
-  spec: Shown,
-  known = new Map<string, readonly number[]>(),
-): Array<[row: number, col: number]> {
-  const sheet = book.sheetById(source.sheetId);
-  if (!sheet) {
-    return [];
-  }
-  const { axis, along, at } = runOf(source);
-  const key = JSON.stringify([source.sheetId, axis, along, spec.shownOnly]);
-  const lines = known.get(key) ?? linesShown(book, sheet, axis, along, spec);
-  known.set(key, lines);
-  return lines.map((line) => (axis === 'row' ? [line, at] : [at, line]));
-}
-
-/** Whether the values in the strip `source` are in a column or row that a chart leaves out. */
-export function isStripHidden<S extends ChartSheet>(
-  book: ChartCells<S>,
-  source: ChartSource,
-  { shownOnly }: Shown,
-): boolean {
-  const sheet = book.sheetById(source.sheetId);
-  const { axis, at } = runOf(source);
-  return shownOnly === true && sheet !== null && book.isLineHidden(sheet, axis === 'row' ? 'col' : 'row', at);
-}
-
-const isText = ({ value }: ChartCell): boolean => value.type === 'string' && value.value.trim() !== '';
-const isDate = ({ value, format }: ChartCell): boolean => value.type === 'number' && showsDates(format);
-
-/** Which of the cells of a block are names. */
-export interface ChartHeadings {
-  /** Whether the first row has the names of the series. */
-  names: boolean;
-  /** Whether the first column has those of the categories. */
-  categories: boolean;
-}
-
-/**
- * The headings in a block of `rows` × `cols` cells whose series run down the
- * columns: the first row when any of its cells is text, or a date over what
- * is none, and the first column likewise, or when the corner above it is
- * empty. For points, the first column says where they are, whatever it has.
- */
-export function headingsOf(
-  at: (row: number, col: number) => ChartCell,
-  rows: number,
-  cols: number,
-  type: ChartType,
-): ChartHeadings {
-  const rowCount = Math.min(rows, MAX_CHART_CATEGORIES + 1);
-  const colCount = Math.min(cols, MAX_CHART_SERIES + 1);
-  let names = false;
-  for (let c = 0; c < colCount && rows > 1 && !names; c++) {
-    names = (c > 0 || cols === 1) && (isText(at(0, c)) || (isDate(at(0, c)) && !isDate(at(1, c))));
-  }
-  let categories = type === 'scatter' && cols > 1;
-  for (let r = names ? 1 : 0; r < rowCount && cols > 1 && !categories; r++) {
-    categories = isText(at(r, 0)) || (isDate(at(r, 0)) && !isDate(at(r, 1)));
-  }
-  // An empty corner above text names is a label too.
-  return { names, categories: categories || (names && cols > 1 && at(0, 0).value.type === 'empty') };
-}
-
-/**
- * The categories and series a chart shows now: the values of its cells, or
- * its kept `data`. Null when its worksheet is gone.
- */
-export function chartData<S extends ChartSheet>(book: ChartCells<S>, spec: ChartSpec): ChartData | null {
-  if (spec.series) {
-    return seriesData(book, spec, spec.series);
-  }
-  if (spec.data) {
-    return spec.type === 'scatter' ? withPlaces(spec.data) : spec.data;
-  }
-  const source = spec.source;
-  const sheet = source ? book.sheetById(source.sheetId) : null;
-  if (!source || !sheet) {
-    return null;
-  }
-  // Series run down the columns: read [series][point] either way.
-  const inRows = spec.seriesInRows === true;
-  const rows = inRows ? source.right - source.left + 1 : source.bottom - source.top + 1;
-  const cols = inRows ? source.bottom - source.top + 1 : source.right - source.left + 1;
-  const at = (r: number, c: number): ChartCell =>
-    inRows
-      ? chartCell(book, sheet, source.top + c, source.left + r)
-      : chartCell(book, sheet, source.top + r, source.left + c);
-  const headings = headingsOf(at, rows, cols, spec.type);
-  const first = headings.names ? 1 : 0;
-  const [start, from] = inRows ? [source.left, source.top] : [source.top, source.left];
-  const lines = linesShown(book, sheet, inRows ? 'col' : 'row', [start + first, start + rows - 1], spec);
-  const points = lines.map((line) => line - start);
-  const down = (c: number): ChartCell[] => points.map((r) => at(r, c));
-  const places = spec.type === 'scatter' ? placesIn(headings.categories ? down(0) : points.map(noCell)) : {};
-  const series: ChartData['series'] = [];
-  for (let c = headings.categories ? 1 : 0; c < cols && series.length < MAX_CHART_SERIES; c++) {
-    const name = headings.names ? nameOf(at(0, c), book) : null;
-    const isGone = spec.shownOnly === true && book.isLineHidden(sheet, inRows ? 'row' : 'col', from + c);
-    series.push({ name, ...(isGone ? hiddenValues(points.length) : valuesOf(down(c))), ...places });
-  }
-  return {
-    categories: headings.categories
-      ? down(0).map((cell) => categoryOf(cell, book, spec))
-      : points.map((_, i) => String(i + 1)),
-    series,
-  };
-}
-
-const noCell = (): ChartCell => ({ value: { type: 'empty' } });
-
-const hiddenValues = (count: number): Pick<ChartData['series'][number], 'values' | 'isHidden'> => ({
-  values: new Array<number | null>(count).fill(null),
-  isHidden: true,
-});
-
-/** What `cell` says, as it shows it. */
-const nameOf = ({ value, format }: ChartCell, book: { displayLanguage: DisplayLanguageId }): string =>
-  formatCellValue(value, format, book.displayLanguage).slice(0, MAX_CHART_TEXT);
-
-/** The name of a category: a number or a date as the axis writes them, when that has a format of its own. */
-export function categoryOf(
-  cell: ChartCell,
-  book: { displayLanguage: DisplayLanguageId },
-  { xAxis }: Pick<ChartSpec, 'xAxis'>,
-): string {
-  const isOwn = xAxis?.format !== undefined && cell.value.type === 'number';
-  return nameOf(isOwn ? { value: cell.value, format: xAxis.format ?? undefined } : cell, book);
-}
-
-const numberOf = ({ value }: ChartCell): number | null =>
-  value.type === 'number' && Number.isFinite(value.value) ? value.value : null;
-
-/** The values of a series in `cells`, and how the first of them is written. */
-function valuesOf(cells: readonly ChartCell[]): Pick<ChartData['series'][number], 'values' | 'format'> {
-  const format = cells.find((cell) => numberOf(cell) !== null)?.format;
-  return { values: cells.map(numberOf), ...(format ? { format } : {}) };
-}
-
-/**
- * What the series `all`, with cells of their own, show: as many categories as
- * the longest has values, named by the first that has names. In a pie only
- * the first series counts. In a scatter chart each has places of its own, or
- * those of the first.
- */
-function seriesData<S extends ChartSheet>(
-  book: ChartCells<S>,
-  spec: ChartSpec,
-  all: readonly ChartSeries[],
-): ChartData {
-  const known = new Map<string, readonly number[]>();
-  const cellsOf = (own: ChartSource, shown: Shown = spec): ChartCell[] => {
-    const sheet = book.sheetById(own.sheetId);
-    return cellsShown(book, own, shown, known).map(([row, col]) => chartCell(book, sheet, row, col));
-  };
-  const named = (own: ChartSource): string =>
-    cellsOf(own, {})
-      .map((cell) => nameOf(cell, book))
-      .filter(Boolean)
-      .join(' ')
-      .slice(0, MAX_CHART_TEXT);
-  type Values = Pick<ChartData['series'][number], 'values' | 'format' | 'isHidden'>;
-  const valuesFrom = (own: ChartSource): Values =>
-    isStripHidden(book, own, spec) ? hiddenValues(0) : valuesOf(cellsOf(own));
-  const isScatter = spec.type === 'scatter';
-  const placesFrom = (own: ChartSeries['categories']): Places =>
-    isSource(own) ? placesIn(cellsOf(own)) : own ? { x: placesOf(own) } : {};
-  const read = all.map(({ name, categories, values }) => ({
-    places: isScatter ? placesFrom(categories) : {},
-    name: isSource(name) ? named(name) : name,
-    categories: isSource(categories)
-      ? cellsOf(categories).map((cell) => categoryOf(cell, book, spec))
-      : categories,
-    ...(isSource(values) ? valuesFrom(values) : ({ values } as Values)),
-  }));
-  const shown = read.slice(0, spec.type === 'pie' ? 1 : read.length);
-  const count = Math.max(0, ...shown.map((s) => Math.max(s.values.length, s.categories?.length ?? 0)));
-  const first = read.find((s) => s.categories !== undefined);
-  const names = first?.categories;
-  const placed = ({ places }: (typeof read)[number]): Places =>
-    isScatter
-      ? spread(places.x ? places : (first?.places ?? placesIn(Array.from({ length: count }, noCell))), count)
-      : {};
-  return {
-    categories: Array.from({ length: count }, (_, i) => names?.[i] ?? String(i + 1)),
-    series: read.map((own) => ({
-      name: own.name || null,
-      values: Array.from({ length: count }, (_, i) => own.values[i] ?? null),
-      ...(own.format ? { format: own.format } : {}),
-      ...(own.isHidden ? { isHidden: true as const } : {}),
-      ...placed(own),
-    })),
-  };
-}
-
-/**
- * The data that a chart of `type` keeps, as rows of text: series names across
- * the first row (an unnamed series as `seriesName(n)`), category names, or
- * the places of points, down the first column, and each value (empty: none).
- * The shape {@link chartData} reads back as the same data, and
- * {@link chartDataFromRows} too.
- */
-export function chartDataToRows(
-  data: ChartData,
-  type: ChartType,
-  seriesName: (n: number) => string,
-): string[][] {
-  const written = (value: number | null): string => (value === null ? '' : String(value));
-  return [
-    ['', ...data.series.map((s, i) => s.name ?? seriesName(i + 1))],
-    ...(type === 'scatter'
-      ? pointRows(data).map((row) => row.map(written))
-      : data.categories.map((category, r) => [category, ...data.series.map((s) => written(s.values[r]))])),
-  ];
-}
-
-/** Rows as {@link chartDataToRows} writes them (typed or pasted) as chart data, within the limits. */
-export function chartDataFromRows(rows: readonly (readonly string[])[]): ChartData {
-  const header = rows[0] ?? [];
-  const body = rows.slice(1, MAX_CHART_CATEGORIES + 1);
-  const width = Math.min(Math.max(header.length, ...body.map((row) => row.length)) - 1, MAX_CHART_SERIES);
-  const cut = (text: string | undefined): string => (text ?? '').slice(0, MAX_CHART_TEXT);
-  return {
-    categories: body.map((row) => cut(row[0])),
-    series: Array.from({ length: Math.max(0, width) }, (_, i) => ({
-      name: cut(header[i + 1]) || null,
-      values: body.map((row) => {
-        const text = (row[i + 1] ?? '').trim();
-        const value = Number(text);
-        return text !== '' && Number.isFinite(value) ? value : null;
-      }),
-    })),
-  };
-}
-
-/**
- * The block of filled cells around (`row`, `col`), for a chart inserted
- * from a single selected cell: grown one row or column at a time while
- * the next one holds anything, up to the chart limits.
- */
-export function dataRegionAround(
-  filled: (row: number, col: number) => boolean,
-  row: number,
-  col: number,
-  rows: number,
-  cols: number,
-): { top: number; left: number; bottom: number; right: number } {
-  let top = row;
-  let left = col;
-  let bottom = row;
-  let right = col;
-  const rowHas = (r: number): boolean => {
-    for (let c = left; c <= right; c++) if (filled(r, c)) return true;
-    return false;
-  };
-  const colHas = (c: number): boolean => {
-    for (let r = top; r <= bottom; r++) if (filled(r, c)) return true;
-    return false;
-  };
-  for (let grew = true; grew;) {
-    const tall = bottom - top < MAX_CHART_CATEGORIES;
-    const wide = right - left < MAX_CHART_SERIES;
-    const up = top > 0 && tall && rowHas(top - 1);
-    const down = bottom < rows - 1 && tall && rowHas(bottom + 1);
-    const back = left > 0 && wide && colHas(left - 1);
-    const on = right < cols - 1 && wide && colHas(right + 1);
-    top -= up ? 1 : 0;
-    bottom += down ? 1 : 0;
-    left -= back ? 1 : 0;
-    right += on ? 1 : 0;
-    grew = up || down || back || on;
-  }
-  return { top, left, bottom, right };
 }

@@ -7,38 +7,78 @@
  */
 import {
   chartColor,
+  clearness,
   type ChartSource,
   type ChartSpec,
+  type ChartType,
+  colorsCategories,
+  hasLines,
+  hasPlaces,
+  isDeep,
+  isFilled,
+  isLined,
   hasSides,
   isMixed,
   isRound,
   isSource,
-  labelPartsOf,
+  labelPlaceOf,
   MAX_CHART_SERIES,
   onSecondAxis,
+  paintOf,
+  pointOf,
   seriesType,
+  stackOf,
 } from '../../../workbook/sheet/charts';
-import { lineOf } from '../../../workbook/chart/lines';
+import { type LineLook, lineOf } from '../../../workbook/chart/lines';
 import type { DisplayLanguageId } from '../../../workbook/display-language';
 import type { Worksheet } from '../../../workbook/worksheet';
-import { type Area, isPartOnSheet, overlaps, readArea } from '../area';
-import { arrange, AXIS_ORDER, canTurn } from './arrange';
+import { cellCount, isPartOnSheet, overlaps } from '../area';
+import { impliedPlace } from './numbers';
+import { arrange, AXIS_ORDER, canTurn, PLOT_ORDER } from './arrange';
 import { withReference } from './cache';
-import { innermost, POINT_PARTS } from './layout';
+import { linksXml } from './extras';
+import { withExtras } from './extras-patch';
+import { withLabels } from './label-patch';
+import { merged } from './merge';
+import { SIZES } from './layout';
 import { colored, markerIn, withLine } from './lines';
-import { LABEL_FLAGS, labelFormat } from './numbers';
+import { hasOtherTexts, headingSize, titleSize, withTexts } from './texts';
 import { hasDepth, isAxis, isPlot, numberIn, type Plot, PlotArea, type PlotKind } from './plots';
-import { labelsXml, legendPlace, legendXml, solid, titleXml, val } from './write';
-import { attrOf, innerText, mapElements, onTag, textIn } from '../move/xml';
+import {
+  areaIn,
+  isSameCells,
+  isSameNames,
+  nameIn,
+  numbered,
+  partName,
+  POINT_ORDER,
+  renamed,
+  SERIES_ORDER,
+  type SourceName,
+  SOURCES,
+  withSlice,
+} from './series-parts';
+import {
+  fillXml,
+  legendPlace,
+  legendXml,
+  rotationXml,
+  solid,
+  spaceXml,
+  textsXml,
+  titleXml,
+  val,
+} from './write';
+import { attrOf, mapElements } from '../move/xml';
 import { FILLS, Fitting, SHAPE_ORDER } from '../patch/object';
 import {
+  childOf,
   onChild,
   pieceOf,
   putTogether,
   type RawChild,
   type RawElement,
   takeApart,
-  withAttr,
   withChild,
   within,
 } from '../raw-xml';
@@ -50,29 +90,23 @@ const CHART_ORDER = [
 ];
 const TITLE_ORDER = ['tx', 'layout', 'overlay', 'spPr', 'txPr', 'extLst'];
 const LEGEND_ORDER = ['legendPos', 'legendEntry', 'layout', 'overlay', 'spPr', 'txPr', 'extLst'];
-const SERIES_ORDER = [
-  ...['idx', 'order', 'tx', 'spPr', 'invertIfNegative', 'pictureOptions', 'marker', 'explosion', 'dPt'],
-  ...['dLbls', 'trendline', 'errBars', 'cat', 'val', 'xVal', 'yVal', 'smooth', 'shape', 'extLst'],
-];
-const LABELS_ORDER = [
-  ...['dLbl', 'delete', 'numFmt', 'spPr', 'txPr', 'dLblPos', 'showLegendKey', 'showVal', 'showCatName'],
-  ...[
-    'showSerName',
-    'showPercent',
-    'showBubbleSize',
-    'separator',
-    'showLeaderLines',
-    'leaderLines',
-    'extLst',
-  ],
-];
-/** What of a series says which cells it shows. */
-const SOURCES = ['tx', 'cat', 'val'] as const;
-type SourceName = (typeof SOURCES)[number];
+/** What the app has a series by, for each of these. */
+const CELLS_OF = { tx: 'name', cat: 'categories', val: 'values', [SIZES]: 'sizes' } as const;
+/** The elements of a plot that settings of a chart are written as. */
+const PLOT_PARTS: Readonly<Record<string, (spec: ChartSpec) => unknown>> = {
+  gapWidth: ({ bars }) => bars?.gap,
+  overlap: ({ bars }) => bars?.overlap,
+  firstSliceAng: ({ slices }) => slices?.start,
+  holeSize: ({ slices }) => slices?.hole,
+  bubbleScale: ({ bubbles }) => bubbles?.scale,
+  sizeRepresents: ({ bubbles }) => bubbles?.byWidth,
+  varyColors: ({ varied }) => varied,
+};
 /** What a series keeps in a plot of another type. */
 const KEPT_ANYWHERE = ['idx', 'order', 'trendline', 'errBars'];
 /** What of a chart is about plots with depth. */
 const DEPTH = ['view3D', 'floor', 'sideWall', 'backWall'];
+const VIEW_ORDER = ['rotX', 'hPercent', 'rotY', 'depthPercent', 'rAngAx', 'perspective', 'extLst'];
 
 /** What a chart of the file is to be made of. */
 interface ChartNow {
@@ -104,10 +138,21 @@ export function patchChart(
   if (before === now && !patcher.isMadeOver) {
     return xml;
   }
-  return patcher.isMadeOver && own.children.some(({ name }) => name === 'pivotSource')
-    ? null
-    : mapElements(xml, new Map([['chart', (known) => patcher.patch(known)]]));
+  if (patcher.isMadeOver && own.children.some(({ name }) => name === 'pivotSource')) {
+    return null;
+  }
+  const patched = mapElements(xml, new Map([['chart', (known) => patcher.patch(known)]]));
+  return patcher.differs('card') ? patcher.card(patched) : patched;
 }
+
+/** The root of a chart part. */
+const SPACE_ORDER = [
+  ...['date1904', 'lang', 'roundedCorners', 'AlternateContent', 'style', 'clrMapOvr', 'pivotSource'],
+  ...['protection', 'chart', 'spPr', 'txPr', 'externalData', 'printSettings', 'userShapes', 'extLst'],
+];
+/** How many colors a theme has for series. */
+const THEME_COLORS = 6;
+const AREA_ORDER = ['layout', 'dTable', 'spPr', 'extLst'];
 
 class ChartPatcher {
   /** The chart written anew. */
@@ -120,7 +165,7 @@ class ChartPatcher {
   /** How many of these series the app has. */
   private readonly count: number;
   /** Whether it is of a type that its plots cannot show. */
-  private readonly isOtherType: boolean;
+  private isOtherType: boolean;
   /** Whether it shows other cells or data. */
   private isReread: boolean;
   /** Whether it has the values of hidden cells now, or no longer. */
@@ -146,9 +191,13 @@ class ChartPatcher {
         ? // Plots with depth have no others beside them.
           names.some(hasDepth) && this.own.series.some((_, i) => this.moves(i))
         : this.differs('type') && !(canTurn(before, now, names) && this.own.valueAxes.length < 2);
+    // Bodies have plots of their own, and filled series looks of their own.
+    this.isOtherType ||=
+      isDeep(before, this.count) !== isDeep(now, this.series.length) || isFilled(before) !== isFilled(now);
     this.isRestored = this.differs('shownOnly');
     // The first column of one range is where points are, whatever is in it.
-    const isRearranged = !!now.source && (before.type === 'scatter') !== (now.type === 'scatter');
+    const shapeOf = ({ type }: ChartSpec): string => (hasPlaces(type) ? type : '');
+    const isRearranged = !!now.source && shapeOf(before) !== shapeOf(now);
     this.isReread =
       this.differs('source', 'series', 'seriesInRows') ||
       isRearranged ||
@@ -194,8 +243,7 @@ class ChartPatcher {
     }
     const own = this.own.series.map(({ own: { xml } }) => xml).filter((xml, i) => this.hasSeries(xml, i));
     const isSame = (name: SourceName, i: number): boolean => {
-      const cells =
-        source ?? series?.[i]?.[name === 'tx' ? 'name' : name === 'cat' ? 'categories' : 'values'];
+      const cells = source ?? series?.[i]?.[CELLS_OF[name]];
       const sheet = isSource(cells) ? sheetOf(cells) : null;
       const at = areaIn(own[i], name);
       // What the app has no cells for stays as it is.
@@ -209,7 +257,7 @@ class ChartPatcher {
       own.length !== this.series.length || own.some((_, i) => !names.every((name) => isSame(name, i)));
   }
 
-  private differs(...keys: ReadonlyArray<keyof ChartSpec>): boolean {
+  differs(...keys: ReadonlyArray<keyof ChartSpec>): boolean {
     return keys.some((key) => JSON.stringify(this.before[key]) !== JSON.stringify(this.now[key]));
   }
 
@@ -217,6 +265,9 @@ class ChartPatcher {
     const { now, isOtherType } = this;
     const settled = within(chart, 'plotArea', (own) => {
       let area = isOtherType ? this.otherPlots(own) : this.samePlots();
+      if (this.before.card?.plot !== now.card?.plot) {
+        area = this.renewed(area, AREA_ORDER, ['spPr'], childOf(this.fresh, 'plotArea'));
+      }
       if (isOtherType || this.differs('xTitle')) {
         area = this.axisTitle(area, null, now.xTitle);
       }
@@ -225,12 +276,76 @@ class ChartPatcher {
       }
       return isOtherType || this.differs('y2Title') ? this.axisTitle(area, 1, now.y2Title) : area;
     });
-    const shown = this.isRestored
-      ? onChild(settled, CHART_ORDER, 'plotVisOnly', () =>
-          this.fitting.child(val('plotVisOnly', now.shownOnly === true)),
-        )
-      : settled;
-    return this.legend(this.title(isOtherType ? withoutDepth(shown) : shown));
+    const fresh = putTogether(this.fresh);
+    const parts = [
+      ...(this.isRestored ? ['plotVisOnly'] : []),
+      ...(this.hasOtherBlanks() ? ['dispBlanksAs'] : []),
+    ];
+    let shown = this.renewed(settled, CHART_ORDER, parts, fresh);
+    // A pie with depth is turned as a whole.
+    if (!isOtherType && now.type === 'pie' && this.before.slices?.start !== now.slices?.start) {
+      shown = within(shown, 'view3D', (view) =>
+        onChild(view, VIEW_ORDER, 'rotY', () => this.fitting.child(rotationXml(now))),
+      );
+    }
+    return this.legend(this.title(isOtherType ? this.renewed(shown, CHART_ORDER, DEPTH, fresh) : shown));
+  }
+
+  /** Whether lines go on another way where a value is missing, or there were none before. */
+  private hasOtherBlanks(): boolean {
+    const [was, is] = [hasLines(this.before, this.count), hasLines(this.now, this.series.length)];
+    return is && (!was || this.differs('blanks'));
+  }
+
+  /** The chart part `xml` with what is behind the chart, and the looks of its texts, as they are now. */
+  card(xml: string): string {
+    const { before, now, fitting } = this;
+    const [was, is] = [before, now].map((spec) => takeApart(spaceXml(spec)).children);
+    const laid = ['spPr', 'txPr'].reduce(
+      (known, name) =>
+        onChild(known, SPACE_ORDER, name, (own) => {
+          const [old, next] = [was, is].map((all) => all.find((child) => child.name === name)?.xml ?? null);
+          const looks = merged(own, old, next, fitting);
+          return looks === null ? null : { name, xml: looks };
+        }),
+      xml,
+    );
+    return withTexts(laid, before.card, now.card, fitting);
+  }
+
+  /** The plot `xml` of `type` with what is between its lines now. */
+  private linked(xml: string, type: ChartType): string {
+    const [was, is] = [this.before, this.now].map((spec) => linksXml(spec, type));
+    return Object.keys(is).reduce(
+      (known, name) =>
+        onChild(known, PLOT_ORDER, name, (own) => {
+          const links = merged(own, was[name], is[name], this.fitting);
+          return links === null ? null : { name, xml: links };
+        }),
+      xml,
+    );
+  }
+
+  /** The element `xml` with its children called `names` as `fresh` has them, which is written anew. */
+  private renewed(
+    xml: string,
+    order: readonly string[],
+    names: readonly string[],
+    fresh: string | undefined,
+  ): string {
+    const { tag, children } = takeApart(xml);
+    if (names.length === 0) {
+      return xml;
+    }
+    const made = takeApart(fresh ?? '<none/>').children.filter(({ name }) => names.includes(name));
+    const rest = children.filter(({ name }) => !names.includes(name));
+    for (const { xml: own } of made) {
+      const child = this.fitting.child(own);
+      const place = order.indexOf(child.name);
+      const after = rest.findIndex(({ name }) => order.indexOf(name) > place);
+      rest.splice(after < 0 ? rest.length : after, 0, child);
+    }
+    return putTogether({ tag, children: rest });
   }
 
   // ----- Plots -----
@@ -239,7 +354,11 @@ class ChartPatcher {
   private samePlots(): string {
     const { own: area, isReread, series: fresh } = this;
     const { highest } = area;
-    const hasOtherLabels = this.differs('dataLabels', 'labels');
+    const hasOtherLabels =
+      this.differs('dataLabels', 'labels') || fresh.some((_, i) => this.hasOtherPlace(i));
+    const parts = Object.keys(PLOT_PARTS).filter(
+      (name) => PLOT_PARTS[name](this.before) !== PLOT_PARTS[name](this.now),
+    );
     const moved: Array<{ i: number; xml: string; plot: Plot }> = [];
     arrange(
       area,
@@ -248,6 +367,15 @@ class ChartPatcher {
       this.fitting,
       this.language,
     );
+    for (const plot of area.plots.filter(({ isKnown }) => isKnown)) {
+      const like = this.freshArea.plotOf(plot) ?? this.freshArea.plots.find(({ type }) => type === plot.type);
+      if (like && parts.length > 0) {
+        area.changePlot(plot, (xml) => this.renewed(xml, PLOT_ORDER, parts, putTogether(like.element)));
+      }
+      if (this.differs('links')) {
+        area.changePlot(plot, (xml) => this.linked(xml, plot.type));
+      }
+    }
     area.series.forEach((ser, i) => {
       const { plot, own } = ser;
       if (!this.hasSeries(own.xml, i)) {
@@ -259,8 +387,18 @@ class ChartPatcher {
       }
       const isOther = isReread || (this.isRestored && i < fresh.length);
       let xml = isOther ? this.withCells(own.xml, fresh[i]) : own.xml;
-      if (hasOtherLabels) xml = this.labels(xml, i, childOf(plot.element, 'dLbls'));
-      own.xml = this.lined(this.colors(xml, i, plot.name), i, plot);
+      if (hasOtherLabels || this.hasOtherPoints(i, 'label')) {
+        const other = { isOther: hasOtherLabels, isMoved: this.hasOtherPlace(i) };
+        xml = withLabels(xml, SERIES_ORDER, i, childOf(plot.element, 'dLbls'), other, {
+          before: this.before,
+          now: this.now,
+          count: fresh.length,
+          language: this.language,
+          fitting: this.fitting,
+        });
+      }
+      xml = this.extras(this.lined(this.colors(xml, i, plot.name), i, plot), i);
+      own.xml = i === 0 && this.differs('slices') ? this.slices(xml) : xml;
       if (this.moves(i)) {
         area.remove(ser);
         const isSameType = plot.type === seriesType(this.now, i);
@@ -330,16 +468,14 @@ class ChartPatcher {
 
   /** The series `xml` written anew, number `i` of the chart, as one of the plot `plot`, which may be of another type. */
   private seriesOf(plot: string, xml: string, i: number): string {
-    if (hasSides(this.now.type)) {
+    if (hasSides(this.now.type) || this.now.type === 'radar') {
       return xml;
     }
     const { tag, children } = takeApart(xml);
     const kept = children.filter(
       ({ name }) => name !== 'spPr' && (name !== 'invertIfNegative' || plot.startsWith('bar')),
     );
-    const color = solid(chartColor(this.now, i));
-    const look = `<c:spPr>${color}</c:spPr>`;
-    return putTogether({ tag, children: withChild(kept, SERIES_ORDER, ['spPr'], this.fitting.child(look)) });
+    return putTogether({ tag, children: withChild(kept, SERIES_ORDER, ['spPr'], this.filled(null, i)) });
   }
 
   /**
@@ -372,27 +508,54 @@ class ChartPatcher {
 
   // ----- Looks of series -----
 
+  /** Whether the labels of the series number `i` are somewhere else now. */
+  private hasOtherPlace(i: number): boolean {
+    // A place that goes without saying is another one where the values are stacked.
+    const placeOf = (spec: ChartSpec): string => {
+      const type = seriesType(spec, i);
+      return `${labelPlaceOf(spec, i)} ${impliedPlace(type, stackOf(spec, type) !== undefined)}`;
+    };
+    return i < this.count && placeOf(this.before) !== placeOf(this.now);
+  }
+
+  /** Whether the bars had the colors of the categories, and whether they have now. */
+  private get varied(): [was: boolean, is: boolean] {
+    return [colorsCategories(this.before, this.count), colorsCategories(this.now, this.series.length)];
+  }
+
   /** `props`, the looks of a series or a slice, filled with the color number `i`; new ones when it is null. */
   private filled(props: string | null, i: number): RawChild {
     const { fitting, now } = this;
     const own = props ?? fitting.fit('<c:spPr/>');
+    const paint = paintOf(now, this.series.length, i);
+    const filled = onChild(own, SHAPE_ORDER, FILLS, () => fitting.child(fillXml(now, i, paint)));
+    const none = '<a:ln><a:noFill/></a:ln>';
     return {
       name: 'spPr',
-      xml: onChild(own, SHAPE_ORDER, FILLS, () => fitting.child(solid(chartColor(now, i)))),
+      xml: paint === 'none' ? onChild(filled, SHAPE_ORDER, 'ln', () => fitting.child(none)) : filled,
     };
   }
 
   /** The series `xml`, number `i` of the chart, in its color where that is another one; a pie's slices in theirs. */
   private colors(xml: string, i: number, plot: string): string {
     const { before, now, fitting } = this;
-    const isNew = (index: number): boolean => chartColor(before, index) !== chartColor(now, index);
-    if (isRound(now.type)) {
+    const isNew = (index: number): boolean =>
+      paintOf(before, this.count, index) !== paintOf(now, this.series.length, index);
+    const [wasVaried, isVaried] = this.varied;
+    if (wasVaried !== isVaried) {
+      const renewed = this.renewed(xml, SERIES_ORDER, ['dPt'], this.series[i]);
+      return isVaried ? renewed : onChild(renewed, SERIES_ORDER, 'spPr', (own) => this.filled(own, i));
+    }
+    if (isVaried) {
       return i === 0 || now.type === 'doughnut' ? this.sliceColors(xml, isNew) : xml;
     }
-    if (!isNew(i)) {
+    // Without a fill of its own, a series is not clear.
+    const isOther =
+      isNew(i) || clearness(before, seriesType(before, i)) !== clearness(now, seriesType(now, i));
+    if (!isOther) {
       return xml;
     }
-    if (!plot.startsWith('line') && !plot.startsWith('scatter')) {
+    if (!['line', 'scatter', 'stock', 'radar'].some((name) => plot.startsWith(name)) || isFilled(now)) {
       return onChild(xml, SERIES_ORDER, 'spPr', (own) => this.filled(own, i));
     }
     const color = solid(chartColor(now, i));
@@ -415,59 +578,104 @@ class ChartPatcher {
   /** The series `xml` of `plot`, number `i` of the chart, with the line it has now, when it is one. */
   private lined(xml: string, i: number, { type }: Plot): string {
     const { before, now, fitting } = this;
-    return ['line', 'scatter'].includes(type) && seriesType(now, i) === type
-      ? withLine(xml, [lineOf(before, i), lineOf(now, i)], solid(chartColor(now, i)), SERIES_ORDER, fitting)
-      : xml;
+    if (!isLined(type) || isFilled(now) || seriesType(now, i) !== type) {
+      return xml;
+    }
+    const lookOf = (spec: ChartSpec): LineLook => {
+      const { smooth, ...look } = lineOf(spec, i);
+      return smooth && type !== 'radar' ? { ...look, smooth } : look;
+    };
+    return withLine(xml, [lookOf(before), lookOf(now)], solid(chartColor(now, i)), SERIES_ORDER, fitting);
+  }
+
+  /** Whether the values of the series number `i` have other colors, or labels, of their own now. */
+  private hasOtherPoints(i: number, key: 'color' | 'label'): boolean {
+    const said = ({ points }: ChartSpec): string =>
+      JSON.stringify(
+        (points?.[i] ?? []).flatMap(({ at, [key]: own }) => (own === undefined ? [] : [[at, own]])),
+      );
+    return said(this.before) !== said(this.now);
+  }
+
+  /** The series `xml`, number `i` of the chart, with the trend lines, errors and points of other colors it has now. */
+  private extras(xml: string, i: number): string {
+    const { before, now, series, fitting } = this;
+    const charts = [
+      { spec: before, count: this.count },
+      { spec: now, count: series.length },
+    ] as const;
+    const renewed = withExtras(xml, SERIES_ORDER, i, series[i] ?? '<ser/>', charts, fitting);
+    if (this.varied.some(Boolean) || !this.hasOtherPoints(i, 'color')) {
+      return renewed;
+    }
+    const colorAt = (spec: ChartSpec, at: number): string | undefined => pointOf(spec, i, at)?.color;
+    const all = [before, now].flatMap(({ points }) => (points?.[i] ?? []).map(({ at }) => at));
+    const others = new Set(all.filter((at) => colorAt(before, at) !== colorAt(now, at)));
+    const { tag, children } = takeApart(renewed);
+    const isPoint = ({ name, xml: own }: RawChild): boolean =>
+      name === 'dPt' && others.has(numberIn(own, 'idx') ?? -1);
+    const made = takeApart(series[i] ?? '<ser/>').children.filter(isPoint);
+    const rest = children.filter((own) => !isPoint(own));
+    const place = SERIES_ORDER.indexOf('dPt');
+    for (const { xml: own } of made) {
+      const at = numberIn(own, 'idx') ?? 0;
+      const after = rest.findIndex(({ name, xml: next }) =>
+        name === 'dPt' ? (numberIn(next, 'idx') ?? 0) > at : SERIES_ORDER.indexOf(name) > place,
+      );
+      rest.splice(after < 0 ? rest.length : after, 0, this.fitting.child(own));
+    }
+    return putTogether({ tag, children: rest });
+  }
+
+  /** The series `xml` of a round chart with its slices moved out as far as they are now. */
+  private slices(xml: string): string {
+    const [was = [], is = []] = [this.before.slices?.apart, this.now.slices?.apart];
+    if (JSON.stringify(was) === JSON.stringify(is)) {
+      return xml;
+    }
+    // What all slices have is said for each of them.
+    let out = onChild(xml, SERIES_ORDER, 'explosion', () => null);
+    for (let n = 0; n < Math.max(was.length, is.length); n++) {
+      const apart = is[n] ?? 0;
+      out = withSlice(
+        out,
+        n,
+        (slice) =>
+          onChild(slice, POINT_ORDER, 'explosion', () =>
+            apart > 0 ? this.fitting.child(val('explosion', Math.round(apart))) : null,
+          ),
+        this.fitting,
+      );
+    }
+    return out;
   }
 
   private sliceColors(xml: string, isNew: (slice: number) => boolean): string {
     const { before, now, fitting, isReread } = this;
     const known = before.colors?.length ?? 0;
-    const shown = takeApart(this.series[0] ?? '<ser/>').children.filter(({ name }) => name === 'dPt').length;
-    const count = Math.max(known, now.colors?.length ?? 0, isReread ? shown : 0);
+    // Slices whose cells are hidden have a color all the same.
+    const fresh = this.series[0] ?? '<ser/>';
+    const cells = areaIn(fresh, 'val');
+    const slices = takeApart(fresh).children.filter(({ name }) => name === 'dPt').length;
+    const shown = Math.max(slices, cells ? cellCount(cells) : 0);
+    const unpainted = [before, now].flatMap((spec) => (spec.unpainted ?? []).map((slice) => slice + 1));
+    const count = Math.max(known, now.colors?.length ?? 0, isReread ? shown : 0, ...unpainted);
+    const isGrown = sliceCount(before) !== sliceCount(now);
     let out = xml;
     for (let slice = 0; slice < Math.min(count, MAX_CHART_SERIES); slice++) {
-      if (isNew(slice) || (isReread && slice >= known && slice < shown)) {
+      // With more slices than the theme has colors, those that say none have other ones than with less.
+      const isOther = slice < shown && ((isReread && slice >= known) || (isGrown && shown > THEME_COLORS));
+      if (isNew(slice) || isOther) {
+        const isKept = (props: string): boolean =>
+          !isNew(slice) && takeApart(props).children.some(({ name }) => FILLS.includes(name));
         const paint = (own: string): string =>
-          onChild(own, POINT_ORDER, 'spPr', (props) => this.filled(props, slice));
+          onChild(own, POINT_ORDER, 'spPr', (props) =>
+            props !== null && isKept(props) ? { name: 'spPr', xml: props } : this.filled(props, slice),
+          );
         out = withSlice(out, slice, paint, fitting);
       }
     }
     return out;
-  }
-
-  /**
-   * The series `xml`, number `i` of the chart, with the labels it has now, or
-   * none. Those it has, or else the ones `ofPlot` that count for all series
-   * of its plot, stay in their looks.
-   */
-  private labels(xml: string, i: number, ofPlot: string | undefined): string {
-    const { now, language, fitting } = this;
-    const parts = labelPartsOf(now, i);
-    const made = parts.length === 0 ? '' : labelsXml(now, i, language);
-    return onChild(xml, SERIES_ORDER, 'dLbls', (own) => {
-      const known = own ?? ofPlot;
-      if (made === '') {
-        return null;
-      }
-      if (known === undefined || takeApart(known).children.some(({ name }) => name === 'delete')) {
-        return fitting.child(made);
-      }
-      const flags = Object.values(LABEL_FLAGS).reduce(
-        (all, name) => onChild(all, LABELS_ORDER, name, () => fitting.child(pieceOf(made, name)!)),
-        known,
-      );
-      const format = pieceOf(made, 'numFmt');
-      const old = labelPartsOf(this.before, i);
-      // The app does not know the format of labels that were not shown.
-      const isOther = old.length === 0 || labelFormat(this.before, old, language) !== (format ?? '');
-      return {
-        name: 'dLbls',
-        xml: isOther
-          ? onChild(flags, LABELS_ORDER, 'numFmt', () => (format === null ? null : fitting.child(format)))
-          : flags,
-      };
-    });
   }
 
   // ----- Titles and legend -----
@@ -481,12 +689,27 @@ class ChartPatcher {
     const isAutomatic = own === undefined || childOf(takeApart(own), 'tx') === undefined;
     const isOther = this.isMadeOver && isAutomatic && (now.title ?? null) !== only;
     if (!this.differs('title') && !isOther) {
-      return chart;
+      // The name of the only series stays one, but needs a look for the texts of the card.
+      return isAutomatic && now.title && hasOtherTexts(this.before.card, now.card)
+        ? this.withTitleLook(chart)
+        : chart;
     }
-    const titled = onChild(chart, CHART_ORDER, 'title', (own) => this.titled(own, now.title, 1200));
+    const titled = onChild(chart, CHART_ORDER, 'title', (own) =>
+      this.titled(own, now.title, headingSize(now)),
+    );
     return onChild(titled, CHART_ORDER, 'autoTitleDeleted', () =>
       fitting.child(val('autoTitleDeleted', now.title === undefined)),
     );
+  }
+
+  /** The chart `chart` with a title that has a look of its own, whatever it says. */
+  private withTitleLook(chart: string): string {
+    const { fitting, now } = this;
+    return onChild(chart, CHART_ORDER, 'title', (own) => {
+      const title = own ?? fitting.fit(`<c:title>${val('overlay', false)}</c:title>`);
+      const look = childOf(takeApart(title), 'txPr') ?? fitting.fit(textsXml(headingSize(now)));
+      return { name: 'title', xml: onChild(title, TITLE_ORDER, 'txPr', () => ({ name: 'txPr', xml: look })) };
+    });
   }
 
   /** The plot area `area` with the title `text` at its value axis number `n`, or at that of the categories. */
@@ -496,7 +719,7 @@ class ChartPatcher {
     const id = n === null ? namesAxis : valueAxes[n];
     const axis = children.find((own) => isAxis(own) && attrOf(pieceOf(own.xml, 'axId') ?? '', 'val') === id);
     if (axis) {
-      axis.xml = onChild(axis.xml, AXIS_ORDER, 'title', (own) => this.titled(own, text, 1000));
+      axis.xml = onChild(axis.xml, AXIS_ORDER, 'title', (own) => this.titled(own, text, titleSize(this.now)));
     }
     return putTogether({ tag, children });
   }
@@ -511,7 +734,8 @@ class ChartPatcher {
       return fitting.child(titleXml(text, size));
     }
     const { tag, children } = takeApart(own);
-    const known = pieceOf(own, 'tx', 'rich') ?? pieceOf(own, 'txPr') ?? '<c:rich/>';
+    const known =
+      pieceOf(own, 'tx', 'rich') ?? pieceOf(own, 'txPr') ?? pieceOf(titleXml('', size), 'tx', 'rich')!;
     const part = (...path: string[]): string => pieceOf(known, ...path) ?? '';
     const tx =
       `<c:tx><c:rich>${part('bodyPr') || '<a:bodyPr/>'}${part('lstStyle')}<a:p>${part('p', 'pPr')}` +
@@ -521,118 +745,38 @@ class ChartPatcher {
   }
 
   private legend(chart: string): string {
-    if (!this.differs('legend') && !this.isMadeOver) {
+    const { legend } = this.now;
+    const place = legend === 'none' ? undefined : legend;
+    const has = (own: RawElement): boolean => childOf(own, 'legend') !== undefined;
+    const isShown = has(this.fresh);
+    // One that comes and goes with the number of its names, which are none without data.
+    const isOther = this.series.length > 0 && isShown !== has(takeApart(chart));
+    if (!this.differs('legend', 'unlisted') && !isOther) {
       return chart;
     }
-    const { legend } = this.now;
-    const isShown = this.fresh.children.some(({ name }) => name === 'legend');
     return onChild(chart, CHART_ORDER, 'legend', (own) => {
-      if (legend === 'none') {
+      if (!isShown) {
         return null;
       }
       if (own === null) {
-        return isShown ? this.fitting.child(legendXml(legend)) : null;
+        return this.fitting.child(legendXml(this.now));
       }
+      const listed = this.differs('unlisted')
+        ? this.renewed(own, LEGEND_ORDER, ['legendEntry'], legendXml(this.now))
+        : own;
       if (!this.differs('legend')) {
-        return { name: 'legend', xml: own };
+        return { name: 'legend', xml: listed };
       }
-      const placed = onChild(own, LEGEND_ORDER, 'legendPos', () =>
-        this.fitting.child(val('legendPos', legendPlace(legend))),
+      const placed = onChild(listed, LEGEND_ORDER, 'legendPos', () =>
+        this.fitting.child(val('legendPos', legendPlace(place))),
       );
       return { name: 'legend', xml: onChild(placed, LEGEND_ORDER, 'layout', () => null) };
     });
   }
 }
 
-const POINT_ORDER = [
-  'idx',
-  'invertIfNegative',
-  'marker',
-  'bubble3D',
-  'explosion',
-  'spPr',
-  'pictureOptions',
-  'extLst',
-];
-
-const childOf = ({ children }: RawElement, name: string): string | undefined =>
-  children.find((own) => own.name === name)?.xml;
-
-/** Whether the series `xml` is one of points. Most have no such text at all, which takes less than reading them. */
-const isOfPoints = (xml: string): boolean =>
-  xml.includes(POINT_PARTS.val) && pieceOf(xml, POINT_PARTS.val) !== null;
-
-/** What the part `name` is called in the series `xml`: one of points has names of its own. */
-const partName = (xml: string, name: SourceName): string =>
-  (isOfPoints(xml) ? POINT_PARTS[name] : undefined) ?? name;
-
-/** The element `xml` under the name `name`. */
-function renamed(xml: string, name: string): string {
-  const { tag, children } = takeApart(xml);
-  return putTogether({ tag: tag.replace(/^(<(?:[^\s/>:]+:)?)[^\s/>]+/, `$1${name}`), children });
-}
-
-/** The reference to the cells that the part `name` of the series `xml` is in, or an empty text. */
-const formulaIn = (xml: string, name: SourceName): string =>
-  ['strRef', 'numRef', 'multiLvlStrRef']
-    .map((ref) => textIn(xml, partName(xml, name), ref, 'f'))
-    .find((f) => f !== '') ?? '';
-
-/** The cells that the part `name` of the series `xml` is in; null when it names none, or more than one range. */
-function areaIn(xml: string, name: SourceName): Area | null {
-  const own = (part: SourceName): Area | null => {
-    const formula = formulaIn(xml, part);
-    return readArea(formula.slice(formula.lastIndexOf('!') + 1));
-  };
-  const area = own(name);
-  return area && name === 'cat' ? innermost(area, own('val')) : area;
-}
-
-/** Whether two series have the part `name` in the same cells, written with or without quotes. */
-function isSameCells(a: string, b: string, name: SourceName): boolean {
-  const [own, other] = [a, b].map((xml) => formulaIn(xml, name).replace(/['$]/g, ''));
-  return own !== '' && own === other;
-}
-
-/** Whether the names of the categories of two series are in the same cells, with groups around them in `a`. */
-const isSameNames = (a: string, b: string, name: SourceName): boolean =>
-  name === 'cat' &&
-  textIn(a, partName(a, 'cat'), 'multiLvlStrRef', 'f') !== '' &&
-  JSON.stringify(areaIn(a, 'cat')) === JSON.stringify(areaIn(b, 'cat'));
-
-/** The chart `chart` without what only plots with depth have. */
-const withoutDepth = (chart: string): string => onChild(chart, CHART_ORDER, DEPTH, () => null);
-
-/** The series `xml` as number `n` of its chart. */
-const numbered = (xml: string, n: number): string =>
-  ['idx', 'order'].reduce(
-    (now, name) => within(now, name, (own) => onTag(own, (tag) => withAttr(tag, 'val', n))),
-    xml,
-  );
-
-/** The name the series `xml` has stored, or null. */
-function nameIn(xml: string): string | null {
-  const tx = childOf(takeApart(xml), 'tx');
-  const values: string[] = [];
-  mapElements(tx ?? '', new Map([['v', (own) => (values.push(innerText(own)), own)]]));
-  return values[0] ?? null;
-}
-
-/** The pie's series `xml` with its slice number `n` as `change` gives it back, in the order of the slices. */
-function withSlice(xml: string, n: number, change: (slice: string) => string, fitting: Fitting): string {
-  const { tag, children } = takeApart(xml);
-  const numberOf = (own: RawChild): number => (own.name === 'dPt' ? (numberIn(own.xml, 'idx') ?? -1) : -1);
-  const known = children.findIndex((own) => numberOf(own) === n);
-  if (known >= 0) {
-    children[known] = { name: 'dPt', xml: change(children[known].xml) };
-    return putTogether({ tag, children });
-  }
-  const made = {
-    name: 'dPt',
-    xml: change(fitting.fit(`<c:dPt>${val('idx', n)}${val('bubble3D', false)}</c:dPt>`)),
-  };
-  const place = SERIES_ORDER.indexOf('dPt');
-  const after = children.findIndex((own) => numberOf(own) > n || SERIES_ORDER.indexOf(own.name) > place);
-  children.splice(after < 0 ? children.length : after, 0, made);
-  return putTogether({ tag, children });
+/** How many cells have the slices of the pie `spec`, or as many rows and columns. */
+function sliceCount({ source, series }: ChartSpec): number | undefined {
+  const cells = source ?? series?.[0]?.values;
+  return isSource(cells) ? cellCount(cells) : undefined;
 }

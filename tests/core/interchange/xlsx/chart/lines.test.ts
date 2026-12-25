@@ -4,12 +4,8 @@ import { describe, expect, it } from 'vitest';
 import { hideLines } from '../../../../../src/app/state/hidden-lines';
 import { exportWorkbook } from '../../../../../src/core/interchange/xlsx/export';
 import type { ChartLine } from '../../../../../src/core/workbook/chart/lines';
-import {
-  chartData,
-  type ChartSpec,
-  withSeriesType,
-  without,
-} from '../../../../../src/core/workbook/sheet/charts';
+import { chartData } from '../../../../../src/core/workbook/chart/data';
+import { type ChartSpec, withSeriesType, without } from '../../../../../src/core/workbook/sheet/charts';
 import {
   axes,
   bars,

@@ -206,6 +206,11 @@ themes.
     gradients, and fonts stay. A group is taken apart and made again only when
     other objects are in it. Something that stands in for what the app cannot
     read can be moved, but its content is not changed.
+  - A sheet that is only a chart is a worksheet without gridlines in the app, with
+    the chart on it (`src/core/interchange/xlsx/patch/chart-sheet.ts`). It stays a
+    chart sheet in the file, with the changes to its chart, its name, its place and
+    its tab, until a cell or something beside the chart is added. The save lists
+    that, and writes the sheet as a worksheet from then on.
   - A shape's figure has the name and the handles it has in the file
     (`src/core/workbook/shape/`), and one drawn freely keeps its paths as shares of
     its box (`src/core/interchange/xlsx/read/free-form.ts`). Figures, gradients,

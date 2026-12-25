@@ -8,7 +8,16 @@ import type { RunFormat } from '../../../workbook/rich-text';
 import { charLooks, originsOf, TEXT_LOOKS } from '../../../workbook/sheet/object-text';
 import { objectDefaults, type SheetObject } from '../../../workbook/sheet/objects';
 import { innerText, onTag, withText } from '../move/xml';
-import { onChild, pieceOf, putTogether, type RawChild, takeApart, withAttr, within } from '../raw-xml';
+import {
+  onChild,
+  pieceOf,
+  putTogether,
+  type RawChild,
+  renamed,
+  takeApart,
+  withAttr,
+  within,
+} from '../raw-xml';
 import { ALIGN, bodyAttrs, fontXml, lookAttrs, paint } from '../write/shape';
 import { escapeXml } from '../xml';
 import { FILLS, type Fitting, FONT_ORDER } from './fitting';
@@ -93,12 +102,6 @@ function restyled(xml: string, look: RunFormat, news: readonly Look[], fitting: 
     }
   }
   return out;
-}
-
-/** An element under another name. */
-function renamed(xml: string, name: string): string {
-  const { tag, children } = takeApart(xml);
-  return putTogether({ tag: tag.replace(/^(<(?:[^\s/>:]+:)?)[^\s/>]+/, `$1${name}`), children });
 }
 
 /** The properties of text at the end of a paragraph with `children`: its own, or those of its last piece. */

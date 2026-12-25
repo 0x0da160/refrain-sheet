@@ -59,6 +59,7 @@ really is internal, rather than inventing an entry to satisfy it.
 - About 140 more shapes, such as rounded rectangles, block arrows, balloons, flowchart symbols, stars and banners, and lines that bend or curve. Pick one under Shape in the settings of a rectangle or line. Insert > Shape has a rounded rectangle, a block arrow and a speech balloon ready to use.
 - The lines of shapes can be dashed or dotted, and arrows can have heads of five kinds, at one end or both. The text on a shape can have a font, underline and strikethrough, stand upright or be turned, stay on one line, and be nearer to the edges.
 - The shapes of .xlsx files are shown with all of this as in the file, also those with gradients, those drawn freely and those with words in different colors, sizes and styles, and are written back with it. Changing the text of a shape keeps how each word looks. Before, every shape was a rectangle, an ellipse or a straight line, and its text had one look.
+- Sheets of .xlsx files that are only a chart are opened, with the chart on a sheet without gridlines, and stay chart sheets when you save the file. Before, they were left out.
 
 ### Changed
 

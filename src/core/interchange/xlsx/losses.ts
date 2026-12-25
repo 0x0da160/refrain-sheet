@@ -88,6 +88,7 @@ export const XLSX_EDIT_LOSSES = [
   // Worksheets
   'sheetName',
   'textSheet',
+  'chartSheet',
   // What the changed cells hold
   'formula',
   'longText',

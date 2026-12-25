@@ -707,10 +707,10 @@ describe('worksheets saved into an .xlsx file', () => {
   });
 
   it('keeps sheets that are no worksheets behind the ones they followed', async () => {
-    const chart = 'xl/chartsheets/sheet1.xml';
+    const dialog = 'xl/dialogsheets/sheet1.xml';
     const book = await three({
       parts: {
-        [chart]: '<chartsheet><sheetViews/></chartsheet>',
+        [dialog]: '<dialogsheet><sheetViews/></dialogsheet>',
         'xl/_rels/workbook.xml.rels':
           '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
           [1, 2, 3]
@@ -719,19 +719,19 @@ describe('worksheets saved into an .xlsx file', () => {
                 `<Relationship Id="rId${id}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${id}.xml"/>`,
             )
             .join('') +
-          '<Relationship Id="rId9" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/chartsheet" Target="chartsheets/sheet1.xml"/></Relationships>',
+          '<Relationship Id="rId9" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/dialogsheet" Target="dialogsheets/sheet1.xml"/></Relationships>',
         [BOOK]:
           '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">' +
-          '<bookViews><workbookView firstSheet="1"/></bookViews><sheets><sheet name="One" sheetId="1" r:id="rId1"/><sheet name="Chart" sheetId="9" r:id="rId9"/>' +
+          '<bookViews><workbookView firstSheet="1"/></bookViews><sheets><sheet name="One" sheetId="1" r:id="rId1"/><sheet name="Dialog" sheetId="9" r:id="rId9"/>' +
           '<sheet name="Two" sheetId="2" r:id="rId2"/><sheet name="Three" sheetId="3" state="hidden" r:id="rId3"/></sheets></workbook>',
       },
     });
     moveSheet(book, 0, 1);
-    add(book, 'chart');
-    expect(await book.losses()).toEqual(['sheetName: 1 at chart']);
+    add(book, 'dialog');
+    expect(await book.losses()).toEqual(['sheetName: 1 at dialog']);
     const file = await book.save();
     const order = [...listed(file).matchAll(/name="([^"]*)"/g)].map((match) => match[1]);
-    expect(order).toEqual(['Two', 'One', 'Chart', 'chart (2)', 'Three']);
+    expect(order).toEqual(['Two', 'One', 'Dialog', 'dialog (2)', 'Three']);
     expect(file.part(BOOK)).toContain('activeTab="1"');
     expect(file.part(BOOK)).toContain('firstSheet="2"');
   });

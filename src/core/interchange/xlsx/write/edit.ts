@@ -65,6 +65,7 @@ import {
   withSheetNames,
   withWindow,
 } from '../patch/workbook';
+import { asWorksheet, needsCells, patchChartSheet, WORKSHEET_TYPE } from '../patch/chart-sheet';
 import { type Book, type BookSheet, readBook, relatedXml } from '../read/workbook';
 import { patchZip } from '../patch/zip';
 
@@ -177,7 +178,13 @@ export class EditWriter {
         }
       }
     }
-    return (await this.planHeaders()) && !this.patch.failed && this.planResults(edits);
+    if (!(await this.planHeaders()) || this.patch.failed) {
+      return false;
+    }
+    for (const plan of this.plans.values()) {
+      if (plan.isChart && needsCells(plan)) this.losses.add('chartSheet', plan.sheet.name);
+    }
+    return this.planResults(edits);
   }
 
   /**
@@ -371,6 +378,7 @@ export class EditWriter {
     if (merged) {
       plan.layout.merged = merged;
     }
+    plan.places = places;
     if (places) {
       this.places.set(sheet, places);
     }
@@ -381,16 +389,19 @@ export class EditWriter {
     if (known) {
       return known;
     }
-    const { path } = this.inFile.get(sheet)!;
+    const { path, isChart } = this.inFile.get(sheet)!;
     await this.pause();
-    const xml = this.pack.source(path);
-    if (xml === null) {
+    const source = this.pack.source(path);
+    if (source === null) {
       return null;
     }
+    const xml = isChart ? asWorksheet(source) : source;
     const plan: SheetPlan = {
       sheet,
       path,
       xml,
+      isChart,
+      places: null,
       layout: readLayout(this.pack, path, xml),
       writes: new Map(),
       heights: new Map(),
@@ -678,6 +689,10 @@ export class EditWriter {
     const patch = new PackagePatch(this.patch.base, this.patch);
     let formulasMoved = this.moved !== null;
     for (const plan of this.plans.values()) {
+      if (plan.isChart && !needsCells(plan)) {
+        patchChartSheet(patch, plan);
+        continue;
+      }
       const { sheet, path, xml, writes, heights, head, rows, tail, stale } = plan;
       const patched = await patchSheetPart(xml, {
         cells: writes,
@@ -696,8 +711,11 @@ export class EditWriter {
         return null;
       }
       formulasMoved ||= patched.formulasMoved;
-      if (patched.bytes) {
-        patch.set(path, patched.bytes);
+      if (patched.bytes || plan.isChart) {
+        patch.set(path, patched.bytes ?? xml);
+      }
+      if (plan.isChart) {
+        patch.retype(path, WORKSHEET_TYPE, this.book.path, 'worksheet');
       }
     }
     if (this.styles?.full) {

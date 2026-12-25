@@ -64,17 +64,7 @@ export function patchHead(
   const { tabColor, freeze, gridlines, zoom, filtered, widths = new Map(), hiddenCols = null } = change;
   const isPlain = !elements.some(({ name }) => name === 'sheetPr');
   if (tabColor !== undefined || (filtered !== undefined && (filtered || !isPlain))) {
-    put('sheetPr', (xml) => {
-      const properties = takeApart(xml ?? `<${prefix}sheetPr/>`);
-      if (tabColor !== undefined) {
-        const color = tabColor === null ? null : tag('tabColor', { rgb: argb(tabColor) });
-        setChild(properties, PROPERTIES_ORDER, 'tabColor', color);
-      }
-      if (filtered !== undefined) {
-        properties.tag = withAttr(properties.tag, 'filterMode', filtered ? 1 : undefined);
-      }
-      return putTogether(properties);
-    });
+    put('sheetPr', (xml) => sheetProperties(xml ?? `<${prefix}sheetPr/>`, change));
   }
   if (freeze !== undefined || gridlines !== undefined || zoom !== undefined) {
     put('sheetViews', (xml) => {
@@ -95,6 +85,19 @@ export function patchHead(
     put('cols', (xml) => columnsWith(xml ?? `<${prefix}cols/>`, usual, widths, hiddenCols));
   }
   return splices;
+}
+
+/** The properties `xml` of a sheet with the color of its tab, and whether it is filtered, as in `change`. */
+export function sheetProperties(xml: string, { tabColor, filtered }: HeadChange): string {
+  const properties = takeApart(xml);
+  if (tabColor !== undefined) {
+    const color = tabColor === null ? null : tag('tabColor', { rgb: argb(tabColor) });
+    setChild(properties, PROPERTIES_ORDER, 'tabColor', color);
+  }
+  if (filtered !== undefined) {
+    properties.tag = withAttr(properties.tag, 'filterMode', filtered ? 1 : undefined);
+  }
+  return putTogether(properties);
 }
 
 function viewWith(xml: string, { freeze, gridlines, zoom }: HeadChange): string {

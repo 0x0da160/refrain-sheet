@@ -17,9 +17,10 @@ export interface BookSheet {
   /** The worksheet's name in the app, and in the file. */
   name: string;
   fileName: string;
-  /** Its worksheet part. */
+  /** Its worksheet part, or that of a chart sheet. */
   path: string;
-  /** Its place among all sheets of the file, chart sheets included. */
+  isChart: boolean;
+  /** Its place among all sheets of the file, those the app does not have included. */
   index: number;
   hidden: boolean;
   scope: FormulaScope;
@@ -82,12 +83,13 @@ export function readBook(pack: XlsxPackage, losses: LossLog): Book | BookError {
   if (!isShown) {
     losses.add('hiddenSheet', names[0]);
   }
-  const sheets = kept.map(({ fileName, path: part, index, hidden }, i): BookSheet => {
+  const sheets = kept.map(({ fileName, path: part, index, hidden, isChart }, i): BookSheet => {
     readTables(pack, part, names[i], tables);
     return {
       name: names[i],
       fileName,
       path: part,
+      isChart,
       index,
       hidden: hidden && (isShown || i > 0),
       scope: {
@@ -122,9 +124,12 @@ function openedOn(sheets: readonly BookSheet[], activeTab: number): number {
   return (shown.find(({ index }) => index >= from) ?? shown[0]).place;
 }
 
+/** The relationships to the sheets that are read. */
+const KINDS = ['worksheet', 'chartsheet'];
+
 /**
- * The sheets that are worksheets, with their parts; any other kind has no
- * cells to read, and neither has one whose part the file does not have (a
+ * The sheets that are worksheets or a chart, with their parts; any other kind has
+ * nothing to read, and neither has one whose part the file does not have (a
  * module of old macros). A file that relates no worksheet at all to its
  * workbook keeps them under the usual names.
  */
@@ -133,18 +138,19 @@ function locateSheets(
   path: string,
   nodes: readonly XmlNode[],
   losses: LossLog,
-): Array<{ fileName: string; path: string; index: number; hidden: boolean }> {
-  const related = pack.partOfType(path, 'worksheet') !== null;
+): Array<{ fileName: string; path: string; index: number; hidden: boolean; isChart: boolean }> {
+  const related = KINDS.some((type) => pack.partOfType(path, type) !== null);
   const all = nodes.flatMap((node, index) => {
     const found = pack.rel(path, node.attrs.id);
     const rel = found?.external ? undefined : found;
     const fileName = node.attrs.name;
-    if (rel ? rel.type !== 'worksheet' : related) {
-      losses.add('sheetKind', null); // a chart sheet, a dialog or a macro sheet
+    if (rel ? !KINDS.includes(rel.type) : related) {
+      losses.add('sheetKind', null); // a dialog or a macro sheet
       return [];
     }
     const hidden = (node.attrs.state ?? 'visible') !== 'visible';
-    return [{ fileName, path: rel?.target ?? `xl/worksheets/sheet${index + 1}.xml`, index, hidden }];
+    const part = rel?.target ?? `xl/worksheets/sheet${index + 1}.xml`;
+    return [{ fileName, path: part, index, hidden, isChart: rel?.type === 'chartsheet' }];
   });
   if (all.length > MAX_WORKSHEETS) {
     losses.add('sheetLimit', null, -1, -1, all.length - MAX_WORKSHEETS);

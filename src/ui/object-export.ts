@@ -13,19 +13,24 @@
  * every node is built and the result serialized.
  */
 import type { RsfDocument } from '../core/rsf/document';
+import { isMovedText, SCRIPT_SIZE } from '../core/workbook/cell/text-layout';
+import type { RunFormat } from '../core/workbook/rich-text';
 import { bytesToBase64, imageSize, type SheetImage } from '../core/workbook/sheet/images';
-import { isLineKind, objectDefaults, type SheetObject } from '../core/workbook/sheet/objects';
-import { wrapVisualLines, type WrapMeasure } from '../core/text-wrap';
-import { chartSvg, imageDataUrl, shapeSvg } from './sheet-object-view';
+import { charLooks, TEXT_INSETS } from '../core/workbook/sheet/object-text';
+import { hasLine, isLineKind, objectDefaults, type SheetObject } from '../core/workbook/sheet/objects';
+import { fontFamilyCss } from '../app/cell-fonts';
+import { wrapRanges } from '../core/text-wrap';
+import { reachOf, shapeSvg, textAreaOf } from './shape-svg';
+import { chartSvg, imageDataUrl } from './sheet-object-view';
 import { svgNode } from './svg';
 
 const XML_NS = 'http://www.w3.org/XML/1998/namespace';
 const XLINK_NS = 'http://www.w3.org/1999/xlink';
-/** Shape text: the grid's default size (px) and the padding inside the shape. */
+/** Shape text: the grid's default size (px). */
 const TEXT_SIZE = 12;
-const TEXT_PAD_X = 6;
-const TEXT_PAD_Y = 4;
 const LINE_HEIGHT = 1.3;
+/** How far below the middle of a line its letters stand, as a share of their size. */
+const BASELINE = 0.35;
 const MAX_TEXT_LINES = 200;
 /** A PNG is drawn at twice the size for sharp edges, but never wider or taller than this. */
 const PNG_SCALE = 2;
@@ -50,52 +55,117 @@ function coveredBox(item: PlacedObject): { left: number; top: number; right: num
   const pad = isLineKind(o.kind)
     ? Math.ceil(Math.max(4, (o.strokeWidth ?? objectDefaults(o.kind).strokeWidth) * 2))
     : 0;
-  const cx = x + o.width / 2;
-  const cy = y + o.height / 2;
+  const [cx, cy] = [o.width / 2, o.height / 2];
   const angle = ((o.rotation ?? 0) * Math.PI) / 180;
-  const cos = Math.abs(Math.cos(angle));
-  const sin = Math.abs(Math.sin(angle));
-  const halfW = (o.width * cos + o.height * sin) / 2 + pad;
-  const halfH = (o.width * sin + o.height * cos) / 2 + pad;
-  return { left: cx - halfW, top: cy - halfH, right: cx + halfW, bottom: cy + halfH };
+  const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
+  const [left, top, right, bottom] = reachOf(o);
+  const corners = [
+    [left, top],
+    [right, top],
+    [left, bottom],
+    [right, bottom],
+  ].map(([px, py]) => [cx + (px - cx) * cos - (py - cy) * sin, cy + (px - cx) * sin + (py - cy) * cos]);
+  const [xs, ys] = [0, 1].map((i) => corners.map((corner) => corner[i]));
+  return {
+    left: x + Math.min(...xs) - pad,
+    top: y + Math.min(...ys) - pad,
+    right: x + Math.max(...xs) + pad,
+    bottom: y + Math.max(...ys) + pad,
+  };
 }
 
-/** A shape's text as SVG text, wrapped to the shape and clipped to it. */
+/** How a piece of text looks in the picture, by the attributes of its `<tspan>`. */
+function pieceAttrs(look: RunFormat, family: string): Record<string, string | number> {
+  const lines = [look.underline ? 'underline' : '', look.strike ? 'line-through' : ''].filter(Boolean);
+  if (look.underline && look.doubleUnderline) lines.push('double');
+  const isMoved = isMovedText(look.script);
+  return {
+    'font-family': look.fontFamily ? fontFamilyCss(look.fontFamily, family) : family,
+    'font-size': sizeOf(look) * (isMoved ? SCRIPT_SIZE : 1),
+    fill: look.textColor ?? '#000000',
+    ...(look.bold ? { 'font-weight': '700' } : {}),
+    ...(look.italic ? { 'font-style': 'italic' } : {}),
+    ...(lines.length > 0 ? { 'text-decoration': lines.join(' ') } : {}),
+    ...(isMoved ? { 'baseline-shift': look.script! } : {}),
+  };
+}
+
+const sizeOf = ({ fontSize }: RunFormat): number => (fontSize ? (fontSize * 4) / 3 : TEXT_SIZE);
+
+/** The CSS font of a piece of text, to measure it in. */
+function fontOf(look: RunFormat, family: string): string {
+  const { 'font-size': size, 'font-family': own } = pieceAttrs(look, family);
+  return `${look.italic ? 'italic ' : ''}${look.bold ? '700 ' : ''}${size}px ${own}`;
+}
+
+/** The pieces of the characters from `start` to `end` that look the same, each with where it starts and ends. */
+function piecesOf(looks: readonly RunFormat[], start: number, end: number): Array<[number, number]> {
+  const pieces: Array<[number, number]> = [];
+  for (let from = start, to = start; from < end; from = to) {
+    while (to < end && looks[to] === looks[from]) to += 1;
+    pieces.push([from, to]);
+  }
+  return pieces;
+}
+
+/** A shape's text as SVG text, wrapped to the area it has and clipped to the shape. */
 function shapeText(o: SheetObject, text: TextSetting): SVGElement | null {
   if (isLineKind(o.kind) || !o.text) {
     return null;
   }
   const d = objectDefaults(o.kind);
-  const size = o.fontSize ? (o.fontSize * 4) / 3 : TEXT_SIZE;
-  const font = `${o.italic ? 'italic ' : ''}${o.bold ? '700 ' : ''}${size}px ${text.family}`;
-  const measure: WrapMeasure = (s) => text.measure(s, font);
-  const lines = wrapVisualLines(o.text, measure, o.width - 2 * TEXT_PAD_X, MAX_TEXT_LINES);
-  const step = size * LINE_HEIGHT;
+  const words = o.text;
+  const looks = charLooks(o);
+  const [area, insets] = [textAreaOf(o, o.width, o.height), o.textInsets ?? TEXT_INSETS];
+  const [left, top, right, bottom] = area.map((side, i) => (i < 2 ? side + insets[i] : side - insets[i]));
+  // Text down the shape is laid out by the height of its area, around the middle of it.
+  const isUpright = o.textDirection === undefined;
+  const [along, deep] = isUpright ? [right - left, bottom - top] : [bottom - top, right - left];
+  const measure = (piece: string, at: number): number =>
+    at < 0
+      ? text.measure(piece, fontOf(looks[0], text.family))
+      : piecesOf(looks, at, at + piece.length).reduce(
+          (sum, [from, to]) => sum + text.measure(words.slice(from, to), fontOf(looks[from], text.family)),
+          0,
+        );
+  const lines = wrapRanges(words, measure, o.noWrap ? Infinity : along, MAX_TEXT_LINES);
+  // A line is as high as its largest letters need.
+  const sizes = lines.map(([start, end]) =>
+    Math.max(...piecesOf(looks, start, Math.max(end, start + 1)).map(([from]) => sizeOf(looks[from] ?? {}))),
+  );
   const align = o.align ?? d.align;
   const valign = o.valign ?? d.valign;
-  const x = align === 'left' ? TEXT_PAD_X : align === 'right' ? o.width - TEXT_PAD_X : o.width / 2;
-  const total = lines.length * step;
-  const top =
-    valign === 'top'
-      ? TEXT_PAD_Y
-      : valign === 'bottom'
-        ? o.height - TEXT_PAD_Y - total
-        : (o.height - total) / 2;
-  const box = svgNode('svg', { width: Math.max(o.width, 1), height: Math.max(o.height, 1) });
+  const x = align === 'left' ? -along / 2 : align === 'right' ? along / 2 : 0;
+  const total = sizes.reduce((sum, size) => sum + size * LINE_HEIGHT, 0);
+  let y = valign === 'top' ? -deep / 2 : valign === 'bottom' ? deep / 2 - total : -total / 2;
+  const box = svgNode('svg', {
+    width: Math.max(o.width, 1),
+    height: Math.max(o.height, 1),
+    ...(o.noWrap ? { overflow: 'visible' } : {}),
+  });
+  // Upright letters down the shape are the browser's own vertical writing; sideways ones are turned.
+  const isVertical = o.textDirection === 'vertical';
+  const quarter = isUpright || isVertical ? 0 : o.textDirection === 'left' ? -90 : 90;
+  const turn = quarter + (o.flipV ? 180 : 0);
+  // What all of the text shares is said once.
+  const isOne = piecesOf(looks, 0, looks.length).length === 1;
   const node = svgNode('text', {
-    'font-family': text.family,
-    'font-size': size,
-    fill: o.textColor ?? '#000000',
+    ...(isOne ? pieceAttrs(looks[0], text.family) : {}),
     'text-anchor': align === 'left' ? 'start' : align === 'right' ? 'end' : 'middle',
-    'dominant-baseline': 'central',
+    ...(isVertical ? { 'dominant-baseline': 'central', 'writing-mode': 'vertical-rl' } : {}),
+    transform: `translate(${(left + right) / 2} ${(top + bottom) / 2})${turn ? ` rotate(${turn})` : ''}`,
   });
   node.setAttributeNS(XML_NS, 'xml:space', 'preserve');
-  if (o.bold) node.setAttribute('font-weight', '700');
-  if (o.italic) node.setAttribute('font-style', 'italic');
-  lines.forEach((line, i) => {
-    const span = svgNode('tspan', { x, y: top + i * step + step / 2 });
-    span.textContent = line;
-    node.append(span);
+  lines.forEach(([start, end], i) => {
+    const middle = y + (sizes[i] * LINE_HEIGHT) / 2;
+    y += sizes[i] * LINE_HEIGHT;
+    const place = isVertical ? { x: -middle, y: x } : { x, y: middle + sizes[i] * BASELINE };
+    piecesOf(looks, start, end).forEach(([from, to], n) => {
+      const own = isOne ? {} : pieceAttrs(looks[from], text.family);
+      const span = svgNode('tspan', { ...(n === 0 ? place : {}), ...own });
+      span.textContent = words.slice(from, to);
+      node.append(span);
+    });
   });
   box.append(node);
   return box;
@@ -133,7 +203,10 @@ function pictureSvg(book: RsfDocument, o: SheetObject): SVGElement {
 /** One object's drawing, in its own box (0, 0)–(width, height). */
 function objectSvg(book: RsfDocument, o: SheetObject, text: TextSetting): SVGElement[] {
   if (o.kind === 'image') {
-    return [pictureSvg(book, o)];
+    const line = hasLine(o) ? shapeSvg(o, o.width, o.height, 1) : null;
+    line?.removeAttribute('class');
+    line?.removeAttribute('aria-hidden');
+    return [pictureSvg(book, o), ...(line ? [line] : [])];
   }
   if (o.kind === 'chart') {
     const chart = chartSvg(book, o, o.width, o.height, 1);

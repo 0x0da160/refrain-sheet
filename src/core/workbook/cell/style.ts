@@ -84,6 +84,11 @@ export interface CellStyle {
    * spell out the cell's input.
    */
   runs?: TextRun[];
+  /**
+   * The cell can be filled in while its worksheet is locked. Not a look, but
+   * kept with one, as in `.xlsx` files, so it moves and is copied with the cell.
+   */
+  unlocked?: boolean;
 }
 
 /**
@@ -337,7 +342,7 @@ export type VerticalAlign = 'top' | 'middle' | 'bottom';
 export const VERTICAL_ALIGNS: readonly VerticalAlign[] = ['top', 'middle', 'bottom'];
 
 /** The properties that are on or absent; `false` is the same as absent. */
-const FLAG_KEYS = ['bold', 'italic', 'underline', 'doubleUnderline', 'strike', 'shrink'] as const;
+const FLAG_KEYS = ['bold', 'italic', 'underline', 'doubleUnderline', 'strike', 'shrink', 'unlocked'] as const;
 
 /** The properties that are one plain value or absent. */
 const VALUE_KEYS = [
@@ -447,6 +452,7 @@ export interface CellStylePatch {
   spread?: TextSpread | null;
   /** `null` removes the rich-text runs; an array replaces them whole. */
   runs?: TextRun[] | null;
+  unlocked?: boolean;
 }
 
 /** A diagonal line as a patch gives it. */

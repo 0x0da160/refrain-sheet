@@ -11,7 +11,7 @@ import type { CellRange } from '../../../src/core/clipboard';
 import { DEFAULT_PRINT_SETTINGS, type PrintSettings } from '../../../src/core/print-layout';
 import { parsePrintArea } from '../../../src/core/workbook/print-area';
 import { COL_WIDTH, Grid, ROW_HEAD_WIDTH, ROW_HEIGHT } from '../../../src/ui/grid';
-import { printTab } from '../../../src/ui/print-view';
+import { printTab } from '../../../src/ui/print/view';
 import { openRsfSheet } from '../../support/command-sheet';
 
 const at = (text: string): CellRange => {
@@ -185,7 +185,8 @@ describe('merged cells on paper', () => {
 
   it('cuts a block at a page break, and repeats a heading that is part of the first row', () => {
     const sheet = open(7, 2, 'A1:B1 A3:A6', { A1: 'Title', A3: 'a', B6: 'end' });
-    expect(printed(sheet, { rowsPerPage: 3, repeatFirstRow: true })).toEqual([
+    const page = { ...DEFAULT_PRINT_SETTINGS.page, rowsPerPage: 3, titleRows: { from: 0, to: 0 } };
+    expect(printed(sheet, { page })).toEqual([
       ['Title(1x2)', '|', 'a|'],
       ['Title(1x2)', '(2x1)|', ''],
       ['Title(1x2)', '|end'],

@@ -10,22 +10,23 @@
  */
 import type { ChartSpec } from '../../../workbook/sheet/charts';
 import type { SheetObject } from '../../../workbook/sheet/objects';
-import { boxOf, EMU, isOnSide } from '../read/drawing';
+import { boxOf, isOnSide } from '../read/drawing';
+import { EMU } from '../read/shape';
 import {
   around,
   type Box,
-  emu,
   groupXml,
   type ObjectParts,
   objectXml,
   Placement,
   turnedBox,
 } from '../write/drawing';
+import { emu } from '../write/shape';
 import type { SheetSizes } from '../write/drawing';
 import { attrOf, mapTags } from '../move/xml';
+import { Fitting } from './fitting';
 import {
   chartIn,
-  Fitting,
   isChanged,
   isMoved,
   isResized,
@@ -57,7 +58,7 @@ export interface DrawingContext {
   /** The sizes of the rows and columns as the app shows them. */
   shown: SheetSizes;
   strict: boolean;
-  /** The parts of the objects that are new or have another picture, null for one that cannot be written. */
+  /** The parts of the objects that are new or have another picture or link, null for one that cannot be written. */
   parts: ReadonlyMap<SheetObject, ObjectParts | null>;
   /** Change the chart related to the drawing by an id; false when that cannot be done. */
   chart(id: string, before: ChartSpec, now: ChartSpec): boolean;

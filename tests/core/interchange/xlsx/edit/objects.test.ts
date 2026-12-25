@@ -147,6 +147,111 @@ describe('the look of an object saved into an .xlsx file', () => {
     );
   });
 
+  it('gives a shape another figure, sets its handles, and leaves the rest of it as it is', async () => {
+    const book = await openDrawing(oneCell(shape('Box', RED + SHADOW)));
+    const written = async (own: Partial<SheetObject>): Promise<string> => {
+      setObject(book, 'Box', own);
+      const file = drawing(await saved(book));
+      expect(file).toContain(`${RED}${SHADOW}</xdr:spPr>`);
+      return file;
+    };
+    expect(await written({ shape: 'rightArrow' })).toContain('<a:prstGeom prst="rightArrow"><a:avLst/>');
+    expect(await written({ handles: [60_000, 20_000], flipH: true })).toContain(
+      '<a:avLst><a:gd name="adj1" fmla="val 60000"/><a:gd name="adj2" fmla="val 20000"/></a:avLst>',
+    );
+    const outline = [{ d: 'M0 0L1 0.25C1 0.5 0.5 1 0 1Z' }, { d: 'M0 0.123456L1 1', fill: 'none' as const }];
+    const free = await written({ shape: undefined, handles: undefined, flipH: undefined, outline });
+    expect(free).not.toContain('prstGeom');
+    expect(free).toContain('<a:path w="1000000" h="1000000" fill="none"><a:moveTo><a:pt x="0" y="123456"/>');
+    expect(await written({ outline: undefined, kind: 'ellipse' })).toContain('<a:prstGeom prst="ellipse">');
+  });
+
+  it('writes the colors a fill goes through, and one color in their place', async () => {
+    const book = await openDrawing(oneCell(shape('Box', RED + SHADOW)));
+    const stops = [
+      { at: 0, color: '#ff0000' },
+      { at: 1, color: '#0000ff' },
+    ];
+    setObject(book, 'Box', { fillGradient: { angle: 45, stops } });
+    const across = drawing(await saved(book));
+    expect(across).toContain(
+      '<a:gs pos="100000"><a:srgbClr val="0000FF"/></a:gs></a:gsLst><a:lin ang="2700000"',
+    );
+    expect(across).not.toContain(RED);
+    setObject(book, 'Box', { fillGradient: { center: { x: 0.25, y: 1 }, stops } });
+    expect(drawing(await saved(book))).toContain('<a:fillToRect l="25000" t="100000" r="75000" b="0"/>');
+    setObject(book, 'Box', { fillGradient: undefined, fill: '#00ff00' });
+    expect(drawing(await saved(book))).not.toContain('gradFill');
+  });
+
+  it('writes the heads, the gaps and the way of a line, and keeps what else it has', async () => {
+    const line = shape('Line', `<a:ln w="${px(2)}" cap="rnd">${RED}<a:round/></a:ln>`);
+    const book = await openDrawing(oneCell(line.replace('prst="rect"', 'prst="line"')));
+    const written = async (own: Partial<SheetObject>): Promise<string> => {
+      setObject(book, 'Line', own);
+      const file = drawing(await saved(book));
+      expect(file).toContain(`<a:ln w="${px(2)}" cap="rnd">${RED}`);
+      return file;
+    };
+    expect(await written({ dash: 'dashDot' })).toContain('<a:prstDash val="dashDot"/><a:round/></a:ln>');
+    expect(await written({ kind: 'arrow', startHead: 'oval', endHead: 'open' })).toContain(
+      '<a:round/><a:headEnd type="oval"/><a:tailEnd type="arrow"/></a:ln>',
+    );
+    expect(await written({ shape: 'curvedConnector3', handles: [20_000], endHead: 'none' })).toContain(
+      '<a:prstGeom prst="curvedConnector3"><a:avLst><a:gd name="adj1" fmla="val 20000"/>',
+    );
+    const bare = await written({
+      ...{ kind: 'line', shape: undefined, handles: undefined },
+      ...{ startHead: undefined, endHead: undefined, dash: undefined },
+    });
+    expect(bare).toContain(line.replace('prst="rect"', 'prst="line"').match(/<a:ln.*<\/a:ln>/)![0]);
+  });
+
+  it('writes the font, the lines and the direction of a text', async () => {
+    const book = await openDrawing(oneCell(shape('Box', RED, `<a:p>${run('words')}</a:p>`)));
+    setObject(book, 'Box', { fontFamily: 'Yu Gothic', underline: true, textDirection: 'vertical' });
+    const file = drawing(await saved(book));
+    expect(file).toContain('<a:bodyPr wrap="square" anchor="ctr" vert="eaVert">');
+    expect(file).toContain(
+      '<a:rPr sz="1400" b="1" u="sng"><a:latin typeface="Yu Gothic"/><a:ea typeface="Yu Gothic"/></a:rPr>',
+    );
+    setObject(book, 'Box', {
+      ...{ fontFamily: undefined, underline: undefined, strike: true, textDirection: undefined },
+    });
+    const again = drawing(await saved(book));
+    expect(again).toContain('<a:bodyPr wrap="square" anchor="ctr">');
+    expect(again).toContain('<a:rPr sz="1400" b="1" u="none" strike="sngStrike"');
+    expect(again).not.toContain('typeface');
+  });
+
+  it('keeps the looks of parts of the text, also those the app does not know, where it changes', async () => {
+    const [head, rest] = ['<a:rPr sz="1400" b="1" lang="en-GB"/>', '<a:rPr sz="900" kern="1200"/>'];
+    const field = '<a:fld id="{1}" type="TxLink"><a:rPr sz="900"/><a:t>1234</a:t></a:fld>';
+    const second = `<a:p>${run('second', rest)}<a:br/>${field}<a:endParaRPr sz="900"/></a:p>`;
+    const words = `<a:p><a:pPr algn="l"/>${run('Head', head)}${run(' and more', rest)}</a:p>${second}`;
+    const book = await openDrawing(oneCell(shape('Box', RED, words)));
+    const written = async (own: Partial<SheetObject>): Promise<string> => {
+      setObject(book, 'Box', own);
+      return drawing(await saved(book));
+    };
+    expect(book.doc.objects[0].text).toBe('Head and more\nsecond\n1234');
+    expect(await written({ text: 'Header and more\nsecond\n1234' })).toContain(
+      `<a:p><a:pPr algn="l"/>${run('Header', head)}${run(' and more', rest)}</a:p>${second}`,
+    );
+    // A field of which only a part is left is no field any more.
+    expect(await written({ text: 'Header and more\nsecond\n12' })).toContain(
+      `${run('second', rest)}<a:br/>${run('12', '<a:rPr sz="900"/>')}</a:p>`,
+    );
+    expect(await written({ bold: true })).toContain(
+      `${run('Header', head)}${run(' and more', rest.replace('/>', ' b="1"/>'))}`,
+    );
+    const { text } = book.doc.objects[0];
+    const runs = [{ text: 'Head', italic: true, script: 'sub' as const }, { text: text!.slice(4) }];
+    expect(await written({ runs })).toContain(run('Head', head.replace('/>', ' i="1" baseline="-25000"/>')));
+    const placed = await written({ noWrap: true, textInsets: [0, 1, 2, 3] });
+    expect(placed).toContain(`<a:bodyPr wrap="none" anchor="ctr" lIns="0" tIns="${px(1)}" rIns="${px(2)}"`);
+  });
+
   it('retypes only the paragraphs that change', async () => {
     const [first, last] = [`<a:p>${run('one')}</a:p>`, `<a:p>${run('three')}</a:p>`];
     const middle = `<a:p><a:pPr algn="l" lvl="1"/>${run('two', '<a:rPr sz="1400" b="1" u="sng"/>')}</a:p>`;

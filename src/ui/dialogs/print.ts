@@ -1,29 +1,24 @@
 // SPDX-License-Identifier: MIT
 /**
- * The File > Print… side panel: a preview of the pages (`../print-preview.ts`),
+ * The File > Print… side panel: a preview of the pages (`../print/preview.ts`),
  * what to print (the sheet, the selection, a print area typed as a range, or
- * the whole file) and how the page is set up. The preview follows every
- * change, a moment after it.
- * Print hands the result to `onPrint` and leaves the panel open, so a
- * second print (another range, another paper) needs no reopening; only its
- * header × closes it.
+ * the whole file) and how its pages are made (`../print/fields.ts`). The
+ * preview follows every change, a moment after it, and the fields follow the
+ * active sheet.
+ * Print leaves the panel open, so a second print (another range, another
+ * paper) needs no reopening; only its header × closes it.
  */
-import { t } from '../../app/i18n';
-import {
-  MAX_PRINT_SCALE,
-  MAX_ROWS_PER_PAGE,
-  MIN_PRINT_SCALE,
-  PAPER_SIZES,
-  type PrintScope,
-  type PrintSettings,
-} from '../../core/print-layout';
-import { el } from '../dom';
 import { Printer } from 'lucide';
+import { t } from '../../app/i18n';
+import type { PrintScope, PrintSettings } from '../../core/print-layout';
 import { parsePrintArea } from '../../core/workbook/print-area';
-import { dialogButton } from './shared';
+import { el } from '../dom';
+import { pageFields } from '../print/fields';
+import { formField, formSection } from './form-layout';
+import { atStart, dialogButton } from './shared';
 import { openSidePanel } from './side-panel';
-import { formCheck, formField, formSection, formGrid } from './form-layout';
 
+/** What the panel starts from on the active sheet. */
 export interface PrintPanelInput {
   settings: PrintSettings;
   /** Whether the document has several sheets to print ("Entire file"). */
@@ -34,32 +29,33 @@ export interface PrintPanelInput {
   area: string;
   /** Whether printing a typed area also sets it (false on a protected file or locked sheet). */
   keepsArea: boolean;
+  /** Whether the settings can be kept with the sheet, and whether they are its own already. */
+  sheet: 'none' | 'canKeep' | 'keeps' | 'locked';
+}
+
+export interface PrintPanelHost {
+  current: () => PrintPanelInput;
+  /** Call `listener` when another sheet is active or its settings are others; returns how to stop. */
+  follow?: (listener: () => void) => () => void;
   /** Draw the pages `settings` would print into `host` (`areaText`: the typed print area). */
   preview?: (settings: PrintSettings, areaText: string, host: HTMLElement) => void;
+  print: (settings: PrintSettings, areaText: string) => void;
+  /** Keep the settings with the sheet without printing. */
+  keep?: (settings: PrintSettings) => void;
 }
 
 /** How long the preview waits after a change (ms), so typing a number redraws it once. */
 const PREVIEW_DELAY = 200;
 
-export function openPrintPanel(
-  input: PrintPanelInput,
-  onPrint: (settings: PrintSettings, area: string) => void,
-): Promise<null> {
-  const areaInput = el('input', {
-    attrs: { type: 'text', spellcheck: 'false', autocomplete: 'off', placeholder: 'A1:F40' },
-  }) as HTMLInputElement;
+export function openPrintPanel(host: PrintPanelHost): Promise<null> {
+  let unfollow = (): void => undefined;
   return openSidePanel<PrintSettings | null>(
-    {
-      title: t('dialog.print.title'),
-      icon: Printer,
-      fallback: null,
-      onApply: (settings) => onPrint(settings, areaInput.value),
-    },
-    (body, buttons, apply) => {
-      const { scope, areaField } = scopeFields(input, areaInput);
-      const page = pageSetup(input.settings);
+    { title: t('dialog.print.title'), icon: Printer, fallback: null, key: 'print' },
+    (body, buttons) => {
       const preview = el('div', { className: 'print-preview' });
-      if (input.preview) {
+      const fields = el('div', { className: 'form-layout' });
+      const error = el('p', { className: 'dialog-error', attrs: { role: 'status', 'aria-live': 'polite' } });
+      if (host.preview) {
         body.append(
           formSection(t('dialog.print.preview'), [
             preview,
@@ -67,164 +63,106 @@ export function openPrintPanel(
           ]),
         );
       }
-      body.append(
-        formSection(null, [formField(t('dialog.print.scope'), scope), areaField]),
-        ...page.sections,
-        el('p', { className: 'dialog-note', text: t('dialog.print.pdfHint') }),
-      );
-      const error = el('p', { className: 'dialog-error', attrs: { role: 'status', 'aria-live': 'polite' } });
-      body.append(error);
+      body.append(fields, el('p', { className: 'dialog-note', text: t('dialog.print.pdfHint') }), error);
 
-      const read = (): PrintSettings | null =>
-        scope.value !== 'area' || parsePrintArea(areaInput.value) !== null
-          ? page.read(scope.value as PrintScope)
-          : null;
-      const printBtn = dialogButton(t('dialog.print.print'), true, false, () => {
-        const settings = read();
-        if (settings) {
-          apply(settings);
+      let form = fillForm(host.current(), fields);
+      const act = (action: ((settings: PrintSettings, area: string) => void) | undefined) => (): void => {
+        const settings = form.read();
+        if (!('problem' in settings)) {
+          action?.(settings, form.area());
         }
-      });
+      };
+      const keep = atStart(dialogButton(t('dialog.print.keep'), false, false, act(host.keep)));
+      const print = dialogButton(t('dialog.print.print'), true, false, act(host.print));
       let timer: number | undefined;
-      const redraw = (): void => {
+      const refresh = (): void => {
+        const settings = form.read();
+        const problem = 'problem' in settings ? settings.problem : '';
+        error.textContent = problem;
+        print.disabled = problem !== '';
+        keep.disabled = problem !== '' || form.sheet === 'locked';
+        keep.hidden = form.sheet === 'none' || !host.keep;
         window.clearTimeout(timer);
         timer = window.setTimeout(() => {
-          const settings = preview.isConnected ? read() : null;
-          if (settings) {
-            input.preview?.(settings, areaInput.value, preview);
+          const now = preview.isConnected ? form.read() : null;
+          if (now && !('problem' in now)) {
+            host.preview?.(now, form.area(), preview);
           }
         }, PREVIEW_DELAY);
       };
-      const refresh = (): void => {
-        redraw();
-        page.percent.disabled = page.fit.checked;
-        areaField.hidden = scope.value !== 'area';
-        const ok = read() !== null;
-        printBtn.disabled = !ok;
-        const areaBad = scope.value === 'area' && parsePrintArea(areaInput.value) === null;
-        error.textContent = ok
-          ? ''
-          : areaBad
-            ? t('dialog.print.areaInvalid')
-            : t('dialog.print.invalid', { min: MIN_PRINT_SCALE, max: MAX_PRINT_SCALE });
-      };
-      const controls = [scope, areaInput, ...page.controls];
-      for (const control of controls) {
-        control.addEventListener('input', refresh);
-        control.addEventListener('change', refresh);
-      }
+      fields.addEventListener('input', refresh);
+      fields.addEventListener('change', refresh);
+      unfollow =
+        host.follow?.(() => {
+          form = fillForm(host.current(), fields);
+          refresh();
+        }) ?? unfollow;
       refresh();
-      buttons.append(printBtn);
+      buttons.append(keep, print);
     },
-  ).then(() => null);
+  ).then(() => {
+    unfollow();
+    return null;
+  });
 }
 
-/**
- * The page and what shows on it: their controls, the two sections that hold
- * them, and the settings they make (null while the scale or the rows per
- * page is out of range).
- */
-function pageSetup(s: PrintSettings): {
-  sections: HTMLElement[];
-  controls: HTMLElement[];
-  fit: HTMLInputElement;
-  percent: HTMLInputElement;
-  read: (scope: PrintScope) => PrintSettings | null;
-} {
-  const paper = choice(
-    PAPER_SIZES.map((size) => [size, t(`dialog.print.paper.${size}`)]),
-    s.paper,
-  );
-  const orientation = choice(
-    [
-      ['portrait', t('dialog.print.portrait')],
-      ['landscape', t('dialog.print.landscape')],
-    ],
-    s.orientation,
-  );
-  const check = (checked: boolean): HTMLInputElement => {
-    const box = el('input', { attrs: { type: 'checkbox' } }) as HTMLInputElement;
-    box.checked = checked;
-    return box;
-  };
-  const fit = check(s.scale === 'fit');
-  const percent = el('input', {
-    attrs: { type: 'number', min: String(MIN_PRINT_SCALE), max: String(MAX_PRINT_SCALE), step: '5' },
-  }) as HTMLInputElement;
-  percent.value = String(s.scale === 'fit' ? 100 : s.scale);
-  const gridlines = check(s.gridlines);
-  const headings = check(s.headings);
-  const repeat = check(s.repeatFirstRow);
-  const rowsPerPage = el('input', {
-    attrs: { type: 'number', min: '0', max: String(MAX_ROWS_PER_PAGE), step: '1' },
-  }) as HTMLInputElement;
-  rowsPerPage.value = String(s.rowsPerPage);
-  const sections = [
-    formSection(t('dialog.print.page'), [
-      formGrid([
-        formField(t('dialog.print.paper'), paper),
-        formField(t('dialog.print.orientation'), orientation),
-      ]),
-      formCheck(fit, t('dialog.print.fitWidth')),
-      formField(t('dialog.print.scale'), percent),
-      formField(t('dialog.print.rowsPerPage'), rowsPerPage, t('dialog.print.rowsPerPageHint')),
-    ]),
-    formSection(t('dialog.print.show'), [
-      formCheck(gridlines, t('dialog.print.gridlines')),
-      formCheck(headings, t('dialog.print.headings')),
-      formCheck(repeat, t('dialog.print.repeatFirstRow')),
-    ]),
-  ];
-  const read = (scope: PrintScope): PrintSettings | null => {
-    const pct = Number(percent.value);
-    const rows = rowsPerPage.value.trim() === '' ? 0 : Number(rowsPerPage.value);
-    const pctOk = Number.isInteger(pct) && pct >= MIN_PRINT_SCALE && pct <= MAX_PRINT_SCALE;
-    const rowsOk = Number.isInteger(rows) && rows >= 0 && rows <= MAX_ROWS_PER_PAGE;
-    if ((!fit.checked && !pctOk) || !rowsOk) {
-      return null;
-    }
-    return {
-      scope,
-      paper: paper.value as PrintSettings['paper'],
-      orientation: orientation.value as PrintSettings['orientation'],
-      scale: fit.checked ? 'fit' : pct,
-      gridlines: gridlines.checked,
-      headings: headings.checked,
-      repeatFirstRow: repeat.checked,
-      rowsPerPage: rows,
-    };
-  };
-  const controls = [paper, orientation, fit, percent, rowsPerPage, gridlines, headings, repeat];
-  return { sections, controls, fit, percent, read };
+/** The fields of the panel, and what they say. */
+interface PrintForm {
+  sheet: PrintPanelInput['sheet'];
+  read: () => PrintSettings | { problem: string };
+  area: () => string;
 }
 
-function choice<T extends string>(options: Array<[T, string]>, value: T): HTMLSelectElement {
-  const select = el('select') as HTMLSelectElement;
-  for (const [key, label] of options) {
-    select.append(el('option', { text: label, attrs: { value: key } }));
-  }
-  select.value = value;
-  return select;
+/** Put the fields for `input` into `host`. */
+function fillForm(input: PrintPanelInput, host: HTMLElement): PrintForm {
+  const { scope, areaInput, areaField } = scopeFields(input);
+  const page = pageFields(input.settings.page);
+  const keeping = input.sheet === 'none' ? [] : [t(`dialog.print.sheet.${input.sheet}`)];
+  const show = (): void => {
+    areaField.hidden = scope.value !== 'area';
+  };
+  scope.addEventListener('change', show);
+  show();
+  host.replaceChildren(
+    formSection(null, [formField(t('dialog.print.scope'), scope), areaField]),
+    ...page.sections,
+    ...keeping.map((text) => el('p', { className: 'dialog-note', text })),
+  );
+  return {
+    sheet: input.sheet,
+    area: () => areaInput.value,
+    read: () => {
+      if (scope.value === 'area' && parsePrintArea(areaInput.value) === null) {
+        return { problem: t('dialog.print.areaInvalid') };
+      }
+      const setup = page.read();
+      return 'problem' in setup ? setup : { scope: scope.value as PrintScope, page: setup };
+    },
+  };
 }
 
 /** "What to print", and the range "Print area" prints (shown only for that choice). */
-function scopeFields(
-  input: PrintPanelInput,
-  areaInput: HTMLInputElement,
-): { scope: HTMLSelectElement; areaField: HTMLElement } {
-  const scopes: Array<[PrintScope, string]> = [
-    ['sheet', t('dialog.print.scope.sheet')],
-    ['selection', t('dialog.print.scope.selection')],
+function scopeFields(input: PrintPanelInput): {
+  scope: HTMLSelectElement;
+  areaInput: HTMLInputElement;
+  areaField: HTMLElement;
+} {
+  const scopes: PrintScope[] = [
+    'sheet',
+    'selection',
+    ...(input.canPrintArea ? (['area'] as const) : []),
+    ...(input.canPrintFile ? (['file'] as const) : []),
   ];
-  if (input.canPrintArea) {
-    scopes.push(['area', t('dialog.print.scope.area')]);
-  }
-  if (input.canPrintFile) {
-    scopes.push(['file', t('dialog.print.scope.file')]);
-  }
-  const wanted = input.settings.scope;
-  const scope = choice(scopes, scopes.some(([key]) => key === wanted) ? wanted : 'sheet');
+  const scope = el(
+    'select',
+    {},
+    scopes.map((value) => el('option', { text: t(`dialog.print.scope.${value}`), attrs: { value } })),
+  );
+  scope.value = scopes.includes(input.settings.scope) ? input.settings.scope : 'sheet';
+  const areaInput = el('input', {
+    attrs: { type: 'text', spellcheck: 'false', autocomplete: 'off', placeholder: 'A1:F40' },
+  });
   areaInput.value = input.area;
   const hint = t(input.keepsArea ? 'dialog.print.areaHint' : 'dialog.print.areaHintOnce');
-  return { scope, areaField: formField(t('dialog.print.area'), areaInput, hint) };
+  return { scope, areaInput, areaField: formField(t('dialog.print.area'), areaInput, hint) };
 }

@@ -2,9 +2,11 @@
 import type { CellStyle } from './cell/style';
 import type { CellConditionalFormat } from './conditional/rule';
 import type { CellValidation } from './validation/rule';
+import type { SheetSparklines } from './sparkline/rule';
 import type { SheetFilter } from './filter';
 import type { LosslessDocument } from '../csv/lossless-document';
 import type { PrintArea } from '../print-layout';
+import type { PageSetup } from './page-setup';
 import type { HiddenSpans } from './hidden-lines';
 import type { MergedRange } from './merged-cells';
 import type { SheetLinks } from './sheet/links';
@@ -160,6 +162,8 @@ export type Operation =
       after: readonly CellConditionalFormat[];
       sheetId?: string;
     }
+  /** Swap a worksheet's whole list of sparklines. Like `validations`, a structural entry carries a snapshot. */
+  | { type: 'sparklines'; before: SheetSparklines; after: SheetSparklines; sheetId?: string }
   /**
    * Swap a worksheet's whole object list (shapes; see `src/core/workbook/sheet/objects.ts`).
    * Like `validations`, a structural entry carries a snapshot (`before` and
@@ -178,6 +182,12 @@ export type Operation =
    * an area the deletion shrank or removed.
    */
   | { type: 'printArea'; before: PrintArea | null; after: PrintArea | null; sheetId?: string }
+  /**
+   * Set how a worksheet's pages are made. Like `validations`, a structural
+   * entry carries a snapshot ahead of a deletion or move, so undo puts back
+   * the repeated rows and the page breaks the deletion took away.
+   */
+  | { type: 'pageSetup'; before: PageSetup | null; after: PageSetup | null; sheetId?: string }
   /**
    * Swap a worksheet's whole list of merged cells. Like `validations`, a
    * structural entry carries a snapshot ahead of a deletion or move, so undo
@@ -279,8 +289,10 @@ function isEmpty(entry: HistoryEntry): boolean {
     if (
       op.type === 'validations' ||
       op.type === 'conditionalFormats' ||
+      op.type === 'sparklines' ||
       op.type === 'objects' ||
       op.type === 'printArea' ||
+      op.type === 'pageSetup' ||
       op.type === 'merges' ||
       op.type === 'links' ||
       op.type === 'tables' ||

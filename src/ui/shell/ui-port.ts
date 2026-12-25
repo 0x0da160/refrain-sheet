@@ -87,6 +87,7 @@ export function createUiPort({
     chooseSort: (input, onApply) => dialogs.chooseSort(input, onApply),
     chooseDataValidation: (input, onApply) => dialogs.chooseDataValidation(input, onApply),
     chooseConditionalFormat: (input, onApply) => dialogs.chooseConditionalFormat(input, onApply),
+    chooseSparklines: (input, onApply) => dialogs.chooseSparklines(input, onApply),
     chooseCellComment: (input) => dialogs.chooseCellComment(input),
     chooseLink: (input) => chooseLink(input),
     chooseTable: (input) => chooseTable(input),

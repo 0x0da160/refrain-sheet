@@ -20,6 +20,7 @@ import { MAX_IMPORTED_CELLS } from '../import-limits';
 import { addFeatures, addFilters, addMerges, type LoadedSheet, reachOf } from './read/features';
 import { type ReadComment, readComments } from './read/comments';
 import { readDrawing, type ReadObject } from './read/drawing';
+import { asWorksheet } from './patch/chart-sheet';
 import type { ObjectPlaces } from './patch/drawing';
 import { LossLog, XLSX_IMPORT_LOSSES, type XlsxLoss } from './losses';
 import { decodeText, XlsxPackage } from './package';
@@ -178,7 +179,7 @@ async function readCells(
   strings: readonly SharedString[],
 ): Promise<{ builder: SheetBuilder; raw: RawSheet } | XlsxImportError> {
   const newBuilder = (): SheetBuilder => new SheetBuilder(context, source.scope, source.name);
-  const data = pack.data(source.path);
+  const data = source.isChart ? null : pack.data(source.path);
   if (data) {
     const builder = newBuilder();
     const forget = context.losses.mark();
@@ -199,7 +200,8 @@ async function readCells(
     return 'too-large'; // longer than a string can be
   }
   const builder = newBuilder();
-  const raw = await readSheetPart(xml, strings, context.date1904, builder);
+  const cells = source.isChart ? asWorksheet(xml) : xml;
+  const raw = await readSheetPart(cells, strings, context.date1904, builder);
   return typeof raw === 'string' ? raw : { builder, raw };
 }
 
@@ -226,6 +228,7 @@ async function readSheet(
           pack,
           path: drawing,
           palette: styles.palette,
+          scope: source.scope,
           sheet: source.name,
           geometry: builder.geometry,
           pictures: context.pictures,

@@ -32,6 +32,7 @@ import { type SheetTables, tablesEqual, tidyTables } from '../workbook/sheet/tab
 import { printAreasEqual } from '../workbook/print-area';
 import { pivotRecordsEqual, type PivotRecord } from '../pivot';
 import type { PrintArea } from '../print-layout';
+import { type PageSetup, pageSetupsEqual, tidyPageSetup } from '../workbook/page-setup';
 import type { RecalcEngine } from '../workbook/recalc-engine';
 import type { Choice, Validations } from '../workbook/validation/engine';
 import type { CellValidation, ValidationProblem } from '../workbook/validation/rule';
@@ -363,6 +364,14 @@ export class RsfDocument extends Workbook {
     const sheet = this.resolveSheet(sheetId);
     if (this.bumpIf(!printAreasEqual(sheet.printArea, area))) {
       sheet.printArea = area ? { ...area } : null;
+    }
+  }
+
+  /** Set how a worksheet's pages are made (persisted, so this marks the file changed). */
+  setPageSetupOn(sheetId: string | undefined, setup: PageSetup | null): void {
+    const sheet = this.resolveSheet(sheetId);
+    if (this.bumpIf(!pageSetupsEqual(sheet.pageSetup, setup))) {
+      sheet.pageSetup = setup && tidyPageSetup(setup, sheet.rowCount, sheet.columnCount);
     }
   }
 

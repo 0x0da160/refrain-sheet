@@ -2,7 +2,7 @@
 /**
  * What the user changed about how a cell looks, as far as the file's cell
  * formats have it. Only that is written over the format the cell has in the
- * file, so what the app does not show of it (a named style, protection, a
+ * file, so what the app does not show of it (a named style, a hidden formula, a
  * color of the theme) stays.
  */
 import { gradientsEqual } from '../../workbook/cell/fill';
@@ -39,6 +39,7 @@ export interface FormatChange {
   vertical?: 'top' | 'center' | null;
   /** Whether the text wraps; also turned on for text with line breaks, which show only in a cell that wraps. */
   wrap?: boolean;
+  unlocked?: boolean;
 }
 
 export const WRAPPED: FormatChange = { wrap: true };
@@ -152,6 +153,7 @@ function differences(before: CellStyle, after: CellStyle, wrap: boolean, added: 
     out.layout = pick(after, LAYOUT_KEYS);
   }
   if ((before.wrap ?? false) !== (after.wrap ?? false)) out.wrap = after.wrap ?? false;
+  if (!before.unlocked !== !after.unlocked) out.unlocked = after.unlocked === true;
   if (added || before.verticalAlign !== after.verticalAlign) {
     const vertical = after.verticalAlign ?? (wrap ? 'top' : 'middle');
     out.vertical = vertical === 'middle' ? 'center' : vertical === 'top' ? 'top' : null;

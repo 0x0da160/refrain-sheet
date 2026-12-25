@@ -266,24 +266,43 @@ export function linksWithin(links: SheetLinks, range: CellRange, rows: readonly 
     .filter((link) => link.top <= link.bottom);
 }
 
+/** The link after `rewrite` of the place in this file it leads to, as of a formula; the same one when that says nothing else. */
+function goalFollowing<T extends LinkGoal>(goal: T, rewrite: (formula: string) => string): T {
+  if (!goal.target.startsWith('#')) {
+    return goal;
+  }
+  const now = rewrite(`=${goal.target.slice(1)}`);
+  const target = `#${now.slice(1)}`;
+  return target === goal.target || now.includes('#REF!') || target.length > MAX_LINK_TARGET
+    ? goal
+    : { ...goal, target };
+}
+
+/** Whether a link, which can come from an untrusted file, is one the app can have. */
+export const isValidGoal = ({ target, tip }: LinkGoal): boolean =>
+  typeof target === 'string' &&
+  target !== '' &&
+  target.length <= MAX_LINK_TARGET &&
+  (tip === undefined || (typeof tip === 'string' && tip !== '' && tip.length <= MAX_LINK_TIP));
+
 /**
  * `links` with the places in this file they lead to written anew by `rewrite`,
  * which is given each as a formula: what a formula naming it becomes. A place
  * that is gone keeps its name, so a person can still read where the link led.
  */
 export function withPlaces(links: SheetLinks, rewrite: (formula: string) => string): SheetLinks {
-  let same = true;
-  const out = links.map((link) => {
-    if (!link.target.startsWith('#')) {
-      return link;
-    }
-    const now = rewrite(`=${link.target.slice(1)}`);
-    const target = `#${now.slice(1)}`;
-    if (target === link.target || now.includes('#REF!') || target.length > MAX_LINK_TARGET) {
-      return link;
-    }
-    same = false;
-    return { ...link, target };
+  const out = links.map((link) => goalFollowing(link, rewrite));
+  return out.every((link, i) => link === links[i]) ? links : out;
+}
+
+/** The objects with the places their links lead to after `rewrite`, likewise. */
+export function objectsWithPlaces<T extends { link?: LinkGoal }>(
+  objects: readonly T[],
+  rewrite: (formula: string) => string,
+): readonly T[] {
+  const out = objects.map((own) => {
+    const link = own.link && goalFollowing(own.link, rewrite);
+    return link === own.link ? own : { ...own, link };
   });
-  return same ? links : out;
+  return out.every((own, i) => own === objects[i]) ? objects : out;
 }

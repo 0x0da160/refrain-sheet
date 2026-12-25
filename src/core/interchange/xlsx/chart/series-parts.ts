@@ -5,7 +5,7 @@ import { innermost, POINT_PARTS, SIZES } from './layout';
 import { numberIn } from './plots';
 import { val } from './write';
 import { innerText, mapElements, onTag, textIn } from '../move/xml';
-import type { Fitting } from '../patch/object';
+import type { Fitting } from '../patch/fitting';
 import { childOf, pieceOf, putTogether, type RawChild, takeApart, withAttr, within } from '../raw-xml';
 
 export const SERIES_ORDER = [

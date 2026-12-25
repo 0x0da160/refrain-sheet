@@ -34,6 +34,7 @@ import {
   type Rewrite,
   withText,
 } from './move/xml';
+import { WORKSHEET_TYPE } from './patch/chart-sheet';
 import type { PackagePatch } from './patch/package';
 import { takeApart, withAttr } from './raw-xml';
 import { pivotAreas, readLayout } from './sheet/layout';
@@ -41,8 +42,6 @@ import type { TablesNow } from './table-changes';
 import { planTables, type TableMove } from './table-moves';
 import type { Book } from './read/workbook';
 import { XML_DECLARATION } from './xml';
-
-const WORKSHEET_TYPE = 'application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml';
 
 /** A worksheet of the file as it is to be, in their new order. */
 export interface SheetPlace {

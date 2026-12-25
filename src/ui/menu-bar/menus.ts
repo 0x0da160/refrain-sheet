@@ -236,8 +236,8 @@ function viewMenu(checks: MenuChecks): MenuDef {
   };
 }
 
-/** Insert > Cell Link, and the same in a cell's right-click menu. */
-export function cellLinkItems(): MenuItemDef[] {
+/** Insert > Cell or Object Link, and the same in a cell's right-click menu. */
+export function linkItems(): MenuItemDef[] {
   return [
     { labelKey: 'menu.insert.setLink', command: 'insert.link' },
     { labelKey: 'menu.insert.openLink', command: 'insert.openLink' },
@@ -261,7 +261,10 @@ function insertMenu(): MenuDef {
         icon: Shapes,
         submenu: [
           { labelKey: 'menu.insert.rectangle', command: 'insert.rectangle' },
+          { labelKey: 'menu.insert.roundedRectangle', command: 'insert.roundedRectangle' },
           { labelKey: 'menu.insert.ellipse', command: 'insert.ellipse' },
+          { labelKey: 'menu.insert.blockArrow', command: 'insert.blockArrow' },
+          { labelKey: 'menu.insert.balloon', command: 'insert.balloon' },
           { labelKey: 'menu.insert.line', command: 'insert.line' },
           { labelKey: 'menu.insert.arrow', command: 'insert.arrow' },
         ],
@@ -269,10 +272,11 @@ function insertMenu(): MenuDef {
       { labelKey: 'menu.insert.textBox', command: 'insert.textBox' },
       { labelKey: 'menu.insert.image', command: 'insert.image' },
       { labelKey: 'menu.insert.chart', command: 'insert.chart' },
+      { labelKey: 'menu.insert.sparklines', command: 'insert.sparklines' },
       { labelKey: 'menu.insert.objectList', command: 'insert.objectList' },
       'separator',
       { labelKey: 'menu.data.comment', command: 'data.comment' },
-      { labelKey: 'menu.insert.cellLink', icon: Link2, submenu: cellLinkItems() },
+      { labelKey: 'menu.insert.cellLink', icon: Link2, submenu: linkItems() },
       ...markdownInsertItems(),
     ],
   };
@@ -355,6 +359,12 @@ function dataMenu(checks: MenuChecks): MenuDef {
           { labelKey: 'menu.data.checkValidation', command: 'data.checkValidation' },
           { labelKey: 'menu.data.checkCharacters', command: 'data.checkCharacters' },
           { labelKey: 'menu.data.checkImport', command: 'data.checkImport' },
+          'separator',
+          {
+            labelKey: 'menu.data.unlockCells',
+            command: 'data.unlockCells',
+            checked: () => checks.formatActive('unlocked'),
+          },
         ],
       },
       'separator',

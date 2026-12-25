@@ -14,6 +14,12 @@ import {
   sheetNameKey,
 } from '../../formula';
 import type { PrintArea } from '../../print-layout';
+import {
+  movePageSetup,
+  type PageSetup,
+  shiftPageSetupForDelete,
+  shiftPageSetupForInsert,
+} from '../../workbook/page-setup';
 import type { HistoryEntry, Operation } from '../../workbook/history';
 import {
   type MergedRange,
@@ -26,6 +32,7 @@ import { followCharts } from '../../workbook/chart/follow';
 import { formatPlaces } from '../../workbook/conditional/rule';
 import type { RangedRule } from '../../workbook/rules/area';
 import type { RulePlaces } from '../../workbook/rules/places';
+import { sparklinePlaces } from '../../workbook/sparkline/rule';
 import { validationPlaces } from '../../workbook/validation/rule';
 import {
   moveObjects,
@@ -123,6 +130,7 @@ const rulesNow =
 
 export const formatsNow = rulesNow(formatPlaces);
 export const validationsNow = rulesNow(validationPlaces);
+export const sparklinesNow = rulesNow(sparklinePlaces);
 
 type Side = 'row' | 'col';
 type Shift<T> = (value: T, side: Side, at: number, count: number) => T;
@@ -143,7 +151,7 @@ const following =
         : (step.kind === 'insert' ? insert : remove)(now, side, at, count);
     }, value);
 
-/** The merged cells, the tables and the print area of the worksheet `sheetId` after `changes`. */
+/** The merged cells, the tables, the print area and the page setup of the worksheet `sheetId` after `changes`. */
 export const mergesNow = following<readonly MergedRange[]>(
   shiftMergesForInsert,
   shiftMergesForDelete,
@@ -154,6 +162,11 @@ export const printAreaNow = following<PrintArea | null>(
   shiftPrintAreaForInsert,
   shiftPrintAreaForDelete,
   movePrintArea,
+);
+export const pageSetupNow = following<PageSetup | null>(
+  shiftPageSetupForInsert,
+  shiftPageSetupForDelete,
+  movePageSetup,
 );
 
 /** The objects of the worksheet `sheetId` after `changes`: a chart follows the cells it shows, wherever they are. */

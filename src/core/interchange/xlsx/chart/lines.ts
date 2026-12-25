@@ -6,7 +6,7 @@
  */
 import { type LineLook, LINE_WIDTH, MAX_LINE_WIDTH, MIN_LINE_WIDTH } from '../../../workbook/chart/lines';
 import { attrOf, onTag } from '../move/xml';
-import { FILLS, type Fitting, LINE_ORDER, SHAPE_ORDER } from '../patch/object';
+import { FILLS, type Fitting, LINE_ORDER, SHAPE_ORDER } from '../patch/fitting';
 import { onChild, pieceOf, putTogether, type RawChild, takeApart, withAttr } from '../raw-xml';
 import { boolAttr, child, numAttr, tag, type XmlNode } from '../xml';
 
@@ -41,11 +41,12 @@ export const isSet = (node: XmlNode | undefined, name: string, isUsual: boolean)
   return flag === undefined ? isUsual : boolAttr(flag.attrs.val, true);
 };
 
-/** The gaps of the line with the looks `line`. */
-export function dashOf(line: XmlNode | undefined): LineLook['dash'] {
-  if (child(line, 'noFill')) {
-    return 'none';
-  }
+/** The gaps of the line with the looks `line`, or `none` when it is not drawn. */
+export const dashOf = (line: XmlNode | undefined): LineLook['dash'] =>
+  child(line, 'noFill') ? 'none' : gapsOf(line);
+
+/** The gaps of the line with the looks `line`, drawn or not. */
+export function gapsOf(line: XmlNode | undefined): Exclude<LineLook['dash'], 'none'> {
   const preset = child(line, 'prstDash')?.attrs.val ?? (child(line, 'custDash') ? 'dash' : 'solid');
   if (preset === 'solid') {
     return undefined;

@@ -8,6 +8,7 @@ import type { CellVisualStyle } from '../core/screenshot-layout';
 import { type FillGradient, type FillPattern, patternTile } from '../core/workbook/cell/fill';
 import { dashPattern } from '../core/workbook/cell/line-dash';
 import { ICON_BOX, iconDrawing } from '../core/workbook/conditional/icons';
+import { dotSize, lineWidth, SPARKLINE_INSET } from '../core/workbook/sparkline/picture';
 import { BAR_INSET, type CellBar, FADED } from '../core/workbook/conditional/scale';
 import { BORDER_WIDTH_PX, type BorderSideValue, diagonalValue } from '../core/workbook/cell/style';
 
@@ -109,6 +110,61 @@ function paintBar(ctx: CanvasRenderingContext2D, bar: CellBar, box: Box, textCol
     ctx.moveTo(at, box.y);
     ctx.lineTo(at, box.y + box.h);
     ctx.stroke();
+  }
+  ctx.restore();
+}
+
+/** The small chart in a cell. */
+export function paintSparkline(
+  ctx: CanvasRenderingContext2D,
+  { look }: CellVisualStyle,
+  { x, y, w, h }: Box,
+  zoom: number,
+): void {
+  const picture = look?.sparkline?.();
+  if (!picture) {
+    return;
+  }
+  const inset = SPARKLINE_INSET * zoom;
+  const room = { w: Math.max(0, w - 2 * inset), h: Math.max(0, h - 2 * inset) };
+  const place = ([px, py]: readonly [number, number]): [number, number] => [
+    x + inset + px * room.w,
+    y + inset + py * room.h,
+  ];
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(x, y, w, h);
+  ctx.clip();
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  const stroke = (points: ReadonlyArray<readonly [number, number]>, color: string, width: number): void => {
+    ctx.strokeStyle = color;
+    ctx.lineWidth = width * zoom;
+    ctx.beginPath();
+    points.forEach((point, i) => (i === 0 ? ctx.moveTo(...place(point)) : ctx.lineTo(...place(point))));
+    ctx.stroke();
+  };
+  for (const { x: left, y: top, width, height, color } of picture.bars) {
+    ctx.fillStyle = color;
+    ctx.fillRect(...place([left, top]), width * room.w, height * room.h);
+  }
+  const { axis } = picture;
+  if (axis) {
+    stroke(
+      [
+        [0, axis.y],
+        [1, axis.y],
+      ],
+      axis.color,
+      1,
+    );
+  }
+  for (const line of picture.lines) stroke(line, picture.color, lineWidth(picture));
+  for (const { x: px, y: py, color } of picture.dots) {
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.arc(...place([px, py]), (dotSize(picture) * zoom) / 2, 0, 2 * Math.PI);
+    ctx.fill();
   }
   ctx.restore();
 }

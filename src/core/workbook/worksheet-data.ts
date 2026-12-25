@@ -11,12 +11,14 @@ import { validateValidation } from './validation/check';
 import { MAX_VALIDATION_RULES } from './validation/rule';
 import { validateConditionalFormat } from './conditional/check';
 import { MAX_CONDITIONAL_FORMAT_RULES } from './conditional/rule';
+import { isValidSparklines, MAX_SPARKLINES } from './sparkline/rule';
 import type { RsfWorksheetData } from '../rsf/codec';
 import { MAX_SHEET_OBJECTS, validateObject } from './sheet/objects';
 import { tidySpans } from './hidden-lines';
 import { tidyMerges } from './merged-cells';
 import { tidyLinks } from './sheet/links';
 import { tidyTables } from './sheet/tables';
+import { tidyPageSetup } from './page-setup';
 import { clipPrintArea } from './print-area';
 import { Worksheet } from './worksheet';
 
@@ -52,6 +54,7 @@ export function worksheetFromData(entry: RsfWorksheetData): Worksheet {
     sheet.rowHeights = new Map(entry.rowHeights);
   }
   sheet.printArea = entry.printArea ?? null;
+  sheet.pageSetup = entry.pageSetup ?? null;
   sheet.merges = entry.mergedCells ?? [];
   sheet.links = entry.links ?? [];
   sheet.tables = entry.tables ?? [];
@@ -60,6 +63,7 @@ export function worksheetFromData(entry: RsfWorksheetData): Worksheet {
   sheet.hidden = entry.hidden === true;
   sheet.validations = entry.validations?.slice() ?? [];
   sheet.conditionalFormats = entry.conditionalFormats?.slice() ?? [];
+  sheet.sparklines = entry.sparklines ?? [];
   sheet.objects = entry.objects?.slice() ?? [];
   for (const [r, c, style] of entry.styles ?? []) {
     sheet.setStyle(r, c, style);
@@ -111,6 +115,19 @@ function hiddenToData(sheet: Worksheet): Pick<RsfWorksheetData, 'hiddenRows' | '
   };
 }
 
+/** What of a worksheet prints, and how. */
+function printToData(sheet: Worksheet): Pick<RsfWorksheetData, 'printArea' | 'pageSetup'> {
+  if (sheet.kind !== 'grid') {
+    return {};
+  }
+  const { rowCount, columnCount, pageSetup } = sheet;
+  const printArea = sheet.printArea && clipPrintArea(sheet.printArea, rowCount, columnCount);
+  return {
+    ...(printArea && { printArea }),
+    ...(pageSetup && { pageSetup: tidyPageSetup(pageSetup, rowCount, columnCount) }),
+  };
+}
+
 /** The persisted record of a worksheet whose non-empty cells are `cells`. */
 export function worksheetToData(sheet: Worksheet, cells: Array<[number, number, string]>): RsfWorksheetData {
   const entry: RsfWorksheetData = {
@@ -144,10 +161,7 @@ export function worksheetToData(sheet: Worksheet, cells: Array<[number, number, 
       .filter(([row]) => row < sheet.rowCount)
       .sort((a, b) => a[0] - b[0]);
   }
-  const printArea = sheet.printArea && clipPrintArea(sheet.printArea, sheet.rowCount, sheet.columnCount);
-  if (printArea && sheet.kind === 'grid') {
-    entry.printArea = printArea;
-  }
+  Object.assign(entry, printToData(sheet));
   const merges = tidyMerges(sheet.merges, sheet.rowCount, sheet.columnCount);
   if (merges.length > 0 && sheet.kind === 'grid') {
     entry.mergedCells = merges;
@@ -181,6 +195,12 @@ export function worksheetToData(sheet: Worksheet, cells: Array<[number, number, 
   );
   if (formats.length > 0 && sheet.kind === 'grid') {
     entry.conditionalFormats = formats.slice(-MAX_CONDITIONAL_FORMAT_RULES);
+  }
+  const sparklines = sheet.sparklines.filter((own) =>
+    isValidSparklines(own, sheet.rowCount, sheet.columnCount),
+  );
+  if (sparklines.length > 0 && sheet.kind === 'grid') {
+    entry.sparklines = sparklines.slice(-MAX_SPARKLINES);
   }
   // Likewise only objects that fit (an anchor past the last row never reads
   // back), each id once.

@@ -56,9 +56,22 @@ really is internal, rather than inventing an entry to satisfy it.
 - Two more types of charts: radar charts and bubble charts, in which a third number says how large each bubble is.
 - The settings of a chart have much more to choose: trend lines with their equation, error bars, lines and bars between the lines of a chart, logarithmic axes, axes that count in thousands or millions, categories spaced by date, finer grid lines, where labels stand, how wide bars are and how far apart, where the first slice begins and how far slices are moved out, solid bars and pies, the color and label of a single value, the names in the legend, and the background, border and text of the chart.
 - The charts of .xlsx files are shown with all of this as in the file and written back with it. Changing one setting of such a chart leaves everything else in it as the file has it, also what the app does not show, such as shadows and fonts. Before, trend lines, error bars, bubble and radar charts and most of the looks were left out.
+- About 140 more shapes, such as rounded rectangles, block arrows, balloons, flowchart symbols, stars and banners, and lines that bend or curve. Pick one under Shape in the settings of a rectangle or line. Insert > Shape has a rounded rectangle, a block arrow and a speech balloon ready to use.
+- The lines of shapes can be dashed or dotted, and arrows can have heads of five kinds, at one end or both. The text on a shape can have a font, underline and strikethrough, stand upright or be turned, stay on one line, and be nearer to the edges.
+- The shapes of .xlsx files are shown with all of this as in the file, also those with gradients, those drawn freely and those with words in different colors, sizes and styles, and are written back with it. Changing the text of a shape keeps how each word looks. Before, every shape was a rectangle, an ellipse or a straight line, and its text had one look.
+- Sheets of .xlsx files that are only a chart are opened, with the chart on a sheet without gridlines, and stay chart sheets when you save the file. Before, they were left out.
+- Printing has many more settings: eight more paper sizes, margins, centering on the page, a number of pages to shrink to, rows and columns repeated on every page, rows and columns that start a page, the order of the pages, and a header and footer with page numbers, the date and the names of the file and sheet, which can be different on the first page and on even ones.
+- Shapes, pictures and charts can have links, to a web or mail address or to cells in the same file, such as the buttons of a contents sheet. Pick one and choose Insert > Cell or Object Link > Set Link…, or use its right-click menu. The bar under a picked object shows where its link leads and opens, edits or removes it. The links of the objects in .xlsx files now work, and changes to them are saved.
+- Pictures can have a border, in any color, width and dash. Those of .xlsx files are now shown and written back.
+- When you open an .xlsx file, the list of what is not shown now also names form controls such as buttons and check boxes, embedded files, pictures behind the cells and in headers, pictures with a shadow or in another form, sheets shown from right to left or with their formulas, and files that do not allow adding or renaming sheets. All of it stays in the file when you save.
+- Cells can be left open on a locked sheet, such as the blanks of a form: select them and pick Data > Validation > Allow Editing While Locked, then lock the sheet. On such a sheet, Tab goes from one of these cells to the next. The sheet protection of .xlsx files now does the same for the cells the file leaves open, and keeps it when you save. Before, a protected sheet took no input at all.
+- Insert > Sparklines… draws a small line or bar chart in a cell from a range of numbers, such as the months of each row. The highest, lowest, first, last and negative values can have their own colors, and all cells can share one scale. The sparklines of .xlsx files are now shown, printed, copied as an image and written back. Before, they were left out without a word.
+- View > Grid Look > Show Zeros turned off leaves cells whose value is 0 blank, on screen, on paper and in copied images. Each sheet keeps this in .rsf and .xlsx files, and sheets of .xlsx files that hide zeros now do so in the app.
+- Save to Sheet in the print panel keeps the page settings with the sheet in .rsf and .xlsx files, so it prints the same on every device. Sheets of .xlsx files print with the settings, row heights and column widths they have in the file, and changed settings are written back into it.
 
 ### Changed
 
+- Insert > Cell Link is now called Insert > Cell or Object Link, since it is for shapes and pictures, too.
 - Where several conditional formatting rules match a cell, each part of its look comes from the first rule in the list that says something about it, as in other spreadsheets. In .rsf files saved before, only the last rule applied counts, as it did.
 - On a worksheet, text longer than its cell goes on over the blank cells beside it, and a number that does not fit is rounded or shown as `###` instead of being cut, with the whole number in its tooltip.
 - A line break typed or pasted into a cell of a worksheet wraps that cell alone. Before, it turned on wrapping for the whole sheet.
@@ -73,11 +86,15 @@ really is internal, rather than inventing an entry to satisfy it.
 - A value that a data validation rule refuses stays in the cell editor after Enter or Tab, so you can put it right. Before, it was gone.
 - A data validation rule for dates accepts a date typed in any way the sheet reads as one, such as `2026/9/1`, not only `2026-09-01`.
 - `TEXT` with `General` rounds a number to eleven characters (`3.141592654`), `a/p` shows small letters, and `[h]` with `h` in one code shows the same hours.
+- Printed sheets end at the last cell that shows something, a border or fill included, and leave out pages with nothing on them. Text longer than the last cells of a sheet, or than a page, goes on instead of being cut.
+- Columns can be narrower than 40 pixels when the .xlsx file has them so. Before, narrow columns became wider when the file was opened.
+- Changing cells that many charts show and saving the .xlsx file takes about half the time.
 
 ### Fixed
 
 - .xlsx files with worksheets in UTF-16 or another encoding than UTF-8, with cells that name no text, or with unusual cell positions now open, and can be edited and saved.
 - On a phone, the toolbar over text selected in a cell no longer runs off the screen.
+- Lists with a search box, such as the one for fonts, have their usual look again: the rows were too close together and the check mark stood on a line of its own.
 
 ## [0.13.0] - 2026-12-24
 

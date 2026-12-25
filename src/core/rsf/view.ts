@@ -66,6 +66,7 @@ export function viewToJson(
   for (const key of GRID_LOOK_KEYS) {
     if (view.look?.[key] !== undefined) out[key] = view.look[key];
   }
+  if (view.look?.hidesZeros) out.hidesZeros = true;
 }
 
 /**
@@ -103,6 +104,7 @@ export function viewFromJson(
     if (!isBandLevel(view.bandLevel)) bad();
     look.bandLevel = view.bandLevel;
   }
+  if (bool('hidesZeros')) look.hidesZeros = true;
   if (!isEmptyGridLook(look)) out.look = look;
   return out;
 }

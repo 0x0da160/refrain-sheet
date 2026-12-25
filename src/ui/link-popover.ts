@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /**
- * Insert > Cell Link > Set Link…: where the active cell's link leads, in a
+ * Insert > Cell or Object Link > Set Link…: where the active cell's link leads, in a
  * popover (design system D-53). Two kinds: an address on the web or for
  * mail, and cells of this file. An address a press would not follow is not
  * taken (`typedAddress`); a file can hold others, and one of those stays as
@@ -27,7 +27,7 @@ export function chooseLink(input: LinkDialogInput): Promise<LinkDialogResult | n
 
   return openFormPopover<LinkDialogResult>({
     placement: popoverPlacement(),
-    title: t('dialog.link.title', { cell: input.cellLabel }),
+    title: t('dialog.link.title', { name: input.owner }),
     className: 'link-popover',
     build: (body, buttons, done) => {
       const address = new CheckedField(

@@ -10,6 +10,7 @@ import type {
 import { formatPlaces } from '../../core/workbook/conditional/rule';
 import type { RangedRule } from '../../core/workbook/rules/area';
 import type { RulePlaces } from '../../core/workbook/rules/places';
+import { sparklinePlaces } from '../../core/workbook/sparkline/rule';
 import { validationPlaces } from '../../core/workbook/validation/rule';
 import type { RsfDocument } from '../../core/rsf/document';
 import type { Worksheet } from '../../core/workbook/worksheet';
@@ -23,6 +24,11 @@ import {
 import { moveSpans, shiftSpansForDelete, shiftSpansForInsert } from '../../core/workbook/hidden-lines';
 import { moveMerges, shiftMergesForDelete, shiftMergesForInsert } from '../../core/workbook/merged-cells';
 import { rowHeightsAt } from '../../core/workbook/row-heights';
+import {
+  movePageSetup,
+  shiftPageSetupForDelete,
+  shiftPageSetupForInsert,
+} from '../../core/workbook/page-setup';
 import {
   movePrintArea,
   shiftPrintAreaForDelete,
@@ -38,22 +44,17 @@ import {
 import { moveTables, shiftTablesForDelete, shiftTablesForInsert } from '../../core/workbook/sheet/tables';
 import { colWidthsAt } from './col-widths';
 import { ruleRewrites } from './rule-rewrites';
-import { placeRewrites } from './links';
+import { objectPlaceRewrites, type ObjectsOperation, placeRewrites } from './links';
 
 /**
  * Charts elsewhere that show this worksheet keep their ranges through a
  * move (the cells stay within the worksheet's rows and columns); these
  * snapshots put them back as they were on undo.
  */
-function chartedSnapshots(doc: RsfDocument, sheetId: string): Operation[] {
+function chartedSnapshots(doc: RsfDocument, sheetId: string): ObjectsOperation[] {
   return doc.sheets
     .filter((other) => other.id !== sheetId && showsSheet(other.objects, [sheetId]))
-    .map((other): Operation => ({
-      type: 'objects',
-      before: other.objects,
-      after: other.objects,
-      sheetId: other.id,
-    }));
+    .map((other) => ({ type: 'objects', before: other.objects, after: other.objects, sheetId: other.id }));
 }
 
 /**
@@ -156,12 +157,27 @@ export function planAxisMove(
   const heights = axis === 'row' ? { heights: rowHeightsAt(sheet.rowHeights, from, count) } : {};
 
   const links = withPlaces(sheet.links, (formula) => rewrite(formula, sheet.name));
-  const ranged = rangedOps(sheet, links, axis, from, count, to);
-  const charted = chartedSnapshots(doc, sheetId);
+  // The links of objects: what the later operations put back has them lead on already.
+  const linked = objectPlaceRewrites(doc, rewrite);
+  const objectsOf = (id: string): readonly SheetObject[] | undefined =>
+    linked.find((op) => op.sheetId === id)?.after;
+  const ranged = rangedOps(
+    sheet,
+    { links, objects: objectsOf(sheetId) ?? sheet.objects },
+    axis,
+    from,
+    count,
+    to,
+  );
+  const charted = chartedSnapshots(doc, sheetId).map((op) => ({
+    ...op,
+    after: objectsOf(op.sheetId!) ?? op.after,
+  }));
   const ops: Operation[] = [
     ...leading,
     ...ranged.snapshot,
     ...charted,
+    ...linked,
     { type: 'cells', changes: active, sheetId },
     ...others,
     { type: 'styles', changes: clearStyles, sheetId },
@@ -182,21 +198,21 @@ export function planAxisMove(
 
 /**
  * The moved worksheet's data-validation rules, conditional formats, objects,
- * print area, merged cells, links (`links`, with the places they lead to already moved), tables and hidden rows or
- * columns: as they stand, restored first on undo (`snapshot`), and,
+ * print area, page setup, merged cells, links, tables
+ * (the objects and links of `led`, with the places they lead to already moved) and hidden rows or columns: as they stand, restored first on undo (`snapshot`), and,
  * after the insert, put where their rows or columns went (`placed`; its
  * `before` is where the delete and insert alone leave them).
  */
 function rangedOps(
   sheet: Worksheet,
-  links: SheetLinks,
+  { links, objects }: { links: SheetLinks; objects: readonly SheetObject[] },
   axis: 'row' | 'col',
   from: number,
   count: number,
   to: number,
 ): { snapshot: Operation[]; placed: Operation[] } {
-  const { id: sheetId, validations: rules, conditionalFormats: formats, objects, merges, tables } = sheet;
-  const area = sheet.printArea;
+  const { id: sheetId, validations: rules, conditionalFormats: formats, merges, tables } = sheet;
+  const { printArea: area, pageSetup: pages, sparklines } = sheet;
   const lines = axis === 'row' ? sheet.hiddenRows : sheet.hiddenCols;
   const dest = to > from ? to - count : to;
   /** Where the delete and insert alone leave the rules. */
@@ -206,8 +222,10 @@ function rangedOps(
     snapshot: [
       { type: 'validations', before: rules, after: rules, sheetId },
       { type: 'conditionalFormats', before: formats, after: formats, sheetId },
-      { type: 'objects', before: objects, after: objects, sheetId },
+      { type: 'sparklines', before: sparklines, after: sparklines, sheetId },
+      { type: 'objects', before: sheet.objects, after: objects, sheetId },
       { type: 'printArea', before: area, after: area, sheetId },
+      { type: 'pageSetup', before: pages, after: pages, sheetId },
       { type: 'merges', before: merges, after: merges, sheetId },
       { type: 'links', before: sheet.links, after: links, sheetId },
       { type: 'tables', before: tables, after: tables, sheetId },
@@ -227,6 +245,12 @@ function rangedOps(
         sheetId,
       },
       {
+        type: 'sparklines',
+        before: structuralMove(sparklinePlaces, sparklines),
+        after: sparklinePlaces.afterMove(sparklines, sheet.name, axis, from, count, to),
+        sheetId,
+      },
+      {
         type: 'objects',
         before: objectsAfterDeleteInsert(sheet, axis, from, count, to),
         after: moveObjects(objects, axis, from, count, to),
@@ -236,6 +260,12 @@ function rangedOps(
         type: 'printArea',
         before: shiftPrintAreaForInsert(shiftPrintAreaForDelete(area, axis, from, count), axis, dest, count),
         after: movePrintArea(area, axis, from, count, to),
+        sheetId,
+      },
+      {
+        type: 'pageSetup',
+        before: shiftPageSetupForInsert(shiftPageSetupForDelete(pages, axis, from, count), axis, dest, count),
+        after: movePageSetup(pages, axis, from, count, to),
         sheetId,
       },
       {

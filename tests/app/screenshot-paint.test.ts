@@ -10,6 +10,8 @@ import { asVisualDisplaySource, renderStyledRangeToPng } from '../../src/app/scr
 import { iconDrawing } from '../../src/core/workbook/conditional/icons';
 import type { ConditionalFormatRule } from '../../src/core/workbook/conditional/rule';
 import { RsfDocument } from '../../src/core/rsf/document';
+import { sheetLook } from '../../src/app/state/shown-look';
+import type { Sparklines } from '../../src/core/workbook/sparkline/rule';
 import type { CellStyle } from '../../src/core/workbook/cell/style';
 
 interface Drawn {
@@ -217,5 +219,40 @@ describe('a copied image', () => {
     texts = [];
     await draw(['5', '25', 'x'], false, { ...icons, iconOnly: true });
     expect(drawn()).toEqual(['x']);
+  });
+
+  it('has the small charts of its cells, behind their text', async () => {
+    const doc = RsfDocument.empty('t.rsf', 1, 3);
+    ['1', '3', 'x'].forEach((text, col) => doc.setCell(0, col, text));
+    const own: Sparklines = {
+      ...{
+        top: 0,
+        left: 2,
+        bottom: 0,
+        right: 2,
+        source: '=A1:B1',
+        kind: 'line',
+        color: '#0000ff',
+        width: 1.5,
+      },
+      marks: { last: '#ff0000' },
+    };
+    const paint = async (sparklines: Sparklines): Promise<void> => {
+      [texts, rects, strokes] = [[], [], []];
+      doc.setSparklinesOn(undefined, [sparklines]);
+      const source = asVisualDisplaySource(doc, sheetLook(doc, doc.activeSheet));
+      const range = { top: 0, left: 0, bottom: 0, right: 2 };
+      await renderStyledRangeToPng(document, source, range, null, [100, 100, 100], 24, false);
+    };
+    await paint(own);
+    const [line] = strokes.filter(({ color }) => color === '#0000ff');
+    expect([line.from, line.to]).toEqual([
+      [203, 21],
+      [297, 3],
+    ]);
+    expect(drawn()).toEqual(['1', '3', 'x']);
+    await paint({ ...own, kind: 'bars', min: 0, axis: '#00ff00' });
+    expect(rects.filter(({ color }) => color === '#0000ff')).toHaveLength(1);
+    expect(rects.filter(({ color }) => color === '#ff0000')).toHaveLength(1);
   });
 });

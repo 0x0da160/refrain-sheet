@@ -45,6 +45,7 @@ export function stubUi(overrides: Partial<UiPort> = {}): UiPort {
     chooseColumnMenu: vi.fn(async () => null),
     chooseSort: vi.fn(async () => null),
     chooseDataValidation: vi.fn(async () => null),
+    chooseSparklines: vi.fn(async () => null),
     chooseConditionalFormat: vi.fn(async () => null),
     chooseCellComment: vi.fn(async () => null),
     chooseLink: vi.fn(async () => null),

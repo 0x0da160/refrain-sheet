@@ -77,10 +77,12 @@ the same content is the same document.
 | `validations`        | array of objects | Grid only: data-validation rules (below), at most 64. Left out when none.                |
 | `validationRules`    | array of objects | Grid only: the same rules when `validations` cannot say them all (below), at most 1,000. |
 | `conditionalFormats` | array of objects | Grid only: conditional-formatting rules (below), at most 1,000. Left out when none.      |
+| `sparklines`         | array of objects | Grid only: small charts in cells (below), at most 10,000. Left out when none.            |
 | `objects`            | array of objects | Grid only: shapes over the grid (below), bottom to top, at most 1,000. Left out if none. |
 | `paper`              | integer          | Grid only: makes it a grid-paper sheet (below), the side of one square in px (8–64).     |
 | `rowHeights`         | object           | Grid only: row heights a person set (below), `{ "3": 40 }`. Left out when none.          |
 | `printArea`          | string           | Grid only: the print area (below), `"A1:F40"`. Left out when none.                       |
+| `pageSetup`          | object           | Grid only: how its pages are made in print (below). Left out when it has no settings.    |
 | `mergedCells`        | array of strings | Grid only: blocks shown as one cell (below), `["A1:C1"]`. Left out when none.            |
 | `links`              | array of objects | Grid only: where cells lead (below), at most 200,000. Left out when none.                |
 | `tables`             | array of objects | Grid only: blocks drawn as tables (below), at most 1,000. Left out when none.            |
@@ -125,6 +127,40 @@ Inserting, deleting and moving rows and columns move the area with them.
 A reader that does not know the key ignores it and prints the whole sheet,
 so the key keeps `"version": 1`.
 
+### Page setup
+
+`pageSetup` is how the pages of a worksheet are made in print
+(`src/core/rsf/page-setup.ts`, `src/core/workbook/page-setup.ts`), set with "Save
+to Sheet" in the print panel or read from an `.xlsx` file. Every setting that is
+the usual one is left out, so `{}` is a sheet with the usual settings, and a sheet
+without the key prints with those last used in the browser.
+
+```json
+{ "paper": "A4", "landscape": true, "fit": { "across": 1 }, "titleRows": "1:2", "footer": "&P / &N" }
+```
+
+| Key                                                                                                                  | Meaning                                                                                                                                                                                                                        |
+| -------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `paper`                                                                                                              | `A3`–`A6`, `B4`–`B6` (JIS), `Postcard`, `Letter`, `Legal`, `Tabloid`, `Executive`, `Statement`.                                                                                                                                |
+| `scale`                                                                                                              | Percent, 10–400.                                                                                                                                                                                                               |
+| `fit`                                                                                                                | Shrink to this many pages, `across` and `down`; one left out is as many as needed. Then `scale` does not count.                                                                                                                |
+| `margins`                                                                                                            | Millimetres: `top`, `bottom` (19.05), `left`, `right` (17.78), `header`, `footer` (7.62).                                                                                                                                      |
+| `landscape`, `gridlines`, `headings`, `centerAcross`, `centerDown`, `acrossFirst`, `textsKeepSize`, `textsKeepPlace` | `true` or left out: lying paper; gridlines; row numbers and column letters; cells in the middle of the page; pages to the right before those below; header and footer not scaled with the cells, not aligned with the margins. |
+| `titleRows`, `titleColumns`                                                                                          | Rows and columns on every page: `"1:2"`, `"A:A"`.                                                                                                                                                                              |
+| `rowBreaks`, `columnBreaks`                                                                                          | Rows and columns a page starts with: `[41, 81]`, `["F"]`.                                                                                                                                                                      |
+| `rowsPerPage`                                                                                                        | The most rows of a page, 1–10,000.                                                                                                                                                                                             |
+| `header`, `footer`                                                                                                   | At most 255 characters, with the codes of `.xlsx` files (`&L`, `&C`, `&R`, `&P`, …).                                                                                                                                           |
+| `first`, `even`                                                                                                      | `{ "header", "footer" }`: what the first page and even ones have instead.                                                                                                                                                      |
+| `firstPage`                                                                                                          | The number of the first page.                                                                                                                                                                                                  |
+| `rowHeight`                                                                                                          | The height in px of rows without one of their own, for cells that print as tight as in the `.xlsx` file they came from.                                                                                                        |
+
+A number out of range is brought into it, and rows and columns outside the
+worksheet are dropped. A key of another type, an unknown paper, a flag that is not
+`true`, or the key on a non-grid worksheet is `bad-shape`; a longer text is
+`too-large`; an unknown key is ignored. A reader that does not know `pageSetup`
+ignores it and prints with the settings of the browser, so the key keeps
+`"version": 1`.
+
 ### Merged cells
 
 `mergedCells` lists the blocks of cells shown as one, set with Format >
@@ -142,7 +178,7 @@ the covered cells' values, so the key keeps `"version": 1`.
 
 ### Links
 
-`links` lists the cells that lead somewhere, set with Insert > Cell Link
+`links` lists the cells that lead somewhere, set with Insert > Cell or Object Link
 (`src/core/workbook/sheet/links.ts`):
 
 ```json
@@ -317,17 +353,19 @@ is not a string is `bad-shape`; one longer than 1,000,000 characters is
 | `zoom`         | number  | Zoom percent, clamped into 50–200 on load.                                       |
 | `wrap`         | boolean | Wrap long cells onto several lines.                                              |
 | `font`         | string  | Spreadsheet font id (`biz-ud`, `ms`, …): 1–64 of `a-z 0-9 -`, else `bad-shape`.  |
-| `colWidths`    | object  | Width in pixels at 100% zoom per column letter: `{ "B": 240 }`, clamped 40–1200. |
+| `colWidths`    | object  | Width in pixels at 100% zoom per column letter: `{ "B": 240 }`, clamped 10–1200. |
 | `bands`        | boolean | Tint every other row (banded rows).                                              |
 | `bandLevel`    | number  | Band strength: `1` light, `2` medium, `3` dark; any other value is `bad-shape`.  |
 | `gridlines`    | boolean | Draw the lines between cells.                                                    |
 | `rowHighlight` | boolean | Tint the selected cell's row.                                                    |
 | `colHighlight` | boolean | Tint the selected cell's column.                                                 |
+| `hidesZeros`   | boolean | Show nothing in cells whose value is 0. Written as `true` or left out.           |
 
 A width for a column past `cols` is dropped; a key that is not a column
 letter is `bad-shape`. The grid-look keys (`bands` through `colHighlight`)
 store `false` as well as `true`, since `false` is a choice ("no gridlines")
 rather than "not specified"; a boolean of the wrong type is `bad-shape`.
+`hidesZeros` means something in the `view` of a `grid` worksheet only.
 `wrap: false` is stored and read only for a `markdown`, `json`, `yaml` or
 `text` worksheet, which wraps unless told otherwise; on a `grid` worksheet
 it is not written and is read as "not specified", as before. For those four
@@ -376,6 +414,7 @@ outside the grid, or a malformed one, is `bad-shape`.
 | `indent`                                                 | number  | Steps the text stands away from its side, 1–250                               |
 | `rotation`                                               | number  | Degrees the text is turned, counterclockwise (−90 to 90, not 0), or `stacked` |
 | `spread`                                                 | string  | `across`, `fill`, `justify` or `distributed`: how text takes up the width     |
+| `unlocked`                                               | boolean | The cell can be filled in while its worksheet is `locked`                     |
 | `runs`                                                   | array   | Rich text: parts of the cell's text with their own format                     |
 
 A line style, width or dash without its border color is ignored; the
@@ -648,6 +687,41 @@ deleting and moving rows and columns move the ranges with them, as for
 `validations`, and the formulas as those of cells. Releases older than this
 key ignore it and open the worksheet without the colors.
 
+### Sparklines
+
+`sparklines` lists the small charts in the worksheet's cells (Insert >
+Sparklines…; `src/core/workbook/sparkline/rule.ts`). An entry is for all cells
+whose sparklines look the same and have their values as far away; where two
+have a cell, the later one counts. An entry has:
+
+| Key              | Type             | Meaning                                                                                                          |
+| ---------------- | ---------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `range`, `areas` | string, array    | The cells, as for `conditionalFormats`                                                                           |
+| `source`         | string           | A formula that names the values of the first cell of `range`: `=B2:E2`, `=Data!B2:E2` (at most 1,000 characters) |
+| `dates`          | string           | Likewise, the dates that say how far apart the values stand                                                      |
+| `kind`           | string           | `line`, `bars`, or `winLoss` (a block up above 0 and one down below it, all of one size)                         |
+| `color`          | string           | `#rrggbb`, as all its colors                                                                                     |
+| `width`          | number           | How thick the line is, in points, above 0 and up to 20; 0.75 when left out                                       |
+| `marks`          | object           | The color of the `first`, `last`, `high`, `low` or `negative` values, and of `all` points of a line              |
+| `axis`           | string           | The color of a line at 0, shown when values are on both sides of it                                              |
+| `blanks`         | string           | `zero` or `span` (the line goes on) for blank cells; a gap when left out                                         |
+| `min`, `max`     | number or string | Where the scale ends: a number, or `same` for one end in all cells; the cell's own values when left out          |
+| `withHidden`     | boolean          | `true` when values in hidden rows and columns count too                                                          |
+| `reverse`        | boolean          | `true` when the first value is on the right                                                                      |
+
+```json
+"sparklines": [
+  { "range": "F2:F9", "source": "=B2:E2", "kind": "line", "color": "#2a78d6", "marks": { "high": "#d03b3b" } }
+]
+```
+
+A value that has several marks takes the color of the first in the order
+above. An entry whose `kind`, `blanks`, limit or mark the reader does not know is
+skipped, and the rest of the file loads. Anything else wrong with one, or the
+key on a source worksheet, is `bad-shape`, and more than 10,000 entries is
+`too-large`. The ranges and references follow rows, columns and names, as for
+`conditionalFormats`. Releases older than this key ignore it.
+
 ### Objects
 
 `objects` lists the shapes placed over a grid worksheet, bottom to top (the
@@ -655,37 +729,71 @@ last is drawn on top). Each is anchored to a cell, so it moves when rows or
 columns are inserted or deleted before it, and moves without resizing when
 a row height or column width changes.
 
-| Key                        | Type   | Meaning                                                                            |
-| -------------------------- | ------ | ---------------------------------------------------------------------------------- |
-| `id`                       | string | 1–32 of `A-Z a-z 0-9 _ -`, unique in the worksheet.                                |
-| `name`                     | string | Shown in the object list: 1–100 characters, no control characters.                 |
-| `kind`                     | string | `rect`, `ellipse`, `line`, `arrow`, `text` (a text box), `image`, or `chart`.      |
-| `at`                       | string | The anchor cell, an A1 reference as the writer spells it, inside the worksheet.    |
-| `dx`, `dy`                 | number | The top-left corner's offset from the anchor cell's, in pixels at 100%, 0–1e5.     |
-| `width`, `height`          | number | The size in pixels at 100%, 0–100,000 (a straight line may be 0 either way).       |
-| `rotation`                 | number | Clockwise degrees, above 0 and below 360. Left out when 0.                         |
-| `flipH`, `flipV`           | `true` | A line or arrow starts at the right / bottom of its box instead of the left/top.   |
-|                            |        | An image is mirrored left to right / top to bottom.                                |
-| `fill`, `stroke`           | string | `#rrggbb` (lowercase) or `none`. Left out: the kind's default.                     |
-| `strokeWidth`              | number | Line width in pixels at 100%, 0.25–20.                                             |
-| `text`                     | string | The text on the shape, at most 10,000 characters.                                  |
-| `textColor`                | string | `#rrggbb` (lowercase).                                                             |
-| `fontSize`                 | number | Points, a half point from 6 to 96.                                                 |
-| `bold`, `italic`           | `true` | Text style.                                                                        |
-| `align`, `valign`          | string | `left`/`center`/`right` and `top`/`middle`/`bottom`.                               |
-| `hidden`                   | `true` | Not drawn or printed; still listed.                                                |
-| `lockPosition`, `lockEdit` | `true` | 配置を固定 (no move or resize) and 編集をロック (no move, resize, edit or delete). |
-| `image`                    | string | Image only, required: the id of its picture in the file's `images`.                |
-| `crop`                     | object | Image only: `{ "top", "right", "bottom", "left" }`, percent cut off each side.     |
-| `aspectFree`               | `true` | Image only: resizing may change its width-to-height ratio.                         |
-| `chart`                    | object | Chart only, required: the chart's type, cells and settings (Charts, below).        |
-| `group`                    | string | The group it belongs to: 1–32 of `A-Z a-z 0-9 _ -`, shared by every member.        |
+| Key                        | Type   | Meaning                                                                                 |
+| -------------------------- | ------ | --------------------------------------------------------------------------------------- |
+| `id`                       | string | 1–32 of `A-Z a-z 0-9 _ -`, unique in the worksheet.                                     |
+| `name`                     | string | Shown in the object list: 1–100 characters, no control characters.                      |
+| `kind`                     | string | `rect`, `ellipse`, `line`, `arrow`, `text` (a text box), `image`, or `chart`.           |
+| `at`                       | string | The anchor cell, an A1 reference as the writer spells it, inside the worksheet.         |
+| `dx`, `dy`                 | number | The top-left corner's offset from the anchor cell's, in pixels at 100%, 0–1e5.          |
+| `width`, `height`          | number | The size in pixels at 100%, 0–100,000 (a straight line may be 0 either way).            |
+| `rotation`                 | number | Clockwise degrees, above 0 and below 360. Left out when 0.                              |
+| `flipH`, `flipV`           | `true` | A line or arrow starts at the right / bottom of its box instead of the left/top.        |
+|                            |        | An image, or a rectangle with `shape` or `outline`, is mirrored.                        |
+| `shape`                    | string | Another figure than the kind’s own, or another way a line goes (below).                 |
+| `handles`                  | array  | With `shape` only: at most 16 numbers that bend it (below).                             |
+| `outline`                  | array  | Rectangle only, instead of `shape`: a figure drawn freely (below).                      |
+| `fill`, `stroke`           | string | `#rrggbb` (lowercase) or `none`. Left out: the kind's default, for an image no border.  |
+| `fillGradient`             | object | Instead of the one color of `fill`, spelled as in a cell style.                         |
+| `strokeWidth`              | number | Line width in pixels at 100%, 0.25–20.                                                  |
+| `dash`                     | string | Of the line: `dash`, `dot` or `dashDot`. Left out: no gaps.                             |
+| `startHead`, `endHead`     | string | Arrow only: `triangle`, `open`, `stealth`, `diamond` or `oval`; also `none` at the end. |
+|                            |        | Left out: no head at the start, and a triangle at the end.                              |
+| `text`                     | string | The text on the shape, at most 10,000 characters.                                       |
+| `textColor`                | string | `#rrggbb` (lowercase).                                                                  |
+| `fontSize`                 | number | Points, a half point from 6 to 96.                                                      |
+| `fontFamily`               | string | As in a cell style.                                                                     |
+| `bold`, `italic`           | `true` | Text style.                                                                             |
+| `underline`, `strike`      | `true` | Text style.                                                                             |
+| `runs`                     | array  | Parts of `text` that look different, spelled as those of a cell; they inherit the rest. |
+| `textDirection`            | string | `vertical` (upright letters, downward), `right` or `left` (the line is turned).         |
+| `noWrap`                   | `true` | Long lines go on past the shape.                                                        |
+| `textInsets`               | array  | Left, top, right, bottom: how far text stays from the edges, 0–1,000 pixels at 100%.    |
+|                            |        | Left out: `[9.6, 4.8, 9.6, 4.8]`.                                                       |
+| `align`, `valign`          | string | `left`/`center`/`right` and `top`/`middle`/`bottom`.                                    |
+| `link`                     | object | Where it leads: `target` and an optional `tip`, as those of a cell (Links, above).      |
+| `hidden`                   | `true` | Not drawn or printed; still listed.                                                     |
+| `lockPosition`, `lockEdit` | `true` | 配置を固定 (no move or resize) and 編集をロック (no move, resize, edit or delete).      |
+| `image`                    | string | Image only, required: the id of its picture in the file's `images`.                     |
+| `crop`                     | object | Image only: `{ "top", "right", "bottom", "left" }`, percent cut off each side.          |
+| `aspectFree`               | `true` | Image only: resizing may change its width-to-height ratio.                              |
+| `chart`                    | object | Chart only, required: the chart's type, cells and settings (Charts, below).             |
+| `group`                    | string | The group it belongs to: 1–32 of `A-Z a-z 0-9 _ -`, shared by every member.             |
+
+`shape` has the names drawing files have for the figures. A `rect` can be one of
+those in `src/core/workbook/shape/` (`roundRect`, `rightArrow`, `cloud`,
+`flowChartDecision` and about 140 others), and a `line` or an `arrow` one of
+`bentConnector2` to `bentConnector5` and `curvedConnector2` to
+`curvedConnector5`. `handles` has the values of the figure's handles in the
+order and units of those files: 100,000 for the whole of the size a handle is
+measured by, 60,000 for a degree. One that is left out is where it usually is
+(`src/core/workbook/shape/handles.ts`).
+
+`outline` lists 1 to 100 parts, each with `d`, a path in the spelling of SVG with
+the absolute commands `M`, `L`, `C` and `Z`, in which the box goes from 0 to 1 both
+ways; `fill` (`none`, or a shade of the shape's own: `lighten`, `lightenLess`,
+`darken`, `darkenLess`); and `stroke` (`false`: without a line). The paths are at most
+200,000 characters together.
 
 Anything else in a known key — a flag set to anything but `true`, an
 anchor spelled another way or outside the worksheet, a duplicate `id`, an
 unknown `kind`, or the key on a source worksheet — is `bad-shape`; more
 than 1,000 objects is `too-large`. Releases older than this key ignore it
-and show no shapes.
+and show no shapes. Those that have it and not the later keys, `shape`,
+`handles`, `outline`, `fillGradient`, `dash`, `startHead`, `endHead`,
+`fontFamily`, `underline`, `strike`, `runs`, `textDirection`, `noWrap`,
+`textInsets` and `link`, show the plain kind with the rest of its settings,
+and an image without its border.
 
 Objects that share a `group` id are one group: the application picks,
 moves, copies and lines them up together, and each member keeps its own

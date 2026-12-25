@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { FILL_PATTERNS } from '../../../src/core/workbook/cell/fill';
 import type { CellStyle } from '../../../src/core/workbook/cell/style';
 import { dashPattern } from '../../../src/core/workbook/cell/line-dash';
+import type { SparklinePicture } from '../../../src/core/workbook/sparkline/picture';
 import { dashLayer, drawings, fillLayers } from '../../../src/ui/cell/layers';
 
 describe('the layers of a fill', () => {
@@ -84,5 +85,42 @@ describe('the lines through a cell', () => {
     })!;
     expect(dashed.querySelector('line')!.getAttribute('stroke-dasharray')).toBe('4 3');
     expect(dashed.getAttribute('aria-hidden')).toBe('true');
+  });
+});
+
+describe('the small chart in a cell', () => {
+  const picture: SparklinePicture = {
+    lines: [
+      [
+        [0, 1],
+        [0.5, 0],
+      ],
+      [[1, 0.25]],
+    ],
+    dots: [{ x: 0.5, y: 0, color: '#ff0000' }],
+    bars: [{ x: 0.1, y: 0.5, width: 0.2, height: 0.5, color: '#00ff00' }],
+    axis: { y: 0.75, color: '#808080' },
+    color: '#0000ff',
+    width: 0.75,
+  };
+  const drawn = (own: SparklinePicture | null): SVGElement | undefined =>
+    drawings({ sparkline: () => own })[0];
+
+  it('is as large as the cell, with lines as wide as the zoom says', () => {
+    const svg = drawn(picture)!;
+    expect(svg.getAttribute('aria-hidden')).toBe('true');
+    expect([...svg.querySelectorAll('polyline')].map((line) => line.getAttribute('points'))).toEqual([
+      '0,1000 500,0',
+      '1000,250',
+    ]);
+    expect(svg.querySelector('polyline')!.style.strokeWidth).toBe('calc(1px * var(--sheet-zoom, 1))');
+    expect(svg.querySelector('rect')!.getAttribute('width')).toBe('20%');
+    const [axis, dot] = svg.querySelectorAll('line');
+    expect([axis.getAttribute('y1'), axis.getAttribute('stroke')]).toEqual(['75%', '#808080']);
+    expect([dot.getAttribute('x1'), dot.getAttribute('stroke')]).toEqual(['50%', '#ff0000']);
+  });
+
+  it('is not there when there is nothing to show', () => {
+    expect(drawn(null)).toBeUndefined();
   });
 });

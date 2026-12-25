@@ -175,6 +175,27 @@ powers and units, and how bars, slices, bubbles, the legend and the card look
 ignores: it draws the chart as usual, and saving the file there drops these
 settings and nothing else.
 
+The figures, handles, outlines, gradients, dashes and heads of shapes, and the looks,
+direction, wrapping and insets of their text (listed under
+[Objects](json-document.md#objects)) are such keys too. Beside them stay the `kind`
+nearest to it and the one color `fill`, so an earlier reader shows a balloon as a
+rectangle in its color, and saving the file there leaves it as that.
+
+How a worksheet's pages are made, `pageSetup`, is a new optional key too (see
+[Page setup](json-document.md#page-setup)): an earlier reader prints with the
+settings of its browser, and saving the file there drops the sheet's own. The
+narrowest column is 10 px since files of other applications have such ones; an
+earlier reader shows them 40 px wide.
+
+Hidden zeros (`hidesZeros` of a worksheet's `view`) and cells to fill in on a locked
+worksheet (`unlocked` of a style) are such keys as well: an earlier reader shows the
+zeros and keeps the whole worksheet locked, and saving the file there drops both.
+
+So are the small charts in cells, `sparklines` (see
+[json-document.md](json-document.md#sparklines)): an earlier reader shows what the
+cells hold without them, and saving the file there drops them. One with a word
+a reader does not know is skipped, so a later release can add kinds of them.
+
 Defaults are left out when writing (UTC timezone, English, unlocked,
 `grid`, solid/thin borders, history on with no snapshots and no limit), so
 the same content always serializes to the same text.
@@ -188,8 +209,9 @@ fallback, each both pretty-printed with full-copy history (as releases up
 to 0.9.14 wrote, `encodes: false`) and compact with history deltas
 (`*-compact.rsf`, `history-deltas.rsf`), and one file per later feature
 (date and conditional formats in `date-and-conditional-formats.rsf`, the later
-kinds of them in `conditional-format-kinds.rsf`, `validation-rules.rsf` and
-`chart-looks.rsf`, for example) — and `tests/core/rsf/fixtures.test.ts` checks each two ways: the
+kinds of them in `conditional-format-kinds.rsf`, `validation-rules.rsf`,
+`chart-looks.rsf`, `shapes.rsf`, `object-links.rsf`, `page-setup.rsf` and
+`sparklines.rsf`, for example) — and `tests/core/rsf/fixtures.test.ts` checks each two ways: the
 committed bytes must still **decode** to the data they were written from (a
 fixture is never rewritten), and the current encoder must still
 **reproduce** them byte-for-byte (output stability, which also pins the

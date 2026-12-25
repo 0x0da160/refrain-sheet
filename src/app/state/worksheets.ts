@@ -15,7 +15,7 @@ import { sortReader } from './cell-text';
 import { filterSourceOf } from './filter-source';
 import { firstCell } from './hidden-lines';
 import { ruleRewrites } from './rule-rewrites';
-import { placeRewrites } from './links';
+import { objectPlaceRewrites, placeRewrites } from './links';
 import {
   formulaReferencesSheet,
   invalidateSheetRefsInFormula,
@@ -530,7 +530,8 @@ export class WorksheetsState {
       }
     }
     const renamed = (formula: string): string => renameSheetInFormula(formula, before, name);
-    ops.push(...placeRewrites(doc, renamed), ...ruleRewrites(doc.sheets, renamed));
+    ops.push(...placeRewrites(doc, renamed), ...objectPlaceRewrites(doc, renamed));
+    ops.push(...ruleRewrites(doc.sheets, renamed));
     const applied = this.state.pushEntry(tab, { label: 'history.renameSheet', ops });
     if (applied) {
       this.state.emit('sheets');

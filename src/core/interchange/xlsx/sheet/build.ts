@@ -23,7 +23,7 @@ import { RSF_COL_WIDTH_MAX, RSF_COL_WIDTH_MIN } from '../../../rsf/codec';
 import type { SheetImage } from '../../../workbook/sheet/images';
 import type { Worksheet } from '../../../workbook/worksheet';
 import { MAX_IMPORTED_CELLS } from '../../import-limits';
-import { type Area, cellCount, readArea } from '../area';
+import { type Area, cellCount, LAST_ROW, readArea } from '../area';
 import { inputOf, needsQuoting } from '../cell-input';
 import { FormulaReader } from '../formula-fill';
 import type { FormulaScope, FormulaTranslation } from '../read/formula';
@@ -38,7 +38,7 @@ import {
 } from '../read/sheet';
 import {
   type ColumnSetting,
-  DEFAULT_WIDTH,
+  usualWidthOf,
   hidesOtherRows,
   layOut,
   ownHeight,
@@ -135,7 +135,10 @@ export class SheetBuilder implements SheetHandler {
   private revisit = false;
   /** The formula cells as the worksheet groups them. */
   private readonly runs = new FormulaRunBuilder();
+  /** The heights rows have in the file, px: those that only fit their text are negative. */
   private readonly heights = new Map<number, number>();
+  /** The rows with wrapped text that decides their height: the app measures it itself. */
+  private readonly fitted = new Set<number>();
   private readonly rowFormats = new Map<number, CellFormat>();
   private readonly formulas: FormulaReader;
   private readonly styleCache = new Map<CellFormat, Array<CellStyle | null | undefined>>();
@@ -179,7 +182,7 @@ export class SheetBuilder implements SheetHandler {
       ...column,
       format: format === null ? null : (this.book.styles.formats[format] ?? null),
     }));
-    this.columnFills = this.columns.some((column) => column.format?.visibleBlank);
+    this.columnFills = this.columns.some(({ format }) => format && reachesBlanks(format));
     this.othersHidden = hidesOtherRows(parts.get('sheetFormatPr')?.[0]?.attrs);
   }
 
@@ -195,7 +198,7 @@ export class SheetBuilder implements SheetHandler {
       this.rowsShown.add(row.row);
     }
     const format = row.format === null ? null : (this.book.styles.formats[row.format] ?? null);
-    this.rowFill = format?.visibleBlank === true;
+    this.rowFill = format !== null && reachesBlanks(format);
     if (format && (this.rowFill || this.columnFills)) {
       this.rowFormats.set(row.row, format);
     }
@@ -295,7 +298,7 @@ export class SheetBuilder implements SheetHandler {
     cells[col] = input;
     this.reach(row, col);
     if (format.wrap && (this.heights.get(row) ?? 0) < 0) {
-      this.heights.delete(row); // the app measures wrapped text itself
+      this.fitted.add(row);
     }
   }
 
@@ -411,6 +414,18 @@ export class SheetBuilder implements SheetHandler {
       this.styledCols = Math.max(this.styledCols, col + 1);
     }
   }
+
+  /** The cells and whole columns formatted to be filled in on a locked worksheet. */
+  readonly unlocked = (): Area[] => [
+    ...[...this.styles].flatMap(([row, cells]) =>
+      [...cells].flatMap(([col, style]) =>
+        style?.unlocked ? { top: row, left: col, bottom: row, right: col } : [],
+      ),
+    ),
+    ...this.columns.flatMap(({ from, to, format }) =>
+      format?.style?.unlocked ? { top: 0, left: from, bottom: LAST_ROW, right: to } : [],
+    ),
+  ];
 
   /** The cell's style with its number format, shared between cells of the same format. */
   private styleFor(cell: RawCell, format: CellFormat): CellStyle | null {
@@ -549,7 +564,7 @@ export class SheetBuilder implements SheetHandler {
     this.giveStyles(sheet);
     const heights = new Map<number, number>();
     for (const [row, px] of this.heights) {
-      if (row < sheet.rowCount) {
+      if (row < sheet.rowCount && !this.fitted.has(row)) {
         heights.set(row, clampRowHeight(Math.abs(px)));
       }
     }
@@ -614,12 +629,19 @@ export class SheetBuilder implements SheetHandler {
     return out;
   }
 
-  /** The fill and borders of blank cells the file does not list: their row's, else their column's. */
+  /**
+   * The fill and borders of blank cells the file does not list, and whether they can be filled in on a
+   * locked worksheet: their row's, else their column's.
+   */
   private fillBlanks(sheet: Worksheet): void {
+    const isLocked = locksCells(this.parts);
+    const ofBlanks = (format: CellFormat | null): CellStyle | null =>
+      format && (format.visibleBlank || (isLocked && reachesBlanks(format))) ? format.style : null;
     const byColumn: Array<CellStyle | null> = [];
     for (const { from, to, format } of this.columns) {
-      for (let c = from; format?.visibleBlank && c <= Math.min(to, sheet.columnCount - 1); c++) {
-        byColumn[c] = format.style;
+      const style = ofBlanks(format);
+      for (let c = from; style && c <= Math.min(to, sheet.columnCount - 1); c++) {
+        byColumn[c] = style;
       }
     }
     if (byColumn.length === 0 && this.rowFormats.size === 0) {
@@ -630,7 +652,7 @@ export class SheetBuilder implements SheetHandler {
       const own = this.rowFormats.get(r);
       const count = own ? sheet.columnCount : byColumn.length;
       for (let c = 0; c < count; c++) {
-        const style = own ? (own.visibleBlank ? own.style : null) : (byColumn[c] ?? null);
+        const style = own ? ofBlanks(own) : (byColumn[c] ?? null);
         if (style) {
           sheet.setStyle(r, c, this.placed(style));
           left -= 1;
@@ -641,12 +663,14 @@ export class SheetBuilder implements SheetHandler {
 
   /** Column widths in the app's pixels, sparse; empty when the file sets none. */
   private columnWidths(count: number): number[] {
-    const usual = numAttr(this.parts.get('sheetFormatPr')?.[0]?.attrs.defaultColWidth);
+    const usual = this.parts.get('sheetFormatPr')?.[0]?.attrs;
     const set = this.columns.filter((column) => column.width !== null && column.from < count);
-    if (set.length === 0 && usual === null) {
+    // Without a word on widths the app fits the columns to their text, unless objects are placed over them.
+    const isSilent = usual?.defaultColWidth === undefined && usual?.baseColWidth === undefined;
+    if (set.length === 0 && isSilent && !this.parts.has('drawing')) {
       return [];
     }
-    const widths = new Array<number>(count).fill(this.columnPixels(usual ?? DEFAULT_WIDTH));
+    const widths = new Array<number>(count).fill(this.columnPixels(usualWidthOf(usual, this.digitWidth)));
     for (const { from, to, width } of set) {
       widths.fill(this.columnPixels(width!), from, Math.min(to, count - 1) + 1);
     }
@@ -712,7 +736,14 @@ export class SheetBuilder implements SheetHandler {
   }
 }
 
-/** A column width in characters as pixels, as the format defines it. */
+/** Whether the file protects the cells of a worksheet. */
+export const locksCells = (parts: RawSheet['parts']): boolean =>
+  boolAttr(parts.get('sheetProtection')?.[0]?.attrs.sheet);
+
+/** Whether a row or column of cells formatted so has something for its blank cells, which the file does not list. */
+const reachesBlanks = ({ visibleBlank, style }: CellFormat): boolean =>
+  visibleBlank || style?.unlocked === true;
+
 function isError(value: FormulaValue): boolean {
   return value.type === 'error';
 }

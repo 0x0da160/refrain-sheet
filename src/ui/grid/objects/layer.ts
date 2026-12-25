@@ -17,9 +17,17 @@ import { editObjectText, INLINE_TEXT_KINDS } from './text-editor';
 import type { Tab } from '../../../app/state';
 import { t } from '../../../app/i18n';
 import { isWorkbook } from '../../../core/editor-document';
-import { isLineKind, isPositionLocked, type SheetObject } from '../../../core/workbook/sheet/objects';
+import {
+  canMirror,
+  isLineKind,
+  isPositionLocked,
+  keepsAspect,
+  type SheetObject,
+} from '../../../core/workbook/sheet/objects';
+import { withObjectText } from '../../../core/workbook/sheet/object-text';
 import { clearChildren, el } from '../../dom';
-import { buildObjectElement, drawObject, lineEnds, type ObjectBox } from '../../sheet-object-view';
+import { lineEnds } from '../../shape-svg';
+import { buildObjectElement, drawObject, type ObjectBox } from '../../sheet-object-view';
 import { snapMove, unionBox, type GuideBox, type GuideLine } from './guides';
 import { withGroups } from '../../../core/workbook/object-arrange';
 import { openObjectMenu, rightClickMenu, swallowNextAltUp } from './menu';
@@ -573,8 +581,8 @@ export class ObjectLayer {
     };
     delete next.flipH;
     delete next.flipV;
-    // A line keeps its direction, a picture its mirroring; other shapes are symmetric.
-    if (isLineKind(o.kind) || o.kind === 'image') {
+    // A line keeps its direction, a picture or a figure its mirroring; plain shapes are symmetric.
+    if (canMirror(o)) {
       if (flipH) next.flipH = true;
       if (flipV) next.flipV = true;
     }
@@ -710,11 +718,7 @@ export class ObjectLayer {
       this.editing = null;
       const current = this.objects(tab).find((item) => item.id === o.id);
       if (text !== null && current) {
-        const next: SheetObject = { ...current, text };
-        if (text === '') {
-          delete next.text;
-        }
-        this.core.commands.updateObjects(tab, [next], 'history.editObject');
+        this.core.commands.updateObjects(tab, [withObjectText(current, text)], 'history.editObject');
       }
       this.render(this.core.state.activeTab, true);
       this.elementFor(o.id)?.focus({ preventScroll: true });
@@ -791,9 +795,4 @@ export class ObjectLayer {
 
 function lockMessage(objects: readonly SheetObject[]): string {
   return objects.some((o) => o.lockEdit) ? 'object.locked.edit' : 'object.locked.position';
-}
-
-/** Whether resizing keeps the object's width-to-height ratio (a picture, unless it may stretch). */
-function keepsAspect(o: SheetObject): boolean {
-  return o.kind === 'image' && o.aspectFree !== true;
 }

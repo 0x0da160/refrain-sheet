@@ -19,7 +19,7 @@ import { t } from '../../app/i18n';
 import { CHECKABLE_ICONS, ICON_BY_COMMAND } from '../command-icons';
 import { isCommandAvailable } from '../../app/edition';
 import { pruneItems } from '../menu-bar/prune';
-import { cellLinkItems, cleanUpValueItems, copyAsItems, type MenuItemDef } from '../menu-bar/menus';
+import { linkItems, cleanUpValueItems, copyAsItems, type MenuItemDef } from '../menu-bar/menus';
 import type { ContextMenuEntry, ContextMenuToolbarItem } from '../context-menu';
 
 interface ContextMenuCommandDef {
@@ -138,7 +138,7 @@ const CONTEXT_MENU_ITEMS: ContextMenuDef[] = [
   },
   'separator',
   { command: 'data.comment', labelKey: 'menu.data.comment' },
-  { labelKey: 'menu.insert.cellLink', icon: Link2, submenu: fromMenuItems(cellLinkItems()) },
+  { labelKey: 'menu.insert.link', icon: Link2, submenu: fromMenuItems(linkItems()) },
   { command: 'edit.revertCell', labelKey: 'menu.edit.revertCell' },
 ];
 

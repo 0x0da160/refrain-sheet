@@ -38,6 +38,7 @@ import {
 } from '../../../src/core/rsf/codec';
 import type { ValidationRule } from '../../../src/core/workbook/validation/rule';
 import type { ChartSpec } from '../../../src/core/workbook/sheet/charts';
+import type { SheetObject } from '../../../src/core/workbook/sheet/objects';
 
 /** A 2 × 1 PNG (a red and a blue pixel). */
 const FIXTURE_PNG = new Uint8Array([
@@ -144,6 +145,62 @@ const grid: RsfWorksheetData = {
     [3, 0, '"quoted", comma'],
   ],
 };
+
+const SHAPES: ReadonlyArray<Partial<SheetObject>> = [
+  { shape: 'cloud' },
+  { shape: 'rightArrow', handles: [60_000, 25_000], flipH: true },
+  {
+    outline: [
+      { d: 'M0 0L1 0.25C1 0.5 0.5 1 0 1Z', fill: 'lighten' },
+      { d: 'M0 0L1 1', fill: 'none', stroke: false },
+    ],
+    flipV: true,
+  },
+  {
+    fill: '#ff0000',
+    fillGradient: {
+      angle: 45,
+      stops: [
+        { at: 0, color: '#ff0000' },
+        { at: 0.5, color: '#ffff00' },
+        { at: 1, color: '#0000ff' },
+      ],
+    },
+    dash: 'dash',
+  },
+  {
+    kind: 'ellipse',
+    fill: '#ffffff',
+    fillGradient: {
+      center: { x: 0.5, y: 0.25 },
+      stops: [
+        { at: 0, color: '#ffffff' },
+        { at: 1, color: '#336699' },
+      ],
+    },
+  },
+  { kind: 'line', shape: 'curvedConnector3', dash: 'dashDot' },
+  { kind: 'arrow', shape: 'bentConnector3', handles: [20_000], startHead: 'oval', endHead: 'none' },
+  { kind: 'arrow', dash: 'dot', startHead: 'triangle', endHead: 'stealth' },
+  {
+    kind: 'text',
+    text: 'down',
+    fontFamily: 'Yu Gothic',
+    underline: true,
+    strike: true,
+    textDirection: 'vertical',
+  },
+  {
+    text: 'E = mc2\nand more',
+    runs: [
+      { text: 'E = mc', bold: true, textColor: '#cc0000' },
+      { text: '2', script: 'super' },
+      { text: '\nand more', fontSize: 9, underline: true, doubleUnderline: true },
+    ],
+    noWrap: true,
+    textInsets: [0, 1.5, 0, 20],
+  },
+];
 
 /** A larger, repetitive sheet so the compressed fixture actually compresses. */
 const bulk: RsfWorksheetData = {
@@ -496,6 +553,48 @@ const legacyCases: FixtureCase[] = [
               lockPosition: true,
             },
           ],
+        },
+      ],
+    },
+  },
+  {
+    // Figures (`shape`, `handles`, `outline`), the way and the heads of lines, and the looks of fills and text.
+    file: 'shapes.rsf',
+    engine: 'wasm',
+    encodes: true,
+    data: {
+      delimiter: ',',
+      activeSheetId: 's1',
+      sheets: [
+        {
+          ...grid,
+          objects: SHAPES.map((own, i): SheetObject => ({
+            ...{ id: `o${i + 1}`, name: `Shape ${i + 1}`, kind: 'rect', row: i % 4, col: i % 3 },
+            ...{ dx: 0, dy: 0, width: 90, height: 60 },
+            ...own,
+          })),
+        },
+      ],
+    },
+  },
+  {
+    // Where objects lead (`link`): to a place in the file, with a note, and to an address.
+    file: 'object-links.rsf',
+    engine: 'wasm',
+    encodes: true,
+    data: {
+      delimiter: ',',
+      activeSheetId: 's1',
+      sheets: [
+        {
+          ...grid,
+          objects: [
+            { target: "#'売上 1'!B2:C3", tip: 'メモ "1"' },
+            { target: 'https://example.com/?a=1&b=2#c' },
+          ].map((link, i): SheetObject => ({
+            ...{ id: `o${i + 1}`, name: `Link ${i + 1}`, kind: 'rect', row: i, col: 1 },
+            ...{ dx: 0, dy: 0, width: 90, height: 60, link },
+          })),
         },
       ],
     },
@@ -1264,6 +1363,87 @@ const legacyCases: FixtureCase[] = [
               reaction: 'information' as const,
               error: { text: 'Please check it' },
             })),
+          ],
+        },
+      ],
+    },
+  },
+  {
+    // How the pages of a worksheet are made (`pageSetup`), every setting said.
+    file: 'page-setup.rsf',
+    engine: 'wasm',
+    encodes: true,
+    data: {
+      delimiter: ',',
+      activeSheetId: 's1',
+      sheets: [
+        {
+          ...{ id: 's1', name: 'Paper', rowCount: 20, columnCount: 6 },
+          cells: [[0, 0, 'Item']],
+          pageSetup: {
+            ...{ paper: 'B5', landscape: true, fit: { across: 1 } },
+            margins: { top: 10, header: 0 },
+            ...{ gridlines: true, headings: true, centerAcross: true, centerDown: true, acrossFirst: true },
+            titleRows: { from: 0, to: 1 },
+            titleCols: { from: 0, to: 0 },
+            rowBreaks: [5, 12],
+            colBreaks: [2],
+            rowsPerPage: 30,
+            header: '&L&"Arial,Bold"売上&R&D',
+            footer: '&P / &N',
+            first: { header: '', footer: 'cover' },
+            even: { header: 'even', footer: '' },
+            ...{ textsKeepSize: true, textsKeepPlace: true, firstPage: 3, rowHeight: 20 },
+          },
+        },
+        {
+          ...{ id: 's2', name: 'Scale', rowCount: 3, columnCount: 2, cells: [] },
+          pageSetup: { paper: 'Letter', scale: 65 },
+        },
+        { ...{ id: 's3', name: 'Usual', rowCount: 3, columnCount: 2, cells: [] }, pageSetup: {} },
+      ],
+    },
+  },
+  {
+    // Sparklines (`sparklines`), one with every setting and one with none, on a
+    // locked worksheet that shows no zeros (`hidesZeros`) and has cells to fill
+    // in (`unlocked`).
+    file: 'sparklines.rsf',
+    engine: 'wasm',
+    encodes: true,
+    data: {
+      delimiter: ',',
+      activeSheetId: 's1',
+      sheets: [
+        {
+          ...{ id: 's1', name: '売上', rowCount: 6, columnCount: 6, locked: true },
+          display: { look: { hidesZeros: true } },
+          cells: [
+            [0, 1, '10'],
+            [0, 2, '0'],
+            [0, 3, '-4'],
+          ],
+          styles: [[0, 1, { unlocked: true, bold: true }]],
+          sparklines: [
+            {
+              ...{ top: 0, left: 4, bottom: 5, right: 4 },
+              areas: [
+                { top: 0, left: 4, bottom: 1, right: 4 },
+                { top: 3, left: 4, bottom: 5, right: 4 },
+              ],
+              ...{ source: '=B1:D1', dates: "='売上'!$B$6:$D$6", kind: 'line', color: '#2a78d6', width: 1.5 },
+              marks: {
+                ...{ first: '#000001', last: '#000002', high: '#000003', low: '#000004' },
+                ...{ negative: '#000005', all: '#000006' },
+              },
+              ...{ axis: '#808080', blanks: 'span', min: 'same', max: 12.5, withHidden: true, reverse: true },
+            },
+            {
+              ...{ top: 0, left: 5, bottom: 0, right: 5 },
+              source: '=B1:D1',
+              kind: 'winLoss',
+              color: '#111111',
+            },
           ],
         },
       ],

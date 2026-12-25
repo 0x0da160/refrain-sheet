@@ -114,15 +114,26 @@ export class WriteGuards {
    * (`editCell`, `bulkEdit`, and, per operation, `pushEntry`), exactly like
    * {@link refuseReadOnlyWrite}'s whole-tab protection. `sheetId` defaults to
    * the active worksheet, matching how an absent `Operation.sheetId` is
-   * documented to apply to it. Returns true when the caller must stop.
+   * documented to apply to it. `cells` are the only ones the write is for,
+   * when it is for cells: it goes ahead when each can be filled in on the
+   * locked worksheet (`CellStyle.unlocked`). Returns true when the caller must
+   * stop.
    */
-  refuseLockedSheetWrite(tab: Tab, retry: () => void, sheetId?: string): boolean {
+  refuseLockedSheetWrite(
+    tab: Tab,
+    retry: () => void,
+    sheetId?: string,
+    cells: ReadonlyArray<{ row: number; col: number }> = [],
+  ): boolean {
     const doc = tab.doc;
     if (!isWorkbook(doc)) {
       return false;
     }
     const sheet = doc.sheetById(sheetId ?? doc.activeSheetId);
     if (!sheet?.locked) {
+      return false;
+    }
+    if (cells.length > 0 && cells.every(({ row, col }) => sheet.getStyle(row, col)?.unlocked)) {
       return false;
     }
     this.state.warnBlocked?.(tab, 'sheet', retry, sheet.id);

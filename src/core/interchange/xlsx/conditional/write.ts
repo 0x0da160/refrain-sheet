@@ -427,9 +427,3 @@ function fixed(formula: string): string {
   });
   return out + formula.slice(at);
 }
-
-/** Names of the two lists that never take the prefix a worksheet has for its own. */
-const OWN_NAMES = /<(\/?)(?!\/|x14:|xm:)/g;
-/** What {@link writeFormat} gives, for a file whose elements have the prefix `prefix`. */
-export const withPrefix = (xml: string, prefix: string): string =>
-  prefix === '' ? xml : xml.replace(OWN_NAMES, `<$1${prefix}`);

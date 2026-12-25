@@ -1,131 +1,60 @@
 // SPDX-License-Identifier: MIT
 /**
- * File > Print…: the page settings and the arithmetic behind them. The page
- * itself is laid out by the browser's own print (and "Save as PDF"); this
- * module only decides what is printed (which cells, split into which pages)
- * and how much it is scaled, so it runs unchanged in tests.
+ * File > Print…: what is printed, and the arithmetic that splits it into
+ * pages. The cells are laid out by `src/ui/print/pages.ts`, which measures
+ * the rows, and handed to the browser's own print (and "Save as PDF"); this
+ * module knows only lengths, so it runs unchanged in tests.
  *
  * Work is bounded: a print never holds more than {@link MAX_PRINT_CELLS}
  * cells, and a grid prints only down to its last row and across to its last
  * column that hold anything.
  */
+import {
+  marginOf,
+  MAX_PRINT_SCALE,
+  MIN_PRINT_SCALE,
+  type PageSetup,
+  PAPER_MM,
+  tidyPageSetup,
+} from './workbook/page-setup';
 
 /**
  * What to print: the active sheet, the selected cells, the sheet's print
  * area, or every sheet of the file.
  */
 export type PrintScope = 'sheet' | 'selection' | 'area' | 'file';
-const PRINT_SCOPES: readonly PrintScope[] = ['sheet', 'selection', 'area', 'file'];
+export const PRINT_SCOPES: readonly PrintScope[] = ['sheet', 'selection', 'area', 'file'];
 
-export type PaperSize = 'A4' | 'A3' | 'B5' | 'Letter' | 'Legal';
-export const PAPER_SIZES: readonly PaperSize[] = ['A4', 'A3', 'B5', 'Letter', 'Legal'];
-
-type PageOrientation = 'portrait' | 'landscape';
-
-/** Paper in millimetres, portrait (B5 is JIS B5, the size Japanese printers call B5). */
-const PAPER_MM: Record<PaperSize, { width: number; height: number }> = {
-  A4: { width: 210, height: 297 },
-  A3: { width: 297, height: 420 },
-  B5: { width: 182, height: 257 },
-  Letter: { width: 215.9, height: 279.4 },
-  Legal: { width: 215.9, height: 355.6 },
-};
-
-/** The page margin on every side, in millimetres. */
-export const PRINT_MARGIN_MM = 12;
-
-export const MIN_PRINT_SCALE = 10;
-export const MAX_PRINT_SCALE = 400;
-export const MAX_ROWS_PER_PAGE = 10_000;
 /** The most cells one print lays out; a larger print is refused (print a selection instead). */
 export const MAX_PRINT_CELLS = 200_000;
+/** The most pages one print has. */
+export const MAX_PRINT_PAGES = 20_000;
 
 export interface PrintSettings {
   scope: PrintScope;
-  paper: PaperSize;
-  orientation: PageOrientation;
-  /** `'fit'` shrinks a sheet wider than the page to its width; a number is a percentage. */
-  scale: 'fit' | number;
-  gridlines: boolean;
-  /** Row numbers and column letters. */
-  headings: boolean;
-  /** Repeat the first printed row at the top of every page. */
-  repeatFirstRow: boolean;
-  /** Start a new page after this many rows; 0 leaves page breaks to the browser. */
-  rowsPerPage: number;
+  /** How the pages are made. */
+  page: PageSetup;
 }
+
+/** The margin on every side of a page of a sheet that has no setup of its own, in millimetres. */
+const APP_MARGIN = 12;
 
 export const DEFAULT_PRINT_SETTINGS: PrintSettings = {
   scope: 'sheet',
-  paper: 'A4',
-  orientation: 'portrait',
-  scale: 'fit',
-  gridlines: true,
-  headings: false,
-  repeatFirstRow: false,
-  rowsPerPage: 0,
+  page: tidyPageSetup({
+    paper: 'A4',
+    fit: { across: 1 },
+    gridlines: true,
+    margins: {
+      top: APP_MARGIN,
+      bottom: APP_MARGIN,
+      left: APP_MARGIN,
+      right: APP_MARGIN,
+      header: 5,
+      footer: 5,
+    },
+  }),
 };
-
-/**
- * Settings from untrusted input (browser storage): every field that is
- * missing or out of range takes its default.
- */
-export function normalizePrintSettings(value: unknown): PrintSettings {
-  const raw = typeof value === 'object' && value !== null ? (value as Record<string, unknown>) : {};
-  const pick = <T>(allowed: readonly T[], v: unknown, fallback: T): T =>
-    allowed.includes(v as T) ? (v as T) : fallback;
-  const flag = (v: unknown, fallback: boolean): boolean => (typeof v === 'boolean' ? v : fallback);
-  const d = DEFAULT_PRINT_SETTINGS;
-  const scale =
-    raw.scale === 'fit'
-      ? 'fit'
-      : typeof raw.scale === 'number' && Number.isInteger(raw.scale)
-        ? Math.min(MAX_PRINT_SCALE, Math.max(MIN_PRINT_SCALE, raw.scale))
-        : d.scale;
-  const rows =
-    typeof raw.rowsPerPage === 'number' && Number.isInteger(raw.rowsPerPage)
-      ? Math.min(MAX_ROWS_PER_PAGE, Math.max(0, raw.rowsPerPage))
-      : d.rowsPerPage;
-  return {
-    scope: pick(PRINT_SCOPES, raw.scope, d.scope),
-    paper: pick(PAPER_SIZES, raw.paper, d.paper),
-    orientation: pick<PageOrientation>(['portrait', 'landscape'], raw.orientation, d.orientation),
-    scale,
-    gridlines: flag(raw.gridlines, d.gridlines),
-    headings: flag(raw.headings, d.headings),
-    repeatFirstRow: flag(raw.repeatFirstRow, d.repeatFirstRow),
-    rowsPerPage: rows,
-  };
-}
-
-/** The page size for CSS `@page { size }`, in millimetres, e.g. `"297mm 210mm"` for A4 landscape. */
-export function pageSizeCss(settings: Pick<PrintSettings, 'paper' | 'orientation'>): string {
-  const { width, height } = PAPER_MM[settings.paper];
-  return settings.orientation === 'portrait' ? `${width}mm ${height}mm` : `${height}mm ${width}mm`;
-}
-
-/** The width inside the margins, in CSS pixels (96 per inch). */
-export function printableWidthPx(settings: Pick<PrintSettings, 'paper' | 'orientation'>): number {
-  const mm = PAPER_MM[settings.paper];
-  const width = settings.orientation === 'portrait' ? mm.width : mm.height;
-  return Math.floor(((width - 2 * PRINT_MARGIN_MM) / 25.4) * 96);
-}
-
-/**
- * The zoom factor for content `contentWidthPx` wide: a fixed percentage, or
- * for `'fit'` whatever makes it fit the page width (never enlarged, never
- * below {@link MIN_PRINT_SCALE}%).
- */
-export function printScale(settings: PrintSettings, contentWidthPx: number): number {
-  if (settings.scale !== 'fit') {
-    return settings.scale / 100;
-  }
-  if (contentWidthPx <= 0) {
-    return 1;
-  }
-  const fit = printableWidthPx(settings) / contentWidthPx;
-  return Math.max(MIN_PRINT_SCALE / 100, Math.min(1, fit));
-}
 
 /** An inclusive block of cells. */
 export interface PrintArea {
@@ -152,106 +81,215 @@ export function printArea(
     : null;
 }
 
-/**
- * The positions (0-based, within the printed rows) that start a new page
- * when a page holds `rowsPerPage` rows; a repeated first row does not count
- * towards any page but the first. Empty when `rowsPerPage` is 0.
- */
-export function pageBreakRows(rowCount: number, rowsPerPage: number, repeatFirstRow: boolean): number[] {
-  if (rowsPerPage <= 0) {
-    return [];
-  }
-  const breaks: number[] = [];
-  // With a repeated first row, the first page holds it plus rowsPerPage - 1
-  // body rows, and every later page repeats it above rowsPerPage - 1 more.
-  const perPage = repeatFirstRow ? Math.max(1, rowsPerPage - 1) : rowsPerPage;
-  const start = repeatFirstRow ? 1 : 0;
-  for (let at = start + perPage; at < rowCount; at += perPage) {
-    breaks.push(at);
-  }
-  return breaks;
-}
+/** A length on paper in CSS pixels (96 per inch). */
+const px = (mm: number): number => (mm / 25.4) * 96;
 
-/** The page in CSS pixels (96 per inch): its whole size, and the height inside the margins. */
-export function pageBoxPx(settings: Pick<PrintSettings, 'paper' | 'orientation'>): {
+/** The place of a page's parts on its paper, in CSS pixels. */
+export interface PageBox {
+  /** The paper in millimetres, for `@page { size }`. */
+  mm: { width: number; height: number };
   width: number;
   height: number;
-  margin: number;
-  innerHeight: number;
-} {
-  const mm = PAPER_MM[settings.paper];
-  const [width, height] = settings.orientation === 'portrait' ? [mm.width, mm.height] : [mm.height, mm.width];
-  const px = (value: number): number => (value / 25.4) * 96;
+  /** What the margins leave for the cells. */
+  inner: { left: number; top: number; width: number; height: number };
+  /** How far the texts above and below the cells stand from the edges of the paper, and from its sides. */
+  header: number;
+  footer: number;
+  sides: { left: number; right: number };
+}
+
+/** The usual paper, for a sheet whose setup names none. */
+const USUAL_PAPER = 'A4';
+/** The least that margins leave of a page. */
+const LEAST_INNER = 48;
+
+export function pageBox(setup: PageSetup): PageBox {
+  const [short, long] = PAPER_MM[setup.paper ?? USUAL_PAPER];
+  const mm = setup.landscape ? { width: long, height: short } : { width: short, height: long };
+  const [width, height] = [px(mm.width), px(mm.height)];
+  const [left, right, top, bottom] = (['left', 'right', 'top', 'bottom'] as const).map((side) =>
+    px(marginOf(setup, side)),
+  );
+  const usual = px(marginOf({}, 'left'));
   return {
-    width: px(width),
-    height: px(height),
-    margin: px(PRINT_MARGIN_MM),
-    innerHeight: Math.floor(px(height - 2 * PRINT_MARGIN_MM)),
+    mm,
+    width,
+    height,
+    inner: {
+      left,
+      top,
+      width: Math.max(LEAST_INNER, width - left - right),
+      height: Math.max(LEAST_INNER, height - top - bottom),
+    },
+    header: px(marginOf(setup, 'header')),
+    footer: px(marginOf(setup, 'footer')),
+    sides: setup.textsKeepPlace ? { left: usual, right: usual } : { left, right },
   };
 }
 
 /**
- * One printed sheet, measured as laid out: its title's height (0 without
- * one), then either its tables (one per run of rows between page breaks:
- * each with its header rows' height and each body row's height) or one
- * block of text's height.
+ * The rows among `rows`, which print from top to bottom, that a page starts
+ * with because of the breaks of `setup` and the most rows it has on a page.
  */
-export type MeasuredPrintSection =
-  | { title: number; tables: ReadonlyArray<{ head: number; rows: readonly number[] }> }
-  | { title: number; text: number };
+export function rowsStartingPages(rows: readonly number[], setup: PageSetup): number[] {
+  const { rowBreaks = [], rowsPerPage = 0, titleRows } = setup;
+  const out: number[] = [];
+  let [next, count] = [0, 0];
+  rows.forEach((row, i) => {
+    const from = next;
+    while (rowBreaks[next] <= row) next += 1;
+    const isBroken = next > from && i > 0;
+    if (isBroken || (rowsPerPage > 0 && count >= rowsPerPage)) {
+      out.push(row);
+      const repeated = titleRows && row > titleRows.to ? titleRows.to - titleRows.from + 1 : 0;
+      count = Math.min(repeated, rowsPerPage - 1);
+    }
+    count += 1;
+  });
+  return out;
+}
+
+/** The rows or the columns that print, in order, with those that print only because they are repeated first. */
+export interface PrintedLines {
+  /** Their places in the sheet as it is shown. */
+  readonly lines: readonly number[];
+  /** Their sizes, px at 100 %. */
+  readonly sizes: readonly number[];
+  /** The first of them that does not print only because it is repeated. */
+  readonly start: number;
+  /** Those repeated on the pages after them, `from` up to but not including `to`. */
+  readonly titles: { readonly from: number; readonly to: number } | null;
+  /** The lines a page starts with. */
+  readonly breaks: readonly number[];
+}
+
+/** The lines on one page: `from` up to but not including `to`. */
+export interface PageRun {
+  readonly from: number;
+  readonly to: number;
+  /** The repeated lines are on the page too. */
+  readonly titled: boolean;
+  /** How much of a line larger than a page the pages before have shown, px at 100 %. */
+  readonly skip: number;
+}
+
+const total = (sizes: readonly number[], from: number, to: number): number => {
+  let sum = 0;
+  for (let i = from; i < to; i++) sum += sizes[i];
+  return sum;
+};
+
+/** Sums of lengths that were rounded each for itself may be off by this much, px. */
+const TOLERANCE = 0.5;
 
 /**
- * One page: which section, which table of it (-1 for text), and which body
- * rows (`from` up to but not including `to`; for text, the page's place in
- * it). `title` marks the page that starts with the section's title.
+ * Split lines into pages with `room` for them (px at 100 %), and `first` on
+ * the first one. A line is never split unless it is larger than a page: it
+ * then goes on over as many as it needs, which show nothing else.
  */
-export interface PrintPage {
-  section: number;
-  table: number;
-  from: number;
-  to: number;
-  title: boolean;
+export function splitLines(
+  { lines, sizes, start, titles, breaks }: PrintedLines,
+  room: number,
+  first = room,
+  keepsBreaks = true,
+): PageRun[] {
+  const runs: PageRun[] = [];
+  const titleSize = titles ? total(sizes, titles.from, titles.to) : 0;
+  let nextBreak = 0;
+  for (let at = start; at < lines.length && runs.length <= MAX_PRINT_PAGES;) {
+    const here = runs.length === 0 ? first : room;
+    const titled = titles !== null && at >= titles.to && titleSize < here;
+    const left = here - (titled ? titleSize : 0) + TOLERANCE;
+    if (sizes[at] > left) {
+      runs.push({ from: at, to: at + 1, titled, skip: 0 });
+      for (
+        let skip = Math.max(1, left - TOLERANCE);
+        skip < sizes[at] - TOLERANCE;
+        skip += Math.max(1, room)
+      ) {
+        runs.push({ from: at, to: at + 1, titled: false, skip });
+      }
+      at += 1;
+      continue;
+    }
+    while (breaks[nextBreak] <= lines[at]) nextBreak += 1;
+    let [to, used] = [at, 0];
+    while (
+      to < lines.length &&
+      used + sizes[to] <= left &&
+      !(keepsBreaks && to > at && breaks[nextBreak] <= lines[to])
+    ) {
+      used += sizes[to];
+      to += 1;
+    }
+    runs.push({ from: at, to, titled, skip: 0 });
+    at = to;
+  }
+  return runs;
+}
+
+/** What is to be put on pages, px at 100 % but for `title`. */
+export interface PrintedSheet {
+  rows: PrintedLines;
+  cols: PrintedLines;
+  /** The row of column letters and the column of row numbers on every page. */
+  heads: { width: number; height: number };
+  /** The height of the sheet's name above its first page, which keeps its size. */
+  title: number;
+}
+
+export interface SheetPages {
+  /** The scale the cells are drawn at. */
+  scale: number;
+  rows: PageRun[];
+  cols: PageRun[];
 }
 
 /**
- * Split measured sections into pages `pageHeight` tall, as the browser's
- * print does: every section and every table after its first starts a page,
- * a row is never split (one taller than a page gets a page of its own), and
- * a table's header rows repeat at the top of each page it spans.
+ * The pages of a sheet by `setup`: its rows and columns split at one scale,
+ * the largest whole percent, up to 100, at which they take no more pages than
+ * it allows, when it does. A direction with such a limit has no page breaks
+ * of its own.
  */
-export function paginate(sections: readonly MeasuredPrintSection[], pageHeight: number): PrintPage[] {
-  const pages: PrintPage[] = [];
-  const height = Math.max(1, pageHeight);
-  sections.forEach((section, s) => {
-    if ('text' in section) {
-      const count = Math.max(1, Math.ceil((section.title + section.text) / height));
-      for (let k = 0; k < count; k++) {
-        pages.push({ section: s, table: -1, from: k, to: k + 1, title: k === 0 });
-      }
-      return;
+export function sheetPages(
+  { rows, cols, heads, title }: PrintedSheet,
+  setup: PageSetup,
+  inner: { width: number; height: number },
+): SheetPages {
+  const { across, down } = setup.fit ?? {};
+  const at = (percent: number): SheetPages => {
+    const scale = percent / 100;
+    const [width, height] = [inner.width / scale - heads.width, inner.height / scale - heads.height];
+    return {
+      scale,
+      rows: splitLines(rows, height, height - title / scale, down === undefined),
+      cols: splitLines(cols, width, width, across === undefined),
+    };
+  };
+  if (!setup.fit) {
+    return at(Math.min(MAX_PRINT_SCALE, Math.max(MIN_PRINT_SCALE, setup.scale ?? 100)));
+  }
+  const fits = (pages: SheetPages): boolean =>
+    pages.cols.length <= (across ?? Infinity) && pages.rows.length <= (down ?? Infinity);
+  let [low, high] = [MIN_PRINT_SCALE, 100];
+  while (low < high) {
+    const middle = Math.ceil((low + high) / 2);
+    if (fits(at(middle))) {
+      low = middle;
+    } else {
+      high = middle - 1;
     }
-    let used = section.title;
-    section.tables.forEach((table, ti) => {
-      let title = ti === 0;
-      if (ti > 0) {
-        used = 0;
-      }
-      used += table.head;
-      let from = 0;
-      table.rows.forEach((row, r) => {
-        if (r > from && used + row > height) {
-          pages.push({ section: s, table: ti, from, to: r, title });
-          title = false;
-          from = r;
-          used = table.head;
-        }
-        used += row;
-      });
-      pages.push({ section: s, table: ti, from, to: table.rows.length, title });
-    });
-    if (section.tables.length === 0) {
-      pages.push({ section: s, table: -1, from: 0, to: 1, title: true });
-    }
-  });
-  return pages;
+  }
+  return at(low);
+}
+
+/** The pages of a sheet in the order they are printed, each by its places among the runs of rows and of columns. */
+export function pageOrder(
+  rows: number,
+  cols: number,
+  acrossFirst = false,
+): Array<[row: number, col: number]> {
+  return Array.from({ length: rows * cols }, (_, i) =>
+    acrossFirst ? [Math.floor(i / cols), i % cols] : [i % rows, Math.floor(i / rows)],
+  );
 }

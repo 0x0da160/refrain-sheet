@@ -6,13 +6,14 @@
  * filter), every sheet of a file, page runs, and refusals.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { setLocale, t } from '../../src/app/i18n';
-import { AppState } from '../../src/app/state';
-import { DEFAULT_PRINT_SETTINGS, type PrintSettings } from '../../src/core/print-layout';
-import { RsfDocument } from '../../src/core/rsf/document';
-import { openPrintPanel } from '../../src/ui/dialogs/print';
-import { printTab } from '../../src/ui/print-view';
-import { doc as csvDoc } from '../support/helpers';
+import { setLocale, t } from '../../../src/app/i18n';
+import { AppState } from '../../../src/app/state';
+import { DEFAULT_PRINT_SETTINGS, type PrintScope, type PrintSettings } from '../../../src/core/print-layout';
+import { RsfDocument } from '../../../src/core/rsf/document';
+import type { PageSetup } from '../../../src/core/workbook/page-setup';
+import { openPrintPanel } from '../../../src/ui/dialogs/print';
+import { printTab } from '../../../src/ui/print/view';
+import { doc as csvDoc } from '../../support/helpers';
 
 /** A window whose print() records the layer as it stands, then fires afterprint. */
 function fakeWindow(): { win: Window; printed: string[][][]; titles: string[][] } {
@@ -45,6 +46,8 @@ const settings = (patch: Partial<PrintSettings> = {}): PrintSettings => ({
   ...DEFAULT_PRINT_SETTINGS,
   ...patch,
 });
+const withPage = (patch: PageSetup, scope: PrintScope = 'sheet'): PrintSettings =>
+  settings({ scope, page: { ...DEFAULT_PRINT_SETTINGS.page, ...patch } });
 
 afterEach(() => {
   document.body.textContent = '';
@@ -108,7 +111,7 @@ describe('printTab', () => {
   it('adds headings, repeats the first row in each page run, and breaks every n rows', () => {
     const { state, tab } = book([['h'], ['1'], ['2'], ['3'], ['4']]);
     const { win, printed } = fakeWindow();
-    printTab(state, tab, settings({ headings: true, repeatFirstRow: true, rowsPerPage: 3 }), win);
+    printTab(state, tab, withPage({ headings: true, titleRows: { from: 0, to: 0 }, rowsPerPage: 3 }), win);
     expect(printed).toEqual([
       [
         ['', 'A'],
@@ -276,9 +279,7 @@ describe('printTab', () => {
       expect(table.classList.contains('print-banded')).toBe(false);
       doc.activeSheet.displayLook.bands = true;
       doc.activeSheet.displayLook.bandLevel = 3;
-      const tables = tablesOf((win) =>
-        printTab(state, tab, settings({ rowsPerPage: 3, repeatFirstRow: false }), win),
-      );
+      const tables = tablesOf((win) => printTab(state, tab, withPage({ rowsPerPage: 3 }), win));
       [table] = tables;
       expect(table.classList.contains('print-banded')).toBe(true);
       expect(table.dataset.bandLevel).toBe('3');
@@ -337,35 +338,35 @@ describe('the print panel', () => {
     vi.stubGlobal('innerWidth', 1000);
     vi.stubGlobal('innerHeight', 800);
     const onPrint = vi.fn();
-    void openPrintPanel(
-      {
+    void openPrintPanel({
+      current: () => ({
         settings: DEFAULT_PRINT_SETTINGS,
         canPrintFile: false,
         canPrintArea: false,
         area: '',
         keepsArea: true,
-      },
-      onPrint,
-    );
+        sheet: 'none',
+      }),
+      print: onPrint,
+    });
     const panel = document.querySelector<HTMLElement>('.side-panel')!;
     const options = Array.from(panel.querySelectorAll('option')).map((o) => o.value);
     expect(options).not.toContain('file');
     expect(options).not.toContain('area');
-    const fit = Array.from(panel.querySelectorAll('label'))
-      .find((l) => l.textContent === t('dialog.print.fitWidth'))!
-      .querySelector('input')!;
-    fit.click();
+    const way = Array.from(panel.querySelectorAll('select')).find((s) => s.value === 'fit')!;
+    way.value = 'percent';
+    way.dispatchEvent(new Event('change', { bubbles: true }));
     const scale = panel.querySelector<HTMLInputElement>('input[type="number"][max="400"]')!;
     const print = Array.from(panel.querySelectorAll('button')).find(
       (b) => b.textContent === t('dialog.print.print'),
     )!;
     scale.value = '5';
-    scale.dispatchEvent(new Event('input'));
+    scale.dispatchEvent(new Event('input', { bubbles: true }));
     expect(print.disabled).toBe(true);
     scale.value = '150';
-    scale.dispatchEvent(new Event('input'));
+    scale.dispatchEvent(new Event('input', { bubbles: true }));
     print.click();
-    expect(onPrint).toHaveBeenCalledWith({ ...DEFAULT_PRINT_SETTINGS, scale: 150 }, '');
+    expect(onPrint).toHaveBeenCalledWith(withPage({ fit: undefined, scale: 150 }), '');
     expect(document.querySelector('.side-panel')).not.toBeNull();
     vi.unstubAllGlobals();
   });
@@ -375,16 +376,17 @@ describe('the print panel', () => {
     vi.stubGlobal('innerWidth', 1000);
     vi.stubGlobal('innerHeight', 800);
     const onPrint = vi.fn();
-    void openPrintPanel(
-      {
+    void openPrintPanel({
+      current: () => ({
         settings: { ...DEFAULT_PRINT_SETTINGS, scope: 'area' },
         canPrintFile: false,
         canPrintArea: true,
         area: 'A1:B2',
         keepsArea: true,
-      },
-      onPrint,
-    );
+        sheet: 'none',
+      }),
+      print: onPrint,
+    });
     const panel = document.querySelector<HTMLElement>('.side-panel')!;
     const scope = panel.querySelector<HTMLSelectElement>('select')!;
     expect(scope.value).toBe('area');
@@ -394,15 +396,15 @@ describe('the print panel', () => {
       (b) => b.textContent === t('dialog.print.print'),
     )!;
     field.value = 'B2:';
-    field.dispatchEvent(new Event('input'));
+    field.dispatchEvent(new Event('input', { bubbles: true }));
     expect(print.disabled).toBe(true);
     expect(panel.textContent).toContain(t('dialog.print.areaInvalid'));
     field.value = 'c3:a1';
-    field.dispatchEvent(new Event('input'));
+    field.dispatchEvent(new Event('input', { bubbles: true }));
     print.click();
     expect(onPrint).toHaveBeenCalledWith({ ...DEFAULT_PRINT_SETTINGS, scope: 'area' }, 'c3:a1');
     scope.value = 'sheet';
-    scope.dispatchEvent(new Event('change'));
+    scope.dispatchEvent(new Event('change', { bubbles: true }));
     expect(field.closest<HTMLElement>('.form-field')!.hidden).toBe(true);
     vi.unstubAllGlobals();
   });

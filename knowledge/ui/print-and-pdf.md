@@ -4,8 +4,13 @@ title: Print and PDF
 description: File > Print… lays the chosen sheets out for the browser's own print, whose Save as PDF makes the PDF; what prints, the page settings, and the limits.
 sources:
   - resource: ../../src/core/print-layout.ts
-  - resource: ../../src/ui/print-view.ts
+  - resource: ../../src/ui/print/view.ts
   - resource: ../../src/ui/dialogs/print.ts
+  - resource: ../../src/ui/print/pages.ts
+  - resource: ../../src/ui/print/fields.ts
+  - resource: ../../src/core/workbook/page-setup.ts
+  - resource: ../../src/core/workbook/page-text.ts
+  - resource: ../../src/core/workbook/print-extent.ts
   - resource: ../../src/core/workbook/print-area.ts
   - resource: ../../src/app/state/print-area.ts
   - resource: ../../src/styles/print.css
@@ -30,7 +35,10 @@ There is no keyboard shortcut: Ctrl+P stays the browser's (see
   when the file has more than one sheet). Within Entire file, a sheet with
   a print area prints only its print area.
 - A grid prints down to its last row and across to its last column that
-  hold anything (a selection prints exactly), with the displayed values —
+  show anything (`src/core/workbook/print-extent.ts`): a value, a fill or a
+  line, but not a look given to whole rows or columns. A long text in the last
+  cells goes on over as many columns as it needs. A selection prints exactly.
+  What prints are the displayed values —
   formula results and number formats — cell formatting, rich text,
   conditional formatting, and column widths. The active sheet prints as
   shown: in its sort order and without the rows its filter hides. Other
@@ -45,13 +53,17 @@ There is no keyboard shortcut: Ctrl+P stays the browser's (see
   object whose anchor cell does not print (outside the selection, on a row
   the filter hides) is left out. One anchored in a row or column a person hid
   prints from the next one that is shown, as on screen.
-- Rows are as tall as on screen. When the sheet does not wrap text (View >
-  Wrap Long Cell Text), each row prints one line tall, and long text goes on over
-  the blank cells beside it or is cut, as on screen; a cell that wraps, turns or
-  enlarges its text makes its row taller; when it wraps, rows grow to fit their text, so an
-  object that spans many rows may not line up with the same cells as on
-  screen. Each sheet uses its own wrap setting (sheet > file > browser).
-  A row whose height was set (Format > Row Height…) prints at that height.
+- When the sheet does not wrap text (View > Wrap Long Cell Text), each row
+  prints one line tall, and long text goes on over the blank cells beside it or
+  is cut, as on screen. A cell that wraps, turns or enlarges its text makes its
+  row taller. Each sheet uses its own wrap setting (sheet > file > browser). A
+  row whose height was set (Format > Row Height…) prints at that height, and
+  merged cells are cut to the rows they have. Where pages part merged cells,
+  their text is on the first piece and their fill and lines on every one.
+- The cells of a sheet from an `.xlsx` file print as tight as they are there,
+  so that as many go on a page: the app's cells have more room beside their text
+  and taller rows on screen. `rowHeight` of the page settings holds the height of
+  that file's rows, and its presence is what makes the cells tight.
 - Banded rows print when the sheet shows them (View > Grid Look), in the
   sheet's band strength, counted over the shown rows so the pattern carries
   on across pages; a cell's own fill wins. Paper is always light, so the
@@ -84,34 +96,64 @@ sheet's print area prints in its shown order, without filtered-out rows.
 
 ## Page settings
 
-Paper (A4, A3, JIS B5, Letter, Legal), orientation, shrink to the page
-width or a fixed scale (10–400%), gridlines, row numbers and column
-letters, repeating the first row on every page, and a fixed number of rows
-per page (0 leaves page breaks to the browser). The last settings are
-remembered in this browser (`localStorage`), never in the file. Paper and
-orientation reach the page through an `@page` rule in a constructed
-stylesheet, because the offline build's CSP refuses `<style>` elements;
-where a browser cannot adopt one, its print dialog still offers them.
+The settings (`src/core/workbook/page-setup.ts`) are those that `.xlsx` files
+have: paper, orientation, a scale (10–400%) or a number of pages across and down
+to shrink to, margins, centering, gridlines, row numbers and column letters, rows
+and columns repeated on every page, rows and columns that start a page, the order
+of the pages, and a header and footer with a left, center and right part, which
+can be others on the first page and on even ones. The app adds a number of rows
+for each page. Places where a page starts do not count when the cells shrink to a
+number of pages.
+
+The texts above and below the cells keep the codes of the format (`&P` the page
+number, `&N` the number of pages, `&D`, `&T`, `&F`, `&A`, and those for a font, a
+size, a color, bold and so on), which `src/core/workbook/page-text.ts` reads. The
+app draws them itself, so the browser's own header and footer can be turned off
+in its dialog.
+
+A grid sheet of an `.rsf` file can have settings of its own (the `pageSetup` key,
+see [json-document.md](../formats/rsf/json-document.md#page-setup)). **Save to
+Sheet** gives it the ones in the panel, and printing a sheet that has its own
+changes them, each through an undoable history entry; inserted, deleted and moved
+rows and columns move the places in them. A sheet read from an `.xlsx` file has
+that file's settings, and saving into the file changes only what is another now
+(`src/core/interchange/xlsx/sheet/page-setup.ts`). A sheet without any, and a CSV
+file, print with the settings last used in this browser (`localStorage`), which
+leave out what is about the rows, columns and page numbers of one sheet. On a
+protected file or a locked sheet the settings are used once and kept nowhere.
+
+## How pages are made
+
+The app lays out every page of a grid itself (`src/ui/print/pages.ts`), because a
+browser can neither repeat columns nor go on to the right. The whole grid is laid
+out once off screen to measure its rows; `sheetPages` (`src/core/print-layout.ts`)
+splits rows and columns into pages; and each page is a box of the size of the paper
+with a table of its cells in it, scaled by a transform. Pages with nothing on them
+are left out, unless gridlines or headings print. A text that goes on over the
+cells of the next page, and an object across two, are drawn on both.
+
+Each page names its paper through an `@page` rule in a constructed stylesheet,
+because the offline build's CSP refuses `<style>` elements; where a browser cannot
+adopt one, its print dialog still offers paper and orientation. A Markdown, JSON,
+YAML or text sheet flows through pages the browser makes, without a header or
+footer.
 
 ## Preview
 
 The top of the panel shows how many pages the print takes and a small
-picture of each of the first six (`src/ui/print-preview.ts`), redrawn
-200 ms after any setting changes. It lays out the same print layer the
-browser prints (`buildPrintRoot`) off screen at the page's printable width,
-measures each row, and splits the rows into pages with `paginate`
-(`src/core/print-layout.ts`) the way the browser's print does: every sheet
-and every run of rows after a "rows per page" break starts a page, no row
-is split, and a table's header rows repeat on each page it spans. A page's
-picture is that page's rows on a sheet of paper scaled to 96 px wide. The
-print layer's look (`src/styles/print.css`) applies to these pictures too,
-outside `@media print`; the layer itself still shows only while printing.
-The count is an estimate, and the panel says so: the browser decides the
-final pages (its fonts, any header and footer). Above 20,000 cells the
-preview is not drawn and a note points to the browser's print dialog.
+picture of each of the first six (`src/ui/print/preview.ts`), redrawn
+200 ms after any setting changes. They are the pages that print
+(`buildPrintLayer`), drawn smaller. The print layer's look
+(`src/styles/print.css`) applies to them outside `@media print` too; the layer
+itself shows only while printing. For a text sheet the number of pages is an
+estimate from its height. Above 20,000 cells the preview is not drawn and a note
+points to the browser's print dialog.
 
 ## Limits
 
-One print lays out at most 200,000 cells; a larger one is refused with a
-message suggesting a selection. Locked (unreadable) sheets, once they
+One print lays out at most 200,000 cells, those of repeated rows and columns
+included, and 20,000 pages; a larger one is refused with a message suggesting a
+selection. Pictures in a header or footer (`&G`) and the settings of `.xlsx` files
+for black and white, drafts, comments and errors stay in the file and do nothing
+here. Locked (unreadable) sheets, once they
 exist, are left out.

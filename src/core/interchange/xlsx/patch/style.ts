@@ -323,6 +323,13 @@ export class StylePatcher {
       number = readNumberFormat(code, this.language);
     }
     this.align(xf, change);
+    if (change.unlocked !== undefined) {
+      const known = xf.children.find((child) => child.name === 'protection');
+      const element = known ? takeApart(known.xml).tag : '<protection>';
+      const bare = withAttr(element, 'locked', change.unlocked ? 0 : undefined).replace(/^<[^\s/>]+:/, '<');
+      setChild(xf, FORMAT_ORDER, 'protection', bare === '<protection>' ? null : `${bare.slice(0, -1)}/>`);
+      xf.tag = withAttr(xf.tag, 'applyProtection', 1);
+    }
     if (cellXfs.size >= MAX_FORMATS) {
       this.full = true;
       return from;

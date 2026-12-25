@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /**
  * Shapes, pictures and charts placed over a spreadsheet worksheet:
- * rectangles, ellipses, lines, arrows, text boxes, images and charts
+ * rectangles and other figures (`shape/`), ellipses, lines, arrows, text boxes, images and charts
  * (`Worksheet.objects`; an image's bytes are in the workbook's picture
  * store, `images.ts`; a chart's settings are in `charts.ts`). Each is anchored to a cell —
  * its top-left corner sits `dx`/`dy` pixels (at 100% zoom) right of and
@@ -16,16 +16,37 @@
  * as immutable.
  */
 import { movedAxisIndex } from '../../formula';
+import { type FillGradient, gradientValid } from '../cell/fill';
 import { normalizeHexColor } from '../cell/style';
+import { LINE_DASHES } from '../chart/lines';
+import {
+  isLineForm,
+  isShapeForm,
+  type LineForm,
+  MAX_HANDLES,
+  type OutlinePart,
+  outlineValid,
+  type ShapeForm,
+} from '../shape';
 import { chartSpecValid, type ChartSpec } from './charts';
+import { insetsValid, type TextInsets } from './object-text';
 import { IMAGE_ID_PATTERN } from './images';
-import { normalizeFontSize } from '../text-font';
+import type { TextRun } from '../rich-text';
+import { normalizeFontFamily, normalizeFontSize } from '../text-font';
+import { isValidGoal, type LinkGoal } from './links';
 
 const SHEET_OBJECT_KINDS = ['rect', 'ellipse', 'line', 'arrow', 'text', 'image', 'chart'] as const;
 export type SheetObjectKind = (typeof SHEET_OBJECT_KINDS)[number];
 
 export const OBJECT_TEXT_ALIGNS = ['left', 'center', 'right'] as const;
 export const OBJECT_TEXT_VALIGNS = ['top', 'middle', 'bottom'] as const;
+
+/** What a line can end in; the first is the head an arrow has by itself. */
+export const LINE_HEADS = ['triangle', 'open', 'stealth', 'diamond', 'oval'] as const;
+export type LineHead = (typeof LINE_HEADS)[number];
+
+/** How text runs that does not run across: down in upright letters, or the whole line turned to the right or left. */
+export const TEXT_DIRECTIONS = ['vertical', 'right', 'left'] as const;
 
 /** Most objects one worksheet may hold. */
 export const MAX_SHEET_OBJECTS = 1000;
@@ -68,11 +89,18 @@ export interface SheetObject {
   /**
    * A line or arrow runs from the top-left to the bottom-right corner of its
    * box; `flipH` starts it at the right, `flipV` at the bottom. The arrow
-   * head is at the end. An image is mirrored left to right (`flipH`) or
-   * top to bottom (`flipV`); other shapes leave both out.
+   * head is at the end. An image, or a shape with a `shape` or `outline`,
+   * is mirrored left to right (`flipH`) or top to bottom (`flipV`); other
+   * shapes look the same either way and leave both out.
    */
   flipH?: true;
   flipV?: true;
+  /** Rectangle only: another figure in its box. Line and arrow only: the way it takes instead of the straight one. */
+  shape?: ShapeForm | LineForm;
+  /** The values of the handles of `shape` (`src/core/workbook/shape/handles.ts`). Left out: the usual ones. */
+  handles?: number[];
+  /** Rectangle only, instead of `shape`: a figure drawn freely. */
+  outline?: OutlinePart[];
   /** Image only: the id of its picture in the workbook's store (required). */
   image?: string;
   /** Image only: the part of the picture cut off. Left out when none is. */
@@ -83,15 +111,35 @@ export interface SheetObject {
   chart?: ChartSpec;
   /** `#rrggbb`, or `'none'` for no fill / no line. Left out: the kind's default. */
   fill?: string;
+  /** Instead of the one color of `fill`, which stays for readers that do not know this. */
+  fillGradient?: FillGradient;
   stroke?: string;
   strokeWidth?: number;
+  /** The gaps of the line. Left out: none. */
+  dash?: (typeof LINE_DASHES)[number];
+  /** Arrow only: a head at the start too. */
+  startHead?: LineHead;
+  /** Arrow only: the head at the end. Left out: a triangle. */
+  endHead?: LineHead | 'none';
   text?: string;
   textColor?: string;
+  fontFamily?: string;
   fontSize?: number;
   bold?: true;
   italic?: true;
+  underline?: true;
+  strike?: true;
+  /** The parts of `text` that look different, each on top of how all of it looks (they spell it out). */
+  runs?: TextRun[];
+  textDirection?: (typeof TEXT_DIRECTIONS)[number];
+  /** A line that is too long goes on past the box. Left out: it is wrapped. */
+  noWrap?: true;
+  /** Left out: `TEXT_INSETS`. */
+  textInsets?: TextInsets;
   align?: (typeof OBJECT_TEXT_ALIGNS)[number];
   valign?: (typeof OBJECT_TEXT_VALIGNS)[number];
+  /** Where the object leads when a person asks it to. */
+  link?: LinkGoal;
   /** Left off the screen, print and image export (still listed). */
   hidden?: true;
   /** 配置を固定: cannot be moved or resized. */
@@ -156,10 +204,21 @@ export function objectDefaults(kind: SheetObjectKind): {
   };
 }
 
+/** Whether mirroring `o` changes how it looks. */
+export const hasLine = ({ kind, stroke }: SheetObject): boolean =>
+  (stroke ?? objectDefaults(kind).stroke) !== 'none';
+
+export const canMirror = (o: SheetObject): boolean =>
+  isLineKind(o.kind) || o.kind === 'image' || o.shape !== undefined || o.outline !== undefined;
+
 /** Whether an object may not be moved or resized (either lock). */
 export function isPositionLocked(object: SheetObject): boolean {
   return object.lockPosition === true || object.lockEdit === true;
 }
+
+/** Whether resizing keeps the object's width-to-height ratio (a picture, unless it may stretch). */
+export const keepsAspect = (object: SheetObject): boolean =>
+  object.kind === 'image' && object.aspectFree !== true;
 
 /** Whether two object lists are the same, object for object. */
 export function objectListsEqual(a: readonly SheetObject[], b: readonly SheetObject[]): boolean {
@@ -236,6 +295,25 @@ function imageFieldsValid(o: SheetObject): boolean {
   );
 }
 
+/** Whether the figure fits the kind: a rectangle has one with an inside, a line another way to its end. */
+function figureValid(o: SheetObject): boolean {
+  const { kind, shape, handles, outline, startHead, endHead } = o;
+  const isLine = isLineKind(kind);
+  return (
+    (shape === undefined || (isLine ? isLineForm(shape) : kind === 'rect' && isShapeForm(shape))) &&
+    (outline === undefined || (kind === 'rect' && shape === undefined && outlineValid(outline))) &&
+    (handles === undefined ||
+      (shape !== undefined &&
+        Array.isArray(handles) &&
+        handles.length <= MAX_HANDLES &&
+        handles.every(Number.isFinite))) &&
+    [startHead, endHead === 'none' ? undefined : endHead].every(
+      (head) => head === undefined || (LINE_HEADS as readonly string[]).includes(head),
+    ) &&
+    (kind === 'arrow' || (startHead === undefined && endHead === undefined))
+  );
+}
+
 /** Whether the chart settings fit the kind: a chart has them and holds no text. */
 function chartFieldsValid(o: SheetObject): boolean {
   if (o.kind !== 'chart') {
@@ -243,6 +321,12 @@ function chartFieldsValid(o: SheetObject): boolean {
   }
   return o.chart !== undefined && chartSpecValid(o.chart) && o.text === undefined;
 }
+
+/** The settings that are on or left out. */
+const FLAGS = [
+  ...(['flipH', 'flipV', 'bold', 'italic', 'underline', 'strike', 'noWrap'] as const),
+  ...(['hidden', 'lockPosition', 'lockEdit'] as const),
+];
 
 /** Whether the fill, line and text settings are all in range. */
 function formatValid(o: SheetObject): boolean {
@@ -260,10 +344,15 @@ function formatValid(o: SheetObject): boolean {
     optional(o.fontSize, (size) => typeof size === 'number' && normalizeFontSize(size) !== null) &&
     optional(o.align, (align) => (OBJECT_TEXT_ALIGNS as readonly string[]).includes(align)) &&
     optional(o.valign, (valign) => (OBJECT_TEXT_VALIGNS as readonly string[]).includes(valign)) &&
+    optional(o.fillGradient, gradientValid) &&
+    optional(o.dash, (dash) => (LINE_DASHES as readonly string[]).includes(dash)) &&
+    optional(o.fontFamily, (name) => typeof name === 'string' && normalizeFontFamily(name) === name) &&
+    optional(o.textDirection, (way) => (TEXT_DIRECTIONS as readonly string[]).includes(way)) &&
+    optional(o.textInsets, insetsValid) &&
+    optional(o.runs, Array.isArray) &&
+    optional(o.link, isValidGoal) &&
     optional(o.group, (group) => typeof group === 'string' && ID_PATTERN.test(group)) &&
-    [o.flipH, o.flipV, o.bold, o.italic, o.hidden, o.lockPosition, o.lockEdit].every(
-      (flag) => flag === undefined || flag === true,
-    )
+    FLAGS.every((key) => o[key] === undefined || o[key] === true)
   );
 }
 
@@ -275,6 +364,7 @@ export function validateObject(object: SheetObject, rows: number, cols: number):
   return placementValid(object, rows, cols) &&
     formatValid(object) &&
     imageFieldsValid(object) &&
+    figureValid(object) &&
     chartFieldsValid(object)
     ? object
     : null;

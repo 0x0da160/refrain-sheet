@@ -68,7 +68,7 @@ export interface CopiedFormats {
 }
 
 /** What the text of a cell is or is not. */
-type TextFlag = 'bold' | 'italic' | 'underline' | 'doubleUnderline' | 'strike';
+type TextFlag = 'bold' | 'italic' | 'underline' | 'doubleUnderline' | 'strike' | 'unlocked';
 export type TextLook = TextFlag | 'super' | 'sub';
 
 /** A patch that clears every style property, for "Clear formatting". */
@@ -163,6 +163,11 @@ export class FormatCommands {
 
   toggleStrike(tab: Tab): boolean {
     return this.toggleProperty(tab, 'strike', 'history.toggleStrike');
+  }
+
+  /** Let the selected cells be filled in while their worksheet is locked, or no longer. */
+  toggleUnlocked(tab: Tab): boolean {
+    return this.toggleProperty(tab, 'unlocked', 'history.toggleUnlocked');
   }
 
   toggleDoubleUnderline(tab: Tab): boolean {

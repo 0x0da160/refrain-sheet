@@ -4,10 +4,10 @@
  * rather than itself (knowledge/formats/rsf/json-document.md): a
  * worksheet's `tabColor` and `folder` and the file's `folders`
  * (`folders.ts`), a worksheet's `validations`, its
- * `conditionalFormats` (`conditional-formats.ts`), its `objects`
+ * `conditionalFormats` (`conditional-formats.ts`), its `sparklines` (`sparklines.ts`), its `objects`
  * (`sheet-objects.ts`), its `paper` square (`grid-paper.ts`), its
  * `rowHeights` (`row-heights.ts`), its `printArea` (`print-area.ts`), its
- * `mergedCells` (`merged-cells.ts`), its `links` (`links.ts`), its `hiddenRows` and `hiddenColumns`
+ * `pageSetup` (`page-setup.ts`), its `mergedCells` (`merged-cells.ts`), its `links` (`links.ts`), its `hiddenRows` and `hiddenColumns`
  * (`hidden-lines.ts`), whether it is `hidden` itself, its pivot table link
  * (`pivot.ts`), and the file's `images` (`images.ts`). Like every key in the codec, a
  * known key with the wrong shape fails the whole file.
@@ -25,6 +25,8 @@ import {
 import { checkImageReferences, imagesFromJson, imagesToJson, type RsfImageList } from './images';
 import type { CellConditionalFormat } from '../workbook/conditional/rule';
 import { conditionalFormatsFromJson, conditionalFormatsToJson } from './conditional-formats';
+import type { SheetSparklines } from '../workbook/sparkline/rule';
+import { sparklinesFromJson, sparklinesToJson } from './sparklines';
 import { firstValidationsFromJson, validationRulesFromJson, validationsToJson } from './validations';
 import { checkChartSources } from './sheet-charts';
 import { objectsFromJson, objectsToJson } from './sheet-objects';
@@ -38,8 +40,10 @@ import type { SheetLinks } from '../workbook/sheet/links';
 import type { SheetTables } from '../workbook/sheet/tables';
 import { clampRowHeight } from '../workbook/row-heights';
 import { clipPrintArea, parsePrintArea, printAreaToText } from '../workbook/print-area';
+import type { PageSetup } from '../workbook/page-setup';
 import type { PrintArea } from '../print-layout';
 import type { PivotRecord } from '../pivot';
+import { pageSetupFromJson, pageSetupToJson } from './page-setup';
 import { firstPivotFromJson, pivotFromJson, pivotToJson } from './pivot';
 
 /** The file-level keys kept here: the sheet folders and the pictures. */
@@ -91,10 +95,14 @@ export interface RsfSheetExtras extends RsfSheetPlacement {
   rowHeights?: Array<[number, number]>;
   /** The block File > Print… prints for "Print area". */
   printArea?: PrintArea;
+  /** How its pages are made; absent = as the print panel is set in the browser. */
+  pageSetup?: PageSetup;
   /** Blocks of cells shown as one, top to bottom and left to right; none overlaps another. */
   mergedCells?: readonly MergedRange[];
   /** Links of cells, top to bottom and left to right; none overlaps another (`links.ts`). */
   links?: SheetLinks;
+  /** The small charts in cells (`sparklines.ts`). */
+  sparklines?: SheetSparklines;
   /** Tables, top to bottom and left to right; none overlaps another (`tables.ts`). */
   tables?: SheetTables;
   /** The rows and columns a person hid, as spans in order; never all of them. */
@@ -121,6 +129,9 @@ export function sheetExtrasToJson(sheet: RsfSheetExtras): { [key: string]: Json 
   if (sheet.conditionalFormats && sheet.conditionalFormats.length > 0) {
     out.conditionalFormats = conditionalFormatsToJson(sheet.conditionalFormats);
   }
+  if (sheet.sparklines && sheet.sparklines.length > 0) {
+    out.sparklines = sparklinesToJson(sheet.sparklines);
+  }
   if (sheet.objects && sheet.objects.length > 0) {
     out.objects = objectsToJson(sheet.objects);
   }
@@ -132,6 +143,9 @@ export function sheetExtrasToJson(sheet: RsfSheetExtras): { [key: string]: Json 
   }
   if (sheet.printArea) {
     out.printArea = printAreaToText(sheet.printArea);
+  }
+  if (sheet.pageSetup) {
+    out.pageSetup = pageSetupToJson(sheet.pageSetup);
   }
   if (sheet.mergedCells && sheet.mergedCells.length > 0) {
     out.mergedCells = sheet.mergedCells.map(printAreaToText);
@@ -176,6 +190,10 @@ export function sheetExtrasFromJson(
   if (formats) {
     out.conditionalFormats = formats;
   }
+  const sparklines = gridList(value.sparklines, sheet, fail, sparklinesFromJson);
+  if (sparklines) {
+    out.sparklines = sparklines;
+  }
   const objects = gridList(value.objects, sheet, fail, objectsFromJson);
   if (objects) {
     out.objects = objects;
@@ -201,6 +219,12 @@ export function sheetExtrasFromJson(
     if (clipped) {
       out.printArea = clipped;
     }
+  }
+  if (value.pageSetup !== undefined) {
+    const isGrid = (sheet.kind ?? 'grid') === 'grid';
+    out.pageSetup = isGrid
+      ? pageSetupFromJson(value.pageSetup, sheet.rowCount, sheet.columnCount, fail)
+      : fail();
   }
   Object.assign(out, blocksFromJson(value, sheet, fail));
   Object.assign(out, hiddenFromJson(value, sheet, fail, out.paper !== undefined));

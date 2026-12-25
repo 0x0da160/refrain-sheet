@@ -11,6 +11,7 @@ import { descendants, parseXml, type XmlNode } from '../../../../src/core/interc
 import { ZipArchive } from '../../../../src/core/interchange/xlsx/zip';
 import type { CellStyle } from '../../../../src/core/workbook/cell/style';
 import { RsfDocument } from '../../../../src/core/rsf/document';
+import type { SheetObject } from '../../../../src/core/workbook/sheet/objects';
 import { Worksheet } from '../../../../src/core/workbook/worksheet';
 import { FINER_LOOKS } from '../../../support/finer-looks';
 import { exportBothWays, importBothWays, opened, type ReadBook } from '../../../support/xlsx-files';
@@ -36,6 +37,7 @@ function write(doc: RsfDocument, options: Partial<XlsxExportOptions> = {}): Prom
       look: (sheet) => ({
         wrap: sheet.displayWrap ?? false,
         gridlines: sheet.displayLook?.gridlines ?? true,
+        zeros: !sheet.displayLook.hidesZeros,
         zoom: sheet.displayZoom,
         font: null,
         colWidths: sheet.displayColWidths,
@@ -275,7 +277,7 @@ describe('looks', () => {
     sheet.rowHeights = new Map([[1, 48]]);
     sheet.view.freeze = { rows: 1, cols: 0 };
     sheet.displayZoom = 75;
-    sheet.displayLook = { gridlines: false };
+    sheet.displayLook = { gridlines: false, hidesZeros: true };
     sheet.tabColor = '#00b050';
     sheet.printArea = { top: 0, left: 0, bottom: 1, right: 1 };
     sheet.locked = true;
@@ -286,7 +288,7 @@ describe('looks', () => {
     expect([...first.rowHeights]).toEqual([[1, 48]]);
     expect(first.view.freeze).toEqual({ rows: 1, cols: 0 });
     expect(first.displayZoom).toBe(75);
-    expect(first.displayLook?.gridlines).toBe(false);
+    expect(first.displayLook).toEqual({ gridlines: false, hidesZeros: true });
     expect(first.tabColor).toBe('#00b050');
     expect(first.printArea).toEqual(sheet.printArea);
     expect(first.locked).toBe(true);
@@ -435,6 +437,53 @@ describe('rules, filters and objects', () => {
     expect(objects[4].group).toBe(objects[5].group);
     expect(objects[5].text).toBe('文字');
     expect(objects[6].chart).toEqual(sheet.objects[6].chart);
+  });
+
+  it('come back with their figures, lines, fills and texts', async () => {
+    const doc = book(rows);
+    const [sheet] = doc.sheets;
+    const stops = [
+      { at: 0, color: '#ff0000' },
+      { at: 1, color: '#0000ff' },
+    ];
+    const own: Array<Partial<SheetObject>> = [
+      { shape: 'wedgeRoundRectCallout', handles: [-20_000, 70_000, 10_000], flipH: true },
+      { outline: [{ d: 'M0 0.123456L1 0.25C1 0.5 0.5 1 0 1Z', fill: 'darken' }], flipV: true },
+      { fill: '#ff0000', fillGradient: { angle: 45, stops }, dash: 'dash' },
+      { kind: 'ellipse', fill: '#ff0000', fillGradient: { center: { x: 0.5, y: 0.25 }, stops } },
+      { kind: 'arrow', shape: 'bentConnector3', handles: [25_000], startHead: 'oval', endHead: 'none' },
+      { kind: 'arrow', dash: 'dot', startHead: 'diamond', endHead: 'open' },
+      { kind: 'line', shape: 'curvedConnector2', flipV: true },
+      { text: 'down', fontFamily: 'Yu Gothic', underline: true, strike: true, textDirection: 'vertical' },
+      {
+        ...{ text: 'one two\nthree', bold: true, noWrap: true, textInsets: [0, 1, 2, 30.5] },
+        runs: [
+          { text: 'one ' },
+          { text: 'two\n', bold: false, script: 'sub', textColor: '#ff0000' },
+          { text: 'three', fontFamily: 'Georgia' },
+        ],
+      },
+    ];
+    sheet.objects = own.map((look, i) => ({
+      ...{
+        id: `o${i}`,
+        name: `Shape ${i}`,
+        kind: 'rect',
+        row: i,
+        col: 0,
+        dx: 0,
+        dy: 0,
+        width: 90,
+        height: 60,
+      },
+      ...{ stroke: '#404040', strokeWidth: 1 },
+      ...look,
+    }));
+    const { back, losses } = await trip(doc);
+    expect(losses).toEqual([]);
+    expect(back.losses).toEqual([]);
+    expect(back.first.objects).toHaveLength(own.length);
+    back.first.objects.forEach((object, i) => expect(object).toMatchObject(own[i]));
   });
 
   it('leaves out a picture that cannot be drawn, and says so', async () => {

@@ -39,7 +39,9 @@ export interface SheetFrame {
   hiddenCols?: HiddenSpans;
   /** Set when every row and column is one square of this size, px. */
   paper?: number;
-  /** The elements after the rows: protection, filter, rules. */
+  /** Its cells are fitted to a number of pages when it is printed. */
+  fitted?: boolean;
+  /** The elements after the rows: protection, filter, rules, pages. */
   after: string;
   /** The elements at the end: drawings. */
   last: string;
@@ -49,6 +51,8 @@ export interface SheetFrame {
 export interface SheetLook {
   wrap: boolean;
   gridlines: boolean;
+  /** Cells with a 0 show it; left out: they do. */
+  zeros?: boolean;
   /** Percent, when the worksheet or the file sets one. */
   zoom?: number;
   /** The font, when it is not the workbook's. */
@@ -189,9 +193,12 @@ export interface RowsSummary {
 /** The part before its rows. */
 export function sheetHead(frame: SheetFrame, { widths, used }: RowsSummary): string {
   const dimension = used ? `A1:${cellLabel(used.bottom, used.right)}` : 'A1';
+  const properties =
+    (frame.tabColor ? tag('tabColor', { rgb: frame.tabColor }) : '') +
+    (frame.fitted ? tag('pageSetUpPr', { fitToPage: true }) : '');
   return (
     `${XML_DECLARATION}<worksheet xmlns="${SPREADSHEET_NS}" xmlns:r="${RELATIONSHIP_NS}">` +
-    (frame.tabColor ? `<sheetPr>${tag('tabColor', { rgb: frame.tabColor })}</sheetPr>` : '') +
+    (properties && `<sheetPr>${properties}</sheetPr>`) +
     `<dimension ref="${dimension}"/>` +
     frame.views +
     tag('sheetFormatPr', {
@@ -207,12 +214,11 @@ export function sheetHead(frame: SheetFrame, { widths, used }: RowsSummary): str
 
 /** The part after its rows. */
 export function sheetTail(frame: SheetFrame, { quoted }: RowsSummary): string {
-  const pageFit = '<pageMargins left="0.7" right="0.7" top="0.75" bottom="0.75" header="0.3" footer="0.3"/>';
   // Text such as `00123` is meant to be text: no mark in the corner of the cell.
   const ignored = quoted
     ? `<ignoredErrors>${tag('ignoredError', { sqref: areaLabel(quoted), numberStoredAsText: true })}</ignoredErrors>`
     : '';
-  return `</sheetData>${frame.after}${pageFit}${ignored}${frame.last}</worksheet>`;
+  return `</sheetData>${frame.after}${ignored}${frame.last}</worksheet>`;
 }
 
 /** Text longer than this is not measured: it does not fit a column anyway. */
@@ -260,7 +266,7 @@ export const points = (px: number): number =>
   Math.min(MAX_ROW_POINTS, Math.round((px / PX_PER_POINT) * 100) / 100);
 
 /** `<sheetViews>`: the worksheet as it is shown; `selected` when the file opens on it. */
-export function sheetViews({ gridlines, zoom, freeze }: SheetLook, selected: boolean): string {
+export function sheetViews({ gridlines, zeros, zoom, freeze }: SheetLook, selected: boolean): string {
   const { rows, cols } = freeze ?? { rows: 0, cols: 0 };
   const pane = rows > 0 ? (cols > 0 ? 'bottomRight' : 'bottomLeft') : 'topRight';
   const panes =
@@ -275,6 +281,7 @@ export function sheetViews({ gridlines, zoom, freeze }: SheetLook, selected: boo
       : '';
   const view = {
     showGridLines: gridlines ? undefined : '0',
+    showZeros: zeros === false ? '0' : undefined,
     tabSelected: selected,
     zoomScale: zoom,
     zoomScaleNormal: zoom,

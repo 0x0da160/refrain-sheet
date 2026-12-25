@@ -56,6 +56,7 @@ function noOpUiPort(): UiPort {
     chooseSort: async () => null,
     chooseDataValidation: async () => null,
     chooseConditionalFormat: async () => null,
+    chooseSparklines: async () => null,
     chooseCellComment: async () => null,
     chooseLink: async () => null,
     chooseTable: async () => null,

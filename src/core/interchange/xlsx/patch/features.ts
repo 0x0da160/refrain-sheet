@@ -2,7 +2,7 @@
 /**
  * What a worksheet has beside its cells, written into its `.xlsx` file where
  * the user changed it: comments, the filter, tables, merged cells, links, data validation,
- * conditional formats, objects, the print area and the lock. Whatever did not change stays as the
+ * conditional formats, sparklines, objects, the print area and the lock. Whatever did not change stays as the
  * file has it, and a worksheet the file does not have yet gets all of them.
  */
 import type { CellConditionalFormat } from '../../../workbook/conditional/rule';
@@ -25,9 +25,13 @@ import type { ObjectEdit, ObjectPlaces } from './drawing';
 import type { SheetSizes } from '../write/drawing';
 import type { PackagePatch } from './package';
 import { prefixed, prefixOf, withAttr } from '../raw-xml';
+import { patchSparklines } from '../sparkline/patch';
 import { patchConditionalFormats, withPriorities } from '../conditional/patch';
 import { patchValidations } from './validations';
 import { absoluteArea, SHEET_LOCK } from '../sheet/frame';
+import { patchPageSetup, titlesFormula } from '../sheet/page-setup';
+import { rowBreaksInFile } from '../write/page-breaks';
+import type { PageSetup } from '../../../workbook/page-setup';
 import { MAX_COL_INDEX, readRoot } from '../read/sheet';
 import type { SheetGeometry } from '../sheet/geometry';
 import { endOfCells, SheetTail } from '../sheet/tail';
@@ -47,8 +51,11 @@ export interface FeatureEdit {
   /** The rules the file has, as the app has them. */
   validations?: readonly CellValidation[];
   conditionalFormats?: readonly CellConditionalFormat[];
+  sparklines?: true;
   objects?: ObjectEdit;
   printArea?: true;
+  /** How the file has its pages made, as the app has it. */
+  pageSetup?: { before: PageSetup | null };
   merges?: true;
   links?: true;
   tables?: TablesEdit;
@@ -81,6 +88,8 @@ export interface FeatureContext {
 export interface FeatureChange {
   tail: { from: number; text: string };
   filter: FilterEffect | null;
+  /** Whether the cells are fitted to a number of pages, when that changed. */
+  fitted: boolean | undefined;
   names: SheetName[];
   /** The merged cells there are now, when any of them changed. */
   merged: Area[] | null;
@@ -156,6 +165,10 @@ export async function patchFeatures(edit: FeatureEdit, ctx: FeatureContext): Pro
       lost('validation'),
     );
   }
+  if (edit.sparklines) {
+    const source = { scope, palette: read.palette };
+    patchSparklines(tail, sheet, { prefix, source, sheetName: nameInFile }, lost('sparkline'));
+  }
   if (edit.links) {
     patchLinks(tail, {
       ...{ patch, path, root, prefix, sheet, scope },
@@ -163,10 +176,7 @@ export async function patchFeatures(edit: FeatureEdit, ctx: FeatureContext): Pro
       lose: lost('hyperlink'),
     });
   }
-  if (edit.printArea) {
-    const area = sheet.printArea && clipArea(sheet.printArea, LAST_ROW + 1, MAX_COL_INDEX + 1);
-    names.push({ name: '_xlnm.Print_Area', sheet: index, formula: area && absoluteArea(fileName, area) });
-  }
+  names.push(...patchPrint(edit, ctx, tail, prefix));
   if (edit.comments) {
     const isInside = ({ row, col }: CommentChange): boolean => row <= LAST_ROW && col <= MAX_COL_INDEX;
     edit.comments
@@ -185,10 +195,38 @@ export async function patchFeatures(edit: FeatureEdit, ctx: FeatureContext): Pro
         geometry: ctx.geometry(filter?.rows ?? null),
         sheetName: ctx.sheetName,
         lose: ({ row, col }) => lose('object', row, col),
+        loseLink: ({ row, col }) => lose('hyperlink', row, col),
       })
     : null;
-  return { tail: { from: tail.from, text: tail.text() }, filter, names, merged, places, tables };
+  const fitted = edit.pageSetup && isFittedNow(edit.pageSetup.before, sheet.pageSetup);
+  return { tail: { from: tail.from, text: tail.text() }, filter, names, merged, places, tables, fitted };
 }
+
+/** Change what prints of the worksheet and how; returns the names that say a part of it. */
+function patchPrint(edit: FeatureEdit, ctx: FeatureContext, tail: SheetTail, prefix: string): SheetName[] {
+  const { doc, sheet, lose } = ctx;
+  const { index, fileName } = ctx.inFile;
+  const names: SheetName[] = [];
+  if (edit.printArea) {
+    const area = sheet.printArea && clipArea(sheet.printArea, LAST_ROW + 1, MAX_COL_INDEX + 1);
+    names.push({ name: '_xlnm.Print_Area', sheet: index, formula: area && absoluteArea(fileName, area) });
+  }
+  if (edit.pageSetup) {
+    const [before, now] = [edit.pageSetup.before ?? {}, sheet.pageSetup ?? {}];
+    patchPageSetup(tail, prefix, before, now, {
+      rows: rowBreaksInFile(doc, sheet, now, (row) => lose('pageBreaks', row, 0)),
+      size: { rows: sheet.rowCount, cols: sheet.columnCount },
+    });
+    const titles = titlesFormula(now, fileName);
+    if (titles !== titlesFormula(before, fileName)) {
+      names.push({ name: '_xlnm.Print_Titles', sheet: index, formula: titles });
+    }
+  }
+  return names;
+}
+
+const isFittedNow = (before: PageSetup | null, now: PageSetup | null): boolean | undefined =>
+  !before?.fit === !now?.fit ? undefined : now?.fit !== undefined;
 
 /** Lock the worksheet or unlock it, which is not done when that takes a password. */
 function patchLock(tail: SheetTail, prefix: string, locked: boolean, lost: () => void): void {

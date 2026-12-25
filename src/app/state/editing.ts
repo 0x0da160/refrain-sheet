@@ -13,6 +13,7 @@ import { sameRules } from '../../core/workbook/rules/area';
 import { objectListsEqual } from '../../core/workbook/sheet/objects';
 import { spansEqual } from '../../core/workbook/hidden-lines';
 import { mergesEqual, mergeSplitBySort } from '../../core/workbook/merged-cells';
+import { pageSetupsEqual } from '../../core/workbook/page-setup';
 import { printAreasEqual } from '../../core/workbook/print-area';
 import { linksEqual } from '../../core/workbook/sheet/links';
 import { tablesEqual } from '../../core/workbook/sheet/tables';
@@ -51,6 +52,59 @@ function onActiveSheet({ doc }: Tab, entry: HistoryEntry): HistoryEntry {
       };
 }
 
+/** Whether `op` does anything: an entry may carry operations that turned out to change nothing. */
+function changesSomething(op: Operation): boolean {
+  if (op.type === 'cells' || op.type === 'styles' || op.type === 'comments') {
+    return op.changes.length > 0;
+  }
+  if (op.type === 'filter') {
+    return !filtersEqual(op.before, op.after);
+  }
+  if (op.type === 'wrap') {
+    return op.before !== op.after;
+  }
+  if (op.type === 'validations') {
+    return !sameRules(op.before, op.after);
+  }
+  if (op.type === 'conditionalFormats') {
+    return !sameRules(op.before, op.after);
+  }
+  if (op.type === 'sparklines') {
+    return !sameRules(op.before, op.after);
+  }
+  if (op.type === 'objects') {
+    return !objectListsEqual(op.before, op.after);
+  }
+  if (op.type === 'printArea') {
+    return !printAreasEqual(op.before, op.after);
+  }
+  if (op.type === 'pageSetup') {
+    return !pageSetupsEqual(op.before, op.after);
+  }
+  if (op.type === 'merges') {
+    return !mergesEqual(op.before, op.after);
+  }
+  if (op.type === 'links') {
+    return !linksEqual(op.before, op.after);
+  }
+  if (op.type === 'tables') {
+    return !tablesEqual(op.before, op.after);
+  }
+  if (op.type === 'hiddenLines') {
+    return !spansEqual(op.before, op.after);
+  }
+  if (op.type === 'pivot') {
+    return !pivotLinksEqual(op.before, op.after);
+  }
+  if (op.type === 'sheets' || op.type === 'csvStructure') {
+    return true;
+  }
+  if (op.type === 'csvRows') {
+    return op.records.length > 0;
+  }
+  return op.count > 0;
+}
+
 export class EditingState {
   constructor(
     private readonly state: AppState,
@@ -62,7 +116,10 @@ export class EditingState {
   /** Set one cell's value as a single undoable operation. */
   editCell(tab: Tab, row: number, col: number, value: string, label = 'history.editCell'): boolean {
     const retry = (): void => void this.editCell(tab, row, col, value, label);
-    if (this.guards.refuseReadOnlyWrite(tab, retry) || this.guards.refuseLockedSheetWrite(tab, retry)) {
+    if (
+      this.guards.refuseReadOnlyWrite(tab, retry) ||
+      this.guards.refuseLockedSheetWrite(tab, retry, undefined, [{ row, col }])
+    ) {
       return false;
     }
     if (isCsv(tab.doc)) {
@@ -123,7 +180,7 @@ export class EditingState {
     const retry = (): void => void this.bulkEdit(tab, changes, label);
     if (
       this.guards.refuseReadOnlyWrite(tab, retry) ||
-      this.guards.refuseLockedSheetWrite(tab, retry) ||
+      this.guards.refuseLockedSheetWrite(tab, retry, undefined, effective) ||
       this.guards.refusePaperWrite(tab) ||
       this.guards.refuseSpillWrite(tab, effective) ||
       this.guards.refuseMergedWrite(tab, effective) ||
@@ -157,52 +214,7 @@ export class EditingState {
    */
   pushEntry(tab: Tab, prebuilt: HistoryEntry, entered: readonly CellChange[] = []): boolean {
     const entry = onActiveSheet(tab, prebuilt);
-    const nonEmpty = entry.ops.some((op) => {
-      if (op.type === 'cells' || op.type === 'styles' || op.type === 'comments') {
-        return op.changes.length > 0;
-      }
-      if (op.type === 'filter') {
-        return !filtersEqual(op.before, op.after);
-      }
-      if (op.type === 'wrap') {
-        return op.before !== op.after;
-      }
-      if (op.type === 'validations') {
-        return !sameRules(op.before, op.after);
-      }
-      if (op.type === 'conditionalFormats') {
-        return !sameRules(op.before, op.after);
-      }
-      if (op.type === 'objects') {
-        return !objectListsEqual(op.before, op.after);
-      }
-      if (op.type === 'printArea') {
-        return !printAreasEqual(op.before, op.after);
-      }
-      if (op.type === 'merges') {
-        return !mergesEqual(op.before, op.after);
-      }
-      if (op.type === 'links') {
-        return !linksEqual(op.before, op.after);
-      }
-      if (op.type === 'tables') {
-        return !tablesEqual(op.before, op.after);
-      }
-      if (op.type === 'hiddenLines') {
-        return !spansEqual(op.before, op.after);
-      }
-      if (op.type === 'pivot') {
-        return !pivotLinksEqual(op.before, op.after);
-      }
-      if (op.type === 'sheets' || op.type === 'csvStructure') {
-        return true;
-      }
-      if (op.type === 'csvRows') {
-        return op.records.length > 0;
-      }
-      return op.count > 0;
-    });
-    if (!nonEmpty) {
+    if (!entry.ops.some(changesSomething)) {
       return false;
     }
     const retry = (): void => void this.pushEntry(tab, entry, entered);
@@ -313,11 +325,19 @@ export class EditingState {
     // is not refused wholesale. `sheets` (worksheet lifecycle: add/remove/
     // rename/move), `csvStructure` and `csvRows` act on the workbook or a
     // plain CSV document rather than one worksheet's content, so they are exempt.
-    for (const op of ops) {
+    // Values can go into the cells left open on a locked worksheet, with the
+    // looks and links they bring along, but looks alone cannot.
+    const made = ops.filter(changesSomething);
+    const isValues = made.every(({ type }) => type === 'cells' || type === 'styles' || type === 'links');
+    const written = (id?: string): CellChange[] =>
+      isValues ? made.flatMap((op) => (op.type === 'cells' && op.sheetId === id ? op.changes : [])) : [];
+    for (const op of made) {
       if (op.type === 'sheets' || op.type === 'csvStructure' || op.type === 'csvRows') {
         continue;
       }
-      if (this.guards.refuseLockedSheetWrite(tab, retry, op.sheetId)) {
+      const values = written(op.sheetId);
+      const cells = op.type === 'styles' && values.length > 0 ? op.changes : values;
+      if (this.guards.refuseLockedSheetWrite(tab, retry, op.sheetId, cells)) {
         return true;
       }
     }
@@ -685,7 +705,7 @@ const growsAtEnd = (tab: Tab, op: Extract<Operation, { type: 'rows' | 'cols' }>)
 
 /**
  * Apply an operation that swaps one of a worksheet's whole saved settings —
- * its filter, data-validation rules, conditional formats, objects, print
+ * its filter, data-validation rules, conditional formats, sparklines, objects, print
  * area, merged cells, links, tables or hidden rows and columns — to its `before` or `after` value.
  */
 function applySwapOp(
@@ -697,8 +717,10 @@ function applySwapOp(
         | 'filter'
         | 'validations'
         | 'conditionalFormats'
+        | 'sparklines'
         | 'objects'
         | 'printArea'
+        | 'pageSetup'
         | 'merges'
         | 'links'
         | 'tables'
@@ -718,11 +740,17 @@ function applySwapOp(
     case 'conditionalFormats':
       doc.setConditionalFormatsOn(op.sheetId, pick(op));
       return;
+    case 'sparklines':
+      doc.setSparklinesOn(op.sheetId, pick(op));
+      return;
     case 'objects':
       doc.setObjectsOn(op.sheetId, pick(op));
       return;
     case 'printArea':
       doc.setPrintAreaOn(op.sheetId, pick(op));
+      return;
+    case 'pageSetup':
+      doc.setPageSetupOn(op.sheetId, pick(op));
       return;
     case 'links':
       doc.setLinksOn(op.sheetId, pick(op));

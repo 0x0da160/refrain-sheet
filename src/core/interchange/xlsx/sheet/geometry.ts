@@ -11,7 +11,7 @@ import type { XlsxPackage } from '../package';
 import { APP_COL_WIDTH } from './frame';
 import { MAX_COL_INDEX, MAX_ROW_INDEX, readRoot, readRow, type RawRow } from '../read/sheet';
 import { endOfCells } from './tail';
-import { digitWidth, EXTRA_PADDING, pixelsToWidth, PX_PER_POINT, widthToPixels } from '../sizes';
+import { CELL_CHROME, digitWidth, EXTRA_PADDING, pixelsToWidth, PX_PER_POINT, widthToPixels } from '../sizes';
 import { readStyles } from '../read/styles';
 import type { Book } from '../read/workbook';
 import { boolAttr, childrenOf, numAttr, parseXml, type XmlNode, XmlScanner } from '../xml';
@@ -36,6 +36,16 @@ export interface ColumnSetting {
 /** A column's width when the file does not say, in characters. */
 export const DEFAULT_WIDTH = 8.43 + 5 / 7;
 const DEFAULT_HEIGHT = 15;
+
+/**
+ * The width of a column that has none, in characters, by the `<sheetFormatPr>`
+ * of its worksheet: when that names none, room for some digits (8 unless it
+ * says how many), brought up to a multiple of 8 pixels.
+ */
+export function usualWidthOf(usual: Readonly<Record<string, string>> | undefined, digit: number): number {
+  const digits = numAttr(usual?.baseColWidth) ?? 8;
+  return numAttr(usual?.defaultColWidth) ?? (Math.ceil((digits * digit + CELL_CHROME) / 8) * 8) / digit;
+}
 /** A row this tall (px) shows whether its text is at the bottom or in the middle. */
 export const TALL_ROW = 36;
 
@@ -94,7 +104,7 @@ export function layOut(
   digit: number,
 ): SheetGeometry {
   const pixels = (width: number): number => Math.max(0, widthToPixels(width, digit));
-  const usualWidth = pixels(numAttr(usual?.defaultColWidth) ?? DEFAULT_WIDTH);
+  const usualWidth = pixels(usualWidthOf(usual, digit));
   const widths = new Map<number, number>();
   for (const { from, to, width, hidden: none } of columns) {
     const own = none ? 0 : width === null ? usualWidth : pixels(width);

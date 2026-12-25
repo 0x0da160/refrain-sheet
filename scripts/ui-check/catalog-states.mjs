@@ -740,10 +740,10 @@ export const STATES = [
     typing: true,
     act: async (app) => {
       await app.command('file.print');
-      // Shrink to Fit off, then 200%: the sheet runs over several pages.
+      // At 200% in place of a page's width the sheet runs over several pages.
       const panel = app.page.locator('.side-panel:visible');
-      await panel.locator('.form-check input').first().uncheck();
-      await panel.locator('input[type="number"]').first().fill('200');
+      await panel.locator('select:has(option[value="percent"])').selectOption('percent');
+      await panel.locator('input[type="number"]:visible').first().fill('200');
       await app.page.waitForTimeout(400);
     },
   },
@@ -766,6 +766,22 @@ export const STATES = [
   dialog('display-language', 'Display language of the sheet', 'sheet.displayLanguage'),
   dialog('version-history', 'Version history', 'sheet.versionHistory'),
   dialog('chart', 'Chart inserted', 'insert.chart'),
+  {
+    id: 'sparklines',
+    group: 'dialogs',
+    title: 'Panel of sparklines, bars with the highest value in its own color, and what it made',
+    doc: 'rsf',
+    act: async (app) => {
+      await app.command('insert.sparklines');
+      const field = (name) => app.page.locator(`#sparklines-${name}`);
+      await field('source').fill('D2:E7');
+      await field('cells').fill('G2:G7');
+      await field('kind').selectOption('bars');
+      await field('high-enable').check();
+      await app.click('.side-panel .dialog-buttons button.primary:visible');
+      await app.page.locator('.cell-sparkline').first().waitFor({ state: 'attached' });
+    },
+  },
   {
     id: 'chart-arranged',
     group: 'dialogs',
@@ -880,6 +896,23 @@ export const STATES = [
   },
   dialog('object-list', 'Object list', 'insert.objectList'),
   dialog('shape', 'Rectangle inserted', 'insert.rectangle'),
+  {
+    id: 'shape-link',
+    group: 'dialogs',
+    title: 'Bar under a shape that leads to a cell, with the popover to change that',
+    doc: 'rsf',
+    act: async (app) => {
+      await app.command('insert.rectangle');
+      const bar = app.page.locator('.sheet-object-bar');
+      await app.command('insert.link');
+      const popover = app.page.locator('.link-popover');
+      await app.click(popover.locator('.segment').nth(1));
+      await popover.locator('input[type="text"]:visible').first().fill('B5');
+      await app.click(popover.locator('button.primary'));
+      await app.click(bar.getByRole('button').nth(app.size === 'phone' ? -3 : -2));
+      await popover.waitFor();
+    },
+  },
   dialog('text-box', 'Text box inserted', 'insert.textBox'),
   dialog('font', 'Font (a popover under the active cell)', 'format.font'),
   dialog('text-layout', 'Text wrapping and direction (a popover under the active cell)', 'format.textLayout'),

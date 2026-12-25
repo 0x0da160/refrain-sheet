@@ -65,6 +65,7 @@ import {
   withSheetNames,
   withWindow,
 } from '../patch/workbook';
+import { asWorksheet, needsCells, patchChartSheet, WORKSHEET_TYPE } from '../patch/chart-sheet';
 import { type Book, type BookSheet, readBook, relatedXml } from '../read/workbook';
 import { patchZip } from '../patch/zip';
 
@@ -177,7 +178,13 @@ export class EditWriter {
         }
       }
     }
-    return (await this.planHeaders()) && !this.patch.failed && this.planResults(edits);
+    if (!(await this.planHeaders()) || this.patch.failed) {
+      return false;
+    }
+    for (const plan of this.plans.values()) {
+      if (plan.isChart && needsCells(plan)) this.losses.add('chartSheet', plan.sheet.name);
+    }
+    return this.planResults(edits);
   }
 
   /**
@@ -329,7 +336,7 @@ export class EditWriter {
     const { hiddenCols } = plan.head;
     const [rows, cols] = [hiddenLines(sheet.hiddenRows), hiddenLines(sheet.hiddenCols)];
     const { family, size } = this.read.defaultFont;
-    const { tail, filter, names, merged, places, tables } = await patchFeatures(edit, {
+    const { tail, filter, fitted, names, merged, places, tables } = await patchFeatures(edit, {
       patch: this.patch,
       doc: this.doc,
       sheet,
@@ -359,9 +366,7 @@ export class EditWriter {
     });
     plan.tail = tail;
     plan.rows = rowVisibility(this.doc, sheet, hidden, filter?.rows ?? null);
-    if (filter) {
-      plan.head = { ...plan.head, filtered: filter.filtered };
-    }
+    plan.head = { ...plan.head, filtered: filter?.filtered, fitted };
     this.names.push(...names);
     for (const { row, col, name } of tables.headers) {
       setCell(plan.writes, row, col, { content: textCell(name) });
@@ -371,6 +376,7 @@ export class EditWriter {
     if (merged) {
       plan.layout.merged = merged;
     }
+    plan.places = places;
     if (places) {
       this.places.set(sheet, places);
     }
@@ -381,16 +387,19 @@ export class EditWriter {
     if (known) {
       return known;
     }
-    const { path } = this.inFile.get(sheet)!;
+    const { path, isChart } = this.inFile.get(sheet)!;
     await this.pause();
-    const xml = this.pack.source(path);
-    if (xml === null) {
+    const source = this.pack.source(path);
+    if (source === null) {
       return null;
     }
+    const xml = isChart ? asWorksheet(source) : source;
     const plan: SheetPlan = {
       sheet,
       path,
       xml,
+      isChart,
+      places: null,
       layout: readLayout(this.pack, path, xml),
       writes: new Map(),
       heights: new Map(),
@@ -678,6 +687,10 @@ export class EditWriter {
     const patch = new PackagePatch(this.patch.base, this.patch);
     let formulasMoved = this.moved !== null;
     for (const plan of this.plans.values()) {
+      if (plan.isChart && !needsCells(plan)) {
+        patchChartSheet(patch, plan);
+        continue;
+      }
       const { sheet, path, xml, writes, heights, head, rows, tail, stale } = plan;
       const patched = await patchSheetPart(xml, {
         cells: writes,
@@ -696,8 +709,11 @@ export class EditWriter {
         return null;
       }
       formulasMoved ||= patched.formulasMoved;
-      if (patched.bytes) {
-        patch.set(path, patched.bytes);
+      if (patched.bytes || plan.isChart) {
+        patch.set(path, patched.bytes ?? xml);
+      }
+      if (plan.isChart) {
+        patch.retype(path, WORKSHEET_TYPE, this.book.path, 'worksheet');
       }
     }
     if (this.styles?.full) {
@@ -749,9 +765,8 @@ export class EditWriter {
 
   /** The workbook part `xml` with what it says of the file as a whole, or null when that cannot be said. */
   private changedBook(xml: string): string | null {
-    const viewed = [...this.plans.values()].some(
-      ({ head: { freeze, gridlines, zoom } }) =>
-        freeze !== undefined || gridlines !== undefined || zoom !== undefined,
+    const viewed = [...this.plans.values()].some(({ head: { freeze, gridlines, zeros, zoom } }) =>
+      [freeze, gridlines, zeros, zoom].some((own) => own !== undefined),
     );
     const hidden = new Map(this.sheets.map((sheet, i) => [this.book.sheets[i].index, sheet.hidden]));
     const listed = withHiddenSheets(xml, hidden);

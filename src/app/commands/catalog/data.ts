@@ -17,7 +17,14 @@ import type { PivotCreateOutcome, PivotPreviewOutcome } from '../../ports/ui-por
 import { CsvStepsCommands } from '../csv/steps';
 import { CsvStepsBatchCommands } from '../csv/steps-batch';
 import type { PivotSheet, PivotSource } from '../pivot';
-import { hasCellSelection, sceneOf, withTab, type CommandContext, type CommandSpec } from './types';
+import {
+  hasCellSelection,
+  hasSelection,
+  sceneOf,
+  withTab,
+  type CommandContext,
+  type CommandSpec,
+} from './types';
 
 /**
  * Data > Run SQL Query…: open the local, read-only SQL query panel. See
@@ -321,6 +328,11 @@ export const DATA_COMMANDS = {
   'data.validation': {
     enabled: hasCellSelection,
     run: ({ tab, commands }) => tab && commands.validationDialog(tab),
+  },
+  'data.unlockCells': {
+    enabled: (ctx) => sceneOf(ctx.tab) === 'grid' && hasSelection(ctx),
+    disabledReason: ({ tab }) => (sceneOf(tab) === 'grid' ? null : t('menu.cellsOnlyTooltip')),
+    run: ({ tab, parts }) => tab && parts.format.toggleUnlocked(tab),
   },
   // Opens only, like View > Comments Panel; on a CSV tab the panel explains
   // that rules need an RSF spreadsheet.

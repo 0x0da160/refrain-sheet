@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /**
  * What an imported worksheet has beside its cells: its view, protection,
- * comments, rules, filter, print area, links and objects, added once the workbook
+ * comments, rules, sparklines, filter, print area, links and objects, added once the workbook
  * exists and, but for the filter, its formulas are settled.
  */
 import { setFilteredRows } from '../../../workbook/filter';
@@ -14,20 +14,24 @@ import { tidyLinks } from '../../../workbook/sheet/links';
 import { type SheetObject, validateObject } from '../../../workbook/sheet/objects';
 import type { Worksheet } from '../../../workbook/worksheet';
 import { type Area, cellCount, clipArea, LAST_ROW, readArea } from '../area';
+import { readPageSetup } from '../sheet/page-setup';
 import { readOperand, StoredCells } from '../cell-reader';
 import { readChart } from '../chart/read';
 import { sheetColor } from '../color';
 import type { ReadComment } from './comments';
 import type { ReadObject } from './drawing';
 import { readFilter } from './filter';
+import { tellLeftOut } from './left-out';
 import { readLinks } from './links';
+import { MAX_FORM_ROWS, openAreas, openCells } from './open-cells';
 import type { LossLog } from '../losses';
 import type { XlsxPackage } from '../package';
 import { readConditionalFormats } from '../conditional/read';
+import { readSparklines, sparklineAreas } from '../sparkline/read';
 import { readValidations, validatedAreas, validationNodes } from './validations';
 import { ScanBudget } from '../scan-budget';
 import { addTables, type ReadTable } from './sheet-tables';
-import type { SheetBuilder } from '../sheet/build';
+import { locksCells, type SheetBuilder } from '../sheet/build';
 import { MAX_COL_INDEX } from './sheet';
 import type { StyleSheet } from './styles';
 import type { Book, BookSheet } from './workbook';
@@ -53,10 +57,7 @@ export interface FeatureContext {
   losses: LossLog;
 }
 
-/** Rows a rule for blank cells keeps on the worksheet (a form to fill in). */
-const MAX_RULE_ROWS = 1000;
-
-/** How many rows and columns comments, objects, tables and rules for blank cells need. */
+/** How many rows and columns comments, objects, tables, sparklines and rules for blank cells need. */
 export function reachOf(sheet: Pick<LoadedSheet, 'builder' | 'comments' | 'objects' | 'tables'>): {
   rows: number;
   cols: number;
@@ -84,10 +85,12 @@ export function reachOf(sheet: Pick<LoadedSheet, 'builder' | 'comments' | 'objec
     // A block of whole rows or columns goes as far as the rest does.
     reach(bottom < LAST_ROW ? bottom : top, right < MAX_COL_INDEX ? right : left);
   }
+  openAreas(sheet.builder).forEach(({ bottom, right }) => reach(bottom, right));
+  sparklineAreas(sheet.builder.parts).forEach(({ bottom, right }) => reach(bottom, right));
   for (const node of validationNodes(sheet.builder.parts)) {
     for (const area of validatedAreas(node)) {
       if (area.bottom < LAST_ROW && area.right - area.left < 256) {
-        reach(Math.min(area.bottom, MAX_RULE_ROWS - 1), area.right);
+        reach(Math.min(area.bottom, MAX_FORM_ROWS - 1), area.right);
       } else if (area.right - area.left < 256) {
         reach(area.top, area.right);
       }
@@ -148,7 +151,8 @@ export function addFeatures(ctx: FeatureContext, sheets: readonly LoadedSheet[])
     sheet.tabColor =
       sheetColor(child(parts.get('sheetPr')?.[0], 'tabColor'), ctx.styles.palette) ?? undefined;
     sheet.hidden = source.hidden;
-    sheet.locked = boolAttr(parts.get('sheetProtection')?.[0]?.attrs.sheet);
+    sheet.locked = locksCells(parts);
+    openCells(sheet, parts);
     for (const { row, col, text } of comments) {
       if (sheet.contains(row, col)) {
         sheet.setComment(row, col, text);
@@ -157,12 +161,17 @@ export function addFeatures(ctx: FeatureContext, sheets: readonly LoadedSheet[])
     const rules = { sheet, scope: source.scope, losses: ctx.losses };
     sheet.conditionalFormats = readConditionalFormats(parts, { ...rules, styles: ctx.styles });
     sheet.validations = readValidations(parts, { ...rules, date1904: ctx.book.date1904 });
+    sheet.sparklines = readSparklines(parts, { ...rules, palette: ctx.styles.palette });
     addTables(sheet, loaded.tables, ctx.losses);
     sheet.printArea = printAreaOf(ctx.book, source, sheet);
+    const titles = ctx.book.builtInName('_xlnm.Print_Titles', source);
+    const page = { parts, titles, palette: ctx.styles.palette, isChart: source.isChart };
+    sheet.pageSetup = readPageSetup(page, sheet.rowCount, sheet.columnCount);
     sheet.objects = buildObjects(ctx, loaded, cells, pictures);
     addLinks(ctx, loaded);
     const pivots = ctx.pack.rels(source.path).filter(({ type }) => type === 'pivottable').length;
     ctx.losses.add('pivotTable', sheet.name, -1, -1, pivots);
+    tellLeftOut(ctx.losses, ctx.pack, parts, { name: sheet.name, path: source.path });
   }
 }
 
@@ -172,7 +181,10 @@ function applyView(sheet: Worksheet, views: XmlNode | undefined): void {
     return;
   }
   if (!boolAttr(view.attrs.showGridLines, true)) {
-    sheet.displayLook = { gridlines: false };
+    sheet.displayLook.gridlines = false;
+  }
+  if (!boolAttr(view.attrs.showZeros, true)) {
+    sheet.displayLook.hidesZeros = true;
   }
   const zoom = numAttr(view.attrs.zoomScale);
   if (zoom !== null && zoom !== 100) {

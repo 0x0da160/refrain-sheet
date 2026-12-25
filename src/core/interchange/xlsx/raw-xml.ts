@@ -115,6 +115,12 @@ export function putTogether({ tag, children }: RawElement): string {
     : `${tag}${children.map((child) => child.xml).join('')}</${name}>`;
 }
 
+/** An element under another name. */
+export function renamed(xml: string, name: string): string {
+  const { tag, children } = takeApart(xml);
+  return putTogether({ tag: tag.replace(/^(<(?:[^\s/>:]+:)?)[^\s/>]+/, `$1${name}`), children });
+}
+
 /**
  * Give `element` the child `xml` in place of those named `name`, or none when
  * it is null. A new one goes where `order`, the format's order of the

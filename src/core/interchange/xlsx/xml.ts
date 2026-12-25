@@ -44,6 +44,7 @@ const enum Ch {
   Apos = 39,
   Slash = 47,
   Colon = 58,
+  Lt = 60,
   Eq = 61,
   Gt = 62,
   Question = 63,
@@ -174,9 +175,63 @@ export class XmlScanner {
     if (this.empty || this.closing) {
       return;
     }
-    let depth = 1;
-    while (depth > 0 && this.next()) {
+    for (let depth = 1; depth > 0;) {
+      depth = this.passTags(depth);
+      if (!this.next()) {
+        return;
+      }
       depth += this.closing ? -1 : this.empty ? 0 : 1;
+    }
+  }
+
+  /**
+   * Go past the tags inside an element `depth` levels up, which only have to
+   * be counted; gives the levels there are to go up then. It stops before the
+   * tag that closes the element, and before the last tag ahead of what
+   * {@link next} has to look at: comments and the like, tags that are not
+   * plain, and the end of a document that ends first.
+   */
+  private passTags(depth: number): number {
+    const { src } = this;
+    let at = this.pos;
+    let before = depth;
+    for (;;) {
+      const from = at;
+      while (at < src.length && src.charCodeAt(at) !== Ch.Lt) at++;
+      let code = src.charCodeAt(at + 1);
+      const closing = code === Ch.Slash;
+      if (closing && depth === 1) {
+        this.pos = from;
+        return depth;
+      }
+      if (at >= src.length || code === Ch.Bang || code === Ch.Question) {
+        return before;
+      }
+      at += closing ? 2 : 1;
+      while ((code = src.charCodeAt(at)) !== Ch.Gt && code !== Ch.Slash && code > Ch.Space) at++;
+      // The attributes: a quote ends only with its like, whatever is between them.
+      while (code !== Ch.Gt && code !== Ch.Slash) {
+        if (isSpace(code)) {
+          code = src.charCodeAt(++at);
+          continue;
+        }
+        while ((code = src.charCodeAt(at)) !== Ch.Eq && code !== Ch.Gt && code > Ch.Space) at++;
+        const quote = src.charCodeAt(at + 1);
+        if (code !== Ch.Eq || (quote !== Ch.Quote && quote !== Ch.Apos)) {
+          return before;
+        }
+        at += 2;
+        while (at < src.length && src.charCodeAt(at) !== quote) at++;
+        code = src.charCodeAt(++at);
+      }
+      const empty = code === Ch.Slash;
+      if (empty && src.charCodeAt(++at) !== Ch.Gt) {
+        return before;
+      }
+      at += 1;
+      this.pos = from;
+      before = depth;
+      depth += closing ? -1 : empty ? 0 : 1;
     }
   }
 
@@ -448,6 +503,8 @@ export const XML_DECLARATION = '<?xml version="1.0" encoding="UTF-8" standalone=
 export const SPREADSHEET_NS = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main';
 export const RELATIONSHIP_NS = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
 export const DRAWING_NS = 'http://schemas.openxmlformats.org/drawingml/2006/main';
+export const SHEET_DRAWING_NS = 'http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing';
+export const CHART_NS = 'http://schemas.openxmlformats.org/drawingml/2006/chart';
 
 /** Characters XML 1.0 forbids outright: most controls, lone surrogates, U+FFFE and U+FFFF. */
 const ILLEGAL_CHARS =

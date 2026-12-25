@@ -4,19 +4,13 @@
  * `src/core/interchange/xlsx/read/drawing.ts` reads them back: each hangs on its cell
  * and keeps its own size.
  */
-import {
-  isLineKind,
-  type ObjectCrop,
-  objectDefaults,
-  type SheetObject,
-} from '../../../workbook/sheet/objects';
-import { EMU, isOnSide } from '../read/drawing';
-import { DRAWING_NS, escapeXml, RELATIONSHIP_NS, tag } from '../xml';
+import { hasLine, isLineKind, type ObjectCrop, type SheetObject } from '../../../workbook/sheet/objects';
+import { isOnSide } from '../read/drawing';
+import { emu, fillXml, geometryXml, lineXml, RECT_GEOMETRY, textXml } from './shape';
+import { CHART_NS, DRAWING_NS, RELATIONSHIP_NS, SHEET_DRAWING_NS, tag } from '../xml';
+import { tooltipOf } from './links';
+import type { LinkGoal } from '../../../workbook/sheet/links';
 
-export const SHEET_DRAWING_NS = 'http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing';
-export const CHART_NS = 'http://schemas.openxmlformats.org/drawingml/2006/chart';
-/** The size of an object's text when it sets none, points: the app's cells' 13 px. */
-export const TEXT_POINTS = 10;
 const MAX_ROWS = 1_048_576;
 const MAX_COLS = 16_384;
 
@@ -24,6 +18,8 @@ const MAX_COLS = 16_384;
 export interface ObjectParts {
   picture?: { bitmap: string; svg?: string };
   chart?: string;
+  /** The relationship with where the object leads. */
+  link?: string;
 }
 
 /** The sizes of the worksheet's columns and rows in the file, px. */
@@ -46,8 +42,6 @@ export interface Box {
   width: number;
   height: number;
 }
-
-export const emu = (px: number): number => Math.round(px * EMU);
 
 /** The drawing of `objects`, bottom first; `partsOf` null leaves an object out. */
 export function drawingXml(
@@ -195,7 +189,11 @@ export function corners({ x, y, width, height }: Box, space: '' | 'ch' = ''): st
 // ----- Objects -----
 
 export function objectXml(object: SheetObject, box: Box, id: number, parts: ObjectParts): string {
-  const props = tag('xdr:cNvPr', { id, name: object.name, hidden: object.hidden });
+  const props = tag(
+    'xdr:cNvPr',
+    { id, name: object.name, hidden: object.hidden },
+    object.link && parts.link !== undefined ? clickXml(parts.link, object.link) : undefined,
+  );
   const xfrm = (element: string): string =>
     tag(
       element,
@@ -219,11 +217,15 @@ export function objectXml(object: SheetObject, box: Box, id: number, parts: Obje
     return (
       `<xdr:pic><xdr:nvPicPr>${props}<xdr:cNvPicPr>${tag('a:picLocks', { noChangeAspect: !aspectFree })}</xdr:cNvPicPr></xdr:nvPicPr>` +
       `<xdr:blipFill>${blip(parts.picture)}${sourceRect(crop)}<a:stretch><a:fillRect/></a:stretch></xdr:blipFill>` +
-      `<xdr:spPr>${xfrm('a:xfrm')}${geometry('rect')}</xdr:spPr></xdr:pic>`
+      `<xdr:spPr>${xfrm('a:xfrm')}${RECT_GEOMETRY}${hasLine(object) ? lineXml(object) : ''}</xdr:spPr></xdr:pic>`
     );
   }
   return shapeXml(object, props, xfrm('a:xfrm'));
 }
+
+/** What has a click on an object follow the relationship `id`. */
+export const clickXml = (id: string, goal: LinkGoal): string =>
+  tag('a:hlinkClick', { 'xmlns:r': RELATIONSHIP_NS, 'r:id': id, tooltip: tooltipOf(goal) });
 
 const share = (percent: number): number | undefined => (percent > 0 ? Math.round(percent * 1000) : undefined);
 
@@ -238,8 +240,6 @@ export const sourceRect = (crop: ObjectCrop | undefined): string =>
       })
     : '';
 
-const geometry = (preset: string): string => `<a:prstGeom prst="${preset}"><a:avLst/></a:prstGeom>`;
-
 /** A picture; a drawing kept as SVG names both itself and the bitmap for applications that cannot draw it. */
 export function blip({ bitmap, svg }: { bitmap: string; svg?: string }): string {
   const own =
@@ -251,61 +251,17 @@ export function blip({ bitmap, svg }: { bitmap: string; svg?: string }): string 
   return `<a:blip xmlns:r="${RELATIONSHIP_NS}" r:embed="${bitmap}">${own}</a:blip>`;
 }
 
-export const paint = (color: string): string =>
-  color === 'none'
-    ? '<a:noFill/>'
-    : `<a:solidFill>${tag('a:srgbClr', { val: color.slice(1).toUpperCase() })}</a:solidFill>`;
-
 function shapeXml(object: SheetObject, props: string, xfrm: string): string {
   const { kind } = object;
-  const defaults = objectDefaults(kind);
-  const line = isLineKind(kind);
-  const width = emu(object.strokeWidth ?? defaults.strokeWidth);
-  const outline =
-    `<a:ln w="${width}">${paint(object.stroke ?? defaults.stroke)}` +
-    `${kind === 'arrow' ? '<a:tailEnd type="triangle"/>' : ''}</a:ln>`;
-  const look = `<xdr:spPr>${xfrm}${geometry(line ? 'line' : kind === 'ellipse' ? 'ellipse' : 'rect')}`;
-  if (line) {
+  const look = `<xdr:spPr>${xfrm}${geometryXml(object)}`;
+  if (isLineKind(kind)) {
     return (
       `<xdr:cxnSp macro=""><xdr:nvCxnSpPr>${props}<xdr:cNvCxnSpPr/></xdr:nvCxnSpPr>` +
-      `${look}${outline}</xdr:spPr></xdr:cxnSp>`
+      `${look}${lineXml(object)}</xdr:spPr></xdr:cxnSp>`
     );
   }
   return (
     `<xdr:sp macro="" textlink=""><xdr:nvSpPr>${props}${tag('xdr:cNvSpPr', { txBox: kind === 'text' })}</xdr:nvSpPr>` +
-    `${look}${paint(object.fill ?? defaults.fill)}${outline}</xdr:spPr>${textXml(object)}</xdr:sp>`
+    `${look}${fillXml(object)}${lineXml(object)}</xdr:spPr>${textXml(object)}</xdr:sp>`
   );
-}
-
-export const ALIGN = { left: 'l', center: 'ctr', right: 'r' } as const;
-export const VALIGN = { top: 't', middle: 'ctr', bottom: 'b' } as const;
-
-export function textXml(object: SheetObject): string {
-  const defaults = objectDefaults(object.kind);
-  const look = (element: string): string =>
-    tag(
-      element,
-      {
-        sz: Math.round((object.fontSize ?? TEXT_POINTS) * 100),
-        b: object.bold,
-        i: object.italic,
-      },
-      paint(object.textColor ?? '#000000'),
-    );
-  const align = tag('a:pPr', { algn: ALIGN[object.align ?? defaults.align] });
-  const paragraphs = (object.text ?? '')
-    .split('\n')
-    .map((text) =>
-      text === ''
-        ? `<a:p>${align}${look('a:endParaRPr')}</a:p>`
-        : `<a:p>${align}<a:r>${look('a:rPr')}<a:t>${escapeXml(text)}</a:t></a:r></a:p>`,
-    );
-  return `<xdr:txBody>${tag('a:bodyPr', {
-    wrap: 'square',
-    lIns: emu(6),
-    tIns: emu(4),
-    rIns: emu(6),
-    bIns: emu(4),
-    anchor: VALIGN[object.valign ?? defaults.valign],
-  })}<a:lstStyle/>${paragraphs.join('')}</xdr:txBody>`;
 }

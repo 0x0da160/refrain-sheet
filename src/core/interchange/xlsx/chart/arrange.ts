@@ -22,7 +22,7 @@ import {
   valueFormat,
 } from './write';
 import { attrOf, mapElements, onTag } from '../move/xml';
-import type { Fitting } from '../patch/object';
+import type { Fitting } from '../patch/fitting';
 import { onChild, pieceOf, putTogether, takeApart, withAttr, within } from '../raw-xml';
 
 const BAR_PLOTS = ['barChart', 'bar3DChart'];

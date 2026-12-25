@@ -14,6 +14,7 @@ import { attrOf, innerText, mapExtensions, mapList, mapTags, onTag } from '../mo
 import { putTogether, takeApart, withAttr } from '../raw-xml';
 import { areSameCells, sameAs, textOf } from '../rules/match';
 import { areasInFile } from '../rules/write';
+import { withEntries, withPrefix } from '../sheet/extensions';
 import type { SheetTail } from '../sheet/tail';
 import { differentialFormat } from '../write/styles';
 import { numAttr, parseXml, type XmlNode } from '../xml';
@@ -25,7 +26,6 @@ import {
   laterBlock,
   laterFormats,
   mainBlock,
-  withPrefix,
   writeFormat,
 } from './write';
 
@@ -143,42 +143,12 @@ class FileRules {
       xml ? [withPrefix(laterBlock(areas, xml), prefix)] : [],
     );
     if (later.length > 0) {
-      this.tail.set('extLst', withLater(this.tail.all('extLst'), later, prefix));
+      const place = { uri: LATER_FORMATS, list: 'conditionalFormattings' };
+      const entries = later.map((xml) => ({ name: 'conditionalFormatting', xml }));
+      const whole = laterFormats(later);
+      this.tail.set('extLst', withEntries(this.tail.all('extLst'), place, entries, whole, prefix));
     }
   }
-}
-
-/** The extension lists of a worksheet with `blocks` among the conditional formats of later versions. */
-function withLater(lists: readonly string[], blocks: readonly string[], prefix: string): string[] {
-  let isIn = false;
-  const known = lists.map((list) => {
-    const { tag: open, children } = takeApart(list);
-    return putTogether({
-      tag: open,
-      children: children.map((ext) => {
-        if (isIn || attrOf(ext.xml, 'uri')?.toUpperCase() !== LATER_FORMATS.toUpperCase()) {
-          return ext;
-        }
-        const outer = takeApart(ext.xml);
-        const at = outer.children.findIndex(({ name }) => name === 'conditionalFormattings');
-        if (at < 0) {
-          return ext;
-        }
-        isIn = true;
-        const inner = takeApart(outer.children[at].xml);
-        const added = blocks.map((xml) => ({ name: 'conditionalFormatting', xml }));
-        const formats = putTogether({ tag: inner.tag, children: [...inner.children, ...added] });
-        const all = outer.children.map((child, i) => (i === at ? { ...child, xml: formats } : child));
-        return { ...ext, xml: putTogether({ tag: outer.tag, children: all }) };
-      }),
-    });
-  });
-  if (isIn) {
-    return known;
-  }
-  const ext = { name: 'ext', xml: withPrefix(laterFormats(blocks), prefix) };
-  const { tag: open, children } = takeApart(lists[0] ?? `<${prefix}extLst/>`);
-  return [putTogether({ tag: open, children: [ext, ...children] }), ...lists.slice(1)];
 }
 
 /**

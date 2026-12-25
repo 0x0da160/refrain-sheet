@@ -9,6 +9,7 @@ import type { FreezePanes } from '../../../workbook/worksheet';
 import { changedLines, type HiddenChange, hiddenNow } from '../hidden-change';
 import { attrOf } from '../move/xml';
 import {
+  childOf,
   type ElementSpan,
   placeFor,
   prefixed,
@@ -29,10 +30,14 @@ export interface HeadChange {
   tabColor?: string | null;
   freeze?: FreezePanes | null;
   gridlines?: boolean;
+  /** Cells with a 0 show it. */
+  zeros?: boolean;
   /** Percent. */
   zoom?: number;
   /** A filter of the worksheet's own hides rows. */
   filtered?: boolean;
+  /** Its cells are fitted to a number of pages when it is printed. */
+  fitted?: boolean;
   /** Column widths in the format's unit; null is the worksheet's usual one. */
   widths?: ReadonlyMap<number, number | null>;
   hiddenCols?: HiddenChange | null;
@@ -61,22 +66,14 @@ export function patchHead(
     const text = make(known ? src.slice(known.from, known.to) : null);
     splices.push(known ? { from: known.from, to: known.to, text } : { from: at, to: at, text });
   };
-  const { tabColor, freeze, gridlines, zoom, filtered, widths = new Map(), hiddenCols = null } = change;
+  const { tabColor, freeze, gridlines, zeros, zoom, filtered, fitted } = change;
+  const { widths = new Map(), hiddenCols = null } = change;
   const isPlain = !elements.some(({ name }) => name === 'sheetPr');
-  if (tabColor !== undefined || (filtered !== undefined && (filtered || !isPlain))) {
-    put('sheetPr', (xml) => {
-      const properties = takeApart(xml ?? `<${prefix}sheetPr/>`);
-      if (tabColor !== undefined) {
-        const color = tabColor === null ? null : tag('tabColor', { rgb: argb(tabColor) });
-        setChild(properties, PROPERTIES_ORDER, 'tabColor', color);
-      }
-      if (filtered !== undefined) {
-        properties.tag = withAttr(properties.tag, 'filterMode', filtered ? 1 : undefined);
-      }
-      return putTogether(properties);
-    });
+  const isOther = [filtered, fitted].some((own) => own !== undefined && (own || !isPlain));
+  if (tabColor !== undefined || isOther) {
+    put('sheetPr', (xml) => sheetProperties(xml ?? `<${prefix}sheetPr/>`, change));
   }
-  if (freeze !== undefined || gridlines !== undefined || zoom !== undefined) {
+  if ([freeze, gridlines, zeros, zoom].some((own) => own !== undefined)) {
     put('sheetViews', (xml) => {
       const views = takeApart(
         xml ?? prefixed('<sheetViews><sheetView workbookViewId="0"/></sheetViews>', prefix),
@@ -97,10 +94,31 @@ export function patchHead(
   return splices;
 }
 
-function viewWith(xml: string, { freeze, gridlines, zoom }: HeadChange): string {
+/** The properties `xml` of a sheet with the color of its tab, and whether it is filtered and fitted to pages, as in `change`. */
+export function sheetProperties(xml: string, { tabColor, filtered, fitted }: HeadChange): string {
+  const properties = takeApart(xml);
+  if (tabColor !== undefined) {
+    const color = tabColor === null ? null : tag('tabColor', { rgb: argb(tabColor) });
+    setChild(properties, PROPERTIES_ORDER, 'tabColor', color);
+  }
+  if (filtered !== undefined) {
+    properties.tag = withAttr(properties.tag, 'filterMode', filtered ? 1 : undefined);
+  }
+  if (fitted !== undefined) {
+    const own = childOf(properties, 'pageSetUpPr') ?? '<pageSetUpPr/>';
+    const fit = withAttr(own, 'fitToPage', fitted ? 1 : undefined);
+    setChild(properties, PROPERTIES_ORDER, 'pageSetUpPr', /=/.test(fit) ? fit : null);
+  }
+  return putTogether(properties);
+}
+
+function viewWith(xml: string, { freeze, gridlines, zeros, zoom }: HeadChange): string {
   const view = takeApart(xml);
   if (gridlines !== undefined) {
     view.tag = withAttr(view.tag, 'showGridLines', gridlines ? undefined : 0);
+  }
+  if (zeros !== undefined) {
+    view.tag = withAttr(view.tag, 'showZeros', zeros ? undefined : 0);
   }
   if (zoom !== undefined) {
     const percent = zoom === 100 ? undefined : zoom;

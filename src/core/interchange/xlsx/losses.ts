@@ -22,6 +22,7 @@ export const XLSX_IMPORT_LOSSES = [
   'hiddenRow',
   'hiddenColumn',
   'outline',
+  'sheetView',
   'sheetKind',
   'sheetLimit',
   // Looks
@@ -30,6 +31,7 @@ export const XLSX_IMPORT_LOSSES = [
   'conditionalFormat',
   // Features
   'validation',
+  'sparkline',
   'filter',
   'table',
   'pivotTable',
@@ -38,7 +40,14 @@ export const XLSX_IMPORT_LOSSES = [
   'chart',
   'chartDetail',
   'picture',
+  'pictureDetail',
   'shape',
+  'shapeDetail',
+  'control',
+  'embedded',
+  'background',
+  'headerPicture',
+  'protection',
   'macro',
 ] as const;
 export type XlsxImportLossKind = (typeof XLSX_IMPORT_LOSSES)[number];
@@ -54,11 +63,13 @@ export const XLSX_EXPORT_LOSSES = [
   'pivotTable',
   'conditionalFormat',
   'validation',
+  'sparkline',
   'filter',
   'table',
   'hyperlink',
   'picture',
   'chart',
+  'pageBreaks',
 ] as const;
 export type XlsxExportLossKind = (typeof XLSX_EXPORT_LOSSES)[number];
 
@@ -87,6 +98,7 @@ export const XLSX_EDIT_LOSSES = [
   // Worksheets
   'sheetName',
   'textSheet',
+  'chartSheet',
   // What the changed cells hold
   'formula',
   'longText',
@@ -100,11 +112,13 @@ export const XLSX_EDIT_LOSSES = [
   'style',
   'conditionalFormat',
   'validation',
+  'sparkline',
   'filter',
   'table',
   'tableMerged',
   'hyperlink',
   'object',
+  'pageBreaks',
   'lock',
   'folder',
 ] as const;

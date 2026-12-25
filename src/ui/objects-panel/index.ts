@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT
-import { colorField } from '../color-picker';
 import { ArrowDown, ArrowUp, Eye, EyeOff, List, Lock, Pin, Shapes, type IconNode } from 'lucide';
 import type { Commands } from '../../app/commands';
 import { t } from '../../app/i18n';
@@ -9,14 +8,9 @@ import { chartOfRanges } from '../../core/workbook/chart/ranges';
 import { chartData } from '../../core/workbook/chart/data';
 import { showsDates } from '../../core/workbook/cell/number-format';
 import {
-  isLineKind,
   isPositionLocked,
-  MAX_OBJECT_LINE_WIDTH,
+  keepsAspect,
   MAX_OBJECT_NAME_LENGTH,
-  MAX_OBJECT_TEXT_LENGTH,
-  OBJECT_TEXT_ALIGNS,
-  OBJECT_TEXT_VALIGNS,
-  objectDefaults,
   type ObjectCrop,
   type SheetObject,
 } from '../../core/workbook/sheet/objects';
@@ -28,16 +22,17 @@ import {
 } from '../dialogs/side-panel';
 import { formCheck, formField, formSection } from '../dialogs/form-layout';
 import { clearChildren, el, focusOnOpen } from '../dom';
-import { fontSizeSelect } from '../font-choices';
 import type { Grid } from '../grid';
 import { chartSections } from './chart';
+import { lineAndFill, shapeSections, withValue } from './shape';
 import { isPhonePortrait } from '../../app/phone-layout';
 import { isComposingKey } from '../ime';
 import { iconButton, partButton, textButton } from '../components/button';
 import { emptyState } from '../components/empty-state';
+import { objectTypeName } from '../sheet-object-view';
 
 /** The optional flags an object carries as `true` or not at all. */
-type Flag = 'hidden' | 'lockPosition' | 'lockEdit' | 'bold' | 'italic';
+type Flag = 'hidden' | 'lockPosition' | 'lockEdit';
 
 function withFlag(o: SheetObject, key: Flag, on: boolean): SheetObject {
   const next = { ...o };
@@ -45,21 +40,6 @@ function withFlag(o: SheetObject, key: Flag, on: boolean): SheetObject {
     next[key] = true;
   } else {
     delete next[key];
-  }
-  return next;
-}
-
-/** `o` with `key` set to `value`, or left out (the default) when `value` is undefined. */
-function withValue<K extends keyof SheetObject>(
-  o: SheetObject,
-  key: K,
-  value: SheetObject[K] | undefined,
-): SheetObject {
-  const next = { ...o };
-  if (value === undefined) {
-    delete next[key];
-  } else {
-    next[key] = value;
   }
   return next;
 }
@@ -214,12 +194,10 @@ export class ObjectsPanel {
   private relabel(tab: Tab | null): void {
     const doc = tab?.doc;
     const id = tab ? this.state.objectSelection.selected(tab)[0] : undefined;
-    const kind = isWorkbook(doc) ? doc.objects.find((o) => o.id === id)?.kind : undefined;
+    const own = isWorkbook(doc) ? doc.objects.find((o) => o.id === id) : undefined;
     const settings = this.mode === 'settings';
     const title =
-      settings && kind
-        ? t('panel.objects.settings', { kind: t(`object.kind.${kind}`) })
-        : t('panel.objects.title');
+      settings && own ? t('panel.objects.settings', { kind: objectTypeName(own) }) : t('panel.objects.title');
     this.chrome.relabel(title, t(settings ? 'panel.objects.closeSettings' : 'panel.objects.close'));
     this.element.setAttribute('aria-label', title);
   }
@@ -426,12 +404,14 @@ export class ObjectsPanel {
         }),
       );
     } else if (o.kind === 'image') {
-      sections.push(this.picture(tab, o, editLocked, positionLocked));
+      const apply = (next: SheetObject): void => this.update(tab, o, next, 'history.editObject');
+      sections.push(
+        this.picture(tab, o, editLocked, positionLocked),
+        formSection(t('panel.objects.border'), lineAndFill({ o, disabled: editLocked, apply })),
+      );
     } else {
-      sections.push(this.style(tab, o, editLocked));
-    }
-    if (!isLineKind(o.kind) && o.kind !== 'image' && o.kind !== 'chart') {
-      sections.push(this.textSection(tab, o, editLocked));
+      const apply = (next: SheetObject): void => this.update(tab, o, next, 'history.editObject');
+      sections.push(...shapeSections({ o, disabled: editLocked, apply }));
     }
     return sections;
   }
@@ -443,7 +423,7 @@ export class ObjectsPanel {
       return text.trim() === '' || !Number.isFinite(value) || value < 0 ? null : Math.round(value);
     };
     const at = this.grid.objectPosition(tab, o);
-    const keepsRatio = o.kind === 'image' && o.aspectFree !== true;
+    const keepsRatio = keepsAspect(o);
     const number = (key: string, px: number, apply: (px: number) => SheetObject): HTMLElement => {
       const input = this.input('number', key, String(Math.round(px)), positionLocked, (value) => {
         const next = fromText(value);
@@ -551,149 +531,6 @@ export class ObjectsPanel {
         side('right'),
       ]),
     ]);
-  }
-
-  /** Fill and line. */
-  private style(tab: Tab, o: SheetObject, editLocked: boolean): HTMLElement {
-    const d = objectDefaults(o.kind);
-    const style: HTMLElement[] = [];
-    if (!isLineKind(o.kind)) {
-      style.push(...this.paint(tab, o, 'fill', o.fill ?? d.fill, editLocked));
-    }
-    style.push(...this.paint(tab, o, 'stroke', o.stroke ?? d.stroke, editLocked));
-    const lineWidth = this.input(
-      'number',
-      'strokeWidth',
-      String(o.strokeWidth ?? d.strokeWidth),
-      editLocked,
-      (value) => {
-        const width = Math.round(Number(value));
-        if (value.trim() !== '' && width >= 1 && width <= MAX_OBJECT_LINE_WIDTH) {
-          this.update(tab, o, { ...o, strokeWidth: width }, 'history.editObject');
-        }
-      },
-    );
-    // Whole pixels only (see `wholePixels`).
-    lineWidth.min = '1';
-    lineWidth.max = String(MAX_OBJECT_LINE_WIDTH);
-    lineWidth.step = '1';
-    style.push(formField(t('panel.objects.strokeWidth'), lineWidth));
-    return formSection(t('panel.objects.style'), style);
-  }
-
-  /** The text on a shape or text box. */
-  private textSection(tab: Tab, o: SheetObject, editLocked: boolean): HTMLElement {
-    const d = objectDefaults(o.kind);
-    const text = el('textarea', {
-      attrs: { rows: '3', 'data-focus-key': 'text', maxlength: String(MAX_OBJECT_TEXT_LENGTH) },
-    }) as HTMLTextAreaElement;
-    text.value = o.text ?? '';
-    text.disabled = editLocked;
-    text.addEventListener('change', () =>
-      this.update(
-        tab,
-        o,
-        withValue(o, 'text', text.value === '' ? undefined : text.value),
-        'history.editObject',
-      ),
-    );
-    const color = this.color(
-      'textColor',
-      o.textColor ?? '#000000',
-      editLocked,
-      t('panel.objects.textColor'),
-      (value) => this.update(tab, o, { ...o, textColor: value }, 'history.editObject'),
-    );
-    const size = fontSizeSelect(
-      o.fontSize ?? null,
-      (points) => this.update(tab, o, withValue(o, 'fontSize', points ?? undefined), 'history.editObject'),
-      { 'data-focus-key': 'fontSize' },
-      undefined,
-      true,
-    );
-    size.disabled = editLocked;
-    const check = (key: 'bold' | 'italic'): HTMLElement => {
-      const box = el('input', { attrs: { type: 'checkbox', 'data-focus-key': key } }) as HTMLInputElement;
-      box.checked = o[key] === true;
-      box.disabled = editLocked;
-      box.addEventListener('change', () =>
-        this.update(tab, o, withFlag(o, key, box.checked), 'history.editObject'),
-      );
-      return formCheck(box, t(`panel.objects.${key}`));
-    };
-    const choice = <T extends string>(
-      key: 'align' | 'valign',
-      values: readonly T[],
-      current: T,
-    ): HTMLElement => {
-      const select = el('select', { attrs: { 'data-focus-key': key } }) as HTMLSelectElement;
-      for (const value of values) {
-        select.append(el('option', { text: t(`panel.objects.${key}.${value}`), attrs: { value } }));
-      }
-      select.value = current;
-      select.disabled = editLocked;
-      select.addEventListener('change', () =>
-        this.update(tab, o, { ...o, [key]: select.value } as SheetObject, 'history.editObject'),
-      );
-      return formField(t(`panel.objects.${key}`), select);
-    };
-    return formSection(t('panel.objects.text'), [
-      formField(t('panel.objects.textContent'), text),
-      el('div', { className: 'form-grid form-grid-pair' }, [
-        formField(t('panel.objects.textColor'), color),
-        formField(t('panel.objects.fontSize'), size),
-        choice('align', OBJECT_TEXT_ALIGNS, o.align ?? d.align),
-        choice('valign', OBJECT_TEXT_VALIGNS, o.valign ?? d.valign),
-      ]),
-      check('bold'),
-      check('italic'),
-    ]);
-  }
-
-  /** A colour picker with a "none" box, for the fill or the line. */
-  private paint(
-    tab: Tab,
-    o: SheetObject,
-    key: 'fill' | 'stroke',
-    value: string,
-    disabled: boolean,
-  ): HTMLElement[] {
-    const none = el('input', {
-      attrs: { type: 'checkbox', 'data-focus-key': `${key}:none` },
-    }) as HTMLInputElement;
-    none.checked = value === 'none';
-    none.disabled = disabled;
-    const color = this.color(
-      key,
-      value === 'none' ? '#ffffff' : value,
-      disabled || value === 'none',
-      t(`panel.objects.${key}`),
-      (next) => this.update(tab, o, { ...o, [key]: next }, 'history.editObject'),
-    );
-    none.addEventListener('change', () =>
-      this.update(
-        tab,
-        o,
-        { ...o, [key]: none.checked ? 'none' : color.value.toLowerCase() },
-        'history.editObject',
-      ),
-    );
-    return [formField(t(`panel.objects.${key}`), color), formCheck(none, t(`panel.objects.${key}.none`))];
-  }
-
-  /** A color field (the shared picker) that reports each pick. */
-  private color(
-    key: string,
-    value: string,
-    disabled: boolean,
-    label: string,
-    onChange: (value: string) => void,
-  ): HTMLButtonElement {
-    const field = colorField(null, value, label);
-    field.dataset.focusKey = key;
-    field.disabled = disabled;
-    field.addEventListener('change', () => onChange(field.value.toLowerCase()));
-    return field;
   }
 
   private input(

@@ -395,6 +395,30 @@ the panel is open (it redraws on each document change, through
 closes; a rule is changed only while the panel's sheet is still the one
 shown, since the list acts on the active sheet.
 
+## Sparklines
+
+**Insert > Sparklines…** draws a small chart in each cell of a row or column of
+cells: a line, bars, or blocks that say only whether a number is above or
+below 0. The panel (`src/ui/dialogs/sparklines.ts`) starts with ranges it takes from
+the selection (`src/app/commands/sparklines.ts`): the numbers selected and the
+cells after them, or the blank cells selected and the numbers before them. It
+gives each cell a row or a column of the values, whichever there are as many
+of. Cells past the last column are added in the same undoable step.
+
+On a cell that has a sparkline, the panel changes the look of all that were made with it, and
+their ranges too while those are still one range of values and one of
+cells. A file can have others, such as one for a block of cells; those keep
+their ranges.
+
+What a sparkline shows is worked out once for all outputs
+(`src/core/workbook/sparkline/picture.ts`) in shares of the cell's size: the grid
+and print draw it as SVG (`src/ui/cell/sparkline.ts`), and Copy as Image on a canvas
+(`src/app/cell-canvas.ts`). It lies behind the cell's text and over its fill, and
+says nothing to a screen reader, which has the values themselves in their cells.
+Text counts as 0, an error as blank. Values in hidden rows and columns are left
+out unless the panel says otherwise. Copying cells does not take their
+sparklines along.
+
 ## Value Types
 
 What type a value has (number, date, time, text, true/false, error) follows
@@ -418,6 +442,17 @@ owner chose the look on 2026-12-24):
   (`src/ui/grid/head-types.ts`): the texts above the first other value count
   as the heading, and columns are counted in slices, only while on screen and
   again 400 ms after the last change.
+
+## Zeros
+
+**View > Grid Look > Show Zeros** is on unless a sheet says otherwise. Without
+it, a cell whose value is exactly 0 looks blank, on screen, on paper and in a
+copied image (`shownText` in `src/core/workbook/conditional/shown.ts`). One that
+is only rounded to 0 shows it, as in other spreadsheets, and so does the text
+"0". What a cell is worth does not change: copying, sorting, filters and
+formulas still have the 0. The setting is the sheet's own, is saved with the file and,
+like the rest of the look, is not a step to undo. `.xlsx` files have it as
+`showZeros`.
 
 ## Cell Formatting
 
@@ -536,7 +571,7 @@ too, show no lines between them (`gridlineOver` in
 
 What is shown is worked out once and drawn in three places that have to agree:
 the grid (`src/ui/grid/cell-text.ts` with `src/ui/cell/layout.ts` and
-`src/ui/cell/layers.ts`), a print (`src/ui/print-cell.ts`, with the same
+`src/ui/cell/layers.ts`), a print (`src/ui/print/cell.ts`, with the same
 helpers) and a copied image (`src/app/cell-canvas.ts` and
 `src/app/cell-canvas-text.ts`, on a canvas). The core modules under
 `src/core/workbook/cell/` take what measures a text as an argument and touch no
@@ -844,6 +879,13 @@ instead of separate popup layouts:
   stays open when the panel is drawn again. A setting is shown only where the type
   of the chart has it, and the usual value of one is stored as none, so that a
   chart goes on looking as the app draws it.
+- **Shapes.** `src/core/workbook/shape/` draws every figure from its size and
+  the values of its handles, and `src/ui/shape-svg.ts` puts that on the sheet, on
+  paper and into images. Insert > Shape offers the few that are used most; the
+  Shape list in the settings (`src/ui/objects-panel/shape.ts`) has all, in groups,
+  with a field for each handle. A setting of the text there is for all of it: it
+  takes the place of what parts of the text have of their own. Typing keeps the
+  looks of the parts, and a new character looks like those it is typed over.
 - **Shape bar.** One picked shape (not a picture or a chart, and not one
   locked, hidden or in a protected file) gets a small toolbar 8 px under
   its box (`src/ui/grid/objects/bar.ts`, drawn by the object layer): Fill

@@ -11,8 +11,9 @@ import type { CommandId } from '../../../app/commands';
 import { isWorkbook } from '../../../core/editor-document';
 import type { Arrangement } from '../../../core/workbook/object-arrange';
 import { ContextMenu, type ContextMenuEntry } from '../../context-menu';
-import { AlignStartVertical, ImageDown, Layers } from 'lucide';
+import { AlignStartVertical, ImageDown, Layers, Link2 } from 'lucide';
 import type { GridCore } from '../core';
+import { objectTypeName } from '../../sheet-object-view';
 
 /** The right-click menu on a picked object, at (`x`, `y`). */
 export function openObjectMenu(core: GridCore, x: number, y: number): void {
@@ -66,6 +67,15 @@ export function openObjectMenu(core: GridCore, x: number, y: number): void {
           item('object.saveAsSvg', 'menu.insert.saveAsSvg'),
         ],
       },
+      {
+        label: t('menu.insert.link'),
+        icon: Link2,
+        submenu: [
+          item('insert.link', 'menu.insert.setLink'),
+          item('insert.openLink', 'menu.insert.openLink'),
+          item('insert.removeLink', 'menu.insert.removeLink'),
+        ],
+      },
       item('insert.objectList', 'menu.insert.objectList'),
       'separator',
       item('object.delete', 'menu.insert.deleteObject'),
@@ -95,12 +105,11 @@ function settingsEntry(core: GridCore): ContextMenuEntry[] {
   const tab = core.state.activeTab;
   const ids = tab ? core.state.objectSelection.selected(tab) : [];
   const doc = tab?.doc;
-  const kind =
-    isWorkbook(doc) && ids.length === 1 ? doc.objects.find((o) => o.id === ids[0])?.kind : undefined;
-  if (!kind) {
+  const own = isWorkbook(doc) && ids.length === 1 ? doc.objects.find((o) => o.id === ids[0]) : undefined;
+  if (!own) {
     return [];
   }
-  const label = t('objectMenu.settings', { kind: t(`object.kind.${kind}`) });
+  const label = t('objectMenu.settings', { kind: objectTypeName(own) });
   return [{ label, onSelect: () => core.commands.panelActions?.openObjects(true, true) }, 'separator'];
 }
 

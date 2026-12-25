@@ -6,6 +6,7 @@ import type { Workbook } from '../workbook';
 import type { Worksheet } from '../worksheet';
 import type { IconChoice } from './rule';
 import type { CellBar } from './scale';
+import type { SparklinePicture } from '../sparkline/picture';
 import { styleUnder } from './style';
 
 /** The style of a cell with what the rules make of it on top, and what they put beside its value. */
@@ -16,6 +17,8 @@ export interface ShownStyle extends CellStyle {
   icon?: IconChoice;
   /** The bar or the icon stands in place of the value. */
   hidesValue?: true;
+  /** The small chart in the cell, behind its text; null when it has no values to show. */
+  sparkline?: () => SparklinePicture | null;
 }
 
 /** How each cell of a sheet looks. */
@@ -46,13 +49,18 @@ export function shownStyle(
   return out;
 }
 
-/** A cell's text: in the number format a rule gives it, and none where a bar or an icon stands alone. */
+/**
+ * A cell's text: in the number format a rule gives it, and none where a bar
+ * or an icon stands alone or the sheet does not show zeros.
+ */
 export function shownText(doc: Workbook, sheet: Worksheet, row: number, col: number): string {
   const look = doc.getConditionalLook(row, col, sheet);
-  return look?.hidesValue
+  const value = doc.evaluateInSheet(sheet, row, col);
+  const isHiddenZero = sheet.displayLook.hidesZeros && value.type === 'number' && value.value === 0;
+  return look?.hidesValue || isHiddenZero
     ? ''
     : formatCellValue(
-        doc.evaluateInSheet(sheet, row, col),
+        value,
         look?.style.numberFormat ?? sheet.getStyle(row, col)?.numberFormat,
         doc.displayLanguage,
       );

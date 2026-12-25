@@ -5,6 +5,7 @@ import type { Area } from './area';
 import { type CellMap, setCell, type SheetShown } from './edit-collect';
 import type { StoredFormulas } from './formula-copies';
 import type { RowVisibility } from './hidden-change';
+import type { ObjectPlaces } from './patch/drawing';
 import type { HeadChange } from './patch/sheet-head';
 import type { SheetLayout } from './sheet/layout';
 import type { CellEdit, CellWrite, SheetPatch } from './patch/sheet';
@@ -20,6 +21,10 @@ export interface SheetPlan {
   sheet: Worksheet;
   path: string;
   xml: string;
+  /** Whether the file has a chart sheet here, of which `xml` is what it would be as a worksheet. */
+  isChart: boolean;
+  /** Where its objects are now, when any of them changed. */
+  places: ObjectPlaces | null;
   layout: SheetLayout;
   writes: CellMap<CellEdit>;
   heights: Map<number, number | null>;

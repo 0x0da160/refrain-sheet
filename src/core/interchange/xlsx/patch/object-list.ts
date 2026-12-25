@@ -14,12 +14,14 @@ import { chartXml } from '../chart/write';
 import { elementsIn, type ObjectEdit, type ObjectPlaces, patchDrawing, type PatchedDrawing } from './drawing';
 import { NO_DRAWING, type ObjectParts, type SheetSizes } from '../write/drawing';
 import { attrOf, mapElements } from '../move/xml';
-import { chartIn, Fitting, relationsIn } from './object';
+import { Fitting } from './fitting';
+import { chartIn, relationsIn } from './object';
 import { PackagePatch } from './package';
 import { isBound, relatedElement } from '../raw-xml';
 import type { SheetGeometry } from '../sheet/geometry';
 import type { SheetTail } from '../sheet/tail';
 import { XML_DECLARATION } from '../xml';
+import { linkTarget } from '../write/links';
 
 export interface ObjectContext {
   patch: PackagePatch;
@@ -35,6 +37,7 @@ export interface ObjectContext {
   /** The name in the file of a worksheet, by its id. */
   sheetName(id: string): string | null;
   lose(object: SheetObject): void;
+  loseLink(object: SheetObject): void;
 }
 
 const DRAWING_TYPE = 'application/vnd.openxmlformats-officedocument.drawing+xml';
@@ -90,8 +93,11 @@ async function changedDrawing(
   const parts = new Map<SheetObject, ObjectParts | null>();
   for (const object of objects) {
     const old = places.has(object.id) && !gone.has(object.id) ? known.get(object.id) : undefined;
-    if (!old || (object.kind === 'image' && old.image !== object.image)) {
-      parts.set(object, await partsOf(object, drawing, ctx));
+    const isNew = !old || (object.kind === 'image' && old.image !== object.image);
+    const isRelinked = !old || JSON.stringify(old.link) !== JSON.stringify(object.link);
+    if (isNew || isRelinked) {
+      const own = isNew ? await partsOf(object, drawing, ctx) : {};
+      parts.set(object, own && { ...own, ...linkOf(object, drawing, ctx) });
     }
   }
   const strict = patch.isStrict;
@@ -133,19 +139,20 @@ function changeChart(
   { patch, doc, sheetName }: ChartsContext,
 ): boolean {
   const xml = patch.view().source(part);
-  const fresh = chartXml(doc, now, sheetName);
-  const sheetOf = ({ sheetId }: ChartSource): Worksheet | null => doc.sheetById(sheetId);
-  const own =
-    xml === null
-      ? null
-      : patchChart(xml, before, now, {
-          fresh,
-          sheetOf,
-          strict: patch.isStrict,
-          language: doc.displayLanguage,
-        });
+  if (xml === null) {
+    return false;
+  }
+  const patched = (bare: boolean): string | null =>
+    patchChart(xml, before, now, {
+      fresh: chartXml(doc, now, sheetName, bare),
+      sheetOf: ({ sheetId }: ChartSource): Worksheet | null => doc.sheetById(sheetId),
+      strict: patch.isStrict,
+      language: doc.displayLanguage,
+    });
+  // Most charts that did not change go on naming the cells they show, which takes no values to see.
+  const own = before === now && patched(true) === xml ? xml : patched(false);
   if (own === xml) {
-    return own !== null;
+    return true;
   }
   if (own === null || !isBound(own)) {
     return false;
@@ -178,6 +185,14 @@ export function followCharts(
     const part = id === null || isShared(id) ? null : pack.partOf(drawing, id);
     if (part !== null && !changeChart(part, object.chart!, object.chart!, ctx)) lose(object);
   }
+}
+
+/** Relate the drawing to where a click on `object` leads. */
+function linkOf(object: SheetObject, drawing: string, ctx: ObjectContext): Pick<ObjectParts, 'link'> {
+  const { patch, doc, sheetName, loseLink } = ctx;
+  const target = object.link && linkTarget(object.link, (name) => sheetName(doc.sheetByName(name)?.id ?? ''));
+  if (target === null) loseLink(object);
+  return target ? { link: patch.relateLink(drawing, target) } : {};
 }
 
 /** Add the parts an object needs, or null when it cannot be written. */

@@ -72,6 +72,8 @@ export interface MenuChecks {
   bandedRows: () => boolean;
   /** Whether lines are drawn between data cells (View > Gridlines). */
   gridlines: () => boolean;
+  /** Whether cells with a 0 show it (View > Zeros). */
+  zeros: () => boolean;
   /** Whether the selected cell's row is tinted. */
   highlightRow: () => boolean;
   /** Whether the selected cell's column is tinted. */

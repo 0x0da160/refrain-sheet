@@ -7,8 +7,10 @@
  */
 import { XmlSink } from '../write/package';
 import { relsPathOf, type XlsxPackage } from '../package';
-import { prefixOf } from '../raw-xml';
+import { attrOf, mapTags } from '../move/xml';
+import { prefixOf, withAttr } from '../raw-xml';
 import { attrs, RELATIONSHIP_NS, SPREADSHEET_NS, XML_DECLARATION, XmlScanner } from '../xml';
+import type { LinkTarget } from '../write/links';
 
 const CONTENT_TYPES = '[Content_Types].xml';
 const NO_RELATIONSHIPS = `${XML_DECLARATION}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"/>`;
@@ -174,6 +176,11 @@ export class PackagePatch {
     return new Map(addresses.map((address, i) => [address, ids[i]]));
   }
 
+  /** Relate the part at `owner` to an address or a place in the file; returns the relationship's id. */
+  relateLink(owner: string, target: LinkTarget): string {
+    return this.addRelationships(owner, 'hyperlink', [{ ...target }])[0];
+  }
+
   private addRelationships(
     owner: string,
     type: string,
@@ -196,6 +203,27 @@ export class PackagePatch {
     });
     this.edit(relsPathOf(owner), (rels) => withLast(rels, 'Relationship', ...added));
     return added.map(({ Id }) => Id);
+  }
+
+  /** Have the part at `path`, which the one at `owner` is related to, be one of another type. */
+  retype(path: string, contentType: string, owner: string, type: string): void {
+    const isPart = (name: string | null): boolean => name?.toLowerCase() === `/${path}`.toLowerCase();
+    this.edit(CONTENT_TYPES, (types) =>
+      mapTags(types, (name, tag) =>
+        name === 'Override' && isPart(attrOf(tag, 'PartName'))
+          ? withAttr(tag, 'ContentType', contentType)
+          : tag,
+      ),
+    );
+    const own = this.view().rels(owner);
+    const ids = new Set(own.flatMap((rel) => (!rel.external && isPart(`/${rel.target}`) ? [rel.id] : [])));
+    this.edit(relsPathOf(owner), (rels) =>
+      mapTags(rels, (name, tag) =>
+        name === 'Relationship' && ids.has(attrOf(tag, 'Id') ?? '')
+          ? withAttr(tag, 'Type', `${this.namespaces.relationships}/${type}`)
+          : tag,
+      ),
+    );
   }
 
   /** Take the parts of this type that the one at `owner` is related to away. */

@@ -100,10 +100,10 @@ export class DragOperations {
    * marks the document dirty.
    */
   private setColWidth(tab: Tab, col: number, screenWidth: number): void {
-    const w = Math.max(
-      MIN_COL_WIDTH,
-      Math.min(MAX_COL_WIDTH, Math.round(screenWidth / this.core.metrics.zoomOf(tab))),
-    );
+    const zoom = this.core.metrics.zoomOf(tab);
+    // A narrower column, which a file may have, does not grow the moment it is touched.
+    const least = Math.min(MIN_COL_WIDTH, (this.core.resizing?.startWidth ?? MIN_COL_WIDTH * zoom) / zoom);
+    const w = Math.round(Math.max(least, Math.min(MAX_COL_WIDTH, screenWidth / zoom)));
     if (tab.colWidths[col] === w) {
       return;
     }

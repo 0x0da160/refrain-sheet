@@ -225,6 +225,7 @@ describe('menus by what they act on (design system D-54)', () => {
     expect(commandsIn(submenuOf(view, 'menu.view.gridLook'))).toEqual([
       'view.bandedRows',
       'view.gridlines',
+      'view.zeros',
       'view.highlightRow',
       'view.highlightCol',
       'view.typeColors',
@@ -244,6 +245,7 @@ describe('menus by what they act on (design system D-54)', () => {
       'insert.textBox',
       'insert.image',
       'insert.chart',
+      'insert.sparklines',
       'insert.objectList',
       'data.comment',
       '▸ menu.insert.cellLink',
@@ -347,6 +349,7 @@ describe('menus by what they act on (design system D-54)', () => {
       'data.checkValidation',
       'data.checkCharacters',
       'data.checkImport',
+      'data.unlockCells',
     ]);
   });
 

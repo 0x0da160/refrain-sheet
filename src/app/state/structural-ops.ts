@@ -22,7 +22,7 @@ import { refusesAxisMove, refusesInsertedCells } from './merged-cells';
 import { planAxisMove } from './axis-move';
 import { broughtFormats, type CopiedCells, formatIn, pastedCells, styleOps } from './entered';
 import { insertedLinks } from './links';
-import { deletionSnapshots, formulaRewrites } from './structural-rewrites';
+import { deletionSnapshots, formulaRewrites, type StructuralRewrites } from './structural-rewrites';
 import { filterAfterRowBlocksDeleted, validateFilter, type SheetFilter } from '../../core/workbook/filter';
 import { validateSort } from '../../core/workbook/sort';
 
@@ -80,6 +80,7 @@ export class StructuralOpsState {
       sheetId,
       ops: [
         ...this.worksheets.filterShiftOpsFor(doc, 'row', 'insert', index, count),
+        ...rewrites.ahead,
         {
           type: 'rows',
           action: 'insert',
@@ -226,6 +227,7 @@ export class StructuralOpsState {
     const sheetId = doc.activeSheetId;
     return [
       ...deletionSnapshots(doc, 'row', index, count),
+      ...rewrites.ahead,
       {
         type: 'rows',
         action: 'delete',
@@ -265,6 +267,7 @@ export class StructuralOpsState {
       sheetId,
       ops: [
         ...this.worksheets.filterShiftOpsFor(doc, 'col', 'insert', index, count),
+        ...rewrites.ahead,
         {
           type: 'cols',
           action: 'insert',
@@ -322,6 +325,7 @@ export class StructuralOpsState {
       ops: [
         ...this.worksheets.filterShiftOpsFor(doc, 'col', 'delete', index, count),
         ...deletionSnapshots(doc, 'col', index, count),
+        ...rewrites.ahead,
         {
           type: 'cols',
           action: 'delete',
@@ -378,13 +382,15 @@ export class StructuralOpsState {
       const data = Array.from({ length: count }, () => []);
       if (count > 0) ops.push({ type, action: 'insert', index, count, data, sheetId });
     };
-    let rewrites: { active: CellChange[]; others: Operation[] };
+    let rewrites: StructuralRewrites;
     if (direction === 'down') {
       rewrites = formulaRewrites(doc, 'row', 'insert', at.row, height);
+      ops.push(...rewrites.ahead);
       insert('rows', at.row, height);
       insert('cols', doc.columnCount, at.col + width - doc.columnCount);
     } else {
       rewrites = formulaRewrites(doc, 'col', 'insert', at.col, width);
+      ops.push(...rewrites.ahead);
       insert('cols', at.col, width);
       insert('rows', doc.rowCount, at.row + height - doc.rowCount);
     }

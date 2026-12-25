@@ -1,26 +1,20 @@
 // SPDX-License-Identifier: MIT
 /**
- * The small bar beside the active cell when it has a link (Insert > Cell
- * Link) or its formula makes one (`HYPERLINK`): where the link leads, which a
- * press follows, and buttons to change it and to take it off, but for the one
- * of a formula, which is changed in the formula. The address is shown as the file has it, so a
- * person sees where a press goes before it does; one that is not followed
- * (`openableAddress`) is text to read only.
+ * The small bar beside the active cell when it has a link (Insert > Cell or Object Link) or
+ * its formula makes one (`HYPERLINK`): what `../link-tools.ts` has for it. The
+ * one of a formula has no buttons: it is changed in the formula.
  *
  * Not while a cell is typed into (`.cell-editor ~ .cell-link-bar` in
  * grid.css), while cells are being selected with the pointer, or while the
  * selection is more than the one cell. A press on it leaves the keyboard on
  * the grid; from the keyboard the same commands are in the menus.
  */
-import { Pencil, Unlink } from 'lucide';
 import { getLocale, t } from '../../app/i18n';
 import type { Tab } from '../../app/state';
 import { goalAt, linkAt } from '../../app/state/links';
-import { linkPlace, openableAddress, shownTarget } from '../../core/link-target';
 import { type LinkGoal, sameGoal } from '../../core/workbook/sheet/links';
-import { noteInvoker } from '../anchored-popover';
-import { iconButton, linkButton } from '../components/button';
 import { clearChildren, el } from '../dom';
+import { linkTools } from '../link-tools';
 import { oneSelectedCell, placeBesideCell } from './beside-cell';
 import type { GridCore } from './core';
 
@@ -61,46 +55,7 @@ export class LinkBar {
   private fill(link: LinkGoal, editable: boolean): void {
     clearChildren(this.element);
     this.element.setAttribute('aria-label', t('linkBar.label'));
-    this.element.append(this.goal(link));
-    if (editable) {
-      this.element.append(
-        iconButton({ label: t('linkBar.edit'), icon: Pencil, onClick: (event) => this.edit(event) }),
-        iconButton({
-          label: t('linkBar.remove'),
-          icon: Unlink,
-          onClick: () => this.run('insert.removeLink'),
-        }),
-      );
-    }
-  }
-
-  /** Edit the link in a popover under the button, where the bar and the cell stay in sight. */
-  private edit(event: MouseEvent): void {
-    const anchor = event.currentTarget as HTMLElement;
-    noteInvoker({ kind: 'below', rect: anchor.getBoundingClientRect(), anchor });
-    this.run('insert.link');
-  }
-
-  private run(command: 'insert.link' | 'insert.openLink' | 'insert.removeLink'): void {
-    void this.core.commands.run(command);
-  }
-
-  /** Where the link leads: an address or a place to press, or text when it is not followed. */
-  private goal({ target }: LinkGoal): HTMLElement {
-    const text = shownTarget(target);
-    const attrs = { 'data-tooltip': text };
-    if (linkPlace(target)) {
-      const className = 'cell-link-goal';
-      return linkButton({ label: text, className, attrs, onClick: () => this.run('insert.openLink') });
-    }
-    const href = openableAddress(target);
-    if (href === null) {
-      return el('span', { className: 'cell-link-goal dialog-note', text, attrs });
-    }
-    return el('a', {
-      className: 'cell-link-goal dialog-link',
-      text,
-      attrs: { ...attrs, href, target: '_blank', rel: 'noopener noreferrer' },
-    });
+    const tools = linkTools(link, editable, (command) => void this.core.commands.run(command));
+    this.element.append(...tools);
   }
 }

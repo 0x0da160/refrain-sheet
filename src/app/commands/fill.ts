@@ -13,13 +13,13 @@ import {
   type FlashFillOp,
 } from '../../core/flash-fill';
 import { cellLabel, columnLabel, isFormula, shiftFormulaRefs } from '../../core/formula';
-import type { CellChange, HistoryEntry, Operation } from '../../core/workbook/history';
+import type { CellChange, HistoryEntry } from '../../core/workbook/history';
 import { forEachIndexSliced } from '../../core/scheduler';
 import type { RsfDocument } from '../../core/rsf/document';
 import type { Tab } from '../state';
 import { broughtFormats, formatIn, styleOps } from '../state/entered';
 import { t } from '../i18n';
-import { LARGE_OP_CELLS, pct, withBusy } from './shared';
+import { growOps, LARGE_OP_CELLS, pct, withBusy } from './shared';
 
 import type { PasteFillCommands } from './paste-fill';
 
@@ -337,32 +337,6 @@ function readRange(doc: RsfDocument, range: CellRange): string[][] {
     values.push(row);
   }
   return values;
-}
-
-/** Row/column inserts that grow the grid to contain `dest`, in the same history entry. */
-function growOps(doc: RsfDocument, dest: CellRange): Operation[] {
-  const ops: Operation[] = [];
-  const needRows = Math.max(0, dest.bottom + 1 - doc.rowCount);
-  const needCols = Math.max(0, dest.right + 1 - doc.columnCount);
-  if (needRows > 0) {
-    ops.push({
-      type: 'rows',
-      action: 'insert',
-      index: doc.rowCount,
-      count: needRows,
-      data: Array.from({ length: needRows }, () => []),
-    });
-  }
-  if (needCols > 0) {
-    ops.push({
-      type: 'cols',
-      action: 'insert',
-      index: doc.columnCount,
-      count: needCols,
-      data: Array.from({ length: needCols }, () => []),
-    });
-  }
-  return ops;
 }
 
 /**

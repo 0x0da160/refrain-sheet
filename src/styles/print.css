@@ -1,7 +1,7 @@
 /*
- * File > Print… (`src/ui/print-view.ts`): the print-only layer. Never shown
+ * File > Print… (`src/ui/print/view.ts`): the print-only layer. Never shown
  * on screen; while printing, it is the only thing shown. The print panel's
- * preview (`src/ui/print-preview.ts`) lays the same layer out on screen,
+ * preview (`src/ui/print/preview.ts`) lays the same layer out on screen,
  * measured off screen and drawn on small pages, so the rules after the
  * `@media print` block apply wherever a print layer is.
  */
@@ -33,12 +33,78 @@
   }
 }
 
-.print-sheet + .print-sheet {
+.print-root > * + * {
   break-before: page;
 }
 
+/* A page, as large as its paper. It is one piece: whatever its cells take, the
+   browser neither splits it nor makes a page more of it. */
+.print-page {
+  position: relative;
+  contain: strict;
+  overflow: hidden;
+}
+
+/* A place on a page, and what is seen of its cells there. */
+.print-window {
+  position: absolute;
+  overflow: hidden;
+}
+
+.print-scaled {
+  position: relative;
+  width: max-content;
+  transform-origin: top left;
+}
+
+/* The objects over the cells of a page, as far as those go, and under them
+   the texts of cells on other pages that go on over blank ones here. */
+.print-objects {
+  position: absolute;
+  overflow: hidden;
+}
+
+.print-carried {
+  position: absolute;
+}
+
+/* Of such a cell only the text is here. */
+.print-carried .print-table td {
+  border: 0 !important;
+  background: none !important;
+}
+
+.print-page-text {
+  position: absolute;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  gap: 1em;
+  line-height: 1.2;
+}
+
+.print-page-text > * {
+  white-space: pre-wrap;
+}
+
+.print-page-text > :nth-child(2) {
+  text-align: center;
+}
+
+.print-page-text > :nth-child(3) {
+  text-align: right;
+}
+
+.print-page-footer {
+  align-items: end;
+}
+
+.print-page-script {
+  font-size: 0.7em;
+}
+
 .print-sheet-title {
-  margin: 0 0 6pt;
+  margin: 0;
+  padding-bottom: 6pt;
   font-size: 12pt;
 }
 
@@ -48,10 +114,6 @@
   border-collapse: collapse;
   font-size: 12px;
   line-height: 1.35;
-}
-
-.print-table.print-page-break {
-  break-before: page;
 }
 
 .print-table td,
@@ -64,17 +126,33 @@
   overflow-wrap: anywhere;
 }
 
-.print-table tr {
-  break-inside: avoid;
-}
-
 /* A row is one line tall even if nothing is in it, or only merged cells reach over it. */
 .print-table tr {
   height: calc(1lh + 2pt);
 }
 
+/* Cells as tight as in the file they came from (`rowHeight` in src/core/workbook/page-setup.ts). */
+.print-tight {
+  --cell-side: 2.5px;
+}
+
+.print-tight td,
+.print-tight th {
+  padding: 0 var(--cell-side);
+}
+
+.print-tight tr {
+  height: 1lh;
+}
+
+/* Text that takes a little more room than it does in the file is cut, not
+   shortened for the dots. */
+.print-tight .print-line {
+  text-overflow: clip;
+}
+
 /* Text that does not wrap: one line, cut at the cell's edge
-   (src/ui/print-cell.ts). */
+   (src/ui/print/cell.ts). */
 .print-table .print-line {
   max-height: 1lh;
   overflow: hidden;
@@ -130,20 +208,30 @@
   padding: 0;
 }
 
-/* A cell with objects anchored to it: they are drawn from its corner, over
-   the cells after it (src/ui/print-view.ts). The objects take nothing from
-   the cell's own formatting. */
-.print-table td.print-object-anchor {
-  position: relative;
-  overflow: visible;
-}
-
 /* The line through a cell and its icon are drawn from its corners. */
 .print-table td.print-drawn {
   position: relative;
 }
 
-.print-object-anchor .sheet-object {
+/* Text that wraps in merged cells takes the room they have, and makes no row taller. */
+.print-merged {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 1pt 6px;
+  overflow: hidden;
+}
+
+.print-merged[data-place='middle'] {
+  justify-content: center;
+}
+
+.print-merged[data-place='bottom'] {
+  justify-content: flex-end;
+}
+
+.print-objects .sheet-object {
   font-family: var(--font-sheet, sans-serif);
   font-size: 12px;
   font-weight: normal;
@@ -153,7 +241,7 @@
   white-space: normal;
 }
 
-.print-object-anchor .sheet-object-text {
+.print-objects .sheet-object-text {
   color: #000;
   white-space: pre-wrap;
 }
@@ -181,7 +269,7 @@
   margin: 0;
 }
 
-/* ---------- The print panel's preview (src/ui/print-preview.ts) ---------- */
+/* ---------- The print panel's preview (src/ui/print/preview.ts) ---------- */
 
 /* Laid out off screen at the page's printable width, to be measured. */
 .print-measure {
@@ -193,7 +281,7 @@
 }
 
 .print-measure > .print-root,
-.print-preview-page > .print-root {
+.print-preview-page .print-root {
   display: block;
 }
 
@@ -224,8 +312,10 @@
   box-shadow: var(--shadow-xs);
 }
 
-.print-preview-page > .print-root {
-  overflow: hidden;
+.print-preview-drawn {
+  position: absolute;
+  top: 0;
+  left: 0;
   transform-origin: top left;
 }
 

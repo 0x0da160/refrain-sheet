@@ -13,7 +13,7 @@ import { DEFAULT_PRINT_SETTINGS, type PrintSettings } from '../../../src/core/pr
 import type { HiddenSpans } from '../../../src/core/workbook/hidden-lines';
 import { parsePrintArea } from '../../../src/core/workbook/print-area';
 import { COL_WIDTH, Grid, ROW_HEIGHT } from '../../../src/ui/grid';
-import { printTab } from '../../../src/ui/print-view';
+import { printTab } from '../../../src/ui/print/view';
 import { openRsfSheet } from '../../support/command-sheet';
 
 const at = (text: string): CellRange => {
@@ -201,7 +201,12 @@ describe('hidden rows, columns and sheets on paper', () => {
   it('are left out, and the rest keeps its row numbers and letters', () => {
     const sheet = open(4, 4, { rows: '2', cols: '3' });
     expect(printed(sheet)).toEqual(['a1|b1|d1', 'a3|b3|d3', 'a4|b4|d4']);
-    expect(printed(sheet, { headings: true })).toEqual(['|A|B|D', '1|a1|b1|d1', '3|a3|b3|d3', '4|a4|b4|d4']);
+    expect(printed(sheet, { page: { ...DEFAULT_PRINT_SETTINGS.page, headings: true } })).toEqual([
+      '|A|B|D',
+      '1|a1|b1|d1',
+      '3|a3|b3|d3',
+      '4|a4|b4|d4',
+    ]);
   });
 
   it('leave hidden sheets out of the whole file, except the one that is open', () => {

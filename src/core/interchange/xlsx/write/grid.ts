@@ -20,12 +20,15 @@ import { chartXml } from '../chart/write';
 import { commentShapes, commentsXml, type SheetComment } from './comments';
 import { drawingXml, type ObjectParts } from './drawing';
 import { autoFilter, filterArea, filteredRows } from './filter';
+import { pageElements, titlesFormula } from '../sheet/page-setup';
 import { formulaAt, StoredFormulas } from '../formula-copies';
 import type { LossLog, XlsxExportLossKind } from '../losses';
 import { FlatTables } from '../flat-tables';
-import { hyperlinks } from './links';
+import { hyperlinks, linkTarget } from './links';
 import { mergeCells } from './merges';
+import { rowBreaksInFile } from './page-breaks';
 import { storedFormula } from './formula';
+import { laterSparklines, sparklineGroups } from '../sparkline/write';
 import { dataValidations } from './validations';
 import { conditionalFormats } from '../conditional/write';
 import { MAX_COL_INDEX } from '../read/sheet';
@@ -164,6 +167,11 @@ class GridWriter {
     if (sheet.printArea) {
       book.name('_xlnm.Print_Area', index, this.within(sheet.printArea));
     }
+    const setup = sheet.pageSetup ?? {};
+    const titles = titlesFormula(setup, book.names[index]);
+    if (titles) {
+      book.nameFormula('_xlnm.Print_Titles', index, titles);
+    }
     const { styles } = book;
     const stored = (formula: string): string | null => storedFormula(formula, this.nameInFile);
     const formats = conditionalFormats(
@@ -190,12 +198,22 @@ class GridWriter {
           new Map(addresses.map((to) => [to, book.pack.relateExternal(path, 'hyperlink', to)])),
         lose: lost('hyperlink'),
       }),
+      pageElements(
+        setup,
+        rowBreaksInFile(ctx.doc, sheet, setup, (row) => losses.add('pageBreaks', sheet.name, row, 0)),
+      ),
     ];
+    const sparklines = sparklineGroups(
+      sheet.sparklines,
+      { sheet: sheet.name, sheetName: this.nameInFile },
+      lost('sparkline'),
+    );
+    const later = formats.later + laterSparklines(sparklines);
     const last = [
       await this.drawing(path),
       this.comments(path),
       this.tableParts(path),
-      formats.later && `<extLst>${formats.later}</extLst>`,
+      later && `<extLst>${later}</extLst>`,
     ];
     const data = this.out.finish({
       tabColor: sheet.tabColor === undefined ? undefined : argb(sheet.tabColor),
@@ -203,6 +221,7 @@ class GridWriter {
       columnCount: this.columnCount,
       hiddenCols: sheet.hiddenCols,
       paper: sheet.paper,
+      fitted: setup.fit !== undefined,
       after: after.join(''),
       last: last.join(''),
     });
@@ -366,7 +385,7 @@ class GridWriter {
     for (const object of sheet.objects) {
       const made = await this.partsOf(object, part);
       if (made) {
-        parts.set(object, made);
+        parts.set(object, { ...made, ...this.linkOf(object, part) });
       } else {
         ctx.losses.add(object.kind === 'chart' ? 'chart' : 'picture', sheet.name, object.row, object.col);
       }
@@ -387,6 +406,13 @@ class GridWriter {
       drawingXml(sheet.objects, sizes, (object) => parts.get(object) ?? null),
     );
     return tag('drawing', { 'r:id': book.pack.relate(path, 'drawing', part) });
+  }
+
+  /** Relate the drawing to where a click on `object` leads. */
+  private linkOf({ link, row, col }: SheetObject, drawing: string): Pick<ObjectParts, 'link'> {
+    const target = link && linkTarget(link, this.nameInFile);
+    if (target === null) this.ctx.losses.add('hyperlink', this.sheet.name, row, col);
+    return target ? { link: this.ctx.book.pack.relateLink(drawing, target) } : {};
   }
 
   /** Add the parts an object needs, or null when it cannot be written. */

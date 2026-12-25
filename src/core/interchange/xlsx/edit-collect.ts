@@ -21,11 +21,17 @@ import type { CommentChange } from './patch/comments';
 import type { HistoryEntry, Operation } from '../../workbook/history';
 import type { HiddenSpans } from '../../workbook/hidden-lines';
 import { mergeIndex, mergesEqual } from '../../workbook/merged-cells';
+import { type PageSetup, pageSetupsEqual } from '../../workbook/page-setup';
 import { printAreasEqual } from '../../workbook/print-area';
 import type { RowHeights } from '../../workbook/row-heights';
 import type { RsfDocument } from '../../rsf/document';
 import type { SheetOrganization } from '../../workbook/sheet/folders';
-import { objectListsEqual, wholePixels } from '../../workbook/sheet/objects';
+import {
+  isLineKind,
+  objectListsEqual,
+  type SheetObjectKind,
+  wholePixels,
+} from '../../workbook/sheet/objects';
 import type { SheetTables } from '../../workbook/sheet/tables';
 import type { FreezePanes, Worksheet } from '../../workbook/worksheet';
 import { type Axis, AxisMap, type AxisStep, pointAfter, type SheetSteps } from './axis-steps';
@@ -38,7 +44,9 @@ import {
   moveStep,
   objectsNow,
   type PlaceChange,
+  pageSetupNow,
   printAreaNow,
+  sparklinesNow,
   validationsNow,
   tablesNow,
 } from './history-places';
@@ -55,6 +63,8 @@ export interface SheetShown {
   readonly rowHeights: RowHeights;
   readonly freeze: FreezePanes | null;
   readonly gridlines: boolean;
+  /** Cells with a 0 show it; left out: they do. */
+  readonly zeros?: boolean;
   /** `#rrggbb`. */
   readonly tabColor: string | undefined;
   /** Percent, only when the user has set one since the file was opened. */
@@ -107,6 +117,7 @@ export interface ShownChange {
   tabColor?: string | null;
   freeze?: FreezePanes | null;
   gridlines?: boolean;
+  zeros?: boolean;
   zoom?: number;
   /** Column widths and row heights in px; null is the usual one. */
   widths: Map<number, number | null>;
@@ -185,9 +196,28 @@ interface First<T> {
 
 type Ranged = Extract<
   Operation,
-  { type: 'filter' | 'validations' | 'conditionalFormats' | 'objects' | 'printArea' | 'merges' | 'tables' }
+  {
+    type:
+      | 'filter'
+      | 'validations'
+      | 'conditionalFormats'
+      | 'sparklines'
+      | 'objects'
+      | 'printArea'
+      | 'pageSetup'
+      | 'merges'
+      | 'tables';
+  }
 >;
+/** What `op` changed was before it, or nothing when it changed nothing. */
+const firstOf = <T>({ before, after }: { before: T; after: T }, since: number): First<T> | undefined =>
+  before === after ? undefined : { value: before, since };
+
 type RangedOf<K extends Ranged['type']> = First<Extract<Ranged, { type: K }>['before']>;
+
+/** The kinds that are looks of one element, told by one of them: a shape made round, a line with a head. */
+const elementOf = (kind: SheetObjectKind): SheetObjectKind =>
+  isLineKind(kind) ? 'line' : kind === 'ellipse' ? 'rect' : kind;
 
 /** What a worksheet held before its first change, for everything a change was made to. */
 class SheetBefore {
@@ -201,10 +231,12 @@ class SheetBefore {
   filter?: RangedOf<'filter'>;
   validations?: RangedOf<'validations'>;
   conditionalFormats?: RangedOf<'conditionalFormats'>;
+  sparklines?: RangedOf<'sparklines'>;
   objects?: RangedOf<'objects'>;
   /** The ids of objects that were gone or something else at some time, which may be given to new ones. */
   readonly goneObjects = new Set<string>();
   printArea?: RangedOf<'printArea'>;
+  pageSetup?: RangedOf<'pageSetup'>;
   merges?: RangedOf<'merges'>;
   tables?: RangedOf<'tables'>;
   /** Whether any link may be another one than in the file; the file's own are compared when it is written. */
@@ -223,8 +255,10 @@ class SheetBefore {
         filter: { value: null, since: 0 },
         validations: none,
         conditionalFormats: none,
+        sparklines: none,
         objects: none,
         printArea: { value: null, since: 0 },
+        pageSetup: { value: null, since: 0 },
         merges: none,
         tables: none,
         links: true,
@@ -275,28 +309,34 @@ class SheetBefore {
         this.noteFilter(op, since, placed, deletes);
         break;
       case 'validations':
-        if (op.before !== op.after) this.validations ??= { value: op.before, since };
+        this.validations ??= firstOf(op, since);
         break;
       case 'conditionalFormats':
-        if (op.before !== op.after) this.conditionalFormats ??= { value: op.before, since };
+        this.conditionalFormats ??= firstOf(op, since);
+        break;
+      case 'sparklines':
+        this.sparklines ??= firstOf(op, since);
         break;
       case 'objects':
+        this.objects ??= firstOf(op, since);
         if (op.before !== op.after) {
-          this.objects ??= { value: op.before, since };
-          const left = new Map(op.after.map(({ id, kind }) => [id, kind]));
+          const left = new Map(op.after.map(({ id, kind }) => [id, elementOf(kind)]));
           op.before
-            .filter(({ id, kind }) => left.get(id) !== kind)
+            .filter(({ id, kind }) => left.get(id) !== elementOf(kind))
             .forEach(({ id }) => this.goneObjects.add(id));
         }
         break;
       case 'printArea':
-        if (op.before !== op.after) this.printArea ??= { value: op.before, since };
+        this.printArea ??= firstOf(op, since);
+        break;
+      case 'pageSetup':
+        this.pageSetup ??= firstOf(op, since);
         break;
       case 'merges':
-        if (op.before !== op.after) this.merges ??= { value: op.before, since };
+        this.merges ??= firstOf(op, since);
         break;
       case 'tables':
-        if (op.before !== op.after) this.tables ??= { value: op.before, since };
+        this.tables ??= firstOf(op, since);
         break;
       case 'links':
         this.links ||= op.before !== op.after;
@@ -515,6 +555,7 @@ function shownChange(
     out.freeze = now.freeze;
   }
   if (now.gridlines !== before.gridlines) out.gridlines = now.gridlines;
+  if ((now.zeros ?? true) !== (before.zeros ?? true)) out.zeros = now.zeros ?? true;
   if (now.tabColor !== before.tabColor) out.tabColor = now.tabColor ?? null;
   if (now.zoom !== undefined && now.zoom !== before.zoom) out.zoom = now.zoom;
   const { widths, heights, hiddenRows, hiddenCols, ...rest } = out;
@@ -636,9 +677,18 @@ function changedFeatures(
   edit.conditionalFormats = changed(before.conditionalFormats, formatsNow, (known) =>
     sameRules(known, sheet.conditionalFormats),
   );
+  if (changed(before.sparklines, sparklinesNow, (known) => sameRules(known, sheet.sparklines))) {
+    edit.sparklines = true;
+  }
   const isPrinted = (area: PrintArea | null): boolean => printAreasEqual(area, sheet.printArea ?? null);
   if (changed(before.printArea, printAreaNow, isPrinted) !== undefined) {
     edit.printArea = true;
+  }
+  const isSetUp = (setup: PageSetup | null): boolean => pageSetupsEqual(setup, sheet.pageSetup);
+  const setUp = changed(before.pageSetup, pageSetupNow, isSetUp);
+  if (setUp !== undefined || sheet.pageSetup?.rowsPerPage) {
+    // The rows a page starts with by their number are others when a row was added.
+    edit.pageSetup = { before: setUp === undefined ? sheet.pageSetup : setUp };
   }
   if (changed(before.merges, mergesNow, (known) => mergesEqual(known, sheet.merges))) {
     edit.merges = true;

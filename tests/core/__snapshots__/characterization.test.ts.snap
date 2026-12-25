@@ -512,6 +512,7 @@ exports[`core export surface > keeps every core module exporting the same names 
     "countExplicitLines",
     "countVisualLines",
     "rowHeightForLines",
+    "wrapRanges",
     "wrapVisualLines",
   ],
   "timezone": [

@@ -26,7 +26,7 @@ function setup(objects: SheetObject[]) {
   doc.markSaved();
   const tab = state.addTab('t.rsf', doc, null);
   grid.refresh();
-  return { state, grid, tab, doc };
+  return { state, commands, grid, tab, doc };
 }
 
 const shape = (id: string, kind: SheetObject['kind'], extra: Partial<SheetObject> = {}) =>
@@ -129,5 +129,40 @@ describe('the small bar under a picked shape', () => {
     bar(grid)!.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, button: 0 }));
     expect(outside).not.toHaveBeenCalled();
     expect(state.objectSelection.selected(state.activeTab!)).toEqual(['a']);
+  });
+
+  it('has the link of an object, also of a picture and of one that may not be changed', () => {
+    const link = { target: 'https://example.com/a' };
+    const { state, commands, grid, tab } = setup([
+      shape('a', 'rect', { link: { target: '#Sheet1!B2', tip: 'Down' } }),
+      shape('img', 'image', { link }),
+      shape('k', 'rect', { link, lockEdit: true }),
+      shape('x', 'line', { link: { target: 'file:///C:/x.xlsx' }, lockEdit: true }),
+    ]);
+    const goal = (): HTMLElement => bar(grid)!.querySelector<HTMLElement>('.cell-link-goal')!;
+    const edits = [t('linkBar.edit'), t('linkBar.remove')];
+    pick(state, grid, ['a']);
+    expect(labels(grid).slice(-2)).toEqual(edits);
+    expect(goal().textContent).toBe('Sheet1!B2');
+    const tooltip = grid.element.querySelector<HTMLElement>('[data-object-id="a"]')!.dataset.tooltip;
+    expect(tooltip).toBe(`Down\n${t('grid.linkTitle', { target: 'Sheet1!B2' })}`);
+
+    pick(state, grid, ['img']);
+    expect(labels(grid)).toEqual(edits);
+    expect(goal().getAttribute('href')).toBe(link.target);
+    expect(goal().getAttribute('rel')).toBe('noopener noreferrer');
+    pick(state, grid, ['k']);
+    expect(labels(grid)).toEqual([]);
+    expect(goal().getAttribute('href')).toBe(link.target);
+    // One that is not opened is there to be read.
+    pick(state, grid, ['x']);
+    expect(goal().tagName).toBe('SPAN');
+
+    state.setReadOnly(tab, true);
+    pick(state, grid, ['a']);
+    expect(labels(grid).filter((label) => edits.includes(label))).toEqual([]);
+    const run = vi.spyOn(commands, 'run');
+    goal().click();
+    expect(run).toHaveBeenCalledWith('insert.openLink');
   });
 });

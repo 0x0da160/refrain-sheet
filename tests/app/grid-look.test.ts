@@ -9,6 +9,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppState } from '../../src/app/state';
 import { Commands, type UiPort } from '../../src/app/commands';
 import { applyGridLook, getBrowserGridLook, setBrowserGridLook } from '../../src/app/grid-look';
+import { shownValue } from '../../src/app/state/shown-look';
 import { resolveGridLook } from '../../src/app/state/view-layers';
 import { DEFAULT_GRID_LOOK, resolveGridLook as resolveLayers } from '../../src/core/grid-look';
 import { decodeRsfWorkbook, rsfJsonText } from '../../src/core/rsf/codec';
@@ -157,6 +158,28 @@ describe('commands', () => {
     await commands.run('view.gridlines');
     await commands.run('view.highlightRow');
     expect(getBrowserGridLook()).toEqual({ gridlines: false, rowHighlight: false });
+  });
+
+  it('leaves the cells of a sheet that are 0 blank, and keeps that with the sheet', async () => {
+    const state = new AppState();
+    const commands = new Commands(state, stubUi(), document);
+    const doc = RsfDocument.empty('b', 6, 1, 'S1');
+    const tab = state.addTab('a.rsf', doc, null);
+    ['0', '=1-1', '0.001', '-5', 'x', '="0"'].forEach((input, row) => doc.setCell(row, 0, input));
+    doc.activeSheet.setStyle(0, 0, { numberFormat: { kind: 'number', decimals: 2, thousands: false } });
+    doc.activeSheet.setStyle(2, 0, { numberFormat: { kind: 'number', decimals: 0, thousands: false } });
+    const shown = (): string[] => [0, 1, 2, 3, 4, 5].map((row) => shownValue(doc, row, 0));
+    expect(shown()).toEqual(['0.00', '0', '0', '-5', 'x', '0']);
+    await commands.run('view.zeros');
+    expect(shown()).toEqual(['', '', '0', '-5', 'x', '0']);
+    // What a cell is worth stays the same: to copy, to filter and in formulas.
+    expect(doc.getDisplayValue(1, 0)).toBe('0');
+    expect(reopen(doc).activeSheet.displayLook).toEqual({ hidesZeros: true });
+    await commands.run('view.zeros');
+    expect(shown()[1]).toBe('0');
+    expect(doc.activeSheet.displayLook).toEqual({});
+    state.closeTab(tab.id);
+    expect(commands.isEnabled('view.zeros')).toBe(false);
   });
 
   it("saves both levels from Settings and clears the sheets' own changed keys", async () => {

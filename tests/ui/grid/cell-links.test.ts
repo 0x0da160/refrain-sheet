@@ -224,7 +224,7 @@ describe('the bar beside a cell whose formula leads somewhere', () => {
 
 describe('the popover that asks where a link leads', () => {
   const input = (more: Partial<LinkDialogInput> = {}): LinkDialogInput => ({
-    cellLabel: 'B2',
+    owner: 'B2',
     link: null,
     suggested: '',
     sheets: [

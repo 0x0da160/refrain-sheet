@@ -381,7 +381,7 @@ export const MAX_CHART_TEXT = 255;
  * the white chart surface: every adjacent pair stays apart for readers
  * with a color vision deficiency.
  */
-const DEFAULT_CHART_COLORS = [
+export const DEFAULT_CHART_COLORS = [
   '#2a78d6',
   '#eb6834',
   '#1baf7a',

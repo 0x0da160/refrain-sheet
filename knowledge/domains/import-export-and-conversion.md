@@ -94,8 +94,8 @@ What is read: values, formulas, number and date formats, fonts, colors,
 pattern and gradient fills, borders and diagonal lines, alignment, indents,
 rotation, wrapping and shrinking, text with parts of its own font, column widths
 and row heights, merged cells, links, tables, hidden rows, columns and worksheets, frozen panes,
-zoom, grid lines, tab colors, the print area, sheet protection, filters, conditional formatting, data validation, comments,
-pictures, shapes, and charts. `src/core/interchange/xlsx/` has one module per
+zoom, grid lines, tab colors, the print area and page settings, sheet protection, filters, conditional formatting, data validation, comments,
+pictures, shapes, charts, and sparklines. `src/core/interchange/xlsx/` has one module per
 part of the format in `read/`, and `src/core/interchange/xlsx/sheet/build.ts`
 turns a worksheet part into the app's cells. The cells and shared strings are
 read by the Rust core (`wasm/src/xlsx_read.rs` through
@@ -146,6 +146,12 @@ grids; see
 decompression ceiling, a bound on total materialized cells, any structural
 failure aborting the whole import).
 
+**What the app does not show is said when the file is opened**
+(`src/core/interchange/xlsx/read/left-out.ts`): buttons and other controls,
+embedded files, pictures behind the cells or in a header, worksheets from right to
+left or with their formulas shown, and sheets that may not be added or renamed.
+None of it is read, and saving into the file keeps it.
+
 ### Saving into an `.xlsx` file
 
 Unlike the export, which builds a new file from what the app knows, a save
@@ -165,7 +171,7 @@ themes.
   (`xlsx/format-change.ts`) is applied to the format the cell has in the file,
   as a new format at the end of the list
   (`src/core/interchange/xlsx/patch/style.ts`). So the settings the app does not
-  have (theme colors and fonts, the reading order, protection) stay, and no format
+  have (theme colors and fonts, the reading order, hidden formulas) stay, and no format
   another cell uses ever changes.
 - **How a worksheet is shown** is compared with how it was when the file was
   opened (`SheetShown`): column widths, row heights, frozen panes, grid lines,
@@ -189,6 +195,10 @@ themes.
     with a comma in one of its values is written twice: in the element later
     versions of the format have for it, and for applications without that as the
     values between commas.
+  - Sparklines (`src/core/interchange/xlsx/sparkline/patch.ts`): the file has
+    them in groups that share a look, in the settings of later versions of a
+    worksheet. Those that are as the file has them stay in their group; the
+    others leave it, and new ones get a group of their own.
   - Comments (`src/core/interchange/xlsx/patch/comments.ts`): an edited note
     keeps the runs its text still starts with, such as the author's name in
     bold. An edited thread becomes a note, and is listed.
@@ -198,6 +208,18 @@ themes.
   - The print area is a name of the workbook
     (`src/core/interchange/xlsx/patch/workbook.ts`). A lock keeps what the file
     allows on a protected worksheet, and one with a password is not taken off.
+    Cells to fill in on such a worksheet
+    (`src/core/interchange/xlsx/read/open-cells.ts`) are those with a format that
+    says so and those of the ranges anyone can edit. The latter stay ranges in the
+    file. The worksheet goes as far as these cells, and with whole columns to fill
+    in 1,000 rows, since none can be added while it is locked.
+  - How pages are made (`src/core/interchange/xlsx/sheet/page-setup.ts`): only the
+    settings that are others now are written into the elements the file has, so the
+    printer's own, and those the app does not have, stay. Of the places a page
+    starts, the ones another application worked out are not a setting. The format has
+    no number of rows for each page: such pages are written as the rows they start
+    with. It takes 1,026 of those, and the save lists when there are more. The rows
+    and columns repeated on every page are a name of the workbook.
   - Pictures, shapes, and charts
     (`src/core/interchange/xlsx/patch/object-list.ts`): the import notes where
     each object is in the drawing part, and the element there is changed in
@@ -206,6 +228,28 @@ themes.
     gradients, and fonts stay. A group is taken apart and made again only when
     other objects are in it. Something that stands in for what the app cannot
     read can be moved, but its content is not changed.
+  - Where a shape or a picture leads (`link`) is a relationship of the drawing, to an
+    address or, without `TargetMode`, to a place in the file (`#Sheet1!A1`). The app
+    writes a new one when the link changes, and when the place has moved. A link on a
+    whole group is not read, and is listed.
+  - A picture has the border the file gives it. Another form than a rectangle, another
+    color, and a shadow are not drawn, and are listed (`pictureDetail`).
+  - A sheet that is only a chart is a worksheet without gridlines in the app, with
+    the chart on it (`src/core/interchange/xlsx/patch/chart-sheet.ts`). It stays a
+    chart sheet in the file, with the changes to its chart, its name, its place and
+    its tab, until a cell or something beside the chart is added. The save lists
+    that, and writes the sheet as a worksheet from then on.
+  - A shape's figure has the name and the handles it has in the file
+    (`src/core/workbook/shape/`), and one drawn freely keeps its paths as shares of
+    its box (`src/core/interchange/xlsx/read/free-form.ts`). Figures, gradients,
+    dashes and heads the app has only something near for are shown as that and
+    listed (`shapeDetail`), as are shadows, solid bodies and warped letters. They
+    stay in the file, until the setting they belong to changes.
+  - The text of a shape (`src/core/interchange/xlsx/patch/shape-text.ts`): each
+    character that stays keeps the properties it has in the file, also those the app
+    does not have, and one typed over others takes theirs, on the screen
+    (`src/core/workbook/sheet/object-text.ts`) as in the file. Paragraphs whose text
+    does not change stay as they are, fields included.
   - A chart (`src/core/interchange/xlsx/chart/patch.ts`) keeps its part: the
     settings that changed are written into it, and its series are kept by their
     order. Bars that lie down or stand up, stacks and categories in the other
@@ -400,7 +444,7 @@ same from both.
 
 - **A workbook** is written with its formulas and their results, number
   formats, styles, sizes, frozen panes, filters, conditional formatting, data
-  validation, comments, pictures, shapes and charts. The dialog can write the
+  validation, comments, pictures, shapes, charts and sparklines. The dialog can write the
   results instead of the formulas. A formula the format or other applications
   do not have becomes its value, and so does one naming a function that
   connects to a server or starts a program there

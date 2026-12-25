@@ -7,7 +7,7 @@ import { DEFAULT_PRINT_SETTINGS } from '../../../src/core/print-layout';
 import { parsePrintArea } from '../../../src/core/workbook/print-area';
 import type { SheetTable } from '../../../src/core/workbook/sheet/tables';
 import { Grid } from '../../../src/ui/grid';
-import { printTab } from '../../../src/ui/print-view';
+import { printTab } from '../../../src/ui/print/view';
 import { openRsfSheet } from '../../support/command-sheet';
 
 const at = (text: string): CellRange => {

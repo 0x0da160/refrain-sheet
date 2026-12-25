@@ -6,7 +6,7 @@ import { LABEL_FLAGS, labelFormat } from './numbers';
 import { numberIn } from './plots';
 import { labelsXml } from './write';
 import { mapElements } from '../move/xml';
-import type { Fitting } from '../patch/object';
+import type { Fitting } from '../patch/fitting';
 import { onChild, pieceOf, putTogether, takeApart } from '../raw-xml';
 
 const LABELS_ORDER = [

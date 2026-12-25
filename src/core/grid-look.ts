@@ -32,7 +32,10 @@ export interface GridLook {
 }
 
 /** One level's values; a missing key means "not specified". */
-export type GridLookLayer = Partial<GridLook>;
+export interface GridLookLayer extends Partial<GridLook> {
+  /** Cells whose value is 0 look blank. A choice for one worksheet, as in `.xlsx` files; no other level has it. */
+  hidesZeros?: true;
+}
 
 export const GRID_LOOK_KEYS = ['bands', 'bandLevel', 'gridlines', 'rowHighlight', 'colHighlight'] as const;
 
@@ -55,11 +58,13 @@ export function isBandLevel(value: unknown): value is BandLevel {
 
 /** Whether a layer specifies nothing. */
 export function isEmptyGridLook(layer: GridLookLayer | undefined): boolean {
-  return layer === undefined || GRID_LOOK_KEYS.every((key) => layer[key] === undefined);
+  return (
+    layer === undefined || (!layer.hidesZeros && GRID_LOOK_KEYS.every((key) => layer[key] === undefined))
+  );
 }
 
 /** Resolve every key of the look: sheet > file > browser, else the default. */
-export function resolveGridLook(layers: SettingLayers<GridLookLayer>): GridLook {
+export function resolveGridLook(layers: SettingLayers<Partial<GridLook>>): GridLook {
   const pick = <K extends keyof GridLook>(key: K): GridLook[K] =>
     resolveSetting<GridLook[K]>(
       { sheet: layers.sheet?.[key], file: layers.file?.[key], browser: layers.browser?.[key] },

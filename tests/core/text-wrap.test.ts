@@ -3,7 +3,9 @@ import { describe, expect, it } from 'vitest';
 import {
   countExplicitLines,
   countVisualLines,
+  type PlacedMeasure,
   rowHeightForLines,
+  wrapRanges,
   wrapVisualLines,
 } from '../../src/core/text-wrap';
 
@@ -145,5 +147,23 @@ describe('Chinese, Japanese and Korean text', () => {
   it('breaks a word after a hyphen that a letter follows, not before a number', () => {
     expect(lines('well-known', 60)).toEqual(['well-', 'known']);
     expect(lines('a -12', 40)).toEqual(['a', '-12']);
+  });
+});
+
+describe('wrapRanges', () => {
+  const lines = (value: string, own: PlacedMeasure, width: number, most = 12): string[] =>
+    wrapRanges(value, own, width, most).map(([start, end]) => value.slice(start, end));
+
+  it('breaks where wrapped lines break, and tells their places in the whole text', () => {
+    const value = 'one two\n\nthree four';
+    expect(lines(value, measure, 60)).toEqual(wrapVisualLines(value, measure, 60, 12));
+    expect(wrapRanges(value, measure, 60, 12)[3]).toEqual([9, 14]);
+    expect(lines(value, measure, 60, 2)).toHaveLength(2);
+  });
+
+  it('measures each piece where it is, as characters may be of several sizes', () => {
+    // What is after the break is twice as wide.
+    const wide: PlacedMeasure = (text, at) => text.length * (at >= 8 ? 20 : 10);
+    expect(lines('one two\none two', wide, 70)).toEqual(['one two', 'one', 'two']);
   });
 });

@@ -10,7 +10,7 @@ import {
 import type { ChartSpec } from '../../../workbook/sheet/charts';
 import { drawingColor, type Palette } from '../color';
 import { mapElements, onTag } from '../move/xml';
-import { FILLS, type Fitting, FONT_ORDER } from '../patch/object';
+import { FILLS, type Fitting, FONT_ORDER } from '../patch/fitting';
 import { onChild, withAttr } from '../raw-xml';
 import { child, childrenOf, descend, numAttr, type XmlNode } from '../xml';
 

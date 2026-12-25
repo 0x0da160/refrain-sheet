@@ -91,7 +91,7 @@ describe('the grid right-click menu (#396)', () => {
       t('menu.sheet.rowsAndColumns'),
       t('menu.sheet.filterSort'),
       t('menu.data.comment'),
-      t('menu.insert.cellLink'),
+      t('menu.insert.link'),
       t('menu.edit.revertCell'),
     ]);
   });

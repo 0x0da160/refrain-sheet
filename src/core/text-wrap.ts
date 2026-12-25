@@ -21,6 +21,8 @@
  */
 
 export type WrapMeasure = (text: string) => number;
+/** The same for `text` that starts at `at`; -1 for a space that may be anywhere. */
+export type PlacedMeasure = (text: string, at: number) => number;
 
 /** Characters that never start a line: they stay with what stands before them. */
 const CLOSING = new Set(
@@ -71,11 +73,11 @@ function unitEnd(segment: string, from: number): number {
  */
 function breakLines(
   segment: string,
-  measure: WrapMeasure,
+  measure: PlacedMeasure,
   contentWidth: number,
   take: (start: number, end: number) => boolean,
 ): void {
-  const spaceWidth = measure(' ');
+  const spaceWidth = measure(' ', -1);
   let start = 0; // of the line
   let end = 0; // of the last unit on it, its spaces left out
   let used = 0; // the width up to there
@@ -83,7 +85,7 @@ function breakLines(
   for (let at = 0; at < segment.length;) {
     const until = unitEnd(segment, at);
     const unit = segment.slice(at, until);
-    const width = unit === '' ? 0 : measure(unit);
+    const width = unit === '' ? 0 : measure(unit, at);
     if (used > 0 && used + gap + width > contentWidth) {
       if (!take(start, end)) return;
       start = at;
@@ -97,7 +99,7 @@ function breakLines(
       let from = at;
       let chunk = 0;
       for (const ch of unit) {
-        const chWidth = measure(ch);
+        const chWidth = measure(ch, from);
         if (chunk > 0 && chunk + chWidth > contentWidth) {
           if (!take(start, from)) return;
           start = from;
@@ -151,6 +153,38 @@ export function countVisualLines(
     }
   }
   return Math.max(1, Math.min(maxLines, total));
+}
+
+/**
+ * Where the wrapped lines of `value` start and end, at most `maxLines`, by the
+ * rules of {@link wrapVisualLines}. `measure` gets a place in all of `value`,
+ * for text whose parts are of different sizes.
+ */
+export function wrapRanges(
+  value: string,
+  measure: PlacedMeasure,
+  contentWidth: number,
+  maxLines: number,
+): Array<[start: number, end: number]> {
+  const lines: Array<[number, number]> = [];
+  let base = 0;
+  for (const segment of value.split('\n')) {
+    if (lines.length >= maxLines) {
+      break;
+    }
+    const start = base;
+    const own: PlacedMeasure = (text, at) => measure(text, at < 0 ? at : start + at);
+    if (segment === '' || own(segment, 0) <= contentWidth) {
+      lines.push([start, start + segment.length]);
+    } else {
+      breakLines(segment, own, contentWidth, (from, to) => {
+        lines.push([start + from, start + to]);
+        return lines.length < maxLines;
+      });
+    }
+    base += segment.length + 1;
+  }
+  return lines;
 }
 
 /** One segment's (no explicit newline) actual wrapped line strings — the same walk as `segmentLines`. */

@@ -49,6 +49,11 @@ export class TextSheetView {
     });
   }
 
+  /** Find marks its matches in the text (`SourceFindView`). */
+  get findSurface(): SourceEditor {
+    return this.editor;
+  }
+
   /** True when the active worksheet is a plain-text sheet — the caller hides the grid exactly when this is true. */
   get active(): boolean {
     return this.sync.active;

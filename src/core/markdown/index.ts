@@ -31,6 +31,7 @@
  * this module only ever produces plain block/inline AST nodes.
  */
 import { frontmatterOf } from './frontmatter';
+import { shownTextOf, type MarkdownLineSink, type ShownMarkdown } from './shown-text';
 
 export type MarkdownInline =
   | { type: 'text'; text: string }
@@ -138,6 +139,19 @@ export interface MarkdownBlockRange {
   end: number;
 }
 
+/** Where the lines being parsed start in the source, and who is told what they show. */
+interface LineTrace {
+  readonly starts: readonly number[];
+  readonly sink: MarkdownLineSink;
+}
+
+/** The text `source` shows when it is formatted, and where each part of it is in the source (`shown-text.ts`). */
+export function shownMarkdown(source: string): ShownMarkdown {
+  return shownTextOf(source, (lines, starts, sink) => {
+    parseBlocks(lines, undefined, 0, { starts, sink });
+  });
+}
+
 /**
  * {@link parseMarkdown}, plus where each top-level block sits in the source
  * (line indices after splitting on `\n`), so an editor can rewrite one
@@ -156,12 +170,14 @@ export function parseMarkdownRanges(source: string): MarkdownBlockRange[] {
   }));
 }
 
+type CodeBlock = Extract<MarkdownBlock, { type: 'codeBlock' }>;
+
 /** A fenced code block opened by `match` at line `i`; `next` is the line after its closing fence. */
 function readFencedCode(
   lines: string[],
   i: number,
   match: RegExpExecArray,
-): { block: MarkdownBlock; next: number } {
+): { block: CodeBlock; next: number } {
   const fenceChar = match[1][0];
   const fenceLen = match[1].length;
   const lang = match[2] || null;
@@ -201,7 +217,7 @@ function canOpenIndentedCode(lines: string[], i: number, previous: MarkdownBlock
  * and it ends at its last indented line, so any blank lines after that are
  * left to the caller.
  */
-function readIndentedCode(lines: string[], i: number): { block: MarkdownBlock; next: number } {
+function readIndentedCode(lines: string[], i: number): { block: CodeBlock; next: number } {
   const codeLines: string[] = [];
   let end = i;
   for (let next = i; next < lines.length; next++) {
@@ -220,21 +236,31 @@ function readIndentedCode(lines: string[], i: number): { block: MarkdownBlock; n
 }
 
 /** A pipe table starting at line `i` (header row + delimiter row), or null when there is none. */
-function readTable(lines: string[], i: number): { block: MarkdownBlock; next: number } | null {
+function readTable(
+  lines: string[],
+  i: number,
+  trace?: LineTrace,
+): { block: MarkdownBlock; next: number } | null {
   const line = lines[i];
   if (!line.includes('|') || i + 1 >= lines.length || !TABLE_DELIMITER_ROW_RE.test(lines[i + 1])) {
     return null;
   }
-  const delimiterCells = splitTableRow(lines[i + 1]);
+  const delimiterCells = splitTableRow(lines[i + 1]).map(cellText);
   if (delimiterCells.length === 0 || !delimiterCells.every((cell) => TABLE_DELIMITER_CELL_RE.test(cell))) {
     return null;
   }
-  const header = splitTableRow(line).map((cell) => parseInline(cell));
+  const readRow = (at: number): MarkdownInline[][] =>
+    splitTableRow(lines[at]).map((cell, column) => {
+      const nodes = parseInline(cellText(cell));
+      trace?.sink.cell(nodes, cell.raw, trace.starts[at] + cell.at, column === 0);
+      return nodes;
+    });
+  const header = readRow(i);
   const align = delimiterCells.map(tableCellAlign);
   let next = i + 2;
   const rows: MarkdownInline[][][] = [];
   while (next < lines.length && lines[next].trim() !== '' && lines[next].includes('|')) {
-    rows.push(splitTableRow(lines[next]).map((cell) => parseInline(cell)));
+    rows.push(readRow(next));
     next++;
   }
   return { block: { type: 'table', align, header, rows }, next };
@@ -252,10 +278,39 @@ function continuesParagraph(line: string): boolean {
   );
 }
 
+/**
+ * Tell `trace` the lines of a code block, whose first line of code is line
+ * `first`: each is what is left of its source line once the indent is off.
+ * An empty block shows no line.
+ */
+function traceCode(lines: string[], first: number, text: string, trace?: LineTrace): void {
+  if (!trace || text === '') {
+    return;
+  }
+  text.split('\n').forEach((code, k) => {
+    trace.sink.code(code, trace.starts[first + k] + lines[first + k].length - code.length);
+  });
+}
+
+/** The lines of a quote starting at line `i`, without their quote marks, traced from where that leaves them. */
+function quoteBody(
+  quoteLines: string[],
+  i: number,
+  trace?: LineTrace,
+): { lines: string[]; trace?: LineTrace } {
+  const lines = quoteLines.map((quoted) => quoted.replace(BLOCKQUOTE_STRIP_RE, ''));
+  if (!trace) {
+    return { lines };
+  }
+  const starts = lines.map((line, k) => trace.starts[i + k] + quoteLines[k].length - line.length);
+  return { lines, trace: { starts, sink: trace.sink } };
+}
+
 function parseBlocks(
   lines: string[],
   ranges?: Array<{ start: number; end: number }>,
   quoteDepth = 0,
+  trace?: LineTrace,
 ): MarkdownBlock[] {
   const blocks: MarkdownBlock[] = [];
   let i = 0;
@@ -266,6 +321,19 @@ function parseBlocks(
       ranges.push({ start, end: i });
     }
   };
+  // The content of line `at` that starts `tail` characters before the line's end.
+  const inline = (text: string, at: number, tail = text.length): MarkdownInline[] => {
+    const nodes = parseInline(text);
+    trace?.sink.text(nodes, trace.starts[at] + lines[at].length - tail);
+    return nodes;
+  };
+  // Lines `from` to `i` as one paragraph.
+  const paragraph = (from: number): MarkdownBlock => ({
+    type: 'paragraph',
+    children: lines
+      .slice(from, i)
+      .flatMap((line, k) => [...(k > 0 ? [{ type: 'break' as const }] : []), ...inline(line, from + k)]),
+  });
   while (i < lines.length) {
     mark();
     start = i;
@@ -280,6 +348,7 @@ function parseBlocks(
     if (fenceMatch) {
       const fence = readFencedCode(lines, i, fenceMatch);
       blocks.push(fence.block);
+      traceCode(lines, i + 1, fence.block.text, trace);
       i = fence.next;
       continue;
     }
@@ -287,6 +356,7 @@ function parseBlocks(
     if (CODE_INDENT_RE.test(line) && canOpenIndentedCode(lines, i, blocks[blocks.length - 1])) {
       const indented = readIndentedCode(lines, i);
       blocks.push(indented.block);
+      traceCode(lines, i, indented.block.text, trace);
       i = indented.next;
       continue;
     }
@@ -294,7 +364,8 @@ function parseBlocks(
     const headingMatch = HEADING_RE.exec(line);
     if (headingMatch) {
       const level = headingMatch[1].length as 1 | 2 | 3 | 4 | 5 | 6;
-      blocks.push({ type: 'heading', level, children: parseInline(headingMatch[2].trim()) });
+      const title = headingMatch[2];
+      blocks.push({ type: 'heading', level, children: inline(title.trim(), i, title.length) });
       i++;
       continue;
     }
@@ -306,27 +377,22 @@ function parseBlocks(
     }
 
     if (BLOCKQUOTE_RE.test(line)) {
-      const quoteLines: string[] = [];
       while (i < lines.length && BLOCKQUOTE_RE.test(lines[i])) {
-        quoteLines.push(lines[i]);
         i++;
       }
-      blocks.push(
-        quoteDepth < MAX_QUOTE_DEPTH
-          ? {
-              type: 'blockquote',
-              children: parseBlocks(
-                quoteLines.map((quoted) => quoted.replace(BLOCKQUOTE_STRIP_RE, '')),
-                undefined,
-                quoteDepth + 1,
-              ),
-            }
-          : { type: 'paragraph', children: parseInlineLines(quoteLines) },
-      );
+      if (quoteDepth < MAX_QUOTE_DEPTH) {
+        const body = quoteBody(lines.slice(start, i), start, trace);
+        blocks.push({
+          type: 'blockquote',
+          children: parseBlocks(body.lines, undefined, quoteDepth + 1, body.trace),
+        });
+      } else {
+        blocks.push(paragraph(start));
+      }
       continue;
     }
 
-    const table = readTable(lines, i);
+    const table = readTable(lines, i, trace);
     if (table) {
       blocks.push(table.block);
       i = table.next;
@@ -345,47 +411,58 @@ function parseBlocks(
         }
         const task = TASK_RE.exec(itemMatch[2]);
         tasks.push(task ? task[1] !== ' ' : null);
-        items.push(parseInline(task ? itemMatch[2].slice(task[0].length) : itemMatch[2]));
+        items.push(inline(task ? itemMatch[2].slice(task[0].length) : itemMatch[2], i));
         i++;
       }
       blocks.push({ type: 'list', ordered, items, ...(tasks.some((box) => box !== null) ? { tasks } : {}) });
       continue;
     }
 
-    const paraLines: string[] = [];
     while (i < lines.length && continuesParagraph(lines[i])) {
-      paraLines.push(lines[i]);
       i++;
     }
-    blocks.push({ type: 'paragraph', children: parseInlineLines(paraLines) });
+    blocks.push(paragraph(start));
   }
   mark();
   return blocks;
 }
 
+/** A table cell as the source has it (`\|` for a pipe), and where it starts in its line. */
+interface TableCell {
+  readonly raw: string;
+  readonly at: number;
+}
+
+/** What a table cell says: its source text with each `\|` as the pipe it stands for. */
+function cellText(cell: TableCell): string {
+  return cell.raw.replace(/\\\|/g, '|');
+}
+
 /** Split a table row on unescaped `|`, trimming a leading/trailing delimiter and each cell's whitespace. */
-function splitTableRow(line: string): string[] {
-  let trimmed = line.trim();
-  if (trimmed.startsWith('|')) {
-    trimmed = trimmed.slice(1);
+function splitTableRow(line: string): TableCell[] {
+  let start = line.length - line.trimStart().length;
+  let end = line.trimEnd().length;
+  if (line[start] === '|') {
+    start++;
   }
-  if (trimmed.endsWith('|') && !trimmed.endsWith('\\|')) {
-    trimmed = trimmed.slice(0, -1);
+  if (end > start && line[end - 1] === '|' && line[end - 2] !== '\\') {
+    end--;
   }
-  const cells: string[] = [];
-  let current = '';
-  for (let i = 0; i < trimmed.length; i++) {
-    if (trimmed[i] === '\\' && trimmed[i + 1] === '|') {
-      current += '|';
+  const cells: TableCell[] = [];
+  const push = (from: number, to: number): void => {
+    const cell = line.slice(from, to);
+    cells.push({ raw: cell.trim(), at: from + cell.length - cell.trimStart().length });
+  };
+  let from = start;
+  for (let i = start; i < end; i++) {
+    if (line[i] === '\\' && line[i + 1] === '|') {
       i++;
-    } else if (trimmed[i] === '|') {
-      cells.push(current.trim());
-      current = '';
-    } else {
-      current += trimmed[i];
+    } else if (line[i] === '|') {
+      push(from, i);
+      from = i + 1;
     }
   }
-  cells.push(current.trim());
+  push(from, end);
   return cells;
 }
 
@@ -397,17 +474,6 @@ function tableCellAlign(cell: string): MarkdownTableAlign {
   if (right) return 'right';
   if (left) return 'left';
   return null;
-}
-
-function parseInlineLines(lines: string[]): MarkdownInline[] {
-  const out: MarkdownInline[] = [];
-  lines.forEach((line, index) => {
-    if (index > 0) {
-      out.push({ type: 'break' });
-    }
-    out.push(...parseInline(line));
-  });
-  return out;
 }
 
 // Alternatives tried left-to-right; each captures its delimited content in

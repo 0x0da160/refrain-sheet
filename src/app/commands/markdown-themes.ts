@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MIT
 /**
- * Choosing a Markdown display theme and moving themes in and out as files
- * (`markdown.theme.*`, `markdown.exportTheme`, `markdown.importTheme`). The
+ * Choosing a Markdown display theme and the line spacing it is shown at, and
+ * moving themes in and out as files (`markdown.theme.*`,
+ * `markdown.lineSpacing`, `markdown.exportTheme`, `markdown.importTheme`). The
  * themes and their storage are `../markdown-theme.ts`; the theme file format
  * is `src/core/markdown/theme.ts`, which reads only known settings with bounded
  * values from a file.
@@ -16,7 +17,9 @@ import { t } from '../i18n';
 import {
   addUserMarkdownTheme,
   findMarkdownTheme,
+  getMarkdownLineSpacing,
   getMarkdownTheme,
+  setMarkdownLineSpacing,
   setMarkdownThemeId,
   type MarkdownThemeEntry,
 } from '../markdown-theme';
@@ -34,6 +37,17 @@ export function chooseMarkdownTheme(ctx: CommandContext, id: string): void {
   setMarkdownThemeId(theme.id);
   ctx.commands.markdownEditor?.applyTheme(theme.id, theme);
   ctx.state.emit('view');
+}
+
+/** Ask for the line spacing and show the Markdown sheet's views at it, in the theme they have now. */
+export async function chooseMarkdownLineSpacing(ctx: CommandContext): Promise<void> {
+  const spacing = await ctx.ui.chooseMarkdownLineSpacing(getMarkdownLineSpacing());
+  if (spacing === null) {
+    return;
+  }
+  setMarkdownLineSpacing(spacing);
+  const theme = getMarkdownTheme();
+  ctx.commands.markdownEditor?.applyTheme(theme.id, theme);
 }
 
 /** A file name for `theme`: its name with the characters file systems refuse replaced. */

@@ -1,18 +1,20 @@
 // SPDX-License-Identifier: MIT
 /**
- * The Markdown sheet's display theme: which theme is chosen, and the user's
- * own themes. Per-browser preferences kept in `localStorage` only, never in
- * a file: a theme changes how Markdown is shown, not the Markdown text. The
- * themes themselves (built-in settings, validation, the theme file format)
- * are `src/core/markdown/theme.ts`.
+ * The Markdown sheet's display theme: which theme is chosen, the user's own
+ * themes, and the line spacing any theme is shown at. Per-browser preferences
+ * kept in `localStorage` only, never in a file: they change how Markdown is
+ * shown, not the Markdown text. The themes themselves (built-in settings,
+ * validation, the theme file format) are `src/core/markdown/theme.ts`.
  */
 import {
   BUILT_IN_MARKDOWN_THEMES,
   builtInMarkdownTheme,
   cleanThemeName,
   isBuiltInMarkdownTheme,
+  isMarkdownLineSpacing,
   readThemeSettings,
   type BuiltInMarkdownTheme,
+  type MarkdownLineSpacing,
   type MarkdownThemeSettings,
   type MarkdownThemeSpec,
 } from '../core/markdown/theme';
@@ -21,6 +23,7 @@ import { safeStorageGet, safeStorageRemove, safeStorageSet } from './storage';
 
 const KEY = 'refrain-csv-html.markdownTheme';
 const USER_THEMES_KEY = 'refrain-csv-html.markdownThemes';
+const LINE_SPACING_KEY = 'refrain-csv-html.markdownLineSpacing';
 
 /** The most themes of their own a user keeps; importing or creating more is refused. */
 export const MAX_USER_MARKDOWN_THEMES = 50;
@@ -119,6 +122,21 @@ export function setMarkdownThemeId(id: string): void {
     safeStorageRemove(KEY);
   } else {
     safeStorageSet(KEY, id);
+  }
+}
+
+/** The chosen line spacing; the standard one when none is chosen. */
+export function getMarkdownLineSpacing(): MarkdownLineSpacing {
+  const stored = safeStorageGet(LINE_SPACING_KEY);
+  return isMarkdownLineSpacing(stored) ? stored : 'standard';
+}
+
+/** Choose a line spacing; the standard one is stored as no choice. */
+export function setMarkdownLineSpacing(spacing: MarkdownLineSpacing): void {
+  if (spacing === 'standard') {
+    safeStorageRemove(LINE_SPACING_KEY);
+  } else {
+    safeStorageSet(LINE_SPACING_KEY, spacing);
   }
 }
 

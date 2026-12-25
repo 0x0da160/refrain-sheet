@@ -11,7 +11,15 @@ import { moveTarget, planRangeMove, validateMove, type RangeMovePlan } from '../
 import type { RsfDocument } from '../../core/rsf/document';
 import { forEachIndexSliced, yieldToBrowser } from '../../core/scheduler';
 import { PatternTooSlow } from '../../core/pattern';
-import { replaceAllInValue, type CompiledQuery, type SearchScope } from '../../core/search';
+import { shownMarkdown } from '../../core/markdown';
+import { replaceAllInShownMarkdown } from '../../core/markdown/shown-text';
+import {
+  replaceAllInValue,
+  type CompiledQuery,
+  type ReplaceValueResult,
+  type SearchScope,
+} from '../../core/search';
+import type { Worksheet } from '../../core/workbook/worksheet';
 import type { AppState, Tab } from '../state';
 import { broughtFormats, styleOps } from '../state/entered';
 import { linkOps, linksOutside } from '../state/links';
@@ -49,6 +57,8 @@ export class RangeOpsCommands {
     private readonly state: AppState,
     private readonly ui: NotifyPort & EditDialogsPort,
     private readonly ensureRsf: (tab: Tab, reason: ConvertReason) => Promise<RsfDocument | null>,
+    /** Whether Markdown sheets show their formatted view, where Replace changes the text shown. */
+    private readonly markdownFormatted: () => boolean,
   ) {}
 
   /** Clear every cell in the selected range as one undoable operation.
@@ -303,8 +313,25 @@ export class RangeOpsCommands {
     }
   }
 
+  /**
+   * Replace every match in a cell of `sheet` (null for a CSV file): in a
+   * Markdown sheet that shows its formatted view, in the text it shows, so
+   * markup and link addresses the user does not see stay as they are.
+   */
+  private replaceIn(
+    sheet: Worksheet | null,
+    value: string,
+    query: CompiledQuery,
+    replacement: string,
+  ): ReplaceValueResult {
+    return sheet?.kind === 'markdown' && this.markdownFormatted()
+      ? replaceAllInShownMarkdown(shownMarkdown(value), query, replacement)
+      : replaceAllInValue(value, query, replacement);
+  }
+
   private replaceAllInTab(tab: Tab, query: CompiledQuery, replacement: string): Promise<ReplaceAllReport> {
     const doc = tab.doc;
+    const sheet = isWorkbook(doc) ? doc.activeSheet : null;
     // The keys of a JSONL file stay as they are (`withoutJsonlKeys`), so they are not counted.
     const top = isCsv(doc) && doc.jsonl !== null ? 1 : 0;
     const label = t('loading.replacing');
@@ -317,7 +344,7 @@ export class RangeOpsCommands {
           const row = r + top;
           const fieldCount = doc.fieldCount(row);
           for (let c = 0; c < fieldCount; c++) {
-            if (replaceAllInValue(doc.getValue(row, c), query, replacement).count > 0) {
+            if (this.replaceIn(sheet, doc.getValue(row, c), query, replacement).count > 0) {
               hits.push({ row, col: c });
             }
           }
@@ -338,7 +365,7 @@ export class RangeOpsCommands {
       let count = 0;
       for (const { row, col } of hits) {
         const current = doc.getValue(row, col);
-        const replaced = replaceAllInValue(current, query, replacement);
+        const replaced = this.replaceIn(sheet, current, query, replacement);
         if (replaced.count === 0) {
           continue;
         }
@@ -399,7 +426,7 @@ export class RangeOpsCommands {
           }
           const fieldCount = at.sheet.fieldCount(at.row);
           for (let c = 0; c < fieldCount; c++) {
-            if (replaceAllInValue(at.sheet.getValue(at.row, c), query, replacement).count > 0) {
+            if (this.replaceIn(at.sheet, at.sheet.getValue(at.row, c), query, replacement).count > 0) {
               found.push({ sheetId: at.sheet.id, row: at.row, col: c });
             }
           }
@@ -428,7 +455,7 @@ export class RangeOpsCommands {
     for (const hit of hits) {
       const sheet = doc.sheetById(hit.sheetId);
       previewCount += sheet
-        ? replaceAllInValue(sheet.getValue(hit.row, hit.col), query, replacement).count
+        ? this.replaceIn(sheet, sheet.getValue(hit.row, hit.col), query, replacement).count
         : 0;
     }
     const confirmed = await this.ui.confirmReplaceAllWorkbook({
@@ -456,7 +483,7 @@ export class RangeOpsCommands {
         continue;
       }
       const current = sheet.getValue(hit.row, hit.col);
-      const replaced = replaceAllInValue(current, query, replacement);
+      const replaced = this.replaceIn(sheet, current, query, replacement);
       if (replaced.count === 0) {
         skipped += 1;
         continue;

@@ -3,13 +3,14 @@ import type { AppState } from '../../app/state';
 import type { Commands } from '../../app/commands';
 import { t } from '../../app/i18n';
 import { isPhonePortrait } from '../../app/phone-layout';
-import { getMarkdownTheme } from '../../app/markdown-theme';
+import { getMarkdownLineSpacing, getMarkdownTheme } from '../../app/markdown-theme';
 import type { MarkdownThemeSettings } from '../../core/markdown/theme';
 import type { MarkdownEditorPort, MarkdownMark } from '../../app/ports/markdown-port';
 import type { MarkdownBlockKind } from '../../core/markdown/block-kinds';
 import { openMarkdownThemeEditor } from '../dialogs/markdown-theme-editor';
 import { setDockedPanelShown } from '../dialogs/side-panel';
 import { el } from '../dom';
+import type { FindSurface, SourceFindView } from '../find/occurrences';
 import { SourceEditor } from '../source/editor';
 import { syncScroll } from '../editor-preview-perf';
 import { renderMarkdownDocument } from './render';
@@ -53,9 +54,9 @@ type MarkdownMode = 'source' | 'visual';
  * document, edited in place; each edit writes the Markdown text back into
  * the textarea and commits through the same debounce, so what is saved is
  * always the Markdown text. The preview panel is hidden while it is on.
- * A sheet opens in visual mode (見たまま). The user's own choice of mode holds
- * until the page reloads; Find alone shows the text while it is open
- * (`showTextForFind`), since its matches are found and marked there.
+ * A sheet opens in visual mode (見たまま), and the user's own choice of mode
+ * holds until the page reloads. Find works in whichever is shown
+ * (`findSurface`): in visual mode it searches the text as it reads there.
  *
  * The source textarea and the preview pane keep their scroll positions in
  * sync proportionally in both directions (`syncScroll`, see
@@ -63,7 +64,7 @@ type MarkdownMode = 'source' | 'visual';
  * render itself is not coalesced/size-gated here, since re-parsing Markdown
  * on every keystroke has not shown the same cost.
  */
-export class MarkdownSheetView implements MarkdownEditorPort {
+export class MarkdownSheetView implements MarkdownEditorPort, SourceFindView {
   readonly element: HTMLElement;
   readonly panelElement: HTMLElement;
   /** The editing surface (see `SourceEditor`); `textarea` is its element. */
@@ -77,8 +78,8 @@ export class MarkdownSheetView implements MarkdownEditorPort {
   onToolsChange: (() => void) | null = null;
   /** Formatted (見たまま) at first; the user's own choice of mode then holds until the page reloads. */
   private mode: MarkdownMode = 'visual';
-  /** Set while Find has the text up in place of a formatted sheet; `releaseTextForFind` gives the formatted view back. */
-  private textForFind = false;
+  /** Called when Find has another surface to work in: the text or the formatted view took the other's place. */
+  onFindSurfaceChange: (() => void) | null = null;
   /** Whether the preview panel should be open while this view is active (View > Preview, or its header ×), not persisted across reloads. A phone starts with it closed, as JSON and YAML do: its panel is a whole-screen sheet that would cover the text. */
   private previewVisible = !isPhonePortrait();
 
@@ -153,7 +154,7 @@ export class MarkdownSheetView implements MarkdownEditorPort {
     });
     this.sync = new SourceSheetSync(state, commands, this.textarea, {
       kind: 'markdown',
-      load: (text) => this.load(text),
+      load: (text, fresh) => this.load(text, fresh),
     });
   }
 
@@ -199,9 +200,9 @@ export class MarkdownSheetView implements MarkdownEditorPort {
     this.visual.insertTable(placeholders, rows);
   }
 
-  /** Whether the preview panel is open: beside the Markdown text, chosen by the user (not while Find has it). */
+  /** Whether the preview panel is open: beside the Markdown text only. */
   previewShown(): boolean {
-    return this.previewVisible && this.mode === 'source' && !this.textForFind;
+    return this.previewVisible && this.mode === 'source';
   }
 
   setPreviewShown(shown: boolean): void {
@@ -209,10 +210,10 @@ export class MarkdownSheetView implements MarkdownEditorPort {
     this.updatePanelVisibility();
   }
 
-  /** Show the preview and the formatted view in theme `id` (see `theme-style.ts`). */
+  /** Show the preview and the formatted view in theme `id`, at the chosen line spacing (see `theme-style.ts`). */
   applyTheme(id: string, theme: MarkdownThemeSettings): void {
     for (const surface of [this.preview, this.visual.element]) {
-      applyMarkdownThemeStyle(surface, id, theme);
+      applyMarkdownThemeStyle(surface, id, theme, getMarkdownLineSpacing());
     }
   }
 
@@ -230,41 +231,10 @@ export class MarkdownSheetView implements MarkdownEditorPort {
 
   /** Switch between the Markdown text and the formatted, editable document. */
   setMode(mode: MarkdownMode): void {
-    // The user's own choice ends any switch Find made, even one that changes nothing.
-    this.textForFind = false;
-    if (mode !== this.mode) {
-      this.switchMode(mode);
-      (mode === 'visual' ? this.visual.element : this.textarea).focus();
+    if (mode === this.mode) {
       return;
     }
-    // The same mode, now the user's own: a Markdown view Find had up gets its preview back.
-    this.applyMode();
-    this.updatePanelVisibility();
-  }
-
-  /**
-   * Show the Markdown text while Find works in it: a formatted sheet switches
-   * to its text until Find closes (`releaseTextForFind`). Takes no focus, so
-   * the find field keeps it, and opens no preview panel: one more panel in the
-   * dock would collapse Find's.
-   */
-  showTextForFind(): void {
-    if (this.mode === 'visual') {
-      this.textForFind = true;
-      this.switchMode('source');
-    }
-  }
-
-  /** Bring the formatted view back when Find closes, if Find is what switched it. */
-  releaseTextForFind(): void {
-    if (this.textForFind) {
-      this.textForFind = false;
-      this.switchMode('visual');
-    }
-  }
-
-  /** Show `mode` without moving the focus. */
-  private switchMode(mode: MarkdownMode): void {
+    this.findSurface.setMatches([], -1, '');
     this.mode = mode;
     if (mode === 'visual') {
       this.visual.load(this.textarea.value);
@@ -272,6 +242,13 @@ export class MarkdownSheetView implements MarkdownEditorPort {
     }
     this.applyMode();
     this.updatePanelVisibility();
+    (mode === 'visual' ? this.visual.element : this.textarea).focus();
+    this.onFindSurfaceChange?.();
+  }
+
+  /** Find works in the view that is shown (`SourceFindView`). */
+  get findSurface(): FindSurface {
+    return this.mode === 'visual' ? this.visual.find : this.editor;
   }
 
   private applyMode(): void {
@@ -281,12 +258,9 @@ export class MarkdownSheetView implements MarkdownEditorPort {
     this.onToolsChange?.();
   }
 
-  /** Reconciles the panel's actual open/closed state with `previewVisible && active`, in the user's own Markdown view. */
+  /** Reconciles the panel's actual open/closed state with `previewShown() && active`. */
   private updatePanelVisibility(): void {
-    setDockedPanelShown(
-      this.panelElement,
-      this.previewVisible && this.active && this.mode === 'source' && !this.textForFind,
-    );
+    setDockedPanelShown(this.panelElement, this.previewShown() && this.active);
   }
 
   /** True when the active worksheet is a Markdown sheet — the caller hides the grid exactly when this is true. */
@@ -308,8 +282,6 @@ export class MarkdownSheetView implements MarkdownEditorPort {
     const shown = this.sync.refresh();
     if (shown === null) {
       this.element.hidden = true;
-      // Find's switch to the text was for this sheet only: the formatted view is back when it is shown again.
-      this.releaseTextForFind();
       this.updatePanelVisibility();
       return;
     }
@@ -326,12 +298,16 @@ export class MarkdownSheetView implements MarkdownEditorPort {
     this.sync.flushCommit();
   }
 
-  private load(text: string): void {
+  /** Show `text`; `fresh` when it is another document's, not this one's changed elsewhere (Undo, Replace). */
+  private load(text: string, fresh: boolean): void {
     this.editor.setValue(text);
     this.renderPreview();
     if (this.mode === 'visual') {
       this.visual.load(text);
       this.visual.setReadOnly(this.textarea.readOnly);
+    }
+    if (fresh) {
+      this.visual.find.forgetPlace();
     }
   }
 

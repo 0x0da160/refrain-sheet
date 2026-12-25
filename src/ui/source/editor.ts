@@ -13,6 +13,7 @@ import {
 } from '../../core/text-editing';
 import { el } from '../dom';
 import { markedText, type TextRange } from '../find/marks';
+import type { FindSurface } from '../find/occurrences';
 import { SourceCodeLayer } from './code-layer';
 
 /**
@@ -63,7 +64,7 @@ export interface SourceEditorOptions {
  * working exactly as for typed text; where that is unavailable the text is
  * spliced directly and an `input` event dispatched instead.
  */
-export class SourceEditor {
+export class SourceEditor implements FindSurface {
   readonly textarea: HTMLTextAreaElement;
   /**
    * The find highlights behind the text (see `setMatches`). A sibling of the
@@ -255,6 +256,11 @@ export class SourceEditor {
     this.textarea.classList.remove('find-matches');
     this.marks.hidden = true;
     this.marks.replaceChildren();
+  }
+
+  /** The selection, which a search goes on from. */
+  get findSelection(): TextRange {
+    return { start: this.textarea.selectionStart, end: this.textarea.selectionEnd };
   }
 
   /**

@@ -265,6 +265,7 @@ const COMMAND_IDS: readonly CommandId[] = [
   'markdown.theme.docs',
   'markdown.theme.book',
   'markdown.theme.contrast',
+  'markdown.lineSpacing',
   'markdown.themeEditor',
   'markdown.exportTheme',
   'markdown.importTheme',

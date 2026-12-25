@@ -156,7 +156,11 @@ describe.each(['the Rust core', 'TypeScript'])('XLSX, its cells read by %s', (re
       await drawn(`<twoCellAnchor>${FROM}${TO_THE_END}<sp/></twoCellAnchor>`, 3000),
     );
     expect(first.objects).toHaveLength(MAX_SHEET_OBJECTS);
-    expect(losses).toContainEqual(expect.stringMatching(/^shape: 3000 /));
+    // A figure is made up for those shown, and the others are left out.
+    expect(losses).toEqual([
+      `shape: ${3000 - MAX_SHEET_OBJECTS} at S`,
+      `shapeDetail: ${MAX_SHEET_OBJECTS} at S!A1`,
+    ]);
   });
 
   it('places thousands of shapes in groups and by pixels far down', async () => {

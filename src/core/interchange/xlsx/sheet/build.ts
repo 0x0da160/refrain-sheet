@@ -135,7 +135,10 @@ export class SheetBuilder implements SheetHandler {
   private revisit = false;
   /** The formula cells as the worksheet groups them. */
   private readonly runs = new FormulaRunBuilder();
+  /** The heights rows have in the file, px: those that only fit their text are negative. */
   private readonly heights = new Map<number, number>();
+  /** The rows with wrapped text that decides their height: the app measures it itself. */
+  private readonly fitted = new Set<number>();
   private readonly rowFormats = new Map<number, CellFormat>();
   private readonly formulas: FormulaReader;
   private readonly styleCache = new Map<CellFormat, Array<CellStyle | null | undefined>>();
@@ -295,7 +298,7 @@ export class SheetBuilder implements SheetHandler {
     cells[col] = input;
     this.reach(row, col);
     if (format.wrap && (this.heights.get(row) ?? 0) < 0) {
-      this.heights.delete(row); // the app measures wrapped text itself
+      this.fitted.add(row);
     }
   }
 
@@ -549,7 +552,7 @@ export class SheetBuilder implements SheetHandler {
     this.giveStyles(sheet);
     const heights = new Map<number, number>();
     for (const [row, px] of this.heights) {
-      if (row < sheet.rowCount) {
+      if (row < sheet.rowCount && !this.fitted.has(row)) {
         heights.set(row, clampRowHeight(Math.abs(px)));
       }
     }

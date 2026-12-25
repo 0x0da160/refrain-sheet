@@ -85,6 +85,32 @@ describe('typing a shape’s text on the shape', () => {
     expect(doc.objects[0].text).toBe('old');
   });
 
+  it('keeps the looks of the parts of the text that is typed over', () => {
+    const { grid, doc } = setup();
+    const runs = [
+      { text: 'red', textColor: '#ff0000' },
+      { text: ' and bold', bold: true as const },
+    ];
+    doc.setObjectsOn(undefined, [shape('s', 'rect', { text: 'red and bold', runs })]);
+    grid.refresh();
+    const spans = [...nodeOf(grid, 's').querySelectorAll<HTMLElement>('.sheet-object-text span span')];
+    expect(spans.map((span) => [span.textContent, span.style.color, span.style.fontWeight])).toEqual([
+      ['red', 'rgb(255, 0, 0)', 'normal'],
+      [' and bold', '', 'bold'],
+    ]);
+    doublePress(grid, 's');
+    const editor = field(grid)!;
+    editor.textContent = 'dark red and bold';
+    key(editor, { key: 'Enter', ctrlKey: true });
+    expect(doc.objects[0]).toMatchObject({
+      text: 'dark red and bold',
+      runs: [
+        { text: 'dark red', textColor: '#ff0000' },
+        { text: ' and bold', bold: true },
+      ],
+    });
+  });
+
   it('keeps the text when the editor loses focus, and Escape puts it back', () => {
     const { grid, doc } = setup();
     doc.setObjectsOn(undefined, [shape('a', 'ellipse', { text: 'x' }), shape('b', 'text')]);

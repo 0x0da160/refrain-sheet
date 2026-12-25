@@ -39,6 +39,7 @@ export const XLSX_IMPORT_LOSSES = [
   'chartDetail',
   'picture',
   'shape',
+  'shapeDetail',
   'macro',
 ] as const;
 export type XlsxImportLossKind = (typeof XLSX_IMPORT_LOSSES)[number];

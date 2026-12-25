@@ -206,6 +206,17 @@ themes.
     gradients, and fonts stay. A group is taken apart and made again only when
     other objects are in it. Something that stands in for what the app cannot
     read can be moved, but its content is not changed.
+  - A shape's figure has the name and the handles it has in the file
+    (`src/core/workbook/shape/`), and one drawn freely keeps its paths as shares of
+    its box (`src/core/interchange/xlsx/read/free-form.ts`). Figures, gradients,
+    dashes and heads the app has only something near for are shown as that and
+    listed (`shapeDetail`), as are shadows, solid bodies and warped letters. They
+    stay in the file, until the setting they belong to changes.
+  - The text of a shape (`src/core/interchange/xlsx/patch/shape-text.ts`): each
+    character that stays keeps the properties it has in the file, also those the app
+    does not have, and one typed over others takes theirs, on the screen
+    (`src/core/workbook/sheet/object-text.ts`) as in the file. Paragraphs whose text
+    does not change stay as they are, fields included.
   - A chart (`src/core/interchange/xlsx/chart/patch.ts`) keeps its part: the
     settings that changed are written into it, and its series are kept by their
     order. Bars that lie down or stand up, stacks and categories in the other

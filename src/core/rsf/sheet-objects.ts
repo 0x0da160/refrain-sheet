@@ -6,8 +6,12 @@
  * does not know is ignored.
  */
 import { cellLabel, parseRef } from '../formula';
+import type { OutlinePart } from '../workbook/shape';
+import { gradientFromJson, gradientToJson, runsFromJson, runsToJson } from './cell-style';
 import { chartFromJson, chartToJson } from './sheet-charts';
+import { objectRuns } from '../workbook/sheet/object-text';
 import {
+  MAX_OBJECT_TEXT_LENGTH,
   MAX_SHEET_OBJECTS,
   validateObject,
   type ObjectCrop,
@@ -22,17 +26,28 @@ const OPTIONAL_KEYS = [
   'rotation',
   'flipH',
   'flipV',
+  'shape',
+  'handles',
   'image',
   'crop',
   'aspectFree',
   'fill',
   'stroke',
   'strokeWidth',
+  'dash',
+  'startHead',
+  'endHead',
   'text',
   'textColor',
+  'fontFamily',
   'fontSize',
   'bold',
   'italic',
+  'underline',
+  'strike',
+  'textDirection',
+  'noWrap',
+  'textInsets',
   'align',
   'valign',
   'hidden',
@@ -57,8 +72,18 @@ export function objectsToJson(objects: readonly SheetObject[]): Json[] {
     for (const key of OPTIONAL_KEYS) {
       const value = o[key];
       if (value !== undefined) {
-        out[key] = typeof value === 'object' ? { ...value } : value;
+        out[key] = Array.isArray(value) ? [...value] : typeof value === 'object' ? { ...value } : value;
       }
+    }
+    if (o.outline) {
+      out.outline = o.outline.map((part) => ({ ...part }));
+    }
+    const runs = objectRuns(o);
+    if (runs) {
+      out.runs = runsToJson(runs);
+    }
+    if (o.fillGradient) {
+      out.fillGradient = gradientToJson(o.fillGradient);
     }
     if (o.chart) {
       out.chart = chartToJson(o.chart);
@@ -74,6 +99,24 @@ function cropFromJson(value: unknown, fail: Fail): ObjectCrop {
   }
   const { top, right, bottom, left } = value as { [key: string]: unknown };
   return { top, right, bottom, left } as ObjectCrop;
+}
+
+const isObject = (value: unknown): value is { [key: string]: unknown } =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+
+/** `[{ "d", "fill", "stroke" }]`, copied to exactly those keys (they are checked with the object). */
+function outlineFromJson(value: unknown, fail: Fail): OutlinePart[] {
+  if (!Array.isArray(value) || !value.every(isObject)) {
+    return fail();
+  }
+  return value.map(
+    ({ d, fill, stroke }) =>
+      ({
+        d,
+        ...(fill === undefined ? {} : { fill }),
+        ...(stroke === undefined ? {} : { stroke }),
+      }) as OutlinePart,
+  );
 }
 
 /** Reads a worksheet's `objects` array for a grid of `rows` × `cols`. */
@@ -113,6 +156,15 @@ export function objectsFromJson(value: unknown, rows: number, cols: number, fail
     }
     if (entry.crop !== undefined) {
       object.crop = cropFromJson(entry.crop, fail);
+    }
+    if (entry.outline !== undefined) {
+      object.outline = outlineFromJson(entry.outline, fail);
+    }
+    if (entry.runs !== undefined) {
+      object.runs = runsFromJson(entry.runs, MAX_OBJECT_TEXT_LENGTH, fail);
+    }
+    if (entry.fillGradient !== undefined) {
+      object.fillGradient = gradientFromJson(entry.fillGradient, fail);
     }
     if (entry.chart !== undefined) {
       object.chart = chartFromJson(entry.chart, fail);

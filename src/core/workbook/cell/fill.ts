@@ -71,6 +71,18 @@ export interface FillGradient {
 /** The most colors a gradient may have. */
 export const MAX_GRADIENT_STOPS = 32;
 
+/** Whether `gradient` is one that can be drawn, for one out of a file. */
+export function gradientValid({ angle, center, stops }: FillGradient): boolean {
+  const isShare = (value: unknown): boolean => typeof value === 'number' && value >= 0 && value <= 1;
+  return (
+    Array.isArray(stops) &&
+    stops.length >= 2 &&
+    stops.length <= MAX_GRADIENT_STOPS &&
+    stops.every(({ at, color }) => isShare(at) && /^#[0-9a-f]{6}$/.test(color)) &&
+    (center === undefined ? Number.isFinite(angle) : isShare(center.x) && isShare(center.y))
+  );
+}
+
 export const gradientsEqual = (a: FillGradient | undefined, b: FillGradient | undefined): boolean =>
   a === b || (a !== undefined && b !== undefined && JSON.stringify(a) === JSON.stringify(b));
 

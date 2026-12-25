@@ -261,7 +261,10 @@ function insertMenu(): MenuDef {
         icon: Shapes,
         submenu: [
           { labelKey: 'menu.insert.rectangle', command: 'insert.rectangle' },
+          { labelKey: 'menu.insert.roundedRectangle', command: 'insert.roundedRectangle' },
           { labelKey: 'menu.insert.ellipse', command: 'insert.ellipse' },
+          { labelKey: 'menu.insert.blockArrow', command: 'insert.blockArrow' },
+          { labelKey: 'menu.insert.balloon', command: 'insert.balloon' },
           { labelKey: 'menu.insert.line', command: 'insert.line' },
           { labelKey: 'menu.insert.arrow', command: 'insert.arrow' },
         ],

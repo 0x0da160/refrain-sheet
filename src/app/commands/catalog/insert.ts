@@ -2,15 +2,16 @@
 /** Insert menu: shapes, pictures and charts over the sheet, the object list and order commands, tables, and links of cells. */
 import { MAX_IMAGE_BYTES } from '../../../core/workbook/sheet/images';
 import { pickImageFile } from '../../file-access';
+import type { ShapeForm } from '../../../core/workbook/shape';
 import { ARRANGEMENTS, type Arrangement } from '../../../core/workbook/object-arrange';
 import type { ObjectOrder, ShapeKind } from '../objects';
 import { exportableObjects, exportObjectImage, type ObjectImageFormat } from '../object-export';
 import { formattingBlocked } from './format';
 import { hasCellSelection, sceneOf, withTab, type CommandContext, type CommandSpec } from './types';
 
-const shape = (kind: ShapeKind): CommandSpec =>
+const shape = (kind: ShapeKind, form?: ShapeForm): CommandSpec =>
   withTab(
-    (ctx, tab) => ctx.parts.objects.insert(tab, kind),
+    (ctx, tab) => ctx.parts.objects.insert(tab, kind, form),
     (ctx, tab) => ctx.parts.objects.canInsert(tab),
   );
 
@@ -50,6 +51,10 @@ const ARRANGE_COMMANDS = Object.fromEntries(
 export const INSERT_COMMANDS = {
   'insert.rectangle': shape('rect'),
   'insert.ellipse': shape('ellipse'),
+  // The rest of the forms are in the new shape's settings, which open beside the sheet.
+  'insert.roundedRectangle': shape('rect', 'roundRect'),
+  'insert.blockArrow': shape('rect', 'rightArrow'),
+  'insert.balloon': shape('rect', 'wedgeRoundRectCallout'),
   'insert.line': shape('line'),
   'insert.arrow': shape('arrow'),
   'insert.textBox': shape('text'),

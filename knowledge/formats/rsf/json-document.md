@@ -655,37 +655,69 @@ last is drawn on top). Each is anchored to a cell, so it moves when rows or
 columns are inserted or deleted before it, and moves without resizing when
 a row height or column width changes.
 
-| Key                        | Type   | Meaning                                                                            |
-| -------------------------- | ------ | ---------------------------------------------------------------------------------- |
-| `id`                       | string | 1–32 of `A-Z a-z 0-9 _ -`, unique in the worksheet.                                |
-| `name`                     | string | Shown in the object list: 1–100 characters, no control characters.                 |
-| `kind`                     | string | `rect`, `ellipse`, `line`, `arrow`, `text` (a text box), `image`, or `chart`.      |
-| `at`                       | string | The anchor cell, an A1 reference as the writer spells it, inside the worksheet.    |
-| `dx`, `dy`                 | number | The top-left corner's offset from the anchor cell's, in pixels at 100%, 0–1e5.     |
-| `width`, `height`          | number | The size in pixels at 100%, 0–100,000 (a straight line may be 0 either way).       |
-| `rotation`                 | number | Clockwise degrees, above 0 and below 360. Left out when 0.                         |
-| `flipH`, `flipV`           | `true` | A line or arrow starts at the right / bottom of its box instead of the left/top.   |
-|                            |        | An image is mirrored left to right / top to bottom.                                |
-| `fill`, `stroke`           | string | `#rrggbb` (lowercase) or `none`. Left out: the kind's default.                     |
-| `strokeWidth`              | number | Line width in pixels at 100%, 0.25–20.                                             |
-| `text`                     | string | The text on the shape, at most 10,000 characters.                                  |
-| `textColor`                | string | `#rrggbb` (lowercase).                                                             |
-| `fontSize`                 | number | Points, a half point from 6 to 96.                                                 |
-| `bold`, `italic`           | `true` | Text style.                                                                        |
-| `align`, `valign`          | string | `left`/`center`/`right` and `top`/`middle`/`bottom`.                               |
-| `hidden`                   | `true` | Not drawn or printed; still listed.                                                |
-| `lockPosition`, `lockEdit` | `true` | 配置を固定 (no move or resize) and 編集をロック (no move, resize, edit or delete). |
-| `image`                    | string | Image only, required: the id of its picture in the file's `images`.                |
-| `crop`                     | object | Image only: `{ "top", "right", "bottom", "left" }`, percent cut off each side.     |
-| `aspectFree`               | `true` | Image only: resizing may change its width-to-height ratio.                         |
-| `chart`                    | object | Chart only, required: the chart's type, cells and settings (Charts, below).        |
-| `group`                    | string | The group it belongs to: 1–32 of `A-Z a-z 0-9 _ -`, shared by every member.        |
+| Key                        | Type   | Meaning                                                                                 |
+| -------------------------- | ------ | --------------------------------------------------------------------------------------- |
+| `id`                       | string | 1–32 of `A-Z a-z 0-9 _ -`, unique in the worksheet.                                     |
+| `name`                     | string | Shown in the object list: 1–100 characters, no control characters.                      |
+| `kind`                     | string | `rect`, `ellipse`, `line`, `arrow`, `text` (a text box), `image`, or `chart`.           |
+| `at`                       | string | The anchor cell, an A1 reference as the writer spells it, inside the worksheet.         |
+| `dx`, `dy`                 | number | The top-left corner's offset from the anchor cell's, in pixels at 100%, 0–1e5.          |
+| `width`, `height`          | number | The size in pixels at 100%, 0–100,000 (a straight line may be 0 either way).            |
+| `rotation`                 | number | Clockwise degrees, above 0 and below 360. Left out when 0.                              |
+| `flipH`, `flipV`           | `true` | A line or arrow starts at the right / bottom of its box instead of the left/top.        |
+|                            |        | An image, or a rectangle with `shape` or `outline`, is mirrored.                        |
+| `shape`                    | string | Another figure than the kind’s own, or another way a line goes (below).                 |
+| `handles`                  | array  | With `shape` only: at most 16 numbers that bend it (below).                             |
+| `outline`                  | array  | Rectangle only, instead of `shape`: a figure drawn freely (below).                      |
+| `fill`, `stroke`           | string | `#rrggbb` (lowercase) or `none`. Left out: the kind's default.                          |
+| `fillGradient`             | object | Instead of the one color of `fill`, spelled as in a cell style.                         |
+| `strokeWidth`              | number | Line width in pixels at 100%, 0.25–20.                                                  |
+| `dash`                     | string | Of the line: `dash`, `dot` or `dashDot`. Left out: no gaps.                             |
+| `startHead`, `endHead`     | string | Arrow only: `triangle`, `open`, `stealth`, `diamond` or `oval`; also `none` at the end. |
+|                            |        | Left out: no head at the start, and a triangle at the end.                              |
+| `text`                     | string | The text on the shape, at most 10,000 characters.                                       |
+| `textColor`                | string | `#rrggbb` (lowercase).                                                                  |
+| `fontSize`                 | number | Points, a half point from 6 to 96.                                                      |
+| `fontFamily`               | string | As in a cell style.                                                                     |
+| `bold`, `italic`           | `true` | Text style.                                                                             |
+| `underline`, `strike`      | `true` | Text style.                                                                             |
+| `runs`                     | array  | Parts of `text` that look different, spelled as those of a cell; they inherit the rest. |
+| `textDirection`            | string | `vertical` (upright letters, downward), `right` or `left` (the line is turned).         |
+| `noWrap`                   | `true` | Long lines go on past the shape.                                                        |
+| `textInsets`               | array  | Left, top, right, bottom: how far text stays from the edges, 0–1,000 pixels at 100%.    |
+|                            |        | Left out: `[9.6, 4.8, 9.6, 4.8]`.                                                       |
+| `align`, `valign`          | string | `left`/`center`/`right` and `top`/`middle`/`bottom`.                                    |
+| `hidden`                   | `true` | Not drawn or printed; still listed.                                                     |
+| `lockPosition`, `lockEdit` | `true` | 配置を固定 (no move or resize) and 編集をロック (no move, resize, edit or delete).      |
+| `image`                    | string | Image only, required: the id of its picture in the file's `images`.                     |
+| `crop`                     | object | Image only: `{ "top", "right", "bottom", "left" }`, percent cut off each side.          |
+| `aspectFree`               | `true` | Image only: resizing may change its width-to-height ratio.                              |
+| `chart`                    | object | Chart only, required: the chart's type, cells and settings (Charts, below).             |
+| `group`                    | string | The group it belongs to: 1–32 of `A-Z a-z 0-9 _ -`, shared by every member.             |
+
+`shape` has the names drawing files have for the figures. A `rect` can be one of
+those in `src/core/workbook/shape/` (`roundRect`, `rightArrow`, `cloud`,
+`flowChartDecision` and about 140 others), and a `line` or an `arrow` one of
+`bentConnector2` to `bentConnector5` and `curvedConnector2` to
+`curvedConnector5`. `handles` has the values of the figure's handles in the
+order and units of those files: 100,000 for the whole of the size a handle is
+measured by, 60,000 for a degree. One that is left out is where it usually is
+(`src/core/workbook/shape/handles.ts`).
+
+`outline` lists 1 to 100 parts, each with `d`, a path in the spelling of SVG with
+the absolute commands `M`, `L`, `C` and `Z`, in which the box goes from 0 to 1 both
+ways; `fill` (`none`, or a shade of the shape's own: `lighten`, `lightenLess`,
+`darken`, `darkenLess`); and `stroke` (`false`: without a line). The paths are at most
+200,000 characters together.
 
 Anything else in a known key — a flag set to anything but `true`, an
 anchor spelled another way or outside the worksheet, a duplicate `id`, an
 unknown `kind`, or the key on a source worksheet — is `bad-shape`; more
 than 1,000 objects is `too-large`. Releases older than this key ignore it
-and show no shapes.
+and show no shapes. Those that have it and not the later keys, `shape`,
+`handles`, `outline`, `fillGradient`, `dash`, `startHead`, `endHead`,
+`fontFamily`, `underline`, `strike`, `runs`, `textDirection`, `noWrap` and
+`textInsets`, show the plain kind with the rest of its settings.
 
 Objects that share a `group` id are one group: the application picks,
 moves, copies and lines them up together, and each member keeps its own

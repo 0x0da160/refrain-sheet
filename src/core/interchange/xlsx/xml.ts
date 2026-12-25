@@ -448,6 +448,8 @@ export const XML_DECLARATION = '<?xml version="1.0" encoding="UTF-8" standalone=
 export const SPREADSHEET_NS = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main';
 export const RELATIONSHIP_NS = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
 export const DRAWING_NS = 'http://schemas.openxmlformats.org/drawingml/2006/main';
+export const SHEET_DRAWING_NS = 'http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing';
+export const CHART_NS = 'http://schemas.openxmlformats.org/drawingml/2006/chart';
 
 /** Characters XML 1.0 forbids outright: most controls, lone surrogates, U+FFFE and U+FFFF. */
 const ILLEGAL_CHARS =

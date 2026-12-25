@@ -70,7 +70,7 @@ import {
   val,
 } from './write';
 import { attrOf, mapElements } from '../move/xml';
-import { FILLS, Fitting, SHAPE_ORDER } from '../patch/object';
+import { FILLS, Fitting, SHAPE_ORDER } from '../patch/fitting';
 import {
   childOf,
   onChild,

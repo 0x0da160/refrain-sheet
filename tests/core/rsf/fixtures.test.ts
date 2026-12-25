@@ -38,6 +38,7 @@ import {
 } from '../../../src/core/rsf/codec';
 import type { ValidationRule } from '../../../src/core/workbook/validation/rule';
 import type { ChartSpec } from '../../../src/core/workbook/sheet/charts';
+import type { SheetObject } from '../../../src/core/workbook/sheet/objects';
 
 /** A 2 × 1 PNG (a red and a blue pixel). */
 const FIXTURE_PNG = new Uint8Array([
@@ -144,6 +145,62 @@ const grid: RsfWorksheetData = {
     [3, 0, '"quoted", comma'],
   ],
 };
+
+const SHAPES: ReadonlyArray<Partial<SheetObject>> = [
+  { shape: 'cloud' },
+  { shape: 'rightArrow', handles: [60_000, 25_000], flipH: true },
+  {
+    outline: [
+      { d: 'M0 0L1 0.25C1 0.5 0.5 1 0 1Z', fill: 'lighten' },
+      { d: 'M0 0L1 1', fill: 'none', stroke: false },
+    ],
+    flipV: true,
+  },
+  {
+    fill: '#ff0000',
+    fillGradient: {
+      angle: 45,
+      stops: [
+        { at: 0, color: '#ff0000' },
+        { at: 0.5, color: '#ffff00' },
+        { at: 1, color: '#0000ff' },
+      ],
+    },
+    dash: 'dash',
+  },
+  {
+    kind: 'ellipse',
+    fill: '#ffffff',
+    fillGradient: {
+      center: { x: 0.5, y: 0.25 },
+      stops: [
+        { at: 0, color: '#ffffff' },
+        { at: 1, color: '#336699' },
+      ],
+    },
+  },
+  { kind: 'line', shape: 'curvedConnector3', dash: 'dashDot' },
+  { kind: 'arrow', shape: 'bentConnector3', handles: [20_000], startHead: 'oval', endHead: 'none' },
+  { kind: 'arrow', dash: 'dot', startHead: 'triangle', endHead: 'stealth' },
+  {
+    kind: 'text',
+    text: 'down',
+    fontFamily: 'Yu Gothic',
+    underline: true,
+    strike: true,
+    textDirection: 'vertical',
+  },
+  {
+    text: 'E = mc2\nand more',
+    runs: [
+      { text: 'E = mc', bold: true, textColor: '#cc0000' },
+      { text: '2', script: 'super' },
+      { text: '\nand more', fontSize: 9, underline: true, doubleUnderline: true },
+    ],
+    noWrap: true,
+    textInsets: [0, 1.5, 0, 20],
+  },
+];
 
 /** A larger, repetitive sheet so the compressed fixture actually compresses. */
 const bulk: RsfWorksheetData = {
@@ -496,6 +553,26 @@ const legacyCases: FixtureCase[] = [
               lockPosition: true,
             },
           ],
+        },
+      ],
+    },
+  },
+  {
+    // Figures (`shape`, `handles`, `outline`), the way and the heads of lines, and the looks of fills and text.
+    file: 'shapes.rsf',
+    engine: 'wasm',
+    encodes: true,
+    data: {
+      delimiter: ',',
+      activeSheetId: 's1',
+      sheets: [
+        {
+          ...grid,
+          objects: SHAPES.map((own, i): SheetObject => ({
+            ...{ id: `o${i + 1}`, name: `Shape ${i + 1}`, kind: 'rect', row: i % 4, col: i % 3 },
+            ...{ dx: 0, dy: 0, width: 90, height: 60 },
+            ...own,
+          })),
         },
       ],
     },

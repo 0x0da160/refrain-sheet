@@ -56,10 +56,8 @@ import { axisFormat, codeOf, impliedPlace, LABEL_FLAGS, labelFormat, PLACES, UNI
 import { GROUPINGS, LEGEND_PLACES } from './read';
 import { POINT_PARTS, SIZES } from './layout';
 import { absoluteArea } from '../sheet/frame';
-import { DRAWING_NS, escapeXml, tag } from '../xml';
+import { CHART_NS, DRAWING_NS, escapeXml, tag } from '../xml';
 import { headingSize, textSize, titleSize } from './texts';
-
-const CHART_NS = 'http://schemas.openxmlformats.org/drawingml/2006/chart';
 
 /** The cells of one series, as references; null where it has none. */
 interface SeriesCells {

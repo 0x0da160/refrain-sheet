@@ -5,7 +5,7 @@
  * otherwise than before, down to a single attribute, so its other looks stay.
  */
 import { attrOf, onTag } from '../move/xml';
-import { FILLS, type Fitting, FONT_ORDER, LINE_ORDER, SHAPE_ORDER } from '../patch/object';
+import { FILLS, type Fitting, FONT_ORDER, LINE_ORDER, SHAPE_ORDER } from '../patch/fitting';
 import { onChild, takeApart, withAttr } from '../raw-xml';
 
 /** What is in the elements that are changed part by part, in the order of the format; others are replaced. */

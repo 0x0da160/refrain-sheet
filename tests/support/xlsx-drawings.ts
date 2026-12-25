@@ -35,6 +35,13 @@ import {
   sourcesOf,
   stackOf,
 } from '../../src/core/workbook/sheet/charts';
+import { handlesOf } from '../../src/core/workbook/shape';
+import {
+  charLooks,
+  TEXT_LOOKS,
+  withObjectText,
+  withTextLook,
+} from '../../src/core/workbook/sheet/object-text';
 import { objectDefaults, type SheetObject } from '../../src/core/workbook/sheet/objects';
 import type { Worksheet } from '../../src/core/workbook/worksheet';
 import { OpenXlsx, type SavedXlsx } from './xlsx-edits';
@@ -248,9 +255,18 @@ export function setObjects(
   });
 }
 
+/** `object` with `change`, its text and the looks of it changed as the app does that. */
+export function withChange(object: SheetObject, { text, ...change }: Partial<SheetObject>): SheetObject {
+  const next = TEXT_LOOKS.reduce((own, key) => (key in change ? withTextLook(own, key, change[key]) : own), {
+    ...object,
+    ...change,
+  });
+  return text === undefined || text === object.text ? next : withObjectText(next, text);
+}
+
 /** Change the object called `name`. */
 export const setObject = (book: OpenXlsx, name: string, change: Partial<SheetObject>): void =>
-  setObjects(book, (all) => all.map((own) => (own.name === name ? { ...own, ...change } : own)));
+  setObjects(book, (all) => all.map((own) => (own.name === name ? withChange(own, change) : own)));
 
 /** `objects` with those of a group next to each other, as a file has them. */
 const stacked = (objects: readonly SheetObject[]): SheetObject[] =>
@@ -412,6 +428,42 @@ function chartLooks(chart: ChartSpec, doc: RsfDocument): object {
   };
 }
 
+/** The settings of a shape's text, which say nothing without one. */
+const OF_TEXT = [
+  ...(['text', 'runs', ...TEXT_LOOKS] as const),
+  ...(['align', 'valign', 'textDirection', 'noWrap', 'textInsets'] as const),
+];
+
+/** How the text of a shape looks, for each character; a line break has no look. */
+const textLooks = (object: SheetObject): unknown[] =>
+  charLooks(object).flatMap(({ script, doubleUnderline, ...look }, i) =>
+    object.text![i] === '\n'
+      ? []
+      : [
+          {
+            ...{ bold: !!look.bold, italic: !!look.italic, strike: !!look.strike },
+            ...{ underline: look.underline ? (doubleUnderline ? 2 : 1) : 0 },
+            ...{ color: look.textColor ?? '#000000', size: look.fontSize ?? 10, font: look.fontFamily },
+            script: script === 'baseline' ? undefined : script,
+          },
+        ],
+  );
+
+/** A straight arrow with a head at its start alone as the one that starts at its other end, which looks the same. */
+function facingOnward<T extends Partial<SheetObject>>(object: T): T {
+  const { kind, shape: form, startHead, endHead, flipH, flipV } = object;
+  if (kind !== 'arrow' || form || !startHead || endHead !== 'none') {
+    return endHead === 'triangle' ? { ...object, endHead: undefined } : object;
+  }
+  return {
+    ...object,
+    startHead: undefined,
+    endHead: startHead === 'triangle' ? undefined : startHead,
+    flipH: flipH ? undefined : true,
+    flipV: flipV ? undefined : true,
+  };
+}
+
 /** The objects of a worksheet as they look, whatever their ids are. */
 export function looksOf(sheet: Worksheet, doc: RsfDocument): unknown[] {
   const { images } = doc;
@@ -424,19 +476,26 @@ export function looksOf(sheet: Worksheet, doc: RsfDocument): unknown[] {
     const kind = isBox ? 'rect' : object.kind;
     const isDrawn = kind !== 'image' && kind !== 'chart';
     const { fill, ...line } = objectDefaults(object.kind);
-    const text = { fontSize: 10, textColor: '#000000', align: line.align, valign: line.valign };
+    const text = { align: line.align, valign: line.valign };
     const defaults = {
       ...(isDrawn ? { stroke: line.stroke, strokeWidth: line.strokeWidth } : {}),
       ...(isDrawn && kind !== 'line' && kind !== 'arrow' ? { fill, ...(object.text ? text : {}) } : {}),
     };
-    const shown = { ...object, kind, aspectFree: undefined };
-    if (!shown.text) {
-      // Without text its look says nothing.
-      for (const key of ['text', 'fontSize', 'textColor', 'bold', 'italic', 'align', 'valign'] as const) {
-        delete shown[key];
-      }
+    const { shape: form, handles, fillGradient } = object;
+    const shown = {
+      ...facingOnward(object),
+      kind,
+      aspectFree: undefined,
+      handles: form && handlesOf(form, handles),
+      fillGradient: paint === 'none' ? undefined : fillGradient,
+    };
+    const { id = '' } = object as Partial<SheetObject>;
+    const looks = shown.text ? textLooks({ ...object, id }) : undefined;
+    for (const key of shown.text ? (['runs', ...TEXT_LOOKS] as const) : OF_TEXT) {
+      delete shown[key];
     }
     return {
+      ...(looks ? { looks } : {}),
       ...defaults,
       ...Object.fromEntries(Object.entries(shown).filter(([, value]) => value !== undefined)),
       ...(own === undefined ? {} : { group: groups.get(own) }),

@@ -6,15 +6,20 @@
  * as an `<img>` (where an SVG picture's scripts never run). Colours come only from validated `#rrggbb` values and
  * text is set with `textContent`, never parsed as markup.
  */
+import { fontFamilyCss } from '../app/cell-fonts';
+import { t } from '../app/i18n';
 import type { RsfDocument } from '../core/rsf/document';
 import { chartData } from '../core/workbook/chart/data';
 import { bytesToBase64, type SheetImage } from '../core/workbook/sheet/images';
+import type { CellStyle } from '../core/workbook/cell/style';
+import { objectRuns, TEXT_INSETS } from '../core/workbook/sheet/object-text';
 import { isLineKind, objectDefaults, type SheetObject } from '../core/workbook/sheet/objects';
 import { buildChartSvg } from './chart/view';
 import { CHART_WORDS } from './chart/words';
 import { el } from './dom';
 import { fontSizeCss } from './font-choices';
-import { svgNode } from './svg';
+import { richTextNodes } from './rich-text-render';
+import { shapeSvg, textAreaOf } from './shape-svg';
 
 /** A box in grid-canvas pixels (already zoomed). */
 export interface ObjectBox {
@@ -24,100 +29,9 @@ export interface ObjectBox {
   h: number;
 }
 
-/** A line or arrow's start and end points inside its box (see `SheetObject.flipH`). */
-export function lineEnds(
-  o: SheetObject,
-  w: number,
-  h: number,
-): { x1: number; y1: number; x2: number; y2: number } {
-  const x1 = o.flipH ? w : 0;
-  const y1 = o.flipV ? h : 0;
-  return { x1, y1, x2: w - x1, y2: h - y1 };
-}
-
-/** The shape's SVG, `w` × `h` pixels, drawn at `zoom`. */
-export function shapeSvg(o: SheetObject, w: number, h: number, zoom: number): SVGElement {
-  const d = objectDefaults(o.kind);
-  const fill = o.fill ?? d.fill;
-  const stroke = o.stroke ?? d.stroke;
-  const width = (o.strokeWidth ?? d.strokeWidth) * zoom;
-  const svg = svgNode('svg', {
-    class: 'sheet-object-shape',
-    width: Math.max(w, 1),
-    height: Math.max(h, 1),
-    'aria-hidden': 'true',
-  });
-  const paint = { fill, stroke, 'stroke-width': stroke === 'none' ? 0 : width };
-  if (o.kind === 'rect' || o.kind === 'text') {
-    const inset = stroke === 'none' ? 0 : width / 2;
-    svg.append(
-      svgNode('rect', {
-        x: inset,
-        y: inset,
-        width: Math.max(0, w - 2 * inset),
-        height: Math.max(0, h - 2 * inset),
-        ...paint,
-      }),
-    );
-  } else if (o.kind === 'ellipse') {
-    const inset = stroke === 'none' ? 0 : width / 2;
-    svg.append(
-      svgNode('ellipse', {
-        cx: w / 2,
-        cy: h / 2,
-        rx: Math.max(0, w / 2 - inset),
-        ry: Math.max(0, h / 2 - inset),
-        ...paint,
-      }),
-    );
-  } else {
-    const { x1, y1, x2, y2 } = lineEnds(o, w, h);
-    const color = stroke === 'none' ? 'transparent' : stroke;
-    // A wide invisible stroke underneath, so a thin line is easy to pick.
-    svg.append(
-      svgNode('line', {
-        x1,
-        y1,
-        x2,
-        y2,
-        class: 'sheet-object-hit',
-        stroke: 'transparent',
-        'stroke-width': 12,
-      }),
-    );
-    let endX = x2;
-    let endY = y2;
-    if (o.kind === 'arrow') {
-      const length = Math.hypot(x2 - x1, y2 - y1) || 1;
-      const ux = (x2 - x1) / length;
-      const uy = (y2 - y1) / length;
-      const head = Math.max(8 * zoom, width * 3.5);
-      const back = { x: x2 - ux * head, y: y2 - uy * head };
-      const side = head * 0.45;
-      svg.append(
-        svgNode('polygon', {
-          points: `${x2},${y2} ${back.x - uy * side},${back.y + ux * side} ${back.x + uy * side},${back.y - ux * side}`,
-          fill: color,
-        }),
-      );
-      // The line stops inside the head, so its end does not poke through the tip.
-      endX = x2 - ux * head * 0.6;
-      endY = y2 - uy * head * 0.6;
-    }
-    svg.append(
-      svgNode('line', {
-        x1,
-        y1,
-        x2: endX,
-        y2: endY,
-        stroke: color,
-        'stroke-width': width,
-        'stroke-linecap': 'round',
-      }),
-    );
-  }
-  return svg;
-}
+/** What the settings of an object are called after: the figure of a shape, else its kind. */
+export const objectTypeName = ({ kind, shape, outline }: SheetObject): string =>
+  t(outline ? 'panel.objects.shape.free' : shape ? `shape.${shape}` : `object.kind.${kind}`);
 
 const dataUrls = new WeakMap<Uint8Array, string>();
 
@@ -191,25 +105,46 @@ export function buildObjectElement(
   node.append(shapeSvg(o, box.w, box.h, zoom));
   if (!isLineKind(o.kind) && o.text) {
     const text = objectTextBox(o);
-    text.append(el('span', { text: o.text }));
+    const runs = objectRuns(o);
+    // Each part says which lines it has: those of the box would go through all of them.
+    if (runs) text.style.textDecoration = 'none';
+    text.append(el('span', {}, runs ? richTextNodes(runs, wholeLook(o)) : [o.text]));
     node.append(text);
   }
   return node;
 }
 
+const wholeLook = ({ bold, italic, underline, strike }: SheetObject): CellStyle => ({
+  ...{ bold, italic, underline, strike },
+});
+
 /** The box a shape's text sits in, laid out and styled as the shape asks (its text goes inside). */
 export function objectTextBox(o: SheetObject): HTMLElement {
   const d = objectDefaults(o.kind);
+  const direction = (o.textDirection ? ` text-${o.textDirection}` : '') + (o.noWrap ? ' text-no-wrap' : '');
   const text = el('div', {
-    className: `sheet-object-text align-${o.align ?? d.align} valign-${o.valign ?? d.valign}`,
+    className: `sheet-object-text align-${o.align ?? d.align} valign-${o.valign ?? d.valign}${direction}`,
   });
+  // The area is kept free by padding, so text too long for it is cut off only where the shape's box ends.
+  const [left, top, right, bottom] = textAreaOf(o, o.width, o.height);
+  const [atLeft, atTop, atRight, atBottom] = o.textInsets ?? TEXT_INSETS;
+  const sides = [top + atTop, o.width - right + atRight, o.height - bottom + atBottom, left + atLeft];
+  // Turned around with its box: text to the left, laid out as text to the right, and that of a shape upside down.
+  const isTurned = (o.textDirection === 'left') !== (o.flipV === true);
+  if (isTurned) text.style.transform = 'rotate(180deg)';
+  text.style.padding = (isTurned ? [sides[2], sides[3], sides[0], sides[1]] : sides)
+    .map((px) => `calc(${Math.round(px * 100) / 100}px * var(--sheet-zoom, 1))`)
+    .join(' ');
   // Text on a filled shape is black unless chosen, whatever the theme (the
   // fill is the file's own colour); on no fill it follows the sheet's text.
   const color = o.textColor ?? ((o.fill ?? d.fill) === 'none' ? '' : '#000000');
   if (color) text.style.color = color;
+  if (o.fontFamily) text.style.fontFamily = fontFamilyCss(o.fontFamily);
   if (o.fontSize) text.style.fontSize = fontSizeCss(o.fontSize);
   if (o.bold) text.style.fontWeight = '700';
   if (o.italic) text.style.fontStyle = 'italic';
+  const lines = [o.underline ? 'underline' : '', o.strike ? 'line-through' : ''].filter(Boolean).join(' ');
+  if (lines) text.style.textDecoration = lines;
   return text;
 }
 

@@ -38,10 +38,15 @@ interface Around {
   sheet?: Partial<TestSheet>;
   parts?: Record<string, string | Uint8Array>;
   rels?: NonNullable<TestSheet['rels']>;
+  styles?: string;
 }
 
-function read(anchors: string, { sheet = {}, parts = {}, rels = [] }: Around = {}): Promise<ReadBook> {
+function read(
+  anchors: string,
+  { sheet = {}, parts = {}, rels = [], styles }: Around = {},
+): Promise<ReadBook> {
   return readBook({
+    ...(styles === undefined ? {} : { styles }),
     sheets: [
       {
         name: 'S',
@@ -90,7 +95,7 @@ describe('objects read from an .xlsx file', () => {
           '<a:xfrm rot="10800000"/><a:prstGeom prst="ellipse"/>' +
             '<a:solidFill><a:srgbClr val="FFEEDD"/></a:solidFill>' +
             `<a:ln w="${px(2)}"><a:solidFill><a:srgbClr val="112233"/></a:solidFill></a:ln>`,
-          `<a:p><a:pPr algn="r"/>${run('one')}</a:p><a:p>${run('two')}</a:p>`,
+          `<a:p><a:pPr algn="r"/>${run('one')}</a:p><a:p><a:pPr algn="r"/>${run('two')}</a:p>`,
         ),
       ),
     );
@@ -159,6 +164,23 @@ describe('objects read from an .xlsx file', () => {
     expect(first).toMatchObject({ rotation: 90, width: 100, height: 40, row: 0, col: 0, dx: 3, dy: 4 });
   });
 
+  it('has a shape as high as the rows are in the file, those that fit wrapped text included', async () => {
+    const box = anchor(shape('<a:prstGeom prst="rect"/>')).replace(
+      /<xdr:ext [^>]*>/,
+      '<xdr:to><xdr:col>3</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>4</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:to>',
+    );
+    const rows =
+      '<sheetData><row r="4" ht="60"><c r="A4" s="1" t="inlineStr"><is><t>wrapped</t></is></c></row></sheetData>';
+    const styles = '<cellXfs count="2"><xf/><xf applyAlignment="1"><alignment wrapText="1"/></xf></cellXfs>';
+    const { first } = await read(box.replaceAll('oneCellAnchor', 'twoCellAnchor'), {
+      sheet: { xml: `${rows}<drawing r:id="rId1"/>` },
+      styles,
+    });
+    // The app has no height for the row: it measures the text.
+    expect(first.rowHeights.has(3)).toBe(false);
+    expect(first.objects[0].height).toBe(20 + 80 - 4);
+  });
+
   it('reads shares with a percent sign, as the strict variant of the format has them', async () => {
     const dark = '<a:solidFill><a:srgbClr val="FF8040"><a:lumMod val="50%"/></a:srgbClr></a:solidFill>';
     const usual = dark.replace('50%', '50000');
@@ -170,11 +192,181 @@ describe('objects read from an .xlsx file', () => {
   });
 
   it('gives a shape it does not have the nearest one, and leaves out a picture it cannot show', async () => {
-    const book = await read(anchor(shape('<a:prstGeom prst="cloud"/>'), 0, 0) + anchor(picture(), 0, 4), {
+    const book = await read(anchor(shape('<a:prstGeom prst="gear6"/>'), 0, 0) + anchor(picture(), 0, 4), {
       parts: { 'xl/media/image1.png': new TextEncoder().encode('GIF89a') },
     });
     expect(only(book).kind).toBe('rect');
-    expect(book.losses).toEqual(['picture: 1 at S!A5', 'shape: 1 at S!A1']);
+    expect(book.losses).toEqual(['picture: 1 at S!A5', 'shapeDetail: 1 at S!A1']);
+  });
+
+  it('reads a figure with its handles, and leaves out those that are where they usually are', async () => {
+    const guides = (...list: number[]): string =>
+      `<a:avLst>${list.map((v, i) => `<a:gd name="adj${i + 1}" fmla="val ${v}"/>`).join('')}</a:avLst>`;
+    const arrow = (list: string): string =>
+      anchor(shape(`<a:prstGeom prst="rightArrow">${list}</a:prstGeom>`));
+    expect(only(await read(arrow(guides(70000, 50000))))).toMatchObject({
+      kind: 'rect',
+      shape: 'rightArrow',
+      handles: [70000, 50000],
+    });
+    expect(only(await read(arrow(guides(50000, 50000))))).not.toHaveProperty('handles');
+    const round =
+      '<a:prstGeom prst="roundRect"><a:avLst><a:gd name="adj" fmla="val 5000"/></a:avLst></a:prstGeom>';
+    const mirrored = await read(anchor(shape(`<a:xfrm flipH="1"/>${round}`)));
+    expect(only(mirrored)).toMatchObject({ shape: 'roundRect', handles: [5000], flipH: true });
+    expect(mirrored.losses).toEqual([]);
+    // A plain rectangle looks the same mirrored.
+    expect(
+      only(await read(anchor(shape('<a:xfrm flipH="1"/><a:prstGeom prst="rect"/>')))),
+    ).not.toHaveProperty('flipH');
+  });
+
+  it('reads a figure drawn by hand, worked out from its guides', async () => {
+    const pt = (x: string | number, y: string | number): string => `<a:pt x="${x}" y="${y}"/>`;
+    const custom =
+      '<a:custGeom><a:avLst><a:gd name="cut" fmla="val 25000"/></a:avLst>' +
+      '<a:gdLst><a:gd name="x1" fmla="*/ w cut 100000"/><a:gd name="x2" fmla="+- r 0 x1"/></a:gdLst><a:pathLst>' +
+      `<a:path><a:moveTo>${pt('x1', 't')}</a:moveTo><a:lnTo>${pt('x2', 0)}</a:lnTo><a:lnTo>${pt('r', 'b')}</a:lnTo>` +
+      `<a:close/></a:path><a:path w="200" h="100" fill="none"><a:moveTo>${pt(0, 50)}</a:moveTo>` +
+      '<a:arcTo wR="100" hR="50" stAng="cd2" swAng="cd4"/>' +
+      `<a:quadBezTo>${pt(200, 0)}${pt(200, 50)}</a:quadBezTo></a:path></a:pathLst></a:custGeom>`;
+    const book = await read(
+      anchor(shape(`<a:xfrm><a:off x="0" y="0"/><a:ext cx="${px(100)}" cy="${px(50)}"/></a:xfrm>${custom}`)),
+    );
+    const { kind, outline } = only(book);
+    expect(kind).toBe('rect');
+    expect(outline).toEqual([
+      { d: 'M0.25 0L0.75 0L1 1Z' },
+      {
+        // A quarter of an ellipse from the left to the top, then a curve on to the right.
+        d: 'M0 0.5C0 0.223858 0.223858 0 0.5 0C0.833333 0 1 0.166667 1 0.5',
+        fill: 'none',
+      },
+    ]);
+    expect(book.losses).toEqual([]);
+    // One without anything to draw is the box it is in, which looks otherwise.
+    const empty = await read(anchor(shape('<a:custGeom><a:pathLst/></a:custGeom>')));
+    expect(only(empty)).not.toHaveProperty('outline');
+    expect(empty.losses).toEqual(['shapeDetail: 1 at S!B3']);
+  });
+
+  it('reads the heads, the gaps and the way of a line', async () => {
+    const line = (preset: string, look: string): string =>
+      anchor(shape(`<a:prstGeom prst="${preset}"/><a:ln w="${px(2)}">${look}</a:ln>`));
+    const lined = async (preset: string, look: string): Promise<SheetObject> => {
+      const book = await read(line(preset, look));
+      expect(book.losses).toEqual([]);
+      return only(book);
+    };
+    expect(await lined('straightConnector1', '<a:prstDash val="lgDash"/>')).toMatchObject({
+      kind: 'line',
+      dash: 'dash',
+    });
+    const both = await lined('line', '<a:headEnd type="oval"/><a:tailEnd type="arrow"/>');
+    expect(both).toMatchObject({ kind: 'arrow', startHead: 'oval', endHead: 'open' });
+    // One that points back starts from the other corner.
+    const back = await lined('line', '<a:headEnd type="stealth"/>');
+    expect(back).toMatchObject({ kind: 'arrow', endHead: 'stealth', flipH: true, flipV: true });
+    expect(back).not.toHaveProperty('startHead');
+    // Where it bends depends on where it starts, so a bent one stays.
+    const bent = await lined('bentConnector3', '<a:headEnd type="triangle"/><a:tailEnd type="none"/>');
+    expect(bent).toMatchObject({
+      kind: 'arrow',
+      shape: 'bentConnector3',
+      startHead: 'triangle',
+      endHead: 'none',
+    });
+    expect(bent).not.toHaveProperty('flipH');
+  });
+
+  it('reads the colors a fill goes through, and tells of looks it does not have', async () => {
+    const stops = ['FF0000', '00FF00']
+      .map((color, i) => `<a:gs pos="${i * 100000}"><a:srgbClr val="${color}"/></a:gs>`)
+      .join('');
+    const filled = (way: string): string =>
+      anchor(shape(`<a:prstGeom prst="rect"/><a:gradFill><a:gsLst>${stops}</a:gsLst>${way}</a:gradFill>`));
+    const colors = [
+      { at: 0, color: '#ff0000' },
+      { at: 1, color: '#00ff00' },
+    ];
+    const across = await read(filled('<a:lin ang="2700000"/>'));
+    expect(only(across)).toMatchObject({ fill: '#ff0000', fillGradient: { angle: 45, stops: colors } });
+    expect(across.losses).toEqual([]);
+    const outward = '<a:path path="circle"><a:fillToRect l="50000" t="100000" r="50000"/></a:path>';
+    expect(only(await read(filled(outward))).fillGradient).toEqual({
+      center: { x: 0.5, y: 1 },
+      stops: colors,
+    });
+    const shadow = '<a:effectLst><a:outerShdw/></a:effectLst>';
+    const { losses } = await read(anchor(shape(`<a:prstGeom prst="rect"/>${shadow}`)));
+    expect(losses).toEqual(['shapeDetail: 1 at S!B3']);
+  });
+
+  it('reads the font, the lines and the direction of a text', async () => {
+    const text = (look: string, way: string): string =>
+      anchor(
+        shape('<a:prstGeom prst="rect"/>', `<a:p><a:r>${look}<a:t>words</a:t></a:r></a:p>`).replace(
+          'anchor="ctr"',
+          `anchor="b" vert="${way}"`,
+        ),
+      );
+    const look = '<a:rPr u="sng" strike="sngStrike"><a:latin typeface="Arial"/></a:rPr>';
+    expect(only(await read(text(look, 'eaVert')))).toMatchObject({
+      ...{ fontFamily: 'Arial', underline: true, strike: true, textDirection: 'vertical', valign: 'bottom' },
+    });
+    const plain = '<a:rPr u="none" strike="noStrike"><a:latin typeface="+mn-lt"/></a:rPr>';
+    const own = only(await read(text(plain, 'vert270')));
+    expect(own.textDirection).toBe('left');
+    for (const key of ['fontFamily', 'underline', 'strike']) {
+      expect(own).not.toHaveProperty(key);
+    }
+  });
+
+  it('reads the parts of a text that look different, and how it is laid out', async () => {
+    const run = (look: string, words: string): string =>
+      `<a:r><a:rPr sz="1100" ${look}</a:rPr><a:t>${words}</a:t></a:r>`;
+    const color = (hex: string): string => `<a:solidFill><a:srgbClr val="${hex}"/></a:solidFill>`;
+    const words =
+      `<a:p>${run('b="1">' + color('FF0000'), 'Title')}${run('b="1" baseline="30000">' + color('FF0000'), '2')}</a:p>` +
+      `<a:p>${run('u="dbl">' + color('0000FF'), 'more')}</a:p>`;
+    const book = await read(
+      anchor(
+        shape('<a:prstGeom prst="rect"/>', words).replace(
+          'anchor="ctr"',
+          'wrap="none" lIns="0" bIns="95250"',
+        ),
+      ),
+    );
+    expect(only(book)).toMatchObject({
+      ...{ text: 'Title2\nmore', bold: true, textColor: '#ff0000', fontSize: 11 },
+      ...{ noWrap: true, textInsets: [0, 4.8, 9.6, 10] },
+      runs: [
+        { text: 'Title' },
+        { text: '2\n', script: 'super' },
+        { text: 'more', bold: false, underline: true, doubleUnderline: true, textColor: '#0000ff' },
+      ],
+    });
+    expect(book.losses).toEqual([]);
+  });
+
+  it('gives letters filled in other ways one color, and tells that they look different', async () => {
+    const words = (look: string): string =>
+      anchor(
+        shape('<a:prstGeom prst="rect"/>', `<a:p><a:r><a:rPr>${look}</a:rPr><a:t>words</a:t></a:r></a:p>`),
+      );
+    const stops = [0, 40, 100].map(
+      (at, i) => `<a:gs pos="${at * 1000}"><a:srgbClr val="${['FFFFFF', '123456', 'FFFFFF'][i]}"/></a:gs>`,
+    );
+    const gradient = await read(words(`<a:gradFill><a:gsLst>${stops.join('')}</a:gsLst></a:gradFill>`));
+    expect(only(gradient).textColor).toBe('#123456');
+    const outline = await read(
+      words('<a:ln><a:solidFill><a:srgbClr val="654321"/></a:solidFill></a:ln><a:noFill/>'),
+    );
+    expect(only(outline).textColor).toBe('#654321');
+    expect([gradient.losses, outline.losses]).toEqual([
+      ['shapeDetail: 1 at S!B3'],
+      ['shapeDetail: 1 at S!B3'],
+    ]);
   });
 
   it('reads what a file offers in place of something newer', async () => {

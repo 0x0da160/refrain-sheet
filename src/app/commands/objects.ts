@@ -25,6 +25,7 @@ import {
 import { toSquares } from '../../core/workbook/grid-paper';
 import type { AppState, Tab } from '../state';
 import { isOneCell } from '../state/merged-cells';
+import type { ShapeForm } from '../../core/workbook/shape';
 import { t } from '../i18n';
 import { isPhonePortrait } from '../phone-layout';
 import type { ConvertReason, GridViewPort, NotifyPort } from '../ports/ui-port';
@@ -87,9 +88,10 @@ export class ObjectCommands {
   }
 
   /** Insert a new shape at the active cell and select it. */
-  async insert(tab: Tab, kind: ShapeKind): Promise<boolean> {
+  async insert(tab: Tab, kind: ShapeKind, shape?: ShapeForm): Promise<boolean> {
     return this.place(tab, kind, () => ({
       ...DEFAULT_SIZE[kind],
+      ...(shape ? { shape } : {}),
       ...(kind === 'text' ? { text: t('object.defaultText') } : {}),
     }));
   }
@@ -200,16 +202,17 @@ export class ObjectCommands {
     // Never on the pinned rows at the top: they are drawn over objects, so
     // the new object's top edge would be hidden behind them.
     const firstFreeRow = Math.min(this.ui.pinnedRowCount?.(tab) ?? 0, doc.rowCount - 1);
-    const n = before.filter((o) => o.kind === kind).length + 1;
+    const own = fill(doc);
+    const n = before.filter((o) => o.kind === kind && o.shape === own.shape).length + 1;
     let object: SheetObject = {
       id: nextObjectId(before),
-      name: t(`object.kind.${kind}`) + ` ${n}`,
+      name: `${t(own.shape ? `shape.${own.shape}` : `object.kind.${kind}`)} ${n}`,
       kind,
       row: Math.max(Math.min(cell.row, doc.rowCount - 1), firstFreeRow),
       col: Math.min(cell.col, doc.columnCount - 1),
       dx: 8,
       dy: isLineKind(kind) ? 10 : 4,
-      ...fill(doc),
+      ...own,
     };
     const square = doc.activeSheet.paper;
     if (square !== undefined) {

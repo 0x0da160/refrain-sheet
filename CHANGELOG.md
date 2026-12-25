@@ -56,6 +56,9 @@ really is internal, rather than inventing an entry to satisfy it.
 - Two more types of charts: radar charts and bubble charts, in which a third number says how large each bubble is.
 - The settings of a chart have much more to choose: trend lines with their equation, error bars, lines and bars between the lines of a chart, logarithmic axes, axes that count in thousands or millions, categories spaced by date, finer grid lines, where labels stand, how wide bars are and how far apart, where the first slice begins and how far slices are moved out, solid bars and pies, the color and label of a single value, the names in the legend, and the background, border and text of the chart.
 - The charts of .xlsx files are shown with all of this as in the file and written back with it. Changing one setting of such a chart leaves everything else in it as the file has it, also what the app does not show, such as shadows and fonts. Before, trend lines, error bars, bubble and radar charts and most of the looks were left out.
+- About 140 more shapes, such as rounded rectangles, block arrows, balloons, flowchart symbols, stars and banners, and lines that bend or curve. Pick one under Shape in the settings of a rectangle or line. Insert > Shape has a rounded rectangle, a block arrow and a speech balloon ready to use.
+- The lines of shapes can be dashed or dotted, and arrows can have heads of five kinds, at one end or both. The text on a shape can have a font, underline and strikethrough, stand upright or be turned, stay on one line, and be nearer to the edges.
+- The shapes of .xlsx files are shown with all of this as in the file, also those with gradients, those drawn freely and those with words in different colors, sizes and styles, and are written back with it. Changing the text of a shape keeps how each word looks. Before, every shape was a rectangle, an ellipse or a straight line, and its text had one look.
 
 ### Changed
 

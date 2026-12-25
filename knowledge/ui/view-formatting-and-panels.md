@@ -844,6 +844,13 @@ instead of separate popup layouts:
   stays open when the panel is drawn again. A setting is shown only where the type
   of the chart has it, and the usual value of one is stored as none, so that a
   chart goes on looking as the app draws it.
+- **Shapes.** `src/core/workbook/shape/` draws every figure from its size and
+  the values of its handles, and `src/ui/shape-svg.ts` puts that on the sheet, on
+  paper and into images. Insert > Shape offers the few that are used most; the
+  Shape list in the settings (`src/ui/objects-panel/shape.ts`) has all, in groups,
+  with a field for each handle. A setting of the text there is for all of it: it
+  takes the place of what parts of the text have of their own. Typing keeps the
+  looks of the parts, and a new character looks like those it is typed over.
 - **Shape bar.** One picked shape (not a picture or a chart, and not one
   locked, hidden or in a protected file) gets a small toolbar 8 px under
   its box (`src/ui/grid/objects/bar.ts`, drawn by the object layer): Fill

@@ -110,30 +110,42 @@ export function styleToJson(style: CellStyle, input: string): { [key: string]: J
   if (style.spread !== undefined) out.spread = style.spread;
   const runs = runsForText(style.runs, input);
   if (runs) {
-    out.runs = runs.map((run) => {
-      const json: { [key: string]: Json } = { text: run.text };
-      if (run.bold !== undefined) json.bold = run.bold;
-      if (run.italic !== undefined) json.italic = run.italic;
-      if (run.underline !== undefined) json.underline = run.underline;
-      if (run.textColor !== undefined) json.textColor = run.textColor;
-      fontToJson(run, json);
-      return json;
-    });
+    out.runs = runsToJson(runs);
   }
   return out;
 }
 
+/** The parts of a text, of a cell or of a shape, with what is different about each. */
+export const runsToJson = (runs: readonly TextRun[]): Json[] =>
+  runs.map((run) => {
+    const json: { [key: string]: Json } = { text: run.text };
+    if (run.bold !== undefined) json.bold = run.bold;
+    if (run.italic !== undefined) json.italic = run.italic;
+    if (run.underline !== undefined) json.underline = run.underline;
+    if (run.textColor !== undefined) json.textColor = run.textColor;
+    fontToJson(run, json);
+    return json;
+  });
+
+/** The parts {@link runsToJson} wrote, at most `maxText` characters; fails on any other value. */
+export const runsFromJson = (value: unknown, maxText: number, fail: Fail): TextRun[] =>
+  new Reader(fail).runs(value, maxText);
+
 function fillToJson(style: CellStyle, out: { [key: string]: Json }): void {
   if (style.fillPattern) out.fillPattern = style.fillPattern;
   if (style.patternColor) out.patternColor = style.patternColor;
-  if (style.fillGradient) {
-    const { angle, center, stops } = style.fillGradient;
-    out.fillGradient = {
-      ...(center ? { center: { x: center.x, y: center.y } } : { angle: angle ?? 0 }),
-      stops: stops.map(({ at, color }) => ({ at, color })),
-    };
-  }
+  if (style.fillGradient) out.fillGradient = gradientToJson(style.fillGradient);
 }
+
+/** A gradient's JSON object, of a cell or of a shape. */
+export const gradientToJson = ({ angle, center, stops }: FillGradient): { [key: string]: Json } => ({
+  ...(center ? { center: { x: center.x, y: center.y } } : { angle: angle ?? 0 }),
+  stops: stops.map(({ at, color }) => ({ at, color })),
+});
+
+/** The gradient {@link gradientToJson} wrote; fails on any other value. */
+export const gradientFromJson = (value: unknown, fail: Fail): FillGradient =>
+  new Reader(fail).gradient(value);
 
 function diagonalToJson(style: CellStyle, out: { [key: string]: Json }): void {
   if (!style.borderDiagonal) {
@@ -287,7 +299,7 @@ class Reader {
     }
   }
 
-  private gradient(value: unknown): FillGradient {
+  gradient(value: unknown): FillGradient {
     if (!this.isObject(value) || !Array.isArray(value.stops)) {
       return this.fail();
     }

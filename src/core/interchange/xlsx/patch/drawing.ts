@@ -10,22 +10,23 @@
  */
 import type { ChartSpec } from '../../../workbook/sheet/charts';
 import type { SheetObject } from '../../../workbook/sheet/objects';
-import { boxOf, EMU, isOnSide } from '../read/drawing';
+import { boxOf, isOnSide } from '../read/drawing';
+import { EMU } from '../read/shape';
 import {
   around,
   type Box,
-  emu,
   groupXml,
   type ObjectParts,
   objectXml,
   Placement,
   turnedBox,
 } from '../write/drawing';
+import { emu } from '../write/shape';
 import type { SheetSizes } from '../write/drawing';
 import { attrOf, mapTags } from '../move/xml';
+import { Fitting } from './fitting';
 import {
   chartIn,
-  Fitting,
   isChanged,
   isMoved,
   isResized,

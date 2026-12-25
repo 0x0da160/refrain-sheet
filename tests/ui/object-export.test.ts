@@ -86,6 +86,40 @@ describe('objects as a picture', () => {
     expect(plain.svg.querySelector('text')?.getAttribute('fill')).toBe('#000000');
   });
 
+  it('sets each part of the text in its own look, wrapped as wide as its letters are', () => {
+    const { doc } = book();
+    const o = shape('t', {
+      ...{ kind: 'text', width: 100, height: 60, text: 'one two three', textInsets: [0, 0, 0, 0] },
+      runs: [{ text: 'one ' }, { text: 'two', fontSize: 30, underline: true }, { text: ' three' }],
+    });
+    const wide: TextSetting = {
+      family: 'sans-serif',
+      measure: (s, font) => (s.length * Number(/([\d.]+)px/.exec(font)![1])) / 2,
+    };
+    const { svg } = objectsSvg(doc, [{ o, x: 0, y: 0 }], wide)!;
+    const spans = [...svg.querySelectorAll('tspan')];
+    // 'one ' is 24 px wide and 'two' 60.
+    expect(spans.map((span) => [span.textContent, span.hasAttribute('x')])).toEqual([
+      ['one ', true],
+      ['two', false],
+      ['three', true],
+    ]);
+    expect(spans.map((span) => span.getAttribute('font-size'))).toEqual(['12', '40', '12']);
+    expect(spans.map((span) => span.getAttribute('text-decoration'))).toEqual([null, 'underline', null]);
+    const { svg: long } = objectsSvg(doc, [{ o: { ...o, noWrap: true }, x: 0, y: 0 }], wide)!;
+    expect([...long.querySelectorAll('tspan')].filter((span) => span.hasAttribute('x'))).toHaveLength(1);
+  });
+
+  it('grows the picture to hold what is drawn outside of the box', () => {
+    const { doc } = book();
+    const balloon = shape('b', { shape: 'wedgeRectCallout', handles: [0, 150_000], width: 100, height: 40 });
+    expect(objectsSvg(doc, [{ o: balloon, x: 0, y: 0 }], text)).toMatchObject({ width: 100, height: 80 });
+    const above = { ...balloon, flipV: true as const };
+    const drawn = objectsSvg(doc, [{ o: above, x: 0, y: 100 }], text)!;
+    expect(drawn.height).toBe(80);
+    expect(drawn.svg.querySelector('g')!.getAttribute('transform')).toBe('translate(0 40)');
+  });
+
   it('grows the picture to hold a rotated object', () => {
     const { doc } = book();
     const drawn = objectsSvg(

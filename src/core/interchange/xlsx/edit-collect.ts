@@ -25,7 +25,12 @@ import { printAreasEqual } from '../../workbook/print-area';
 import type { RowHeights } from '../../workbook/row-heights';
 import type { RsfDocument } from '../../rsf/document';
 import type { SheetOrganization } from '../../workbook/sheet/folders';
-import { objectListsEqual, wholePixels } from '../../workbook/sheet/objects';
+import {
+  isLineKind,
+  objectListsEqual,
+  type SheetObjectKind,
+  wholePixels,
+} from '../../workbook/sheet/objects';
 import type { SheetTables } from '../../workbook/sheet/tables';
 import type { FreezePanes, Worksheet } from '../../workbook/worksheet';
 import { type Axis, AxisMap, type AxisStep, pointAfter, type SheetSteps } from './axis-steps';
@@ -190,6 +195,10 @@ type Ranged = Extract<
 type RangedOf<K extends Ranged['type']> = First<Extract<Ranged, { type: K }>['before']>;
 
 /** What a worksheet held before its first change, for everything a change was made to. */
+/** The kinds that are looks of one element, told by one of them: a shape made round, a line with a head. */
+const elementOf = (kind: SheetObjectKind): SheetObjectKind =>
+  isLineKind(kind) ? 'line' : kind === 'ellipse' ? 'rect' : kind;
+
 class SheetBefore {
   /** By the cells' places in the file. */
   readonly cells: CellMap<First<string>> = new Map();
@@ -283,9 +292,9 @@ class SheetBefore {
       case 'objects':
         if (op.before !== op.after) {
           this.objects ??= { value: op.before, since };
-          const left = new Map(op.after.map(({ id, kind }) => [id, kind]));
+          const left = new Map(op.after.map(({ id, kind }) => [id, elementOf(kind)]));
           op.before
-            .filter(({ id, kind }) => left.get(id) !== kind)
+            .filter(({ id, kind }) => left.get(id) !== elementOf(kind))
             .forEach(({ id }) => this.goneObjects.add(id));
         }
         break;

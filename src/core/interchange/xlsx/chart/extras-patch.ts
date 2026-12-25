@@ -4,7 +4,7 @@ import type { ChartErrors, ErrorNumbers } from '../../../workbook/chart/analysis
 import { type ChartSpec, hasExtras, isSource } from '../../../workbook/sheet/charts';
 import { errorsXml, trendsXml } from './extras';
 import { merged } from './merge';
-import type { Fitting } from '../patch/object';
+import type { Fitting } from '../patch/fitting';
 import { putTogether, type RawChild, takeApart } from '../raw-xml';
 
 /** A chart with `count` series. */

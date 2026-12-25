@@ -13,6 +13,7 @@ import type { Arrangement } from '../../../core/workbook/object-arrange';
 import { ContextMenu, type ContextMenuEntry } from '../../context-menu';
 import { AlignStartVertical, ImageDown, Layers } from 'lucide';
 import type { GridCore } from '../core';
+import { objectTypeName } from '../../sheet-object-view';
 
 /** The right-click menu on a picked object, at (`x`, `y`). */
 export function openObjectMenu(core: GridCore, x: number, y: number): void {
@@ -95,12 +96,11 @@ function settingsEntry(core: GridCore): ContextMenuEntry[] {
   const tab = core.state.activeTab;
   const ids = tab ? core.state.objectSelection.selected(tab) : [];
   const doc = tab?.doc;
-  const kind =
-    isWorkbook(doc) && ids.length === 1 ? doc.objects.find((o) => o.id === ids[0])?.kind : undefined;
-  if (!kind) {
+  const own = isWorkbook(doc) && ids.length === 1 ? doc.objects.find((o) => o.id === ids[0]) : undefined;
+  if (!own) {
     return [];
   }
-  const label = t('objectMenu.settings', { kind: t(`object.kind.${kind}`) });
+  const label = t('objectMenu.settings', { kind: objectTypeName(own) });
   return [{ label, onSelect: () => core.commands.panelActions?.openObjects(true, true) }, 'separator'];
 }
 

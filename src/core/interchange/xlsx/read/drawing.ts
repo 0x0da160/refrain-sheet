@@ -8,25 +8,19 @@
 import type { SheetImage } from '../../../workbook/sheet/images';
 import { MAX_IMAGE_BYTES, sniffImageType } from '../../../workbook/sheet/images';
 import {
-  isLineKind,
   MAX_OBJECT_EXTENT,
-  MAX_OBJECT_LINE_WIDTH,
   MAX_OBJECT_NAME_LENGTH,
-  MAX_OBJECT_TEXT_LENGTH,
   MAX_SHEET_OBJECTS,
   type SheetObject,
   type SheetObjectKind,
 } from '../../../workbook/sheet/objects';
-import { normalizeFontSize } from '../../../workbook/text-font';
 import type { Axis } from '../axis';
-import { drawingColor, type Palette } from '../color';
+import type { Palette } from '../color';
 import type { LossLog } from '../losses';
 import { alternateBranch, type XlsxPackage } from '../package';
 import type { SheetGeometry } from '../sheet/geometry';
 import { boolAttr, child, childrenOf, descend, numAttr, percentAttr, type XmlNode } from '../xml';
-
-/** English Metric Units per pixel (at 96 per inch). */
-export const EMU = 9525;
+import { EMU, readShape } from './shape';
 
 /** An object before its worksheet exists: a chart still names its part. */
 export interface ReadObject {
@@ -227,8 +221,15 @@ function readObject(node: XmlNode, box: Box, ctx: DrawingContext): Omit<ReadObje
     case 'pic':
       return readPicture(node, box, ctx);
     case 'sp':
-    case 'cxnSp':
-      return readShape(node, box, ctx);
+    case 'cxnSp': {
+      const { object, isExact } = readShape(
+        node,
+        (kind) => common(node, kind, box, ctx.geometry),
+        ctx.palette,
+      );
+      if (!isExact) ctx.losses.add('shapeDetail', ctx.sheet, box.row, box.col);
+      return { object };
+    }
     case 'graphicFrame': {
       const chart = descend(node, 'graphic', 'graphicData', 'chart');
       const part = chart && ctx.pack.partOf(ctx.path, chart.attrs.id);
@@ -335,151 +336,4 @@ function pictureOf(part: string, { pack, pictures }: DrawingContext): SheetImage
     pictures.set(part, picture);
   }
   return picture;
-}
-
-/** The preset shapes that look the same as one of the app's; any other is drawn as the nearest one. */
-const PRESETS: Readonly<Record<string, SheetObjectKind>> = {
-  rect: 'rect',
-  ellipse: 'ellipse',
-  line: 'line',
-  straightConnector1: 'line',
-};
-
-function readShape(node: XmlNode, box: Box, ctx: DrawingContext): Omit<ReadObject, 'path'> {
-  const props = child(node, 'spPr');
-  const preset = child(props, 'prstGeom')?.attrs.prst;
-  const line = child(props, 'ln');
-  const known = PRESETS[preset ?? ''];
-  const isConnector = node.name === 'cxnSp' || /connector/i.test(preset ?? '');
-  const isTextBox = boolAttr(descend(node, 'nvSpPr', 'cNvSpPr')?.attrs.txBox);
-  const paint = shapeColors(node, ctx.palette);
-  const [head, tail] = [hasHead(child(line, 'headEnd')), hasHead(child(line, 'tailEnd'))];
-  let kind: SheetObjectKind = known ?? (isConnector ? 'line' : 'rect');
-  if (kind === 'line' && (head || tail)) {
-    kind = 'arrow';
-  } else if (isTextBox && known === 'rect' && paint.fill === 'none' && paint.stroke === 'none') {
-    kind = 'text';
-  }
-  const { text, format, exact } = readText(child(node, 'txBody'), ctx.palette);
-  const patterned = child(props, 'gradFill') !== undefined || child(props, 'pattFill') !== undefined;
-  const lineKind = isLineKind(kind);
-  if (known === undefined || (head && tail) || patterned || !exact || (lineKind && text !== undefined)) {
-    ctx.losses.add('shape', ctx.sheet, box.row, box.col);
-  }
-  const width = numAttr(line?.attrs.w);
-  const object: Omit<SheetObject, 'id'> = { ...common(node, kind, box, ctx.geometry), stroke: paint.stroke };
-  if (kind === 'arrow' && head && !tail) {
-    // The app's arrow points to its end: one pointing back starts from the other corner.
-    toggle(object, 'flipH');
-    toggle(object, 'flipV');
-  }
-  if (width !== null) {
-    object.strokeWidth = Math.max(1, Math.min(MAX_OBJECT_LINE_WIDTH, Math.round(width / EMU)));
-  }
-  if (!lineKind) {
-    delete object.flipH;
-    delete object.flipV;
-    object.fill = paint.fill;
-    if (text !== undefined) {
-      Object.assign(object, format, { text });
-      colorText(object, node, ctx.palette);
-    }
-  }
-  return { object };
-}
-
-/** The color of a shape's text: its own or that of the shape's style, unless that is only black on the bare worksheet. */
-function colorText(object: Pick<SheetObject, 'fill' | 'textColor'>, node: XmlNode, palette: Palette): void {
-  const color = object.textColor ?? drawingColor(descend(node, 'style', 'fontRef'), palette);
-  delete object.textColor;
-  // The app draws text without a color to suit its theme, light or dark.
-  if (color !== null && !(color === '#000000' && object.fill === 'none')) {
-    object.textColor = color;
-  }
-}
-
-const hasHead = (end: XmlNode | undefined): boolean =>
-  end !== undefined && (end.attrs.type ?? 'none') !== 'none';
-
-/** A shape's fill and outline: its own, or those of the style it names. */
-function shapeColors(node: XmlNode, palette: Palette): { fill: string; stroke: string } {
-  const props = child(node, 'spPr');
-  const line = child(props, 'ln');
-  const style = child(node, 'style');
-  const gradient = child(props, 'gradFill');
-  let fill: string | null = 'none';
-  if (!child(props, 'noFill')) {
-    fill = drawingColor(child(props, 'solidFill'), palette);
-    if (fill === null) {
-      const other = gradient ?? child(props, 'pattFill') ?? child(props, 'blipFill');
-      fill = other ? gradientColor(gradient, palette) : refColor(child(style, 'fillRef'), palette);
-    }
-  }
-  const stroke = child(line, 'noFill')
-    ? 'none'
-    : (drawingColor(child(line, 'solidFill'), palette) ?? refColor(child(style, 'lnRef'), palette));
-  return { fill: fill ?? 'none', stroke: stroke ?? 'none' };
-}
-
-function toggle(object: { flipH?: true; flipV?: true }, key: 'flipH' | 'flipV'): void {
-  if (object[key]) {
-    delete object[key];
-  } else {
-    object[key] = true;
-  }
-}
-
-/** The color a shape takes from its style (`idx` 0: none). */
-function refColor(ref: XmlNode | undefined, palette: Palette): string | null {
-  return ref && ref.attrs.idx !== '0' ? drawingColor(ref, palette) : 'none';
-}
-
-function gradientColor(fill: XmlNode | undefined, palette: Palette): string | null {
-  return drawingColor(childrenOf(child(fill, 'gsLst'), 'gs')[0], palette);
-}
-
-const ALIGN = { l: 'left', ctr: 'center', r: 'right', just: 'left', dist: 'left' } as const;
-const VALIGN = { t: 'top', ctr: 'middle', b: 'bottom', just: 'top', dist: 'top' } as const;
-
-/** A shape's text with the one look the app gives it: the first run's. */
-function readText(
-  body: XmlNode | undefined,
-  palette: Palette,
-): { text?: string; format: Partial<SheetObject>; exact: boolean } {
-  const paragraphs = childrenOf(body, 'p');
-  const runs = paragraphs.flatMap((p) => childrenOf(p, 'r').concat(childrenOf(p, 'fld')));
-  const text = paragraphs
-    .map((p) =>
-      p.children
-        .map((c) =>
-          c.name === 'r' || c.name === 'fld' ? (child(c, 't')?.text ?? '') : c.name === 'br' ? '\n' : '',
-        )
-        .join(''),
-    )
-    .join('\n');
-  if (text.trim() === '') {
-    return { format: {}, exact: true };
-  }
-  const look = (run: XmlNode | undefined): string => JSON.stringify(runLook(run, palette));
-  const align = ALIGN[(child(paragraphs[0], 'pPr')?.attrs.algn ?? 'l') as keyof typeof ALIGN] ?? 'left';
-  const valign = VALIGN[(child(body, 'bodyPr')?.attrs.anchor ?? 't') as keyof typeof VALIGN] ?? 'top';
-  return {
-    text: text.slice(0, MAX_OBJECT_TEXT_LENGTH),
-    format: { ...runLook(runs[0], palette), align, valign },
-    exact: text.length <= MAX_OBJECT_TEXT_LENGTH && runs.every((run) => look(run) === look(runs[0])),
-  };
-}
-
-function runLook(run: XmlNode | undefined, palette: Palette): Partial<SheetObject> {
-  const props = child(run, 'rPr');
-  const size = numAttr(props?.attrs.sz);
-  const points =
-    size === null ? null : normalizeFontSize(Math.max(6, Math.min(96, Math.round(size / 50) / 2)));
-  const color = drawingColor(child(props, 'solidFill'), palette);
-  return {
-    ...(color ? { textColor: color } : {}),
-    ...(points === null ? {} : { fontSize: points }),
-    ...(boolAttr(props?.attrs.b) ? { bold: true } : {}),
-    ...(boolAttr(props?.attrs.i) ? { italic: true } : {}),
-  };
 }

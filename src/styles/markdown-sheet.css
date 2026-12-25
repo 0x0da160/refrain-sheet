@@ -181,11 +181,15 @@
   min-height: 1.5em;
 }
 
-/* ---------- Paragraph Type… and Link… (src/ui/markdown/popovers.ts) ----------
+/* ---------- Paragraph Type…, Line Spacing… and Link… (src/ui/markdown/popovers.ts) ----------
    Small popovers under the toolbar button (design system D-53). */
 
 .markdown-kind-popover {
   min-width: 14em;
+}
+
+.markdown-spacing-popover {
+  min-width: 10em;
 }
 
 /* Each kind looks a little like what it makes. */

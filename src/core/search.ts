@@ -144,20 +144,23 @@ export function matchesInValue(value: string, query: CompiledQuery): ValueMatch[
 }
 
 /**
- * The value with one occurrence (from {@link matchesInValue}) replaced, the
- * replacement expanded the same way {@link replaceAllInValue} expands it.
+ * What replaces one occurrence (from {@link matchesInValue}): the replacement,
+ * expanded the same way {@link replaceAllInValue} expands it.
  */
+export function replacementOf(match: ValueMatch, replacement: string): string {
+  return match.exec ? expandTemplate(replacement, match.exec) : replacement;
+}
+
+/** The value with one occurrence (from {@link matchesInValue}) replaced. */
 export function replaceMatchInValue(
   value: string,
   match: ValueMatch,
   query: CompiledQuery,
   replacement: string,
 ): string {
-  if (!query.ok) {
-    return value;
-  }
-  const insert = query.kind === 'regex' && match.exec ? expandTemplate(replacement, match.exec) : replacement;
-  return value.slice(0, match.start) + insert + value.slice(match.end);
+  return query.ok
+    ? value.slice(0, match.start) + replacementOf(match, replacement) + value.slice(match.end)
+    : value;
 }
 
 interface CellMatch {

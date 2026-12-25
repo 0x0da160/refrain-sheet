@@ -100,6 +100,58 @@ export const MARKDOWN_THEME_RANGES = {
 } as const;
 export type MarkdownThemeNumber = keyof typeof MARKDOWN_THEME_RANGES;
 
+/**
+ * How far apart the lines are, whichever theme is chosen: a reading
+ * preference that scales the theme's own line height and gaps, so it belongs
+ * to no theme and is in no theme file. `standard` is the theme as it is.
+ */
+export const MARKDOWN_LINE_SPACINGS = ['narrow', 'standard', 'wide'] as const;
+export type MarkdownLineSpacing = (typeof MARKDOWN_LINE_SPACINGS)[number];
+
+export function isMarkdownLineSpacing(value: unknown): value is MarkdownLineSpacing {
+  return (MARKDOWN_LINE_SPACINGS as readonly unknown[]).includes(value);
+}
+
+/** What each line spacing multiplies: the height of a line, and the gaps between blocks. */
+const LINE_SPACING_SCALES: Record<MarkdownLineSpacing, { line: number; gap: number }> = {
+  narrow: { line: 0.8, gap: 0.6 },
+  standard: { line: 1, gap: 1 },
+  wide: { line: 1.2, gap: 1.4 },
+};
+
+/** Table text sits tighter than the body text, in every theme. */
+const CELL_LINE_HEIGHT = 1.5;
+const CELL_PADDING = 0.3;
+
+/** The vertical measures of a document, in the units their names say. */
+export interface MarkdownLineMeasures {
+  /** Line height of the text, as a multiple of its size. */
+  lineHeight: number;
+  /** Space between blocks, in em. */
+  spacing: number;
+  /** Line height inside a table cell, as a multiple of its text size. */
+  cellLineHeight: number;
+  /** Space above and below a table cell's text, in em. */
+  cellPadding: number;
+}
+
+/** `theme`'s vertical measures at `spacing`. Lines never sit closer than a theme itself may set them. */
+export function markdownLineMeasures(
+  theme: Pick<MarkdownThemeSettings, 'lineHeight' | 'spacing'>,
+  spacing: MarkdownLineSpacing,
+): MarkdownLineMeasures {
+  const scale = LINE_SPACING_SCALES[spacing];
+  const round = (value: number): number => Math.round(value * 1000) / 1000;
+  const line = (height: number): number =>
+    round(Math.max(MARKDOWN_THEME_RANGES.lineHeight.min, height * scale.line));
+  return {
+    lineHeight: line(theme.lineHeight),
+    spacing: round(theme.spacing * scale.gap),
+    cellLineHeight: line(CELL_LINE_HEIGHT),
+    cellPadding: round(CELL_PADDING * scale.gap),
+  };
+}
+
 /** The built-in themes, in the order the menu lists them. */
 export const BUILT_IN_MARKDOWN_THEMES = ['standard', 'compact', 'docs', 'book', 'contrast'] as const;
 export type BuiltInMarkdownTheme = (typeof BUILT_IN_MARKDOWN_THEMES)[number];

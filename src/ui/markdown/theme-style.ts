@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT
 /**
- * Show a Markdown view in a display theme (`src/core/markdown/theme.ts`): the
- * theme's numbers and colours become custom properties on the view, its
- * choices become `data-md-*` attributes, and `markdown-themes.css` draws the
- * document from them. Each colour is `light-dark(light, dark)`, so the view
+ * Show a Markdown view in a display theme (`src/core/markdown/theme.ts`), at
+ * the line spacing the reader chose: the theme's numbers and colours become
+ * custom properties on the view, its choices become `data-md-*` attributes,
+ * and `markdown-themes.css` draws the document from them. Each colour is `light-dark(light, dark)`, so the view
  * follows the app between light and dark; a theme that is always light or
  * always dark scopes that theme to the view with `data-theme`, so the
  * editor's own controls inside it follow too.
@@ -11,12 +11,22 @@
  * Every value set here comes from validated settings (an enumeration, a
  * clamped number or an `#RRGGBB` colour), never from text a user typed.
  */
-import { MARKDOWN_COLOR_ROLES, type MarkdownThemeSettings } from '../../core/markdown/theme';
+import {
+  MARKDOWN_COLOR_ROLES,
+  markdownLineMeasures,
+  type MarkdownLineSpacing,
+  type MarkdownThemeSettings,
+} from '../../core/markdown/theme';
 
 /** The class every themed Markdown view carries; the stylesheet keys off it. */
 const MARKDOWN_THEMED_CLASS = 'md-doc';
 
-export function applyMarkdownThemeStyle(view: HTMLElement, id: string, theme: MarkdownThemeSettings): void {
+export function applyMarkdownThemeStyle(
+  view: HTMLElement,
+  id: string,
+  theme: MarkdownThemeSettings,
+  spacing: MarkdownLineSpacing,
+): void {
   view.classList.add(MARKDOWN_THEMED_CLASS);
   view.dataset.mdTheme = id;
   const style = view.style;
@@ -24,9 +34,12 @@ export function applyMarkdownThemeStyle(view: HTMLElement, id: string, theme: Ma
     style.setProperty(`--md-${role}`, `light-dark(${theme.colors.light[role]}, ${theme.colors.dark[role]})`);
   }
   style.setProperty('--md-size', String(theme.size / 100));
-  style.setProperty('--md-leading', String(theme.lineHeight));
+  const measures = markdownLineMeasures(theme, spacing);
+  style.setProperty('--md-leading', String(measures.lineHeight));
+  style.setProperty('--md-cell-leading', String(measures.cellLineHeight));
+  style.setProperty('--md-cell-pad', `${measures.cellPadding}em`);
   style.setProperty('--md-tracking', `${theme.letterSpacing}em`);
-  style.setProperty('--md-gap', String(theme.spacing));
+  style.setProperty('--md-gap', String(measures.spacing));
   style.setProperty('--md-measure', theme.measure > 0 ? `${theme.measure}ic` : '100%');
   view.dataset.mdFont = theme.font;
   view.dataset.mdHeadingFont = theme.headingFont;

@@ -373,6 +373,7 @@ exports[`core export surface > keeps every core module exporting the same names 
     "isSafeMarkdownUrl",
     "parseMarkdown",
     "parseMarkdownRanges",
+    "shownMarkdown",
   ],
   "range-move": [
     "moveTarget",
@@ -442,6 +443,7 @@ exports[`core export surface > keeps every core module exporting the same names 
     "matchesInValue",
     "replaceAllInValue",
     "replaceMatchInValue",
+    "replacementOf",
     "searchDocument",
     "searchWorkbook",
   ],

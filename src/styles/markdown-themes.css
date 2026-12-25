@@ -281,8 +281,8 @@
 }
 
 .md-doc :is(th, td) {
-  padding: 0.3em 0.75em;
-  line-height: 1.5;
+  padding: var(--md-cell-pad) 0.75em;
+  line-height: var(--md-cell-leading);
   border: 0;
   border-bottom: 1px solid var(--md-rule);
 }

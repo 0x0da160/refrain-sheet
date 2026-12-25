@@ -8,6 +8,7 @@ import {
   cleanThemeName,
   contrastRatio,
   lowContrastPairs,
+  markdownLineMeasures,
   MARKDOWN_COLOR_ROLES,
   MARKDOWN_CONTRAST_PAIRS,
   MARKDOWN_THEME_FILE_TYPE,
@@ -86,6 +87,32 @@ describe('built-in Markdown themes', () => {
     theme.size = 150;
     expect(builtInMarkdownTheme('standard').colors.light.text).toBe('#141A22');
     expect(builtInMarkdownTheme('standard').size).toBe(110);
+  });
+});
+
+describe('line spacing', () => {
+  it('is the theme as it is at the standard spacing', () => {
+    for (const id of BUILT_IN_MARKDOWN_THEMES) {
+      const theme = builtInMarkdownTheme(id);
+      const { lineHeight, spacing } = markdownLineMeasures(theme, 'standard');
+      expect({ lineHeight, spacing }, id).toEqual({ lineHeight: theme.lineHeight, spacing: theme.spacing });
+    }
+  });
+
+  it('is narrower and wider than that in every theme, and never so narrow that lines touch', () => {
+    const { min } = MARKDOWN_THEME_RANGES.lineHeight;
+    for (const id of BUILT_IN_MARKDOWN_THEMES) {
+      const theme = builtInMarkdownTheme(id);
+      const [narrow, standard, wide] = (['narrow', 'standard', 'wide'] as const).map((spacing) =>
+        markdownLineMeasures(theme, spacing),
+      );
+      for (const measure of ['lineHeight', 'spacing', 'cellLineHeight', 'cellPadding'] as const) {
+        expect(narrow[measure], `${id} ${measure}`).toBeLessThan(standard[measure]);
+        expect(wide[measure], `${id} ${measure}`).toBeGreaterThan(standard[measure]);
+      }
+      expect(narrow.lineHeight).toBeGreaterThanOrEqual(min);
+    }
+    expect(markdownLineMeasures({ lineHeight: min, spacing: 1 }, 'narrow').lineHeight).toBe(min);
   });
 });
 

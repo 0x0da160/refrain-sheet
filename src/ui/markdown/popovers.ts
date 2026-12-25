@@ -1,21 +1,24 @@
 // SPDX-License-Identifier: MIT
 /**
- * The Markdown sheet's two small choices, each a popover (design system
+ * The Markdown sheet's small choices, each a popover (design system
  * D-53: a choice made once opens under the button that asked for it, and
  * the same popover opens from the menu, under the top of the sheet):
  *
  * - Format > Markdown > Paragraph Type…: the kinds a paragraph can become
  *   (`MARKDOWN_BLOCK_KINDS`). Up and Down move between them; picking one
  *   closes the list.
+ * - View > Markdown > Line Spacing…: narrow, standard or wide
+ *   (`MARKDOWN_LINE_SPACINGS`), in the same kind of list.
  * - Insert > Link…: the address for the selected text, with Remove Link when
  *   it is a link already. Only an address the formatted view can show as a
  *   link is taken (`isSafeMarkdownUrl`).
  *
- * Escape or a press outside closes either with no change. The keyboard goes
+ * Escape or a press outside closes any of them with no change. The keyboard goes
  * back to where it was, so the caret is in the text again.
  */
 import { MARKDOWN_BLOCK_KINDS, type MarkdownBlockKind } from '../../core/markdown/block-kinds';
 import { isSafeMarkdownUrl } from '../../core/markdown';
+import { MARKDOWN_LINE_SPACINGS, type MarkdownLineSpacing } from '../../core/markdown/theme';
 import { t } from '../../app/i18n';
 import { openAnchoredPopover, takeInvokerPlacement } from '../anchored-popover';
 import { dialogButton, submitOnEnter } from '../dialogs/shared';
@@ -52,31 +55,38 @@ function openMarkdownPopover(
   });
 }
 
-export function chooseMarkdownBlockKind(
-  current: MarkdownBlockKind | null,
-): Promise<MarkdownBlockKind | null> {
-  let chosen: MarkdownBlockKind | null = null;
+/** One of a list that {@link chooseFromList} offers; `className` is for one that looks like what it makes. */
+interface ListChoice<T> {
+  value: T;
+  label: string;
+  className?: string;
+}
+
+/** A small list with the current choice marked; picking one closes it. Null: closed with no choice. */
+function chooseFromList<T>(
+  label: string,
+  className: string,
+  choices: ReadonlyArray<ListChoice<T>>,
+  current: T | null,
+): Promise<T | null> {
+  let chosen: T | null = null;
   return openMarkdownPopover(
-    t('menu.markdown.blockKind'),
-    'markdown-kind-popover',
+    label,
+    className,
     (root, close) => {
-      const options = MARKDOWN_BLOCK_KINDS.map((kind) => {
+      const options = choices.map((choice) => {
         const option = partButton('item', {
-          className: `markdown-kind-${kind}`,
-          text: t(`dialog.markdownEditor.kind.${kind}`),
-          attrs: { role: 'menuitemradio', 'aria-checked': String(kind === current) },
+          className: choice.className,
+          text: choice.label,
+          attrs: { role: 'menuitemradio', 'aria-checked': String(choice.value === current) },
         });
         option.addEventListener('click', () => {
-          chosen = kind;
+          chosen = choice.value;
           close();
         });
         return option;
       });
-      const list = el(
-        'div',
-        { attrs: { role: 'menu', 'aria-label': t('menu.markdown.blockKind') } },
-        options,
-      );
+      const list = el('div', { attrs: { role: 'menu', 'aria-label': label } }, options);
       list.addEventListener('keydown', (event) => {
         const at = options.indexOf(document.activeElement as HTMLButtonElement);
         const step = event.key === 'ArrowDown' ? 1 : event.key === 'ArrowUp' ? -1 : 0;
@@ -86,13 +96,40 @@ export function chooseMarkdownBlockKind(
         }
       });
       root.append(list);
-      // The keyboard goes to the current kind (or the first), so Up/Down and Enter work at once.
+      // The keyboard goes to the current choice (or the first), so Up/Down and Enter work at once.
       queueMicrotask(() =>
         (options.find((o) => o.getAttribute('aria-checked') === 'true') ?? options[0]).focus(),
       );
     },
     'list',
   ).then(() => chosen);
+}
+
+export function chooseMarkdownBlockKind(
+  current: MarkdownBlockKind | null,
+): Promise<MarkdownBlockKind | null> {
+  return chooseFromList(
+    t('menu.markdown.blockKind'),
+    'markdown-kind-popover',
+    MARKDOWN_BLOCK_KINDS.map((kind) => ({
+      value: kind,
+      label: t(`dialog.markdownEditor.kind.${kind}`),
+      className: `markdown-kind-${kind}`,
+    })),
+    current,
+  );
+}
+
+export function chooseMarkdownLineSpacing(current: MarkdownLineSpacing): Promise<MarkdownLineSpacing | null> {
+  return chooseFromList(
+    t('menu.markdown.lineSpacing'),
+    'markdown-spacing-popover',
+    MARKDOWN_LINE_SPACINGS.map((spacing) => ({
+      value: spacing,
+      label: t(`menu.markdown.lineSpacing.${spacing}`),
+    })),
+    current,
+  );
 }
 
 export function chooseMarkdownLink(current: string): Promise<string | null> {

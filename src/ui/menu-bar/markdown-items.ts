@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MIT
 /**
  * The Markdown sheet's menu items (see ./menus.ts): View > Markdown (the
- * formatted view or the Markdown text, the display theme and its editor), Format >
- * Markdown (the paragraph and code) and Insert > Link… and Table. They run
- * the `markdown.*` commands, which the Markdown toolbar runs too (design
- * system D-52, D-54).
+ * formatted view or the Markdown text, the display theme and its editor, the
+ * line spacing), Format > Markdown (the paragraph and code) and Insert >
+ * Link… and Table. They run the `markdown.*` commands, which the Markdown
+ * toolbar runs too (design system D-52, D-54).
  */
 import type { CommandId } from '../../app/commands';
 import { BUILT_IN_MARKDOWN_THEMES } from '../../core/markdown/theme';
@@ -33,8 +33,9 @@ export function markdownViewItems(checks: MenuChecks): Array<MenuItemDef | 'sepa
       command: `markdown.theme.${theme}` as CommandId,
       checked: () => checks.markdownTheme?.() === theme,
     })),
-    // The editor has an icon, so it is a group of its own, apart from the themes with a check (D-58).
+    // These have icons, so they are a group of their own, apart from the themes with a check (D-58).
     'separator',
+    { labelKey: 'menu.markdown.lineSpacing', command: 'markdown.lineSpacing' },
     { labelKey: 'menu.markdown.themeEditor', command: 'markdown.themeEditor' },
   ];
 }

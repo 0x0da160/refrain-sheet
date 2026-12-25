@@ -8,11 +8,13 @@ import {
   addUserMarkdownTheme,
   deleteUserMarkdownTheme,
   findMarkdownTheme,
+  getMarkdownLineSpacing,
   getMarkdownTheme,
   getMarkdownThemeId,
   getUserMarkdownThemes,
   listMarkdownThemes,
   MAX_USER_MARKDOWN_THEMES,
+  setMarkdownLineSpacing,
   setMarkdownThemeId,
   updateUserMarkdownTheme,
 } from '../../src/app/markdown-theme';
@@ -27,6 +29,7 @@ import { stubUi } from '../support/stub-ui';
 
 const CHOSEN = 'refrain-csv-html.markdownTheme';
 const OWN = 'refrain-csv-html.markdownThemes';
+const SPACING = 'refrain-csv-html.markdownLineSpacing';
 
 beforeEach(() => {
   localStorage.clear();
@@ -45,6 +48,17 @@ describe('the chosen Markdown theme', () => {
     expect(localStorage.getItem(CHOSEN)).toBe('docs');
     setMarkdownThemeId('standard');
     expect(localStorage.getItem(CHOSEN)).toBeNull();
+  });
+
+  it('keeps the line spacing apart from the theme, and the standard one as no choice', () => {
+    expect(getMarkdownLineSpacing()).toBe('standard');
+    setMarkdownLineSpacing('wide');
+    setMarkdownThemeId('docs');
+    expect(getMarkdownLineSpacing()).toBe('wide');
+    setMarkdownLineSpacing('standard');
+    expect(localStorage.getItem(SPACING)).toBeNull();
+    localStorage.setItem(SPACING, 'huge');
+    expect(getMarkdownLineSpacing()).toBe('standard');
   });
 
   it('moves a theme of an earlier release to the theme that took its place', () => {

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** The dialogs of the Format menu, and what they take and give back. */
 import type { MarkdownBlockKind } from '../../core/markdown/block-kinds';
+import type { MarkdownLineSpacing } from '../../core/markdown/theme';
 import type { BorderPreset } from '../../core/workbook/border-presets';
 import type {
   BorderDash,
@@ -121,6 +122,8 @@ export interface FormatDialogsPort {
   chooseTextLayout(current: TextLayoutChoice): Promise<Partial<TextLayoutChoice> | null>;
   /** Format > Markdown > Paragraph Type…: a small list under the button, `current` marked. Null: closed. */
   chooseMarkdownBlockKind(current: MarkdownBlockKind | null): Promise<MarkdownBlockKind | null>;
+  /** View > Markdown > Line Spacing…: the same small list, for how far apart the lines are. Null: closed. */
+  chooseMarkdownLineSpacing(current: MarkdownLineSpacing): Promise<MarkdownLineSpacing | null>;
   /**
    * Insert > Link…: the address for the selected text, `current` filled in
    * when it is a link already. An empty string takes the link off; null: closed.

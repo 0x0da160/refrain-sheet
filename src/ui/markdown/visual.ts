@@ -22,8 +22,8 @@
  * The parts around the editor are in their own modules: reading a block back
  * from the page and the block kinds (`visual-blocks.ts`), the bold,
  * italic and code marks on a selection (`visual-marks.ts`), the
- * finger held on a block to move it (`visual-move.ts`), and a
- * checklist item's box (`visual-tasks.ts`).
+ * finger held on a block to move it (`visual-move.ts`), a checklist
+ * item's box (`visual-tasks.ts`), and Find's matches (`formatted-find.ts`).
  *
  * Content is only ever rendered through `el()`/`textContent`
  * (`render.ts`), and paste and drop insert plain text, so nothing
@@ -51,6 +51,7 @@ import {
   toggleMarkOver,
   type InlineMark,
 } from './visual-marks';
+import { FormattedFind } from './formatted-find';
 import { HoldToMove } from './visual-move';
 import { taskKey, tidyTaskItem } from './visual-tasks';
 
@@ -83,7 +84,12 @@ export class MarkdownVisualEditor {
   onFocusBlock: ((block: MarkdownBlock | null) => void) | null = null;
   /** Called with the marks the selection is entirely in, as it changes inside the editor (for the toolbar buttons' pressed state). */
   onInlineState: ((state: Record<InlineMark, boolean>) => void) | null = null;
-  private readonly onSelectionChange = (): void => this.updateInlineState();
+  /** Find's matches in the document as it is shown. */
+  readonly find: FormattedFind;
+  private readonly onSelectionChange = (): void => {
+    this.find.caretMoved();
+    this.updateInlineState();
+  };
 
   private lines: string[] = [''];
   private blocks: VisualBlock[] = [];
@@ -108,6 +114,14 @@ export class MarkdownVisualEditor {
       className: 'markdown-visual markdown-editor-preview',
       attrs: { role: 'document', 'aria-label': t('dialog.markdownEditor.visual') },
     });
+    this.find = new FormattedFind({
+      element: this.element,
+      shownElements: () => [
+        ...this.element.querySelectorAll<HTMLElement>(':scope > .md-frontmatter > pre'),
+        ...this.blocks.map((b) => b.element),
+      ],
+      reload: () => this.load(this.source),
+    });
     this.element.addEventListener('input', (event) => this.onInput(event));
     // A marker typed through an input method is only final once composing ends.
     this.element.addEventListener('compositionend', (event) => {
@@ -130,6 +144,10 @@ export class MarkdownVisualEditor {
       const next = event.relatedTarget;
       if (!(next instanceof Node) || !this.element.contains(next)) {
         document.removeEventListener('selectionchange', this.onSelectionChange);
+        if (next) {
+          // `selectionchange` comes late: when Find takes the keyboard right after a click, only this has the caret.
+          this.find.caretMoved();
+        }
         this.onInlineState?.({ strong: false, em: false, code: false });
       }
     });
@@ -151,6 +169,7 @@ export class MarkdownVisualEditor {
 
   /** Show `source`, replacing whatever was shown. */
   load(source: string): void {
+    this.find.keepPlace();
     this.lines = source.replace(/\r\n?/g, '\n').split('\n');
     const ranges = parseMarkdownRanges(source);
     this.blocks = ranges.map(({ block, start, end }) => this.makeBlock(block, start, end));

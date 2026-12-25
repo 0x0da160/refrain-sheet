@@ -179,7 +179,7 @@ export class Commands {
         ensureRsf,
         () => this.clipboardActions?.getCopied() ?? Promise.resolve(null),
       ),
-      rangeOps: new RangeOpsCommands(state, ui, ensureRsf),
+      rangeOps: new RangeOpsCommands(state, ui, ensureRsf, () => this.markdownEditor?.formatted() ?? false),
       cleanUp: new CleanUpCommands(state, ui),
       removeDuplicates: new RemoveDuplicatesCommands(state, ui),
       format: new FormatCommands(state, ui),

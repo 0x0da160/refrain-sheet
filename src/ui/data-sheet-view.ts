@@ -186,6 +186,11 @@ export class DataSheetView implements SourceSheetPort {
     setDockedPanelShown(this.panelElement, this.previewVisible && this.active);
   }
 
+  /** Find marks its matches in the text (`SourceFindView`). */
+  get findSurface(): SourceEditor {
+    return this.editor;
+  }
+
   /** True when the active worksheet is this format's — the caller hides the grid exactly when this is true. */
   get active(): boolean {
     return this.sync.active;

@@ -270,6 +270,15 @@ three quarters of their scale. The line heights sit in rules of their own,
 since no rule that sets a typeface may set a line height
 (`tests/ui/grid/typography.test.ts`).
 
+**Line spacing** (View > Markdown > Line Spacing…, and the toolbar) is a
+reader's choice of Narrow, Standard or Wide on top of whichever theme is
+shown. It is no theme setting: it is kept by itself in this browser's storage,
+stays when the theme changes, and is in no theme file. `markdownLineMeasures`
+(`src/core/markdown/theme.ts`) scales the theme's line height (×0.8 or ×1.2,
+never under 1.2) and its gaps (×0.6 or ×1.4), and table cells with them.
+Standard is the theme as it is. Headings and code blocks keep their own line
+heights.
+
 **The editor** (View > Markdown > Edit Display Themes…,
 `src/ui/dialogs/markdown-theme-editor.ts`) is a side panel (D-46): each
 change shows in the sheet at once. A built-in theme never changes: the

@@ -27,6 +27,31 @@ mark.find-hit-current {
   box-shadow: inset 0 0 0 1px var(--accent);
 }
 
+/* The same in a Markdown sheet's formatted view, painted over text that is
+   being edited (src/ui/markdown/formatted-find.ts). A highlight cannot have an
+   outline, so the current match is a solid fill, plain to see on a page. */
+::highlight(markdown-find) {
+  background-color: var(--warning-subtle);
+  color: var(--fg-default);
+}
+
+::highlight(markdown-find-current) {
+  background-color: var(--accent);
+  color: var(--accent-contrast);
+}
+
+@media (forced-colors: active) {
+  ::highlight(markdown-find) {
+    background-color: Mark;
+    color: MarkText;
+  }
+
+  ::highlight(markdown-find-current) {
+    background-color: Highlight;
+    color: HighlightText;
+  }
+}
+
 /* In the sheet they take the sheet's own colours, which stay light under the
    hybrid theme: the match shown is the outlined one. */
 .vgrid-canvas mark.find-hit {

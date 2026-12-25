@@ -8,35 +8,50 @@
 import type { CompiledQuery, SheetCellMatch, ValueMatch } from '../../core/search';
 import type { Grid } from '../grid';
 import type { TextRange } from './marks';
-import type { SourceEditor } from '../source/editor';
 
 /**
  * One match in the results. A grid cell is one match however many times the
  * query occurs in it; a source-text worksheet's match is one occurrence, with
- * its range in that worksheet's text.
+ * its range in that worksheet's text. `shown` marks one in a Markdown
+ * worksheet that shows its formatted view: its range is in the text shown
+ * (`src/core/markdown/shown-text.ts`), not in the Markdown.
  */
-export type FoundMatch = SheetCellMatch & { range?: ValueMatch };
+export type FoundMatch = SheetCellMatch & { range?: ValueMatch; shown?: boolean };
+
+/** Where a source-text worksheet's matches are marked and gone to. Offsets count the text searched. */
+export interface FindSurface {
+  /** Where a search goes on from: the selection, or the match last gone to. */
+  readonly findSelection: TextRange;
+  /** Mark `ranges` of the searched `text`, `current` of them (an index, or -1) as the one shown. */
+  setMatches(ranges: readonly TextRange[], current: number, text: string): void;
+  /** Go to a match, without moving the keyboard. */
+  revealMatch(start: number, end: number): void;
+  /** Find has closed, and the keyboard is back where it was. */
+  endFind?(): void;
+}
 
 /**
- * The editor of a Markdown, JSON, YAML or plain-text worksheet, as the find bar
+ * The view of a Markdown, JSON, YAML or plain-text worksheet, as the find bar
  * sees it: `active` while it shows the active worksheet.
  */
 export interface SourceFindView {
   readonly active: boolean;
-  readonly editor: SourceEditor;
+  /** Where matches show now: the text's editor, or a Markdown sheet's formatted view. */
+  readonly findSurface: FindSurface;
   /** Commit typed text still waiting for its debounce, so the find sees what the user sees. */
   flushCommit(): void;
-  /**
-   * Show the text Find works in, for a view that shows it another way (a
-   * Markdown sheet's formatted view). Takes no focus.
-   */
-  showTextForFind?(): void;
-  /** Undo `showTextForFind` once Find has closed. */
-  releaseTextForFind?(): void;
+  /** Set by the find bar: called when `findSurface`, and with it the text to search, changes. */
+  onFindSurfaceChange?: (() => void) | null;
 }
 
 export function sameMatch(a: FoundMatch, b: FoundMatch): boolean {
-  return a.sheetId === b.sheetId && a.row === b.row && a.col === b.col && a.range?.start === b.range?.start;
+  return (
+    a.sheetId === b.sheetId &&
+    a.row === b.row &&
+    a.col === b.col &&
+    a.range?.start === b.range?.start &&
+    a.shown === b.shown
+  );
 }
 
 /**
@@ -140,8 +155,10 @@ export function snippetAround(
 export interface FindPaint {
   /** The compiled query, or null when nothing is searched (panel closed, query empty or invalid). */
   readonly query: CompiledQuery | null;
-  /** The editor of the active worksheet when it is a source-text worksheet; null for a grid sheet. */
+  /** The view of the active worksheet when it is a source-text worksheet; null for a grid sheet. */
   readonly source: SourceFindView | null;
+  /** The text searched in it, which its matches' ranges count. */
+  readonly sourceText: string;
   readonly matches: readonly FoundMatch[];
   /** Index of the current match in `matches`, or -1. */
   readonly current: number;
@@ -182,7 +199,7 @@ export function paintFindHighlights(
   const { query, source, matches, current, aborted, activeSheetId } = paint;
   for (const view of sources) {
     if (view !== source) {
-      view.editor.setMatches([], -1);
+      view.findSurface.setMatches([], -1, '');
     }
   }
   const onActive = (match: FoundMatch): boolean => match.sheetId === '' || match.sheetId === activeSheetId;
@@ -211,5 +228,5 @@ export function paintFindHighlights(
       ranges.push(match.range);
     }
   });
-  source.editor.setMatches(ranges, shown);
+  source.findSurface.setMatches(ranges, shown, paint.sourceText);
 }

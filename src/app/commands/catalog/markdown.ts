@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /**
  * The Markdown sheet's own commands (`markdown.*`): show the formatted view
- * or the Markdown text and choose the display theme (View > Markdown),
+ * or the Markdown text and choose the display theme and line spacing (View > Markdown),
  * change the kind of a paragraph, make a bulleted list and mark code (Format
  * > Markdown), and add a link or a table (Insert > Link… and Table); and
  * edit, export and import display themes (`../markdown-themes.ts`). They act
@@ -13,7 +13,12 @@
  */
 import { isWorkbook } from '../../../core/editor-document';
 import { BUILT_IN_MARKDOWN_THEMES, type BuiltInMarkdownTheme } from '../../../core/markdown/theme';
-import { chooseMarkdownTheme, exportMarkdownTheme, importMarkdownThemes } from '../markdown-themes';
+import {
+  chooseMarkdownLineSpacing,
+  chooseMarkdownTheme,
+  exportMarkdownTheme,
+  importMarkdownThemes,
+} from '../markdown-themes';
 import { t } from '../../i18n';
 import { sceneOfDocument } from '../../scene';
 import type { MarkdownEditorPort, MarkdownMark } from '../../ports/markdown-port';
@@ -130,6 +135,7 @@ export const MARKDOWN_COMMANDS = {
     ),
   ),
   ...THEME_COMMANDS,
+  'markdown.lineSpacing': markdownView((_editor, ctx) => chooseMarkdownLineSpacing(ctx)),
   // The editor shows each change in the Markdown sheet, so it needs one; the
   // theme files hold only this browser's themes, so they move from any sheet
   // (the editor's own buttons keep working when another tab comes up).

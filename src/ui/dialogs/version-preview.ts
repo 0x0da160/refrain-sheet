@@ -109,6 +109,7 @@ function noOpUiPort(): UiPort {
     chooseFont: async () => null,
     chooseTextLayout: async () => null,
     chooseMarkdownBlockKind: async () => null,
+    chooseMarkdownLineSpacing: async () => null,
     chooseMarkdownLink: async () => null,
     setBusy: () => {},
   };

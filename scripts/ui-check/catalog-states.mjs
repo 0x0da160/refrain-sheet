@@ -449,6 +449,26 @@ export const STATES = [
       await app.click('.app-toolbar [data-command="markdown.link"]', 'Link');
     },
   },
+  {
+    id: 'markdown-line-spacing',
+    group: 'dialogs',
+    title: 'Markdown: Line Spacing… under its button',
+    doc: 'markdown',
+    act: (app) => app.click('.app-toolbar [data-command="markdown.lineSpacing"]', 'Line Spacing'),
+  },
+  {
+    id: 'markdown-find',
+    group: 'documents',
+    title: 'Markdown: Find marks its matches in the formatted view',
+    doc: 'markdown',
+    typing: true,
+    act: async (app) => {
+      await app.command('search.find');
+      // A phone does not put the keyboard in the field, so the text goes to it by name.
+      await app.page.locator('.find-strip-input').fill('the');
+      await app.page.waitForTimeout(300);
+    },
+  },
   { id: 'json', group: 'documents', title: 'New JSON document', doc: 'json', typing: true },
   {
     id: 'json-syntax-error',

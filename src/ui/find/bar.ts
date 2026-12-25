@@ -7,9 +7,7 @@ import { t } from '../../app/i18n';
 import {
   compileQuery,
   MAX_PATTERN_LENGTH,
-  matchesInValue,
   replaceAllInValue,
-  replaceMatchInValue,
   searchDocument,
   searchWorkbook,
   type CompiledQuery,
@@ -34,6 +32,7 @@ import {
   type SourceFindView,
 } from './occurrences';
 import { findResultRows } from './results';
+import { SearchedText } from './searched-text';
 import { FindStrip, findStripStatus } from './strip';
 import { textButton } from '../components/button';
 import { setTooltip } from '../tooltip';
@@ -69,6 +68,9 @@ const FIND_ALL_LIST_LIMIT = 1000;
  * is one cell holding its whole text, so its matches are listed per
  * occurrence: each is selected in that worksheet's editor, and Replace changes
  * the occurrence that is selected. Grid cells keep one match per cell.
+ *
+ * A Markdown worksheet that shows its formatted view stays in it, and the text
+ * it shows is what is searched, marked and replaced (`SearchedText`).
  *
  * **Highlights.** While the panel is open, every match's text is painted where
  * it is shown: inside the editor of a source-text worksheet, in the text of a
@@ -120,6 +122,7 @@ export class FindBar {
   /** True once Find All was pressed: the list then tracks the query live. */
   private listing = false;
   private debounceTimer: number | undefined;
+  private readonly text: SearchedText;
 
   constructor(
     private readonly state: AppState,
@@ -127,6 +130,7 @@ export class FindBar {
     private readonly grid: Grid,
     private readonly sourceViews: readonly SourceFindView[] = [],
   ) {
+    this.text = new SearchedText(commands);
     this.findInput = el('input', { className: 'find-input', attrs: { type: 'text' } });
     this.replaceInput = el('input', { className: 'replace-input', attrs: { type: 'text' } });
     this.caseBox = el('input', { attrs: { type: 'checkbox' } });
@@ -217,6 +221,9 @@ export class FindBar {
       close: () => this.close(true),
     });
     this.relabel();
+    for (const view of sourceViews) {
+      view.onFindSurfaceChange = () => this.refresh();
+    }
 
     const requestRecompute = () => this.scheduleRecompute();
     this.findInput.addEventListener('input', requestRecompute);
@@ -257,7 +264,6 @@ export class FindBar {
     if (focusOnOpen(this.element, target)) {
       target.select();
     }
-    this.activeSourceForFind();
     this.scheduleRecompute();
   }
 
@@ -268,7 +274,6 @@ export class FindBar {
       return;
     }
     this.strip.open(this.findInput.value);
-    this.activeSourceForFind();
     this.scheduleRecompute();
   }
 
@@ -281,7 +286,7 @@ export class FindBar {
     if (!this.element.hidden) {
       hideDockedPanel(this.element);
     }
-    for (const view of this.sourceViews) view.releaseTextForFind?.();
+    this.activeSource()?.findSurface.endFind?.();
     this.paintHighlights();
     this.state.emit('view');
   }
@@ -389,18 +394,25 @@ export class FindBar {
     }
     const doc = tab.doc;
     if (this.scope === 'workbook' && isWorkbook(doc)) {
-      const result = searchWorkbook(doc.sheets, query);
-      this.matches = this.occurrences(result.cells, query);
+      const result = searchWorkbook(
+        doc.sheets.map((sheet) => this.text.in(sheet)),
+        query,
+      );
+      this.matches = this.text.occurrences(result.cells, (match) => this.sheetOf(match), query);
       this.cellCount = result.cellCount;
       this.matchCount = result.matchCount;
       this.sheetCount = result.sheetCount;
       this.aborted = result.aborted;
     } else {
-      const result = searchDocument(doc, query);
+      const result = searchDocument(
+        isWorkbook(doc) && doc.activeSheet.kind === 'markdown' ? this.text.in(doc.activeSheet) : doc,
+        query,
+      );
       const sheetId = isWorkbook(doc) ? doc.activeSheetId : '';
       const sheetName = isWorkbook(doc) ? doc.activeSheet.name : '';
-      this.matches = this.occurrences(
+      this.matches = this.text.occurrences(
         result.cells.map((cell) => ({ ...cell, sheetId, sheetName })),
+        (match) => this.sheetOf(match),
         query,
       );
       this.cellCount = result.cellCount;
@@ -428,32 +440,13 @@ export class FindBar {
     return match.sheetId === '' ? doc.activeSheet : (doc.sheetById(match.sheetId) ?? null);
   }
 
-  /** The input a match was found in: its cell's text, from its own worksheet. */
+  /** The text a match was found in: its cell's input, from its own worksheet, or what a formatted one shows. */
   private valueOf(match: FoundMatch): string {
     const sheet = this.sheetOf(match);
     if (sheet) {
-      return sheet.getValue(match.row, match.col);
+      return this.text.in(sheet).getValue(match.row, match.col);
     }
     return this.state.activeTab?.doc.getValue(match.row, match.col) ?? '';
-  }
-
-  /**
-   * Expand the cell matches of source-text worksheets into one match per
-   * occurrence, each with its range. Grid cells keep their single match.
-   */
-  private occurrences(cells: readonly FoundMatch[], query: CompiledQuery): FoundMatch[] {
-    const out: FoundMatch[] = [];
-    for (const cell of cells) {
-      const sheet = this.sheetOf(cell);
-      if (!sheet || sheet.kind === 'grid') {
-        out.push(cell);
-        continue;
-      }
-      for (const range of matchesInValue(sheet.getValue(cell.row, cell.col), query)) {
-        out.push({ ...cell, count: 1, range });
-      }
-    }
-    return out;
   }
 
   /** Whether a match is on the worksheet the user is looking at (any match, for a CSV document). */
@@ -463,16 +456,9 @@ export class FindBar {
     return match.sheetId === '' || match.sheetId === activeId;
   }
 
-  /** The source-text editor showing the active worksheet, or null when the worksheet is a grid. */
+  /** The source-text view showing the active worksheet, or null when the worksheet is a grid. */
   private activeSource(): SourceFindView | null {
     return this.sourceViews.find((view) => view.active) ?? null;
-  }
-
-  /** `activeSource`, showing the text Find marks: a formatted Markdown sheet shows its Markdown until Find closes. */
-  private activeSourceForFind(): SourceFindView | null {
-    const source = this.activeSource();
-    source?.showTextForFind?.();
-    return source;
   }
 
   /** The match-count line, naming the worksheet span in workbook scope. */
@@ -549,9 +535,12 @@ export class FindBar {
     const tab = this.state.activeTab;
     const query = this.isOpen && tab && this.findInput.value !== '' ? this.compile() : null;
     const active = query !== null && query.ok ? query : null;
+    const source = active ? this.activeSource() : null;
+    const sheet = source && tab && isWorkbook(tab.doc) ? tab.doc.activeSheet : null;
     paintFindHighlights(this.grid, this.sourceViews, {
       query: active,
-      source: active ? this.activeSource() : null,
+      source,
+      sourceText: sheet ? this.text.in(sheet).getValue(0, 0) : '',
       matches: this.matches,
       current: this.current,
       aborted: this.aborted,
@@ -630,10 +619,10 @@ export class FindBar {
     if (!tab || !this.ensureLive()) {
       return;
     }
-    const source = this.activeSourceForFind();
+    const source = this.activeSource();
     if (source) {
-      const { selectionStart: start, selectionEnd: end } = source.editor.textarea;
-      this.current = sourceAnchor(this.matches, (m) => this.onActiveSheet(m), { start, end }, direction);
+      const from = source.findSurface.findSelection;
+      this.current = sourceAnchor(this.matches, (m) => this.onActiveSheet(m), from, direction);
     } else if (this.current < 0 && tab.selection) {
       // Start from the selection: the first match at or after it, on the
       // active worksheet, so "Next" continues from where the user is looking.
@@ -660,11 +649,10 @@ export class FindBar {
       // Cross-worksheet navigation: activate the sheet first, then reveal.
       this.state.setActiveSheet(tab, match.sheetId);
     }
-    const source = match.range ? this.activeSourceForFind() : null;
     // Paint first: the source editor scrolls to the mark painted as current.
     this.paintHighlights();
     if (match.range) {
-      source?.editor.revealMatch(match.range.start, match.range.end);
+      this.activeSource()?.findSurface.revealMatch(match.range.start, match.range.end);
     } else {
       this.grid.reveal(match.row, match.col);
     }
@@ -692,7 +680,7 @@ export class FindBar {
   private replaceCurrent(): void {
     const tab = this.state.activeTab;
     if (!tab) return;
-    const source = this.activeSourceForFind();
+    const source = this.activeSource();
     if (source) {
       this.replaceOccurrence(tab, source);
       return;
@@ -723,7 +711,8 @@ export class FindBar {
   }
 
   /**
-   * Replace the occurrence the editor has selected, then select the next one. A
+   * Replace the occurrence the editor has selected, then select the next one: in
+   * a formatted Markdown worksheet, only the text it shows there changes. A
    * selection that is not a match is not replaced: the find moves to the next
    * match and says so, the same as a grid cell that is not a match.
    */
@@ -732,29 +721,30 @@ export class FindBar {
     if (!query.ok) return;
     source.flushCommit();
     this.recompute();
-    const ta = source.editor.textarea;
+    const at = source.findSurface.findSelection;
     const hit = this.matches.find(
       (m) =>
         m.range !== undefined &&
         this.onActiveSheet(m) &&
-        m.range.start === ta.selectionStart &&
-        m.range.end === ta.selectionEnd,
+        m.range.start === at.start &&
+        m.range.end === at.end,
     );
-    if (!hit?.range) {
+    const sheet = hit && this.sheetOf(hit);
+    if (!hit?.range || !sheet) {
       this.next(1, t('find.notOnMatch'));
       return;
     }
-    const value = this.valueOf(hit);
-    const replaced = replaceMatchInValue(value, hit.range, query, this.replaceInput.value);
+    const value = sheet.getValue(hit.row, hit.col);
+    const rest = this.valueOf(hit).length - hit.range.end;
+    const replaced = this.text.replaced(sheet, hit, hit.range, query, this.replaceInput.value);
     // editCell reports an unchanged value as false, so only a real change is checked for refusal.
     if (replaced !== value && !this.state.editCell(tab, hit.row, hit.col, replaced, 'history.replaceCell')) {
       return; // refused (read-only or locked); the refusal has said why
     }
-    // The inserted text is the replacement's own length, however it expanded.
-    const inserted = replaced.length - value.length + (hit.range.end - hit.range.start);
-    const after = hit.range.start + inserted;
     this.recompute();
-    // The next occurrence after the replaced one; past the last, wrap to the first on this text.
+    // The next occurrence after the replaced one, which ends as far from the end of the text as before
+    // (Markdown typed as the replacement shows less text than it has); past the last, wrap to the first.
+    const after = this.valueOf(hit).length - rest;
     const found = this.matches.findIndex(
       (m) => m.range !== undefined && this.onActiveSheet(m) && m.range.start >= after,
     );

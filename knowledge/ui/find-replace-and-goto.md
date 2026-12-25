@@ -5,6 +5,8 @@ description: The small find bar Ctrl+F opens, the Find and Replace side panel it
 sources:
   - resource: ../../src/core/search.ts
   - resource: ../../src/ui/find/bar.ts
+  - resource: ../../src/ui/find/searched-text.ts
+  - resource: ../../src/core/markdown/shown-text.ts
 status: stable
 generated:
   by: claude-code/claude-sonnet-5
@@ -87,13 +89,23 @@ A text, Markdown, JSON, or YAML worksheet holds its whole text in one cell,
 so the panel searches the text itself and treats **each occurrence** as a
 match, where a grid treats each cell as one.
 
-A Markdown worksheet opens in its formatted view, which does not show the
-text as text. Opening the panel, or moving to an occurrence, switches such a
-worksheet to its Markdown text (`showTextForFind` in
-`src/ui/markdown/sheet.ts`) without opening its preview panel, which would
-collapse the find panel in the shared dock. Closing the panel or leaving the
-worksheet switches it back, unless the user picked a mode while the panel
-was open.
+A Markdown worksheet is searched in the view it shows, and Find never
+switches it. In the Markdown text, that text is searched. In the formatted
+view, the text the reader sees is (`shownMarkdown`,
+`src/core/markdown/shown-text.ts`): `**bold** text` is found as `bold text`,
+and markup and link addresses are neither found nor replaced. Each piece of the
+shown text knows its source characters, so Replace and Replace All change only
+those, and bullets, numbering, nesting and addresses keep their bytes. All
+Markdown worksheets show the same one of the two views, so workbook scope
+searches and replaces them alike (`src/ui/find/searched-text.ts`, and
+`replaceIn` in `src/app/commands/range-ops.ts`). Switching the view while Find
+is open searches again in the new one.
+
+The formatted view marks its matches with the CSS Custom Highlight API
+(`src/ui/markdown/formatted-find.ts`), because a `<mark>` put into text that is
+being edited would split it and be read back as content. A browser without
+that API still goes to each match. Going to a match in the frontmatter opens it.
+Closing Find with Esc selects the match in the document.
 
 - **Next / Previous** select the next or previous occurrence in the editor
   and scroll it into view; keyboard focus stays in the panel. Next continues
@@ -101,10 +113,11 @@ was open.
   user moved by hand is respected. Past either end the search wraps, and the
   count line says so.
 - **Find All** lists each occurrence by its line and column (such as `2:9`),
-  with its line shown and that occurrence marked. A line longer than 120
+  or in a formatted Markdown worksheet, which shows no line numbers, by its
+  number in the list, with its line shown and that occurrence marked. A line longer than 120
   characters shows a window around the occurrence.
 - **Highlights** shade every occurrence in the editor and outline the current
-  one. Above 2,000 occurrences in one text, only the current one is shaded.
+  one (in the formatted view, which cannot outline, the current one is filled). Above 2,000 occurrences in one text, only the current one is shaded.
   Typing drops the shading until the text commits, about 0.7 seconds after
   the last keystroke, and the shading then returns.
 - **Replace** changes the selected occurrence and selects the next one,

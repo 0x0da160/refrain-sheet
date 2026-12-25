@@ -81,6 +81,7 @@ the same content is the same document.
 | `paper`              | integer          | Grid only: makes it a grid-paper sheet (below), the side of one square in px (8–64).     |
 | `rowHeights`         | object           | Grid only: row heights a person set (below), `{ "3": 40 }`. Left out when none.          |
 | `printArea`          | string           | Grid only: the print area (below), `"A1:F40"`. Left out when none.                       |
+| `pageSetup`          | object           | Grid only: how its pages are made in print (below). Left out when it has no settings.    |
 | `mergedCells`        | array of strings | Grid only: blocks shown as one cell (below), `["A1:C1"]`. Left out when none.            |
 | `links`              | array of objects | Grid only: where cells lead (below), at most 200,000. Left out when none.                |
 | `tables`             | array of objects | Grid only: blocks drawn as tables (below), at most 1,000. Left out when none.            |
@@ -124,6 +125,40 @@ or `cols` is cut to the worksheet, and one wholly outside it is dropped.
 Inserting, deleting and moving rows and columns move the area with them.
 A reader that does not know the key ignores it and prints the whole sheet,
 so the key keeps `"version": 1`.
+
+### Page setup
+
+`pageSetup` is how the pages of a worksheet are made in print
+(`src/core/rsf/page-setup.ts`, `src/core/workbook/page-setup.ts`), set with "Save
+to Sheet" in the print panel or read from an `.xlsx` file. Every setting that is
+the usual one is left out, so `{}` is a sheet with the usual settings, and a sheet
+without the key prints with those last used in the browser.
+
+```json
+{ "paper": "A4", "landscape": true, "fit": { "across": 1 }, "titleRows": "1:2", "footer": "&P / &N" }
+```
+
+| Key                                                                                                                  | Meaning                                                                                                                                                                                                                        |
+| -------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `paper`                                                                                                              | `A3`–`A6`, `B4`–`B6` (JIS), `Postcard`, `Letter`, `Legal`, `Tabloid`, `Executive`, `Statement`.                                                                                                                                |
+| `scale`                                                                                                              | Percent, 10–400.                                                                                                                                                                                                               |
+| `fit`                                                                                                                | Shrink to this many pages, `across` and `down`; one left out is as many as needed. Then `scale` does not count.                                                                                                                |
+| `margins`                                                                                                            | Millimetres: `top`, `bottom` (19.05), `left`, `right` (17.78), `header`, `footer` (7.62).                                                                                                                                      |
+| `landscape`, `gridlines`, `headings`, `centerAcross`, `centerDown`, `acrossFirst`, `textsKeepSize`, `textsKeepPlace` | `true` or left out: lying paper; gridlines; row numbers and column letters; cells in the middle of the page; pages to the right before those below; header and footer not scaled with the cells, not aligned with the margins. |
+| `titleRows`, `titleColumns`                                                                                          | Rows and columns on every page: `"1:2"`, `"A:A"`.                                                                                                                                                                              |
+| `rowBreaks`, `columnBreaks`                                                                                          | Rows and columns a page starts with: `[41, 81]`, `["F"]`.                                                                                                                                                                      |
+| `rowsPerPage`                                                                                                        | The most rows of a page, 1–10,000.                                                                                                                                                                                             |
+| `header`, `footer`                                                                                                   | At most 255 characters, with the codes of `.xlsx` files (`&L`, `&C`, `&R`, `&P`, …).                                                                                                                                           |
+| `first`, `even`                                                                                                      | `{ "header", "footer" }`: what the first page and even ones have instead.                                                                                                                                                      |
+| `firstPage`                                                                                                          | The number of the first page.                                                                                                                                                                                                  |
+| `rowHeight`                                                                                                          | The height in px of rows without one of their own, for cells that print as tight as in the `.xlsx` file they came from.                                                                                                        |
+
+A number out of range is brought into it, and rows and columns outside the
+worksheet are dropped. A key of another type, an unknown paper, a flag that is not
+`true`, or the key on a non-grid worksheet is `bad-shape`; a longer text is
+`too-large`; an unknown key is ignored. A reader that does not know `pageSetup`
+ignores it and prints with the settings of the browser, so the key keeps
+`"version": 1`.
 
 ### Merged cells
 
@@ -317,7 +352,7 @@ is not a string is `bad-shape`; one longer than 1,000,000 characters is
 | `zoom`         | number  | Zoom percent, clamped into 50–200 on load.                                       |
 | `wrap`         | boolean | Wrap long cells onto several lines.                                              |
 | `font`         | string  | Spreadsheet font id (`biz-ud`, `ms`, …): 1–64 of `a-z 0-9 -`, else `bad-shape`.  |
-| `colWidths`    | object  | Width in pixels at 100% zoom per column letter: `{ "B": 240 }`, clamped 40–1200. |
+| `colWidths`    | object  | Width in pixels at 100% zoom per column letter: `{ "B": 240 }`, clamped 10–1200. |
 | `bands`        | boolean | Tint every other row (banded rows).                                              |
 | `bandLevel`    | number  | Band strength: `1` light, `2` medium, `3` dark; any other value is `bad-shape`.  |
 | `gridlines`    | boolean | Draw the lines between cells.                                                    |

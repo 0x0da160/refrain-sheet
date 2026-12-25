@@ -24,6 +24,11 @@ import { moveSpans, shiftSpansForDelete, shiftSpansForInsert } from '../../core/
 import { moveMerges, shiftMergesForDelete, shiftMergesForInsert } from '../../core/workbook/merged-cells';
 import { rowHeightsAt } from '../../core/workbook/row-heights';
 import {
+  movePageSetup,
+  shiftPageSetupForDelete,
+  shiftPageSetupForInsert,
+} from '../../core/workbook/page-setup';
+import {
   movePrintArea,
   shiftPrintAreaForDelete,
   shiftPrintAreaForInsert,
@@ -182,8 +187,8 @@ export function planAxisMove(
 
 /**
  * The moved worksheet's data-validation rules, conditional formats, objects,
- * print area, merged cells, links (`links`, with the places they lead to already moved), tables and hidden rows or
- * columns: as they stand, restored first on undo (`snapshot`), and,
+ * print area, page setup, merged cells, links (`links`, with the places they lead to already moved), tables
+ * and hidden rows or columns: as they stand, restored first on undo (`snapshot`), and,
  * after the insert, put where their rows or columns went (`placed`; its
  * `before` is where the delete and insert alone leave them).
  */
@@ -196,7 +201,7 @@ function rangedOps(
   to: number,
 ): { snapshot: Operation[]; placed: Operation[] } {
   const { id: sheetId, validations: rules, conditionalFormats: formats, objects, merges, tables } = sheet;
-  const area = sheet.printArea;
+  const { printArea: area, pageSetup: pages } = sheet;
   const lines = axis === 'row' ? sheet.hiddenRows : sheet.hiddenCols;
   const dest = to > from ? to - count : to;
   /** Where the delete and insert alone leave the rules. */
@@ -208,6 +213,7 @@ function rangedOps(
       { type: 'conditionalFormats', before: formats, after: formats, sheetId },
       { type: 'objects', before: objects, after: objects, sheetId },
       { type: 'printArea', before: area, after: area, sheetId },
+      { type: 'pageSetup', before: pages, after: pages, sheetId },
       { type: 'merges', before: merges, after: merges, sheetId },
       { type: 'links', before: sheet.links, after: links, sheetId },
       { type: 'tables', before: tables, after: tables, sheetId },
@@ -236,6 +242,12 @@ function rangedOps(
         type: 'printArea',
         before: shiftPrintAreaForInsert(shiftPrintAreaForDelete(area, axis, from, count), axis, dest, count),
         after: movePrintArea(area, axis, from, count, to),
+        sheetId,
+      },
+      {
+        type: 'pageSetup',
+        before: shiftPageSetupForInsert(shiftPageSetupForDelete(pages, axis, from, count), axis, dest, count),
+        after: movePageSetup(pages, axis, from, count, to),
         sheetId,
       },
       {

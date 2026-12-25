@@ -397,7 +397,7 @@ only: no CSV byte or RSF key changes, and an alignment the person chooses
   number (`src/core/formula/date.ts`).
 - **The same rule everywhere the cell is drawn:** the grid
   (`paintCellStyle` for a spreadsheet, the CSV branch of `paintCell`),
-  printing (`print-view.ts`) and Copy Image (`screenshot-layout.ts`).
+  printing (`src/ui/print/view.ts`) and Copy Image (`screenshot-layout.ts`).
 - **Pressed state.** Align Left, Center and Right show as pressed (in the
   menu and on the toolbar) only for an alignment the cells have of their
   own. Pressing it again takes the cells back to the automatic alignment,

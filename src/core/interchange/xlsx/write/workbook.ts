@@ -103,13 +103,12 @@ export class WorkbookWriter {
 
   /** Name an area of worksheet `index` (`_xlnm.Print_Area`) for that worksheet alone. */
   name(name: string, index: number, area: Area, hidden = false): void {
-    this.definedNames.push(
-      tag(
-        'definedName',
-        { name, localSheetId: index, hidden },
-        escapeXml(absoluteArea(this.names[index], area)),
-      ),
-    );
+    this.nameFormula(name, index, absoluteArea(this.names[index], area), hidden);
+  }
+
+  /** {@link name} for what `formula` says. */
+  nameFormula(name: string, index: number, formula: string, hidden = false): void {
+    this.definedNames.push(tag('definedName', { name, localSheetId: index, hidden }, escapeXml(formula)));
   }
 
   /** The finished file, opening on worksheet `active`; `hidden` tells the worksheets that are not shown. */

@@ -1347,6 +1347,42 @@ const legacyCases: FixtureCase[] = [
     },
   },
   {
+    // How the pages of a worksheet are made (`pageSetup`), every setting said.
+    file: 'page-setup.rsf',
+    engine: 'wasm',
+    encodes: true,
+    data: {
+      delimiter: ',',
+      activeSheetId: 's1',
+      sheets: [
+        {
+          ...{ id: 's1', name: 'Paper', rowCount: 20, columnCount: 6 },
+          cells: [[0, 0, 'Item']],
+          pageSetup: {
+            ...{ paper: 'B5', landscape: true, fit: { across: 1 } },
+            margins: { top: 10, header: 0 },
+            ...{ gridlines: true, headings: true, centerAcross: true, centerDown: true, acrossFirst: true },
+            titleRows: { from: 0, to: 1 },
+            titleCols: { from: 0, to: 0 },
+            rowBreaks: [5, 12],
+            colBreaks: [2],
+            rowsPerPage: 30,
+            header: '&L&"Arial,Bold"売上&R&D',
+            footer: '&P / &N',
+            first: { header: '', footer: 'cover' },
+            even: { header: 'even', footer: '' },
+            ...{ textsKeepSize: true, textsKeepPlace: true, firstPage: 3, rowHeight: 20 },
+          },
+        },
+        {
+          ...{ id: 's2', name: 'Scale', rowCount: 3, columnCount: 2, cells: [] },
+          pageSetup: { paper: 'Letter', scale: 65 },
+        },
+        { ...{ id: 's3', name: 'Usual', rowCount: 3, columnCount: 2, cells: [] }, pageSetup: {} },
+      ],
+    },
+  },
+  {
     // Merged cells (`mergedCells`: A1 text, top to bottom and left to right). A
     // covered cell keeps a value and a style of its own.
     file: 'merged-cells.rsf',

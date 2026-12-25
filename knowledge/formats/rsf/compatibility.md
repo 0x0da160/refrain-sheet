@@ -181,6 +181,12 @@ direction, wrapping and insets of their text (listed under
 nearest to it and the one color `fill`, so an earlier reader shows a balloon as a
 rectangle in its color, and saving the file there leaves it as that.
 
+How a worksheet's pages are made, `pageSetup`, is a new optional key too (see
+[Page setup](json-document.md#page-setup)): an earlier reader prints with the
+settings of its browser, and saving the file there drops the sheet's own. The
+narrowest column is 10 px since files of other applications have such ones; an
+earlier reader shows them 40 px wide.
+
 Defaults are left out when writing (UTC timezone, English, unlocked,
 `grid`, solid/thin borders, history on with no snapshots and no limit), so
 the same content always serializes to the same text.
@@ -195,7 +201,7 @@ to 0.9.14 wrote, `encodes: false`) and compact with history deltas
 (`*-compact.rsf`, `history-deltas.rsf`), and one file per later feature
 (date and conditional formats in `date-and-conditional-formats.rsf`, the later
 kinds of them in `conditional-format-kinds.rsf`, `validation-rules.rsf`,
-`chart-looks.rsf` and `shapes.rsf`, for example) — and `tests/core/rsf/fixtures.test.ts` checks each two ways: the
+`chart-looks.rsf`, `shapes.rsf` and `page-setup.rsf`, for example) — and `tests/core/rsf/fixtures.test.ts` checks each two ways: the
 committed bytes must still **decode** to the data they were written from (a
 fixture is never rewritten), and the current encoder must still
 **reproduce** them byte-for-byte (output stability, which also pins the

@@ -11,7 +11,7 @@ import { DEFAULT_PRINT_SETTINGS } from '../../../src/core/print-layout';
 import { RsfDocument } from '../../../src/core/rsf/document';
 import type { SheetObject } from '../../../src/core/workbook/sheet/objects';
 import { Grid } from '../../../src/ui/grid';
-import { printTab } from '../../../src/ui/print-view';
+import { printTab } from '../../../src/ui/print/view';
 import { rsfFromTree, rsfTree } from '../../support/rsf-single-sheet';
 
 function setup() {
@@ -132,7 +132,8 @@ describe('grid paper', () => {
       },
     } as unknown as Window;
     printTab(state, tab, DEFAULT_PRINT_SETTINGS, win);
-    expect(widths).toEqual(['20px', '20px']);
+    // The object goes on over the third column.
+    expect(widths).toEqual(['20px', '20px', '20px']);
     expect(height).toBe('20px');
   });
 });

@@ -23,8 +23,14 @@
  */
 
 import type { GridLookLayer } from '../core/grid-look';
-import { normalizePrintSettings, type PrintSettings } from '../core/print-layout';
+import {
+  DEFAULT_PRINT_SETTINGS,
+  PRINT_SCOPES,
+  type PrintScope,
+  type PrintSettings,
+} from '../core/print-layout';
 import { RSF_ZOOM_MAX, RSF_ZOOM_MIN } from '../core/rsf/codec';
+import { pageSetupFromJson, pageSetupToJson } from '../core/rsf/page-setup';
 import type { LocaleId } from './i18n';
 import type { SheetFontId } from './sheet-font';
 import { safeStorageGet, safeStorageRemove, safeStorageSet } from './storage';
@@ -403,17 +409,29 @@ const PRINT_SETTINGS_KEY = 'refrain-csv-html.print';
  * or unreadable takes its default.
  */
 export function getPrintSettings(): PrintSettings {
-  const stored = safeStorageGet(PRINT_SETTINGS_KEY);
   try {
-    return normalizePrintSettings(stored ? JSON.parse(stored) : null);
+    const { scope, page } = JSON.parse(safeStorageGet(PRINT_SETTINGS_KEY) ?? '') as Record<string, unknown>;
+    const setup = pageSetupFromJson(page, Infinity, Infinity, () => {
+      throw new Error('not page settings');
+    });
+    return {
+      scope: PRINT_SCOPES.includes(scope as PrintScope)
+        ? (scope as PrintScope)
+        : DEFAULT_PRINT_SETTINGS.scope,
+      page: { ...setup, paper: setup.paper ?? DEFAULT_PRINT_SETTINGS.page.paper },
+    };
   } catch {
-    return normalizePrintSettings(null);
+    return DEFAULT_PRINT_SETTINGS;
   }
 }
 
-/** Remember the page settings locally for the next print. */
-export function setPrintSettings(settings: PrintSettings): void {
-  safeStorageSet(PRINT_SETTINGS_KEY, JSON.stringify(normalizePrintSettings(settings)));
+/**
+ * Remember the page settings locally for the next print, but for what is about
+ * the rows, columns and pages of one sheet.
+ */
+export function setPrintSettings({ scope, page }: PrintSettings): void {
+  const kept = { ...page, rowBreaks: undefined, colBreaks: undefined, firstPage: undefined };
+  safeStorageSet(PRINT_SETTINGS_KEY, JSON.stringify({ scope, page: pageSetupToJson(kept) }));
 }
 
 /** A layered display setting in the Settings… dialog; `undefined` = not specified. */

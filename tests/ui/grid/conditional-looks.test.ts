@@ -7,7 +7,7 @@ import { DEFAULT_PRINT_SETTINGS } from '../../../src/core/print-layout';
 import type { CellStyle } from '../../../src/core/workbook/cell/style';
 import type { ConditionalFormatRule } from '../../../src/core/workbook/conditional/rule';
 import { Grid } from '../../../src/ui/grid';
-import { printTab } from '../../../src/ui/print-view';
+import { printTab } from '../../../src/ui/print/view';
 import { openRsfSheet } from '../../support/command-sheet';
 
 beforeEach(() => {

@@ -5,6 +5,7 @@ import type { CellValidation } from './validation/rule';
 import type { SheetFilter } from './filter';
 import type { LosslessDocument } from '../csv/lossless-document';
 import type { PrintArea } from '../print-layout';
+import type { PageSetup } from './page-setup';
 import type { HiddenSpans } from './hidden-lines';
 import type { MergedRange } from './merged-cells';
 import type { SheetLinks } from './sheet/links';
@@ -179,6 +180,12 @@ export type Operation =
    */
   | { type: 'printArea'; before: PrintArea | null; after: PrintArea | null; sheetId?: string }
   /**
+   * Set how a worksheet's pages are made. Like `validations`, a structural
+   * entry carries a snapshot ahead of a deletion or move, so undo puts back
+   * the repeated rows and the page breaks the deletion took away.
+   */
+  | { type: 'pageSetup'; before: PageSetup | null; after: PageSetup | null; sheetId?: string }
+  /**
    * Swap a worksheet's whole list of merged cells. Like `validations`, a
    * structural entry carries a snapshot ahead of a deletion or move, so undo
    * puts back blocks the deletion shrank or removed.
@@ -281,6 +288,7 @@ function isEmpty(entry: HistoryEntry): boolean {
       op.type === 'conditionalFormats' ||
       op.type === 'objects' ||
       op.type === 'printArea' ||
+      op.type === 'pageSetup' ||
       op.type === 'merges' ||
       op.type === 'links' ||
       op.type === 'tables' ||

@@ -536,7 +536,7 @@ too, show no lines between them (`gridlineOver` in
 
 What is shown is worked out once and drawn in three places that have to agree:
 the grid (`src/ui/grid/cell-text.ts` with `src/ui/cell/layout.ts` and
-`src/ui/cell/layers.ts`), a print (`src/ui/print-cell.ts`, with the same
+`src/ui/cell/layers.ts`), a print (`src/ui/print/cell.ts`, with the same
 helpers) and a copied image (`src/app/cell-canvas.ts` and
 `src/app/cell-canvas-text.ts`, on a canvas). The core modules under
 `src/core/workbook/cell/` take what measures a text as an argument and touch no

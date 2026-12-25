@@ -14,6 +14,12 @@ import {
   sheetNameKey,
 } from '../../formula';
 import type { PrintArea } from '../../print-layout';
+import {
+  movePageSetup,
+  type PageSetup,
+  shiftPageSetupForDelete,
+  shiftPageSetupForInsert,
+} from '../../workbook/page-setup';
 import type { HistoryEntry, Operation } from '../../workbook/history';
 import {
   type MergedRange,
@@ -143,7 +149,7 @@ const following =
         : (step.kind === 'insert' ? insert : remove)(now, side, at, count);
     }, value);
 
-/** The merged cells, the tables and the print area of the worksheet `sheetId` after `changes`. */
+/** The merged cells, the tables, the print area and the page setup of the worksheet `sheetId` after `changes`. */
 export const mergesNow = following<readonly MergedRange[]>(
   shiftMergesForInsert,
   shiftMergesForDelete,
@@ -154,6 +160,11 @@ export const printAreaNow = following<PrintArea | null>(
   shiftPrintAreaForInsert,
   shiftPrintAreaForDelete,
   movePrintArea,
+);
+export const pageSetupNow = following<PageSetup | null>(
+  shiftPageSetupForInsert,
+  shiftPageSetupForDelete,
+  movePageSetup,
 );
 
 /** The objects of the worksheet `sheetId` after `changes`: a chart follows the cells it shows, wherever they are. */

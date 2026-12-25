@@ -1,36 +1,37 @@
 // SPDX-License-Identifier: MIT
 /**
- * One cell of a print (`./print-view.ts`): its text, its look and its lines,
+ * One cell of a print (`./view.ts`): its text, its look and its lines,
  * as on the sheet. The text of a worksheet's cell stands in it as it does
- * there (`./cell/layout.ts`), but for lines of dashes and dots, which the
+ * there (`../cell/layout.ts`), but for lines of dashes and dots, which the
  * joined borders of a printed table cannot have: they print as the nearest
  * line CSS knows.
  */
-import { autoAlign } from '../core/auto-align';
-import type { DrawnValue } from '../core/formula/format-draw';
-import type { FormulaValue } from '../core/formula/value';
-import { gridlineOver } from '../core/workbook/cell/fill';
-import { shownTextColor } from '../core/workbook/cell/number-format';
+import { EXTRA_PADDING } from '../../core/interchange/xlsx/sizes';
+import { autoAlign } from '../../core/auto-align';
+import type { DrawnValue } from '../../core/formula/format-draw';
+import type { FormulaValue } from '../../core/formula/value';
+import { gridlineOver } from '../../core/workbook/cell/fill';
+import { shownTextColor } from '../../core/workbook/cell/number-format';
 import {
   type BorderSide,
   type BorderSideValue,
   borderSideValue,
   type CellStyle,
   resolveSharedBorder,
-} from '../core/workbook/cell/style';
-import { wrapsText } from '../core/workbook/cell/tall-text';
-import { besideText, lineHeightOf } from '../core/workbook/cell/text-fit';
-import { type Spill, type SpillRow, spillsIn } from '../core/workbook/cell/text-spill';
-import type { ShownLook } from '../core/workbook/conditional/shown';
-import type { MergedRange, MergeIndex } from '../core/workbook/merged-cells';
-import { runsForText, type TextRun } from '../core/workbook/rich-text';
-import { drawings, fillLayers, paintLayers } from './cell/layers';
-import { fitText, layAsLooked, layOver } from './cell/layout';
-import { CellMeasurer, widthOfText } from '../app/cell-measure';
-import { el } from './dom';
-import { cssBorder, fillerNode, paintTextLook } from './grid/cell-paint';
-import { paintFont } from './font-choices';
-import { richTextNodes } from './rich-text-render';
+} from '../../core/workbook/cell/style';
+import { wrapsText } from '../../core/workbook/cell/tall-text';
+import { besideText, lineHeightOf } from '../../core/workbook/cell/text-fit';
+import { type Spill, type SpillRow, spillsIn } from '../../core/workbook/cell/text-spill';
+import type { ShownLook } from '../../core/workbook/conditional/shown';
+import type { MergedRange, MergeIndex } from '../../core/workbook/merged-cells';
+import { runsForText, type TextRun } from '../../core/workbook/rich-text';
+import { drawings, fillLayers, paintLayers } from '../cell/layers';
+import { fitText, layAsLooked, layOver } from '../cell/layout';
+import { CellMeasurer, widthOfText } from '../../app/cell-measure';
+import { el } from '../dom';
+import { cssBorder, fillerNode, paintTextLook } from '../grid/cell-paint';
+import { paintFont } from '../font-choices';
+import { richTextNodes } from '../rich-text-render';
 
 /** What a printed grid says of its cells. */
 export interface PrintedCells {
@@ -49,6 +50,8 @@ export interface PrintedCells {
   /** What the cell's number format code makes of its value (`drawnByCode`). */
   coded: (row: number, col: number) => DrawnValue | null;
   merges: MergeIndex;
+  /** Whether cells have only the room beside their text that `.xlsx` files count on. */
+  isTight: boolean;
   /** Whether long text wraps onto more lines (as the sheet shows it) or is cut at the cell's edge. */
   wrap: boolean;
 }
@@ -65,6 +68,7 @@ export interface PrintedNear {
 const FONT_SIZE = 12;
 const LINE_HEIGHT = 16;
 const CELL_CHROME = 13;
+const TIGHT_CHROME = CELL_CHROME - EXTRA_PADDING;
 
 export class CellPrinter {
   private readonly measurer: CellMeasurer | null;
@@ -83,6 +87,20 @@ export class CellPrinter {
           spacing: 0,
         })
       : null;
+  }
+
+  /** How far to the right the texts of a row go: the place of the last column they are over, or of its last cell with one. */
+  reach(row: number): number {
+    const { cols } = this.part;
+    let last = cols.length - 1;
+    while (last > 0 && this.part.input(row, cols[last]) === '') last -= 1;
+    const spill = this.findSpills(row, last, last + 1).find(({ col }) => col === last);
+    return spill?.to ?? last;
+  }
+
+  /** The texts of a row that go on over blank cells; the columns are places among those that print. */
+  textsOver(row: number): readonly Spill[] {
+    return this.spillsOf(row);
   }
 
   /** Paint a cell, or the merged cells `block` from their first one, into `td`; `shows` its value, or its look alone. */
@@ -216,7 +234,10 @@ export class CellPrinter {
 
   /** The width of a cell that is not for its text, px. */
   private chrome(style: CellStyle | null): number {
-    return CELL_CHROME + besideText(style, this.measurer?.size(style) ?? FONT_SIZE, 1);
+    return (
+      (this.part.isTight ? TIGHT_CHROME : CELL_CHROME) +
+      besideText(style, this.measurer?.size(style) ?? FONT_SIZE, 1)
+    );
   }
 
   private spillsOf(row: number): Spill[] {
@@ -226,7 +247,7 @@ export class CellPrinter {
     return this.spills.found;
   }
 
-  private findSpills(row: number): Spill[] {
+  private findSpills(row: number, from = 0, to = this.part.cols.length): Spill[] {
     const { part, measurer } = this;
     if (!measurer) {
       return [];
@@ -249,7 +270,7 @@ export class CellPrinter {
       chrome: (style) => this.chrome(style),
       wraps: part.wrap,
     };
-    return spillsIn(cells, 0, cols.length);
+    return spillsIn(cells, from, to);
   }
 }
 

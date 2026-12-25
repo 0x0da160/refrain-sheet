@@ -19,7 +19,7 @@ import { ValidationCheckPanel } from '../validation-check-panel';
 import { CharCheckPanel } from '../char-check-panel';
 import { ImportCheckPanel } from '../import-check-panel';
 import { ObjectsPanel } from '../objects-panel';
-import { openPrint } from '../print-view';
+import { openPrint } from '../print/view';
 import { objectImageBytes, pictureToPng, textMeasure } from '../object-export';
 import type { Dialogs } from '../dialogs';
 import type { Toasts } from '../toasts';

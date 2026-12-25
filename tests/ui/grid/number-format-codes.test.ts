@@ -15,7 +15,7 @@ import { DEFAULT_PRINT_SETTINGS } from '../../../src/core/print-layout';
 import { layoutStyledRangeForImage } from '../../../src/core/screenshot-layout';
 import type { CellStyle, NumberFormat } from '../../../src/core/workbook/cell/style';
 import { Grid } from '../../../src/ui/grid';
-import { printTab } from '../../../src/ui/print-view';
+import { printTab } from '../../../src/ui/print/view';
 import { openRsfSheet } from '../../support/command-sheet';
 
 const RED = '#,##0;[Red]-#,##0';

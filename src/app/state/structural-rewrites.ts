@@ -152,19 +152,20 @@ function clearedLooks(doc: RsfDocument, axis: 'row' | 'col', index: number, coun
 
 /**
  * The active worksheet's data-validation rules, conditional formats, print
- * area, merged cells, links, tables and hidden rows and columns as they are, placed
+ * area, page setup, merged cells, links, tables and hidden rows and columns as they are, placed
  * ahead of a deletion so undo restores what it shrank or removed (see the
- * `validations`, `conditionalFormats`, `printArea`, `merges`, `links`,
+ * `validations`, `conditionalFormats`, `printArea`, `pageSetup`, `merges`, `links`,
  * `tables` and `hiddenLines` operations).
  */
 function sheetSnapshots(doc: RsfDocument): Operation[] {
   const { validations: rules, conditionalFormats: formats, printArea: area, merges } = doc.activeSheet;
-  const { links, tables, hiddenRows: rows, hiddenCols: cols } = doc.activeSheet;
+  const { pageSetup: pages, links, tables, hiddenRows: rows, hiddenCols: cols } = doc.activeSheet;
   const sheetId = doc.activeSheetId;
   return [
     { type: 'validations', before: rules, after: rules, sheetId },
     { type: 'conditionalFormats', before: formats, after: formats, sheetId },
     { type: 'printArea', before: area, after: area, sheetId },
+    { type: 'pageSetup', before: pages, after: pages, sheetId },
     { type: 'merges', before: merges, after: merges, sheetId },
     { type: 'links', before: links, after: links, sheetId },
     { type: 'tables', before: tables, after: tables, sheetId },

@@ -281,7 +281,9 @@ class ChoiceList {
       return { choice, row };
     });
     if (found.length === 0) {
-      list.append(el('p', { className: 'select-list-none', text: t('selectList.none', { query }) }));
+      list.append(
+        el('p', { className: 'menu-note select-list-none', text: t('selectList.none', { query }) }),
+      );
     }
     const chosen = query === '' ? found.findIndex(({ option }) => option.selected) : 0;
     list.scrollTop = 0;
@@ -292,7 +294,13 @@ class ChoiceList {
     const group = el(
       'div',
       { className: 'select-list-group', attrs: { role: 'group', 'aria-label': name } },
-      [el('div', { className: 'select-list-heading', text: name, attrs: { role: 'presentation' } })],
+      [
+        el('div', {
+          className: 'menu-heading select-list-heading',
+          text: name,
+          attrs: { role: 'presentation' },
+        }),
+      ],
     );
     this.list.append(group);
     return group;
@@ -304,7 +312,7 @@ class ChoiceList {
     const row = el(
       'div',
       {
-        className: 'select-list-option',
+        className: 'item select-list-option',
         attrs: { id: `${this.id}-${index}`, role: 'option', 'aria-selected': String(chosen) },
       },
       [

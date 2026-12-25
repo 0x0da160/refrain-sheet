@@ -12,7 +12,7 @@ import { DEFAULT_PRINT_SETTINGS } from '../../src/core/print-layout';
 import { RsfDocument } from '../../src/core/rsf/document';
 import type { SheetObject } from '../../src/core/workbook/sheet/objects';
 import { objectsSvg, svgFileText, type TextSetting } from '../../src/ui/object-export';
-import { printTab } from '../../src/ui/print-view';
+import { printTab } from '../../src/ui/print/view';
 
 const text: TextSetting = { family: 'sans-serif', measure: (s) => s.length * 7 };
 
@@ -197,7 +197,7 @@ describe('objects in print', () => {
     return copy!;
   }
 
-  it('draws shown objects from their anchor cell, in stacking order, and leaves hidden ones out', () => {
+  it('draws shown objects at their place, in stacking order, and leaves hidden ones out', () => {
     const { state, doc, tab } = book([
       shape('a', { row: 1, col: 1, dx: 5, dy: 7, text: 'Hi' }),
       shape('h', { row: 1, col: 1, hidden: true }),
@@ -205,15 +205,14 @@ describe('objects in print', () => {
     ]);
     doc.setCell(0, 0, 'x');
     const root = printed(state, tab);
-    const anchors = root.querySelectorAll('td.print-object-anchor');
-    expect(anchors).toHaveLength(2);
-    const first = anchors[0].querySelector<HTMLElement>('.sheet-object')!;
-    expect(first.dataset.objectId).toBe('a');
-    expect([first.style.left, first.style.top, first.style.zIndex]).toEqual(['5px', '7px', '1']);
-    expect(root.querySelector('[data-object-id="h"]')).toBeNull();
-    expect(anchors[1].querySelector<HTMLElement>('.sheet-object')!.style.zIndex).toBe('2');
-    // The rows reach the lowest anchor even though only A1 holds a value.
-    expect(root.querySelectorAll('tbody tr')).toHaveLength(4);
+    const drawn = [...root.querySelectorAll<HTMLElement>('.print-objects > .sheet-object')];
+    // The later one is drawn over the one before it.
+    expect(drawn.map(({ dataset }) => dataset.objectId)).toEqual(['a', 'b']);
+    // One column of 104 px is before it; the rows have no height in jsdom.
+    expect([drawn[0].style.left, drawn[0].style.top]).toEqual(['109px', '7px']);
+    // The rows reach the last one an object covers even though only A1 holds a value.
+    const { row, dy, height } = doc.objects[2];
+    expect(root.querySelectorAll('tbody tr')).toHaveLength(row + Math.ceil((dy + height) / 24));
   });
 
   it('prints a sheet that holds only objects', () => {

@@ -14,6 +14,7 @@ import { tidyLinks } from '../../../workbook/sheet/links';
 import { type SheetObject, validateObject } from '../../../workbook/sheet/objects';
 import type { Worksheet } from '../../../workbook/worksheet';
 import { type Area, cellCount, clipArea, LAST_ROW, readArea } from '../area';
+import { readPageSetup } from '../sheet/page-setup';
 import { readOperand, StoredCells } from '../cell-reader';
 import { readChart } from '../chart/read';
 import { sheetColor } from '../color';
@@ -159,6 +160,9 @@ export function addFeatures(ctx: FeatureContext, sheets: readonly LoadedSheet[])
     sheet.validations = readValidations(parts, { ...rules, date1904: ctx.book.date1904 });
     addTables(sheet, loaded.tables, ctx.losses);
     sheet.printArea = printAreaOf(ctx.book, source, sheet);
+    const titles = ctx.book.builtInName('_xlnm.Print_Titles', source);
+    const page = { parts, titles, palette: ctx.styles.palette, isChart: source.isChart };
+    sheet.pageSetup = readPageSetup(page, sheet.rowCount, sheet.columnCount);
     sheet.objects = buildObjects(ctx, loaded, cells, pictures);
     addLinks(ctx, loaded);
     const pivots = ctx.pack.rels(source.path).filter(({ type }) => type === 'pivottable').length;

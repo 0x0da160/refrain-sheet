@@ -810,6 +810,22 @@ describe('column resizing', () => {
     expect(tab.doc.isDirty).toBe(false);
   });
 
+  it('lets a column that a file has narrower grow from the width it has, and shrink back to it', () => {
+    const { grid, tab } = setup(bigCsv(10, 3));
+    tab.colWidths[0] = 20;
+    const drag = (to: number): void => {
+      handleFor(grid, 0).dispatchEvent(
+        new MouseEvent('mousedown', { bubbles: true, button: 0, clientX: 200 }),
+      );
+      document.dispatchEvent(new MouseEvent('mousemove', { clientX: to }));
+      document.dispatchEvent(new MouseEvent('mouseup'));
+    };
+    drag(205);
+    expect(tab.colWidths[0]).toBe(25);
+    drag(100);
+    expect(tab.colWidths[0]).toBe(25);
+  });
+
   it('double-clicking the boundary auto-fits the column', () => {
     const { grid, tab } = setup(bigCsv(10, 3));
     // jsdom does no layout, so scrollWidth is 0 and auto-fit lands on the minimum.

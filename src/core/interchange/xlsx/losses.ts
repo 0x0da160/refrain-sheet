@@ -60,6 +60,7 @@ export const XLSX_EXPORT_LOSSES = [
   'hyperlink',
   'picture',
   'chart',
+  'pageBreaks',
 ] as const;
 export type XlsxExportLossKind = (typeof XLSX_EXPORT_LOSSES)[number];
 
@@ -107,6 +108,7 @@ export const XLSX_EDIT_LOSSES = [
   'tableMerged',
   'hyperlink',
   'object',
+  'pageBreaks',
   'lock',
   'folder',
 ] as const;

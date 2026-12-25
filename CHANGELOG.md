@@ -60,6 +60,8 @@ really is internal, rather than inventing an entry to satisfy it.
 - The lines of shapes can be dashed or dotted, and arrows can have heads of five kinds, at one end or both. The text on a shape can have a font, underline and strikethrough, stand upright or be turned, stay on one line, and be nearer to the edges.
 - The shapes of .xlsx files are shown with all of this as in the file, also those with gradients, those drawn freely and those with words in different colors, sizes and styles, and are written back with it. Changing the text of a shape keeps how each word looks. Before, every shape was a rectangle, an ellipse or a straight line, and its text had one look.
 - Sheets of .xlsx files that are only a chart are opened, with the chart on a sheet without gridlines, and stay chart sheets when you save the file. Before, they were left out.
+- Printing has many more settings: eight more paper sizes, margins, centering on the page, a number of pages to shrink to, rows and columns repeated on every page, rows and columns that start a page, the order of the pages, and a header and footer with page numbers, the date and the names of the file and sheet, which can be different on the first page and on even ones.
+- Save to Sheet in the print panel keeps the page settings with the sheet in .rsf and .xlsx files, so it prints the same on every device. Sheets of .xlsx files print with the settings, row heights and column widths they have in the file, and changed settings are written back into it.
 
 ### Changed
 
@@ -77,11 +79,14 @@ really is internal, rather than inventing an entry to satisfy it.
 - A value that a data validation rule refuses stays in the cell editor after Enter or Tab, so you can put it right. Before, it was gone.
 - A data validation rule for dates accepts a date typed in any way the sheet reads as one, such as `2026/9/1`, not only `2026-09-01`.
 - `TEXT` with `General` rounds a number to eleven characters (`3.141592654`), `a/p` shows small letters, and `[h]` with `h` in one code shows the same hours.
+- Printed sheets end at the last cell that shows something, a border or fill included, and leave out pages with nothing on them. Text longer than the last cells of a sheet, or than a page, goes on instead of being cut.
+- Columns can be narrower than 40 pixels when the .xlsx file has them so. Before, narrow columns became wider when the file was opened.
 
 ### Fixed
 
 - .xlsx files with worksheets in UTF-16 or another encoding than UTF-8, with cells that name no text, or with unusual cell positions now open, and can be edited and saved.
 - On a phone, the toolbar over text selected in a cell no longer runs off the screen.
+- Lists with a search box, such as the one for fonts, have their usual look again: the rows were too close together and the check mark stood on a line of its own.
 
 ## [0.13.0] - 2026-12-24
 

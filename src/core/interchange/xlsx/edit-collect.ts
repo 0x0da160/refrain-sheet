@@ -21,6 +21,7 @@ import type { CommentChange } from './patch/comments';
 import type { HistoryEntry, Operation } from '../../workbook/history';
 import type { HiddenSpans } from '../../workbook/hidden-lines';
 import { mergeIndex, mergesEqual } from '../../workbook/merged-cells';
+import { type PageSetup, pageSetupsEqual } from '../../workbook/page-setup';
 import { printAreasEqual } from '../../workbook/print-area';
 import type { RowHeights } from '../../workbook/row-heights';
 import type { RsfDocument } from '../../rsf/document';
@@ -43,6 +44,7 @@ import {
   moveStep,
   objectsNow,
   type PlaceChange,
+  pageSetupNow,
   printAreaNow,
   validationsNow,
   tablesNow,
@@ -190,7 +192,17 @@ interface First<T> {
 
 type Ranged = Extract<
   Operation,
-  { type: 'filter' | 'validations' | 'conditionalFormats' | 'objects' | 'printArea' | 'merges' | 'tables' }
+  {
+    type:
+      | 'filter'
+      | 'validations'
+      | 'conditionalFormats'
+      | 'objects'
+      | 'printArea'
+      | 'pageSetup'
+      | 'merges'
+      | 'tables';
+  }
 >;
 type RangedOf<K extends Ranged['type']> = First<Extract<Ranged, { type: K }>['before']>;
 
@@ -214,6 +226,7 @@ class SheetBefore {
   /** The ids of objects that were gone or something else at some time, which may be given to new ones. */
   readonly goneObjects = new Set<string>();
   printArea?: RangedOf<'printArea'>;
+  pageSetup?: RangedOf<'pageSetup'>;
   merges?: RangedOf<'merges'>;
   tables?: RangedOf<'tables'>;
   /** Whether any link may be another one than in the file; the file's own are compared when it is written. */
@@ -234,6 +247,7 @@ class SheetBefore {
         conditionalFormats: none,
         objects: none,
         printArea: { value: null, since: 0 },
+        pageSetup: { value: null, since: 0 },
         merges: none,
         tables: none,
         links: true,
@@ -300,6 +314,9 @@ class SheetBefore {
         break;
       case 'printArea':
         if (op.before !== op.after) this.printArea ??= { value: op.before, since };
+        break;
+      case 'pageSetup':
+        if (op.before !== op.after) this.pageSetup ??= { value: op.before, since };
         break;
       case 'merges':
         if (op.before !== op.after) this.merges ??= { value: op.before, since };
@@ -648,6 +665,12 @@ function changedFeatures(
   const isPrinted = (area: PrintArea | null): boolean => printAreasEqual(area, sheet.printArea ?? null);
   if (changed(before.printArea, printAreaNow, isPrinted) !== undefined) {
     edit.printArea = true;
+  }
+  const isSetUp = (setup: PageSetup | null): boolean => pageSetupsEqual(setup, sheet.pageSetup);
+  const setUp = changed(before.pageSetup, pageSetupNow, isSetUp);
+  if (setUp !== undefined || sheet.pageSetup?.rowsPerPage) {
+    // The rows a page starts with by their number are others when a row was added.
+    edit.pageSetup = { before: setUp === undefined ? sheet.pageSetup : setUp };
   }
   if (changed(before.merges, mergesNow, (known) => mergesEqual(known, sheet.merges))) {
     edit.merges = true;

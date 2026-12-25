@@ -13,6 +13,7 @@ import { sameRules } from '../../core/workbook/rules/area';
 import { objectListsEqual } from '../../core/workbook/sheet/objects';
 import { spansEqual } from '../../core/workbook/hidden-lines';
 import { mergesEqual, mergeSplitBySort } from '../../core/workbook/merged-cells';
+import { pageSetupsEqual } from '../../core/workbook/page-setup';
 import { printAreasEqual } from '../../core/workbook/print-area';
 import { linksEqual } from '../../core/workbook/sheet/links';
 import { tablesEqual } from '../../core/workbook/sheet/tables';
@@ -178,6 +179,9 @@ export class EditingState {
       }
       if (op.type === 'printArea') {
         return !printAreasEqual(op.before, op.after);
+      }
+      if (op.type === 'pageSetup') {
+        return !pageSetupsEqual(op.before, op.after);
       }
       if (op.type === 'merges') {
         return !mergesEqual(op.before, op.after);
@@ -699,6 +703,7 @@ function applySwapOp(
         | 'conditionalFormats'
         | 'objects'
         | 'printArea'
+        | 'pageSetup'
         | 'merges'
         | 'links'
         | 'tables'
@@ -723,6 +728,9 @@ function applySwapOp(
       return;
     case 'printArea':
       doc.setPrintAreaOn(op.sheetId, pick(op));
+      return;
+    case 'pageSetup':
+      doc.setPageSetupOn(op.sheetId, pick(op));
       return;
     case 'links':
       doc.setLinksOn(op.sheetId, pick(op));

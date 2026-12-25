@@ -56,7 +56,7 @@ const RSF_FORMAT_NAME = 'refrain-sheet';
 export const RSF_FORMAT_VERSION = 1;
 
 export { RSF_ZOOM_MAX, RSF_ZOOM_MIN } from './view';
-export const RSF_COL_WIDTH_MIN = 40;
+export const RSF_COL_WIDTH_MIN = 10; // files of other applications have columns this narrow
 export const RSF_COL_WIDTH_MAX = 1200;
 
 const MAX_RSF_ROWS = 2_000_000;

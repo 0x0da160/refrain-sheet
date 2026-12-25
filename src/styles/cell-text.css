@@ -2,7 +2,7 @@
 
 /* How the text of a cell stands in it, on the grid and in a print: its lines,
    and what its look says of its layout (`src/ui/grid/cell-text.ts`,
-   `src/ui/print-cell.ts`). The rows that hold such cells are in grid.css and
+   `src/ui/print/cell.ts`). The rows that hold such cells are in grid.css and
    print.css. */
 
 :is(.vcell, .print-table td, .cf-rule-swatch).cell-strike {
@@ -87,28 +87,28 @@
 
 /* A step of indent moves the text from the side it is at. */
 .vcell.indent-start {
-  padding-inline-start: calc((6px + var(--cell-indent)) * var(--sheet-zoom, 1));
+  padding-inline-start: calc((var(--cell-side, 6px) + var(--cell-indent)) * var(--sheet-zoom, 1));
 }
 
 .vcell.indent-end {
-  padding-inline-end: calc((6px + var(--cell-indent)) * var(--sheet-zoom, 1));
+  padding-inline-end: calc((var(--cell-side, 6px) + var(--cell-indent)) * var(--sheet-zoom, 1));
 }
 
 .print-table td.indent-start {
-  padding-inline-start: calc(6px + var(--cell-indent));
+  padding-inline-start: calc(var(--cell-side, 6px) + var(--cell-indent));
 }
 
 .print-table td.indent-end {
-  padding-inline-end: calc(6px + var(--cell-indent));
+  padding-inline-end: calc(var(--cell-side, 6px) + var(--cell-indent));
 }
 
 /* The number makes way for its icon. */
 :is(.vcell, .print-table td).has-icon {
-  padding-inline-start: calc(6px * var(--sheet-zoom, 1) + 1.5em);
+  padding-inline-start: calc(var(--cell-side, 6px) * var(--sheet-zoom, 1) + 1.5em);
 }
 
 :is(.vcell, .print-table td).has-icon.indent-start {
-  padding-inline-start: calc((6px + var(--cell-indent)) * var(--sheet-zoom, 1) + 1.5em);
+  padding-inline-start: calc((var(--cell-side, 6px) + var(--cell-indent)) * var(--sheet-zoom, 1) + 1.5em);
 }
 
 /* ----- Text that takes up the width ----- */
@@ -151,7 +151,7 @@
   flex: none;
   box-sizing: border-box;
   overflow: hidden;
-  padding-inline: calc(6px * var(--sheet-zoom, 1));
+  padding-inline: calc(var(--cell-side, 6px) * var(--sheet-zoom, 1));
   pointer-events: none;
   text-decoration: inherit;
   text-overflow: ellipsis;
@@ -160,11 +160,11 @@
 }
 
 .indent-start > .cell-over-text {
-  padding-inline-start: calc((6px + var(--cell-indent)) * var(--sheet-zoom, 1));
+  padding-inline-start: calc((var(--cell-side, 6px) + var(--cell-indent)) * var(--sheet-zoom, 1));
 }
 
 .indent-end > .cell-over-text {
-  padding-inline-end: calc((6px + var(--cell-indent)) * var(--sheet-zoom, 1));
+  padding-inline-end: calc((var(--cell-side, 6px) + var(--cell-indent)) * var(--sheet-zoom, 1));
 }
 
 /* The gridlines under such a text would run through its letters. */

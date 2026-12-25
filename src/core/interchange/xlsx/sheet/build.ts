@@ -38,7 +38,7 @@ import {
 } from '../read/sheet';
 import {
   type ColumnSetting,
-  DEFAULT_WIDTH,
+  usualWidthOf,
   hidesOtherRows,
   layOut,
   ownHeight,
@@ -644,12 +644,14 @@ export class SheetBuilder implements SheetHandler {
 
   /** Column widths in the app's pixels, sparse; empty when the file sets none. */
   private columnWidths(count: number): number[] {
-    const usual = numAttr(this.parts.get('sheetFormatPr')?.[0]?.attrs.defaultColWidth);
+    const usual = this.parts.get('sheetFormatPr')?.[0]?.attrs;
     const set = this.columns.filter((column) => column.width !== null && column.from < count);
-    if (set.length === 0 && usual === null) {
+    // Without a word on widths the app fits the columns to their text, unless objects are placed over them.
+    const isSilent = usual?.defaultColWidth === undefined && usual?.baseColWidth === undefined;
+    if (set.length === 0 && isSilent && !this.parts.has('drawing')) {
       return [];
     }
-    const widths = new Array<number>(count).fill(this.columnPixels(usual ?? DEFAULT_WIDTH));
+    const widths = new Array<number>(count).fill(this.columnPixels(usualWidthOf(usual, this.digitWidth)));
     for (const { from, to, width } of set) {
       widths.fill(this.columnPixels(width!), from, Math.min(to, count - 1) + 1);
     }

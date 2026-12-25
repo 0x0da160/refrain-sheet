@@ -7,7 +7,7 @@
  * `conditionalFormats` (`conditional-formats.ts`), its `objects`
  * (`sheet-objects.ts`), its `paper` square (`grid-paper.ts`), its
  * `rowHeights` (`row-heights.ts`), its `printArea` (`print-area.ts`), its
- * `mergedCells` (`merged-cells.ts`), its `links` (`links.ts`), its `hiddenRows` and `hiddenColumns`
+ * `pageSetup` (`page-setup.ts`), its `mergedCells` (`merged-cells.ts`), its `links` (`links.ts`), its `hiddenRows` and `hiddenColumns`
  * (`hidden-lines.ts`), whether it is `hidden` itself, its pivot table link
  * (`pivot.ts`), and the file's `images` (`images.ts`). Like every key in the codec, a
  * known key with the wrong shape fails the whole file.
@@ -38,8 +38,10 @@ import type { SheetLinks } from '../workbook/sheet/links';
 import type { SheetTables } from '../workbook/sheet/tables';
 import { clampRowHeight } from '../workbook/row-heights';
 import { clipPrintArea, parsePrintArea, printAreaToText } from '../workbook/print-area';
+import type { PageSetup } from '../workbook/page-setup';
 import type { PrintArea } from '../print-layout';
 import type { PivotRecord } from '../pivot';
+import { pageSetupFromJson, pageSetupToJson } from './page-setup';
 import { firstPivotFromJson, pivotFromJson, pivotToJson } from './pivot';
 
 /** The file-level keys kept here: the sheet folders and the pictures. */
@@ -91,6 +93,8 @@ export interface RsfSheetExtras extends RsfSheetPlacement {
   rowHeights?: Array<[number, number]>;
   /** The block File > Print… prints for "Print area". */
   printArea?: PrintArea;
+  /** How its pages are made; absent = as the print panel is set in the browser. */
+  pageSetup?: PageSetup;
   /** Blocks of cells shown as one, top to bottom and left to right; none overlaps another. */
   mergedCells?: readonly MergedRange[];
   /** Links of cells, top to bottom and left to right; none overlaps another (`links.ts`). */
@@ -132,6 +136,9 @@ export function sheetExtrasToJson(sheet: RsfSheetExtras): { [key: string]: Json 
   }
   if (sheet.printArea) {
     out.printArea = printAreaToText(sheet.printArea);
+  }
+  if (sheet.pageSetup) {
+    out.pageSetup = pageSetupToJson(sheet.pageSetup);
   }
   if (sheet.mergedCells && sheet.mergedCells.length > 0) {
     out.mergedCells = sheet.mergedCells.map(printAreaToText);
@@ -201,6 +208,12 @@ export function sheetExtrasFromJson(
     if (clipped) {
       out.printArea = clipped;
     }
+  }
+  if (value.pageSetup !== undefined) {
+    const isGrid = (sheet.kind ?? 'grid') === 'grid';
+    out.pageSetup = isGrid
+      ? pageSetupFromJson(value.pageSetup, sheet.rowCount, sheet.columnCount, fail)
+      : fail();
   }
   Object.assign(out, blocksFromJson(value, sheet, fail));
   Object.assign(out, hiddenFromJson(value, sheet, fail, out.paper !== undefined));

@@ -94,7 +94,7 @@ What is read: values, formulas, number and date formats, fonts, colors,
 pattern and gradient fills, borders and diagonal lines, alignment, indents,
 rotation, wrapping and shrinking, text with parts of its own font, column widths
 and row heights, merged cells, links, tables, hidden rows, columns and worksheets, frozen panes,
-zoom, grid lines, tab colors, the print area, sheet protection, filters, conditional formatting, data validation, comments,
+zoom, grid lines, tab colors, the print area and page settings, sheet protection, filters, conditional formatting, data validation, comments,
 pictures, shapes, and charts. `src/core/interchange/xlsx/` has one module per
 part of the format in `read/`, and `src/core/interchange/xlsx/sheet/build.ts`
 turns a worksheet part into the app's cells. The cells and shared strings are
@@ -198,6 +198,13 @@ themes.
   - The print area is a name of the workbook
     (`src/core/interchange/xlsx/patch/workbook.ts`). A lock keeps what the file
     allows on a protected worksheet, and one with a password is not taken off.
+  - How pages are made (`src/core/interchange/xlsx/sheet/page-setup.ts`): only the
+    settings that are others now are written into the elements the file has, so the
+    printer's own, and those the app does not have, stay. Of the places a page
+    starts, the ones another application worked out are not a setting. The format has
+    no number of rows for each page: such pages are written as the rows they start
+    with. It takes 1,026 of those, and the save lists when there are more. The rows
+    and columns repeated on every page are a name of the workbook.
   - Pictures, shapes, and charts
     (`src/core/interchange/xlsx/patch/object-list.ts`): the import notes where
     each object is in the drawing part, and the element there is changed in

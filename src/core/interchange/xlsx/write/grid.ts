@@ -20,11 +20,13 @@ import { chartXml } from '../chart/write';
 import { commentShapes, commentsXml, type SheetComment } from './comments';
 import { drawingXml, type ObjectParts } from './drawing';
 import { autoFilter, filterArea, filteredRows } from './filter';
+import { pageElements, titlesFormula } from '../sheet/page-setup';
 import { formulaAt, StoredFormulas } from '../formula-copies';
 import type { LossLog, XlsxExportLossKind } from '../losses';
 import { FlatTables } from '../flat-tables';
 import { hyperlinks } from './links';
 import { mergeCells } from './merges';
+import { rowBreaksInFile } from './page-breaks';
 import { storedFormula } from './formula';
 import { dataValidations } from './validations';
 import { conditionalFormats } from '../conditional/write';
@@ -164,6 +166,11 @@ class GridWriter {
     if (sheet.printArea) {
       book.name('_xlnm.Print_Area', index, this.within(sheet.printArea));
     }
+    const setup = sheet.pageSetup ?? {};
+    const titles = titlesFormula(setup, book.names[index]);
+    if (titles) {
+      book.nameFormula('_xlnm.Print_Titles', index, titles);
+    }
     const { styles } = book;
     const stored = (formula: string): string | null => storedFormula(formula, this.nameInFile);
     const formats = conditionalFormats(
@@ -190,6 +197,10 @@ class GridWriter {
           new Map(addresses.map((to) => [to, book.pack.relateExternal(path, 'hyperlink', to)])),
         lose: lost('hyperlink'),
       }),
+      pageElements(
+        setup,
+        rowBreaksInFile(ctx.doc, sheet, setup, (row) => losses.add('pageBreaks', sheet.name, row, 0)),
+      ),
     ];
     const last = [
       await this.drawing(path),
@@ -203,6 +214,7 @@ class GridWriter {
       columnCount: this.columnCount,
       hiddenCols: sheet.hiddenCols,
       paper: sheet.paper,
+      fitted: setup.fit !== undefined,
       after: after.join(''),
       last: last.join(''),
     });

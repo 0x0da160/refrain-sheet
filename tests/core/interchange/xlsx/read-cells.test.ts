@@ -241,6 +241,20 @@ describe('cells read from an .xlsx file', () => {
     expect(book.losses).toEqual([]);
   });
 
+  it('gives columns the usual width of their file, however narrow, and fits them itself where it says none', async () => {
+    const widths = async (format: string, cols = ''): Promise<number[]> => {
+      const own = sheet([[n(1), n(2)]]);
+      return (await readBook({ sheets: [{ ...own, xml: format + cols + own.xml }] })).first.displayColWidths;
+    };
+    // The app's cells have 7 px more beside their text than the format counts with.
+    expect(await widths('<sheetFormatPr defaultRowHeight="15"/>')).toEqual([]);
+    expect(await widths('<sheetFormatPr defaultRowHeight="15" defaultColWidth="2"/>')).toEqual([21, 21]);
+    // Room for 10 digits of 7 px and 5 px beside them, brought up to a multiple of 8.
+    expect(await widths('<sheetFormatPr baseColWidth="10" defaultRowHeight="15"/>')).toEqual([87, 87]);
+    const narrow = '<cols><col min="1" max="1" width="0.5" customWidth="1"/></cols>';
+    expect(await widths('', narrow)).toEqual([10, 71]);
+  });
+
   it('reads comments, a thread of replies included', async () => {
     const comments =
       `<comments xmlns="${SHEET_NS}"><authors><author>Sato</author></authors><commentList>` +

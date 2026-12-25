@@ -336,7 +336,7 @@ export class EditWriter {
     const { hiddenCols } = plan.head;
     const [rows, cols] = [hiddenLines(sheet.hiddenRows), hiddenLines(sheet.hiddenCols)];
     const { family, size } = this.read.defaultFont;
-    const { tail, filter, names, merged, places, tables } = await patchFeatures(edit, {
+    const { tail, filter, fitted, names, merged, places, tables } = await patchFeatures(edit, {
       patch: this.patch,
       doc: this.doc,
       sheet,
@@ -366,9 +366,7 @@ export class EditWriter {
     });
     plan.tail = tail;
     plan.rows = rowVisibility(this.doc, sheet, hidden, filter?.rows ?? null);
-    if (filter) {
-      plan.head = { ...plan.head, filtered: filter.filtered };
-    }
+    plan.head = { ...plan.head, filtered: filter?.filtered, fitted };
     this.names.push(...names);
     for (const { row, col, name } of tables.headers) {
       setCell(plan.writes, row, col, { content: textCell(name) });

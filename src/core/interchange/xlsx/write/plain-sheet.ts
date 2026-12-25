@@ -6,6 +6,7 @@ import { needsQuoting } from '../cell-input';
 import type { LossLog, XlsxExportLossKind } from '../losses';
 import { MAX_COL_INDEX } from '../read/sheet';
 import { MAX_CELL_TEXT, type SheetLook, type SheetOutput, sheetViews } from '../sheet/frame';
+import { pageElements } from '../sheet/page-setup';
 import type { WorkbookWriter } from './workbook';
 
 export interface TableLook extends SheetLook {
@@ -50,7 +51,7 @@ export async function writeTable(
   book.pack.add(
     book.pathOf(index),
     'worksheet',
-    out.finish({ views: sheetViews(look, selected), columnCount, after: '', last: '' }),
+    out.finish({ views: sheetViews(look, selected), columnCount, after: pageElements({}, []), last: '' }),
   );
   return true;
 }

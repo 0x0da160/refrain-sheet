@@ -11,6 +11,7 @@ import type { SheetTables } from './sheet/tables';
 import type { SheetObject } from './sheet/objects';
 import { shiftRangesForDelete, shiftRangesForInsert } from './sheet/ranges';
 import type { PrintArea } from '../print-layout';
+import type { PageSetup } from './page-setup';
 import type { PivotRecord } from '../pivot';
 import type { SheetFilter } from './filter';
 import { isFormula } from '../formula';
@@ -92,6 +93,13 @@ export class Worksheet {
    * entries, and moved with row/column insertion and deletion.
    */
   printArea: PrintArea | null = null;
+
+  /**
+   * How its pages are made when it is printed (`page-setup.ts`), or null to
+   * print it as the print panel is set in this browser. Persisted in the RSF
+   * container (`pageSetup`) and changed as the print area is.
+   */
+  pageSetup: PageSetup | null = null;
 
   /**
    * Blocks of cells shown as one, none overlapping another (see
@@ -769,6 +777,7 @@ export class Worksheet {
     copy.validations = this.validations.slice();
     copy.conditionalFormats = this.conditionalFormats.slice();
     copy.printArea = this.printArea;
+    copy.pageSetup = this.pageSetup;
     copy.merges = this.merges;
     copy.links = this.links;
     copy.tables = this.tables;

@@ -163,6 +163,12 @@ describe('replacing shown text', () => {
     expect(replaceAll(`> ${table.replaceAll('\n', '\n> ')}`, 'a', '')).toBe('> ||b\n> ---|---\n> b||');
   });
 
+  it('keeps a row whose only pipe was in the text replaced', () => {
+    const table = '|h|\n|---|\na\\|b\n\\|';
+    expect(replaceAll(table, '|', '/')).toBe('|h|\n|---|\n|a/b\n|/');
+    expect(replaceAll(table, '|', '')).toBe('|h|\n|---|\n|ab\n|');
+  });
+
   it('never joins the lines a match runs over', () => {
     expect(replaceAll('# one\n\n- two', 'one\\ntwo', 'both', true)).toBe('# both\n\n- ');
     expect(replaceAll('one\n\ntwo', '\\n', '!', true)).toBe('one!\n\ntwo');

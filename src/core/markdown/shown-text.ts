@@ -291,19 +291,24 @@ function written(text: string, piece: ShownPiece): string {
 }
 
 /**
- * What goes between `before` and `after`, the two parts of a table row on
- * either side of a changed cell's end, so the row still has all its cells: a
- * space after a backslash that would make the delimiter an escaped pipe, and
- * the row's outer pipe beside a first or last cell that is now empty.
+ * `before`, a table row up to the end of a cell just changed, so that the row
+ * still has all its cells when `after` follows. A space keeps a backslash from
+ * making the delimiter an escaped pipe. An outer pipe holds a first or last
+ * cell that is now empty, and a row whose only pipe was in the changed text.
  */
-function cellEnd(before: string, after: string): string {
+function withItsCells(before: string, after: string): string {
   if (before.endsWith('\\') && after.startsWith('|')) {
-    return ' ';
+    return `${before} `;
   }
   const rest = after.trimStart();
-  const emptyFirst = /^[\s>]*$/.test(before) && (rest === '' || rest.startsWith('|'));
-  const emptyLast = rest === '' && /(?:^|[^\\])\|\s*$/.test(before);
-  return emptyFirst || emptyLast ? '|' : '';
+  if (rest === '' && /(?:^|[^\\])\|\s*$/.test(before)) {
+    return `${before}|`;
+  }
+  const start = /[^\s>]|$/.exec(before)!.index;
+  const emptyFirst = start === before.length && (rest === '' || rest.startsWith('|'));
+  return emptyFirst || !(before + after).includes('|')
+    ? `${before.slice(0, start)}|${before.slice(start)}`
+    : before;
 }
 
 /** The source with each of `edits` (in order, not overlapping) made to the text it shows. */
@@ -324,13 +329,8 @@ function editShownMarkdown(shown: ShownMarkdown, edits: readonly ShownEdit[]): s
     }
   }
   let out = '';
-  // The end of `out` that is on the line being written.
+  // The line being written, which joins `out` once it is whole.
   let line = '';
-  const write = (part: string): void => {
-    out += part;
-    const start = part.lastIndexOf('\n') + 1;
-    line = start > 0 ? part.slice(start) : line + part;
-  };
   let done = 0;
   for (const [index, pieceCuts] of cuts) {
     const piece = pieces[index];
@@ -343,13 +343,16 @@ function editShownMarkdown(shown: ShownMarkdown, edits: readonly ShownEdit[]): s
     text += sourceOf(shown, piece, from, piece.text.length);
     // A mark or link with no text left would show its markup, so it goes too.
     const { at, size } = text === '' && piece.whole ? piece.whole : piece;
-    write(source.slice(done, at) + text);
+    line += source.slice(done, at) + text;
     done = at + size;
+    const start = line.lastIndexOf('\n') + 1;
+    out += line.slice(0, start);
+    line = line.slice(start);
     if (piece.cell) {
-      write(cellEnd(line, source.slice(done, lineEnd(source, done))));
+      line = withItsCells(line, source.slice(done, lineEnd(source, done)));
     }
   }
-  return out + source.slice(done);
+  return out + line + source.slice(done);
 }
 
 /** Where the line of `source` that holds `at` ends. */

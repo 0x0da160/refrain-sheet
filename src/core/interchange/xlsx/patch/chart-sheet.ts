@@ -55,7 +55,7 @@ export function needsCells({ sheet, xml, writes, heights, head, rows, tail, plac
   const [chart, ...others] = sheet.objects;
   return (
     [writes, heights, head.widths].some((all) => (all?.size ?? 0) > 0) ||
-    [head.freeze, head.gridlines, head.fitted, head.hiddenCols ?? undefined].some(
+    [head.freeze, head.gridlines, head.zeros, head.fitted, head.hiddenCols ?? undefined].some(
       (own) => own !== undefined,
     ) ||
     rows !== null ||

@@ -315,6 +315,7 @@ export function readStyles(
       style.borderDiagonal !== undefined ||
       SIDES.some(([, side]) => style[side] !== undefined);
     const lost: LostStyle[] = readAlignment(align, style) ? ['textLayout'] : [];
+    if (!boolAttr(child(xf, 'protection')?.attrs.locked, true)) style.unlocked = true;
     const vertical = align?.attrs.vertical;
     return {
       style: isEmptyCellStyle(style) ? null : style,

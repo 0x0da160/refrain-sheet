@@ -261,8 +261,9 @@ export class StyleTable {
         applyFill: fillId !== 0,
         applyBorder: borderId !== 0,
         applyAlignment: true,
+        applyProtection: style.unlocked,
       },
-      alignment,
+      alignment + (style.unlocked ? tag('protection', { locked: 0 }) : ''),
     );
   }
 

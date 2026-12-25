@@ -187,6 +187,10 @@ settings of its browser, and saving the file there drops the sheet's own. The
 narrowest column is 10 px since files of other applications have such ones; an
 earlier reader shows them 40 px wide.
 
+Hidden zeros (`hidesZeros` of a worksheet's `view`) and cells to fill in on a locked
+worksheet (`unlocked` of a style) are such keys as well: an earlier reader shows the
+zeros and keeps the whole worksheet locked, and saving the file there drops both.
+
 Defaults are left out when writing (UTC timezone, English, unlocked,
 `grid`, solid/thin borders, history on with no snapshots and no limit), so
 the same content always serializes to the same text.

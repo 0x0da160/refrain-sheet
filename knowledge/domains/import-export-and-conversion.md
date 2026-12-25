@@ -165,7 +165,7 @@ themes.
   (`xlsx/format-change.ts`) is applied to the format the cell has in the file,
   as a new format at the end of the list
   (`src/core/interchange/xlsx/patch/style.ts`). So the settings the app does not
-  have (theme colors and fonts, the reading order, protection) stay, and no format
+  have (theme colors and fonts, the reading order, hidden formulas) stay, and no format
   another cell uses ever changes.
 - **How a worksheet is shown** is compared with how it was when the file was
   opened (`SheetShown`): column widths, row heights, frozen panes, grid lines,
@@ -198,6 +198,11 @@ themes.
   - The print area is a name of the workbook
     (`src/core/interchange/xlsx/patch/workbook.ts`). A lock keeps what the file
     allows on a protected worksheet, and one with a password is not taken off.
+    Cells to fill in on such a worksheet
+    (`src/core/interchange/xlsx/read/open-cells.ts`) are those with a format that
+    says so and those of the ranges anyone can edit. The latter stay ranges in the
+    file. The worksheet goes as far as these cells, and with whole columns to fill
+    in 1,000 rows, since none can be added while it is locked.
   - How pages are made (`src/core/interchange/xlsx/sheet/page-setup.ts`): only the
     settings that are others now are written into the elements the file has, so the
     printer's own, and those the app does not have, stay. Of the places a page

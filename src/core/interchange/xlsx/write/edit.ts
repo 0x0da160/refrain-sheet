@@ -765,9 +765,8 @@ export class EditWriter {
 
   /** The workbook part `xml` with what it says of the file as a whole, or null when that cannot be said. */
   private changedBook(xml: string): string | null {
-    const viewed = [...this.plans.values()].some(
-      ({ head: { freeze, gridlines, zoom } }) =>
-        freeze !== undefined || gridlines !== undefined || zoom !== undefined,
+    const viewed = [...this.plans.values()].some(({ head: { freeze, gridlines, zeros, zoom } }) =>
+      [freeze, gridlines, zeros, zoom].some((own) => own !== undefined),
     );
     const hidden = new Map(this.sheets.map((sheet, i) => [this.book.sheets[i].index, sheet.hidden]));
     const listed = withHiddenSheets(xml, hidden);

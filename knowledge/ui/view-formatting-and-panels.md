@@ -419,6 +419,17 @@ owner chose the look on 2026-12-24):
   as the heading, and columns are counted in slices, only while on screen and
   again 400 ms after the last change.
 
+## Zeros
+
+**View > Grid Look > Show Zeros** is on unless a sheet says otherwise. Without
+it, a cell whose value is exactly 0 looks blank, on screen, on paper and in a
+copied image (`shownText` in `src/core/workbook/conditional/shown.ts`). One that
+is only rounded to 0 shows it, as in other spreadsheets, and so does the text
+"0". What a cell is worth does not change: copying, sorting, filters and
+formulas still have the 0. The setting is the sheet's own, is saved with the file and,
+like the rest of the look, is not a step to undo. `.xlsx` files have it as
+`showZeros`.
+
 ## Cell Formatting
 
 The **Format** menu's Bold/Italic/Underline, Font & Text Style (font,

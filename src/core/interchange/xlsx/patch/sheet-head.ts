@@ -30,6 +30,8 @@ export interface HeadChange {
   tabColor?: string | null;
   freeze?: FreezePanes | null;
   gridlines?: boolean;
+  /** Cells with a 0 show it. */
+  zeros?: boolean;
   /** Percent. */
   zoom?: number;
   /** A filter of the worksheet's own hides rows. */
@@ -64,14 +66,14 @@ export function patchHead(
     const text = make(known ? src.slice(known.from, known.to) : null);
     splices.push(known ? { from: known.from, to: known.to, text } : { from: at, to: at, text });
   };
-  const { tabColor, freeze, gridlines, zoom, filtered, fitted } = change;
+  const { tabColor, freeze, gridlines, zeros, zoom, filtered, fitted } = change;
   const { widths = new Map(), hiddenCols = null } = change;
   const isPlain = !elements.some(({ name }) => name === 'sheetPr');
   const isOther = [filtered, fitted].some((own) => own !== undefined && (own || !isPlain));
   if (tabColor !== undefined || isOther) {
     put('sheetPr', (xml) => sheetProperties(xml ?? `<${prefix}sheetPr/>`, change));
   }
-  if (freeze !== undefined || gridlines !== undefined || zoom !== undefined) {
+  if ([freeze, gridlines, zeros, zoom].some((own) => own !== undefined)) {
     put('sheetViews', (xml) => {
       const views = takeApart(
         xml ?? prefixed('<sheetViews><sheetView workbookViewId="0"/></sheetViews>', prefix),
@@ -110,10 +112,13 @@ export function sheetProperties(xml: string, { tabColor, filtered, fitted }: Hea
   return putTogether(properties);
 }
 
-function viewWith(xml: string, { freeze, gridlines, zoom }: HeadChange): string {
+function viewWith(xml: string, { freeze, gridlines, zeros, zoom }: HeadChange): string {
   const view = takeApart(xml);
   if (gridlines !== undefined) {
     view.tag = withAttr(view.tag, 'showGridLines', gridlines ? undefined : 0);
+  }
+  if (zeros !== undefined) {
+    view.tag = withAttr(view.tag, 'showZeros', zeros ? undefined : 0);
   }
   if (zoom !== undefined) {
     const percent = zoom === 100 ? undefined : zoom;

@@ -22,13 +22,14 @@ import type { ReadComment } from './comments';
 import type { ReadObject } from './drawing';
 import { readFilter } from './filter';
 import { readLinks } from './links';
+import { MAX_FORM_ROWS, openAreas, openCells } from './open-cells';
 import type { LossLog } from '../losses';
 import type { XlsxPackage } from '../package';
 import { readConditionalFormats } from '../conditional/read';
 import { readValidations, validatedAreas, validationNodes } from './validations';
 import { ScanBudget } from '../scan-budget';
 import { addTables, type ReadTable } from './sheet-tables';
-import type { SheetBuilder } from '../sheet/build';
+import { locksCells, type SheetBuilder } from '../sheet/build';
 import { MAX_COL_INDEX } from './sheet';
 import type { StyleSheet } from './styles';
 import type { Book, BookSheet } from './workbook';
@@ -53,9 +54,6 @@ export interface FeatureContext {
   styles: StyleSheet;
   losses: LossLog;
 }
-
-/** Rows a rule for blank cells keeps on the worksheet (a form to fill in). */
-const MAX_RULE_ROWS = 1000;
 
 /** How many rows and columns comments, objects, tables and rules for blank cells need. */
 export function reachOf(sheet: Pick<LoadedSheet, 'builder' | 'comments' | 'objects' | 'tables'>): {
@@ -85,10 +83,11 @@ export function reachOf(sheet: Pick<LoadedSheet, 'builder' | 'comments' | 'objec
     // A block of whole rows or columns goes as far as the rest does.
     reach(bottom < LAST_ROW ? bottom : top, right < MAX_COL_INDEX ? right : left);
   }
+  openAreas(sheet.builder).forEach(({ bottom, right }) => reach(bottom, right));
   for (const node of validationNodes(sheet.builder.parts)) {
     for (const area of validatedAreas(node)) {
       if (area.bottom < LAST_ROW && area.right - area.left < 256) {
-        reach(Math.min(area.bottom, MAX_RULE_ROWS - 1), area.right);
+        reach(Math.min(area.bottom, MAX_FORM_ROWS - 1), area.right);
       } else if (area.right - area.left < 256) {
         reach(area.top, area.right);
       }
@@ -149,7 +148,8 @@ export function addFeatures(ctx: FeatureContext, sheets: readonly LoadedSheet[])
     sheet.tabColor =
       sheetColor(child(parts.get('sheetPr')?.[0], 'tabColor'), ctx.styles.palette) ?? undefined;
     sheet.hidden = source.hidden;
-    sheet.locked = boolAttr(parts.get('sheetProtection')?.[0]?.attrs.sheet);
+    sheet.locked = locksCells(parts);
+    openCells(sheet, parts);
     for (const { row, col, text } of comments) {
       if (sheet.contains(row, col)) {
         sheet.setComment(row, col, text);
@@ -176,7 +176,10 @@ function applyView(sheet: Worksheet, views: XmlNode | undefined): void {
     return;
   }
   if (!boolAttr(view.attrs.showGridLines, true)) {
-    sheet.displayLook = { gridlines: false };
+    sheet.displayLook.gridlines = false;
+  }
+  if (!boolAttr(view.attrs.showZeros, true)) {
+    sheet.displayLook.hidesZeros = true;
   }
   const zoom = numAttr(view.attrs.zoomScale);
   if (zoom !== null && zoom !== 100) {

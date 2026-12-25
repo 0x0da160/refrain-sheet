@@ -19,6 +19,7 @@ export function stubMenuChecks(overrides: Partial<MenuChecks> = {}): MenuChecks 
     gridlines: () => true,
     highlightRow: () => true,
     highlightCol: () => false,
+    zeros: () => true,
     typeColors: () => false,
     zoom: () => 100,
     toolbar: () => true,

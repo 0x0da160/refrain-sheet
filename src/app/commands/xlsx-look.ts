@@ -53,6 +53,7 @@ export function xlsxSheetLook(tab: Tab, doc: RsfDocument, sheet: Worksheet): She
   return {
     wrap: active ? tab.wrapCells : resolveWrap(doc, sheet).value,
     gridlines: resolveGridLook(doc, sheet).gridlines,
+    zeros: !sheet.displayLook.hidesZeros,
     zoom: zoom === 100 ? undefined : Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, zoom)),
     font: font === undefined || font === fontIdOf(doc.fileFont) ? null : fontName(font, doc.displayLanguage),
     colWidths: active ? tab.colWidths : sheet.displayColWidths,
@@ -73,6 +74,7 @@ export function xlsxShown(doc: RsfDocument, tab: Tab | null): SheetShown[] {
       rowHeights: sheet.rowHeights,
       freeze: shownIn ? shownIn.freeze : sheet.view.freeze,
       gridlines: sheet.displayLook.gridlines ?? doc.fileLook.gridlines ?? true,
+      zeros: !sheet.displayLook.hidesZeros,
       tabColor: sheet.tabColor,
       zoom: tab?.xlsx?.zoomed.has(sheet.id) ? sheet.displayZoom : undefined,
       wrap: shownIn?.wrapCells ?? resolveWrap(doc, sheet).value,

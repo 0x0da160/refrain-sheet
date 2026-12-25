@@ -82,7 +82,7 @@ describe('the look of a cell', () => {
 
   it('takes back what the user takes away', async () => {
     const book = await sheetOf(rowsXml([['<c s="1"><v>1</v></c>']]));
-    look(book, { A1: () => null });
+    look(book, { A1: () => ({ unlocked: true }) });
     const saved = await book.save();
     expect(added(saved, 'fonts')).toBe(
       '<font><sz val="11"/><name val="Calibri"/><family val="2"/><scheme val="minor"/></font>',
@@ -91,7 +91,7 @@ describe('the look of a cell', () => {
     expect(added(saved, 'cellXfs')).toContain('numFmtId="0"');
     expect(added(saved, 'cellXfs')).toContain('<protection locked="0"/>');
     expect(added(saved, 'cellXfs')).not.toContain('horizontal');
-    expect((await saved.back()).first.getStyle(0, 0)).toBeNull();
+    expect((await saved.back()).first.getStyle(0, 0)).toEqual({ unlocked: true });
   });
 
   it('comes back as it was given: fonts, borders, number formats and placement', async () => {
@@ -382,6 +382,21 @@ describe('sizes and view settings', () => {
       150,
       false,
     ]);
+  });
+
+  it('leaves out zeros and shows them again', async () => {
+    const book = await sheetOf(
+      `<sheetViews><sheetView showZeros="0" workbookViewId="0"/></sheetViews>${cells}`,
+    );
+    const { displayLook } = book.doc.activeSheet;
+    expect(displayLook).toEqual({ hidesZeros: true });
+    book.doc.activeSheet.displayLook = {};
+    const shown = await book.save();
+    expect(shown.sheet()).toContain('<sheetView workbookViewId="0"/>');
+    book.doc.activeSheet.displayLook = displayLook;
+    const saved = await book.save();
+    expect(saved.sheet()).toContain('<sheetView workbookViewId="0" showZeros="0"/>');
+    expect((await saved.back()).first.displayLook).toEqual({ hidesZeros: true });
   });
 
   it('writes nothing for a worksheet that was only looked at', async () => {

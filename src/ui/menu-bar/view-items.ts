@@ -51,6 +51,7 @@ export function gridLookItems(checks: MenuChecks): Array<MenuItemDef | 'separato
   return [
     { labelKey: 'menu.view.bandedRows', command: 'view.bandedRows', checked: checks.bandedRows },
     { labelKey: 'menu.view.gridlines', command: 'view.gridlines', checked: checks.gridlines },
+    { labelKey: 'menu.view.zeros', command: 'view.zeros', checked: checks.zeros },
     { labelKey: 'menu.view.highlightRow', command: 'view.highlightRow', checked: checks.highlightRow },
     { labelKey: 'menu.view.highlightCol', command: 'view.highlightCol', checked: checks.highlightCol },
     'separator',

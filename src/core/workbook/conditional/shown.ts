@@ -46,13 +46,18 @@ export function shownStyle(
   return out;
 }
 
-/** A cell's text: in the number format a rule gives it, and none where a bar or an icon stands alone. */
+/**
+ * A cell's text: in the number format a rule gives it, and none where a bar
+ * or an icon stands alone or the sheet does not show zeros.
+ */
 export function shownText(doc: Workbook, sheet: Worksheet, row: number, col: number): string {
   const look = doc.getConditionalLook(row, col, sheet);
-  return look?.hidesValue
+  const value = doc.evaluateInSheet(sheet, row, col);
+  const isHiddenZero = sheet.displayLook.hidesZeros && value.type === 'number' && value.value === 0;
+  return look?.hidesValue || isHiddenZero
     ? ''
     : formatCellValue(
-        doc.evaluateInSheet(sheet, row, col),
+        value,
         look?.style.numberFormat ?? sheet.getStyle(row, col)?.numberFormat,
         doc.displayLanguage,
       );

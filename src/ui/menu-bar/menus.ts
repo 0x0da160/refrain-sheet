@@ -358,6 +358,12 @@ function dataMenu(checks: MenuChecks): MenuDef {
           { labelKey: 'menu.data.checkValidation', command: 'data.checkValidation' },
           { labelKey: 'menu.data.checkCharacters', command: 'data.checkCharacters' },
           { labelKey: 'menu.data.checkImport', command: 'data.checkImport' },
+          'separator',
+          {
+            labelKey: 'menu.data.unlockCells',
+            command: 'data.unlockCells',
+            checked: () => checks.formatActive('unlocked'),
+          },
         ],
       },
       'separator',

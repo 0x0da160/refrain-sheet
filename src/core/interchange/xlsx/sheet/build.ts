@@ -23,7 +23,7 @@ import { RSF_COL_WIDTH_MAX, RSF_COL_WIDTH_MIN } from '../../../rsf/codec';
 import type { SheetImage } from '../../../workbook/sheet/images';
 import type { Worksheet } from '../../../workbook/worksheet';
 import { MAX_IMPORTED_CELLS } from '../../import-limits';
-import { type Area, cellCount, readArea } from '../area';
+import { type Area, cellCount, LAST_ROW, readArea } from '../area';
 import { inputOf, needsQuoting } from '../cell-input';
 import { FormulaReader } from '../formula-fill';
 import type { FormulaScope, FormulaTranslation } from '../read/formula';
@@ -182,7 +182,7 @@ export class SheetBuilder implements SheetHandler {
       ...column,
       format: format === null ? null : (this.book.styles.formats[format] ?? null),
     }));
-    this.columnFills = this.columns.some((column) => column.format?.visibleBlank);
+    this.columnFills = this.columns.some(({ format }) => format && reachesBlanks(format));
     this.othersHidden = hidesOtherRows(parts.get('sheetFormatPr')?.[0]?.attrs);
   }
 
@@ -198,7 +198,7 @@ export class SheetBuilder implements SheetHandler {
       this.rowsShown.add(row.row);
     }
     const format = row.format === null ? null : (this.book.styles.formats[row.format] ?? null);
-    this.rowFill = format?.visibleBlank === true;
+    this.rowFill = format !== null && reachesBlanks(format);
     if (format && (this.rowFill || this.columnFills)) {
       this.rowFormats.set(row.row, format);
     }
@@ -415,6 +415,18 @@ export class SheetBuilder implements SheetHandler {
     }
   }
 
+  /** The cells and whole columns formatted to be filled in on a locked worksheet. */
+  readonly unlocked = (): Area[] => [
+    ...[...this.styles].flatMap(([row, cells]) =>
+      [...cells].flatMap(([col, style]) =>
+        style?.unlocked ? { top: row, left: col, bottom: row, right: col } : [],
+      ),
+    ),
+    ...this.columns.flatMap(({ from, to, format }) =>
+      format?.style?.unlocked ? { top: 0, left: from, bottom: LAST_ROW, right: to } : [],
+    ),
+  ];
+
   /** The cell's style with its number format, shared between cells of the same format. */
   private styleFor(cell: RawCell, format: CellFormat): CellStyle | null {
     const isText = cell.value.type === 'string' && !cell.formula;
@@ -617,12 +629,19 @@ export class SheetBuilder implements SheetHandler {
     return out;
   }
 
-  /** The fill and borders of blank cells the file does not list: their row's, else their column's. */
+  /**
+   * The fill and borders of blank cells the file does not list, and whether they can be filled in on a
+   * locked worksheet: their row's, else their column's.
+   */
   private fillBlanks(sheet: Worksheet): void {
+    const isLocked = locksCells(this.parts);
+    const ofBlanks = (format: CellFormat | null): CellStyle | null =>
+      format && (format.visibleBlank || (isLocked && reachesBlanks(format))) ? format.style : null;
     const byColumn: Array<CellStyle | null> = [];
     for (const { from, to, format } of this.columns) {
-      for (let c = from; format?.visibleBlank && c <= Math.min(to, sheet.columnCount - 1); c++) {
-        byColumn[c] = format.style;
+      const style = ofBlanks(format);
+      for (let c = from; style && c <= Math.min(to, sheet.columnCount - 1); c++) {
+        byColumn[c] = style;
       }
     }
     if (byColumn.length === 0 && this.rowFormats.size === 0) {
@@ -633,7 +652,7 @@ export class SheetBuilder implements SheetHandler {
       const own = this.rowFormats.get(r);
       const count = own ? sheet.columnCount : byColumn.length;
       for (let c = 0; c < count; c++) {
-        const style = own ? (own.visibleBlank ? own.style : null) : (byColumn[c] ?? null);
+        const style = own ? ofBlanks(own) : (byColumn[c] ?? null);
         if (style) {
           sheet.setStyle(r, c, this.placed(style));
           left -= 1;
@@ -717,7 +736,14 @@ export class SheetBuilder implements SheetHandler {
   }
 }
 
-/** A column width in characters as pixels, as the format defines it. */
+/** Whether the file protects the cells of a worksheet. */
+export const locksCells = (parts: RawSheet['parts']): boolean =>
+  boolAttr(parts.get('sheetProtection')?.[0]?.attrs.sheet);
+
+/** Whether a row or column of cells formatted so has something for its blank cells, which the file does not list. */
+const reachesBlanks = ({ visibleBlank, style }: CellFormat): boolean =>
+  visibleBlank || style?.unlocked === true;
+
 function isError(value: FormulaValue): boolean {
   return value.type === 'error';
 }

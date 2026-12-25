@@ -358,11 +358,13 @@ is not a string is `bad-shape`; one longer than 1,000,000 characters is
 | `gridlines`    | boolean | Draw the lines between cells.                                                    |
 | `rowHighlight` | boolean | Tint the selected cell's row.                                                    |
 | `colHighlight` | boolean | Tint the selected cell's column.                                                 |
+| `hidesZeros`   | boolean | Show nothing in cells whose value is 0. Written as `true` or left out.           |
 
 A width for a column past `cols` is dropped; a key that is not a column
 letter is `bad-shape`. The grid-look keys (`bands` through `colHighlight`)
 store `false` as well as `true`, since `false` is a choice ("no gridlines")
 rather than "not specified"; a boolean of the wrong type is `bad-shape`.
+`hidesZeros` means something in the `view` of a `grid` worksheet only.
 `wrap: false` is stored and read only for a `markdown`, `json`, `yaml` or
 `text` worksheet, which wraps unless told otherwise; on a `grid` worksheet
 it is not written and is read as "not specified", as before. For those four
@@ -411,6 +413,7 @@ outside the grid, or a malformed one, is `bad-shape`.
 | `indent`                                                 | number  | Steps the text stands away from its side, 1–250                               |
 | `rotation`                                               | number  | Degrees the text is turned, counterclockwise (−90 to 90, not 0), or `stacked` |
 | `spread`                                                 | string  | `across`, `fill`, `justify` or `distributed`: how text takes up the width     |
+| `unlocked`                                               | boolean | The cell can be filled in while its worksheet is `locked`                     |
 | `runs`                                                   | array   | Rich text: parts of the cell's text with their own format                     |
 
 A line style, width or dash without its border color is ignored; the

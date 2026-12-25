@@ -84,6 +84,16 @@ Nothing about protection is a modal dialog any more:
 "lock" is used only for a worksheet's lock (Sheet > Lock Sheet), which still
 asks in a dialog because it was set on purpose.
 
+A locked worksheet can have **cells to fill in**, such as the blanks of a form
+(Data > Validation > Allow Editing While Locked, `unlocked` of a cell's style):
+values go into those, typed, pasted, filled or moved, with the number format they
+bring, as long as every cell of the change is one of them
+(`WriteGuards.refuseLockedSheetWrite`). A new look, rows, columns and everything
+else about the worksheet stay locked. Clear Formatting leaves the setting. Tab
+and Shift+Tab go from one such cell to the next, row by row, and from the last one
+out of the grid (`src/app/state/unlocked-cells.ts`). The ranges an `.xlsx` file
+lets anyone edit become such cells; those that take a password stay locked.
+
 ## Multi-line editing
 
 Both the inline editor and the formula bar are multi-line surfaces:

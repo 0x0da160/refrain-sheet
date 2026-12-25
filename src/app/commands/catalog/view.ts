@@ -8,6 +8,7 @@
  */
 import { workbookOf } from '../../../core/editor-document';
 import type { GridLook } from '../../../core/grid-look';
+import type { Worksheet } from '../../../core/workbook/worksheet';
 import { getBrowserGridLook, setBrowserGridLook } from '../../grid-look';
 import { resolveGridLook } from '../../state/view-layers';
 import { t } from '../../i18n';
@@ -88,6 +89,12 @@ function gridLook(key: Exclude<keyof GridLook, 'bandLevel'>): CommandSpec {
   };
 }
 
+/** The active worksheet, when it is one of cells: only it can say whether zeros show. */
+const cellSheet = ({ tab }: CommandContext): Worksheet | null => {
+  const sheet = workbookOf(tab?.doc)?.activeSheet;
+  return sheet?.kind === 'grid' ? sheet : null;
+};
+
 /**
  * Show the whole app full screen, or leave full screen. Uses the page's own
  * Fullscreen API rather than the browser's F11 full screen, so the menu item
@@ -165,6 +172,16 @@ export const VIEW_COMMANDS = {
   'view.gridlines': gridLook('gridlines'),
   'view.highlightRow': gridLook('rowHighlight'),
   'view.highlightCol': gridLook('colHighlight'),
+  'view.zeros': {
+    enabled: (ctx) => cellSheet(ctx) !== null,
+    disabledReason: (ctx) => (cellSheet(ctx) ? null : t('menu.cellsOnlyTooltip')),
+    run: (ctx) => {
+      const sheet = cellSheet(ctx)!;
+      const { hidesZeros, ...look } = sheet.displayLook;
+      sheet.displayLook = hidesZeros ? look : { ...look, hidesZeros: true };
+      ctx.state.emit('view');
+    },
+  },
   'view.typeColors': {
     enabled: (ctx) => sceneOf(ctx.tab) === 'grid',
     disabledReason: (ctx) => (sceneOf(ctx.tab) === 'grid' ? null : t('menu.view.typeColorsTooltip')),

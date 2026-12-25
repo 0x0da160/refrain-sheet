@@ -108,6 +108,7 @@ export function styleToJson(style: CellStyle, input: string): { [key: string]: J
   if (style.indent !== undefined) out.indent = style.indent;
   if (style.rotation !== undefined) out.rotation = style.rotation;
   if (style.spread !== undefined) out.spread = style.spread;
+  if (style.unlocked) out.unlocked = true;
   const runs = runsForText(style.runs, input);
   if (runs) {
     out.runs = runsToJson(runs);
@@ -349,6 +350,7 @@ class Reader {
     if (indent !== undefined) style.indent = isIndent(indent) ? indent : this.fail();
     if (rotation !== undefined) style.rotation = isTextRotation(rotation) ? rotation : this.fail();
     if (spread !== undefined) style.spread = this.oneOf(spread, TEXT_SPREADS);
+    if (this.boolean(obj, 'unlocked')) style.unlocked = true;
   }
 
   /** The font keys a style and a run share, onto `out`. */

@@ -12,6 +12,7 @@ import type { Selection, Tab } from '../../app/state';
 import { t } from '../../app/i18n';
 import { hiddenSpansOf, nearestShownCell, unseenCols } from '../../app/state/hidden-lines';
 import { mergesOf, shownCell } from '../../app/state/merged-cells';
+import { nextUnlocked } from '../../app/state/unlocked-cells';
 import { cellLabel } from '../../core/formula';
 import { spanAt } from '../../core/workbook/hidden-lines';
 import { centeredScrollOffset } from './center-scroll';
@@ -353,14 +354,18 @@ export class Navigator {
   ): void {
     const sel = tab.selection ?? this.core.clearedAt.get(tab) ?? { row: 0, col: 0 };
     const from = this.leavingCell(tab, dRow, dCol);
-    const row = dRow === 0 ? from.row : this.stepVisibleRow(tab, from.row, dRow);
+    // On a form, past the last blank is that blank.
+    const blank = entryTracking === 'tab' ? this.nextBlank(tab, sel, dCol) : undefined;
+    const row = blank ? blank.row : dRow === 0 ? from.row : this.stepVisibleRow(tab, from.row, dRow);
     const last = Math.max(0, tab.doc.fieldCount(row) - 1);
     const col =
-      entryTracking === 'enter' && tab.tabEntryCol !== null
-        ? Math.min(tab.tabEntryCol, last)
-        : dCol === 0
-          ? Math.min(from.col, last)
-          : this.stepShownCol(tab, from.col, dCol, last);
+      blank !== undefined
+        ? (blank ?? sel).col
+        : entryTracking === 'enter' && tab.tabEntryCol !== null
+          ? Math.min(tab.tabEntryCol, last)
+          : dCol === 0
+            ? Math.min(from.col, last)
+            : this.stepShownCol(tab, from.col, dCol, last);
     this.core.editing.commitEditor();
     const preserveTabEntryCol = entryTracking !== 'reset';
     this.moveTo(tab, { row, col }, extend ? (tab.anchor ?? sel) : null, preserveTabEntryCol);
@@ -369,6 +374,12 @@ export class Navigator {
     }
     this.scrollCellIntoView(tab, row, col);
     this.core.editing.focusGrid();
+  }
+
+  /** Where Tab goes among the blanks of a form: see {@link nextUnlocked}. */
+  private nextBlank(tab: Tab, from: Selection, step: number): Selection | null | undefined {
+    const { metrics } = this.core;
+    return nextUnlocked(tab, from, step < 0 ? -1 : 1, (row, col) => metrics.isShown(tab, row, col));
   }
 
   // ----- Keyboard -----
@@ -476,13 +487,16 @@ export class Navigator {
         this.moveSelection(tab, event.shiftKey ? -1 : 1, 0, false, 'enter');
         return;
       case 'Tab': {
-        // Tab / Shift+Tab move right / left within the row. At the row's
-        // edge the key is left to the browser, so keyboard users can always
-        // Tab out of the grid (no keyboard trap).
+        // Tab / Shift+Tab move right / left within the row, and on a form
+        // from blank to blank. At the row's edge, or the last blank, the key
+        // is left to the browser, so keyboard users can always Tab out of
+        // the grid (no keyboard trap).
         const sel = tab.selection;
         if (!sel) return;
         const step = event.shiftKey ? -1 : 1;
-        if (this.stepShownCol(tab, sel.col, step, tab.doc.fieldCount(sel.row) - 1) === sel.col) return;
+        const blank = this.nextBlank(tab, sel, step);
+        const last = tab.doc.fieldCount(sel.row) - 1;
+        if (blank === null || (!blank && this.stepShownCol(tab, sel.col, step, last) === sel.col)) return;
         event.preventDefault();
         this.moveSelection(tab, 0, step, false, 'tab');
         return;

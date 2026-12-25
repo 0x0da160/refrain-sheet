@@ -51,6 +51,8 @@ export interface SheetFrame {
 export interface SheetLook {
   wrap: boolean;
   gridlines: boolean;
+  /** Cells with a 0 show it; left out: they do. */
+  zeros?: boolean;
   /** Percent, when the worksheet or the file sets one. */
   zoom?: number;
   /** The font, when it is not the workbook's. */
@@ -264,7 +266,7 @@ export const points = (px: number): number =>
   Math.min(MAX_ROW_POINTS, Math.round((px / PX_PER_POINT) * 100) / 100);
 
 /** `<sheetViews>`: the worksheet as it is shown; `selected` when the file opens on it. */
-export function sheetViews({ gridlines, zoom, freeze }: SheetLook, selected: boolean): string {
+export function sheetViews({ gridlines, zeros, zoom, freeze }: SheetLook, selected: boolean): string {
   const { rows, cols } = freeze ?? { rows: 0, cols: 0 };
   const pane = rows > 0 ? (cols > 0 ? 'bottomRight' : 'bottomLeft') : 'topRight';
   const panes =
@@ -279,6 +281,7 @@ export function sheetViews({ gridlines, zoom, freeze }: SheetLook, selected: boo
       : '';
   const view = {
     showGridLines: gridlines ? undefined : '0',
+    showZeros: zeros === false ? '0' : undefined,
     tabSelected: selected,
     zoomScale: zoom,
     zoomScaleNormal: zoom,

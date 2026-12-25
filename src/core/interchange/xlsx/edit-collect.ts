@@ -62,6 +62,8 @@ export interface SheetShown {
   readonly rowHeights: RowHeights;
   readonly freeze: FreezePanes | null;
   readonly gridlines: boolean;
+  /** Cells with a 0 show it; left out: they do. */
+  readonly zeros?: boolean;
   /** `#rrggbb`. */
   readonly tabColor: string | undefined;
   /** Percent, only when the user has set one since the file was opened. */
@@ -114,6 +116,7 @@ export interface ShownChange {
   tabColor?: string | null;
   freeze?: FreezePanes | null;
   gridlines?: boolean;
+  zeros?: boolean;
   zoom?: number;
   /** Column widths and row heights in px; null is the usual one. */
   widths: Map<number, number | null>;
@@ -541,6 +544,7 @@ function shownChange(
     out.freeze = now.freeze;
   }
   if (now.gridlines !== before.gridlines) out.gridlines = now.gridlines;
+  if ((now.zeros ?? true) !== (before.zeros ?? true)) out.zeros = now.zeros ?? true;
   if (now.tabColor !== before.tabColor) out.tabColor = now.tabColor ?? null;
   if (now.zoom !== undefined && now.zoom !== before.zoom) out.zoom = now.zoom;
   const { widths, heights, hiddenRows, hiddenCols, ...rest } = out;

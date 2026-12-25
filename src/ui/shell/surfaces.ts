@@ -475,6 +475,7 @@ function menuChecks(state: AppState, commands: Commands, markdown: MarkdownSheet
     sheetTabsVertical: () => getSheetTabsVertical(),
     bandedRows: () => resolveGridLook(state.activeTab?.doc ?? null).bands,
     gridlines: () => resolveGridLook(state.activeTab?.doc ?? null).gridlines,
+    zeros: () => !state.activeWorkbook()?.activeSheet.displayLook.hidesZeros,
     highlightRow: () => resolveGridLook(state.activeTab?.doc ?? null).rowHighlight,
     highlightCol: () => resolveGridLook(state.activeTab?.doc ?? null).colHighlight,
     typeColors: () => getTypeColors(),

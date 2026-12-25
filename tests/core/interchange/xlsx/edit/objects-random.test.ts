@@ -104,6 +104,12 @@ const HEADS: Array<Partial<SheetObject>> = [
   { kind: 'arrow', startHead: 'oval', endHead: 'stealth' },
   { kind: 'arrow', startHead: 'open', endHead: 'none' },
 ];
+const LINKS: Array<SheetObject['link']> = [
+  { target: 'https://example.com/?a=1&b=2#c', tip: 'A "note"' },
+  { target: '#S!B2:C3' },
+  { target: '#T!A1', tip: 'There' },
+  undefined,
+];
 const KINDS = ['rect', 'ellipse', 'arrow', 'text'] as const;
 
 /** Looks for some parts of `text`. */
@@ -173,6 +179,9 @@ function change(book: OpenXlsx, next: (below: number) => number, step: number): 
       ),
     () => chart && set({ chart: { ...chart, title: `Title ${step}`, legend: 'bottom' } }),
     () => chart && set({ chart: { ...chart, type: next(2) === 0 ? 'bar' : 'line' } }),
+    () => set({ link: LINKS[next(LINKS.length)] }),
+    () =>
+      kind === 'image' && set({ stroke: COLORS[next(4)], strokeWidth: 1 + next(4), dash: DASHES[next(4)] }),
     () => state.insertRows(tab, 0, 1),
     () => state.insertCols(tab, 0, 1),
     () => state.undo(tab),

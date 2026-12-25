@@ -24,7 +24,7 @@ import { formCheck, formField, formSection } from '../dialogs/form-layout';
 import { clearChildren, el, focusOnOpen } from '../dom';
 import type { Grid } from '../grid';
 import { chartSections } from './chart';
-import { shapeSections, withValue } from './shape';
+import { lineAndFill, shapeSections, withValue } from './shape';
 import { isPhonePortrait } from '../../app/phone-layout';
 import { isComposingKey } from '../ime';
 import { iconButton, partButton, textButton } from '../components/button';
@@ -404,7 +404,11 @@ export class ObjectsPanel {
         }),
       );
     } else if (o.kind === 'image') {
-      sections.push(this.picture(tab, o, editLocked, positionLocked));
+      const apply = (next: SheetObject): void => this.update(tab, o, next, 'history.editObject');
+      sections.push(
+        this.picture(tab, o, editLocked, positionLocked),
+        formSection(t('panel.objects.border'), lineAndFill({ o, disabled: editLocked, apply })),
+      );
     } else {
       const apply = (next: SheetObject): void => this.update(tab, o, next, 'history.editObject');
       sections.push(...shapeSections({ o, disabled: editLocked, apply }));

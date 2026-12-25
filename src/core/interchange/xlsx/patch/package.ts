@@ -10,6 +10,7 @@ import { relsPathOf, type XlsxPackage } from '../package';
 import { attrOf, mapTags } from '../move/xml';
 import { prefixOf, withAttr } from '../raw-xml';
 import { attrs, RELATIONSHIP_NS, SPREADSHEET_NS, XML_DECLARATION, XmlScanner } from '../xml';
+import type { LinkTarget } from '../write/links';
 
 const CONTENT_TYPES = '[Content_Types].xml';
 const NO_RELATIONSHIPS = `${XML_DECLARATION}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"/>`;
@@ -173,6 +174,11 @@ export class PackagePatch {
     const targets = addresses.map((Target) => ({ Target, TargetMode: 'External' }));
     const ids = targets.length === 0 ? [] : this.addRelationships(owner, type, targets);
     return new Map(addresses.map((address, i) => [address, ids[i]]));
+  }
+
+  /** Relate the part at `owner` to an address or a place in the file; returns the relationship's id. */
+  relateLink(owner: string, target: LinkTarget): string {
+    return this.addRelationships(owner, 'hyperlink', [{ ...target }])[0];
   }
 
   private addRelationships(

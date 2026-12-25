@@ -210,8 +210,8 @@ to 0.9.14 wrote, `encodes: false`) and compact with history deltas
 (`*-compact.rsf`, `history-deltas.rsf`), and one file per later feature
 (date and conditional formats in `date-and-conditional-formats.rsf`, the later
 kinds of them in `conditional-format-kinds.rsf`, `validation-rules.rsf`,
-`chart-looks.rsf`, `shapes.rsf`, `page-setup.rsf` and `sparklines.rsf`, for
-example) — and `tests/core/rsf/fixtures.test.ts` checks each two ways: the
+`chart-looks.rsf`, `shapes.rsf`, `object-links.rsf`, `page-setup.rsf` and
+`sparklines.rsf`, for example) — and `tests/core/rsf/fixtures.test.ts` checks each two ways: the
 committed bytes must still **decode** to the data they were written from (a
 fixture is never rewritten), and the current encoder must still
 **reproduce** them byte-for-byte (output stability, which also pins the

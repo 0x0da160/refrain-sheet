@@ -33,6 +33,7 @@ import { insetsValid, type TextInsets } from './object-text';
 import { IMAGE_ID_PATTERN } from './images';
 import type { TextRun } from '../rich-text';
 import { normalizeFontFamily, normalizeFontSize } from '../text-font';
+import { isValidGoal, type LinkGoal } from './links';
 
 const SHEET_OBJECT_KINDS = ['rect', 'ellipse', 'line', 'arrow', 'text', 'image', 'chart'] as const;
 export type SheetObjectKind = (typeof SHEET_OBJECT_KINDS)[number];
@@ -137,6 +138,8 @@ export interface SheetObject {
   textInsets?: TextInsets;
   align?: (typeof OBJECT_TEXT_ALIGNS)[number];
   valign?: (typeof OBJECT_TEXT_VALIGNS)[number];
+  /** Where the object leads when a person asks it to. */
+  link?: LinkGoal;
   /** Left off the screen, print and image export (still listed). */
   hidden?: true;
   /** 配置を固定: cannot be moved or resized. */
@@ -202,6 +205,9 @@ export function objectDefaults(kind: SheetObjectKind): {
 }
 
 /** Whether mirroring `o` changes how it looks. */
+export const hasLine = ({ kind, stroke }: SheetObject): boolean =>
+  (stroke ?? objectDefaults(kind).stroke) !== 'none';
+
 export const canMirror = (o: SheetObject): boolean =>
   isLineKind(o.kind) || o.kind === 'image' || o.shape !== undefined || o.outline !== undefined;
 
@@ -344,6 +350,7 @@ function formatValid(o: SheetObject): boolean {
     optional(o.textDirection, (way) => (TEXT_DIRECTIONS as readonly string[]).includes(way)) &&
     optional(o.textInsets, insetsValid) &&
     optional(o.runs, Array.isArray) &&
+    optional(o.link, isValidGoal) &&
     optional(o.group, (group) => typeof group === 'string' && ID_PATTERN.test(group)) &&
     FLAGS.every((key) => o[key] === undefined || o[key] === true)
   );

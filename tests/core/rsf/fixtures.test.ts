@@ -578,6 +578,28 @@ const legacyCases: FixtureCase[] = [
     },
   },
   {
+    // Where objects lead (`link`): to a place in the file, with a note, and to an address.
+    file: 'object-links.rsf',
+    engine: 'wasm',
+    encodes: true,
+    data: {
+      delimiter: ',',
+      activeSheetId: 's1',
+      sheets: [
+        {
+          ...grid,
+          objects: [
+            { target: "#'売上 1'!B2:C3", tip: 'メモ "1"' },
+            { target: 'https://example.com/?a=1&b=2#c' },
+          ].map((link, i): SheetObject => ({
+            ...{ id: `o${i + 1}`, name: `Link ${i + 1}`, kind: 'rect', row: i, col: 1 },
+            ...{ dx: 0, dy: 0, width: 90, height: 60, link },
+          })),
+        },
+      ],
+    },
+  },
+  {
     // Pictures (`images`, stored once per file) and the image objects that show them.
     file: 'images.rsf',
     engine: 'wasm',

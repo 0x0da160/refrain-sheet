@@ -236,8 +236,8 @@ function viewMenu(checks: MenuChecks): MenuDef {
   };
 }
 
-/** Insert > Cell Link, and the same in a cell's right-click menu. */
-export function cellLinkItems(): MenuItemDef[] {
+/** Insert > Cell or Object Link, and the same in a cell's right-click menu. */
+export function linkItems(): MenuItemDef[] {
   return [
     { labelKey: 'menu.insert.setLink', command: 'insert.link' },
     { labelKey: 'menu.insert.openLink', command: 'insert.openLink' },
@@ -276,7 +276,7 @@ function insertMenu(): MenuDef {
       { labelKey: 'menu.insert.objectList', command: 'insert.objectList' },
       'separator',
       { labelKey: 'menu.data.comment', command: 'data.comment' },
-      { labelKey: 'menu.insert.cellLink', icon: Link2, submenu: cellLinkItems() },
+      { labelKey: 'menu.insert.cellLink', icon: Link2, submenu: linkItems() },
       ...markdownInsertItems(),
     ],
   };

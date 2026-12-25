@@ -7,13 +7,15 @@
  * is in the shape's settings panel (`../../objects-panel/index.ts`).
  *
  * Not for a picture or a chart (their settings panel is the place), a shape
- * whose editing is locked, a hidden one, or a protected file. On a phone
+ * whose editing is locked, a hidden one, or a protected file: only the link
+ * of one, which is there to be followed, has the bar shown. On a phone
  * held upright, where the settings do not open by themselves, the bar is
  * there for every picked object, with Settings last (design system D-56).
  * The object layer leaves it out while a shape is moved or its text typed.
  * Each change is one undoable step through `Commands.updateObjects`.
  */
 import { PaintBucket, PenLine, Settings2, Type, type IconNode } from 'lucide';
+import type { CommandId } from '../../../app/commands';
 import { t } from '../../../app/i18n';
 import { isPhonePortrait } from '../../../app/phone-layout';
 import type { Tab } from '../../../app/state';
@@ -23,9 +25,11 @@ import { openFormPopover } from '../../anchored-popover';
 import { buildColorPicker } from '../../color-picker';
 import { el } from '../../dom';
 import type { ObjectBox } from '../../sheet-object-view';
+import { viewOf } from '../beside-cell';
 import type { GridCore } from '../core';
 import { INLINE_TEXT_KINDS } from './text-editor';
 import { iconButton } from '../../components/button';
+import { linkTools } from '../../link-tools';
 
 /** Gap (px) between the shape's box and the bar under it. */
 const BAR_GAP = 8;
@@ -39,7 +43,7 @@ export function objectBar(
 ): HTMLElement | null {
   const settings = isPhonePortrait();
   const paints = o.kind !== 'image' && o.kind !== 'chart' && !o.lockEdit && !tab.readOnly;
-  if (o.hidden || (!paints && !settings)) {
+  if (o.hidden || (!paints && !settings && !o.link)) {
     return null;
   }
   // Applied to the object as it is when the color is picked, not as drawn.
@@ -55,6 +59,8 @@ export function objectBar(
   });
   bar.style.left = `${box.x}px`;
   bar.style.top = `${box.y + box.h + BAR_GAP}px`;
+  // How wide it is shows once it is in the page, which is before anything is drawn.
+  queueMicrotask(() => keepInView(core, bar, box.x));
   // A press or key here is the bar's: not a drag of the shape, a cell selection or a cell edit.
   for (const type of ['pointerdown', 'mousedown', 'dblclick', 'contextmenu', 'keydown']) {
     bar.addEventListener(type, (event) => event.stopPropagation());
@@ -98,10 +104,24 @@ export function objectBar(
   if (paints && INLINE_TEXT_KINDS.has(o.kind)) {
     bar.append(button(Type, t('objectBar.text'), editText));
   }
+  if (o.link) {
+    const run = (command: CommandId): void => void core.commands.run(command);
+    bar.append(...linkTools(o.link, !o.lockEdit && !tab.readOnly, run));
+  }
   if (settings) {
     bar.append(
       button(Settings2, t('objectBar.settings'), () => core.commands.panelActions?.openObjects(true, true)),
     );
   }
   return bar;
+}
+
+/** Move the bar to the left as far as its end is out of view, where a narrow screen has no room from `x` on. */
+function keepInView(core: GridCore, bar: HTMLElement, x: number): void {
+  const view = viewOf(core);
+  const start = view.left - core.canvas.getBoundingClientRect().left;
+  if (x >= start && x < start + view.width) {
+    const left = Math.max(start, Math.min(x, start + view.width - bar.offsetWidth - BAR_GAP));
+    bar.style.left = `${left}px`;
+  }
 }

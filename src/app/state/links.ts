@@ -29,6 +29,7 @@ import {
   type LinkGoal,
   linkIndex,
   linksEqual,
+  objectsWithPlaces,
   type SheetLink,
   type SheetLinks,
   shiftLinksForInsert,
@@ -321,4 +322,20 @@ export const placeRewrites = (
   doc.sheets.flatMap(({ id: sheetId, name, links: before }) => {
     const after = sheetId === except ? before : withPlaces(before, (formula) => rewrite(formula, name));
     return after === before ? [] : [{ type: 'links' as const, before, after, sheetId }];
+  });
+
+/** An operation on the objects over a worksheet. */
+export type ObjectsOperation = Extract<Operation, { type: 'objects' }>;
+
+/**
+ * The same for the links of objects, on every worksheet. The operations go
+ * ahead of the change itself, which moves the objects they leave behind.
+ */
+export const objectPlaceRewrites = (
+  doc: RsfDocument,
+  rewrite: (formula: string, home: string) => string,
+): ObjectsOperation[] =>
+  doc.sheets.flatMap(({ id: sheetId, name, objects: before }) => {
+    const after = objectsWithPlaces(before, (formula) => rewrite(formula, name));
+    return after === before ? [] : [{ type: 'objects' as const, before, after, sheetId }];
   });

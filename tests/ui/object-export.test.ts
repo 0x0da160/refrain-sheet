@@ -110,6 +110,23 @@ describe('objects as a picture', () => {
     expect([...long.querySelectorAll('tspan')].filter((span) => span.hasAttribute('x'))).toHaveLength(1);
   });
 
+  it('draws the border of a picture over it, and none where it has none', () => {
+    const { doc } = book();
+    const bytes = new Uint8Array([0x89, 0x50, 0x4e, 0x47]);
+    const image = doc.images.add({ type: 'image/png', bytes });
+    const own = shape('a', { kind: 'image', image });
+    const lined = { ...own, id: 'b', stroke: '#ff0000', strokeWidth: 2 };
+    const { svg } = objectsSvg(
+      doc,
+      [own, lined].map((o) => ({ o, x: 0, y: 0 })),
+      text,
+    )!;
+    const [plain, border] = [...svg.children].map((node) => node.querySelector('[stroke="#ff0000"]'));
+    expect(plain).toBeNull();
+    expect(border!.getAttribute('fill')).toBe('none');
+    expect(border!.getAttribute('stroke-width')).toBe('2');
+  });
+
   it('grows the picture to hold what is drawn outside of the box', () => {
     const { doc } = book();
     const balloon = shape('b', { shape: 'wedgeRectCallout', handles: [0, 150_000], width: 100, height: 40 });

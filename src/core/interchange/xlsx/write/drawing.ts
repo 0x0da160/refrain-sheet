@@ -4,10 +4,12 @@
  * `src/core/interchange/xlsx/read/drawing.ts` reads them back: each hangs on its cell
  * and keeps its own size.
  */
-import { isLineKind, type ObjectCrop, type SheetObject } from '../../../workbook/sheet/objects';
+import { hasLine, isLineKind, type ObjectCrop, type SheetObject } from '../../../workbook/sheet/objects';
 import { isOnSide } from '../read/drawing';
 import { emu, fillXml, geometryXml, lineXml, RECT_GEOMETRY, textXml } from './shape';
 import { CHART_NS, DRAWING_NS, RELATIONSHIP_NS, SHEET_DRAWING_NS, tag } from '../xml';
+import { tooltipOf } from './links';
+import type { LinkGoal } from '../../../workbook/sheet/links';
 
 const MAX_ROWS = 1_048_576;
 const MAX_COLS = 16_384;
@@ -16,6 +18,8 @@ const MAX_COLS = 16_384;
 export interface ObjectParts {
   picture?: { bitmap: string; svg?: string };
   chart?: string;
+  /** The relationship with where the object leads. */
+  link?: string;
 }
 
 /** The sizes of the worksheet's columns and rows in the file, px. */
@@ -185,7 +189,11 @@ export function corners({ x, y, width, height }: Box, space: '' | 'ch' = ''): st
 // ----- Objects -----
 
 export function objectXml(object: SheetObject, box: Box, id: number, parts: ObjectParts): string {
-  const props = tag('xdr:cNvPr', { id, name: object.name, hidden: object.hidden });
+  const props = tag(
+    'xdr:cNvPr',
+    { id, name: object.name, hidden: object.hidden },
+    object.link && parts.link !== undefined ? clickXml(parts.link, object.link) : undefined,
+  );
   const xfrm = (element: string): string =>
     tag(
       element,
@@ -209,11 +217,15 @@ export function objectXml(object: SheetObject, box: Box, id: number, parts: Obje
     return (
       `<xdr:pic><xdr:nvPicPr>${props}<xdr:cNvPicPr>${tag('a:picLocks', { noChangeAspect: !aspectFree })}</xdr:cNvPicPr></xdr:nvPicPr>` +
       `<xdr:blipFill>${blip(parts.picture)}${sourceRect(crop)}<a:stretch><a:fillRect/></a:stretch></xdr:blipFill>` +
-      `<xdr:spPr>${xfrm('a:xfrm')}${RECT_GEOMETRY}</xdr:spPr></xdr:pic>`
+      `<xdr:spPr>${xfrm('a:xfrm')}${RECT_GEOMETRY}${hasLine(object) ? lineXml(object) : ''}</xdr:spPr></xdr:pic>`
     );
   }
   return shapeXml(object, props, xfrm('a:xfrm'));
 }
+
+/** What has a click on an object follow the relationship `id`. */
+export const clickXml = (id: string, goal: LinkGoal): string =>
+  tag('a:hlinkClick', { 'xmlns:r': RELATIONSHIP_NS, 'r:id': id, tooltip: tooltipOf(goal) });
 
 const share = (percent: number): number | undefined => (percent > 0 ? Math.round(percent * 1000) : undefined);
 

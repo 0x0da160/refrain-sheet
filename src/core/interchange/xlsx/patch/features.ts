@@ -195,6 +195,7 @@ export async function patchFeatures(edit: FeatureEdit, ctx: FeatureContext): Pro
         geometry: ctx.geometry(filter?.rows ?? null),
         sheetName: ctx.sheetName,
         lose: ({ row, col }) => lose('object', row, col),
+        loseLink: ({ row, col }) => lose('hyperlink', row, col),
       })
     : null;
   const fitted = edit.pageSetup && isFittedNow(edit.pageSetup.before, sheet.pageSetup);

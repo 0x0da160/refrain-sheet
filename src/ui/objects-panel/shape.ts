@@ -245,7 +245,7 @@ function withHeads(
 
 // ----- Fill and line -----
 
-function lineAndFill(ctx: ShapePanelContext): HTMLElement[] {
+export function lineAndFill(ctx: ShapePanelContext): HTMLElement[] {
   const { o } = ctx;
   const d = objectDefaults(o.kind);
   const width = numberOf(ctx, 'strokeWidth', o.strokeWidth ?? d.strokeWidth, (value) => {
@@ -265,7 +265,7 @@ function lineAndFill(ctx: ShapePanelContext): HTMLElement[] {
       ctx.apply(withValue(o, 'dash', value === 'solid' ? undefined : (value as SheetObject['dash']))),
   );
   return [
-    ...(isLineKind(o.kind) ? [] : paint(ctx, 'fill', o.fill ?? d.fill)),
+    ...(isLineKind(o.kind) || o.kind === 'image' ? [] : paint(ctx, 'fill', o.fill ?? d.fill)),
     ...paint(ctx, 'stroke', o.stroke ?? d.stroke),
     el('div', { className: 'form-grid form-grid-pair' }, [
       formField(t('panel.objects.strokeWidth'), width),

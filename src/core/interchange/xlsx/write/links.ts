@@ -56,7 +56,24 @@ function partsOf(
   return location === '' ? { address } : { address, location };
 }
 
-const tooltipOf = ({ tip }: LinkGoal): string | undefined => tip?.slice(0, MAX_TOOLTIP);
+/** What a relationship says that has a link of an object, whose element has the note alone. */
+export interface LinkTarget {
+  Target: string;
+  TargetMode?: 'External';
+}
+
+/** The relationship for the link of an object; null when the format cannot hold it. */
+export function linkTarget(goal: LinkGoal, sheetName: (name: string) => string | null): LinkTarget | null {
+  const parts = partsOf(goal, sheetName);
+  if (!parts) {
+    return null;
+  }
+  const { address, location } = parts;
+  const place = location === undefined ? '' : `#${location}`;
+  return address === undefined ? { Target: place } : { Target: address + place, TargetMode: 'External' };
+}
+
+export const tooltipOf = ({ tip }: LinkGoal): string | undefined => tip?.slice(0, MAX_TOOLTIP);
 
 interface LinkContext {
   /** The name in the file of a worksheet of the app. */

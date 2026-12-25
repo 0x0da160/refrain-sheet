@@ -171,7 +171,8 @@ export class XlsxPackage {
         {
           id,
           type: type.slice(type.lastIndexOf('/') + 1).toLowerCase(),
-          target: external ? target : resolvePart(path, target),
+          // A link to a place in the file names no part.
+          target: external || target.startsWith('#') ? target : resolvePart(path, target),
           external,
         },
       ];

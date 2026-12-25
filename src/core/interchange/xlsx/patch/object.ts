@@ -6,7 +6,7 @@
  */
 import { TEXT_LOOKS } from '../../../workbook/sheet/object-text';
 import { isLineKind, objectDefaults, type SheetObject } from '../../../workbook/sheet/objects';
-import { blip, type Box, corners, type ObjectParts, sourceRect } from '../write/drawing';
+import { blip, type Box, clickXml, corners, type ObjectParts, sourceRect } from '../write/drawing';
 import { dashXml, emu, fillXml, geometryXml, headsXml, paint, textXml } from '../write/shape';
 import { attrOf, mapElements, mapTags, onTag } from '../move/xml';
 import { onChild, putTogether, type RawChild, takeApart, withAttr, withChild, within } from '../raw-xml';
@@ -39,10 +39,10 @@ export const isTurned = (before: SheetObject, now: SheetObject): boolean =>
 
 /** Whether more than its place changes. */
 export const isChanged = (before: SheetObject, now: SheetObject): boolean =>
-  differs(before, now, 'name', 'hidden', 'image', 'crop', 'aspectFree', 'chart') ||
+  differs(before, now, 'name', 'hidden', 'link', 'image', 'crop', 'aspectFree', 'chart') ||
   differs(before, now, ...FIGURE, ...FILL, ...LINE, ...HEADS, ...TEXT);
 
-/** The element `xml` of `before` as that of `now`, all but its place; `parts` are those of another picture. */
+/** The element `xml` of `before` as that of `now`, all but its place; `parts` are those of another picture or link. */
 export function patchElement(
   xml: string,
   before: SheetObject,
@@ -57,6 +57,14 @@ export function patchElement(
         ? withAttr(withAttr(tag, 'name', now.name), 'hidden', now.hidden ? 1 : undefined)
         : tag,
     );
+  }
+  if (differs(before, now, 'link')) {
+    const click = now.link && parts?.link !== undefined ? clickXml(parts.link, now.link) : null;
+    const relinked = (own: string): string =>
+      onChild(own, ['hlinkClick', 'hlinkHover', 'extLst'], 'hlinkClick', () =>
+        click === null ? null : fitting.child(click),
+      );
+    out = mapElements(out, new Map([['cNvPr', relinked]]));
   }
   if (now.kind === 'image') {
     return patchPicture(out, before, now, fitting, parts);
@@ -94,6 +102,14 @@ function patchPicture(
           xml: locks(known ?? fitting.fit('<a:picLocks/>')),
         })),
       ),
+    );
+  }
+  if (differs(before, now, ...LINE)) {
+    out = within(out, 'spPr', (own) =>
+      onChild(own, SHAPE_ORDER, 'ln', (known) => ({
+        name: 'ln',
+        xml: patchLine(known, before, now, fitting),
+      })),
     );
   }
   return out;

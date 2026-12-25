@@ -43,9 +43,14 @@ function placeNamed(location: string, scope: FormulaScope): string {
   return operand && 'area' in operand ? placeTarget(operand.area.sheet, operand.area) : `#${location}`;
 }
 
-function goalOf({ id, location = '', tooltip = '' }: HyperlinkAttrs, source: LinkSource): LinkGoal | null {
+/** Where a link of the file leads in the app, or null for one that leads nowhere. */
+export function goalOf(
+  { id, location = '', tooltip = '' }: HyperlinkAttrs,
+  source: Pick<LinkSource, 'relationship' | 'scope'>,
+): LinkGoal | null {
   const relationship = id === undefined ? undefined : source.relationship(id);
-  const address = relationship?.external ? relationship.target : '';
+  const isLink = relationship?.external || relationship?.target.startsWith('#');
+  const address = isLink ? relationship!.target : '';
   const place = location.replace(/^#/, '');
   const target =
     address === '' || address.startsWith('#')

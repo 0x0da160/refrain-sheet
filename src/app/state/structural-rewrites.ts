@@ -12,7 +12,13 @@ import type { RsfDocument } from '../../core/rsf/document';
 import { showsSheet } from '../../core/workbook/chart/follow';
 import { shiftLinksForDelete, shiftLinksForInsert, withPlaces } from '../../core/workbook/sheet/links';
 import { ruleRewrites } from './rule-rewrites';
-import { placeRewrites } from './links';
+import { objectPlaceRewrites, placeRewrites } from './links';
+
+export interface StructuralRewrites {
+  ahead: Operation[];
+  active: CellChange[];
+  others: Operation[];
+}
 
 /**
  * Formula rewrites for a structural change on the active worksheet.
@@ -27,7 +33,8 @@ import { placeRewrites } from './links';
  * those point at its own worksheet, which is not being edited. The places in
  * this file that links lead to and the formulas of conditional formats follow
  * the same rules. The returned `others`
- * operations are already scoped to their worksheets and come after the change.
+ * operations are already scoped to their worksheets and come after the change;
+ * `ahead`, which has the links of objects follow, comes before it.
  */
 export function formulaRewrites(
   doc: RsfDocument,
@@ -35,7 +42,7 @@ export function formulaRewrites(
   op: 'insert' | 'delete',
   index: number,
   count: number,
-): { active: CellChange[]; others: Operation[] } {
+): StructuralRewrites {
   const target = doc.activeSheet;
   const targetKey = sheetNameKey(target.name);
   const shouldMapCoords = (sheet: string | null): boolean =>
@@ -105,7 +112,7 @@ export function formulaRewrites(
       rewrite,
     ),
   );
-  return { active, others };
+  return { active, others, ahead: objectPlaceRewrites(doc, rewrite) };
 }
 
 /** What stands ahead of a deletion of rows or columns so that undoing it brings back all it took. */

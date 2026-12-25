@@ -896,6 +896,23 @@ export const STATES = [
   },
   dialog('object-list', 'Object list', 'insert.objectList'),
   dialog('shape', 'Rectangle inserted', 'insert.rectangle'),
+  {
+    id: 'shape-link',
+    group: 'dialogs',
+    title: 'Bar under a shape that leads to a cell, with the popover to change that',
+    doc: 'rsf',
+    act: async (app) => {
+      await app.command('insert.rectangle');
+      const bar = app.page.locator('.sheet-object-bar');
+      await app.command('insert.link');
+      const popover = app.page.locator('.link-popover');
+      await app.click(popover.locator('.segment').nth(1));
+      await popover.locator('input[type="text"]:visible').first().fill('B5');
+      await app.click(popover.locator('button.primary'));
+      await app.click(bar.getByRole('button').nth(app.size === 'phone' ? -3 : -2));
+      await popover.waitFor();
+    },
+  },
   dialog('text-box', 'Text box inserted', 'insert.textBox'),
   dialog('font', 'Font (a popover under the active cell)', 'format.font'),
   dialog('text-layout', 'Text wrapping and direction (a popover under the active cell)', 'format.textLayout'),

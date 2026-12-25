@@ -118,7 +118,7 @@ describe('setting a link', () => {
     sheet.state.setActiveSheet(sheet.tab, sheet.doc.sheets[0].id);
     await sheet.set('B2', WEB);
     const input = sheet.chooseLink.mock.lastCall![0];
-    expect(input).toMatchObject({ cellLabel: 'B2', link: { target: WEB }, suggested: '', sheet: 'Sheet1' });
+    expect(input).toMatchObject({ owner: 'B2', link: { target: WEB }, suggested: '', sheet: 'Sheet1' });
     expect(input.sheets.map(({ name }) => name)).toEqual(['Sheet1', 'Two']);
     expect(input.sheets[0]).toMatchObject({ rows: 4, cols: 3 });
     sheet.state.editCell(sheet.tab, 2, 2, 'example.com/a');

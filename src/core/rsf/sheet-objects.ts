@@ -10,6 +10,7 @@ import type { OutlinePart } from '../workbook/shape';
 import { gradientFromJson, gradientToJson, runsFromJson, runsToJson } from './cell-style';
 import { chartFromJson, chartToJson } from './sheet-charts';
 import { objectRuns } from '../workbook/sheet/object-text';
+import type { LinkGoal } from '../workbook/sheet/links';
 import {
   MAX_OBJECT_TEXT_LENGTH,
   MAX_SHEET_OBJECTS,
@@ -54,6 +55,7 @@ const OPTIONAL_KEYS = [
   'lockPosition',
   'lockEdit',
   'group',
+  'link',
 ] as const;
 
 /** `{ "id", "name", "kind", "at": "B3", "dx", "dy", "width", "height", …optional keys }`. */
@@ -103,6 +105,12 @@ function cropFromJson(value: unknown, fail: Fail): ObjectCrop {
 
 const isObject = (value: unknown): value is { [key: string]: unknown } =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
+
+/** `{ "target", "tip" }`, copied to exactly those keys (they are checked with the object). */
+function linkFromJson(value: unknown, fail: Fail): LinkGoal {
+  const { target, tip } = isObject(value) ? value : fail();
+  return { target, ...(tip === undefined ? {} : { tip }) } as LinkGoal;
+}
 
 /** `[{ "d", "fill", "stroke" }]`, copied to exactly those keys (they are checked with the object). */
 function outlineFromJson(value: unknown, fail: Fail): OutlinePart[] {
@@ -156,6 +164,9 @@ export function objectsFromJson(value: unknown, rows: number, cols: number, fail
     }
     if (entry.crop !== undefined) {
       object.crop = cropFromJson(entry.crop, fail);
+    }
+    if (entry.link !== undefined) {
+      object.link = linkFromJson(entry.link, fail);
     }
     if (entry.outline !== undefined) {
       object.outline = outlineFromJson(entry.outline, fail);

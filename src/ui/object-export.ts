@@ -17,7 +17,7 @@ import { isMovedText, SCRIPT_SIZE } from '../core/workbook/cell/text-layout';
 import type { RunFormat } from '../core/workbook/rich-text';
 import { bytesToBase64, imageSize, type SheetImage } from '../core/workbook/sheet/images';
 import { charLooks, TEXT_INSETS } from '../core/workbook/sheet/object-text';
-import { isLineKind, objectDefaults, type SheetObject } from '../core/workbook/sheet/objects';
+import { hasLine, isLineKind, objectDefaults, type SheetObject } from '../core/workbook/sheet/objects';
 import { fontFamilyCss } from '../app/cell-fonts';
 import { wrapRanges } from '../core/text-wrap';
 import { reachOf, shapeSvg, textAreaOf } from './shape-svg';
@@ -203,7 +203,10 @@ function pictureSvg(book: RsfDocument, o: SheetObject): SVGElement {
 /** One object's drawing, in its own box (0, 0)–(width, height). */
 function objectSvg(book: RsfDocument, o: SheetObject, text: TextSetting): SVGElement[] {
   if (o.kind === 'image') {
-    return [pictureSvg(book, o)];
+    const line = hasLine(o) ? shapeSvg(o, o.width, o.height, 1) : null;
+    line?.removeAttribute('class');
+    line?.removeAttribute('aria-hidden');
+    return [pictureSvg(book, o), ...(line ? [line] : [])];
   }
   if (o.kind === 'chart') {
     const chart = chartSvg(book, o, o.width, o.height, 1);

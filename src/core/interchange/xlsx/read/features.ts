@@ -21,6 +21,7 @@ import { sheetColor } from '../color';
 import type { ReadComment } from './comments';
 import type { ReadObject } from './drawing';
 import { readFilter } from './filter';
+import { tellLeftOut } from './left-out';
 import { readLinks } from './links';
 import { MAX_FORM_ROWS, openAreas, openCells } from './open-cells';
 import type { LossLog } from '../losses';
@@ -170,6 +171,7 @@ export function addFeatures(ctx: FeatureContext, sheets: readonly LoadedSheet[])
     addLinks(ctx, loaded);
     const pivots = ctx.pack.rels(source.path).filter(({ type }) => type === 'pivottable').length;
     ctx.losses.add('pivotTable', sheet.name, -1, -1, pivots);
+    tellLeftOut(ctx.losses, ctx.pack, parts, { name: sheet.name, path: source.path });
   }
 }
 

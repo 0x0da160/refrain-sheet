@@ -87,7 +87,7 @@ export const INSERT_COMMANDS = {
     run: ({ tab, parts }) => tab && parts.tables.edit(tab),
   },
   'insert.link': {
-    enabled: hasCellSelection,
+    enabled: (ctx) => hasCellSelection(ctx) && (!ctx.tab || ctx.parts.links.canEdit(ctx.tab)),
     run: ({ tab, parts }) => tab && parts.links.edit(tab),
   },
   'insert.openLink': withTab(

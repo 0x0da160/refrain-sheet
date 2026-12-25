@@ -178,7 +178,7 @@ the covered cells' values, so the key keeps `"version": 1`.
 
 ### Links
 
-`links` lists the cells that lead somewhere, set with Insert > Cell Link
+`links` lists the cells that lead somewhere, set with Insert > Cell or Object Link
 (`src/core/workbook/sheet/links.ts`):
 
 ```json
@@ -743,7 +743,7 @@ a row height or column width changes.
 | `shape`                    | string | Another figure than the kind’s own, or another way a line goes (below).                 |
 | `handles`                  | array  | With `shape` only: at most 16 numbers that bend it (below).                             |
 | `outline`                  | array  | Rectangle only, instead of `shape`: a figure drawn freely (below).                      |
-| `fill`, `stroke`           | string | `#rrggbb` (lowercase) or `none`. Left out: the kind's default.                          |
+| `fill`, `stroke`           | string | `#rrggbb` (lowercase) or `none`. Left out: the kind's default, for an image no border.  |
 | `fillGradient`             | object | Instead of the one color of `fill`, spelled as in a cell style.                         |
 | `strokeWidth`              | number | Line width in pixels at 100%, 0.25–20.                                                  |
 | `dash`                     | string | Of the line: `dash`, `dot` or `dashDot`. Left out: no gaps.                             |
@@ -761,6 +761,7 @@ a row height or column width changes.
 | `textInsets`               | array  | Left, top, right, bottom: how far text stays from the edges, 0–1,000 pixels at 100%.    |
 |                            |        | Left out: `[9.6, 4.8, 9.6, 4.8]`.                                                       |
 | `align`, `valign`          | string | `left`/`center`/`right` and `top`/`middle`/`bottom`.                                    |
+| `link`                     | object | Where it leads: `target` and an optional `tip`, as those of a cell (Links, above).      |
 | `hidden`                   | `true` | Not drawn or printed; still listed.                                                     |
 | `lockPosition`, `lockEdit` | `true` | 配置を固定 (no move or resize) and 編集をロック (no move, resize, edit or delete).      |
 | `image`                    | string | Image only, required: the id of its picture in the file's `images`.                     |
@@ -790,8 +791,9 @@ unknown `kind`, or the key on a source worksheet — is `bad-shape`; more
 than 1,000 objects is `too-large`. Releases older than this key ignore it
 and show no shapes. Those that have it and not the later keys, `shape`,
 `handles`, `outline`, `fillGradient`, `dash`, `startHead`, `endHead`,
-`fontFamily`, `underline`, `strike`, `runs`, `textDirection`, `noWrap` and
-`textInsets`, show the plain kind with the rest of its settings.
+`fontFamily`, `underline`, `strike`, `runs`, `textDirection`, `noWrap`,
+`textInsets` and `link`, show the plain kind with the rest of its settings,
+and an image without its border.
 
 Objects that share a `group` id are one group: the application picks,
 moves, copies and lines them up together, and each member keeps its own

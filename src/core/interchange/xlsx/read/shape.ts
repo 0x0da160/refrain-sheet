@@ -152,19 +152,35 @@ function hasMore(props: XmlNode | undefined): boolean {
   );
 }
 
-/** The width and dashes of a line, and its heads. */
+/** How wide a line is, and its dashes. */
+function lineLook(line: XmlNode | undefined): Pick<SheetObject, 'strokeWidth' | 'dash'> {
+  const width = numAttr(line?.attrs.w);
+  const dash = gapsOf(line);
+  return {
+    ...(width === null
+      ? {}
+      : { strokeWidth: Math.max(1, Math.min(MAX_OBJECT_LINE_WIDTH, Math.round(width / EMU))) }),
+    ...(dash ? { dash } : {}),
+  };
+}
+
+/** The line around a picture; none when it has no color. */
+export function pictureLine(
+  node: XmlNode,
+  palette: Palette,
+): Pick<SheetObject, 'stroke' | 'strokeWidth' | 'dash'> {
+  const { stroke } = shapeColors(node, palette);
+  return stroke === 'none' ? {} : { stroke, ...lineLook(descend(node, 'spPr', 'ln')) };
+}
+
+/** The look of a line, and its heads. */
 function addLine(
   object: Omit<SheetObject, 'id'>,
   line: XmlNode | undefined,
   start: LineHead | null,
   end: LineHead | null,
 ): void {
-  const width = numAttr(line?.attrs.w);
-  if (width !== null) {
-    object.strokeWidth = Math.max(1, Math.min(MAX_OBJECT_LINE_WIDTH, Math.round(width / EMU)));
-  }
-  const dash = gapsOf(line);
-  if (dash) object.dash = dash;
+  Object.assign(object, lineLook(line));
   if (object.kind !== 'arrow') {
     return;
   }

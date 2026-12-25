@@ -17,10 +17,13 @@ import {
 import type { Axis } from '../axis';
 import type { Palette } from '../color';
 import type { LossLog } from '../losses';
-import { alternateBranch, type XlsxPackage } from '../package';
+import { alternateBranch, type Relationship, type XlsxPackage } from '../package';
 import type { SheetGeometry } from '../sheet/geometry';
+import type { FormulaScope } from './formula';
+import { isPictureOther } from './left-out';
+import { goalOf } from './links';
 import { boolAttr, child, childrenOf, descend, numAttr, percentAttr, type XmlNode } from '../xml';
-import { EMU, readShape } from './shape';
+import { EMU, pictureLine, readShape } from './shape';
 
 /** An object before its worksheet exists: a chart still names its part. */
 export interface ReadObject {
@@ -37,6 +40,8 @@ export interface DrawingContext {
   /** The drawing part. */
   path: string;
   palette: Palette;
+  /** What places in the file may be named by. */
+  scope: FormulaScope;
   /** The worksheet's name in the app. */
   sheet: string;
   geometry: SheetGeometry;
@@ -102,9 +107,24 @@ function addObject(
   }
   const read = readObject(node, box, ctx);
   if (read) {
-    const { object } = read;
-    out.push({ ...read, path, object: group === null ? object : { ...object, group } });
+    const link = readLink(node, read.object, ctx);
+    const object = { ...read.object, ...(link ? { link } : {}), ...(group === null ? {} : { group }) };
+    out.push({ ...read, path, object });
   }
+}
+
+const clickOf = (node: XmlNode): XmlNode | undefined => descend(node.children[0], 'cNvPr', 'hlinkClick');
+
+/** Where a click on the object at `node` leads, or null. */
+function readLink(node: XmlNode, { row, col }: { row: number; col: number }, ctx: DrawingContext) {
+  const click = clickOf(node);
+  if (!click) {
+    return null;
+  }
+  const relationship = (id: string): Relationship | undefined => ctx.pack.rel(ctx.path, id);
+  const goal = goalOf(click.attrs, { relationship, scope: ctx.scope });
+  if (!goal) ctx.losses.add('hyperlink', ctx.sheet, row, col);
+  return goal;
 }
 
 // ----- Placement -----
@@ -179,6 +199,10 @@ function readGroup(
   ctx: DrawingContext,
   out: ReadObject[],
 ): void {
+  // The app has links on objects, and this one is on all of them together.
+  if (clickOf(node)) {
+    ctx.losses.add('hyperlink', ctx.sheet, box.row, box.col);
+  }
   const xfrm = descend(node, 'grpSpPr', 'xfrm');
   const origin = child(xfrm, 'chOff');
   const extent = child(xfrm, 'chExt');
@@ -317,10 +341,9 @@ function readPicture(node: XmlNode, box: Box, ctx: DrawingContext): Omit<ReadObj
     const cut = { top: side(crop?.t), right: side(crop?.r), bottom: side(crop?.b), left: side(crop?.l) };
     const cropped =
       Object.values(cut).some((v) => v > 0) && cut.top + cut.bottom < 100 && cut.left + cut.right < 100;
-    return {
-      object: { ...common(node, 'image', box, ctx.geometry), ...(cropped ? { crop: cut } : {}) },
-      picture,
-    };
+    if (isPictureOther(node)) ctx.losses.add('pictureDetail', ctx.sheet, box.row, box.col);
+    const object = { ...common(node, 'image', box, ctx.geometry), ...pictureLine(node, ctx.palette) };
+    return { object: { ...object, ...(cropped ? { crop: cut } : {}) }, picture };
   }
   return lost();
 }

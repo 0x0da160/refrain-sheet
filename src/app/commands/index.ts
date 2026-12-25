@@ -158,6 +158,7 @@ export class Commands {
     const objectImages = () => this.objectImages;
     const fileIo = new FileIoCommands(state, ui, dom, () => this.gridActions, objectImages);
     const sort = new SortCommands(state, ui);
+    const objects = new ObjectCommands(state, ui, ensureRsf);
     this.parts = {
       fileIo,
       drive: __OFFLINE_BUILD__ ? null : new DriveIoCommands(state, ui, fileIo),
@@ -167,9 +168,9 @@ export class Commands {
       conditionalFormat: new ConditionalFormatCommands(state, ui, ensureRsf),
       sparklines: new SparklineCommands(state, ui, ensureRsf),
       comment: new CommentCommands(state, ui, ensureRsf),
-      links: new LinkCommands(state, ui, dom, ensureRsf, () => this.gridActions),
+      links: new LinkCommands(state, ui, dom, ensureRsf, () => this.gridActions, objects),
       tables: new TableCommands(state, ui, ensureRsf),
-      objects: new ObjectCommands(state, ui, ensureRsf),
+      objects,
       worksheets: new WorksheetCommands(state, ui, ensureRsf),
       folders: new SheetFolderCommands(state, ui),
       pasteFill: new PasteFillCommands(

@@ -8,18 +8,20 @@
  */
 import { fontFamilyCss } from '../app/cell-fonts';
 import { t } from '../app/i18n';
+import { shownTarget } from '../core/link-target';
 import type { RsfDocument } from '../core/rsf/document';
 import { chartData } from '../core/workbook/chart/data';
 import { bytesToBase64, type SheetImage } from '../core/workbook/sheet/images';
 import type { CellStyle } from '../core/workbook/cell/style';
 import { objectRuns, TEXT_INSETS } from '../core/workbook/sheet/object-text';
-import { isLineKind, objectDefaults, type SheetObject } from '../core/workbook/sheet/objects';
+import { hasLine, isLineKind, objectDefaults, type SheetObject } from '../core/workbook/sheet/objects';
 import { buildChartSvg } from './chart/view';
 import { CHART_WORDS } from './chart/words';
 import { el } from './dom';
 import { fontSizeCss } from './font-choices';
 import { richTextNodes } from './rich-text-render';
 import { shapeSvg, textAreaOf } from './shape-svg';
+import { setTooltip } from './tooltip';
 
 /** A box in grid-canvas pixels (already zoomed). */
 export interface ObjectBox {
@@ -96,6 +98,7 @@ export function buildObjectElement(
   }
   if (o.kind === 'image') {
     node.append(pictureElement(o, box, image));
+    if (hasLine(o)) node.append(shapeSvg(o, box.w, box.h, zoom));
     return node;
   }
   if (o.kind === 'chart') {
@@ -152,7 +155,15 @@ export function objectTextBox(o: SheetObject): HTMLElement {
 export function drawObject(book: RsfDocument, o: SheetObject, box: ObjectBox, zoom: number): HTMLElement {
   const image = o.image !== undefined ? book.images.get(o.image) : undefined;
   const chart = o.chart ? chartSvg(book, o, box.w, box.h, zoom) : undefined;
-  return buildObjectElement(o, box, zoom, image, chart);
+  const node = buildObjectElement(o, box, zoom, image, chart);
+  if (o.link) {
+    const { tip, target } = o.link;
+    setTooltip(
+      node,
+      [...(tip ? [tip] : []), t('grid.linkTitle', { target: shownTarget(target) })].join('\n'),
+    );
+  }
+  return node;
 }
 
 /** A chart object's drawing, `w` × `h` pixels at `zoom`. */

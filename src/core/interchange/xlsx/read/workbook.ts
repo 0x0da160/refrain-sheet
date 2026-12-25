@@ -75,6 +75,8 @@ export function readBook(pack: XlsxPackage, losses: LossLog): Book | BookError {
     (node) => !/^_xlnm\./i.test(node.attrs.name ?? '') && !boolAttr(node.attrs.hidden),
   );
   losses.add('definedName', null, -1, -1, own.length);
+  const isFixed = boolAttr(child(root, 'workbookProtection')?.attrs.lockStructure);
+  losses.add('protection', null, -1, -1, isFixed ? 1 : 0);
   const tables = new Map<string, TableInfo>();
   const nameOf = (name: string, sheet: number): string | null =>
     defined.get(nameKey(name, sheet)) ?? defined.get(nameKey(name, null)) ?? null;

@@ -5,6 +5,7 @@
  */
 import { attrs, tag, XML_DECLARATION } from '../xml';
 import { buildZip, type PackedPart, type ZipEntry } from '../zip';
+import type { LinkTarget } from './links';
 
 const OFFICE = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
 const PACKAGE = 'http://schemas.openxmlformats.org/package/2006';
@@ -115,7 +116,12 @@ export class PackageWriter {
 
   /** Connect `from` to an address outside the file; returns the relationship id. */
   relateExternal(from: string, type: 'hyperlink', address: string): string {
-    return this.addRelationship(from, type, { Target: address, TargetMode: 'External' });
+    return this.relateLink(from, { Target: address, TargetMode: 'External' }, type);
+  }
+
+  /** Connect `from` to an address or a place in the file; returns the relationship id. */
+  relateLink(from: string, target: LinkTarget, type = 'hyperlink'): string {
+    return this.addRelationship(from, type, { ...target });
   }
 
   private addRelationship(from: string, type: string, target: Readonly<Record<string, string>>): string {

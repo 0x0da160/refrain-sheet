@@ -41,8 +41,8 @@ export function takeInvokerPlacement(): PopupPlacement | null {
 
 /**
  * Where a cell-formatting popover opens for the command being run now: beside
- * the toolbar button or right-click menu that ran it, else under the active
- * cell when it is on screen, else under the top left of the sheet.
+ * the toolbar button or right-click menu that ran it, else under the picked
+ * object or the active cell when it is on screen, else under the top left of the sheet.
  */
 export function popoverPlacement(): PopupPlacement {
   return takeInvokerPlacement() ?? selectionPlacement();
@@ -51,8 +51,10 @@ export function popoverPlacement(): PopupPlacement {
 function selectionPlacement(): PopupPlacement {
   const grid = document.querySelector<HTMLElement>('.grid-container');
   const area = grid?.getBoundingClientRect() ?? new DOMRect(16, 96, 0, 0);
-  const cell = grid?.querySelector<HTMLElement>('.vgrid-canvas [data-row][data-col].selected');
-  const rect = cell?.getBoundingClientRect();
+  const own =
+    grid?.querySelector('.sheet-object.selected') ??
+    grid?.querySelector('.vgrid-canvas [data-row][data-col].selected');
+  const rect = own?.getBoundingClientRect();
   const shown =
     rect !== undefined &&
     rect.bottom > area.top &&

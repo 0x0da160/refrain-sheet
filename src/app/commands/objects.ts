@@ -283,6 +283,12 @@ export class ObjectCommands {
     });
   }
 
+  /** The picked objects, bottom first. */
+  selected(tab: Tab): SheetObject[] {
+    const picked = new Set(this.state.objectSelection.selected(tab));
+    return picked.size === 0 ? [] : this.objects(tab).filter(({ id }) => picked.has(id));
+  }
+
   /** Change some objects (matched by id) in place, keeping the stacking order. */
   update(tab: Tab, changed: readonly SheetObject[], label: string): boolean {
     const byId = new Map(changed.map((o) => [o.id, o]));

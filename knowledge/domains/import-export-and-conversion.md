@@ -146,6 +146,12 @@ grids; see
 decompression ceiling, a bound on total materialized cells, any structural
 failure aborting the whole import).
 
+**What the app does not show is said when the file is opened**
+(`src/core/interchange/xlsx/read/left-out.ts`): buttons and other controls,
+embedded files, pictures behind the cells or in a header, worksheets from right to
+left or with their formulas shown, and sheets that may not be added or renamed.
+None of it is read, and saving into the file keeps it.
+
 ### Saving into an `.xlsx` file
 
 Unlike the export, which builds a new file from what the app knows, a save
@@ -222,6 +228,12 @@ themes.
     gradients, and fonts stay. A group is taken apart and made again only when
     other objects are in it. Something that stands in for what the app cannot
     read can be moved, but its content is not changed.
+  - Where a shape or a picture leads (`link`) is a relationship of the drawing, to an
+    address or, without `TargetMode`, to a place in the file (`#Sheet1!A1`). The app
+    writes a new one when the link changes, and when the place has moved. A link on a
+    whole group is not read, and is listed.
+  - A picture has the border the file gives it. Another form than a rectangle, another
+    color, and a shadow are not drawn, and are listed (`pictureDetail`).
   - A sheet that is only a chart is a worksheet without gridlines in the app, with
     the chart on it (`src/core/interchange/xlsx/patch/chart-sheet.ts`). It stays a
     chart sheet in the file, with the changes to its chart, its name, its place and

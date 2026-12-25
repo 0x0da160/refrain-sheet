@@ -22,6 +22,7 @@ export const XLSX_IMPORT_LOSSES = [
   'hiddenRow',
   'hiddenColumn',
   'outline',
+  'sheetView',
   'sheetKind',
   'sheetLimit',
   // Looks
@@ -39,8 +40,14 @@ export const XLSX_IMPORT_LOSSES = [
   'chart',
   'chartDetail',
   'picture',
+  'pictureDetail',
   'shape',
   'shapeDetail',
+  'control',
+  'embedded',
+  'background',
+  'headerPicture',
+  'protection',
   'macro',
 ] as const;
 export type XlsxImportLossKind = (typeof XLSX_IMPORT_LOSSES)[number];

@@ -58,7 +58,7 @@ export interface DrawingContext {
   /** The sizes of the rows and columns as the app shows them. */
   shown: SheetSizes;
   strict: boolean;
-  /** The parts of the objects that are new or have another picture, null for one that cannot be written. */
+  /** The parts of the objects that are new or have another picture or link, null for one that cannot be written. */
   parts: ReadonlyMap<SheetObject, ObjectParts | null>;
   /** Change the chart related to the drawing by an id; false when that cannot be done. */
   chart(id: string, before: ChartSpec, now: ChartSpec): boolean;

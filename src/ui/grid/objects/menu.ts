@@ -11,7 +11,7 @@ import type { CommandId } from '../../../app/commands';
 import { isWorkbook } from '../../../core/editor-document';
 import type { Arrangement } from '../../../core/workbook/object-arrange';
 import { ContextMenu, type ContextMenuEntry } from '../../context-menu';
-import { AlignStartVertical, ImageDown, Layers } from 'lucide';
+import { AlignStartVertical, ImageDown, Layers, Link2 } from 'lucide';
 import type { GridCore } from '../core';
 import { objectTypeName } from '../../sheet-object-view';
 
@@ -65,6 +65,15 @@ export function openObjectMenu(core: GridCore, x: number, y: number): void {
         submenu: [
           item('object.saveAsPng', 'menu.insert.saveAsPng'),
           item('object.saveAsSvg', 'menu.insert.saveAsSvg'),
+        ],
+      },
+      {
+        label: t('menu.insert.link'),
+        icon: Link2,
+        submenu: [
+          item('insert.link', 'menu.insert.setLink'),
+          item('insert.openLink', 'menu.insert.openLink'),
+          item('insert.removeLink', 'menu.insert.removeLink'),
         ],
       },
       item('insert.objectList', 'menu.insert.objectList'),

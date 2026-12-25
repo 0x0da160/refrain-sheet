@@ -228,6 +228,7 @@ async function readSheet(
           pack,
           path: drawing,
           palette: styles.palette,
+          scope: source.scope,
           sheet: source.name,
           geometry: builder.geometry,
           pictures: context.pictures,

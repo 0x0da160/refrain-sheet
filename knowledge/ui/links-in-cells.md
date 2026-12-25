@@ -1,7 +1,7 @@
 ---
 type: ui-concept
-title: Links in cells
-description: What a link of a cell can lead to, which links the app opens and which it only shows, how a person follows, sets and removes one, and what editing, copying, moving and files do with it.
+title: Links in cells and on objects
+description: What a link of a cell, a shape or a picture can lead to, which links the app opens and which it only shows, how a person follows, sets and removes one, and what editing, copying, moving and files do with it.
 sources:
   - resource: ../../src/core/workbook/sheet/links.ts
   - resource: ../../src/core/link-target.ts
@@ -9,16 +9,17 @@ sources:
   - resource: ../../src/app/state/links.ts
   - resource: ../../src/app/commands/links.ts
   - resource: ../../src/ui/grid/link-bar.ts
+  - resource: ../../src/ui/link-tools.ts
   - resource: ../../src/ui/link-popover.ts
   - resource: ../../src/core/interchange/xlsx/read/links.ts
   - resource: ../../src/core/interchange/xlsx/write/links.ts
 status: stable
 ---
 
-# Links in cells
+# Links in cells and on objects
 
-A cell of a grid worksheet can lead somewhere (**Insert > Cell Link**, or the
-same submenu of a cell's right-click menu): to an address on the web or for
+A cell of a grid worksheet can lead somewhere (**Insert > Cell or Object
+Link**, or the same submenu of a cell's right-click menu): to an address on the web or for
 mail, or to cells of the file. An `.xlsx` file brings its own. The link belongs
 to the cell and not to its text, so the text can say anything. A CSV table has
 none: Set Link… explains the conversion first, as Cell Comment… does.
@@ -47,7 +48,7 @@ on the cell only selects it.
 ## The bar beside the cell
 
 When one cell with a link is selected, a small bar shows where it leads, with
-buttons to edit the link and to take it off (`link-bar.ts`). On a protected file
+buttons to edit the link and to take it off (`link-bar.ts`, `link-tools.ts`). On a protected file
 it only shows the target.
 
 It is placed at a corner of the cell and not under it: a person going down a
@@ -82,6 +83,22 @@ They are kept as blocks of cells with the same target, so a filled column is one
 entry. Only grid worksheets draw them; print and Copy as Image show the text
 with its look.
 
+## Links on objects
+
+A shape, a picture or a chart can lead somewhere too (`SheetObject.link`), as the
+buttons of a sheet that works as a menu do. The rules are the same, and so are the
+commands: while one object is picked, they are for it and not for the cell
+(`LinkCommands`); of several, Remove Link takes all the links off.
+
+- A press only picks the object, since it may be there to be moved. The bar under
+  it (`src/ui/grid/objects/bar.ts`) then shows where it leads, also for a picture
+  and on a protected file, where the bar has nothing else. An object whose editing
+  is locked has no buttons to change its link.
+- Following a link lets go of the object, so the cells it leads to are what is
+  selected.
+- The place follows rows, columns and sheet names as that of a cell does
+  (`objectPlaceRewrites`), on every worksheet.
+
 ## Links of formulas
 
 A formula with `HYPERLINK` gives its cell a link too, and one that fills several
@@ -101,8 +118,8 @@ refers to such a cell has none.
 
 ## In files
 
-`.rsf` keeps them in the worksheet's optional key `links`; see
-[json-document.md](../formats/rsf/json-document.md#links). Reading, exporting
+`.rsf` keeps them in the worksheet's optional key `links`, and those of objects
+with the object; see [json-document.md](../formats/rsf/json-document.md#links). Reading, exporting
 and saving `.xlsx` files is in
 [import-export-and-conversion.md](../domains/import-export-and-conversion.md).
 CSV, JSON and the other exports hold the text only.

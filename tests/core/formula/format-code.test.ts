@@ -10,7 +10,7 @@ import {
   readFormatCode,
   tidyFormatCode,
 } from '../../../src/core/formula/format-code';
-import { drawWithCode, fixedDigits, showsDay } from '../../../src/core/formula/format-draw';
+import { drawWithCode, fixedDigits, generalNumber, showsDay } from '../../../src/core/formula/format-draw';
 
 const drawn = (code: string, value: number | string, language: 'en' | 'ja' = 'en'): string | null =>
   drawWithCode(value, code, language)?.text ?? null;
@@ -226,6 +226,57 @@ describe('tidyFormatCode', () => {
     expect(tidyFormatCode(typed)).toBe(code);
     expect(tidyFormatCode(code)).toBe(code);
     expect(readFormatCode(code)).not.toBeNull();
+  });
+});
+
+describe('digits that stand together', () => {
+  // Text among the digits, even none, has them drawn one by one.
+  const PAIRS = [
+    ['0', '0""'],
+    ['#,##0', '#,##""0'],
+    ['#,##0.00', '#,##0.0""0'],
+    ['#,###', '#,##""#'],
+    ['00000', '0000""0'],
+    ['0,000.0', '0,00""0.0'],
+    ['##', '#""#'],
+    ['.00', '.0""0'],
+    ['0.', '0"".'],
+    ['0.00%', '0.0""0%'],
+    ['#,##0,', '#,##""0,'],
+    ['"¥"#,##0_);[Red]("¥"#,##0)', '"¥"#,##""0_);[Red]("¥"#,##""0)'],
+    ['* #,##0.0"個"', '* #,##""0.0"個"'],
+    ['[DBNum3]#,##0.0', '[DBNum3]#,##""0.0'],
+  ];
+  const NUMBERS = [
+    0,
+    0.4,
+    0.5,
+    1.005,
+    2.675,
+    7,
+    999.995,
+    1234.5,
+    99_999.999,
+    1234567.891,
+    1e11 / 3,
+    5e14 / 7,
+  ];
+
+  it.each(PAIRS)('%s is drawn like one by one', (together, apart) => {
+    for (const value of [...NUMBERS, ...NUMBERS.map((n) => -n), 1e15, 1e21, 1e-9]) {
+      expect(drawWithCode(value, together, 'en'), String(value)).toEqual(drawWithCode(value, apart, 'en'));
+    }
+  });
+});
+
+describe('General', () => {
+  it('shows a number as it is where there is room for it, and rounds it otherwise', () => {
+    const shown = [0, 7, 0.1, 1234.5, 99_999_999_999, 0.123456789, 0.00001].map((n) => generalNumber(n));
+    expect(shown).toEqual(['0', '7', '0.1', '1234.5', '99999999999', '0.123456789', '0.00001']);
+    const rounded = [0.1 + 0.2, 1 / 3, 1e11, 123456789.123, 0.0000123456].map((n) => generalNumber(n));
+    expect(rounded).toEqual(['0.3', '0.333333333', '1E+11', '123456789.1', '1.23456E-05']);
+    // A wide place shows no more than the 15 digits a number has.
+    expect(generalNumber(64209154428.57143, 17)).toBe('64209154428.5714');
   });
 });
 

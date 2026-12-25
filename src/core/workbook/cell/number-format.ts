@@ -46,8 +46,19 @@ export const DATE_FORMAT_PRESETS: readonly string[] = [
   'dddd',
 ];
 
+const baseCodes = new WeakMap<NumberFormat, string>();
+
 /** The `TEXT()` code for `format`'s decimals/thousands, without a currency symbol. */
 function baseFormatCode(format: NumberFormat): string {
+  let code = baseCodes.get(format);
+  if (code === undefined) {
+    code = writeBaseCode(format);
+    baseCodes.set(format, code);
+  }
+  return code;
+}
+
+function writeBaseCode(format: NumberFormat): string {
   const integerPart = format.thousands ? '#,##0' : '0';
   const decimalPart = format.decimals > 0 ? `.${'0'.repeat(format.decimals)}` : '';
   const percentSuffix = format.kind === 'percent' ? '%' : '';

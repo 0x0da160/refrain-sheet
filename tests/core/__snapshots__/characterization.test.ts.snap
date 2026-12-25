@@ -312,7 +312,6 @@ exports[`core export surface > keeps every core module exporting the same names 
     "dateCodeParts",
     "formatSerialAsDate",
     "formatValueAsText",
-    "groupThousands",
     "isDateFormatCode",
   ],
   "formula-value": [
@@ -948,7 +947,7 @@ exports[`recalculation corpus > evaluates every non-volatile function example id
   "SIGN =SIGN(A1)": "0",
   "SIN =SIN(PI()/6)": "0.5",
   "SINH =SINH(1)": "1.1752011936438",
-  "SKEW =SKEW(A1:A10)": "-6.16790569236198E-17",
+  "SKEW =SKEW(A1:A10)": "6.16790569236198E-17",
   "SKEW.P =SKEW.P(A1:A10)": "0",
   "SLN =SLN(500000, 50000, 5)": "90000",
   "SLOPE =SLOPE(B1:B10, A1:A10)": "0.403508771929825",

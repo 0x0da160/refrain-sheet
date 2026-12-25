@@ -74,6 +74,9 @@ export function isValidSerial(serial: number): boolean {
 
 /** The serial of 1900-03-01, from which on the calendar is the real one. */
 const FIRST_REAL_DAY = 61;
+/** Days from 0000-03-01 to serial 0. A year from March on has its leap day at the end. */
+const DAYS_BEFORE = 693_899;
+const DAYS_IN_400_YEARS = 146_097;
 
 /** Calendar fields of a serial, all UTC. */
 export interface DateParts {
@@ -115,8 +118,20 @@ function dayOf(days: number): { year: number; month: number; day: number } {
     const inFebruary = days > 31;
     return { year: 1900, month: inFebruary ? 2 : 1, day: inFebruary ? days - 31 : days };
   }
-  const date = new Date(EPOCH_MS + days * MS_PER_DAY);
-  return { year: date.getUTCFullYear(), month: date.getUTCMonth() + 1, day: date.getUTCDate() };
+  // Counted out rather than asked of a `Date`, which takes ten times as long.
+  const all = days + DAYS_BEFORE;
+  const cycle = Math.floor(all / DAYS_IN_400_YEARS);
+  const inCycle = all % DAYS_IN_400_YEARS;
+  const leaps = Math.floor(inCycle / 1460) - Math.floor(inCycle / 36_524) + Math.floor(inCycle / 146_096);
+  const year = Math.floor((inCycle - leaps) / 365);
+  const inYear = inCycle - (365 * year + Math.floor(year / 4) - Math.floor(year / 100));
+  const fromMarch = Math.floor((5 * inYear + 2) / 153);
+  const isNext = fromMarch >= 10;
+  return {
+    year: cycle * 400 + year + (isNext ? 1 : 0),
+    month: fromMarch + (isNext ? -9 : 3),
+    day: inYear - Math.floor((153 * fromMarch + 2) / 5) + 1,
+  };
 }
 
 /**
@@ -199,8 +214,8 @@ export function weekdayOf(serial: number): number | null {
   if (!isValidSerial(serial)) {
     return null;
   }
-  const days = Math.floor(serial);
-  return new Date(EPOCH_MS + days * MS_PER_DAY).getUTCDay();
+  // The day before 1900-01-01 is a Saturday.
+  return (Math.floor(serial) + 6) % 7;
 }
 
 /**

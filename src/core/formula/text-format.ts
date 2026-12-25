@@ -45,8 +45,8 @@
 
 import { DEFAULT_DISPLAY_LANGUAGE, type DisplayLanguageId } from '../workbook/display-language';
 import { type CodePart, markTimes } from './format-code';
-import { type CodeParts, drawDateParts, partsShown } from './format-date';
-import { drawWithCode, fixedDigits } from './format-draw';
+import { type CodeParts, drawDate, partsShown } from './format-date';
+import { drawWithCode, fixedDigits, groupThousands } from './format-draw';
 import { plainNames } from './format-names';
 
 export { ERAS, MONTH_NAMES } from './format-names';
@@ -57,20 +57,45 @@ const NUMERIC_FORMAT = /^(#,##0|0{1,30})(\.0+)?(%)?$/;
 const DATE_TOKENS =
   /\[(?:h{1,2}|m{1,2}|s{1,2})\]|am\/pm|a\/p|yyyy|yy|m{1,4}|d{1,4}|a{3,4}|g{1,3}|e{1,2}|h{1,2}|s{1,2}|"[^"]*"|\\[^]|[-/.:, 年月日時分秒()（）]/gi;
 
-export function groupThousands(digits: string): string {
-  return digits.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+/** Codes kept parsed (a column draws one code for all its cells). */
+const MAX_PARSED_CODES = 256;
+
+/** A numeric code: its fewest digits before the point, and how many after it. */
+interface NumericCode {
+  grouped: boolean;
+  whole: number;
+  decimals: number;
+  percent: boolean;
+}
+
+const numericCodes = new Map<string, NumericCode | null>();
+
+function numericCode(format: string): NumericCode | null {
+  let code = numericCodes.get(format);
+  if (code === undefined) {
+    const match = NUMERIC_FORMAT.exec(format);
+    code = match && {
+      grouped: match[1] === '#,##0',
+      whole: match[1] === '#,##0' ? 1 : match[1].length,
+      decimals: match[2] ? match[2].length - 1 : 0,
+      percent: match[3] !== undefined,
+    };
+    if (numericCodes.size >= MAX_PARSED_CODES) {
+      numericCodes.clear();
+    }
+    numericCodes.set(format, code);
+  }
+  return code;
 }
 
 function formatNumeric(value: number, format: string): string | null {
-  const match = NUMERIC_FORMAT.exec(format);
-  if (!match) {
+  const code = numericCode(format);
+  if (!code) {
     return null;
   }
-  const [, integerPart, decimalPart, percent] = match;
-  const grouped = integerPart === '#,##0';
-  const decimals = decimalPart ? decimalPart.length - 1 : 0;
-  const { whole, decimals: frac } = fixedDigits(Math.abs(value), decimals, percent ? 2 : 0);
-  const wholeOut = grouped ? groupThousands(whole) : whole.padStart(integerPart.length, '0');
+  const { grouped, percent } = code;
+  const { whole, decimals: frac } = fixedDigits(Math.abs(value), code.decimals, percent ? 2 : 0);
+  const wholeOut = grouped ? groupThousands(whole) : whole.padStart(code.whole, '0');
   const sign = value < 0 ? '-' : '';
   const body = frac === '' ? wholeOut : `${wholeOut}.${frac}`;
   return `${sign}${body}${percent ? '%' : ''}`;
@@ -103,8 +128,6 @@ function fieldKind(field: string): string {
 }
 
 const parsedCodes = new Map<string, CodePart[] | null>();
-/** Codes kept parsed (a column draws one code for all its cells). */
-const MAX_PARSED_CODES = 256;
 
 /** A date or time code as its pieces, or null when it is not one this module draws. */
 function parseDateCode(format: string): CodePart[] | null {
@@ -153,8 +176,8 @@ export function formatSerialAsDate(
   language: DisplayLanguageId = DEFAULT_DISPLAY_LANGUAGE,
 ): string | null {
   const pieces = parseDateCode(format);
-  const drawn = pieces && drawDateParts(pieces, serial, { names: plainNames(language) });
-  return drawn && drawn.map((text, i) => (pieces[i].kind === 'text' ? pieces[i].text : text)).join('');
+  const drawn = pieces && drawDate(pieces, serial, { names: plainNames(language) });
+  return drawn && drawn.text;
 }
 
 /**

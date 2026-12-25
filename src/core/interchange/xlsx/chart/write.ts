@@ -87,6 +87,8 @@ interface Chart {
   language: DisplayLanguageId;
   /** The cells of `source` as text, or null when the file does not have them. */
   reference(source: ChartSource): string | null;
+  /** Whether the values of the cells are left out. */
+  bare: boolean;
 }
 
 export const val = (name: string, value: string | number | boolean): string =>
@@ -97,12 +99,14 @@ export const solid = (color: string): string =>
 
 /**
  * The chart part, or null when the chart has no data to show.
- * `sheetName` gives a worksheet's name in the file, by its id.
+ * `sheetName` gives a worksheet's name in the file, by its id. One that is
+ * `bare` names the cells without their values, to see which these are.
  */
 export function chartXml<S extends ChartSheet>(
   book: ChartCells<S>,
   spec: ChartSpec,
   sheetName: (id: string) => string | null,
+  bare = false,
 ): string | null {
   const data = chartData(book, spec);
   if (!data) {
@@ -118,6 +122,7 @@ export function chartXml<S extends ChartSheet>(
       const sheet = sheetName(source.sheetId);
       return sheet === null ? null : absoluteArea(sheet, source);
     },
+    bare,
   });
   const names = legendCount(spec, data.series.length, data.categories.length);
   const legend = hasLegend(spec, names) ? legendXml(spec) : '';
@@ -273,18 +278,21 @@ function blockCells(
   });
 }
 
-function seriesXml({ spec, data, cells: all, language, reference }: Chart, i: number): string {
+function seriesXml({ spec, data, cells: all, language, reference, bare }: Chart, i: number): string {
   const { name, values, format, sizes, off = [] } = data.series[i];
   const type = seriesType(spec, i);
   const cells = all[i] as SeriesCells | undefined;
   const formula = (own: string): string => `<c:f>${escapeXml(own)}</c:f>`;
   const count = cells?.count ?? values.length;
+  const pointsXml = (items: ReadonlyArray<string | number | null>): string =>
+    bare
+      ? ''
+      : items.map((item, n) => (item === null ? '' : `<c:pt idx="${n}"><c:v>${item}</c:v></c:pt>`)).join('');
   const strings = (items: readonly string[], all = items.length): string =>
-    val('ptCount', all) +
-    items.map((item, n) => tag('c:pt', { idx: n }, `<c:v>${escapeXml(item)}</c:v>`)).join('');
+    val('ptCount', all) + pointsXml(items.map(escapeXml));
   const numbersXml = (own: StoredNumbers, all: number): string =>
     `<c:formatCode>${escapeXml(codeOf(own.format, language))}</c:formatCode>${val('ptCount', all)}` +
-    own.values.map((v, n) => (v === null ? '' : tag('c:pt', { idx: n }, `<c:v>${v}</c:v>`))).join('');
+    pointsXml(own.values);
   const numbers = numbersXml({ values: values.slice(0, count), format }, count);
   const tx =
     name === null
@@ -314,13 +322,13 @@ function seriesXml({ spec, data, cells: all, language, reference }: Chart, i: nu
     : `<c:numLit>${numbers}</c:numLit>`;
   const isExtra = hasExtras(spec, data.series.length, i);
   const extras = isExtra ? [...trendsXml(spec, i), ...errorsXml(spec, i, off, reference)].join('') : '';
-  const stored = numbersXml({ values: sizes ?? values.map(() => 1) }, values.length);
-  const size =
-    type !== 'bubble'
-      ? ''
-      : cells?.sizes
-        ? `<c:numRef>${formula(cells.sizes)}<c:numCache>${stored}</c:numCache></c:numRef>`
-        : `<c:numLit>${stored}</c:numLit>`;
+  const sizesXml = (): string => {
+    const stored = numbersXml({ values: sizes ?? values.map(() => 1) }, values.length);
+    return cells?.sizes
+      ? `<c:numRef>${formula(cells.sizes)}<c:numCache>${stored}</c:numCache></c:numRef>`
+      : `<c:numLit>${stored}</c:numLit>`;
+  };
+  const size = type === 'bubble' ? sizesXml() : '';
   return (
     `<c:ser>${val('idx', i)}${val('order', i)}${tx}${seriesLook(spec, i, data)}${labelsXml(spec, data.series.length, i, language)}` +
     `${extras}${cat === '' ? '' : part('cat', cat)}${part('val', value)}` +

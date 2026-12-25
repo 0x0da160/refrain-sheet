@@ -15,7 +15,7 @@ import { attrOf, innerText, mapElements, onTag, withText } from '../move/xml';
 import type { XlsxPackage } from '../package';
 import type { PackagePatch } from '../patch/package';
 import { onChild, pieceOf, prefixOf, putTogether, type RawChild, takeApart, withAttr } from '../raw-xml';
-import { escapeXml, numAttr } from '../xml';
+import { escapeXml, numAttr, XmlScanner } from '../xml';
 
 /** A reference with the values of its cells, one after the other. */
 const REFS = ['strRef', 'numRef'];
@@ -30,19 +30,36 @@ function countOf(formula: string): number | null {
 }
 
 /**
- * Every reference in `xml`, a chart part, that has values stored as `change`
- * gives it back. `shownOnly` says that the chart leaves out hidden cells.
+ * Every reference in `xml`, a chart part, that has values stored, in `cache`,
+ * as `change` gives it back. `shownOnly` says that the chart leaves out
+ * hidden cells.
  */
-function mapRefs(xml: string, change: (ref: string, shownOnly: boolean) => string): string {
+function mapRefs(xml: string, change: (ref: string, cache: string, shownOnly: boolean) => string): string {
   const shown = pieceOf(xml, 'chart', 'plotVisOnly');
   const shownOnly = shown !== null && !/^(?:0|false)$/.test(attrOf(shown, 'val') ?? '1');
-  const own = (ref: string): string =>
-    takeApart(ref).children.some(({ name }) => CACHES.includes(name)) ? change(ref, shownOnly) : ref;
+  const own = (ref: string): string => {
+    const cache = childOf(ref, CACHES);
+    return cache === undefined ? ref : change(ref, cache, shownOnly);
+  };
   return mapElements(xml, new Map(REFS.map((name) => [name, own])));
 }
 
-const childOf = (xml: string, names: readonly string[]): string | undefined =>
-  takeApart(xml).children.find(({ name }) => names.includes(name))?.xml;
+/** The first child with one of `names`. Nothing after it is read. */
+function childOf(xml: string, names: readonly string[]): string | undefined {
+  const scan = new XmlScanner(xml);
+  scan.next();
+  if (scan.empty) {
+    return undefined;
+  }
+  while (scan.next() && !scan.closing) {
+    const { name, from } = scan;
+    scan.skipElement();
+    if (names.includes(name)) {
+      return xml.slice(from, scan.to);
+    }
+  }
+  return undefined;
+}
 
 const formulaOf = (ref: string): string => innerText(childOf(ref, ['f']));
 
@@ -82,8 +99,8 @@ const nameOf = (tag: string): string => /^<(?:[^\s/>:]+:)?([^\s/>]+)/.exec(tag)!
  */
 export function movedCaches(xml: string, move: (xml: string) => string): string {
   return move(
-    mapRefs(xml, (ref, shownOnly) => {
-      const { count } = readCache(childOf(ref, CACHES)!);
+    mapRefs(xml, (ref, cache, shownOnly) => {
+      const { count } = readCache(cache);
       const [before, after] = [ref, move(ref)].map((own) => countOf(formulaOf(own)));
       const isKnown = count !== null && before !== null && (shownOnly ? count <= before : count === before);
       return isKnown && after !== null && after !== before ? withCache(ref, after, new Map()) : ref;
@@ -106,7 +123,7 @@ export interface ChangedCells {
 /** Give the charts on `sheets`, by their parts, the values their cells have now. */
 export function refreshCharts(patch: PackagePatch, sheets: readonly string[], cells: ChangedCells): void {
   for (const chart of chartsOf(patch.view(), sheets)) {
-    patch.edit(chart, (xml) => mapRefs(xml, (ref, shownOnly) => refreshed(ref, shownOnly, cells)));
+    patch.edit(chart, (xml) => mapRefs(xml, (...stored) => refreshed(...stored, cells)));
   }
 }
 
@@ -158,8 +175,7 @@ function cellsOf(ref: string, shownOnly: boolean, { doc, scope }: ChangedCells):
   return { sheet, size, places, shown: isStrip ? [...places.values()].filter(isShown) : null };
 }
 
-function refreshed(ref: string, shownOnly: boolean, cells: ChangedCells): string {
-  const cache = childOf(ref, CACHES)!;
+function refreshed(ref: string, cache: string, shownOnly: boolean, cells: ChangedCells): string {
   const { count, points } = readCache(cache);
   const own = cellsOf(ref, shownOnly, cells);
   if (!own || count === null) {

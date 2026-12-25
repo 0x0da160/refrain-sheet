@@ -139,19 +139,20 @@ function changeChart(
   { patch, doc, sheetName }: ChartsContext,
 ): boolean {
   const xml = patch.view().source(part);
-  const fresh = chartXml(doc, now, sheetName);
-  const sheetOf = ({ sheetId }: ChartSource): Worksheet | null => doc.sheetById(sheetId);
-  const own =
-    xml === null
-      ? null
-      : patchChart(xml, before, now, {
-          fresh,
-          sheetOf,
-          strict: patch.isStrict,
-          language: doc.displayLanguage,
-        });
+  if (xml === null) {
+    return false;
+  }
+  const patched = (bare: boolean): string | null =>
+    patchChart(xml, before, now, {
+      fresh: chartXml(doc, now, sheetName, bare),
+      sheetOf: ({ sheetId }: ChartSource): Worksheet | null => doc.sheetById(sheetId),
+      strict: patch.isStrict,
+      language: doc.displayLanguage,
+    });
+  // Most charts that did not change go on naming the cells they show, which takes no values to see.
+  const own = before === now && patched(true) === xml ? xml : patched(false);
   if (own === xml) {
-    return own !== null;
+    return true;
   }
   if (own === null || !isBound(own)) {
     return false;

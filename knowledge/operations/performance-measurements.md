@@ -122,6 +122,78 @@ These compare the _structure_ of the work, using the measured costs above:
 | `VLOOKUP`/`MATCH`/`XLOOKUP`, same range read by many formula cells | each exact-match call re-scanned the whole lookup column/row linearly, so N formula cells against the same M-row range cost O(N×M)           | the lookup column is hashed into a cached index the first time a formula reads it; later cells against the same range are O(1) average — "VLOOKUP table shared by 2,000 formula cells" (`bench/perf.bench.ts`) dropped from ~2,259 ms to ~75 ms mean (~30×), measured with `npm run bench` on this change's CI runner (not the pinned Docker/Windows reference environment above — re-run `docker compose run --rm app npm run bench` to refresh the pinned figures) |
 | CSV → RSF conversion / full value read, 200,000×6 cells            | every value read built a `FieldNode`, a `subarray` view and a cache entry and ran two `TextDecoder` calls (display + strict check) per field | short ASCII fields are built directly from the bytes, value-only reads skip the node cache, and the strict check runs only for a file with undecodable bytes; `RsfDocument.fromLossless` dropped from ~1,424 ms to ~386 ms mean (~3.7×), measured with `npm run bench` on this change's cloud runner (not the pinned Docker/Windows reference environment above)                                                                                                     |
 
+## The speed pass of 2026-12
+
+Machine: 4 vCPU (Intel Xeon, 2.30 GHz), 15 GB of memory, Linux; Node 24;
+Chromium 159.0.8154.112 (headless). "Before" is main at 8be57726, "after" the
+speed changes on top of the `.xlsx` work of the same month. The two ran one
+after the other on the same files, and each figure is the median of a few runs,
+or their range.
+The machine is shared, and its speed moved by up to a third between batches, so
+only the two figures of one row compare with each other. The scripts were
+written for this pass and are not in the repository. The files hold generated
+data: _values_ is 100,000 rows × 20 columns, with formats on 1.87 million cells;
+_formulas_ 30,000 rows with formulas in most columns; _rules_ 100,000 rows × 10
+columns with nine conditional formats.
+
+### Files
+
+| Task                                                           |      Before |       After |
+| -------------------------------------------------------------- | ----------: | ----------: |
+| `.xlsx`, _values_: change one cell and save, in the browser    |    2,414 ms |      616 ms |
+| `.xlsx`, _rules_: the same                                     |    1,344 ms |      444 ms |
+| `.xlsx`, 300 charts of 900 points: change their cells and save |    1,550 ms |      780 ms |
+| `.xlsx`, _values_: open, until the page is quiet               |    2,473 ms |    1,656 ms |
+| `.xlsx`, _rules_: open, until the page is quiet                |    2,408 ms |      763 ms |
+| `.rsf`, _values_: save                                         | 27.0–29.6 s |   1.2–1.4 s |
+| `.rsf`, _values_: open                                         |     11–12 s |       1.1 s |
+| `.rsf`, _values_: size                                         |     31.6 MB |     14.0 MB |
+| `.rsf`, _formulas_: the ninth save                             |      7.95 s | 0.17–0.22 s |
+| `.rsf`, _formulas_ with nine versions: open                    |      5.06 s |      0.14 s |
+| 1,793 public `.xlsx` files: open all                           |      15.8 s |      14.8 s |
+| The same: work out what the first screen shows                 |       1.6 s |       0.4 s |
+| The same: change a cell in each and save                       |       9.3 s |       4.5 s |
+
+### Formulas
+
+A table of 5,000 rows with one formula filled down, all of its results read once.
+
+| Formula                        |   Before |  After |
+| ------------------------------ | -------: | -----: |
+| Running `SUM`                  | 3,651 ms |  18 ms |
+| Running `SUBTOTAL`             | 3,616 ms |  17 ms |
+| `SUMPRODUCT` with a condition  | 4,285 ms | 300 ms |
+| `MEDIAN` of the column         | 5,807 ms |  13 ms |
+| `STDEV` of the column          |   530 ms |  20 ms |
+| `SUMIFS` with two conditions   | 2,153 ms |  73 ms |
+| `COUNTIFS` with two conditions | 2,149 ms |  29 ms |
+| `COUNTIF` of the own value     |   521 ms |  24 ms |
+| `MAXIFS`                       | 1,111 ms |  15 ms |
+| `RANK`                         |   720 ms |  10 ms |
+| `VLOOKUP`, nearest value       |   793 ms |  16 ms |
+| `INDEX` with `MATCH`           |   204 ms |  42 ms |
+
+### Working in a sheet
+
+| Task                                                     |         Before |     After |
+| -------------------------------------------------------- | -------------: | --------: |
+| _values_: type a value and press Enter, work of the page |         101 ms |     29 ms |
+| _values_: one arrow key, work of the page                |          23 ms |    3.3 ms |
+| _rules_: change a cell, until it is on screen            |     290–328 ms | 76–100 ms |
+| _rules_: scroll fast, time without an answer             |       2,387 ms |      0 ms |
+| _formulas_: insert a row                                 |         604 ms |    266 ms |
+| _formulas_: delete 5,000 rows                            |         620 ms |    323 ms |
+| _formulas_: insert a column                              |         661 ms |    314 ms |
+| _formulas_: move 100 rows                                |         597 ms |    275 ms |
+| _values_: sort by a column of numbers                    | 1,039–1,252 ms |    141 ms |
+| _values_: copy all cells as text                         |       1,609 ms |    926 ms |
+| _values_: filter by a text                               |         119 ms |     89 ms |
+| Draw a cell as `yyyy/m/d`                                |         915 ns |    221 ns |
+| Draw a cell as `#,##0`                                   |         659 ns |    128 ns |
+
+The steps of a person on one million rows are in
+[million-row-demo.md](million-row-demo.md).
+
 ## Limits and assumptions
 
 - Documents are held in memory; the open-size limit (configurable in

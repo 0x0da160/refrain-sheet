@@ -38,6 +38,8 @@ really is internal, rather than inventing an entry to satisfy it.
 
 ## [Unreleased]
 
+## [0.13.1] - 2026-12-25
+
 ### Added
 
 - About 280 more functions, 493 in all: statistical distributions and tests (`NORM.DIST`, `T.TEST`, `CHISQ.INV`), regression and matrices (`LINEST`, `TREND`, `MMULT`), securities and depreciation (`PRICE`, `YIELD`, `DB`, `CUMIPMT`), engineering (`CONVERT`, `DEC2HEX`, `IMSUM`), tables with criteria (`DSUM`, `DGET`), and `INDIRECT`, `OFFSET`, `CELL`, `FORMULATEXT`, `WRAPROWS` and others. Older names such as `STDEV`, `RANK` and `CONCATENATE` work as well, and a formula of an .xlsx file keeps the name it was written with.

@@ -17,6 +17,8 @@ import initWasm, {
   XlsxSheetWriter,
   XlsxStringsReader,
   XlsxStringsWriter,
+  ZipBlocks,
+  ZipPacker,
 } from '../../generated/refrain_csv_core';
 import { WASM_BASE64 } from '../../generated/wasm-payload';
 import { readSimpleZstdFrame, writeRawZstdFrame } from '../rsf/zstd-frame';
@@ -153,6 +155,47 @@ export function inflateRaw(payload: Uint8Array, expectedLen: number): Uint8Array
  */
 export function deflateRaw(bytes: Uint8Array): Uint8Array | null {
   return activeEngine.name === 'wasm' ? wasmDeflate(bytes) : null;
+}
+
+/** One block of a compressed ZIP entry, or the end of the entry after its last. */
+export interface DeflateBlock {
+  /** The bit of the compressed entry it starts at. */
+  bit: number;
+  /** How many bytes of the entry come before it, and their checksum. */
+  byte: number;
+  crc: number;
+  /** It is not compressed. */
+  stored: boolean;
+}
+
+/**
+ * {@link inflateRaw}, with where the blocks of `payload` start and the entry
+ * ends (`wasm/src/blocks.rs`); null when it is damaged or without the WASM engine.
+ */
+export function inflateBlocks(
+  payload: Uint8Array,
+  expectedLen: number,
+): { bytes: Uint8Array; blocks: DeflateBlock[] } | null {
+  const read = activeEngine.name === 'wasm' ? ZipBlocks.read(payload, expectedLen) : undefined;
+  if (!read) {
+    return null;
+  }
+  try {
+    const starts = read.starts();
+    const blocks: DeflateBlock[] = [];
+    for (let i = 0; i < starts.length; i += 4) {
+      const [bit, byte, crc, stored] = starts.subarray(i, i + 4);
+      blocks.push({ bit, byte, crc, stored: stored === 1 });
+    }
+    return { bytes: read.bytes(), blocks };
+  } finally {
+    read.free();
+  }
+}
+
+/** What compresses a ZIP entry piece by piece (`wasm/src/packed.rs`), or null without the WASM engine. The caller frees it. */
+export function newZipPacker(): ZipPacker | null {
+  return activeEngine.name === 'wasm' ? new ZipPacker() : null;
 }
 
 /** An entry of a ZIP archive as the archive holds it, and what it says of the decompressed bytes. */

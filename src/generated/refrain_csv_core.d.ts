@@ -150,6 +150,53 @@ export class XlsxStringsWriter {
 }
 
 /**
+ * A ZIP entry decompressed, and where the blocks of its stream are (see blocks.rs).
+ */
+export class ZipBlocks {
+    private constructor();
+    free(): void;
+    [Symbol.dispose](): void;
+    /**
+     * The decompressed bytes; once.
+     */
+    bytes(): Uint8Array;
+    /**
+     * Decompress a raw DEFLATE stream that holds `len` bytes; `None` when it is damaged or holds another number.
+     */
+    static read(stream: Uint8Array | number[], len: number): ZipBlocks | undefined;
+    /**
+     * Of every block, and then of the end of the stream: the bit it starts at, how many bytes come
+     * before it, their checksum, and 1 when it is not compressed.
+     */
+    starts(): Float64Array;
+}
+
+/**
+ * A ZIP entry compressed while its bytes are given (see packed.rs).
+ */
+export class ZipPacker {
+    free(): void;
+    [Symbol.dispose](): void;
+    /**
+     * Take the next bytes of the entry; gives what is compressed of it so far and was not given yet.
+     */
+    add(bytes: Uint8Array | number[]): Uint8Array;
+    /**
+     * Go on with whole compressed blocks of another entry, the `bits` of `stream` after the first `skip`:
+     * the last of the entry when `last`. They hold `size` bytes, and `before` and `after` are the
+     * checksums of what that entry holds up to them and up to their end. Gives what {@link add} does.
+     */
+    copy(stream: Uint8Array | number[], skip: number, bits: number, size: number, before: number, after: number, last: boolean): Uint8Array;
+    crc(): number;
+    /**
+     * End the entry, and give the rest of it.
+     */
+    finish(): Uint8Array;
+    constructor();
+    size(): number;
+}
+
+/**
  * Apply byte-range replacements to the original bytes. Bytes outside the
  * replaced ranges are copied verbatim. Rejects (throws a JS error for)
  * mismatched-length or out-of-bounds inputs instead of panicking; see
@@ -245,6 +292,8 @@ export interface InitOutput {
     readonly __wbg_xlsxsheetwriter_free: (a: number, b: number) => void;
     readonly __wbg_xlsxstringsreader_free: (a: number, b: number) => void;
     readonly __wbg_xlsxstringswriter_free: (a: number, b: number) => void;
+    readonly __wbg_zipblocks_free: (a: number, b: number) => void;
+    readonly __wbg_zippacker_free: (a: number, b: number) => void;
     readonly applyReplacements: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number) => [number, number, number, number];
     readonly countLiteral: (a: number, b: number, c: number, d: number) => number;
     readonly crc32Next: (a: number, b: number, c: number) => number;
@@ -305,6 +354,15 @@ export interface InitOutput {
     readonly xlsxstringswriter_size: (a: number) => number;
     readonly xlsxstringswriter_take: (a: number) => [number, number];
     readonly xlsxstringswriter_write: (a: number) => number;
+    readonly zipblocks_bytes: (a: number) => [number, number];
+    readonly zipblocks_read: (a: number, b: number, c: number) => number;
+    readonly zipblocks_starts: (a: number) => [number, number];
+    readonly zippacker_add: (a: number, b: number, c: number) => [number, number];
+    readonly zippacker_copy: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number) => [number, number];
+    readonly zippacker_crc: (a: number) => number;
+    readonly zippacker_finish: (a: number) => [number, number];
+    readonly zippacker_new: () => number;
+    readonly zippacker_size: (a: number) => number;
     readonly __wbindgen_externrefs: WebAssembly.Table;
     readonly __wbindgen_malloc: (a: number, b: number) => number;
     readonly __wbindgen_free: (a: number, b: number, c: number) => void;

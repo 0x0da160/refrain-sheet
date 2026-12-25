@@ -581,6 +581,150 @@ export class XlsxStringsWriter {
 if (Symbol.dispose) XlsxStringsWriter.prototype[Symbol.dispose] = XlsxStringsWriter.prototype.free;
 
 /**
+ * A ZIP entry decompressed, and where the blocks of its stream are (see blocks.rs).
+ */
+export class ZipBlocks {
+    static __wrap(ptr) {
+        const obj = Object.create(ZipBlocks.prototype);
+        obj.__wbg_ptr = ptr;
+        ZipBlocksFinalization.register(obj, obj.__wbg_ptr, obj);
+        return obj;
+    }
+    __destroy_into_raw() {
+        const ptr = this.__wbg_ptr;
+        this.__wbg_ptr = 0;
+        ZipBlocksFinalization.unregister(this);
+        return ptr;
+    }
+    free() {
+        const ptr = this.__destroy_into_raw();
+        wasm.__wbg_zipblocks_free(ptr, 0);
+    }
+    /**
+     * The decompressed bytes; once.
+     * @returns {Uint8Array}
+     */
+    bytes() {
+        const ret = wasm.zipblocks_bytes(this.__wbg_ptr);
+        var v1 = getArrayU8FromWasm0(ret[0], ret[1]).slice();
+        wasm.__wbindgen_free(ret[0], ret[1] * 1, 1);
+        return v1;
+    }
+    /**
+     * Decompress a raw DEFLATE stream that holds `len` bytes; `None` when it is damaged or holds another number.
+     * @param {Uint8Array | number[]} stream
+     * @param {number} len
+     * @returns {ZipBlocks | undefined}
+     */
+    static read(stream, len) {
+        const val2 = +len;
+        const ptr0 = passArray8ToWasm0(stream, wasm.__wbindgen_malloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.zipblocks_read(ptr0, len0, val2);
+        return ret === 0 ? undefined : ZipBlocks.__wrap(ret);
+    }
+    /**
+     * Of every block, and then of the end of the stream: the bit it starts at, how many bytes come
+     * before it, their checksum, and 1 when it is not compressed.
+     * @returns {Float64Array}
+     */
+    starts() {
+        const ret = wasm.zipblocks_starts(this.__wbg_ptr);
+        var v1 = getArrayF64FromWasm0(ret[0], ret[1]).slice();
+        wasm.__wbindgen_free(ret[0], ret[1] * 8, 8);
+        return v1;
+    }
+}
+if (Symbol.dispose) ZipBlocks.prototype[Symbol.dispose] = ZipBlocks.prototype.free;
+
+/**
+ * A ZIP entry compressed while its bytes are given (see packed.rs).
+ */
+export class ZipPacker {
+    __destroy_into_raw() {
+        const ptr = this.__wbg_ptr;
+        this.__wbg_ptr = 0;
+        ZipPackerFinalization.unregister(this);
+        return ptr;
+    }
+    free() {
+        const ptr = this.__destroy_into_raw();
+        wasm.__wbg_zippacker_free(ptr, 0);
+    }
+    /**
+     * Take the next bytes of the entry; gives what is compressed of it so far and was not given yet.
+     * @param {Uint8Array | number[]} bytes
+     * @returns {Uint8Array}
+     */
+    add(bytes) {
+        const ptr0 = passArray8ToWasm0(bytes, wasm.__wbindgen_malloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.zippacker_add(this.__wbg_ptr, ptr0, len0);
+        var v2 = getArrayU8FromWasm0(ret[0], ret[1]).slice();
+        wasm.__wbindgen_free(ret[0], ret[1] * 1, 1);
+        return v2;
+    }
+    /**
+     * Go on with whole compressed blocks of another entry, the `bits` of `stream` after the first `skip`:
+     * the last of the entry when `last`. They hold `size` bytes, and `before` and `after` are the
+     * checksums of what that entry holds up to them and up to their end. Gives what {@link add} does.
+     * @param {Uint8Array | number[]} stream
+     * @param {number} skip
+     * @param {number} bits
+     * @param {number} size
+     * @param {number} before
+     * @param {number} after
+     * @param {boolean} last
+     * @returns {Uint8Array}
+     */
+    copy(stream, skip, bits, size, before, after, last) {
+        const val2 = +skip;
+        const val3 = +bits;
+        const val4 = +size;
+        const val5 = +before;
+        const val6 = +after;
+        const val7 = +last;
+        const ptr0 = passArray8ToWasm0(stream, wasm.__wbindgen_malloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.zippacker_copy(this.__wbg_ptr, ptr0, len0, val2, val3, val4, val5, val6, val7);
+        var v8 = getArrayU8FromWasm0(ret[0], ret[1]).slice();
+        wasm.__wbindgen_free(ret[0], ret[1] * 1, 1);
+        return v8;
+    }
+    /**
+     * @returns {number}
+     */
+    crc() {
+        const ret = wasm.zippacker_crc(this.__wbg_ptr);
+        return ret >>> 0;
+    }
+    /**
+     * End the entry, and give the rest of it.
+     * @returns {Uint8Array}
+     */
+    finish() {
+        const ret = wasm.zippacker_finish(this.__wbg_ptr);
+        var v1 = getArrayU8FromWasm0(ret[0], ret[1]).slice();
+        wasm.__wbindgen_free(ret[0], ret[1] * 1, 1);
+        return v1;
+    }
+    constructor() {
+        const ret = wasm.zippacker_new();
+        this.__wbg_ptr = ret;
+        ZipPackerFinalization.register(this, this.__wbg_ptr, this);
+        return this;
+    }
+    /**
+     * @returns {number}
+     */
+    size() {
+        const ret = wasm.zippacker_size(this.__wbg_ptr);
+        return ret;
+    }
+}
+if (Symbol.dispose) ZipPacker.prototype[Symbol.dispose] = ZipPacker.prototype.free;
+
+/**
  * Apply byte-range replacements to the original bytes. Bytes outside the
  * replaced ranges are copied verbatim. Rejects (throws a JS error for)
  * mismatched-length or out-of-bounds inputs instead of panicking; see
@@ -918,6 +1062,12 @@ const XlsxStringsReaderFinalization = (typeof FinalizationRegistry === 'undefine
 const XlsxStringsWriterFinalization = (typeof FinalizationRegistry === 'undefined')
     ? { register: () => {}, unregister: () => {} }
     : new FinalizationRegistry(ptr => wasm.__wbg_xlsxstringswriter_free(ptr, 1));
+const ZipBlocksFinalization = (typeof FinalizationRegistry === 'undefined')
+    ? { register: () => {}, unregister: () => {} }
+    : new FinalizationRegistry(ptr => wasm.__wbg_zipblocks_free(ptr, 1));
+const ZipPackerFinalization = (typeof FinalizationRegistry === 'undefined')
+    ? { register: () => {}, unregister: () => {} }
+    : new FinalizationRegistry(ptr => wasm.__wbg_zippacker_free(ptr, 1));
 
 function _assertClass(instance, klass) {
     if (!(instance instanceof klass)) {

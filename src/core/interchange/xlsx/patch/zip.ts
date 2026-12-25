@@ -12,6 +12,7 @@ import {
   type DirectoryRecord,
   EOCD_SIZE,
   FLAG_UTF8_NAME,
+  type MadePart,
   planEntry,
   type PlannedEntry,
   readDirectory,
@@ -121,7 +122,7 @@ function directoryRecord(
  */
 export async function patchZip(
   bytes: Uint8Array,
-  parts: ReadonlyMap<string, Uint8Array | null>,
+  parts: ReadonlyMap<string, Uint8Array | MadePart | null>,
   names: ReadonlyMap<string, string> = new Map(),
 ): Promise<Uint8Array | null> {
   const archive = patchable(bytes);
@@ -139,7 +140,8 @@ export async function patchZip(
   const changed = new Map<DirectoryRecord, PlannedEntry>();
   let copied = 0;
   for (const { record, end } of regions) {
-    const data = parts.get(record.name.toLowerCase());
+    const part = parts.get(record.name.toLowerCase());
+    const data = part && 'packed' in part ? ((await part.packed()) ?? part.bytes()) : part;
     if (data === undefined) {
       offsets.set(record, length + record.local - copied);
       continue;
@@ -156,8 +158,10 @@ export async function patchZip(
   }
   push(bytes.subarray(copied, directory.from));
   const known = new Set(directory.records.map((record) => record.name.toLowerCase()));
-  const added = [...parts].flatMap(([name, data]) =>
-    data && !known.has(name) ? [{ name: names.get(name) ?? name, data }] : [],
+  const added = [...parts].flatMap(([name, part]) =>
+    part && !known.has(name)
+      ? [{ name: names.get(name) ?? name, data: 'packed' in part ? part.bytes() : part }]
+      : [],
   );
   // The new entries as an archive of their own, whose entries and records go into this one.
   const extra = added.length > 0 ? await buildZip(added) : null;

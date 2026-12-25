@@ -7,6 +7,7 @@
 //! plans over the original bytes so unmodified regions stay byte-identical.
 //! The cells of an `.xlsx` file are read and written in chunks.
 
+pub mod blocks;
 pub mod compress;
 pub mod crypto;
 pub mod csv;
@@ -167,6 +168,79 @@ pub fn rsf_crc32(bytes: &[u8]) -> u32 {
 #[wasm_bindgen(js_name = crc32Next)]
 pub fn crc32_next(before: u32, bytes: &[u8]) -> u32 {
     compress::crc32_next(before, bytes)
+}
+
+/// A ZIP entry decompressed, and where the blocks of its stream are (see blocks.rs).
+#[wasm_bindgen]
+pub struct ZipBlocks {
+    inner: blocks::Inflated,
+}
+
+#[wasm_bindgen]
+impl ZipBlocks {
+    /// Decompress a raw DEFLATE stream that holds `len` bytes; `None` when it is damaged or holds another number.
+    pub fn read(stream: &[u8], len: u32) -> Option<ZipBlocks> {
+        blocks::inflate(stream, len as usize).map(|inner| ZipBlocks { inner })
+    }
+
+    /// The decompressed bytes; once.
+    pub fn bytes(&mut self) -> Vec<u8> {
+        std::mem::take(&mut self.inner.bytes)
+    }
+
+    /// Of every block, and then of the end of the stream: the bit it starts at, how many bytes come
+    /// before it, their checksum, and 1 when it is not compressed.
+    pub fn starts(&self) -> Vec<f64> {
+        let blocks = self.inner.blocks.iter();
+        blocks.flat_map(|b| [b.bit as f64, b.byte as f64, f64::from(b.crc), f64::from(u8::from(b.stored))]).collect()
+    }
+}
+
+/// A ZIP entry compressed while its bytes are given (see packed.rs).
+#[wasm_bindgen]
+#[derive(Default)]
+pub struct ZipPacker {
+    inner: packed::Packed,
+}
+
+#[wasm_bindgen]
+impl ZipPacker {
+    #[wasm_bindgen(constructor)]
+    pub fn new() -> ZipPacker {
+        ZipPacker::default()
+    }
+
+    /// Take the next bytes of the entry; gives what is compressed of it so far and was not given yet.
+    pub fn add(&mut self, bytes: &[u8]) -> Vec<u8> {
+        self.inner.plain().extend_from_slice(bytes);
+        self.inner.settle();
+        self.inner.take()
+    }
+
+    /// Go on with whole compressed blocks of another entry, the `bits` of `stream` after the first `skip`:
+    /// the last of the entry when `last`. They hold `size` bytes, and `before` and `after` are the
+    /// checksums of what that entry holds up to them and up to their end. Gives what {@link add} does.
+    #[allow(clippy::too_many_arguments)]
+    pub fn copy(&mut self, stream: &[u8], skip: u32, bits: f64, size: f64, before: u32, after: u32, last: bool) -> Vec<u8> {
+        let from = blocks::Boundary { bit: u64::from(skip), byte: 0, crc: before, stored: false };
+        let to = blocks::Boundary { bit: u64::from(skip) + bits as u64, byte: size as u64, crc: after, stored: false };
+        self.inner.copy(stream, &from, &to, last);
+        self.inner.take()
+    }
+
+    /// End the entry, and give the rest of it.
+    pub fn finish(&mut self) -> Vec<u8> {
+        self.inner.finish();
+        self.inner.take()
+    }
+
+    pub fn crc(&self) -> u32 {
+        self.inner.crc()
+    }
+
+    pub fn size(&self) -> f64 {
+        self.inner.size() as f64
+    }
 }
 
 // ----- Reading an `.xlsx` file (see xlsx_read.rs) -----

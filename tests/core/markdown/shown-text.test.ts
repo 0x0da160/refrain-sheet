@@ -146,6 +146,23 @@ describe('replacing shown text', () => {
     );
   });
 
+  it('keeps the cells apart when the new text brings a backslash to the end of one', () => {
+    const table = '|old|**x**|\n|---|---|\n|\\**x**|old|';
+    for (const [text, replacement, cells] of [
+      ['old', 'C:\\', ['C:\\\tx', '\\x\tC:\\']],
+      ['x', '', ['old\t', '\\\told']],
+      ['old', 'a\\|b', ['a\\|b\tx', '\\x\ta\\|b']],
+    ] as const) {
+      expect(shownMarkdown(replaceAll(table, text, replacement)).text.split('\n')).toEqual(cells);
+    }
+  });
+
+  it('keeps an emptied cell at the edge of a row that has no outer pipes', () => {
+    const table = 'a|b\n---|---\nb|a';
+    expect(replaceAll(table, 'a', '')).toBe('||b\n---|---\nb||');
+    expect(replaceAll(`> ${table.replaceAll('\n', '\n> ')}`, 'a', '')).toBe('> ||b\n> ---|---\n> b||');
+  });
+
   it('never joins the lines a match runs over', () => {
     expect(replaceAll('# one\n\n- two', 'one\\ntwo', 'both', true)).toBe('# both\n\n- ');
     expect(replaceAll('one\n\ntwo', '\\n', '!', true)).toBe('one!\n\ntwo');
@@ -225,6 +242,37 @@ describe('shown text of any source', () => {
         }
       }),
       { numRuns: 3000 },
+    );
+  });
+
+  it('keeps every cell of a table, whatever takes the place of the text in them', async () => {
+    const cell = fc
+      .array(fc.constantFrom('a', 'b', '\\', '\\|', ' ', '**a**', '`a`', '[a](u)'), { maxLength: 4 })
+      .map((parts) => parts.join(''));
+    const row = fc
+      .tuple(
+        fc.array(cell, { minLength: 2, maxLength: 3 }),
+        fc.constantFrom('|', ' | '),
+        fc.constantFrom('', '|'),
+        fc.constantFrom('', '|'),
+        fc.constantFrom('', '> '),
+      )
+      .map(([cells, between, start, end, quote]) => quote + start + cells.join(between) + end);
+    const text = fc
+      .array(fc.constantFrom('\\', '|', ' ', '\n', '\t', 'c'), { maxLength: 3 })
+      .map((parts) => parts.join(''));
+    const columns = (source: string): number[] =>
+      shownMarkdown(source)
+        .text.split('\n')
+        .map((shown) => shown.split('\t').length);
+    await fc.assert(
+      fc.property(row, text, fc.constantFrom('a', '\\', '|', '[^\\t\\n]+'), (cells, replacement, pattern) => {
+        const quote = cells.startsWith('> ') ? '> ' : '';
+        const table = `${quote}| h | h |\n${quote}|---|---|\n${cells}`;
+        const regex = pattern.length > 1;
+        expect(columns(replaceAll(table, pattern, replacement, regex))).toEqual(columns(table));
+      }),
+      { numRuns: 5000 },
     );
   });
 

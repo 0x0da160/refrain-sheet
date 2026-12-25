@@ -283,10 +283,27 @@ function cutsOf(pieces: readonly ShownPiece[], edit: ShownEdit): Array<[number, 
 
 /**
  * `text` as it is written in a piece's place: on one line, and in a table
- * cell with its pipes escaped and in one cell.
+ * cell with its pipes escaped and in one cell. A backslash is no escape of
+ * its own there (`\\|` reads as a backslash and a pipe), so it stays as it is.
  */
 function written(text: string, piece: ShownPiece): string {
   return piece.cell ? text.replace(/[\r\n\t]+/g, ' ').replace(/\|/g, '\\|') : text.replace(/[\r\n]+/g, ' ');
+}
+
+/**
+ * What goes between `before` and `after`, the two parts of a table row on
+ * either side of a changed cell's end, so the row still has all its cells: a
+ * space after a backslash that would make the delimiter an escaped pipe, and
+ * the row's outer pipe beside a first or last cell that is now empty.
+ */
+function cellEnd(before: string, after: string): string {
+  if (before.endsWith('\\') && after.startsWith('|')) {
+    return ' ';
+  }
+  const rest = after.trimStart();
+  const emptyFirst = /^[\s>]*$/.test(before) && (rest === '' || rest.startsWith('|'));
+  const emptyLast = rest === '' && /(?:^|[^\\])\|\s*$/.test(before);
+  return emptyFirst || emptyLast ? '|' : '';
 }
 
 /** The source with each of `edits` (in order, not overlapping) made to the text it shows. */
@@ -307,6 +324,13 @@ function editShownMarkdown(shown: ShownMarkdown, edits: readonly ShownEdit[]): s
     }
   }
   let out = '';
+  // The end of `out` that is on the line being written.
+  let line = '';
+  const write = (part: string): void => {
+    out += part;
+    const start = part.lastIndexOf('\n') + 1;
+    line = start > 0 ? part.slice(start) : line + part;
+  };
   let done = 0;
   for (const [index, pieceCuts] of cuts) {
     const piece = pieces[index];
@@ -319,10 +343,19 @@ function editShownMarkdown(shown: ShownMarkdown, edits: readonly ShownEdit[]): s
     text += sourceOf(shown, piece, from, piece.text.length);
     // A mark or link with no text left would show its markup, so it goes too.
     const { at, size } = text === '' && piece.whole ? piece.whole : piece;
-    out += source.slice(done, at) + text;
+    write(source.slice(done, at) + text);
     done = at + size;
+    if (piece.cell) {
+      write(cellEnd(line, source.slice(done, lineEnd(source, done))));
+    }
   }
   return out + source.slice(done);
+}
+
+/** Where the line of `source` that holds `at` ends. */
+function lineEnd(source: string, at: number): number {
+  const end = source.indexOf('\n', at);
+  return end < 0 ? source.length : end;
 }
 
 /** The source of a piece's text from `start` to `end`. */

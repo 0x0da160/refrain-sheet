@@ -15,12 +15,14 @@ import {
   errorValue,
   type FormulaValue,
   numberValue,
+  type ValueGrid,
   valuesEqual,
 } from '../value';
 import { cellAt, overCells } from '../spread';
 import { toNumber } from '../text-number';
 import { EACH, type FunctionDef, functionGroup } from './contract';
-import { gridOf, NA_ERR, VALUE_ERR, wholeOf } from './helpers';
+import { NA_ERR, scannedGrid, VALUE_ERR, wholeOf } from './helpers';
+import { columnIf } from './whole-columns';
 
 const { defs, def } = functionGroup();
 
@@ -30,9 +32,12 @@ const { defs, def } = functionGroup();
  */
 type Choose = (valueOf: (argument: number) => FormulaValue, count: number) => number | FormulaValue;
 
+/** The same worked out for whole columns; null when the arguments are of another shape. */
+type OverColumns = (values: ReadonlyArray<ValueGrid | FormulaValue>) => ValueGrid | null;
+
 /** A `call` that gives the argument `choose` picks, and the cells which that one names. */
-const choosing = (choose: Choose): Pick<FunctionDef, 'call' | 'areas'> => ({
-  call: chosenValue(choose),
+const choosing = (choose: Choose, overColumns?: OverColumns): Pick<FunctionDef, 'call' | 'areas'> => ({
+  call: chosenValue(choose, overColumns),
   areas: (args) => {
     let several = false;
     const chosen = choose((i) => {
@@ -43,7 +48,7 @@ const choosing = (choose: Choose): Pick<FunctionDef, 'call' | 'areas'> => ({
   },
 });
 
-function chosenValue(choose: Choose): FunctionDef['call'] {
+function chosenValue(choose: Choose, overColumns?: OverColumns): FunctionDef['call'] {
   return (args) => {
     let several = false;
     const once = choose((i) => {
@@ -55,15 +60,18 @@ function chosenValue(choose: Choose): FunctionDef['call'] {
       return typeof once === 'number' ? wholeOf(args[once]) : once;
     }
     const values = args.map((arg) => {
-      const read = gridOf(arg);
+      const read = scannedGrid(arg);
       return read.ok ? read.grid : read.error;
     });
-    return overCells(values, (row, col) => {
-      const chosen = choose((i) => cellAt(values[i], row, col), args.length);
-      const value = typeof chosen === 'number' ? cellAt(values[chosen], row, col) : chosen;
-      // An array holds 0 for a blank cell, as conventional spreadsheets have it.
-      return value.type === 'empty' ? numberValue(0) : value;
-    });
+    return (
+      overColumns?.(values) ??
+      overCells(values, (row, col) => {
+        const chosen = choose((i) => cellAt(values[i], row, col), args.length);
+        const value = typeof chosen === 'number' ? cellAt(values[chosen], row, col) : chosen;
+        // An array holds 0 for a blank cell, as conventional spreadsheets have it.
+        return value.type === 'empty' ? numberValue(0) : value;
+      })
+    );
   };
 }
 
@@ -87,7 +95,7 @@ def({
       return truth;
     }
     return truth ? 1 : count > 2 ? 2 : booleanValue(false);
-  }),
+  }, columnIf),
 });
 
 /** A call whose arguments do not come in the pairs the function reads. */

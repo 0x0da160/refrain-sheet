@@ -55,6 +55,7 @@
  *
  * Nothing here touches the DOM, the network, `eval`, or `new Function`.
  */
+import type { ColumnNotes } from './column-notes';
 
 // ---------------------------------------------------------------------------
 // Errors
@@ -208,10 +209,10 @@ export interface ColumnData {
   /**
    * Where a scan may keep what it derived from this column (which rows
    * satisfy a criterion), to reuse while the column is unchanged. Whoever
-   * owns the column empties it the moment any row changes; a key must name
-   * the rows it covers. Absent when nothing can be kept.
+   * owns the column starts a new one the moment any row changes. Absent when
+   * nothing can be kept.
    */
-  readonly derived?: Map<string, Uint32Array>;
+  readonly notes?: ColumnNotes;
 }
 
 /** Build a grid from row-major cells, trusting (and asserting) rectangularity. */

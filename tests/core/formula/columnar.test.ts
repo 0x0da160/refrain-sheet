@@ -13,19 +13,14 @@
  *   columns, which is the cell-by-cell path every shorter range still takes.
  */
 import { describe, expect, it } from 'vitest';
-import {
-  errorValue,
-  evaluateAst,
-  parseFormula,
-  type EvalContext,
-  type FormulaValue,
-} from '../../../src/core/formula';
-import { scanColumns } from '../../../src/core/formula/columnar';
+import { errorValue, evaluateAst, parseFormula, type FormulaValue } from '../../../src/core/formula';
+import { type ColumnScan, scanColumns } from '../../../src/core/formula/columnar';
 import { matchesCriterion, parseCriterion, type Criterion } from '../../../src/core/formula/criteria';
-import type { ColumnData } from '../../../src/core/formula/value';
+import { type ColumnData, coerceToText } from '../../../src/core/formula/value';
 import { ColumnStore } from '../../../src/core/workbook/column-store';
 import { RsfDocument } from '../../../src/core/rsf/document';
 import type { Worksheet } from '../../../src/core/workbook/worksheet';
+import { cellByCell } from '../../support/cell-by-cell';
 import { pick, seededRandom as random, showValue as show } from '../../support/workbook-values';
 
 // ----- The kernel -----
@@ -98,10 +93,12 @@ function randomValue(rand: () => number, errors: number): FormulaValue {
 function referenceScan(
   pairs: ReadonlyArray<{ cells: readonly FormulaValue[]; criterion: Criterion }>,
   values: readonly FormulaValue[] | null,
-): { error: FormulaValue } | { error: null; hits: number; total: number; numbers: number } {
+): ColumnScan {
   let hits = 0;
   let total = 0;
   let numbers = 0;
+  let low = Infinity;
+  let high = -Infinity;
   for (let i = 0; i < pairs[0].cells.length; i++) {
     if (!pairs.every((pair) => matchesCriterion(pair.cells[i], pair.criterion))) {
       continue;
@@ -114,15 +111,17 @@ function referenceScan(
     if (value?.type === 'number') {
       total += value.value;
       numbers += 1;
+      low = value.value < low ? value.value : low;
+      high = value.value > high ? value.value : high;
     }
   }
-  return { error: null, hits, total, numbers };
+  return { error: null, hits, total, numbers, low, high };
 }
 
-function showScan(scan: ReturnType<typeof referenceScan>): string {
+function showScan(scan: ColumnScan): string {
   return scan.error
     ? show(scan.error)
-    : `hits ${scan.hits}, total ${show({ type: 'number', value: scan.total })}, numbers ${scan.numbers}`;
+    : `hits ${scan.hits}, total ${show({ type: 'number', value: scan.total })}, numbers ${scan.numbers} from ${scan.low} to ${scan.high}`;
 }
 
 /** A column of `cells`, stored from row `offset` on, as the engine's store holds it. */
@@ -188,6 +187,44 @@ describe('scanColumns agrees with the cell-by-cell scan', () => {
         const want = referenceScan(
           data.map((cells, k) => ({ cells, criterion: criteria[k] })),
           summed,
+        );
+        expect(showScan(got), `trial ${trial}, formula ${formula}`).toBe(showScan(want));
+      }
+    }
+  });
+
+  it('through the rows of one value, and through numbers in order, once a column was asked about often', () => {
+    const rand = random(41);
+    const asked = ['=', '=', '=', '>', '>=', '<', '<=', '<>'];
+    for (let trial = 0; trial < 12; trial++) {
+      const rows = 60 + Math.floor(rand() * 400);
+      const data = [0, 1].map(() =>
+        Array.from({ length: rows }, () => randomValue(rand, trial % 2 ? 0 : 0.01)),
+      );
+      const summed = Array.from({ length: rows }, () => randomValue(rand, trial % 3 ? 0 : 0.01));
+      const stores = [...data, summed].map((cells) => ({ cells, store: new ColumnStore(rows) }));
+      for (let formula = 0; formula < 250; formula++) {
+        // Ranges that grow by a row, or the whole column, asked for a value the column holds.
+        const length = formula % 2 ? rows : Math.max(1, Math.min(rows, formula * 2));
+        const [first, second, values] = stores.map(({ cells, store }) =>
+          store.view(0, length - 1, (row) => cells[row]),
+        );
+        const pairs = [
+          { column: first, cells: data[0] },
+          { column: second, cells: data[1] },
+        ].slice(0, 1 + (formula % 3 ? 0 : 1));
+        const criteria = pairs.map(({ cells }) => {
+          const held = coerceToText(cells[Math.floor(rand() * length)]) ?? '';
+          return criterionOf({ type: 'string', value: pick(rand, asked) + held });
+        });
+        const counts = rand() < 0.4;
+        const got = scanColumns(
+          pairs.map(({ column }, k) => ({ column, criterion: criteria[k] })),
+          counts ? null : values,
+        );
+        const want = referenceScan(
+          pairs.map(({ cells }, k) => ({ cells: cells.slice(0, length), criterion: criteria[k] })),
+          counts ? null : summed,
         );
         expect(showScan(got), `trial ${trial}, formula ${formula}`).toBe(showScan(want));
       }
@@ -305,23 +342,6 @@ function randomFormula(rand: () => number): string {
     default:
       return `=AVERAGEIFS(${range()},${pairs(1 + Math.floor(rand() * 2))})`;
   }
-}
-
-/** A context that reads the workbook's cells but offers no typed columns. */
-function cellByCell(doc: RsfDocument, sheet: Worksheet): EvalContext {
-  return {
-    getCell: (row, col) => doc.evaluateInSheet(sheet, row, col),
-    rowCount: sheet.rowCount,
-    columnCount: sheet.columnCount,
-    getSheetCell: (name, row, col) => {
-      const target = doc.sheetByName(name);
-      return target ? doc.evaluateInSheet(target, row, col) : errorValue('#REF!');
-    },
-    getSheetBounds: (name) => {
-      const target = doc.sheetByName(name);
-      return target ? { rowCount: target.rowCount, columnCount: target.columnCount } : null;
-    },
-  };
 }
 
 function expectAgreement(doc: RsfDocument, calc: Worksheet, formulas: readonly string[], when: string): void {

@@ -3,6 +3,7 @@
  * Worksheet ranges as grids: read once per context, when a function first
  * looks at their cells.
  */
+import { MIN_COLUMN_ROWS } from './column-grid';
 import { cellReaderFor, type EvalContext } from './eval-context';
 import type { GridResult, RefArea } from './functions';
 import {
@@ -61,9 +62,6 @@ export function dropCachedRanges(
     }
   }
 }
-
-/** A single-column range at least this long is also offered as a typed column. */
-const MIN_COLUMN_ROWS = 1024;
 
 /**
  * A worksheet range as a grid whose cells are read on first use.

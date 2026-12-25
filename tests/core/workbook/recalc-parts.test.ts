@@ -144,10 +144,10 @@ describe('ColumnStore', () => {
   it('drops what scans derived from the rows when any row changes', () => {
     const store = new ColumnStore(10);
     const view = store.view(0, 9, (row) => number(row));
-    view.derived?.set('mask', new Uint32Array(1));
-    expect(store.view(0, 9, () => number(0)).derived?.size).toBe(1);
+    view.notes?.masks.set('mask', new Uint32Array(1));
+    expect(store.view(0, 9, () => number(0)).notes?.masks.size).toBe(1);
     store.invalidate(3, 3);
-    expect(store.view(0, 9, (row) => number(row)).derived?.size).toBe(0);
+    expect(store.view(0, 9, (row) => number(row)).notes?.masks.size).toBe(0);
   });
 
   it('reads a row again while its cell is only a circular-reference placeholder', () => {

@@ -25,7 +25,7 @@ const entryOf = (text: string, level: number) => {
   const bytes = new TextEncoder().encode(text);
   const payload = new Uint8Array(deflateRawSync(bytes, { level }));
   const read = inflateBlocks(payload, bytes.length)!;
-  expect(read.bytes).toEqual(bytes);
+  expect(Buffer.compare(read.bytes, bytes)).toBe(0);
   return { payload, blocks: read.blocks };
 };
 
@@ -49,7 +49,7 @@ async function packedSize(
     at = to;
   }
   expect(new TextDecoder().decode(back) === want + src.slice(at)).toBe(true);
-  expect(part.bytes()).toEqual(back);
+  expect(Buffer.compare(part.bytes(), back)).toBe(0);
   expect(packed.size).toBe(back.length);
   expect(packed.crc).toBe(getRsfCodec().crc32(back));
   return stream.length;

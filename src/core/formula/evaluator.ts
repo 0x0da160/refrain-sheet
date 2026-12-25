@@ -22,6 +22,7 @@ import {
   lookupFunction,
   type RefArea,
 } from './functions';
+import { columnBinary, columnUnary } from './column-math';
 import { applyBinary, applyLast, applyUnary } from './operators';
 import { rangeToGrid } from './range-grid';
 import { cellAt, isSeveral, overCells } from './spread';
@@ -127,7 +128,7 @@ export function evaluateAstArray(
   const several = isSeveral(result) && (result.rows > 1 || result.cols > 1);
   return {
     value: settled(cellAt(result, 0, 0)),
-    grid: several ? { ...result, cells: result.cells.map(settledRow) } : null,
+    grid: several ? makeGrid(result.cells.map(settledRow)) : null,
   };
 }
 
@@ -159,7 +160,7 @@ const settledRow = (row: readonly FormulaValue[]): readonly FormulaValue[] =>
 function evalFormula(ast: AstNode, ctx: EvalContext, frame: Frame): ValueGrid | FormulaValue {
   const sum = ast.kind === 'binary' && (ast.op === '+' || ast.op === '-');
   return materialize(
-    sum ? evalBinary(ast.op, ast.left, ast.right, ctx, frame, applyLast) : evalNode(ast, ctx, frame),
+    sum ? evalBinary(ast.op, ast.left, ast.right, ctx, frame, true) : evalNode(ast, ctx, frame),
     ctx,
   );
 }
@@ -513,7 +514,9 @@ function evalUnary(op: string, operand: EvalResult, ctx: EvalContext): EvalResul
     return scalar(applyUnary(op, operand.value));
   }
   const cells = materialize(operand, ctx);
-  return resultOf(overCells([cells], (row, col) => applyUnary(op, cellAt(cells, row, col))));
+  return resultOf(
+    columnUnary(op, cells) ?? overCells([cells], (row, col) => applyUnary(op, cellAt(cells, row, col))),
+  );
 }
 
 /** An operator, once per cell when a side of it is a range or an array (see `./spread.ts`). */
@@ -523,8 +526,9 @@ function evalBinary(
   rightAst: AstNode,
   ctx: EvalContext,
   frame: Frame,
-  apply = applyBinary,
+  last = false,
 ): EvalResult {
+  const apply = last ? applyLast : applyBinary;
   const left = evalNode(leftAst, ctx, frame);
   const right = evalNode(rightAst, ctx, frame);
   if (left.kind === 'scalar' && right.kind === 'scalar') {
@@ -532,7 +536,10 @@ function evalBinary(
   }
   const a = materialize(left, ctx);
   const b = materialize(right, ctx);
-  return resultOf(overCells([a, b], (row, col) => apply(op, cellAt(a, row, col), cellAt(b, row, col))));
+  return resultOf(
+    columnBinary(op, a, b, last) ??
+      overCells([a, b], (row, col) => apply(op, cellAt(a, row, col), cellAt(b, row, col))),
+  );
 }
 
 /**

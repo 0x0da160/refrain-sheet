@@ -1,26 +1,57 @@
 // SPDX-License-Identifier: MIT
 /**
- * The data-validation side panel (Data > Data Validation…): the rule kind (a
- * list of values, a number, a text length, or a date) and its parameters,
- * whether a blank cell is allowed, and whether the rule covers the selected
- * columns to the last row (a column rule, optionally below a header row).
+ * The data-validation side panel (Data > Validation > Data Validation…):
+ * what the cells take, whether they can stay blank, which cells the rule is
+ * for, the message that shows while one of them is selected, and what
+ * happens to a value that breaks the rule.
  */
+import { CheckSquare } from 'lucide';
 import type { ApplyHandler, DataValidationDialogInput, DataValidationDialogResult } from '../../app/commands';
 import { t } from '../../app/i18n';
+import type { ValidationScope } from '../../app/ports/ui-port';
 import {
+  COMPARISONS,
+  type Comparison,
+  isNumberOrFormula,
+  operandValue,
+  takesTwo,
+} from '../../core/workbook/rules/operand';
+import {
+  hasChoices,
+  isMeasured,
+  MAX_MESSAGE_TEXT,
+  MAX_MESSAGE_TITLE,
   MAX_VALIDATION_LIST_VALUES,
-  MAX_VALIDATION_TEXT_LENGTH,
-  isIsoDate,
+  type MeasuredKind,
+  type Message,
+  type Reaction,
   type ValidationRule,
-} from '../../core/workbook/data-validation';
+  type ValidationSettings,
+} from '../../core/workbook/validation/rule';
 import { el } from '../dom';
-import { CheckSquare } from 'lucide';
+import { checkBox, choiceOf, formCheck, formField, formGrid, formSection, textInput } from './form-layout';
 import { dialogButton } from './shared';
 import { openSidePanel } from './side-panel';
-import { formCheck, formField, formSection, formGrid } from './form-layout';
 
 type Kind = ValidationRule['kind'];
-const KINDS: readonly Kind[] = ['list', 'number', 'textLength', 'date'];
+const KINDS: readonly Kind[] = [
+  'list',
+  'source',
+  'integer',
+  'number',
+  'date',
+  'time',
+  'textLength',
+  'formula',
+  'any',
+];
+/** The fields each kind has. */
+const FIELDS = { list: 'list', source: 'source', formula: 'formula', any: 'any' } as const;
+type Fields = 'list' | 'source' | 'measured' | 'formula' | 'any';
+const fieldsOf = (kind: Kind): Fields => (kind in FIELDS ? FIELDS[kind as keyof typeof FIELDS] : 'measured');
+
+const label = (key: string, words?: Record<string, string>): string =>
+  t(`dialog.dataValidation.${key}`, words);
 
 /**
  * The Apply button stays disabled, with an inline explanation, until the
@@ -32,19 +63,47 @@ export function chooseDataValidation(
   onApply?: ApplyHandler<DataValidationDialogResult>,
 ): Promise<DataValidationDialogResult | null> {
   return openSidePanel<DataValidationDialogResult | null>(
-    { title: t('dialog.dataValidation.title'), icon: CheckSquare, fallback: null, onApply },
+    { title: label('title'), icon: CheckSquare, fallback: null, onApply },
     (body, buttons, apply) => {
+      const { existing } = input;
       const lead = el('p', { className: 'form-lead' });
-      const kinds = kindChoice(input.existing?.kind ?? 'list');
-      const fields = ruleFields(input.existing);
+      const kind = choiceOf('validation-kind', KINDS, (own) => label(`kind.${own}`));
+      kind.value = existing?.rule.kind ?? 'list';
+      const rule = ruleFields(input);
       const options = optionFields(input);
+      const cells = cellFields(input);
+      const prompt = messageFields('prompt', existing?.prompt);
+      const reaction = reactionFields(existing);
       const error = el('p', { className: 'dialog-error', attrs: { role: 'status', 'aria-live': 'polite' } });
-      body.append(lead, kinds.section, ...KINDS.map((kind) => fields.sections[kind]), options.section, error);
+      body.append(
+        lead,
+        formSection(null, [formField(label('kind'), kind)]),
+        ...rule.sections,
+        options.section,
+        cells.section,
+        formSection(label('prompt'), prompt.fields),
+        reaction.section,
+        error,
+      );
 
-      const applyBtn = dialogButton(t('dialog.dataValidation.apply'), true, false, () => {
-        const { rule } = fields.build(kinds.current());
-        if (rule) {
-          apply({ action: 'apply', rule, ...options.result() });
+      const read = (): { settings: ValidationSettings | null; truncated: boolean } => {
+        const chosen = kind.value as Kind;
+        const { rule: own, truncated } = rule.read(chosen);
+        const message = prompt.read();
+        if (!own || (chosen === 'any' && !message)) {
+          return { settings: null, truncated };
+        }
+        const settings = {
+          rule: own,
+          ...(chosen === 'any' ? {} : { ...options.read(hasChoices(own)), ...reaction.read() }),
+          ...(message ? { prompt: message } : {}),
+        };
+        return { settings, truncated };
+      };
+      const applyBtn = dialogButton(label('apply'), true, false, () => {
+        const { settings } = read();
+        if (settings) {
+          apply({ action: 'apply', settings, scope: cells.scope() });
         }
       });
 
@@ -52,36 +111,29 @@ export function chooseDataValidation(
       // just opened is not wrong yet, and Apply already waits for a complete rule.
       let touched = false;
       const refresh = (): void => {
-        const current = kinds.current();
-        for (const kind of KINDS) {
-          fields.sections[kind].hidden = kind !== current;
-        }
-        const columns = options.columns();
-        options.headerCheck.disabled = columns === null;
-        lead.textContent =
-          columns === null
-            ? t('dialog.dataValidation.range', { range: input.rangeLabel })
-            : t('dialog.dataValidation.columnsRange', { columns });
-        const { rule, truncated } = fields.build(current);
-        error.textContent = rule || !touched ? '' : t(`dialog.dataValidation.incomplete.${current}`);
-        applyBtn.disabled = rule === null;
-        fields.listTruncatedNote.textContent = truncated
-          ? t('dialog.dataValidation.listTruncated', { n: MAX_VALIDATION_LIST_VALUES })
+        const chosen = kind.value as Kind;
+        rule.show(chosen);
+        options.show(chosen);
+        reaction.section.hidden = chosen === 'any';
+        lead.textContent = cells.lead();
+        const { settings, truncated } = read();
+        error.textContent = settings || !touched ? '' : label(`incomplete.${fieldsOf(chosen)}`);
+        applyBtn.disabled = settings === null;
+        rule.listNote.textContent = truncated
+          ? label('listTruncated', { n: String(MAX_VALIDATION_LIST_VALUES) })
           : '';
       };
-      const changed = (): void => {
-        touched = true;
-        refresh();
-      };
-      for (const control of [...kinds.radios, ...fields.controls, options.columnsCheck]) {
-        control.addEventListener('input', changed);
-        control.addEventListener('change', changed);
+      for (const type of ['input', 'change']) {
+        body.addEventListener(type, () => {
+          touched = true;
+          refresh();
+        });
       }
       refresh();
 
-      if (input.existing) {
+      if (existing) {
         buttons.append(
-          dialogButton(t('dialog.dataValidation.clear'), false, false, () => apply({ action: 'clear' })),
+          dialogButton(label('clear'), false, false, () => apply({ action: 'clear', scope: cells.scope() })),
         );
       }
       buttons.append(applyBtn);
@@ -89,211 +141,243 @@ export function chooseDataValidation(
   );
 }
 
-/** The rule-kind radio group. */
-function kindChoice(initial: Kind): {
-  section: HTMLElement;
-  radios: HTMLInputElement[];
-  current: () => Kind;
+/** The fields that say what the cells take. */
+function ruleFields({ existing, firstCell }: DataValidationDialogInput): {
+  sections: HTMLElement[];
+  /** Says that a list was cut to {@link MAX_VALIDATION_LIST_VALUES}. */
+  listNote: HTMLElement;
+  show(kind: Kind): void;
+  /** The rule the fields of `kind` describe, or null while something is missing. */
+  read(kind: Kind): { rule: ValidationRule | null; truncated: boolean };
 } {
-  const label: Record<Kind, string> = {
-    list: t('dialog.dataValidation.kindList'),
-    number: t('dialog.dataValidation.kindNumber'),
-    textLength: t('dialog.dataValidation.kindTextLength'),
-    date: t('dialog.dataValidation.kindDate'),
-  };
-  const radios = KINDS.map((kind) => {
-    const radio = el('input', {
-      attrs: { type: 'radio', name: 'validation-kind', id: `validation-kind-${kind}` },
-    }) as HTMLInputElement;
-    radio.checked = kind === initial;
-    return radio;
-  });
-  const section = formSection(null, [
-    el(
-      'div',
-      { className: 'form-choices', attrs: { role: 'radiogroup' } },
-      KINDS.map((kind, i) => formCheck(radios[i], label[kind])),
-    ),
-  ]);
-  return { section, radios, current: () => KINDS[radios.findIndex((r) => r.checked)] ?? 'list' };
-}
-
-/**
- * One section of parameters per kind, preloaded from `existing`, and
- * `build(kind)`: the rule they describe (null when incomplete) and whether a
- * list was cut to {@link MAX_VALIDATION_LIST_VALUES}.
- */
-function ruleFields(existing: ValidationRule | null): {
-  sections: Record<Kind, HTMLElement>;
-  controls: HTMLElement[];
-  listTruncatedNote: HTMLElement;
-  build: (kind: Kind) => { rule: ValidationRule | null; truncated: boolean };
-} {
-  const listValues = el('textarea', {
+  const known = existing?.rule;
+  const asFormula = { spellcheck: 'false', autocapitalize: 'off' };
+  const values = el('textarea', {
     className: 'validation-list-values',
-    attrs: { rows: '6', 'aria-label': t('dialog.dataValidation.listValues'), 'data-autofocus': 'true' },
-  }) as HTMLTextAreaElement;
-  if (existing?.kind === 'list') {
-    listValues.value = existing.values.join('\n');
-  }
-  const listTruncatedNote = el('p', { className: 'dialog-note' });
-  const numberMin = boundInput('number', t('dialog.dataValidation.min'));
-  const numberMax = boundInput('number', t('dialog.dataValidation.max'));
-  const integerCheck = el('input', { attrs: { type: 'checkbox' } }) as HTMLInputElement;
-  const lengthMin = boundInput('number', t('dialog.dataValidation.minLength'));
-  const lengthMax = boundInput('number', t('dialog.dataValidation.maxLength'));
-  lengthMin.min = lengthMax.min = '0';
-  lengthMin.step = lengthMax.step = '1';
-  const dateMin = boundInput('date', t('dialog.dataValidation.minDate'));
-  const dateMax = boundInput('date', t('dialog.dataValidation.maxDate'));
-  if (existing && existing.kind !== 'list') {
-    const [min, max] =
-      existing.kind === 'number'
-        ? [numberMin, numberMax]
-        : existing.kind === 'textLength'
-          ? [lengthMin, lengthMax]
-          : [dateMin, dateMax];
-    min.value = existing.min === null ? '' : String(existing.min);
-    max.value = existing.max === null ? '' : String(existing.max);
-    integerCheck.checked = existing.kind === 'number' && existing.integer === true;
-  }
-  const pair = (min: HTMLInputElement, max: HTMLInputElement): HTMLElement =>
-    formGrid([
-      formField(min.getAttribute('aria-label') ?? '', min),
-      formField(max.getAttribute('aria-label') ?? '', max),
-    ]);
-  const sections: Record<Kind, HTMLElement> = {
-    list: formSection(null, [
-      formField(t('dialog.dataValidation.listValues'), listValues, t('dialog.dataValidation.listHint')),
-      listTruncatedNote,
-    ]),
-    number: formSection(null, [
-      pair(numberMin, numberMax),
-      formCheck(integerCheck, t('dialog.dataValidation.integer')),
-    ]),
-    textLength: formSection(null, [pair(lengthMin, lengthMax)]),
-    date: formSection(null, [
-      pair(dateMin, dateMax),
-      el('p', { className: 'dialog-note', text: t('dialog.dataValidation.dateHint') }),
-    ]),
-  };
-  const build = (kind: Kind): { rule: ValidationRule | null; truncated: boolean } => {
-    switch (kind) {
-      case 'list':
-        return parseListRule(listValues.value);
-      case 'number':
-        return {
-          rule: parseNumberRule(numberMin.value, numberMax.value, integerCheck.checked),
-          truncated: false,
-        };
-      case 'textLength':
-        return { rule: parseTextLengthRule(lengthMin.value, lengthMax.value), truncated: false };
-      case 'date':
-        return { rule: parseDateRule(dateMin.value, dateMax.value), truncated: false };
-    }
-  };
-  const controls = [listValues, numberMin, numberMax, integerCheck, lengthMin, lengthMax, dateMin, dateMax];
-  return { sections, controls, listTruncatedNote, build };
-}
+    attrs: { id: 'validation-values', rows: '6', 'data-autofocus': 'true' },
+  });
+  values.value = known?.kind === 'list' ? known.values.join('\n') : '';
+  const listNote = el('p', { className: 'dialog-note' });
+  const source = textInput('validation-source', asFormula);
+  source.value = known?.kind === 'source' ? known.formula : '';
+  const formula = textInput('validation-formula', asFormula);
+  formula.value = known?.kind === 'formula' ? known.formula : '';
 
-/** Whether blanks are allowed, and the whole-column choice when the input offers one. */
-function optionFields(input: DataValidationDialogInput): {
-  section: HTMLElement;
-  columnsCheck: HTMLInputElement;
-  headerCheck: HTMLInputElement;
-  /** The columns' label when the rule is a column rule, else null. */
-  columns: () => string | null;
-  result: () => { required?: boolean; columns?: { headerRow: boolean } };
-} {
-  const requiredCheck = el('input', { attrs: { type: 'checkbox' } }) as HTMLInputElement;
-  requiredCheck.checked = input.required === true;
-  const options: Node[] = [formCheck(requiredCheck, t('dialog.dataValidation.required'))];
-  const columnsCheck = el('input', { attrs: { type: 'checkbox' } }) as HTMLInputElement;
-  const headerCheck = el('input', { attrs: { type: 'checkbox' } }) as HTMLInputElement;
-  if (input.columns) {
-    columnsCheck.checked = input.columns.checked;
-    headerCheck.checked = input.columns.headerRow;
-    options.push(
-      formCheck(columnsCheck, t('dialog.dataValidation.wholeColumns', { columns: input.columns.label })),
-      formCheck(headerCheck, t('dialog.dataValidation.skipHeader')),
-    );
-  }
-  const columns = (): string | null => (input.columns && columnsCheck.checked ? input.columns.label : null);
+  const limits = known && isMeasured(known) ? known : null;
+  const operator = choiceOf('validation-operator', [...COMPARISONS, 'any'] as const, (own) =>
+    own === 'any' ? label('noLimit') : t(`dialog.conditionalFormat.operator.${own}`),
+  );
+  operator.value = limits ? (limits.operator ?? 'any') : 'between';
+  const [first, second] = [textInput('validation-value1'), textInput('validation-value2')];
+  first.value = limits?.value1 ?? '';
+  second.value = limits?.value2 ?? '';
+  const firstRow = formField(t('dialog.conditionalFormat.value1'), first);
+  const secondRow = formField(t('dialog.conditionalFormat.value2'), second);
+  const hint = el('p', { className: 'dialog-note' });
+
+  const sections: Record<Exclude<Fields, 'any'>, HTMLElement> = {
+    list: formSection(null, [formField(label('listValues'), values, label('listHint')), listNote]),
+    source: formSection(null, [formField(label('source'), source, label('sourceHint'))]),
+    measured: formSection(null, [
+      formField(t('dialog.conditionalFormat.operator'), operator),
+      formGrid([firstRow, secondRow]),
+      hint,
+    ]),
+    formula: formSection(null, [
+      formField(label('kind.formula'), formula, label('formulaHint', { cell: firstCell })),
+    ]),
+  };
   return {
-    section: formSection(null, options),
-    columnsCheck,
-    headerCheck,
-    columns,
-    result: () => ({
-      ...(requiredCheck.checked ? { required: true } : {}),
-      ...(columns() !== null ? { columns: { headerRow: headerCheck.checked } } : {}),
-    }),
+    sections: Object.values(sections),
+    listNote,
+    show(kind) {
+      Object.entries(sections).forEach(([name, section]) => (section.hidden = name !== fieldsOf(kind)));
+      if (fieldsOf(kind) !== 'measured') {
+        return;
+      }
+      // Every text has a length.
+      const isAny = operator.value === 'any';
+      operator.querySelector<HTMLOptionElement>('[value="any"]')!.disabled = kind === 'textLength';
+      firstRow.hidden = isAny;
+      secondRow.hidden = isAny || !takesTwo(operator.value as Comparison);
+      hint.hidden = isAny;
+      hint.textContent = label(`valueHint.${kind === 'integer' ? 'number' : kind}`);
+    },
+    read(kind) {
+      const rule = ((): ValidationRule | null => {
+        switch (kind) {
+          case 'any':
+            return { kind };
+          case 'list':
+            return null;
+          case 'source':
+          case 'formula': {
+            const own = asTyped((kind === 'source' ? source : formula).value);
+            return own === null ? null : { kind, formula: own };
+          }
+          default:
+            return measuredRule(kind, operator.value as Comparison | 'any', [first.value, second.value]);
+        }
+      })();
+      return kind === 'list' ? listRule(values.value) : { rule, truncated: false };
+    },
   };
 }
 
-function boundInput(type: 'number' | 'date', label: string): HTMLInputElement {
-  return el('input', { attrs: { type, 'aria-label': label } }) as HTMLInputElement;
+/** A formula as it is typed, also without its `=`, or null for none. */
+function asTyped(text: string): string | null {
+  const typed = text.trim();
+  return typed === '' || typed === '=' ? null : typed.startsWith('=') ? typed : `=${typed}`;
+}
+
+function measuredRule(
+  kind: MeasuredKind,
+  operator: Comparison | 'any',
+  typed: readonly [string, string],
+): ValidationRule | null {
+  if (operator === 'any') {
+    return kind === 'textLength' ? null : { kind };
+  }
+  const [value1, value2] = typed.map((value) => value.trim());
+  if (!isNumberOrFormula(value1) || (takesTwo(operator) && !isNumberOrFormula(value2))) {
+    return null;
+  }
+  if (!takesTwo(operator)) {
+    return { kind, operator, value1 };
+  }
+  // Nothing is between a limit and a smaller one.
+  const [low, high] = [value1, value2].map((value) => operandValue(value));
+  const isTurned = low.type === 'number' && high.type === 'number' && low.value > high.value;
+  return isTurned ? { kind, operator, value1: value2, value2: value1 } : { kind, operator, value1, value2 };
 }
 
 /**
  * A list rule from one value per line: trimmed, blank lines and duplicates
- * dropped, at most `MAX_VALIDATION_LIST_VALUES` kept (`truncated` says whether
- * more distinct values were given). Null when no value remains.
+ * dropped, at most {@link MAX_VALIDATION_LIST_VALUES} kept (`truncated` says
+ * whether more distinct values were given). Null when no value remains.
  */
-function parseListRule(text: string): { rule: ValidationRule | null; truncated: boolean } {
-  const seen = new Set<string>();
-  const values: string[] = [];
-  let distinctCount = 0;
-  for (const raw of text.split('\n')) {
-    const v = raw.trim();
-    if (v !== '' && !seen.has(v)) {
-      seen.add(v);
-      distinctCount++;
-      if (values.length < MAX_VALIDATION_LIST_VALUES) {
-        values.push(v);
-      }
-    }
-  }
+function listRule(text: string): { rule: ValidationRule | null; truncated: boolean } {
+  const lines = text.split('\n').map((line) => line.trim());
+  const values = [...new Set(lines)].filter((line) => line !== '');
   return {
-    rule: values.length > 0 ? { kind: 'list', values } : null,
-    truncated: distinctCount > MAX_VALIDATION_LIST_VALUES,
+    rule: values.length === 0 ? null : { kind: 'list', values: values.slice(0, MAX_VALIDATION_LIST_VALUES) },
+    truncated: values.length > MAX_VALIDATION_LIST_VALUES,
   };
 }
 
-/** Each field blank (null) or passing `parse`; undefined when one fails or min > max. */
-function parseBounds<T extends number | string>(
-  minText: string,
-  maxText: string,
-  parse: (text: string) => T | undefined,
-): { min: T | null; max: T | null } | undefined {
-  const min = minText.trim() === '' ? null : parse(minText.trim());
-  const max = maxText.trim() === '' ? null : parse(maxText.trim());
-  if (min === undefined || max === undefined || (min !== null && max !== null && min > max)) {
-    return undefined;
-  }
-  return { min, max };
+/** Whether blanks are allowed, and whether the cells have a button for the list. */
+function optionFields({ existing }: DataValidationDialogInput): {
+  section: HTMLElement;
+  show(kind: Kind): void;
+  read(isList: boolean): Pick<ValidationSettings, 'required' | 'hidesList'>;
+} {
+  const required = checkBox('validation-required');
+  required.checked = existing?.required === true;
+  const list = checkBox('validation-shows-list');
+  list.checked = !existing?.hidesList;
+  const listRow = formCheck(list, label('showsList'));
+  const section = formSection(null, [listRow, formCheck(required, label('required'))]);
+  return {
+    section,
+    show(kind) {
+      section.hidden = kind === 'any';
+      listRow.hidden = fieldsOf(kind) !== 'list' && fieldsOf(kind) !== 'source';
+    },
+    read: (isList) => ({
+      ...(required.checked ? { required: true } : {}),
+      ...(isList && !list.checked ? { hidesList: true } : {}),
+    }),
+  };
 }
 
-/** A number rule; both bounds may be blank (any number). */
-function parseNumberRule(minText: string, maxText: string, integer: boolean): ValidationRule | null {
-  const bounds = parseBounds(minText, maxText, (text) => {
-    const n = Number(text);
-    return Number.isFinite(n) ? n : undefined;
+/** Which cells the rule is for: the selected range unless one of these says otherwise. */
+function cellFields({ rangeLabel, all, columns }: DataValidationDialogInput): {
+  section: HTMLElement;
+  scope(): ValidationScope;
+  /** The cells in words. */
+  lead(): string;
+} {
+  const allCheck = checkBox('validation-all');
+  allCheck.checked = all?.checked === true;
+  const columnsCheck = checkBox('validation-columns');
+  columnsCheck.checked = columns.checked;
+  const headerCheck = checkBox('validation-header');
+  headerCheck.checked = columns.headerRow;
+  const section = formSection(null, [
+    ...(all ? [formCheck(allCheck, label('allCells', { ranges: all.label }))] : []),
+    formCheck(columnsCheck, label('wholeColumns', { columns: columns.label })),
+    formCheck(headerCheck, label('skipHeader')),
+  ]);
+  const scope = (): ValidationScope =>
+    allCheck.checked ? 'all' : columnsCheck.checked ? { headerRow: headerCheck.checked } : 'range';
+  return {
+    section,
+    scope,
+    lead() {
+      const now = scope();
+      columnsCheck.disabled = now === 'all';
+      headerCheck.disabled = typeof now === 'string';
+      return now === 'all'
+        ? label('range', { range: all!.label })
+        : now === 'range'
+          ? label('range', { range: rangeLabel })
+          : label('columnsRange', { columns: columns.label });
+    },
+  };
+}
+
+/** A title and a text to show. */
+function messageFields(
+  name: 'prompt' | 'error',
+  message: Message | undefined,
+): { fields: HTMLElement[]; read(): Message | undefined } {
+  const title = textInput(`validation-${name}-title`, { maxlength: String(MAX_MESSAGE_TITLE) });
+  title.value = message?.title ?? '';
+  const text = el('textarea', {
+    attrs: { id: `validation-${name}-text`, rows: '3', maxlength: String(MAX_MESSAGE_TEXT) },
   });
-  return bounds ? { kind: 'number', ...bounds, ...(integer ? { integer: true } : {}) } : null;
+  text.value = message?.text ?? '';
+  return {
+    fields: [
+      formField(label('messageTitle'), title),
+      formField(label('messageText'), text, label(`${name}Hint`)),
+    ],
+    read() {
+      const [heading, words] = [title.value.trim(), text.value.trim()];
+      return heading || words
+        ? { ...(heading ? { title: heading } : {}), ...(words ? { text: words } : {}) }
+        : undefined;
+    },
+  };
 }
 
-/** A text-length rule: whole character counts, at least one of them. */
-function parseTextLengthRule(minText: string, maxText: string): ValidationRule | null {
-  const bounds = parseBounds(minText, maxText, (text) => {
-    const n = Number(text);
-    return Number.isInteger(n) && n >= 0 && n <= MAX_VALIDATION_TEXT_LENGTH ? n : undefined;
-  });
-  return bounds && (bounds.min !== null || bounds.max !== null) ? { kind: 'textLength', ...bounds } : null;
-}
-
-/** A date rule; both bounds may be blank (any date written YYYY-MM-DD). */
-function parseDateRule(minText: string, maxText: string): ValidationRule | null {
-  const bounds = parseBounds(minText, maxText, (text) => (isIsoDate(text) ? text : undefined));
-  return bounds ? { kind: 'date', ...bounds } : null;
+/** What happens to a value that breaks the rule. */
+function reactionFields(existing: ValidationSettings | null): {
+  section: HTMLElement;
+  read(): Pick<ValidationSettings, 'reaction' | 'error'>;
+} {
+  const reaction = choiceOf(
+    'validation-reaction',
+    ['refuse', 'warning', 'information', 'none'] as const,
+    (own) => label(`reaction.${own}`),
+  );
+  reaction.value = existing?.reaction ?? 'refuse';
+  const message = messageFields('error', existing?.error);
+  const section = formSection(label('reaction'), [
+    formField(label('reaction.label'), reaction),
+    ...message.fields,
+  ]);
+  const show = (): void => message.fields.forEach((field) => (field.hidden = reaction.value === 'none'));
+  reaction.addEventListener('change', show);
+  show();
+  return {
+    section,
+    read() {
+      const error = message.read();
+      return {
+        ...(reaction.value === 'refuse' ? {} : { reaction: reaction.value as Reaction }),
+        ...(error ? { error } : {}),
+      };
+    },
+  };
 }

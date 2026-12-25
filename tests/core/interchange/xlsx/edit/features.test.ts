@@ -5,7 +5,7 @@ import type {
   CellConditionalFormat,
   ConditionalFormatRule,
 } from '../../../../../src/core/workbook/conditional/rule';
-import type { CellValidation, ValidationRule } from '../../../../../src/core/workbook/data-validation';
+import type { CellValidation, ValidationRule } from '../../../../../src/core/workbook/validation/rule';
 import type { ColumnFilter, SheetFilter } from '../../../../../src/core/workbook/filter';
 import { OpenXlsx, place, type SavedXlsx } from '../../../../support/xlsx-edits';
 import {
@@ -178,7 +178,12 @@ describe('data validation saved into an .xlsx file', () => {
     rule: ValidationRule,
     more: Partial<CellValidation> = {},
   ): boolean => state.setValidation(tab, { ...area, rule, ...more });
-  const whole = (min: number, max: number): ValidationRule => ({ kind: 'number', min, max, integer: true });
+  const whole = (min: number, max: number): ValidationRule => ({
+    kind: 'integer',
+    operator: 'between',
+    value1: String(min),
+    value2: String(max),
+  });
 
   /** A list in cells with a message, a rule the app has nothing like, and numbers with a warning. */
   const own = {
@@ -207,14 +212,14 @@ describe('data validation saved into an .xlsx file', () => {
     const book = await openSheet(OWN);
     const { state, tab, doc } = book;
     expect(doc.validations).toHaveLength(3);
-    state.clearValidation(tab, range('B2', 'B5'));
-    state.clearValidation(tab, range('E2', 'E3'));
+    state.clearValidation(tab, [range('B2', 'B5')]);
+    state.clearValidation(tab, [range('E2', 'E3')]);
     const file = await saved(book);
     expect(beside(file)).toBe(
       `<dataValidations count="2">${own.custom}${own.count.replace('C2:C1048576 E2:E3', 'C2:C1048576')}</dataValidations>`,
     );
-    const [column] = doc.validations;
-    state.clearValidation(tab, column);
+    const column = doc.validations.find(({ rule }) => rule.kind === 'integer')!;
+    state.clearValidation(tab, [column]);
     expect(beside(await saved(book))).toBe(`<dataValidations count="1">${own.custom}</dataValidations>`);
   });
 
@@ -226,11 +231,11 @@ describe('data validation saved into an .xlsx file', () => {
       `<dataValidations count="4">${own.list.replace('B2:B5', 'B2 B4:B5')}${own.custom.replace('A2:A5', 'A2 A4:A5')}${own.count}` +
         '<dataValidation type="whole" allowBlank="1" showInputMessage="1" showErrorMessage="1" sqref="A3:B3"><formula1>1</formula1><formula2>5</formula2></dataValidation></dataValidations>',
     );
-    // The rule below comes back with its message when the one over it goes.
-    book.state.clearValidation(book.tab, range('A3', 'B3'));
+    // Clearing it leaves the cells without a rule; undoing it would give them the ones before.
+    book.state.clearValidation(book.tab, [range('A3', 'B3')]);
     const again = await saved(book);
     expect(beside(again)).toBe(
-      `<dataValidations count="3">${own.list}${own.custom.replace('A2:A5', 'A2 A4:A5')}${own.count}</dataValidations>`,
+      `<dataValidations count="3">${own.list.replace('B2:B5', 'B2 B4:B5')}${own.custom.replace('A2:A5', 'A2 A4:A5')}${own.count}</dataValidations>`,
     );
   });
 
@@ -249,14 +254,14 @@ describe('data validation saved into an .xlsx file', () => {
     const rule = (sqref: string): string =>
       `<x14:dataValidation type="list" allowBlank="1" showErrorMessage="1"><x14:formula1><xm:f>S!$B$2:$B$3</xm:f></x14:formula1><xm:sqref>${sqref}</xm:sqref></x14:dataValidation>`;
     const book = await openSheet(later(rule('B2:B5') + rule('A2:A3'), 2));
-    book.state.clearValidation(book.tab, range('A2', 'A3'));
+    book.state.clearValidation(book.tab, [range('A2', 'A3')]);
     validate(book, range('B2'), whole(1, 5));
     expect(beside(await saved(book))).toBe(
       '<dataValidations count="1"><dataValidation type="whole" allowBlank="1" showInputMessage="1" showErrorMessage="1" sqref="B2"><formula1>1</formula1><formula2>5</formula2></dataValidation></dataValidations>' +
         later(rule('B3:B5'), 1),
     );
-    book.state.clearValidation(book.tab, range('B2', 'B5'));
-    book.state.clearValidation(book.tab, range('B2'));
+    book.state.clearValidation(book.tab, [range('B2', 'B5')]);
+    book.state.clearValidation(book.tab, [range('B2')]);
     expect(beside(await saved(book))).toBe('');
   });
 
@@ -264,7 +269,7 @@ describe('data validation saved into an .xlsx file', () => {
     const book = await openSheet(OWN);
     const { state, tab, doc } = book;
     state.insertRows(tab, 0, 1);
-    state.clearValidation(tab, range('E3', 'E4'));
+    state.clearValidation(tab, [range('E3', 'E4')]);
     state.insertCols(tab, 0, 1);
     const file = await saved(book);
     expect([...beside(file).matchAll(/sqref="([^"]*)"/g)].map(([, sqref]) => sqref)).toEqual([
@@ -278,7 +283,7 @@ describe('data validation saved into an .xlsx file', () => {
 
   it('says so when a list has no way to be written', async () => {
     const book = await openSheet(OWN);
-    validate(book, range('B2', 'B5'), { kind: 'list', values: ['a,b'] });
+    validate(book, range('B2', 'B5'), { kind: 'list', values: [' a'] });
     expect(await book.losses()).toEqual(['validation: 1 at S!B2']);
     expect(beside(await book.save())).toBe(
       `<dataValidations count="2">${own.custom}${own.count}</dataValidations>`,

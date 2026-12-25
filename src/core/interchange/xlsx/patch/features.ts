@@ -6,7 +6,7 @@
  * file has it, and a worksheet the file does not have yet gets all of them.
  */
 import type { CellConditionalFormat } from '../../../workbook/conditional/rule';
-import type { CellValidation } from '../../../workbook/data-validation';
+import type { CellValidation } from '../../../workbook/validation/rule';
 import type { SheetFilter } from '../../../workbook/filter';
 import type { RsfDocument } from '../../../rsf/document';
 import type { Worksheet } from '../../../workbook/worksheet';
@@ -147,7 +147,14 @@ export async function patchFeatures(edit: FeatureEdit, ctx: FeatureContext): Pro
     }
   }
   if (edit.validations) {
-    patchValidations(tail, prefix, edit.validations, sheet, lost('validation'));
+    const stored = (formula: string): string | null => storedFormula(formula, nameInFile);
+    patchValidations(
+      tail,
+      edit.validations,
+      sheet,
+      { prefix, source: { scope }, stored },
+      lost('validation'),
+    );
   }
   if (edit.links) {
     patchLinks(tail, {

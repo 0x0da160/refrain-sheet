@@ -391,7 +391,8 @@ export class Navigator {
     // layer (`app/shortcuts.ts`) except Ctrl+Home / Ctrl+End, which are grid
     // navigation (jump to A1 / the last used cell) and so belong here
     // alongside the other navigation keys below.
-    if (event.altKey && !mod && event.key === 'ArrowDown' && this.openHeaderMenuFromKey(tab, event)) {
+    if (event.altKey && !mod && event.key === 'ArrowDown' && this.openCellMenuFromKey(tab)) {
+      event.preventDefault();
       return;
     }
     if (event.altKey || (mod && event.key !== 'Home' && event.key !== 'End')) {
@@ -418,18 +419,18 @@ export class Navigator {
   }
 
   /**
-   * Alt+Down on a header-row filter cell opens its column menu, the keyboard
-   * route to what the cell's button does. True when it did.
+   * Alt+Down is the keyboard's way to what the button of a cell does: it opens
+   * the column menu of a header-row filter cell, or the values its validation
+   * rule lists. True when it did.
    */
-  private openHeaderMenuFromKey(tab: Tab, event: KeyboardEvent): boolean {
+  private openCellMenuFromKey(tab: Tab): boolean {
     if (!tab.selection) {
       return false;
     }
     const { row, col } = tab.selection;
     if (!this.core.cells.isHeaderFilterCell(tab, row, col)) {
-      return false;
+      return this.core.ruleMarks.openList(tab);
     }
-    event.preventDefault();
     this.core.cells.openColumnMenu(
       tab,
       col,

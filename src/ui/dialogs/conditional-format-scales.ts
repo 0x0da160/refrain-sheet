@@ -7,7 +7,7 @@
 import { t } from '../../app/i18n';
 import { isFormula } from '../../core/formula';
 import { ICON_SET_NAMES, type IconSetName } from '../../core/workbook/conditional/icons';
-import { operandValue } from '../../core/workbook/conditional/operand';
+import { operandValue } from '../../core/workbook/rules/operand';
 import {
   type ColorScaleRule,
   type DataBarRule,
@@ -29,8 +29,8 @@ import {
 } from '../document-colors';
 import { el } from '../dom';
 import { iconPicture } from '../cell/layers';
-import { checkBox, choiceOf, colorRow, type RuleFields, textInput } from './conditional-format-fields';
-import { formCheck, formField, formGrid, formSection } from './form-layout';
+import { colorRow, type RuleFields } from './conditional-format-fields';
+import { checkBox, choiceOf, formCheck, formField, formGrid, formSection, textInput } from './form-layout';
 
 const label = (key: string, params?: Record<string, string | number>): string =>
   t(`dialog.conditionalFormat.${key}`, params);

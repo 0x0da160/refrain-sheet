@@ -108,7 +108,7 @@ function workbookParts(canary) {
       `<cellXfs><xf/><xf fontId="1" numFmtId="200"/></cellXfs></styleSheet>`,
     'xl/worksheets/sheet1.xml':
       `<worksheet><sheetData>${cells.join('')}</sheetData>` +
-      `<dataValidations><dataValidation type="list" sqref="B1" showErrorMessage="1" error="${name}"><formula1>${xml(`"<img src=x>,b"`)}</formula1></dataValidation></dataValidations>` +
+      `<dataValidations><dataValidation type="list" sqref="A1:B1" showErrorMessage="1" error="${name}" showInputMessage="1" promptTitle="${name}" prompt="${name}"><formula1>${xml(`"<img src=x>,b"`)}</formula1></dataValidation></dataValidations>` +
       `<hyperlinks><hyperlink ref="A1" r:id="r3"/><hyperlink ref="A2" r:id="r4"/></hyperlinks><drawing r:id="r1"/></worksheet>`,
     'xl/worksheets/_rels/sheet1.xml.rels': relationships([
       ['r1', 'drawing', '../drawings/drawing1.xml'],

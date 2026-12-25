@@ -345,7 +345,7 @@ describe('rules, filters and objects', () => {
       },
     ];
     sheet.validations = [
-      { ...area, rule: { kind: 'number', min: -5, max: null, integer: true } },
+      { ...area, rule: { kind: 'integer', operator: 'greaterThanOrEqual', value1: '-5' } },
       {
         ...area,
         left: 0,
@@ -353,7 +353,7 @@ describe('rules, filters and objects', () => {
         rule: { kind: 'list', values: ['りんご', 'みかん', 'ぶどう'] },
         required: true,
       },
-      { ...area, bottom: 1, rule: { kind: 'textLength', min: null, max: 4 } },
+      { ...area, bottom: 1, rule: { kind: 'textLength', operator: 'lessThanOrEqual', value1: '4' } },
     ];
     const { back, losses } = await trip(doc);
     expect(losses).toEqual([]);

@@ -3,25 +3,38 @@
  * A worksheet's data validation, as
  * `src/core/interchange/xlsx/read/validations.ts` reads it back.
  */
-import { dateTextSerial } from '../../../workbook/cell/number-format';
-import type { CellValidation, ValidationRule } from '../../../workbook/data-validation';
-import { type Area, areaLabel, LAST_ROW } from '../area';
-import { NO_BOUND } from '../read/validations';
-import { attrs, escapeXml, tag } from '../xml';
-
-/** Longest text a formula, and a list written out in a rule, may hold. */
-const MAX_LITERAL = 255;
-
-/** Text as a formula writes it. */
-const quoted = (text: string): string => `"${text.replace(/"/g, '""')}"`;
+import { outside } from '../../../workbook/rules/area';
+import { takesTwo } from '../../../workbook/rules/operand';
+import {
+  type CellValidation,
+  type MeasuredKind,
+  validationPlaces,
+  type ValidationRule,
+} from '../../../workbook/validation/rule';
+import { type Area, areaLabel, boxAround, overlaps } from '../area';
+import { NO_LIMIT } from '../read/validations';
+import {
+  areasInFile,
+  type FormulaTarget,
+  OperandWriter,
+  quoted,
+  unlessUnwritable,
+  Unwritable,
+} from '../rules/write';
+import { attrs, encodeXString, escapeXml, escapeXString, tag } from '../xml';
+import { MAX_LITERAL_LENGTH } from './formula';
 
 /** The worksheet's data validation. */
-export function dataValidations(rules: readonly CellValidation[], lost: (area: Area) => void): string {
-  const areas = ownAreas(rules.map(validatedArea));
-  const out = rules.flatMap((validation, i) => {
-    const written = areas[i].length === 0 ? '' : dataValidation(validation, areas[i]);
+export function dataValidations(
+  rules: readonly CellValidation[],
+  target: FormulaTarget,
+  lost: (area: Area) => void,
+): string {
+  const areas = ownAreas(rules.map(areasInFile));
+  const out = rules.flatMap((own, i) => {
+    const written = areas[i].length === 0 ? '' : dataValidation(own, areas[i], target);
     if (written === null) {
-      lost(validation);
+      lost(own);
     }
     return written || [];
   });
@@ -30,101 +43,118 @@ export function dataValidations(rules: readonly CellValidation[], lost: (area: A
     : `<dataValidations${attrs({ count: out.length })}>${out.join('')}</dataValidations>`;
 }
 
-/** The cells a rule is for, those the worksheet does not have yet included. */
-export const validatedArea = ({ top, left, bottom, right, toEnd }: CellValidation): Area => ({
-  top,
-  left,
-  bottom: toEnd ? LAST_ROW : bottom,
-  right,
-});
-
 /**
- * What is left of each of `areas` to its rule. Where two rules cover a cell
- * the app goes by the later one, and the format allows only one, so an
+ * What is left to each rule of its ranges in `all`. Where two rules cover a
+ * cell the app goes by the later one, and the format allows only one, so an
  * earlier rule leaves out the cells of the later ones.
  */
-export const ownAreas = (areas: readonly Area[]): Area[][] =>
-  areas.map((area, i) => areas.slice(i + 1).reduce((left, later) => outside(left, later), [area]));
-
-/** The parts of `areas` outside `hole`. */
-export const outside = (areas: readonly Area[], hole: Area): Area[] =>
-  areas.flatMap((area) => without(area, hole));
-
-/** A rule for the cells in `areas`, or null when the format does not have it. */
-export function dataValidation({ rule, required }: CellValidation, areas: readonly Area[]): string | null {
-  const written = validationRule(rule);
-  if (!written) {
-    return null;
-  }
-  const { type, operator, formulas } = written;
-  return tag(
-    'dataValidation',
-    {
-      type,
-      operator,
-      allowBlank: required !== true,
-      showInputMessage: true,
-      showErrorMessage: true,
-      sqref: areas.map(areaLabel).join(' '),
-    },
-    formulas.map((formula, n) => `<formula${n + 1}>${escapeXml(formula)}</formula${n + 1}>`).join(''),
+export function ownAreas(all: ReadonlyArray<readonly Area[]>): Array<readonly Area[]> {
+  const boxes = all.map((areas) => (areas.length === 0 ? null : boxAround(areas)));
+  return all.map((areas, i) =>
+    all.slice(i + 1).reduce((left, later, n) => {
+      const [box, other] = [boxes[i], boxes[i + 1 + n]];
+      return box && other && overlaps(box, other) ? later.reduce(outside, left as Area[]) : left;
+    }, areas),
   );
 }
 
-/** The parts of `area` outside `hole`, at most four. */
-function without(area: Area, hole: Area): Area[] {
-  const top = Math.max(area.top, hole.top);
-  const bottom = Math.min(area.bottom, hole.bottom);
-  if (top > bottom || hole.left > area.right || hole.right < area.left) {
-    return [area];
-  }
-  return [
-    { ...pick(area), bottom: top - 1 },
-    { ...pick(area), top: bottom + 1 },
-    { top, bottom, left: area.left, right: hole.left - 1 },
-    { top, bottom, left: hole.right + 1, right: area.right },
-  ].filter((part) => part.top <= part.bottom && part.left <= part.right);
-}
-
-const pick = ({ top, left, bottom, right }: Area): Area => ({ top, left, bottom, right });
+/** A rule for the cells in `areas`, some of its own, or null when the format does not have it. */
+export const dataValidation = (
+  rule: CellValidation,
+  areas: readonly Area[],
+  target: FormulaTarget,
+): string | null =>
+  unlessUnwritable(() => {
+    // Its formulas are the ones for the first of its cells, which can be another one now.
+    const own = validationPlaces.onAreas(rule, areas) ?? rule;
+    const { required, reaction, error, prompt, hidesList } = own;
+    const { type, operator, formulas, list } = writtenRule(own.rule, new OperandWriter(target));
+    const written = formulas
+      .map((formula, n) => `<formula${n + 1}>${escapeXml(formula)}</formula${n + 1}>`)
+      .join('');
+    const text = (words: string | undefined): string | undefined => words && encodeXString(words);
+    return tag(
+      'dataValidation',
+      {
+        type,
+        errorStyle: reaction === 'none' ? undefined : reaction,
+        operator: operator === 'between' ? undefined : operator,
+        allowBlank: !required,
+        showDropDown: hidesList,
+        showInputMessage: true,
+        showErrorMessage: reaction !== 'none',
+        errorTitle: text(error?.title),
+        error: text(error?.text),
+        promptTitle: text(prompt?.title),
+        prompt: text(prompt?.text),
+        sqref: areas.map(areaLabel).join(' '),
+      },
+      list === undefined ? written : withList(list, written),
+    );
+  });
 
 interface WrittenRule {
-  type: 'list' | 'whole' | 'decimal' | 'textLength' | 'date';
+  type: string;
   operator?: string;
   formulas: string[];
+  /** The values of a list again, where the formula cannot tell one with a comma from two. */
+  list?: string;
 }
 
-function validationRule(rule: ValidationRule): WrittenRule | null {
+/**
+ * A list with a comma in one of its values, in the element that later
+ * versions of the format have for it. Applications without it read `formula`.
+ */
+const withList = (list: string, formula: string): string =>
+  '<mc:AlternateContent xmlns:x12ac="http://schemas.microsoft.com/office/spreadsheetml/2011/1/ac"' +
+  ' xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006">' +
+  `<mc:Choice Requires="x12ac"><x12ac:list>${escapeXString(list)}</x12ac:list></mc:Choice>` +
+  `<mc:Fallback>${formula}</mc:Fallback></mc:AlternateContent>`;
+
+const listed = (value: string): string => (/[",]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value);
+
+const TYPES: Readonly<Record<MeasuredKind, string>> = {
+  number: 'decimal',
+  integer: 'whole',
+  textLength: 'textLength',
+  date: 'date',
+  time: 'time',
+};
+
+function writtenRule(rule: ValidationRule, writer: OperandWriter): WrittenRule {
+  /** Applications refuse a file with a longer formula in a rule. */
+  const short = (formula: string): string => {
+    if (formula.length > MAX_LITERAL_LENGTH) {
+      throw new Unwritable();
+    }
+    return formula;
+  };
   switch (rule.kind) {
+    case 'any':
+      return { type: 'none', formulas: [] };
     case 'list': {
-      const list = rule.values.join(',');
-      // A comma always parts two choices, and spaces around one are dropped.
-      const exact = rule.values.every(
-        (value) => !value.includes(',') && value === value.trim() && value !== '',
-      );
-      return exact && list.length <= MAX_LITERAL ? { type: 'list', formulas: [quoted(list)] } : null;
+      // Spaces around a value are dropped.
+      if (rule.values.some((value) => value !== value.trim())) {
+        throw new Unwritable();
+      }
+      const formulas = [quoted(rule.values.join(','))];
+      return rule.values.some((value) => value.includes(','))
+        ? { type: 'list', formulas, list: rule.values.map(listed).join(',') }
+        : { type: 'list', formulas };
     }
-    case 'number':
-      return { type: rule.integer ? 'whole' : 'decimal', ...bounds(rule.min, rule.max, -NO_BOUND) };
-    case 'textLength':
-      return { type: 'textLength', ...bounds(rule.min, rule.max, 0) };
-    case 'date': {
-      const serial = (text: string | null): number | null => (text === null ? null : dateTextSerial(text));
-      return { type: 'date', ...bounds(serial(rule.min), serial(rule.max), 1) };
+    case 'source':
+      return { type: 'list', formulas: [short(writer.formula(rule.formula))] };
+    case 'formula':
+      return { type: 'custom', formulas: [short(writer.formula(rule.formula))] };
+    default: {
+      const { kind, operator, value1 = '', value2 = '' } = rule;
+      const type = TYPES[kind];
+      if (operator === undefined) {
+        const least = String(NO_LIMIT[kind] ?? 0).toUpperCase();
+        return { type, operator: 'greaterThanOrEqual', formulas: [least] };
+      }
+      const values = takesTwo(operator) ? [value1, value2] : [value1];
+      return { type, operator, formulas: values.map((value) => short(writer.operand(value))) };
     }
   }
-}
-
-/** The operator and operands for a lowest and a highest value; with neither, anything from `least` up. */
-function bounds(
-  min: number | null,
-  max: number | null,
-  least: number,
-): { operator?: string; formulas: string[] } {
-  if (min !== null && max !== null) {
-    return { formulas: [String(min), String(max)] }; // `between`, the operator left out
-  }
-  return max !== null
-    ? { operator: 'lessThanOrEqual', formulas: [String(max)] }
-    : { operator: 'greaterThanOrEqual', formulas: [String(min ?? least)] };
 }

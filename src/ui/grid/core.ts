@@ -16,6 +16,7 @@
  * - `navigation` — `Navigator` (./navigation.ts)
  * - `objects` — `ObjectLayer` (./object-layer.ts)
  * - `linkBar` — `LinkBar` (./link-bar.ts)
+ * - `ruleMarks` — `RuleMarks` (./rule-marks.ts)
  *
  * Collaborators reach each other through the core (`this.core.renderer`),
  * never by importing one another, so the import graph stays a star.
@@ -54,6 +55,7 @@ import { DragOperations } from './drag-operations';
 import { AutoFitter } from './auto-fitter';
 import { Navigator } from './navigation';
 import { LinkBar } from './link-bar';
+import { RuleMarks } from './rule-marks';
 import { ObjectLayer } from './objects/layer';
 import { partButton } from '../components/button';
 
@@ -114,6 +116,7 @@ export class GridCore {
   readonly navigation: Navigator;
   readonly objects: ObjectLayer;
   readonly linkBar: LinkBar;
+  readonly ruleMarks: RuleMarks;
 
   readonly element: HTMLElement;
   readonly canvas: HTMLElement;
@@ -171,9 +174,8 @@ export class GridCore {
     prevRefTarget: FormulaRefTarget | null;
     /** Re-derives the highlighted formula references from the field value. */
     updateRefs: () => void;
-    /** The dropdown of allowed values, and the full set it picks from — see `refreshValidationPicker`. */
+    /** The values the cell's validation rule lists. */
     picker: ValidationPicker;
-    pickerValues: readonly string[] | null;
     /** Formatting parts of the text (RSF grid worksheets only) — see `RichCellEditor`. */
     rich: RichCellEditor | null;
     /** Whether typed line breaks grow the row (the setting, read when the editor opened). */
@@ -299,6 +301,7 @@ export class GridCore {
     this.navigation = new Navigator(this);
     this.objects = new ObjectLayer(this);
     this.linkBar = new LinkBar(this);
+    this.ruleMarks = new RuleMarks(this);
     this.element = el('div', {
       className: 'grid-container',
       attrs: { tabindex: '0', role: 'grid', 'data-tooltip-slow': '' },
@@ -400,12 +403,20 @@ export class GridCore {
       this.measureCell,
       this.sink,
       this.linkBar.element,
+      this.ruleMarks.button,
+      this.ruleMarks.note,
     );
     this.element.append(this.canvas, this.editorHint, this.zoomLive);
 
     this.offKeyboardOpenChange = onKeyboardOpenChange((open) => this.navigation.keyboardOpenChanged(open));
     this.offKeyboardResize = onKeyboardResize(() => this.navigation.keyboardResized());
     this.wireEvents();
+  }
+
+  /** Show, move or hide what is beside the selected cell of `tab`. */
+  refreshBesideCell(tab: Tab | null): void {
+    this.linkBar.refresh(tab);
+    this.ruleMarks.refresh(tab);
   }
 
   /** Attach the grid's DOM listeners, each routed to the collaborator that handles it. */

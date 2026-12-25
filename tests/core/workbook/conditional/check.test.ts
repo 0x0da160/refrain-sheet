@@ -2,14 +2,12 @@
 /** Which conditional formatting rules a worksheet takes, whoever made them. */
 import { describe, expect, it } from 'vitest';
 import { validateConditionalFormat } from '../../../../src/core/workbook/conditional/check';
-import {
-  type CellConditionalFormat,
-  type ConditionalFormatRule,
-  conditionalFormatListsEqual,
-  isOnRange,
-  MAX_CONDITIONAL_FORMAT_VALUE_LENGTH,
-  placedOn,
+import type {
+  CellConditionalFormat,
+  ConditionalFormatRule,
 } from '../../../../src/core/workbook/conditional/rule';
+import { sameRules, isOnRange, placedOn } from '../../../../src/core/workbook/rules/area';
+import { MAX_OPERAND_LENGTH } from '../../../../src/core/workbook/rules/operand';
 
 const style = { backgroundColor: '#ff0000' };
 const range = { top: 0, left: 0, bottom: 2, right: 0 };
@@ -57,7 +55,7 @@ const RULES: Record<string, ConditionalFormatRule[]> = {
     {
       kind: 'text',
       operator: 'contains',
-      text: 'x'.repeat(MAX_CONDITIONAL_FORMAT_VALUE_LENGTH + 1),
+      text: 'x'.repeat(MAX_OPERAND_LENGTH + 1),
       style,
     },
     { kind: 'repeat', which: 'duplicate', style: { textColor: 'red' } },
@@ -143,8 +141,8 @@ describe('the places of a rule', () => {
       rule: { style: { ...style }, value1: 'yes', operator: 'equal', kind: 'compare', value2: undefined },
       ...range,
     };
-    expect(conditionalFormatListsEqual([cf], [other])).toBe(true);
-    expect(conditionalFormatListsEqual([cf], [{ ...cf, stop: true }])).toBe(false);
-    expect(conditionalFormatListsEqual([cf], [])).toBe(false);
+    expect(sameRules([cf], [other])).toBe(true);
+    expect(sameRules([cf], [{ ...cf, stop: true }])).toBe(false);
+    expect(sameRules([cf], [])).toBe(false);
   });
 });

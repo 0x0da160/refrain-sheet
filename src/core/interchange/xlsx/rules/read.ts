@@ -1,0 +1,75 @@
+// SPDX-License-Identifier: MIT
+/**
+ * What reading the rules for ranges of an `.xlsx` worksheet, conditional
+ * formats and data validation, has in common: their formulas, which are the
+ * ones for the first cell of the range around all of a rule's, and which of
+ * its cells the worksheet of the app has.
+ */
+import { type AstNode, parseFormula, partsOf } from '../../../formula';
+import { lookupFunction } from '../../../formula/functions';
+import type { RangedRule } from '../../../workbook/rules/area';
+import { type Operand, operandOf } from '../../../workbook/rules/operand';
+import type { RulePlaces } from '../../../workbook/rules/places';
+import type { Worksheet } from '../../../workbook/worksheet';
+import { type Area, boxAround, clipArea } from '../area';
+import { constantOf } from '../cell-reader';
+import { type FormulaScope, translateFormula } from '../read/formula';
+
+export class OperandReader {
+  /** The rule has something that the app cannot do all of. */
+  changed = false;
+
+  constructor(
+    /** The range around all of the rule's. */
+    protected readonly box: Area,
+    private readonly scope: FormulaScope,
+  ) {}
+
+  /** A formula of the file as the app writes it, or null for one that reads another file or cannot be written. */
+  formula(text: string | undefined): string | null {
+    const source = (text ?? '').trim().replace(/^=/, '');
+    const { top, left } = this.box;
+    const translated = source === '' ? null : translateFormula(source, this.scope, top, left);
+    if (!translated?.ok) {
+      return null;
+    }
+    const parsed = parseFormula(translated.src);
+    this.changed ||= !parsed.ok || !isComputed(parsed.ast);
+    return translated.src;
+  }
+
+  /** What a value of a rule stands for: a constant, or a formula. */
+  operand(text: string | undefined): Operand | null {
+    const src = this.formula(text);
+    const parsed = src === null ? null : parseFormula(src);
+    const constant = parsed?.ok ? constantOf(parsed.ast) : null;
+    return constant ? operandOf(constant) : src;
+  }
+}
+
+/** Most ranges a rule of a file can have. */
+const MAX_AREAS = 1000;
+
+/** Whether the app has every function of a formula. */
+const isComputed = (ast: AstNode): boolean =>
+  (ast.kind !== 'call' || lookupFunction(ast.name) !== null) && partsOf(ast).every(isComputed);
+
+/** A rule of the file for `areas` on `sheet`, or null when it has none of their cells, or too many areas. */
+export function placedRule<T extends RangedRule>(
+  places: RulePlaces<T>,
+  rule: Omit<T, keyof RangedRule>,
+  areas: readonly Area[],
+  sheet: Worksheet,
+): T | null {
+  if (areas.length > MAX_AREAS) {
+    return null;
+  }
+  const { rowCount, columnCount } = sheet;
+  const box = boxAround(areas);
+  const toEnd = rowCount > 1 && box.bottom >= rowCount ? { toEnd: true } : {};
+  // The range the first cell was in can be one of those that are not there.
+  return places.onAreas(
+    { ...rule, ...box, ...toEnd } as unknown as T,
+    areas.flatMap((area) => clipArea(area, rowCount, columnCount) ?? []),
+  );
+}

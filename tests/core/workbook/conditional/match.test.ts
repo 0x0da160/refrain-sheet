@@ -11,8 +11,9 @@ import {
   saysYes,
 } from '../../../../src/core/workbook/conditional/match';
 import { RuleNumbers, repeatedKeys, repeatKey } from '../../../../src/core/workbook/conditional/numbers';
-import { operandOf, operandValue } from '../../../../src/core/workbook/conditional/operand';
-import type { Comparison, Period } from '../../../../src/core/workbook/conditional/rule';
+import { operandOf, operandValue } from '../../../../src/core/workbook/rules/operand';
+import type { Period } from '../../../../src/core/workbook/conditional/rule';
+import type { Comparison } from '../../../../src/core/workbook/rules/operand';
 
 const num = (value: number): FormulaValue => ({ type: 'number', value });
 const str = (value: string): FormulaValue => ({ type: 'string', value });

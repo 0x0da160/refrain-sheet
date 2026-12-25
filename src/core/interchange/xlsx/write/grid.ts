@@ -165,12 +165,13 @@ class GridWriter {
       book.name('_xlnm.Print_Area', index, this.within(sheet.printArea));
     }
     const { styles } = book;
+    const stored = (formula: string): string | null => storedFormula(formula, this.nameInFile);
     const formats = conditionalFormats(
       sheet.conditionalFormats,
       {
         differentialIndex: (style) => styles.differentialIndex(style),
         differential: (style) => styles.differential(style),
-        stored: (formula) => storedFormula(formula, this.nameInFile),
+        stored,
         sheet: sheet.name,
       },
       index,
@@ -181,7 +182,7 @@ class GridWriter {
       this.filter(),
       mergeCells(sheet.merges),
       formats.main,
-      dataValidations(sheet.validations, lost('validation')),
+      dataValidations(sheet.validations, { stored, sheet: sheet.name }, lost('validation')),
       // `HYPERLINK` is written as its value (`formula.ts`), so where it leads now goes with that.
       hyperlinks(withLinks(linksOfFormulas(ctx.doc, sheet), sheet.links), {
         sheetName: this.nameInFile,

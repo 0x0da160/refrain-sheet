@@ -9,19 +9,18 @@ import { coerceToText, EMPTY_VALUE, errorValue, type FormulaValue } from '../../
 import type { Worksheet } from '../worksheet';
 import { compares, hasText, holds, isInPeriod, saysYes } from './match';
 import { repeatedKeys, repeatKey, RuleNumbers } from './numbers';
-import { movedAst, operandValue } from './operand';
+import { movedAst, operandValue } from '../rules/operand';
 import {
-  areasOf,
   type CellConditionalFormat,
   type ConditionalStyle,
-  covers,
   type IconChoice,
   isStyled,
   type Limit,
-  type Operand,
   type ScaleRule,
   type StyledRule,
 } from './rule';
+import { areasOf, covers } from '../rules/area';
+import type { Operand } from '../rules/operand';
 import { barOf, type CellBar, iconFor, scaleColor } from './scale';
 import { stylesTogether } from './style';
 

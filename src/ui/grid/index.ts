@@ -270,7 +270,7 @@ export class Grid {
 
   /** Commit the inline editor if open. */
   commitEditor(): void {
-    return this.core.editing.commitEditor();
+    this.core.editing.commitEditor();
   }
 
   /** The phone input bar's Apply or Cancel: see `EditSession.finishEditing`. */

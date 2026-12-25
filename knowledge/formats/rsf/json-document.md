@@ -75,6 +75,7 @@ the same content is the same document.
 | `styles`             | object           | Cell formatting keyed by A1 reference (below).                                           |
 | `comments`           | object           | Cell comments keyed by A1 reference: `{ "B2": "text" }` (at most 2,000 characters each). |
 | `validations`        | array of objects | Grid only: data-validation rules (below), at most 64. Left out when none.                |
+| `validationRules`    | array of objects | Grid only: the same rules when `validations` cannot say them all (below), at most 1,000. |
 | `conditionalFormats` | array of objects | Grid only: conditional-formatting rules (below), at most 1,000. Left out when none.      |
 | `objects`            | array of objects | Grid only: shapes over the grid (below), bottom to top, at most 1,000. Left out if none. |
 | `paper`              | integer          | Grid only: makes it a grid-paper sheet (below), the side of one square in px (8–64).     |
@@ -529,6 +530,46 @@ else — an unknown `type`, a `list` with `type`/`min`/`max`/`integer`,
 key on a source worksheet — is `bad-shape`; more than 64 rules or 500
 values is `too-large`. Releases older than this key ignore it and apply no
 rules.
+
+`validationRules` came later (`src/core/rsf/validations.ts`). When the entries
+above say everything about every rule of the worksheet, `validations` is
+written; otherwise all of the rules are in `validationRules`, in the same order,
+and `validations` is left out. A reader goes by `validationRules` when both are
+there. An entry has:
+
+| Key               | Type   | Meaning                                                                                                           |
+| ----------------- | ------ | ----------------------------------------------------------------------------------------------------------------- |
+| `range`, `areas`  | string | The cells, as for [conditional formats](#conditional-formats)                                                     |
+| `toEnd`           | `true` | Rows added below the last one belong to the rule too                                                              |
+| `required`        | `true` | A blank cell breaks the rule                                                                                      |
+| `reaction`        | string | What happens to a typed value that breaks the rule: `warning`, `information` or `none` keep it; absent refuses it |
+| `error`, `prompt` | object | `{ "title"?, "text"? }`: what is said then, and while a cell is selected (at most 32 and 255 characters)          |
+| `hidesList`       | `true` | The cells have no button for the list                                                                             |
+| `rule`            | object | The values that are allowed                                                                                       |
+
+| `kind`                                            | Other keys                      | The cell must be                                               |
+| ------------------------------------------------- | ------------------------------- | -------------------------------------------------------------- |
+| `any`                                             |                                 | anything; for a rule that only has a message                   |
+| `list`                                            | `values`                        | one of the values, as for `list` above                         |
+| `source`                                          | `formula`                       | one of the values of the cells the formula gives               |
+| `number`, `integer`, `date`, `time`, `textLength` | `operator`?, `value1`, `value2` | of that kind, and compare with the values as the operator says |
+| `formula`                                         | `formula`                       | one for which the formula is `TRUE` or a number other than 0   |
+
+`operator`, `value1` and `value2` are the ones of
+[conditional formats](#conditional-formats): what a person types into a cell, or
+a formula written for the first cell of `range`. `textLength` always has an
+operator.
+
+```json
+"validationRules": [
+  { "range": "B2:B40", "rule": { "kind": "source", "formula": "=Lists!$A$2:$A$9" } },
+  { "range": "C2:C40", "toEnd": true, "reaction": "warning", "error": { "text": "Please check the date" }, "rule": { "kind": "date", "operator": "greaterThanOrEqual", "value1": "=TODAY()" } }
+]
+```
+
+A rule whose `kind`, `operator` or `reaction` the reader does not know is
+skipped and the rest of the file loads. Anything else is refused as for
+`validations`. Releases older than this key ignore it and apply no rules.
 
 ### Conditional formats
 

@@ -44,7 +44,7 @@ export function startApp(): void {
   // Changes the application makes on the user's behalf (e.g. enabling wrapping
   // because a cell now holds a line break) are announced politely, never with a
   // blocking dialog. The toast surface is a polite live region.
-  state.announce = (message) => toasts.notify(message, 'info');
+  state.announce = (message, kind = 'info') => toasts.notify(message, kind);
   const loadingOverlay = new LoadingOverlay();
   let findBar: FindBar | null = null;
   let grid: Grid | null = null;

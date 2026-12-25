@@ -8,7 +8,7 @@ import type { CellRange } from '../../core/clipboard';
 import { type EditorDocument, isWorkbook } from '../../core/editor-document';
 import { isFormula } from '../../core/formula';
 import { applyCellStylePatch, type CellStyle, type NumberFormat } from '../../core/workbook/cell/style';
-import { findValidation } from '../../core/workbook/data-validation';
+import { findValidation } from '../../core/workbook/validation/rule';
 import { isTableHeader } from '../../core/workbook/entered-format';
 import type { DayInYear } from '../../core/workbook/date-years';
 import {
@@ -45,16 +45,39 @@ function taken(
     return null;
   }
   const own = isNew ? undefined : doc.getStyle(row, col)?.numberFormat;
+  const listed = isNew ? null : choiceAt(doc, row, col, text, typed);
+  if (listed) {
+    return own ? { input: listed.input } : listed;
+  }
   const entered = enteredInput(text, own, { year: thisYear(), typed, chosen: year });
-  return entered && (isNew || !keepsText(doc, row, col)) ? entered : null;
+  return entered && (isNew || !isColumnName(doc, row, col)) ? entered : null;
 }
 
 const thisYear = (): number => new Date().getFullYear();
 
-/** The entries of a list are chosen as they are written, and the name of a table's column is a text. */
-const keepsText = (doc: RsfDocument, row: number, col: number): boolean =>
-  findValidation(doc.validations, row, col)?.rule.kind === 'list' ||
+/** The name of a table's column is a text. */
+const isColumnName = (doc: RsfDocument, row: number, col: number): boolean =>
   isTableHeader(doc.activeSheet, { row, col });
+
+/**
+ * What the cell gets when `text` is one of the values its validation rule
+ * lists, or null: a value written out in the rule as it is written, and one
+ * that comes from cells as it is there.
+ */
+function choiceAt(
+  doc: RsfDocument,
+  row: number,
+  col: number,
+  text: string,
+  typed = true,
+): EnteredInput | null {
+  const own = findValidation(doc.validations, row, col);
+  const kind = own?.rule.kind;
+  if (!own || (kind !== 'list' && !(typed && kind === 'source'))) {
+    return null;
+  }
+  return doc.validationChoices(own, row, col).find((choice) => choice.text === text)?.entered ?? null;
+}
 
 /**
  * The days that `text`, typed into a cell, can name when it has no year, and
@@ -68,7 +91,8 @@ export function yearChoices(
   text: string,
 ): { days: DayInYear[]; taken: number | null } {
   const year = thisYear();
-  const isDate = hasCells(doc) && !isFormula(text) && !keepsText(doc, row, col);
+  const isDate =
+    hasCells(doc) && !isFormula(text) && !isColumnName(doc, row, col) && !choiceAt(doc, row, col, text);
   const days = isDate ? daysWithoutYear(text, doc.getStyle(row, col)?.numberFormat, year) : [];
   const isTaken = days.some((day) => day.year === year) && text !== textToEdit(doc, row, col);
   return { days, taken: isTaken ? year : null };

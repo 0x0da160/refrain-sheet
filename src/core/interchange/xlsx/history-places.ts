@@ -14,12 +14,6 @@ import {
   sheetNameKey,
 } from '../../formula';
 import type { PrintArea } from '../../print-layout';
-import {
-  moveValidations,
-  type RangedRule,
-  shiftValidationsForDelete,
-  shiftValidationsForInsert,
-} from '../../workbook/data-validation';
 import type { HistoryEntry, Operation } from '../../workbook/history';
 import {
   type MergedRange,
@@ -29,13 +23,10 @@ import {
 } from '../../workbook/merged-cells';
 import { movePrintArea, shiftPrintAreaForDelete, shiftPrintAreaForInsert } from '../../workbook/print-area';
 import { followCharts } from '../../workbook/chart/follow';
-import {
-  formatsAfterDelete,
-  formatsAfterInsert,
-  formatsAfterMove,
-  withFormulas,
-} from '../../workbook/conditional/places';
-import type { CellConditionalFormat } from '../../workbook/conditional/rule';
+import { formatPlaces } from '../../workbook/conditional/rule';
+import type { RangedRule } from '../../workbook/rules/area';
+import type { RulePlaces } from '../../workbook/rules/places';
+import { validationPlaces } from '../../workbook/validation/rule';
 import {
   moveObjects,
   type SheetObject,
@@ -112,42 +103,26 @@ type AxisChange = Extract<PlaceChange, { kind: 'axis' }>;
 const axisChanges = (sheetId: string, changes: readonly PlaceChange[]): AxisChange[] =>
   changes.filter((change): change is AxisChange => change.kind === 'axis' && change.sheetId === sheetId);
 
-/** The validations of the worksheet `sheetId` after `changes`. */
-export const rulesNow = <T extends RangedRule>(
-  rules: readonly T[],
-  sheetId: string,
-  changes: readonly PlaceChange[],
-): readonly T[] =>
-  axisChanges(sheetId, changes).reduce<readonly T[]>((now, { axis, step }) => {
-    const side = axis === 'rows' ? 'row' : 'col';
-    const { at, count } = step;
-    return step.kind === 'move'
-      ? moveValidations(now, side, at, count, step.to)
-      : (step.kind === 'insert' ? shiftValidationsForInsert : shiftValidationsForDelete)(
-          now,
-          side,
-          at,
-          count,
-        );
-  }, rules);
+/** The rules of the worksheet `sheetId` after `changes`, with their formulas as those of cells. */
+const rulesNow =
+  <T extends RangedRule>(places: RulePlaces<T>) =>
+  (rules: readonly T[], sheetId: string, changes: readonly PlaceChange[]): readonly T[] =>
+    changes.reduce<readonly T[]>((now, change) => {
+      if (change.kind !== 'axis' || change.sheetId !== sheetId) {
+        return places.withFormulas(now, (formula) => inputAfter(formula, sheetId, change));
+      }
+      const { sheet, axis, step } = change;
+      const side = axis === 'rows' ? 'row' : 'col';
+      const { at, count } = step;
+      return step.kind === 'move'
+        ? places.afterMove(now, sheet, side, at, count, step.to)
+        : step.kind === 'insert'
+          ? places.afterInsert(now, sheet, side, at, count)
+          : places.afterDelete(now, sheet, side, at, count);
+    }, rules);
 
-/** The conditional formats of the worksheet `sheetId` after `changes`, with their formulas as those of cells. */
-export const formatsNow = (
-  formats: readonly CellConditionalFormat[],
-  sheetId: string,
-  changes: readonly PlaceChange[],
-): readonly CellConditionalFormat[] =>
-  changes.reduce<readonly CellConditionalFormat[]>((now, change) => {
-    if (change.kind !== 'axis' || change.sheetId !== sheetId) {
-      return withFormulas(now, (formula) => inputAfter(formula, sheetId, change));
-    }
-    const { sheet, axis, step } = change;
-    const side = axis === 'rows' ? 'row' : 'col';
-    const { at, count } = step;
-    return step.kind === 'move'
-      ? formatsAfterMove(now, sheet, side, at, count, step.to)
-      : (step.kind === 'insert' ? formatsAfterInsert : formatsAfterDelete)(now, sheet, side, at, count);
-  }, formats);
+export const formatsNow = rulesNow(formatPlaces);
+export const validationsNow = rulesNow(validationPlaces);
 
 type Side = 'row' | 'col';
 type Shift<T> = (value: T, side: Side, at: number, count: number) => T;

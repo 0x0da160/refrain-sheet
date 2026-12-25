@@ -6,22 +6,20 @@
  * new one is written as in a new file. Rules the app has nothing like stay.
  */
 import type { DisplayLanguageId } from '../../../workbook/display-language';
-import {
-  areasOf,
-  type CellConditionalFormat,
-  type ConditionalFormatRule,
-} from '../../../workbook/conditional/rule';
+import type { CellConditionalFormat, ConditionalFormatRule } from '../../../workbook/conditional/rule';
+import { areasOf } from '../../../workbook/rules/area';
 import type { Worksheet } from '../../../workbook/worksheet';
-import { type Area, isPartOnSheet, readAreas } from '../area';
+import { type Area, readAreas } from '../area';
 import { attrOf, innerText, mapExtensions, mapList, mapTags, onTag } from '../move/xml';
 import { putTogether, takeApart, withAttr } from '../raw-xml';
+import { areSameCells, sameAs, textOf } from '../rules/match';
+import { areasInFile } from '../rules/write';
 import type { SheetTail } from '../sheet/tail';
 import { differentialFormat } from '../write/styles';
 import { numAttr, parseXml, type XmlNode } from '../xml';
 import { type FormatSource, laterId, placedFormat, readFormat } from './read';
 import {
   formatId,
-  formattedAreas,
   type FormatTarget,
   LATER_FORMATS,
   laterBlock,
@@ -61,31 +59,6 @@ interface FileRule {
 function priorityOf(xml: string): { priority: number; was: number } {
   const priority = numAttr(attrOf(xml, 'priority')) ?? 0;
   return { priority, was: priority };
-}
-
-/** Text that does not depend on the order of the fields of `value` or the case of its colors. */
-const textOf = (value: unknown): string =>
-  JSON.stringify(value, (_, own: unknown) =>
-    own !== null && typeof own === 'object' && !Array.isArray(own)
-      ? Object.fromEntries(Object.entries(own).sort(([a], [b]) => (a < b ? -1 : 1)))
-      : typeof own === 'string' && own.startsWith('#')
-        ? own.toLowerCase()
-        : own,
-  );
-
-/** For each of `now` the place of the same rule in `before`, or -1 for a new one. */
-function sameAs(
-  before: readonly CellConditionalFormat[],
-  now: readonly CellConditionalFormat[],
-): readonly number[] {
-  const places = new Map<string, number[]>();
-  before.forEach((cf, i) => {
-    const key = textOf(cf);
-    const known = places.get(key);
-    if (known) known.push(i);
-    else places.set(key, [i]);
-  });
-  return now.map((cf) => places.get(textOf(cf))?.shift() ?? -1);
 }
 
 /** The rules in the lists of `tail`, in the order they stand there, with the lists as they are now. */
@@ -272,7 +245,7 @@ export function patchConditionalFormats(
       const rule = {
         main: main || null,
         later: later || null,
-        areas: formattedAreas(cf),
+        areas: areasInFile(cf),
         priority: 0,
         was: null,
       };
@@ -355,22 +328,7 @@ function asWritten(
   const differential = look ? [styles.readDifferential(look)] : [];
   const details = written.main && written.later ? parseXml(written.later) : null;
   const own = { ...source, styles: { ...styles, differential } };
-  return readFormat(node, formattedAreas(cf), own, details ?? undefined)?.rule ?? cf.rule;
-}
-
-/** Whether the ranges `own` are what a worksheet of `rows` × `cols` has of those of the file, some of which it may not have. */
-function areSameCells(
-  own: readonly Area[],
-  inFile: readonly Area[],
-  { rowCount, columnCount }: Worksheet,
-): boolean {
-  let at = 0;
-  for (const area of inFile) {
-    if (at < own.length && isPartOnSheet(own[at], area, rowCount, columnCount)) {
-      at += 1;
-    }
-  }
-  return at === own.length;
+  return readFormat(node, areasInFile(cf), own, details ?? undefined)?.rule ?? cf.rule;
 }
 
 /** The rule of the file that each of `before` was read from, by its place there, as far as one is found. */

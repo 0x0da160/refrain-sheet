@@ -11,7 +11,7 @@ import { columnIndexes, type FormulaScope, type TableInfo } from './formula';
 import type { LossLog } from '../losses';
 import type { XlsxPackage } from '../package';
 import { ScanBudget } from '../scan-budget';
-import { boolAttr, child, childrenOf, descend, numAttr, type XmlNode } from '../xml';
+import { boolAttr, child, childrenOf, decodeXString, descend, numAttr, type XmlNode } from '../xml';
 
 export interface BookSheet {
   /** The worksheet's name in the app, and in the file. */
@@ -185,7 +185,7 @@ function readTables(pack: XlsxPackage, path: string, sheet: string, out: Map<str
       headerRows: numAttr(node.attrs.headerRowCount) ?? 1,
       totalRows: numAttr(node.attrs.totalsRowCount) ?? 0,
       columns: columnIndexes(
-        childrenOf(child(node, 'tableColumns'), 'tableColumn').map((c) => c.attrs.name ?? ''),
+        childrenOf(child(node, 'tableColumns'), 'tableColumn').map((c) => decodeXString(c.attrs.name ?? '')),
       ),
     });
   }

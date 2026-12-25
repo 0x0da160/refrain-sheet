@@ -89,7 +89,7 @@ export class PointerInput {
     this.core.drags.endMove();
     this.core.drags.endAxisMove();
     this.core.autoScroll.stop();
-    this.core.linkBar.refresh(this.core.state.activeTab);
+    this.core.refreshBesideCell(this.core.state.activeTab);
   }
 
   onMouseDown(event: MouseEvent): void {

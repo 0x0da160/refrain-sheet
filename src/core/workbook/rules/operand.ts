@@ -4,9 +4,36 @@
  * formula, which is worked out for each cell the rule is for.
  */
 import { type AstNode, isFormula, parseFormula, shiftFormulaRefs } from '../../formula';
+import { serialToParts } from '../../formula/date';
 import { momentFromText, numberFromText } from '../../formula/text-number';
-import { type FormulaValue, literalToValue } from '../../formula/value';
-import type { Operand } from './rule';
+import { type FormulaValue, literalToValue, MAX_FORMULA_LENGTH } from '../../formula/value';
+
+/**
+ * A value a rule compares with, as a person types it into a cell: a number,
+ * a date, text, or a formula that begins with `=`. The references of a
+ * formula are the ones for the first cell of the rule, the left top one of
+ * its ranges taken together, and move along with the others.
+ */
+export type Operand = string;
+
+/** Longest value or text a rule can hold; a formula can be as long as one in a cell. */
+export const MAX_OPERAND_LENGTH = 2000;
+
+export const COMPARISONS = [
+  'greaterThan',
+  'greaterThanOrEqual',
+  'lessThan',
+  'lessThanOrEqual',
+  'equal',
+  'notEqual',
+  'between',
+  'notBetween',
+] as const;
+export type Comparison = (typeof COMPARISONS)[number];
+
+/** Whether a comparison has a second value. */
+export const takesTwo = (operator: Comparison): boolean =>
+  operator === 'between' || operator === 'notBetween';
 
 /** The value typed text stands for: a number (`1,000`, `50%`), a date, TRUE or FALSE, or the text itself. */
 export function operandValue(operand: Operand): FormulaValue {
@@ -21,6 +48,18 @@ export function operandValue(operand: Operand): FormulaValue {
   const number = numberFromText(operand) ?? momentFromText(operand);
   return number === null ? value : { type: 'number', value: number };
 }
+
+/**
+ * Whether an operand is something, of an allowed length. A formula need not be
+ * one the app can read, as in a cell: a later release may have more functions.
+ */
+export const isOperand = (operand: Operand | undefined): operand is Operand =>
+  operand !== undefined &&
+  operand.trim() !== '' &&
+  operand.length <= (isFormula(operand) ? MAX_FORMULA_LENGTH : MAX_OPERAND_LENGTH);
+
+export const isNumberOrFormula = (operand: Operand | undefined): boolean =>
+  isOperand(operand) && (isFormula(operand) || operandValue(operand).type === 'number');
 
 /** Text as a formula writes it. */
 const quoted = (text: string): string => `"${text.replace(/"/g, '""')}"`;
@@ -43,6 +82,22 @@ export function operandOf(value: FormulaValue): Operand | null {
     default:
       return null;
   }
+}
+
+const two = (n: number): string => String(n).padStart(2, '0');
+
+/** The operand that names the date or the time `serial` is (`2026-01-05`, `09:30`), or its number when none is exactly it. */
+export function momentOperand(kind: 'date' | 'time', serial: number): Operand {
+  const parts = serialToParts(serial);
+  const number = String(serial);
+  if (!parts) {
+    return number;
+  }
+  const { year, month, day, hours, minutes, seconds } = parts;
+  const time = `${two(hours)}:${two(minutes)}${seconds === 0 ? '' : `:${two(seconds)}`}`;
+  const date = `${year}-${two(month)}-${two(day)}`;
+  const texts = kind === 'time' ? [time] : [date, `${date} ${time}`];
+  return texts.find((text) => momentFromText(text) === serial) ?? number;
 }
 
 /** Parsed formulas by their text, one for each column they were moved to. */

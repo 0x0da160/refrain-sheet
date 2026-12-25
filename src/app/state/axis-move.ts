@@ -7,17 +7,10 @@ import type {
   Operation,
   StyleChange,
 } from '../../core/workbook/history';
-import {
-  moveValidations,
-  shiftValidationsForDelete,
-  shiftValidationsForInsert,
-  type RangedRule,
-} from '../../core/workbook/data-validation';
-import {
-  formatsAfterDelete,
-  formatsAfterInsert,
-  formatsAfterMove,
-} from '../../core/workbook/conditional/places';
+import { formatPlaces } from '../../core/workbook/conditional/rule';
+import type { RangedRule } from '../../core/workbook/rules/area';
+import type { RulePlaces } from '../../core/workbook/rules/places';
+import { validationPlaces } from '../../core/workbook/validation/rule';
 import type { RsfDocument } from '../../core/rsf/document';
 import type { Worksheet } from '../../core/workbook/worksheet';
 import { showsSheet } from '../../core/workbook/chart/follow';
@@ -44,7 +37,7 @@ import {
 } from '../../core/workbook/sheet/links';
 import { moveTables, shiftTablesForDelete, shiftTablesForInsert } from '../../core/workbook/sheet/tables';
 import { colWidthsAt } from './col-widths';
-import { formatRewrites } from './conditional-formats';
+import { ruleRewrites } from './rule-rewrites';
 import { placeRewrites } from './links';
 
 /**
@@ -119,7 +112,7 @@ export function planAxisMove(
   const others = [
     ...otherSheetRewrites(doc, sheetId, rewrite),
     ...placeRewrites(doc, rewrite, sheetId),
-    ...formatRewrites(
+    ...ruleRewrites(
       doc.sheets.filter(({ id }) => id !== sheetId),
       rewrite,
     ),
@@ -206,6 +199,9 @@ function rangedOps(
   const area = sheet.printArea;
   const lines = axis === 'row' ? sheet.hiddenRows : sheet.hiddenCols;
   const dest = to > from ? to - count : to;
+  /** Where the delete and insert alone leave the rules. */
+  const structuralMove = <T extends RangedRule>(places: RulePlaces<T>, own: readonly T[]): T[] =>
+    places.afterInsert(places.afterDelete(own, sheet.name, axis, from, count), sheet.name, axis, dest, count);
   return {
     snapshot: [
       { type: 'validations', before: rules, after: rules, sheetId },
@@ -220,20 +216,14 @@ function rangedOps(
     placed: [
       {
         type: 'validations',
-        before: structuralMove(rules, axis, from, count, to),
-        after: moveValidations(rules, axis, from, count, to),
+        before: structuralMove(validationPlaces, rules),
+        after: validationPlaces.afterMove(rules, sheet.name, axis, from, count, to),
         sheetId,
       },
       {
         type: 'conditionalFormats',
-        before: formatsAfterInsert(
-          formatsAfterDelete(formats, sheet.name, axis, from, count),
-          sheet.name,
-          axis,
-          dest,
-          count,
-        ),
-        after: formatsAfterMove(formats, sheet.name, axis, from, count, to),
+        before: structuralMove(formatPlaces, formats),
+        after: formatPlaces.afterMove(formats, sheet.name, axis, from, count, to),
         sheetId,
       },
       {
@@ -300,18 +290,6 @@ function otherSheetRewrites(
     }
   }
   return others;
-}
-
-/** Where the delete and insert of a move leave the validations on their own. */
-function structuralMove<T extends RangedRule>(
-  rules: readonly T[],
-  axis: 'row' | 'col',
-  from: number,
-  count: number,
-  to: number,
-): T[] {
-  const dest = to > from ? to - count : to;
-  return shiftValidationsForInsert(shiftValidationsForDelete(rules, axis, from, count), axis, dest, count);
 }
 
 /** Where the delete and insert of a move leave the objects on their own. */

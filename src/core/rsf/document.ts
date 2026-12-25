@@ -33,6 +33,8 @@ import { printAreasEqual } from '../workbook/print-area';
 import { pivotRecordsEqual, type PivotRecord } from '../pivot';
 import type { PrintArea } from '../print-layout';
 import type { RecalcEngine } from '../workbook/recalc-engine';
+import type { Choice, Validations } from '../workbook/validation/engine';
+import type { CellValidation, ValidationProblem } from '../workbook/validation/rule';
 import { Workbook } from '../workbook/workbook';
 import { Worksheet, type WorksheetKind } from '../workbook/worksheet';
 import { valuesToCsvText, worksheetFromData, worksheetToData } from '../workbook/worksheet-data';
@@ -720,6 +722,16 @@ export class RsfDocument extends Workbook {
   /** See `RecalcEngine.computeAssuming`. */
   computeAssuming(sheet: Worksheet, row: number, col: number): ReturnType<RecalcEngine['computeAssuming']> {
     return this.engine.computeAssuming(sheet, row, col);
+  }
+
+  /** See `Validations.problemOf`. */
+  validationProblem(...args: Parameters<Validations['problemOf']>): ValidationProblem | null {
+    return this.engine.validations.problemOf(...args);
+  }
+
+  /** The values the list of a rule of the active worksheet offers for a cell. */
+  validationChoices(own: CellValidation, row: number, col: number): Choice[] {
+    return this.engine.validations.choicesOf(this.activeSheet, own, row, col);
   }
 }
 

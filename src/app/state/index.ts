@@ -3,7 +3,7 @@ import { type EditorDocument, isCsv, isWorkbook, workbookOf } from '../../core/e
 import { normalizeRange, type CellRange } from '../../core/clipboard';
 import type { CellConditionalFormat } from '../../core/workbook/conditional/rule';
 import type { PrintArea } from '../../core/print-layout';
-import type { CellValidation } from '../../core/workbook/data-validation';
+import { type CellValidation, findValidation } from '../../core/workbook/validation/rule';
 import type { SheetFilter } from '../../core/workbook/filter';
 import { History, type CellChange, type HistoryEntry, type Operation } from '../../core/workbook/history';
 import type { RsfDocument } from '../../core/rsf/document';
@@ -20,6 +20,7 @@ import { SheetFoldersState } from './sheet-folders';
 import { ObjectSelection } from './object-selection';
 import { WorksheetsState } from './worksheets';
 import * as conditionalFormats from './conditional-formats';
+import * as validations from './validations';
 import { firstCell } from './hidden-lines';
 import { shownCell, wholeBlocks } from './merged-cells';
 import { WriteGuards } from './write-guards';
@@ -43,7 +44,7 @@ export class AppState {
    * because a cell now contains a line break — so they are never silent and
    * never block editing. Null outside the browser (unit tests).
    */
-  announce: ((message: string) => void) | null = null;
+  announce: ((message: string, kind?: 'info' | 'warn') => void) | null = null;
   /**
    * Told about every refused mutation attempt against a protected book or a
    * locked worksheet (see `refuseReadOnlyWrite`/`refuseLockedSheetWrite`
@@ -58,6 +59,8 @@ export class AppState {
    */
   warnBlocked: ((tab: Tab, scope: 'book' | 'sheet', retry: () => void, sheetId?: string) => void) | null =
     null;
+  /** Told when a rule of data validation has refused a value: the grid's cell editor then keeps the typed text. */
+  valueRefused: (() => void) | null = null;
   /** Keep the first record row pinned below the header while scrolling. */
   stickyFirstRow: boolean;
   /** Keep the first data column pinned beside the row headers while scrolling. */
@@ -604,27 +607,19 @@ export class AppState {
 
   // ----- Data validation (RSF spreadsheet documents only; saved, undoable) -----
 
-  /** Apply (add or replace) a data-validation rule — see {@link Worksheet.validations}. */
-  setValidation(tab: Tab, validation: CellValidation): boolean {
-    return this.worksheetsState.setValidation(tab, validation);
+  /** Apply a rule, in place of `instead` or of the one for the same cells — see {@link Worksheet.validations}. */
+  setValidation(tab: Tab, validation: CellValidation, instead?: CellValidation): boolean {
+    return validations.setValidation(this, tab, validation, instead);
   }
 
-  /** Clear the data-validation rule covering exactly `range`, if one exists. */
-  clearValidation(tab: Tab, range: Pick<CellValidation, 'top' | 'left' | 'bottom' | 'right'>): boolean {
-    return this.worksheetsState.clearValidation(tab, range);
+  /** Take the rules away from the cells of `areas`. */
+  clearValidation(tab: Tab, areas: readonly PrintArea[]): boolean {
+    return validations.clearValidation(this, tab, areas);
   }
 
-  /** The rule covering exactly `range` on the active worksheet, or null. */
-  validationForRange(
-    tab: Tab,
-    range: Pick<CellValidation, 'top' | 'left' | 'bottom' | 'right'>,
-  ): CellValidation | null {
-    return this.worksheetsState.validationForRange(tab, range);
-  }
-
-  /** The rule applying to one cell on the active worksheet, or null. */
-  validationAt(tab: Tab, row: number, col: number): CellValidation | null {
-    return this.worksheetsState.validationAt(tab, row, col);
+  /** The rule that counts for one cell of the active worksheet, or null. */
+  validationAt({ doc }: Tab, row: number, col: number): CellValidation | null {
+    return isWorkbook(doc) ? findValidation(doc.validations, row, col) : null;
   }
 
   // ----- Conditional formatting (RSF spreadsheet documents only) -----

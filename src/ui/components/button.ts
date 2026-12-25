@@ -133,6 +133,7 @@ export type ButtonPart =
   | 'vcell'
   | 'filter-indicator'
   | 'header-filter-button'
+  | 'cell-list-button'
   | 'head-insert'
   | 'head-hidden'
   | 'sheet-grid-add';

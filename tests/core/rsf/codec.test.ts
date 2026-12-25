@@ -25,7 +25,7 @@ import {
 import { RsfDocument } from '../../../src/core/rsf/document';
 import { readSimpleZstdFrame, writeRawZstdFrame } from '../../../src/core/rsf/zstd-frame';
 import { rsfFromTree, rsfTree } from '../../support/rsf-single-sheet';
-import type { CellValidation } from '../../../src/core/workbook/data-validation';
+import type { CellValidation } from '../../../src/core/workbook/validation/rule';
 
 const sheet: RsfWorksheetData = {
   id: 's1',
@@ -124,7 +124,13 @@ describe('.rsf codec: round trips', () => {
   it('round-trips data-validation rules as A1 ranges', () => {
     const validations: CellValidation[] = [
       { top: 0, left: 0, bottom: 1, right: 0, rule: { kind: 'list', values: ['a', 'b'] } },
-      { top: 0, left: 1, bottom: 0, right: 1, rule: { kind: 'number', min: null, max: 9.5 } },
+      {
+        top: 0,
+        left: 1,
+        bottom: 0,
+        right: 1,
+        rule: { kind: 'number', operator: 'lessThanOrEqual', value1: '9.5' },
+      },
     ];
     const data: RsfWorkbookData = { ...book, sheets: [{ ...sheet, validations }] };
     const decoded = decodeRsfWorkbook(encodeRsfWorkbook(data));
@@ -144,12 +150,25 @@ describe('.rsf codec: round trips', () => {
         left: 0,
         bottom: 2,
         right: 0,
-        rule: { kind: 'number', min: 0, max: null, integer: true },
+        rule: { kind: 'integer', operator: 'greaterThanOrEqual', value1: '0' },
         toEnd: true,
       },
-      { top: 0, left: 1, bottom: 2, right: 1, rule: { kind: 'textLength', min: 1, max: 8 }, required: true },
-      { top: 0, left: 2, bottom: 0, right: 2, rule: { kind: 'date', min: '2026-01-01', max: null } },
-      { top: 1, left: 2, bottom: 1, right: 2, rule: { kind: 'number', min: null, max: null } },
+      {
+        top: 0,
+        left: 1,
+        bottom: 2,
+        right: 1,
+        rule: { kind: 'textLength', operator: 'between', value1: '1', value2: '8' },
+        required: true,
+      },
+      {
+        top: 0,
+        left: 2,
+        bottom: 0,
+        right: 2,
+        rule: { kind: 'date', operator: 'greaterThanOrEqual', value1: '2026-01-01' },
+      },
+      { top: 1, left: 2, bottom: 1, right: 2, rule: { kind: 'number' } },
     ];
     const data: RsfWorkbookData = { ...book, sheets: [{ ...sheet, validations }] };
     const decoded = decodeRsfWorkbook(encodeRsfWorkbook(data));

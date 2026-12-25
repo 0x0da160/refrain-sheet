@@ -7,7 +7,8 @@
  * filters, locks or display settings produces exactly the record earlier releases wrote.
  */
 import { isEmptyGridLook } from '../grid-look';
-import { MAX_VALIDATION_RULES, validateValidation } from './data-validation';
+import { validateValidation } from './validation/check';
+import { MAX_VALIDATION_RULES } from './validation/rule';
 import { validateConditionalFormat } from './conditional/check';
 import { MAX_CONDITIONAL_FORMAT_RULES } from './conditional/rule';
 import type { RsfWorksheetData } from '../rsf/codec';
@@ -171,7 +172,7 @@ export function worksheetToData(sheet: Worksheet, cells: Array<[number, number, 
     validateValidation(v, sheet.rowCount, sheet.columnCount),
   );
   if (validations.length > 0 && sheet.kind === 'grid') {
-    entry.validations = validations.slice(0, MAX_VALIDATION_RULES);
+    entry.validations = validations.slice(-MAX_VALIDATION_RULES);
   }
   // Likewise only conditional formats that fit, the last ones applied when
   // there are too many (a list longer than the bound never reads back).

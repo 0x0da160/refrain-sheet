@@ -5,13 +5,8 @@
  * and columns, and objects),
  * moved together when rows or columns are inserted or deleted.
  */
-import { formatsAfterDelete, formatsAfterInsert } from '../conditional/places';
-import type { CellConditionalFormat } from '../conditional/rule';
-import {
-  shiftValidationsForDelete,
-  shiftValidationsForInsert,
-  type CellValidation,
-} from '../data-validation';
+import { type CellConditionalFormat, formatPlaces } from '../conditional/rule';
+import { type CellValidation, validationPlaces } from '../validation/rule';
 import { shiftSpansForDelete, shiftSpansForInsert, type HiddenSpans } from '../hidden-lines';
 import { shiftMergesForDelete, shiftMergesForInsert, type MergedRange } from '../merged-cells';
 import { shiftPrintAreaForDelete, shiftPrintAreaForInsert } from '../print-area';
@@ -40,8 +35,8 @@ export function shiftRangesForInsert(
   at: number,
   count: number,
 ): void {
-  sheet.validations = shiftValidationsForInsert(sheet.validations, axis, at, count);
-  sheet.conditionalFormats = formatsAfterInsert(sheet.conditionalFormats, sheet.name, axis, at, count);
+  sheet.validations = validationPlaces.afterInsert(sheet.validations, sheet.name, axis, at, count);
+  sheet.conditionalFormats = formatPlaces.afterInsert(sheet.conditionalFormats, sheet.name, axis, at, count);
   sheet.printArea = shiftPrintAreaForInsert(sheet.printArea, axis, at, count);
   sheet.merges = shiftMergesForInsert(sheet.merges, axis, at, count);
   sheet.links = shiftLinksForInsert(sheet.links, axis, at, count);
@@ -59,8 +54,14 @@ export function shiftRangesForDelete(
   count: number,
   left: number,
 ): void {
-  sheet.validations = shiftValidationsForDelete(sheet.validations, axis, index, count);
-  sheet.conditionalFormats = formatsAfterDelete(sheet.conditionalFormats, sheet.name, axis, index, count);
+  sheet.validations = validationPlaces.afterDelete(sheet.validations, sheet.name, axis, index, count);
+  sheet.conditionalFormats = formatPlaces.afterDelete(
+    sheet.conditionalFormats,
+    sheet.name,
+    axis,
+    index,
+    count,
+  );
   sheet.printArea = shiftPrintAreaForDelete(sheet.printArea, axis, index, count);
   sheet.merges = shiftMergesForDelete(sheet.merges, axis, index, count);
   sheet.links = shiftLinksForDelete(sheet.links, axis, index, count);

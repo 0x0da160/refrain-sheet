@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MIT
 // @vitest-environment jsdom
 /**
- * Data validation: the pure rule core (structural validation, membership,
- * "last rule wins" lookup) and the command-level flow — dialog apply/clear,
- * CSV-mode restriction, invalid-write refusal, following structural edits,
- * and undo.
+ * Data validation through the commands: applying and clearing a rule from the
+ * panel, on a CSV document too, refusing values that break one, following
+ * structural edits, and undo. The rules themselves are tested in
+ * `tests/core/workbook/validation/`.
  */
 import { describe, expect, it, vi } from 'vitest';
 import { AppState } from '../../../src/app/state';
@@ -14,176 +14,27 @@ import {
   type DataValidationDialogResult,
 } from '../../../src/app/commands';
 import {
-  checkValidationValue,
-  findValidation,
-  moveValidations,
-  shiftValidationsForDelete,
-  shiftValidationsForInsert,
-  validateValidation,
-  validationRangesEqual,
-  MAX_VALIDATION_LIST_VALUES,
-  MAX_VALIDATION_RULES,
   type CellValidation,
-} from '../../../src/core/workbook/data-validation';
+  MAX_VALIDATION_RULES,
+  type ValidationRule,
+} from '../../../src/core/workbook/validation/rule';
 import { RsfDocument } from '../../../src/core/rsf/document';
 import { doc as csvDoc } from '../../support/helpers';
 import { editingUi, openRsfSheet } from '../../support/command-sheet';
 
-describe('rules follow row and column changes', () => {
-  const rule = (top: number, bottom: number): CellValidation => ({
-    top,
-    left: 0,
-    bottom,
-    right: 0,
-    rule: { kind: 'list', values: ['x'] },
-  });
-  const spans = (rules: CellValidation[]): Array<[number, number]> => rules.map((v) => [v.top, v.bottom]);
+const UP_TO_TEN: ValidationRule = { kind: 'number', operator: 'between', value1: '0', value2: '10' };
 
-  it('an insert above moves a range, inside grows it, and below leaves it', () => {
-    expect(spans(shiftValidationsForInsert([rule(2, 4)], 'row', 2, 3))).toEqual([[5, 7]]);
-    expect(spans(shiftValidationsForInsert([rule(2, 4)], 'row', 3, 3))).toEqual([[2, 7]]);
-    expect(spans(shiftValidationsForInsert([rule(2, 4)], 'row', 5, 3))).toEqual([[2, 4]]);
-    expect(shiftValidationsForInsert([rule(2, 4)], 'col', 0, 1)[0]).toMatchObject({ left: 1, right: 1 });
-  });
-
-  it('a delete shrinks a range and drops one with no cells left', () => {
-    expect(spans(shiftValidationsForDelete([rule(2, 4)], 'row', 0, 2))).toEqual([[0, 2]]);
-    expect(spans(shiftValidationsForDelete([rule(2, 4)], 'row', 3, 1))).toEqual([[2, 3]]);
-    expect(spans(shiftValidationsForDelete([rule(2, 4)], 'row', 1, 2))).toEqual([[1, 2]]);
-    expect(spans(shiftValidationsForDelete([rule(2, 4)], 'row', 4, 5))).toEqual([[2, 3]]);
-    expect(shiftValidationsForDelete([rule(2, 4)], 'row', 1, 5)).toEqual([]);
-    expect(shiftValidationsForDelete([rule(2, 4)], 'col', 0, 1)).toEqual([]);
-  });
-
-  it('a move carries a rule inside the moved span and shifts the rest', () => {
-    // Rows 0-1 move to just before row 5: they land at 3-4.
-    expect(spans(moveValidations([rule(0, 1), rule(2, 2), rule(6, 7)], 'row', 0, 2, 5))).toEqual([
-      [3, 4],
-      [0, 0],
-      [6, 7],
-    ]);
-    // Row 4 moves up to row 1; a rule over rows 0-5 keeps covering the same rows.
-    expect(spans(moveValidations([rule(0, 5)], 'row', 4, 1, 1))).toEqual([[0, 5]]);
-  });
-});
-
-describe('checkValidationValue', () => {
-  it('a blank (or whitespace-only) value always passes, for either rule kind', () => {
-    expect(checkValidationValue({ kind: 'list', values: ['a', 'b'] }, '')).toBe(true);
-    expect(checkValidationValue({ kind: 'list', values: ['a', 'b'] }, '  ')).toBe(true);
-    expect(checkValidationValue({ kind: 'number', min: 1, max: 10 }, '')).toBe(true);
-  });
-
-  it('list rule: exact membership only', () => {
-    const rule = { kind: 'list' as const, values: ['Red', 'Green', 'Blue'] };
-    expect(checkValidationValue(rule, 'Red')).toBe(true);
-    expect(checkValidationValue(rule, 'red')).toBe(false); // case-sensitive
-    expect(checkValidationValue(rule, 'Purple')).toBe(false);
-  });
-
-  it('number rule: within an inclusive [min, max], either bound optional', () => {
-    expect(checkValidationValue({ kind: 'number', min: 1, max: 10 }, '5')).toBe(true);
-    expect(checkValidationValue({ kind: 'number', min: 1, max: 10 }, '1')).toBe(true);
-    expect(checkValidationValue({ kind: 'number', min: 1, max: 10 }, '10')).toBe(true);
-    expect(checkValidationValue({ kind: 'number', min: 1, max: 10 }, '0')).toBe(false);
-    expect(checkValidationValue({ kind: 'number', min: 1, max: 10 }, '11')).toBe(false);
-    expect(checkValidationValue({ kind: 'number', min: null, max: 10 }, '-99')).toBe(true);
-    expect(checkValidationValue({ kind: 'number', min: 1, max: null }, '99999')).toBe(true);
-  });
-
-  it('number rule: a non-numeric value never passes', () => {
-    expect(checkValidationValue({ kind: 'number', min: 1, max: 10 }, 'abc')).toBe(false);
-  });
-});
-
-describe('findValidation', () => {
-  const a: CellValidation = { top: 0, left: 0, bottom: 1, right: 1, rule: { kind: 'list', values: ['a'] } };
-  const b: CellValidation = { top: 1, left: 1, bottom: 2, right: 2, rule: { kind: 'list', values: ['b'] } };
-
-  it('returns the rule covering the cell, or null when none does', () => {
-    expect(findValidation([a], 0, 0)).toBe(a);
-    expect(findValidation([a], 5, 5)).toBeNull();
-  });
-
-  it('when ranges overlap, the most recently applied rule (last in the array) wins', () => {
-    expect(findValidation([a, b], 1, 1)).toBe(b); // overlap cell: b was applied later
-    expect(findValidation([b, a], 1, 1)).toBe(a);
-    expect(findValidation([a, b], 0, 0)).toBe(a); // only a covers this cell
-  });
-});
-
-describe('validationRangesEqual', () => {
-  it('compares only the rectangle, not the rule', () => {
-    const r1 = { top: 0, left: 0, bottom: 2, right: 2 };
-    const r2 = { top: 0, left: 0, bottom: 2, right: 2 };
-    const r3 = { top: 0, left: 0, bottom: 3, right: 2 };
-    expect(validationRangesEqual(r1, r2)).toBe(true);
-    expect(validationRangesEqual(r1, r3)).toBe(false);
-  });
-});
-
-describe('validateValidation', () => {
-  it('accepts an in-bounds list rule and an in-bounds number rule', () => {
-    const list: CellValidation = {
-      top: 0,
-      left: 0,
-      bottom: 1,
-      right: 1,
-      rule: { kind: 'list', values: ['x'] },
-    };
-    expect(validateValidation(list, 4, 4)).not.toBeNull();
-    const num: CellValidation = {
-      top: 0,
-      left: 0,
-      bottom: 1,
-      right: 1,
-      rule: { kind: 'number', min: 0, max: 9 },
-    };
-    expect(validateValidation(num, 4, 4)).not.toBeNull();
-  });
-
-  it('rejects out-of-range coordinates and top > bottom / left > right', () => {
-    const base = { top: 0, left: 0, bottom: 1, right: 1, rule: { kind: 'list' as const, values: ['x'] } };
-    expect(validateValidation({ ...base, bottom: 99 }, 4, 4)).toBeNull();
-    expect(validateValidation({ ...base, right: 99 }, 4, 4)).toBeNull();
-    expect(validateValidation({ ...base, top: 3, bottom: 1 }, 4, 4)).toBeNull();
-  });
-
-  it('rejects an empty, oversized, or blank-containing value list', () => {
-    const base = { top: 0, left: 0, bottom: 1, right: 1 };
-    expect(validateValidation({ ...base, rule: { kind: 'list', values: [] } }, 4, 4)).toBeNull();
-    expect(
-      validateValidation(
-        {
-          ...base,
-          rule: {
-            kind: 'list',
-            values: Array.from({ length: MAX_VALIDATION_LIST_VALUES + 1 }, (_, i) => String(i)),
-          },
-        },
-        4,
-        4,
-      ),
-    ).toBeNull();
-    expect(validateValidation({ ...base, rule: { kind: 'list', values: ['a', ''] } }, 4, 4)).toBeNull();
-  });
-
-  it('accepts a number rule with no bound (any number) but rejects min > max', () => {
-    const base = { top: 0, left: 0, bottom: 1, right: 1 };
-    expect(
-      validateValidation({ ...base, rule: { kind: 'number', min: null, max: null } }, 4, 4),
-    ).not.toBeNull();
-    expect(validateValidation({ ...base, rule: { kind: 'number', min: 10, max: 1 } }, 4, 4)).toBeNull();
-  });
+/** What the panel resolves to for a rule on the selected range. */
+const apply = (rule: ValidationRule): DataValidationDialogResult => ({
+  action: 'apply',
+  settings: { rule },
+  scope: 'range',
 });
 
 describe('data validation command flow', () => {
   it('applies via the dialog route to the selected range and reports it', async () => {
-    const applied: DataValidationDialogResult = {
-      action: 'apply',
-      rule: { kind: 'list', values: ['Red', 'Green', 'Blue'] },
-    };
-    const ui = editingUi({ chooseDataValidation: vi.fn(async () => applied) });
+    const rule: ValidationRule = { kind: 'list', values: ['Red', 'Green', 'Blue'] };
+    const ui = editingUi({ chooseDataValidation: vi.fn(async () => apply(rule)) });
     const { state, commands, tab, doc } = openRsfSheet(
       [
         ['', ''],
@@ -197,7 +48,7 @@ describe('data validation command flow', () => {
     expect(ui.chooseDataValidation).toHaveBeenCalled();
     expect(doc.validations).toHaveLength(1);
     expect(ui.notify).toHaveBeenCalled();
-    expect(commands.validationAt(tab, 0, 0)?.rule).toEqual(applied.rule);
+    expect(commands.validationAt(tab, 0, 0)?.rule).toEqual(rule);
     expect(commands.validationAt(tab, 1, 1)).toBeNull(); // outside the applied range
   });
 
@@ -236,11 +87,11 @@ describe('data validation command flow', () => {
       left: 0,
       bottom: 0,
       right: 0,
-      rule: { kind: 'number', min: 0, max: 10 },
+      rule: UP_TO_TEN,
     };
     expect(state.setValidation(tab, rule)).toBe(true);
     expect(doc.validations).toHaveLength(1);
-    const cleared: DataValidationDialogResult = { action: 'clear' };
+    const cleared: DataValidationDialogResult = { action: 'clear', scope: 'range' };
     const ui = editingUi({ chooseDataValidation: vi.fn(async () => cleared) });
     const commands = new Commands(state, ui, document);
     state.setSelection(tab, { row: 0, col: 0 }, null);
@@ -251,7 +102,7 @@ describe('data validation command flow', () => {
   });
 
   it('refuses an out-of-bounds or otherwise invalid rule with a localized message, applying nothing', async () => {
-    const badRule: DataValidationDialogResult = { action: 'apply', rule: { kind: 'list', values: [] } };
+    const badRule = apply({ kind: 'list', values: [] });
     const ui = editingUi({ chooseDataValidation: vi.fn(async () => badRule) });
     const { state, tab, doc } = openRsfSheet([['']], ui);
     const commands = new Commands(state, ui, document);
@@ -277,7 +128,7 @@ describe('data validation command flow', () => {
     }
     expect(doc.validations).toHaveLength(MAX_VALIDATION_RULES);
 
-    const newRule: DataValidationDialogResult = { action: 'apply', rule: { kind: 'list', values: ['y'] } };
+    const newRule = apply({ kind: 'list', values: ['y'] });
     const ui = editingUi({
       chooseDataValidation: vi.fn(async () => newRule),
     });
@@ -321,7 +172,7 @@ describe('data validation command flow', () => {
       left: 0,
       bottom: 1,
       right: 0,
-      rule: { kind: 'number', min: 0, max: 10 },
+      rule: UP_TO_TEN,
     };
     expect(state.setValidation(tab, rule)).toBe(true);
     const applied = state.bulkEdit(
@@ -382,7 +233,7 @@ describe('data validation command flow', () => {
       left: 0,
       bottom: 0,
       right: 0,
-      rule: { kind: 'number', min: 1, max: null },
+      rule: { kind: 'number', operator: 'greaterThanOrEqual', value1: '1' },
     };
     expect(state.setValidation(tab, rule)).toBe(true);
     expect(state.moveAxis(tab, 'row', 0, 1, 3)).toBe(true);
@@ -408,7 +259,7 @@ describe('data validation command flow', () => {
     expect(doc.validations).toHaveLength(0);
     state.redo(tab);
     expect(doc.validations).toHaveLength(1);
-    expect(state.clearValidation(tab, rule)).toBe(true);
+    expect(state.clearValidation(tab, [rule])).toBe(true);
     expect(doc.validations).toHaveLength(0);
     state.undo(tab);
     expect(doc.validations).toEqual([rule]);
@@ -431,7 +282,7 @@ describe('data validation command flow', () => {
         left: 0,
         bottom: 1,
         right: 0,
-        rule: { kind: 'number', min: 0, max: 5 },
+        rule: { kind: 'number', operator: 'lessThanOrEqual', value1: '5' },
       }),
     ).toBe(true);
     expect(doc.validations).toHaveLength(2);
@@ -442,11 +293,11 @@ describe('data validation command flow', () => {
 
 describe('column schema through the dialog', () => {
   it('applies a required whole-number rule to entire columns below the header, covering rows added later', async () => {
+    const whole: ValidationRule = { kind: 'integer', operator: 'greaterThanOrEqual', value1: '0' };
     const result: DataValidationDialogResult = {
       action: 'apply',
-      rule: { kind: 'number', min: 0, max: null, integer: true },
-      required: true,
-      columns: { headerRow: true },
+      settings: { rule: whole, required: true },
+      scope: { headerRow: true },
     };
     const ui = editingUi({ chooseDataValidation: vi.fn(async () => result) });
     const { state, commands, tab, doc } = openRsfSheet([['Qty'], ['1'], ['2']], ui);
@@ -455,7 +306,7 @@ describe('column schema through the dialog', () => {
     const input = vi.mocked(ui.chooseDataValidation).mock.calls[0][0];
     expect(input.columns).toEqual({ label: 'A:A', checked: false, headerRow: true });
     expect(doc.validations).toEqual([
-      { top: 1, left: 0, bottom: 2, right: 0, rule: result.rule, required: true, toEnd: true },
+      { top: 1, left: 0, bottom: 2, right: 0, rule: whole, required: true, toEnd: true },
     ]);
     expect(state.insertRows(tab, 3, 1)).toBe(true); // a row added at the end
     expect(state.editCell(tab, 3, 0, '1.5')).toBe(false);
@@ -467,13 +318,13 @@ describe('column schema through the dialog', () => {
   it('reopens a column rule from any cell in its columns, and applying again replaces it', async () => {
     const first: DataValidationDialogResult = {
       action: 'apply',
-      rule: { kind: 'list', values: ['a'] },
-      columns: { headerRow: false },
+      settings: { rule: { kind: 'list', values: ['a'] } },
+      scope: { headerRow: false },
     };
     const second: DataValidationDialogResult = {
       action: 'apply',
-      rule: { kind: 'textLength', min: null, max: 2 },
-      columns: { headerRow: true },
+      settings: { rule: { kind: 'textLength', operator: 'lessThanOrEqual', value1: '2' } },
+      scope: { headerRow: true },
     };
     const choose = vi
       .fn(async (_input: DataValidationDialogInput) => first)
@@ -486,10 +337,14 @@ describe('column schema through the dialog', () => {
     state.setSelection(tab, { row: 2, col: 0 }, { row: 2, col: 0 });
     await commands.validationDialog(tab);
     const reopened = choose.mock.calls[1][0];
-    expect(reopened.existing).toEqual(first.rule);
+    expect(reopened.existing).toEqual({ rule: { kind: 'list', values: ['a'] } });
     expect(reopened.columns).toEqual({ label: 'A:A', checked: true, headerRow: false });
     expect(doc.validations).toHaveLength(1);
-    expect(doc.validations[0]).toMatchObject({ top: 1, rule: second.rule, toEnd: true });
+    expect(doc.validations[0]).toMatchObject({
+      top: 1,
+      rule: { kind: 'textLength', value1: '2' },
+      toEnd: true,
+    });
   });
 
   it('names the reason when a value is refused', () => {
@@ -501,9 +356,97 @@ describe('column schema through the dialog', () => {
       left: 0,
       bottom: 0,
       right: 0,
-      rule: { kind: 'date', min: '2026-01-01', max: null },
+      rule: { kind: 'date', operator: 'greaterThanOrEqual', value1: '2026-01-01' },
     });
     expect(state.editCell(tab, 0, 0, '2025-12-31')).toBe(false);
-    expect(announced[announced.length - 1]).toContain('the date is before the earliest allowed');
+    expect(announced[announced.length - 1]).toContain('it is before the allowed range');
+  });
+});
+
+describe('the panel over cells that share a rule with others', () => {
+  const LISTED: ValidationRule = { kind: 'list', values: ['a', 'b'] };
+  const cells = (top: number, bottom: number): CellValidation => ({
+    ...{ top, left: 0, bottom, right: 0 },
+    rule: LISTED,
+  });
+
+  /** Ten rows with a rule for the first eight; the panel answers with `result`. */
+  function open(result: DataValidationDialogResult) {
+    const ui = editingUi({
+      chooseDataValidation: vi.fn(async (_input: DataValidationDialogInput) => result),
+    });
+    const book = openRsfSheet(
+      Array.from({ length: 10 }, () => ['', '']),
+      ui,
+    );
+    book.state.setValidation(book.tab, cells(0, 7));
+    const ask = async (top: number, bottom: number): Promise<DataValidationDialogInput> => {
+      book.state.setSelection(book.tab, { row: top, col: 0 }, { row: bottom, col: 0 });
+      await book.commands.validationDialog(book.tab);
+      return vi.mocked(ui.chooseDataValidation).mock.lastCall![0];
+    };
+    return { ...book, ask };
+  }
+
+  it('starts with the rule of the active cell and offers all of its cells', async () => {
+    const { ask, doc } = open({ action: 'apply', settings: { rule: UP_TO_TEN }, scope: 'range' });
+    const input = await ask(2, 3);
+    expect(input).toMatchObject({
+      rangeLabel: 'A3:A4',
+      firstCell: 'A3',
+      existing: { rule: LISTED },
+      all: { label: 'A1:A8', checked: true },
+    });
+    // The new rule alone counts for the selected cells; the others keep theirs.
+    expect(doc.validations.map(({ areas, rule }) => [areas?.length ?? 1, rule.kind])).toEqual([
+      [2, 'list'],
+      [1, 'number'],
+    ]);
+  });
+
+  it('does not offer them for cells that only begin in the rule', async () => {
+    const { ask } = open({ action: 'apply', settings: { rule: UP_TO_TEN }, scope: 'range' });
+    expect((await ask(6, 9)).all).toEqual({ label: 'A1:A8', checked: false });
+  });
+
+  it('changes or clears the rule on all of its cells when asked to', async () => {
+    const changed = open({ action: 'apply', settings: { rule: UP_TO_TEN }, scope: 'all' });
+    await changed.ask(2, 3);
+    expect(changed.doc.validations).toEqual([{ ...cells(0, 7), rule: UP_TO_TEN }]);
+    const cleared = open({ action: 'clear', scope: 'all' });
+    await cleared.ask(2, 3);
+    expect(cleared.doc.validations).toEqual([]);
+    const part = open({ action: 'clear', scope: 'range' });
+    await part.ask(0, 3);
+    expect(part.doc.validations).toEqual([cells(4, 7)]);
+  });
+
+  it('shows and takes formulas for the first selected cell, whichever the rule begins with', async () => {
+    const rule: ValidationRule = { kind: 'formula', formula: '=COUNTIF($A$1:$A$8,A3)=1' };
+    const { ask, state, tab, doc } = open({ action: 'apply', settings: { rule }, scope: 'all' });
+    state.setValidation(tab, { ...cells(0, 7), rule: { kind: 'formula', formula: '=A1<>B1' } });
+    const { existing } = await ask(2, 2);
+    expect(existing).toEqual({ rule: { kind: 'formula', formula: '=A3<>B3' } });
+    expect(doc.validations).toEqual([
+      { ...cells(0, 7), rule: { kind: 'formula', formula: '=COUNTIF($A$1:$A$8,A1)=1' } },
+    ]);
+  });
+});
+
+describe('the values a cell can be given from its list', () => {
+  it('are those of the rule, unless it has no list or hides it', () => {
+    const { state, commands, tab } = openRsfSheet([
+      ['', 'x', ''],
+      ['', 'y', ''],
+    ]);
+    const cell = { top: 0, left: 0, bottom: 0, right: 0 };
+    const texts = (): string[] | undefined => commands.validationChoices(tab, 0, 0)?.map(({ text }) => text);
+    expect(texts()).toBeUndefined();
+    state.setValidation(tab, { ...cell, rule: { kind: 'source', formula: '=B1:B2' } });
+    expect(texts()).toEqual(['x', 'y']);
+    state.setValidation(tab, { ...cell, rule: { kind: 'source', formula: '=B1:B2' }, hidesList: true });
+    expect(texts()).toBeUndefined();
+    state.setValidation(tab, { ...cell, rule: UP_TO_TEN });
+    expect(texts()).toBeUndefined();
   });
 });

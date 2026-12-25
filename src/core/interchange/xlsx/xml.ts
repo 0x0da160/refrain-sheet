@@ -478,18 +478,20 @@ function escapeAttr(text: string): string {
 }
 
 /**
- * {@link escapeXml} for a string value: a control character is written as
- * `_x000B_`, and text that already looks like that is kept from being decoded.
+ * `text` as {@link decodeXString} reads it back: a control character is
+ * written as `_x000B_`, and text that already looks like that is kept from
+ * being decoded.
  */
-export function escapeXString(text: string): string {
+export function encodeXString(text: string): string {
   const safe = text.includes('_x') ? text.replace(/_(?=x[0-9a-fA-F]{4}_)/g, '_x005F_') : text;
-  return escapeXml(
-    safe.replace(
-      ILLEGAL_CONTROLS,
-      (ch) => `_x${ch.charCodeAt(0).toString(16).toUpperCase().padStart(4, '0')}_`,
-    ),
+  return safe.replace(
+    ILLEGAL_CONTROLS,
+    (ch) => `_x${ch.charCodeAt(0).toString(16).toUpperCase().padStart(4, '0')}_`,
   );
 }
+
+/** {@link escapeXml} for a string value. */
+export const escapeXString = (text: string): string => escapeXml(encodeXString(text));
 
 /** Attributes as ` name="value"`; undefined, null and false are left out, true is `1`. */
 export function attrs(

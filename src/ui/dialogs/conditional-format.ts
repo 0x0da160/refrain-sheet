@@ -17,10 +17,10 @@ import { type ConditionalFormatRule, isStyled } from '../../core/workbook/condit
 import { isEmptyStyle } from '../../core/workbook/conditional/style';
 import { textButton } from '../components/button';
 import { el } from '../dom';
-import { checkBox, choiceOf, styledFields, styleFields } from './conditional-format-fields';
+import { styledFields, styleFields } from './conditional-format-fields';
 import { ruleListSection } from './conditional-format-rules';
 import { scaleKinds } from './conditional-format-scales';
-import { formCheck, formField, formSection } from './form-layout';
+import { checkBox, choiceOf, formCheck, formField, formSection } from './form-layout';
 import { dialogButton, submitOnEnter } from './shared';
 import { openSidePanel } from './side-panel';
 

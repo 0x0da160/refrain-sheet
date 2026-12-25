@@ -131,6 +131,24 @@ export function evaluateAstArray(
   };
 }
 
+/**
+ * The cells a formula names, when these are one range (`=B2:B9`,
+ * `=INDIRECT(A1)`), and otherwise every value it comes to.
+ */
+export function evaluateCells(
+  ast: AstNode,
+  ctx: EvalContext,
+  rowShift = 0,
+  cell?: FormulaCell,
+): RefArea | FormulaValue[] {
+  const named = areasOf(ast, ctx, frameFor(ctx, rowShift, cell));
+  if (named) {
+    return !named.ok ? [named.error] : named.areas.length === 1 ? named.areas[0] : [errorValue('#VALUE!')];
+  }
+  const { value, grid } = evaluateAstArray(ast, ctx, rowShift, cell);
+  return grid ? grid.cells.flat() : [value];
+}
+
 /** A formula's result is never blank: `=A1` with nothing in `A1` is 0. */
 const settled = (value: FormulaValue): FormulaValue => (value.type === 'empty' ? numberValue(0) : value);
 

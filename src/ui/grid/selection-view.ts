@@ -64,7 +64,7 @@ export class SelectionView {
     this.placeCopySourceOutline();
     placePrintAreaOutline(this.core.canvas, tab, (area) => this.core.metrics.shownWithin(tab, area));
     this.core.editing.positionSink();
-    this.core.linkBar.refresh(tab);
+    this.core.refreshBesideCell(tab);
   }
   /** Mark the in-range, active, and anchor cells among the rendered ones. */
   private markCells(range: CellRange | null, active: Selection | null, anchor: Selection | null): void {

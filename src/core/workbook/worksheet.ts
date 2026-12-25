@@ -3,7 +3,7 @@ import { deleteRowHeights, insertRowHeights, type RowHeights } from './row-heigh
 import { cellStylesEqual, type CellStyle } from './cell/style';
 import { mayNeedHeight } from './cell/tall-text';
 import type { CellConditionalFormat } from './conditional/rule';
-import type { CellValidation } from './data-validation';
+import type { CellValidation } from './validation/rule';
 import type { HiddenSpans } from './hidden-lines';
 import type { MergedRange } from './merged-cells';
 import type { SheetLinks } from './sheet/links';
@@ -69,12 +69,11 @@ export class Worksheet {
   sort: SheetSort | null = null;
 
   /**
-   * Data-validation rules restricting which values cells accept (a fixed
-   * list, or a numeric range). Persisted in the RSF container
-   * (`validations`), changed only through undoable history entries, and
-   * shifted with row/column insertion and deletion like a formula's range
-   * (see `data-validation.ts`). Treat the array and its rules as immutable:
-   * a change replaces the whole list.
+   * Data-validation rules for which values cells accept (see
+   * `src/core/workbook/validation/rule.ts`). Persisted in the RSF container,
+   * changed only through undoable history entries, and shifted with row and
+   * column insertion and deletion like a formula's range. Treat the array and
+   * its rules as immutable: a change replaces the whole list.
    */
   validations: CellValidation[] = [];
 

@@ -233,10 +233,11 @@ describe('rules read from an .xlsx file', () => {
     );
     expect(book.first.validations.map((v) => v.rule)).toEqual([
       { kind: 'list', values: ['a', 'b', 'c'] },
-      { kind: 'number', min: 1, max: 9, integer: true },
+      { kind: 'integer', operator: 'between', value1: '1', value2: '9' },
+      { kind: 'date', operator: 'greaterThanOrEqual', value1: '2026-01-01' },
+      { kind: 'formula', formula: '=A2>B2' },
     ]);
-    // A date rule of the app asks for date text, which the cells of a file do not hold.
-    expect(book.losses).toEqual(['validation: 2 at S!A2']);
+    expect(book.losses).toEqual([]);
   });
 
   it('reads a filter with its hidden rows', async () => {

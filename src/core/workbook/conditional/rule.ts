@@ -6,7 +6,7 @@
  *
  * A worksheet's rules (`Worksheet.conditionalFormats`) are saved with the
  * file, change only through undoable history entries, and follow rows and
- * columns that are inserted, deleted and moved (`./places.ts`). They stand in
+ * columns that are inserted, deleted and moved ({@link formatPlaces}). They stand in
  * the order they were applied. The last one counts first: each part of a
  * cell's look (its fill, the color of its text, one of its borders) comes
  * from the last rule that matches the cell and sets it, and a rule that
@@ -16,18 +16,14 @@
  * Everything here is pure and DOM-free. Which cells a rule matches is worked
  * out in `./engine.ts`.
  */
-import type { PrintArea } from '../../print-layout';
 import type { BorderSide, CellStyle } from '../cell/style';
+import type { RangedRule } from '../rules/area';
+import type { Comparison, Operand } from '../rules/operand';
+import { RulePlaces } from '../rules/places';
 import { ICON_SETS, type IconSetName } from './icons';
 
 /** Most rules a worksheet can have. */
 export const MAX_CONDITIONAL_FORMAT_RULES = 1000;
-
-/** Most ranges one rule can be for. */
-export const MAX_RULE_AREAS = 1000;
-
-/** Longest value, text or formula a rule can hold. */
-export const MAX_CONDITIONAL_FORMAT_VALUE_LENGTH = 2000;
 
 /**
  * What a matching rule makes of a cell's look. As with a cell's own style a
@@ -53,30 +49,6 @@ export type ConditionalStyle = Pick<
   | `${BorderSide}Width`
   | `${BorderSide}Dash`
 >;
-
-/**
- * A value a rule compares with, as a person types it into a cell: a number,
- * a date, text, or a formula that begins with `=`. The references of a
- * formula are the ones for the first cell of the rule, the left top one of
- * its ranges taken together, and move along with the others.
- */
-export type Operand = string;
-
-export const COMPARISONS = [
-  'greaterThan',
-  'greaterThanOrEqual',
-  'lessThan',
-  'lessThanOrEqual',
-  'equal',
-  'notEqual',
-  'between',
-  'notBetween',
-] as const;
-export type Comparison = (typeof COMPARISONS)[number];
-
-/** Whether a comparison has a second value. */
-export const takesTwo = (operator: Comparison): boolean =>
-  operator === 'between' || operator === 'notBetween';
 
 /** The cell's value compared with one or two others, as a formula compares them. */
 export interface CompareRule {
@@ -250,85 +222,11 @@ export type ConditionalFormatRule = StyledRule | ScaleRule;
 export const isStyled = (rule: ConditionalFormatRule): rule is StyledRule => 'style' in rule;
 
 /** One rule and the cells it is for (inclusive document coordinates). */
-export interface CellConditionalFormat extends PrintArea {
-  /** The ranges, where there are several; the coordinates beside them are the smallest range around them all. */
-  areas?: PrintArea[];
+export interface CellConditionalFormat extends RangedRule {
   rule: ConditionalFormatRule;
   /** Rules before this one do not count for the cells it matches. */
   stop?: true;
-  /** Rows added below the last one belong to it too, when it reaches that far. */
-  toEnd?: true;
 }
-
-export const areasOf = (cf: CellConditionalFormat): readonly PrintArea[] => cf.areas ?? [cf];
-
-/** Whether a rule is for the cell at `row`, `col`. */
-export const covers = (cf: CellConditionalFormat, row: number, col: number): boolean =>
-  row >= cf.top &&
-  row <= cf.bottom &&
-  col >= cf.left &&
-  col <= cf.right &&
-  (cf.areas === undefined ||
-    cf.areas.some(
-      ({ top, left, bottom, right }) => row >= top && row <= bottom && col >= left && col <= right,
-    ));
-
-const boxOf = ({ top, left, bottom, right }: PrintArea): PrintArea => ({ top, left, bottom, right });
-
-/** `cf` for the cells of `areas` instead of its own; null when there are none. */
-export function placedOn(
-  { areas: _, top: _top, left: _left, bottom: _bottom, right: _right, ...rest }: CellConditionalFormat,
-  areas: readonly PrintArea[],
-): CellConditionalFormat | null {
-  if (areas.length === 0) {
-    return null;
-  }
-  const around = {
-    top: Math.min(...areas.map(({ top }) => top)),
-    left: Math.min(...areas.map(({ left }) => left)),
-    bottom: Math.max(...areas.map(({ bottom }) => bottom)),
-    right: Math.max(...areas.map(({ right }) => right)),
-  };
-  return { ...around, ...(areas.length > 1 ? { areas: areas.map(boxOf) } : {}), ...rest };
-}
-
-/** True when two ranges cover exactly the same rectangle. */
-const rangesEqual = (a: PrintArea, b: PrintArea): boolean =>
-  a.top === b.top && a.left === b.left && a.bottom === b.bottom && a.right === b.right;
-
-/** Whether two rules are for the same ranges. */
-export function samePlaces(a: CellConditionalFormat, b: CellConditionalFormat): boolean {
-  const [own, other] = [areasOf(a), areasOf(b)];
-  return own.length === other.length && own.every((area, i) => rangesEqual(area, other[i]));
-}
-
-/** Whether a rule is for exactly the cells of `range`. */
-export const isOnRange = (cf: CellConditionalFormat, range: PrintArea): boolean =>
-  cf.areas === undefined && rangesEqual(cf, range);
-
-/** Whether two values are the same, whatever the order of their keys; `undefined` is an absent key. */
-export function sameValue(a: unknown, b: unknown): boolean {
-  if (a === b) {
-    return true;
-  }
-  if (typeof a !== 'object' || typeof b !== 'object' || a === null || b === null) {
-    return false;
-  }
-  if (Array.isArray(a) !== Array.isArray(b)) {
-    return false;
-  }
-  const [x, y] = [a as Record<string, unknown>, b as Record<string, unknown>];
-  const keysOf = (value: Record<string, unknown>): string[] =>
-    Object.keys(value).filter((key) => value[key] !== undefined);
-  const keys = keysOf(x);
-  return keys.length === keysOf(y).length && keys.every((key) => sameValue(x[key], y[key]));
-}
-
-/** Whether two rule lists are the same, rule for rule. */
-export const conditionalFormatListsEqual = (
-  a: readonly CellConditionalFormat[],
-  b: readonly CellConditionalFormat[],
-): boolean => a === b || (a.length === b.length && a.every((cf, i) => sameValue(cf, b[i])));
 
 /** The formulas and values of a rule as `change` gives them back; the rule itself when they stay the same. */
 export function mapOperands(
@@ -367,6 +265,12 @@ export function mapOperands(
   })();
   return changed ? mapped : rule;
 }
+
+/** Has conditional formats follow the rows, columns and names of the workbook. */
+export const formatPlaces = new RulePlaces<CellConditionalFormat>((cf, change) => {
+  const rule = mapOperands(cf.rule, change);
+  return rule === cf.rule ? cf : { ...cf, rule };
+});
 
 /** How many icons a set has. */
 export const iconCount = (set: IconSetName): number => ICON_SETS[set].length;

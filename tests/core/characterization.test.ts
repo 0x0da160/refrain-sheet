@@ -56,7 +56,7 @@ const CORE_MODULES: Record<string, () => Promise<unknown>> = {
   'conditional-format': () => import('../../src/core/workbook/conditional/rule'),
   'csv-engine': () => import('../../src/core/csv/engine'),
   'csv-export': () => import('../../src/core/interchange/csv-export'),
-  'data-validation': () => import('../../src/core/workbook/data-validation'),
+  'data-validation': () => import('../../src/core/workbook/validation/rule'),
   'date-stamp': () => import('../../src/core/date-stamp'),
   'diff-engine': () => import('../../src/core/diff-engine'),
   'display-language': () => import('../../src/core/workbook/display-language'),

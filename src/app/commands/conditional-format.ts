@@ -2,12 +2,11 @@
 import type { NotifyPort, RangeDialogsPort } from '../ports/ui-port';
 import { validateConditionalFormat } from '../../core/workbook/conditional/check';
 import {
-  areasOf,
   type CellConditionalFormat,
-  isOnRange,
   isStyled,
   MAX_CONDITIONAL_FORMAT_RULES,
 } from '../../core/workbook/conditional/rule';
+import { areasOf, isOnRange } from '../../core/workbook/rules/area';
 import { isEmptyStyle } from '../../core/workbook/conditional/style';
 import { cellLabel } from '../../core/formula';
 import type { CellRange } from '../../core/clipboard';

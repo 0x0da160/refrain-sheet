@@ -88,6 +88,7 @@ really is internal, rather than inventing an entry to satisfy it.
 - `TEXT` with `General` rounds a number to eleven characters (`3.141592654`), `a/p` shows small letters, and `[h]` with `h` in one code shows the same hours.
 - Printed sheets end at the last cell that shows something, a border or fill included, and leave out pages with nothing on them. Text longer than the last cells of a sheet, or than a page, goes on instead of being cut.
 - Columns can be narrower than 40 pixels when the .xlsx file has them so. Before, narrow columns became wider when the file was opened.
+- Changing cells that many charts show and saving the .xlsx file takes about half the time.
 
 ### Fixed
 

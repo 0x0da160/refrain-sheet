@@ -740,10 +740,10 @@ export const STATES = [
     typing: true,
     act: async (app) => {
       await app.command('file.print');
-      // Shrink to Fit off, then 200%: the sheet runs over several pages.
+      // At 200% in place of a page's width the sheet runs over several pages.
       const panel = app.page.locator('.side-panel:visible');
-      await panel.locator('.form-check input').first().uncheck();
-      await panel.locator('input[type="number"]').first().fill('200');
+      await panel.locator('select:has(option[value="percent"])').selectOption('percent');
+      await panel.locator('input[type="number"]:visible').first().fill('200');
       await app.page.waitForTimeout(400);
     },
   },

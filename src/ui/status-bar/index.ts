@@ -100,6 +100,8 @@ export class StatusBar {
   /** Unsaved changes while there are some, or for a moment what a save rewrote. */
   private unsavedNode: HTMLElement | null = null;
   private savedTimer: ReturnType<typeof setTimeout> | undefined;
+  /** Whether {@link fitSoon} has the bar measured shortly. */
+  private fitting = false;
   /** A long press on the figure opened all of them: the click that follows it is not a step. */
   private readonly figurePress = new LongPress();
   private figureHeld = false;
@@ -171,7 +173,18 @@ export class StatusBar {
       ...[this.editorSize, this.unsavedNode].filter((node) => node !== null),
     ];
     this.element.append(groups.document, groups.selection, groups.edit);
-    this.fit();
+    this.fitSoon();
+  }
+
+  /** {@link fit} once what is going on is through: an edit that moves the selection renders the bar twice. */
+  private fitSoon(): void {
+    if (!this.fitting) {
+      this.fitting = true;
+      queueMicrotask(() => {
+        this.fitting = false;
+        this.fit();
+      });
+    }
   }
 
   /**

@@ -611,6 +611,7 @@ export class EditSession {
 
   /** Tear down the editor's autocomplete popup and restore the reference target. */
   private disposeEditor(editor: NonNullable<GridCore['editor']>): void {
+    this.core.editorClosed = true;
     editor.autocomplete.dispose();
     editor.picker.dispose();
     editor.rich?.dispose();

@@ -54,6 +54,23 @@ describe('TabBar storage-source indicator', () => {
   });
 });
 
+describe('TabBar redrawing', () => {
+  it('keeps its tabs through an edit that changes nothing they show', () => {
+    const { state, bar } = setup();
+    const tab = state.addTab('local.csv', doc('a\n'), null);
+    const shown = (): Element | null => bar.element.querySelector('.tab');
+    const saved = shown();
+    state.editCell(tab, 0, 0, 'edited');
+    const edited = shown();
+    expect(edited).not.toBe(saved);
+    state.editCell(tab, 0, 0, 'edited again');
+    expect(shown()).toBe(edited);
+    tab.name = 'renamed.csv';
+    bar.render();
+    expect(shown()?.querySelector('.tab-label')?.textContent).toBe('renamed.csv');
+  });
+});
+
 describe('TabBar protection indicator', () => {
   it('shows a lock on a protected tab and names it in the tooltip', () => {
     const { state, bar } = setup();

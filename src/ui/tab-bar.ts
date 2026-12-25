@@ -2,7 +2,7 @@
 import { Cloud, HardDrive, Lock, X } from 'lucide';
 import type { AppState, Tab } from '../app/state';
 import type { CommandId, Commands } from '../app/commands';
-import { t } from '../app/i18n';
+import { getLocale, t } from '../app/i18n';
 import { ICON_BY_COMMAND } from './command-icons';
 import { ContextMenu, type ContextMenuEntry } from './context-menu';
 import { el, clearChildren } from './dom';
@@ -47,6 +47,8 @@ export class TabBar {
   private contextMenu: ContextMenu | null = null;
   /** The file whose tab was last brought into view. */
   private shownTabId: string | null = null;
+  /** What the tabs on screen say, as {@link signature} has it. */
+  private shown: string | null = null;
 
   constructor(
     private readonly state: AppState,
@@ -62,8 +64,21 @@ export class TabBar {
     this.render();
   }
 
+  /** All that the tabs show of the files. */
+  private signature(): string {
+    const { tabs, activeTabId } = this.state;
+    const files = tabs.map((tab) => [tab.id, tab.name, Boolean(tab.drive), tab.readOnly, tab.doc.isDirty]);
+    return JSON.stringify([getLocale(), activeTabId, files]);
+  }
+
   render(): void {
     this.closeContextMenu();
+    // Most edits change nothing here.
+    const signature = this.signature();
+    if (this.shown === signature) {
+      return;
+    }
+    this.shown = signature;
     // Emptying the strip resets its scroll position.
     const scrolled = this.element.scrollLeft;
     clearChildren(this.element);

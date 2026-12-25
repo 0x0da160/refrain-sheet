@@ -145,6 +145,8 @@ export class GridCore {
   readonly autoScroll: EdgeAutoScroller;
   lastDoc: unknown = null;
   window: RenderWindow | null = null;
+  /** An editor closed since the cells were last drawn. */
+  editorClosed = false;
   layout: LayoutSignature | null = null;
   /** Offscreen measuring cell for font/chrome metrics (never shows content). */
   readonly measureCell: HTMLElement;

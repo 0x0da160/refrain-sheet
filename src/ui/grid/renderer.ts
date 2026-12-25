@@ -353,6 +353,11 @@ export class GridRenderer {
     return first >= win.rowStart && last <= win.rowEnd && firstCol >= win.colStart && lastCol <= win.colEnd;
   }
 
+  /** Whether the sheet on screen is drawn as it is now, as every event of the state leaves it. */
+  shows(tab: Tab): boolean {
+    return !this.core.editorClosed && tab.doc === this.core.layout?.doc && this.windowCoversViewport(tab);
+  }
+
   private sameWindow(a: RenderWindow | null, b: RenderWindow): boolean {
     return (
       a !== null &&
@@ -391,6 +396,7 @@ export class GridRenderer {
     if (this.core.element.hidden) {
       return;
     }
+    this.core.editorClosed = false;
     const idx = this.core.metrics.heightIndex(tab);
     // Conditional wrapping: measure the rows about to be shown so their heights
     // are exact *now* (immediate correctness for the visible region), recompute

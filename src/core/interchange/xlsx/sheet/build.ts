@@ -636,7 +636,9 @@ export class SheetBuilder implements SheetHandler {
   private fillBlanks(sheet: Worksheet): void {
     const isLocked = locksCells(this.parts);
     const ofBlanks = (format: CellFormat | null): CellStyle | null =>
-      format && (format.visibleBlank || (isLocked && reachesBlanks(format))) ? format.style : null;
+      format && (format.visibleBlank || (isLocked && reachesBlanks(format)))
+        ? this.placed(format.style)
+        : null;
     const byColumn: Array<CellStyle | null> = [];
     for (const { from, to, format } of this.columns) {
       const style = ofBlanks(format);
@@ -650,11 +652,12 @@ export class SheetBuilder implements SheetHandler {
     let left = MAX_FILLED_BLANKS;
     for (let r = 0; r < sheet.rowCount && left > 0; r++) {
       const own = this.rowFormats.get(r);
-      const count = own ? sheet.columnCount : byColumn.length;
+      const ofRow = own ? ofBlanks(own) : null;
+      const count = own ? (ofRow ? sheet.columnCount : 0) : byColumn.length;
       for (let c = 0; c < count; c++) {
-        const style = own ? ofBlanks(own) : (byColumn[c] ?? null);
+        const style = own ? ofRow : byColumn[c];
         if (style) {
-          sheet.setStyle(r, c, this.placed(style));
+          sheet.setStyle(r, c, style);
           left -= 1;
         }
       }

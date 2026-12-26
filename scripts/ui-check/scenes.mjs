@@ -8,7 +8,8 @@
 // note naming its kind of document, the formula bar only where there are
 // cells, and the worksheet tabs only for a spreadsheet (or a file that holds
 // more than one worksheet). It then narrows the window on the spreadsheet:
-// the note gives way before any button does.
+// the note gives way before any button does, and the formula bar is as tall
+// for a cell with a value, whose type it names, as for an empty one.
 
 /* global document */
 
@@ -81,7 +82,37 @@ export async function checkScenes(page) {
   if (before && after && Math.round(before.x) !== Math.round(after.x)) {
     errors.push(`the toolbar's last button moved from ${before.x} to ${after.x} px when the note came back`);
   }
+
+  await app.select(0, 0);
+  await app.type('123');
+  await app.press('Enter');
+  for (const width of [1400, 600]) {
+    await page.setViewportSize({ width, height: 900 });
+    await app.select(1, 0);
+    const empty = await formulaBar(page);
+    await app.select(0, 0);
+    const filled = await formulaBar(page);
+    if (empty.hint || !filled.hint) {
+      errors.push(
+        `at ${width} px wide, the formula bar should name the type for a cell with a value and not for an empty one`,
+      );
+    }
+    if (empty.height !== filled.height) {
+      errors.push(
+        `at ${width} px wide, the formula bar is ${empty.height} px tall for an empty cell and ${filled.height} px for a number`,
+      );
+    }
+  }
   return errors;
+}
+
+/** How tall the formula bar is, and whether it names the type of the cell's value. */
+async function formulaBar(page) {
+  await settle(page);
+  return {
+    height: (await page.locator('.formula-bar').boundingBox())?.height,
+    hint: await page.locator('.formula-bar .cell-hint').isVisible(),
+  };
 }
 
 /** Whether the toolbar note's text is on the line its box shows (not wrapped away). */

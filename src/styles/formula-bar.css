@@ -75,9 +75,14 @@
 }
 
 /* What is easy to miss about the selected cell, after the text
-   (`src/ui/cell/hint.ts`). It stays by the first line when the field is made taller. */
+   (`src/ui/cell/hint.ts`). It is as tall as the field, never the other way round:
+   an empty cell has no hint, and with a control's own height the bar grew and
+   shrank as the selection moved. Up to that height it fills the field, so
+   it stays by the first line when the field is made taller. */
 .formula-field > .cell-hint {
-  align-self: flex-start;
+  align-self: stretch;
+  min-height: 0;
+  max-height: var(--control-h);
 }
 
 /* Discard and Apply: only a phone typing into a cell with the on-screen

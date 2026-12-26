@@ -35,12 +35,15 @@
 // Actions tag workflow remains responsible for building the GitHub Release and
 // deploying Pages once the validated tag is pushed.
 //
-// Two flags exist for manual-release.yml, whose jobs each check out `main` anew:
+// Three flags exist for manual-release.yml, whose jobs each check out `main` anew:
 //   --expect <tag>              stops before anything runs when the plan is
 //                               another version than the one approved.
 //   --checks-passed-at <sha>    skips the suite when HEAD is still the commit
-//                               the validate job's dry run checked. If `main`
-//                               has moved, the suite runs again in full.
+//                               the dry run checked. If `main` has moved, the
+//                               suite runs again in full.
+//   --tests-run-at <sha>        leaves out the unit tests, and only them, when
+//                               HEAD is the commit that other jobs of the same
+//                               run test. If `main` has moved, they run here.
 // release.yml verifies the tagged tree once more before it publishes.
 
 import { execFileSync } from 'node:child_process';
@@ -91,6 +94,7 @@ function parseArgs(argv) {
   const flags = new Set();
   let remote = 'origin';
   let checksPassedAt = null;
+  let testsRunAt = null;
   let expected = null;
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
@@ -99,6 +103,7 @@ function parseArgs(argv) {
     else if (a === '--remote') remote = argv[++i];
     else if (a.startsWith('--remote=')) remote = a.slice('--remote='.length);
     else if (a === '--checks-passed-at') checksPassedAt = argv[++i] ?? '';
+    else if (a === '--tests-run-at') testsRunAt = argv[++i] ?? '';
     else if (a === '--expect') expected = argv[++i] ?? '';
     else positionals.push(a);
   }
@@ -106,6 +111,7 @@ function parseArgs(argv) {
     bump: positionals[0],
     remote,
     checksPassedAt,
+    testsRunAt,
     expected,
     yes: flags.has('yes'),
     dryRun: flags.has('dry-run'),
@@ -173,9 +179,14 @@ async function confirm(question) {
 }
 
 async function main() {
-  const { bump, remote, checksPassedAt, expected, yes, dryRun } = parseArgs(process.argv.slice(2));
+  const { bump, remote, checksPassedAt, testsRunAt, expected, yes, dryRun } = parseArgs(
+    process.argv.slice(2),
+  );
   if (checksPassedAt !== null && !/^[0-9a-f]{40}$/.test(checksPassedAt)) {
     die('--checks-passed-at needs the full 40-character commit SHA the checks ran on.');
+  }
+  if (testsRunAt !== null && !(dryRun && /^[0-9a-f]{40}$/.test(testsRunAt))) {
+    die('--tests-run-at goes with --dry-run, and needs the full 40-character commit SHA.');
   }
 
   // ----- 1. Repository state and branch policy -----
@@ -287,7 +298,13 @@ async function main() {
     npmRun('check:versions');
     npmRun('format:check');
     npmRun('lint');
-    npmRun('test');
+    if (head === testsRunAt) {
+      console.warn(
+        `\nrelease: the unit tests of ${head.slice(0, 12)} run in other jobs; not running them here.`,
+      );
+    } else {
+      npmRun('test');
+    }
     npmRun('test:rust');
     npmRun('audit:ci');
     npmRun('build');

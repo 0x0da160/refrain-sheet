@@ -89,22 +89,22 @@ The committed `.npmrc` applies to every npm invocation in the repo:
   Dependabot (`.github/dependabot.yml`) proposes weekly update pull
   requests that go through the same CI and review as any other.
 - **`release.yml`** is the only workflow that writes to the repository
-  **without review**, and only on a pushed strict-SemVer tag. Its three
-  jobs keep running code apart from writing. The `build` job installs,
-  tests, builds and packages with a read-only token. The `release` job
-  holds `contents: write`, `id-token: write`, and `attestations: write`;
-  the `deploy-pages` job holds only `pages: write` and `id-token: write`.
-  Those two take finished files from the `build` job, check out no code and
+  **without review**, and only on a pushed strict-SemVer tag. Its jobs keep
+  running code apart from writing. The `test` jobs run the unit tests, and the
+  `build` job checks, builds and packages, all with a read-only token. The
+  `release` job waits for both. It holds `contents: write`, `id-token: write`,
+  and `attestations: write`; the `deploy-pages` job holds only `pages: write`
+  and `id-token: write`. Those two take finished files from the `build` job, check out no code and
   install nothing, so a dependency that turned malicious could not write to
   the repository or sign in its name. (What it built would still be
   published: the lockfile, the 3-day cooldown and the audit stand against
   that.) No job uses a repository secret — the built-in `GITHUB_TOKEN` and
-  OIDC are sufficient. The `build` job uses no npm cache (a poisoned cache
-  entry would reach the published assets), keeps no token in `.git/config`
-  after checkout, and passes the tag to scripts through `env:`, never by
+  OIDC are sufficient. The `build` and `test` jobs use no npm cache (a poisoned
+  cache entry would reach the published assets), keep no token in `.git/config`
+  after checkout, and pass the tag to scripts through `env:`, never by
   expanding `${{ … }}` inside `run:`.
 - **Checkout tokens** stay in `.git/config` only in jobs that push or
-  fetch through `origin` (`manual-release.yml`'s validate and bump jobs);
+  fetch through `origin` (`manual-release.yml`'s dry-run and bump jobs);
   each such checkout says why and carries
   `# zizmor: ignore[artipacked]`. Every other checkout sets
   `persist-credentials: false`.

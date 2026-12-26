@@ -57,42 +57,42 @@ env:
   PRODUCTION_BRANCH: main
 
 jobs:
-  # Nothing in this job can write, so no change is possible before every check
-  # has passed.
+  # Nothing in this job and the two after it can write, so no change is possible
+  # before every check has passed.
   validate:
     name: Validate release eligibility
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 10
     permissions:
       contents: read
       pull-requests: read
     outputs:
-      # Whether the run goes on to publish; when it does not, it ends in this job.
+      # Whether the run goes on to publish once the checks have passed.
       publish: ${{ contains(fromJSON('["release", "complete"]'), steps.check.outputs.mode) && !inputs.dry_run }}
       mode: ${{ steps.check.outputs.mode }}
+      reason_en: ${{ steps.check.outputs.reason_en }}
+      reason_ja: ${{ steps.check.outputs.reason_ja }}
       pr_number: ${{ steps.check.outputs.pr_number }}
       merge_sha: ${{ steps.check.outputs.merge_sha }}
       tag: ${{ steps.check.outputs.tag }}
-      checked_sha: ${{ steps.dryrun.outputs.checked_sha }}
+      main_sha: ${{ steps.main.outputs.main_sha }}
     steps:
-      # Keeps the (read-only) checkout token: the dry run fetches main and lists
-      # tags through origin.
       - name: Check out main with its history and tags
-        uses: actions/checkout@v7 # zizmor: ignore[artipacked]
+        uses: actions/checkout@v7
         with:
           ref: main
           fetch-depth: 0
+          persist-credentials: false
 
+      - name: Note the commit the tests run on
+        id: main
+        run: echo "main_sha=$(git rev-parse HEAD)" >>"$GITHUB_OUTPUT"
+
+      # The script needs no npm packages, so nothing is installed.
       - uses: actions/setup-node@v7
         with:
           node-version: 24
-          cache: npm
-
-      # `--no-audit` leaves out only npm's report at install time, which never
-      # fails and can take over a minute. The audit that gates a release is
-      # `npm run audit:ci`, in the dry run below and in release.yml.
-      - name: Install dependencies (no lifecycle scripts)
-        run: npm ci --ignore-scripts --no-audit
+          package-manager-cache: false
 
       - name: Decide whether the pull request may be released
         id: check
@@ -103,42 +103,99 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: node scripts/release/eligibility.mjs
 
-      # Runs every check a release needs and changes nothing.
+  # The tests take the longest, so they run beside the dry run. They check out
+  # `main`, never a commit handed over by another job, so only merged code runs
+  # here. If `main` moves meanwhile, no commit goes out half tested: the dry run
+  # tests a commit other than main_sha itself, and the release script repeats
+  # every check on a commit other than the dry run's.
+  #
+  # An interrupted release has nothing to check here: its steps are skipped, not
+  # the job, or every job that needs it would be skipped too.
+  test:
+    name: Test (shard ${{ matrix.shard }}/4)
+    needs: validate
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: true
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v7
+        if: needs.validate.outputs.mode == 'release'
+        with:
+          ref: main
+          persist-credentials: false
+
+      - uses: actions/setup-node@v7
+        if: needs.validate.outputs.mode == 'release'
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install dependencies (no lifecycle scripts)
+        if: needs.validate.outputs.mode == 'release'
+        run: npm ci --ignore-scripts --no-audit
+
+      - name: Test
+        if: needs.validate.outputs.mode == 'release'
+        env:
+          SHARD: ${{ matrix.shard }}
+        run: npm run test -- --shard="$SHARD/4"
+
+  # Every other check a release needs. It changes nothing.
+  dry-run:
+    name: Dry run of the release script
+    needs: validate
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    outputs:
+      checked_sha: ${{ steps.dryrun.outputs.checked_sha }}
+    steps:
+      # Keeps the (read-only) checkout token: the dry run fetches main and lists
+      # tags through origin.
+      - name: Check out main with its history and tags
+        if: needs.validate.outputs.mode == 'release'
+        uses: actions/checkout@v7 # zizmor: ignore[artipacked]
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v7
+        if: needs.validate.outputs.mode == 'release'
+        with:
+          node-version: 24
+          cache: npm
+
+      # `--no-audit` leaves out only npm's report at install time, which never
+      # fails and can take over a minute. The audit that gates a release is
+      # `npm run audit:ci`, in the dry run below and in release.yml.
+      - name: Install dependencies (no lifecycle scripts)
+        if: needs.validate.outputs.mode == 'release'
+        run: npm ci --ignore-scripts --no-audit
+
+      # Leaves the tests to the job above, unless `main` has moved since.
       - name: Dry run of the release script
         id: dryrun
-        if: steps.check.outputs.mode == 'release'
+        if: needs.validate.outputs.mode == 'release'
         env:
           RELEASE_TYPE: ${{ inputs.release_type }}
-          TAG: ${{ steps.check.outputs.tag }}
+          TAG: ${{ needs.validate.outputs.tag }}
+          MAIN_SHA: ${{ needs.validate.outputs.main_sha }}
         run: |
-          npm run release -- "$RELEASE_TYPE" --dry-run --expect "$TAG"
+          npm run release -- "$RELEASE_TYPE" --dry-run --expect "$TAG" --tests-run-at "$MAIN_SHA"
           echo "checked_sha=$(git rev-parse HEAD)" >>"$GITHUB_OUTPUT"
-
-      # Unless the run goes on to publish: then the last job writes it.
-      - name: Write the result
-        if: always() && (inputs.dry_run || !contains(fromJSON('["release", "complete"]'), steps.check.outputs.mode))
-        env:
-          MODE: ${{ steps.check.outputs.mode }}
-          REASON_EN: ${{ steps.check.outputs.reason_en }}
-          REASON_JA: ${{ steps.check.outputs.reason_ja }}
-          CHECKS: ${{ steps.dryrun.outcome }}
-          PR_NUMBER: ${{ steps.check.outputs.pr_number }}
-          RELEASE_TYPE: ${{ inputs.release_type }}
-          MERGE_SHA: ${{ steps.check.outputs.merge_sha }}
-          VERSION_TAG: ${{ steps.check.outputs.tag }}
-        run: node scripts/release/summary.mjs >>"$GITHUB_STEP_SUMMARY"
-
-      # Only now, so that the result above is there to read.
-      - name: Fail when the release was refused
-        if: steps.check.outputs.mode == 'stop'
-        run: exit 1
 
   # The only job that pushes to the repository. For an interrupted release, whose
   # commit and tag exist, it runs without changing anything: if it were skipped,
   # the publishing job that needs it would be skipped as well.
   bump:
     name: Bump, commit, and tag
-    needs: validate
+    needs: [validate, test, dry-run]
     if: needs.validate.outputs.publish == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -171,7 +228,7 @@ jobs:
         env:
           RELEASE_TYPE: ${{ inputs.release_type }}
           TAG: ${{ needs.validate.outputs.tag }}
-          CHECKED_SHA: ${{ needs.validate.outputs.checked_sha }}
+          CHECKED_SHA: ${{ needs.dry-run.outputs.checked_sha }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -192,10 +249,12 @@ jobs:
     with:
       tag: ${{ needs.validate.outputs.tag }}
 
+  # Whatever happened, the run page says so. A refusal fails here, once its
+  # reason is there to read; until then `publish` alone keeps the run from writing.
   summary:
     name: Write the result
-    needs: [validate, release]
-    if: always() && needs.validate.outputs.publish == 'true'
+    needs: [validate, test, dry-run, release]
+    if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -210,7 +269,11 @@ jobs:
       - name: Write the result
         env:
           MODE: ${{ needs.validate.outputs.mode }}
-          RELEASE_RESULT: ${{ needs.release.result }}
+          REASON_EN: ${{ needs.validate.outputs.reason_en }}
+          REASON_JA: ${{ needs.validate.outputs.reason_ja }}
+          CHECKS: ${{ needs.test.result == 'success' && needs.dry-run.result == 'success' && 'success' || 'failure' }}
+          # Empty when the run was not going to publish.
+          RELEASE_RESULT: ${{ needs.validate.outputs.publish == 'true' && needs.release.result || '' }}
           PR_NUMBER: ${{ needs.validate.outputs.pr_number }}
           RELEASE_TYPE: ${{ inputs.release_type }}
           MERGE_SHA: ${{ needs.validate.outputs.merge_sha }}
@@ -218,3 +281,7 @@ jobs:
           RELEASE_URL: ${{ needs.release.outputs.release_url }}
           PAGES_URL: ${{ needs.release.outputs.page_url }}
         run: node scripts/release/summary.mjs >>"$GITHUB_STEP_SUMMARY"
+
+      - name: Fail when the release was refused
+        if: needs.validate.outputs.mode == 'stop'
+        run: exit 1

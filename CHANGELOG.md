@@ -38,6 +38,8 @@ really is internal, rather than inventing an entry to satisfy it.
 
 ## [Unreleased]
 
+## [0.13.2] - 2026-12-26
+
 ### Added
 
 - Markdown documents have a line spacing: Narrow, Standard or Wide. Choose it with View > Markdown > Line Spacing… or its button on the toolbar. It applies to the formatted view and the preview in every display theme, and is remembered in this browser.

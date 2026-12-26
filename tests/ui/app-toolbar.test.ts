@@ -24,6 +24,7 @@ import { AppToolbar, toolbarCommands } from '../../src/ui/app-toolbar';
 import { customizeToolbar } from '../../src/ui/dialogs/toolbar-customize';
 import { installTooltips, SHOW_DELAY_MS } from '../../src/ui/tooltip';
 import { defaultMenus, type MenuChecks } from '../../src/ui/menu-bar/menus';
+import { readBundledCss } from '../support/helpers';
 import { stubMenuChecks } from '../support/stub-menu-checks';
 
 /** The spreadsheet scene's toolbar: the one these tests open, unless they say otherwise. */
@@ -416,5 +417,11 @@ describe('toolbar: what each scene starts with', () => {
       'source.checkSyntax',
       'view.preview',
     ]);
+  });
+
+  it('scrolls sideways only under a finger, and still lets the page pinch-zoom', () => {
+    const rule = /\.app-toolbar \{([^}]*)\}/.exec(readBundledCss())?.[1] ?? '';
+    expect(rule).toMatch(/overflow:\s*auto hidden;/);
+    expect(rule).toMatch(/touch-action:\s*pan-x pinch-zoom;/);
   });
 });

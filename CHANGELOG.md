@@ -46,6 +46,10 @@ really is internal, rather than inventing an entry to satisfy it.
 
 - Find and Replace stay in the formatted view of a Markdown document instead of switching to the Markdown text. They search the text as it reads there, so `**bold** text` is found as `bold text`, and mark the matches in place. Replacing changes only the text found and leaves the rest of the Markdown, link addresses included, as it is. To find markup or an address, switch to Markdown Text.
 
+### Fixed
+
+- On a phone or tablet, swiping the toolbar above the sheet moves it sideways only. In iPhone Safari it could also be pulled up and down.
+
 ## [0.13.1] - 2026-12-25
 
 ### Added

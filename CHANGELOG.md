@@ -38,6 +38,8 @@ really is internal, rather than inventing an entry to satisfy it.
 
 ## [Unreleased]
 
+## [0.13.3] - 2026-12-26
+
 ### Fixed
 
 - The formula bar keeps its height when you move between empty cells and cells with a value. It grew by a pixel or two, and the sheet moved with it, whenever the type of the value was shown at its end.

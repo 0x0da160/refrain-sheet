@@ -5,7 +5,7 @@
 // one here once held the page for seconds to minutes. The limit is far above
 // what reading one takes now and far below what it took, so a slow machine
 // does not fail the test and the old behaviour does.
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, TestRunner } from 'vitest';
 import { sheetLook } from '../../src/app/state/shown-look';
 import { removeLineBreaks } from '../../src/core/clean-up';
 import { initCsvEngine, setCsvEngineForTesting } from '../../src/core/csv/engine';
@@ -29,12 +29,17 @@ import {
   xlsxFile,
 } from '../support/xlsx-files';
 
-const LIMIT_MS = 4000;
+/**
+ * 4 seconds of the 5 that Vitest gives a test. `npm run test:coverage` gives a
+ * test more, because counting what runs makes this code three to five times
+ * slower, and the limit grows with it.
+ */
+const limitMs = (): number => 0.8 * TestRunner.getCurrentTest()!.timeout;
 
 async function inTime<T>(work: () => T | Promise<T>): Promise<T> {
   const start = performance.now();
   const result = await work();
-  expect(performance.now() - start).toBeLessThan(LIMIT_MS);
+  expect(performance.now() - start).toBeLessThan(limitMs());
   return result;
 }
 

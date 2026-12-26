@@ -11,7 +11,8 @@ How to open the offline version: [English](https://refrain-sheet.com/en/#offline
 
 Refrain Sheet is a local-first, offline CSV and spreadsheet editor that runs
 directly from a local HTML file. It preserves CSV files as faithfully as
-possible while supporting lightweight spreadsheet editing through RSF.
+possible, edits XLSX files in place, and supports spreadsheet editing
+through RSF.
 Open `index.html` directly in a browser; no installation, server, account,
 or network connection is required.
 
@@ -27,6 +28,9 @@ guarantee and its documented exceptions are in
 ローカルで動く、書式保持CSV・スプレッドシートエディタです。
 CSVのフィールド値だけを編集し、区切り文字、引用符、空白、改行コード、文字コード、
 BOM、不正なCSV領域などを可能な限り保持します。
+XLSXファイルも、変更したところだけを書き換えて同じファイルに保存できます。
+数式（493の関数）、ピボットテーブル、グラフ、条件付き書式、印刷にも対応し、
+Markdown、JSON、JSON Lines、YAML、テキストのファイルもそのまま開いて編集できます。
 
 [`CHANGELOG.md`](CHANGELOG.md) tracks notable user-visible changes by version.
 **Help > About** shows the version you are running.
@@ -59,27 +63,47 @@ bundle:
 
 - **Byte-identical CSV preservation.** An unedited save writes the loaded
   bytes verbatim; edits reserialize only the changed field ranges, and
-  deleting whole rows removes only those rows' bytes.
+  deleting whole rows removes only those rows' bytes. The edited cells can be
+  listed, with the value before and after, before you save.
   Supports UTF-8, UTF-16, Shift_JIS/CP932, and EUC-JP.
-- **Spreadsheet mode via RSF.** Formulas (493 functions, cross-sheet
-  references, dynamic arrays), multiple worksheets (including Markdown/
-  JSON/YAML/plain-text worksheets), filtering, sorting, data validation,
-  conditional formatting, cell formatting, a local read-only SQL query
-  view, and in-file version history with restore/preview.
-- **JSON Lines as a table.** A `.jsonl` or `.ndjson` file opens with one row
-  for each line, and a save rewrites only the values you edited.
-- **XLSX files edited in place.** A save writes what you changed (values,
-  formulas, formatting, merged cells, links, tables, column widths, comments,
-  filters, validation and formatting rules, pictures, shapes, charts, and
+- **CSV clean-up.** Clean Up Values (spaces, character widths, leading
+  zeros, and more), Remove Duplicate Rows, and Check Characters work on a CSV
+  file as it is. The clean-up steps you took can be saved and run on the next
+  file.
+- **XLSX files edited in place.** A save writes what you changed into the
+  `.xlsx` file and keeps the rest of it, including what the app does not show
+  (pivot tables, macros). That covers values, formulas, formatting, merged
+  cells, links, tables, comments, filters, validation and conditional
+  formatting rules, pictures, shapes, charts, sparklines, page settings, and
   rows, columns, and sheets inserted, deleted, moved, renamed, hidden, or
-  shown) into the `.xlsx` file and keeps the rest of it, including what the
-  app does not show (pivot tables, macros). Changes the file cannot hold are
-  listed before saving and can be kept in a new `.rsf` file.
+  shown. Changes the file cannot hold are listed before saving and can be
+  kept in a new `.rsf` file.
+- **Spreadsheet mode via RSF.** Formulas (493 functions, `LET` and `LAMBDA`,
+  cross-sheet references, dynamic arrays), multiple worksheets (including
+  Markdown/JSON/YAML/plain-text worksheets), cell formatting, merged cells,
+  tables, links, comments, and in-file version history with restore/preview.
+- **Rules for cells.** Data validation (lists, also from cells, limits, and
+  formulas of your own) and conditional formatting (data bars, icon sets,
+  color scales, dates, top and bottom values, and formulas).
+- **Totals and charts.** Sorting, filtering, pivot tables, and a local
+  read-only SQL query view; charts (bar, line, area, pie, scatter, radar,
+  bubble, and more), sparklines, shapes, text boxes, and pictures.
+- **Printing.** Paper size, margins, scale, repeated heading rows, page
+  breaks, and a header and footer with page numbers, with a preview.
+- **JSON Lines and JSON as tables.** A `.jsonl` or `.ndjson` file opens with
+  one row for each line, and a save rewrites only the values you edited.
+  A JSON file can be imported as a table.
+- **Markdown, JSON, YAML, and text files.** They open directly in their
+  editors and save back to the same file. Markdown can be edited as it looks,
+  with find and replace in that view, display themes, and a line spacing;
+  JSON and YAML have colored keys and values, marked syntax errors, and a
+  tree view.
 - **Import and export.** CSV, TSV, JSON, JSON Lines, and XLSX import and
   export. XLSX files keep formulas, formatting, comments, pictures, and
   charts in both directions, and a list says what could not be kept; the
-  other exports hold values only. Markdown, JSON, YAML, and text files also
-  open directly in their editors and save back to the same file.
+  other exports hold values only.
+- **Samples for every format.** The home screen and **Help > Open a Sample**
+  open a small sample of each file format to try things on.
 - **Keyboard, mobile/touch, and accessibility support.** IME-safe editing
   from the first keystroke, full keyboard operability, ARIA labeling
   throughout, and a touch-adapted mobile layout.
@@ -142,9 +166,11 @@ describes, not in a public issue.
 
 ## Limitations
 
-- Plain CSV editing preserves bytes and offers no formulas or structural
-  changes; those require an explicit conversion to a `.rsf` **spreadsheet
-  document** (see [Features](#features)).
+- A plain CSV file holds values only: you can edit them and delete rows, but
+  formulas, formatting, and other structural changes need an `.xlsx` file or
+  an explicit conversion to a `.rsf` **spreadsheet document** (see
+  [Features](#features)).
+- `.xls` files and password-protected `.xlsx` files cannot be opened.
 - The whole file is kept in memory, with a configurable safety limit
   (**512 MiB** by default, adjustable from 16 MiB to 2 GiB in Settings);
   larger files are refused with an explanation.

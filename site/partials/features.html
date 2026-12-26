@@ -10,7 +10,7 @@
 <section aria-labelledby="features-title" class="rb-section features" id="features">
   <div class="rb-wrap">
     <div class="section-head">
-      <p class="rb-eyebrow chapter" lang="en"><span class="chapter-no">03</span>Spreadsheet</p>
+      <p class="rb-eyebrow chapter" lang="en"><span class="chapter-no">04</span>Spreadsheet</p>
       <h2 class="rb-h2" data-i18n="feat.h2" id="features-title">
         集計も、整理も、見比べも。<br />表計算ソフトとして、ここまでできます。
       </h2>
@@ -611,9 +611,9 @@
         <p class="index-label" data-i18n="feat.g1">計算する</p>
         <ul class="index-list">
           <li class="index-item">
-            <h3 class="index-name" data-i18n="feat.f1h">数式と209の関数</h3>
+            <h3 class="index-name" data-i18n="feat.f1h">数式と493の関数</h3>
             <p data-i18n="feat.f1p">
-              SUMIFS、XLOOKUP、FILTER、UNIQUEなど。シートをまたぐ参照にも対応しています。入力中は関数の候補と、いま入力している引数を示します。
+              SUMIFS、XLOOKUP、FILTER、UNIQUEなど。シートをまたぐ参照や、値に名前を付けるLET、関数を自作するLAMBDAにも対応しています。入力中は関数の候補と、いま入力している引数を示します。
             </p>
           </li>
           <li class="index-item">
@@ -631,7 +631,7 @@
           <li class="index-item">
             <h3 class="index-name" data-i18n="feat.f10h">グラフ・図形・画像</h3>
             <p data-i18n="feat.f10p">
-              RSFスプレッドシートに、棒・折れ線・面・円・ドーナツのグラフを作れます。図形、テキストボックス、PNG・JPEG・WebP・SVGの画像も配置できます。
+              RSFとXLSXのスプレッドシートに、棒・折れ線・面・円・散布図・レーダー・バブルなどのグラフを作れます。セルの中の小さなグラフ（スパークライン）、図形、テキストボックス、画像も加えられます。
             </p>
           </li>
         </ul>
@@ -648,7 +648,13 @@
           <li class="index-item">
             <h3 class="index-name" data-i18n="feat.f3h">入力規則と条件付き書式</h3>
             <p data-i18n="feat.f3p">
-              入力できる値を決めたり、条件に合うセルに色をつけたりできます。条件付き書式の規則は一覧で確かめられ、数値の表示形式は見本を見ながら選べます。
+              一覧から選ばせる、日付や数値の範囲を決めるなど、入力できる値を制限できます。条件に合うセルに色をつけたり、数値の大きさをバーやアイコンで示したりもできます。規則は一覧で確かめて、順番を変えられます。
+            </p>
+          </li>
+          <li class="index-item">
+            <h3 class="index-name" data-i18n="feat.f18h">テーブル・結合・リンク</h3>
+            <p data-i18n="feat.f18p">
+              範囲をテーブルにして、見出しや縞模様の付いた見た目を選べます。セルの結合、行・列・シートの非表示、Webページや別のセルへのリンクにも対応しています。数値の表示形式は、見本を見ながら選べます。
             </p>
           </li>
           <li class="index-item">
@@ -665,15 +671,15 @@
         <p class="index-label" data-i18n="feat.g3">CSVのほかのファイル</p>
         <ul class="index-list">
           <li class="index-item">
-            <h3 class="index-name" data-i18n="feat.f7h">XLSX・JSONの読み書き</h3>
+            <h3 class="index-name" data-i18n="feat.f7h">JSON・JSONLを表で</h3>
             <p data-i18n="feat.f7p">
-              CSV・JSON・XLSXを読み込み、書き出せます。XLSXは数式や書式、画像、グラフも扱います（CSVとJSONは値のみ）。
+              JSONLファイルは表として開き、直した値だけを書き換えて保存します。JSONファイルも、表として読み込めます。表は、CSV・TSV・JSON・JSONL・XLSXに書き出せます。
             </p>
           </li>
           <li class="index-item">
             <h3 class="index-name" data-i18n="feat.f8h">Markdownのメモ</h3>
             <p data-i18n="feat.f8p">
-              Markdownやテキストを、ファイルのまま開いて保存できます。Markdownは見たまま編集でき、チェックリストはクリックで印をつけられます。表示テーマは5つあり、書体や文字の大きさ、色を変えた自分のテーマも作れます。
+              Markdownやテキストを、ファイルのまま開いて保存できます。Markdownは見たまま編集でき、検索と置換もその表示のままで行えます。チェックリストはクリックで印をつけられます。5つの表示テーマと行間から選べ、書体や色を変えた自分のテーマも作れます。
             </p>
           </li>
           <li class="index-item">
@@ -685,7 +691,7 @@
           <li class="index-item">
             <h3 class="index-name" data-i18n="feat.f11h">印刷・PDF</h3>
             <p data-i18n="feat.f11p">
-              印刷範囲を決め、用紙や向き、倍率を選んで印刷できます。何ページになるかは、プレビューで確かめられます。PDFにするときは、印刷画面で「PDFとして保存」を選びます。
+              印刷範囲、用紙、余白、倍率を選んで印刷できます。見出しの行を各ページに繰り返したり、ヘッダーとフッターにページ番号や日付を入れたりもできます。何ページになるかは、プレビューで確かめられます。PDFにするときは、印刷画面で「PDFとして保存」を選びます。
             </p>
           </li>
         </ul>

@@ -9,6 +9,7 @@
 // `fs` is declared ambiently in tests/support/node-shims.d.ts (no @types/node needed).
 import { existsSync, readFileSync, readdirSync } from 'fs';
 import { describe, expect, it } from 'vitest';
+import { SUPPORTED_FUNCTIONS } from '../../src/core/formula';
 import { doc, enc, saved } from '../support/helpers';
 
 const PAGES = [
@@ -296,4 +297,16 @@ describe('landing stylesheet', () => {
     expect(css).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
     expect(css).not.toMatch(/\b(?:rgb|rgba|hsl|hsla|oklch|lab)\(/);
   });
+});
+
+describe('function count', () => {
+  // A count written into copy goes stale without a sign when functions are added.
+  it.each(['site/i18n.js', 'site/partials/features.html', 'scripts/build/landing.mjs', 'README.md'])(
+    '%s states how many functions the app has',
+    (file) => {
+      const stated = [...read(file).matchAll(/(\d+)(?:の関数|関数| functions)/g)].map((m) => Number(m[1]));
+      expect(stated.length, 'no count found').toBeGreaterThan(0);
+      for (const count of stated) expect(count).toBe(SUPPORTED_FUNCTIONS.length);
+    },
+  );
 });

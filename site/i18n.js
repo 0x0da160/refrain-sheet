@@ -7,7 +7,7 @@ export const I18N = {
   ja: {
     'meta.title': 'CSVを壊さず編集できる無料の表計算ソフト｜Refrain Sheet',
     'meta.desc':
-      '先頭ゼロ・文字コード（Shift_JISなど）・改行コードを変えずにCSVを編集できる、無料の表計算ソフト。数式やフィルタ、ピボットテーブルでの集計にも対応。ブラウザで開くだけで、インストールもログインも不要です。',
+      '先頭ゼロ・文字コード（Shift_JISなど）・改行コードを変えずにCSVを編集できる、無料の表計算ソフト。XLSXの編集や、数式・ピボットテーブルでの集計にも対応。ブラウザで開くだけで、インストールもログインも不要です。',
     'og.title': 'CSVを壊さず\n編集できる、\n軽い表計算ソフト',
     'og.fact1': '無料',
     'og.fact2': 'インストール不要',
@@ -101,13 +101,13 @@ export const I18N = {
     'feat.g4': '手早く使う',
     'feat.f1h': '数式と493の関数',
     'feat.f1p':
-      'SUMIFS、XLOOKUP、FILTER、UNIQUEなど。シートをまたぐ参照にも対応しています。入力中は関数の候補と、いま入力している引数を示します。',
+      'SUMIFS、XLOOKUP、FILTER、UNIQUEなど。シートをまたぐ参照や、値に名前を付けるLET、関数を自作するLAMBDAにも対応しています。入力中は関数の候補と、いま入力している引数を示します。',
     'feat.f2h': '並べ替えとフィルタ',
     'feat.f2p':
       '必要な行だけを絞り込み、最大8つの列を組み合わせて並べ替えられます。今月や過去7日などの日付、上位10件でも絞り込めます。CSVのままでも使え、保存すると元と同じバイト列になります。',
     'feat.f3h': '入力規則と条件付き書式',
     'feat.f3p':
-      '入力できる値を決めたり、条件に合うセルに色をつけたり、数値の大きさをバーやアイコンで示したりできます。条件付き書式の規則は一覧で確かめられ、数値の表示形式は見本を見ながら選べます。',
+      '一覧から選ばせる、日付や数値の範囲を決めるなど、入力できる値を制限できます。条件に合うセルに色をつけたり、数値の大きさをバーやアイコンで示したりもできます。規則は一覧で確かめて、順番を変えられます。',
     'feat.f4h': 'SQLで集計',
     'feat.f4p':
       '表にSQLで問い合わせて、結果を読み取り専用で表示します。SQLを書かずに、列・条件・グループを選んで問い合わせを作ることもできます。',
@@ -115,21 +115,21 @@ export const I18N = {
     'feat.f5p': 'タブを並べて、どこが違うかを確かめられます。',
     'feat.f6h': 'コメントと版の履歴',
     'feat.f6p': 'セルにメモを残し、前の版と比べて変わったセルを確かめ、元に戻せます。',
-    'feat.f7h': 'XLSX・JSONの読み書き',
+    'feat.f7h': 'JSON・JSONLを表で',
     'feat.f7p':
-      'CSV・JSON・XLSXを読み込み、書き出せます。XLSXは数式や書式、画像、グラフも扱います（CSVとJSONは値のみ）。',
+      'JSONLファイルは表として開き、直した値だけを書き換えて保存します。JSONファイルも、表として読み込めます。表は、CSV・TSV・JSON・JSONL・XLSXに書き出せます。',
     'feat.f8h': 'Markdownのメモ',
     'feat.f8p':
-      'Markdownやテキストを、ファイルのまま開いて保存できます。Markdownは見たまま編集でき、チェックリストはクリックで印をつけられます。表示テーマは5つあり、書体や文字の大きさ、色を変えた自分のテーマも作れます。',
+      'Markdownやテキストを、ファイルのまま開いて保存できます。Markdownは見たまま編集でき、検索と置換もその表示のままで行えます。チェックリストはクリックで印をつけられます。5つの表示テーマと行間から選べ、書体や色を変えた自分のテーマも作れます。',
     'feat.f9h': 'ピボットテーブル',
     'feat.f9p':
       '行の項目を3段まで重ね、合計・件数・平均・中央値・重複なしの件数などを並べて集計できます。日付は年や月でまとめられ、総計に対する割合も出せます。CSVのままでも使え、元の表は変わりません。',
     'feat.f10h': 'グラフ・図形・画像',
     'feat.f10p':
-      'RSFスプレッドシートに、棒・折れ線・面・円・ドーナツのグラフを作れます。図形、テキストボックス、PNG・JPEG・WebP・SVGの画像も配置できます。',
+      'RSFとXLSXのスプレッドシートに、棒・折れ線・面・円・散布図・レーダー・バブルなどのグラフを作れます。セルの中の小さなグラフ（スパークライン）、図形、テキストボックス、画像も加えられます。',
     'feat.f11h': '印刷・PDF',
     'feat.f11p':
-      '印刷範囲を決め、用紙や向き、倍率を選んで印刷できます。何ページになるかは、プレビューで確かめられます。PDFにするときは、印刷画面で「PDFとして保存」を選びます。',
+      '印刷範囲、用紙、余白、倍率を選んで印刷できます。見出しの行を各ページに繰り返したり、ヘッダーとフッターにページ番号や日付を入れたりもできます。何ページになるかは、プレビューで確かめられます。PDFにするときは、印刷画面で「PDFとして保存」を選びます。',
     'feat.f13h': 'JSON・YAMLの設定ファイル',
     'feat.f13p':
       'JSONやYAMLも、ファイルのまま開いて保存できます。キーや値は色分けされ、行番号が付きます。文法の誤りがあると、その行に印が付き、何が誤りでどう直せばよいかを示します。構造は木の形でも見られます。',
@@ -145,6 +145,9 @@ export const I18N = {
     'feat.f17h': 'デスクトップから開く',
     'feat.f17p':
       'パソコンのChromeかEdgeでWebアプリをインストールすると、CSVファイルを右クリックから開けます。既定のアプリにすれば、ダブルクリックでも開きます。',
+    'feat.f18h': 'テーブル・結合・リンク',
+    'feat.f18p':
+      '範囲をテーブルにして、見出しや縞模様の付いた見た目を選べます。セルの結合、行・列・シートの非表示、Webページや別のセルへのリンクにも対応しています。数値の表示形式は、見本を見ながら選べます。',
     'csv.h2': '変わるのは、直したセルだけ。\nほかは1バイトも変えません。',
     'csv.p':
       '文字化けしない、先頭ゼロが消えない。会計や給与、受発注のシステムに取り込み直すCSVも、開いたときのまま保存します。何も変えずに保存すれば、元のファイルとバイト単位で同じです。',
@@ -202,6 +205,33 @@ export const I18N = {
     'csv.m6h': '保存の前に、変わるセルを一覧で',
     'csv.m6p':
       'ステータスバーの編集済みセルの数から、直したセルごとに変更前と変更後の値を確かめられます。一覧はCSVファイルに書き出して、確認する人に渡せます。',
+    'xlsx.h2': 'XLSXファイルも直して保存。\n変えたところだけ書き換える。',
+    'xlsx.p':
+      'XLSXファイルを開き、値や数式、書式、グラフを直して、同じファイルに保存できます。書き換えるのは変更したところと、それを使う数式の結果だけです。',
+    'xlsx.p2':
+      '元のファイルにあるピボットテーブルやマクロのように、このアプリで編集できないものもファイルに残ります。マクロは読み込まないので、実行されることはありません。',
+    'xlsx.alt':
+      'Refrain Sheetの画面。XLSXの売上表を開き、金額の列にデータバーを、表の下に金額の棒グラフを加えている',
+    'xlsx.cap':
+      '見本の売上表（XLSX）を開き、データバーと棒グラフを加えたところ。同じ見本は、アプリのホーム画面の「見本で試す」から開けます。',
+    'xlsx.f1h': '書式を、ファイルの設定に合わせて表示',
+    'xlsx.f1p':
+      '数値の表示形式、罫線、セルの結合、テーブルの見た目、折り返しや縦書きなどを表示します。保存するときは変えた書式だけを書き込み、ほかの設定はファイルに残します。',
+    'xlsx.f2h': 'グラフ・図形・画像も編集できる',
+    'xlsx.f2p':
+      '棒・折れ線・円・散布図などのグラフ、図形、画像、スパークラインを表示します。位置や色、グラフの種類や軸を変えて、XLSXファイルに保存できます。',
+    'xlsx.f3h': '入力規則と条件付き書式が、そのまま働く',
+    'xlsx.f3p':
+      '一覧からの選択、入力できる値の制限、データバーやアイコンセットなどを、開いたときから使えます。規則を直したり加えたりして、保存することもできます。',
+    'xlsx.f4h': '行・列・シートを動かしても、参照が合う',
+    'xlsx.f4p':
+      '行や列、シートを挿入・削除・移動すると、それを参照する数式、グラフ、印刷範囲なども合わせて書き換えます。',
+    'xlsx.f5h': '保存できない変更は、保存の前に一覧で',
+    'xlsx.f5p':
+      'XLSXファイルに保存できない変更があるときは、書き込む前に一覧で示します。変更をすべて残したいときは、新しいRSFファイルとして保存できます。',
+    'xlsx.f6h': '大きなファイルも、短い時間で保存',
+    'xlsx.f6p':
+      '変更のない部分は、ファイルの中のデータをそのまま使います。当方のベンチマーク（10万行・200万セル）では、1つのセルを直したあとの保存が約0.6秒でした。',
     'use.h2': '業務のCSVで、よくある困りごとに。',
     'use.c1t': '経理・税務',
     'use.c1h': '科目コードの「0」が消えて、取り込みでエラーになる',
@@ -319,7 +349,7 @@ export const I18N = {
     'cmp.r5b': '自動で直さず、問題の位置を示して開く',
     'cmp.r6': '数式・関数・書式',
     'cmp.r6a': '豊富にそろっている',
-    'cmp.r6b': '493の関数、ピボットテーブル、グラフ。数式と書式はRSFスプレッドシートで使う',
+    'cmp.r6b': '493の関数、ピボットテーブル、グラフ。数式と書式はRSFかXLSXのスプレッドシートで使う',
     'cmp.r7': '使いはじめるまで',
     'cmp.r7a': 'インストールやアカウント登録が必要なことがある',
     'cmp.r7b': 'ブラウザで開くだけ。ログインもアカウント登録も不要',
@@ -328,13 +358,13 @@ export const I18N = {
     'faq.h2': 'よくある質問',
     'faq.q0': 'Refrain Sheetとは何ですか？',
     'faq.a0':
-      'Refrain Sheetは、CSVを開いたときのまま編集・保存できる、無料の表計算ソフト（CSVエディタ）です。保存して変わるのは直したセルだけで、先頭ゼロ、文字コード（UTF-8、Shift_JIS、EUC-JP）、改行コード、引用符はそのまま残ります。数式や複数のシートを使うときは、RSFスプレッドシートに変換します。ブラウザで動くWebアプリと、ネットワークにつながずに使えるオフライン版があり、どちらもインストールやアカウント登録はいりません。MITライセンスのオープンソースです。',
+      'Refrain Sheetは、CSVを開いたときのまま編集・保存できる、無料の表計算ソフト（CSVエディタ）です。保存して変わるのは直したセルだけで、先頭ゼロ、文字コード（UTF-8、Shift_JIS、EUC-JP）、改行コード、引用符はそのまま残ります。CSVで数式や複数のシートを使うときは、RSFスプレッドシートに変換します。XLSXファイルも開いて編集し、同じファイルに保存できます。ブラウザで動くWebアプリと、ネットワークにつながずに使えるオフライン版があり、どちらもインストールやアカウント登録はいりません。MITライセンスのオープンソースです。',
     'faq.q10': '無料で使えますか？',
     'faq.a10':
       'はい、無料です。MITライセンスのオープンソースで、アカウントの登録もいりません。ブラウザで開くWebアプリと、ダウンロードして使うオフライン版があります。',
     'faq.q2': 'Excelの代わりになりますか？',
     'faq.a2':
-      '目的が違います。Refrain Sheetは手元のデータを壊さずに扱うための軽い表計算ソフトで、Excel互換を保証するものではありません。CSVはそのまま編集し、数式や書式を使うときはRSFスプレッドシートに変換します。',
+      '目的が違います。Refrain Sheetは手元のデータを壊さずに扱うための軽い表計算ソフトで、Excel互換を保証するものではありません。CSVはそのまま編集し、数式や書式を使うときはRSFスプレッドシートに変換します。XLSXファイルは、変更したところだけを書き換えて保存します。',
     'faq.q8': 'CSVの先頭の0が消えないようにできますか？',
     'faq.a8':
       'はい。値を型推論で変換しないため、「0123」や16桁以上の番号は書かれたとおりの文字列として扱われ、保存時もそのまま書き戻されます。ただし、取り込み先のシステムがその値を受け付けるかどうかは、取り込み先の仕様で事前にご確認ください。',
@@ -346,7 +376,13 @@ export const I18N = {
       '開けます。区切り文字はカンマ・セミコロン・タブから判定し、違っていたら区切り文字を指定して開き直せます。保存するときも、元の区切り文字のまま書き戻します。拡張子が.tsvのファイルも、CSVと同じように開きます。1行に1つのJSONオブジェクトを書いたJSONL（.jsonl、.ndjson）も、表として開いて編集できます。',
     'faq.q18': 'XLSXファイルを開けますか？',
     'faq.a18':
-      '開いて編集し、同じファイルに保存できます。数式、書式、セルの結合、リンク、列の幅、テーブルの見た目、条件付き書式、コメント、画像、グラフなどを読み込みます。保存すると、値、数式、書式、セルの結合、リンク、テーブル、列の幅、コメント、フィルター、画像、図形、グラフ、行・列・シートの挿入や削除、表示と非表示の切り替えなど、変更したところだけを書き換え、マクロのように対応していないものも、ファイルにはそのまま残ります。XLSXファイルに保存できない変更があるときは、保存する前に一覧でお知らせし、新しいRSFファイルとして保存することもできます。表をXLSXファイルとして書き出すこともできます。',
+      '開いて編集し、同じファイルに保存できます。数式、書式、セルの結合、テーブル、リンク、条件付き書式、入力規則、コメント、画像、図形、グラフ、印刷の設定などを読み込みます。ChromeやEdgeでは元のファイルに上書きし、FirefoxやSafariではダウンロードとして保存します。表示できないものがあるファイルでは、開いたときに一覧でお知らせします。パスワードで保護されたファイルと、古い形式（.xls）のファイルは開けません。表をXLSXファイルとして書き出すこともできます。',
+    'faq.q25': 'XLSXファイルを編集して保存しても、ピボットテーブルやマクロは残りますか？',
+    'faq.a25':
+      '残ります。保存するときに書き換えるのは、変更したところと、それを使う数式の結果だけです。ピボットテーブルやマクロ、グラフの影のように、このアプリで編集できないものもファイルに残ります。マクロは読み込まないので、実行されることはありません。XLSXファイルに保存できない変更があるときは、保存する前に一覧でお知らせします。その変更も残したいときは、新しいRSFファイルとして保存できます。',
+    'faq.q26': 'JSONファイルを表として開けますか？',
+    'faq.a26':
+      '開けます。「データ > JSONを表として読み込む…」か、ホーム画面のボタンから選びます。読み込めるのは、1行分のデータを { } に書き、それを [ ] の中に並べたJSONファイルです。キーの名前が1行目の見出しになります。元のJSONファイルは変更せず、新しいRSFスプレッドシートとして開きます。読み込めない形とその直し方は、「ヘルプ > 表として読み込めるJSON」で確かめられます。JSONのテキストのまま開いて編集することもできます。',
     'faq.q6': 'CSVのまま数式や色を付けられますか？',
     'faq.a6':
       'CSVのままでは、数式や書式（太字・色・罫線など）は使えません。数式や書式はRSFスプレッドシートの機能で、使うときはRSFへ明示的に変換します。並べ替え・フィルタ・ピボットテーブル、「値を整える」、行の削除と重複する行の削除は、CSVのままでも使えます。変換しても元のCSVファイルは変更されず、書式設定はセルの値・数式の結果・CSVの書き出しを変えません。',
@@ -679,7 +715,7 @@ export const I18N = {
   en: {
     'meta.title': 'Free CSV Editor & Lightweight Spreadsheet | Refrain Sheet',
     'meta.desc':
-      'Edit CSV files without losing leading zeros, encoding or line endings. A free, lightweight spreadsheet with formulas, filters and pivot tables that runs in your browser — no install, no sign-in.',
+      'Edit CSV files without losing leading zeros, encoding or line endings. A free, lightweight spreadsheet with XLSX editing, formulas and pivot tables that runs in your browser — no install, no sign-in.',
     'og.title': 'Edit CSV\nwithout\nbreaking it',
     'og.fact1': 'Free',
     'og.fact2': 'Nothing to install',
@@ -773,13 +809,13 @@ export const I18N = {
     'feat.g4': 'Work faster',
     'feat.f1h': 'Formulas and 493 functions',
     'feat.f1p':
-      '493 functions including SUMIFS, XLOOKUP, FILTER and UNIQUE, with references across sheets. As you type, functions are suggested and the argument you are on is shown.',
+      '493 functions including SUMIFS, XLOOKUP, FILTER and UNIQUE, with references across sheets, LET to name a value and LAMBDA to make a function of your own. As you type, functions are suggested and the argument you are on is shown.',
     'feat.f2h': 'Sort and filter',
     'feat.f2p':
       'Narrow down to the rows you need and sort by up to eight columns at once. Filter by dates such as this month or the last 7 days, or keep the top 10. Works on a CSV as it is, and saving writes the same bytes as before.',
     'feat.f3h': 'Data validation and conditional formatting',
     'feat.f3p':
-      'Limit what can be entered, color the cells that match a rule, and show how large numbers are with bars and icons. See every rule on the sheet in one list, and choose a number format with a preview.',
+      'Limit what can be entered, such as a choice from a list or a range of dates or numbers. Color the cells that match a rule, and show how large numbers are with bars and icons. See every rule in one list and change their order.',
     'feat.f4h': 'Totals with SQL',
     'feat.f4p':
       'Query your tables with SQL and see the results in a read-only view. You can also build a query by choosing columns, conditions and groups, without typing SQL.',
@@ -787,21 +823,21 @@ export const I18N = {
     'feat.f5p': 'Put two tabs side by side and see exactly what differs.',
     'feat.f6h': 'Comments and version history',
     'feat.f6p': 'Leave notes on cells, see which cells changed since an earlier version, and restore it.',
-    'feat.f7h': 'XLSX and JSON in and out',
+    'feat.f7h': 'JSON and JSONL as tables',
     'feat.f7p':
-      'Import and export CSV, JSON and XLSX. XLSX files keep formulas, formatting, pictures and charts; CSV and JSON exports contain values only.',
+      'A JSONL file opens as a table, and saving rewrites only the values you edited. A JSON file can be imported as a table, too. Export a table as CSV, TSV, JSON, JSONL or XLSX.',
     'feat.f8h': 'Markdown notes',
     'feat.f8p':
-      'Open and save Markdown and plain-text files as they are. Edit Markdown as it looks and tick checklist items with a click. Pick one of five display themes, or make your own with the typeface, text size and colors you like.',
+      'Open and save Markdown and plain-text files as they are. Edit Markdown as it looks, find and replace in that same view, and tick checklist items with a click. Pick one of five display themes and a line spacing, or make a theme of your own with the typeface and colors you like.',
     'feat.f9h': 'Pivot tables',
     'feat.f9p':
       'Nest up to three row fields and set values side by side: sum, count, average, median, distinct count and more. Group dates by year or month, and show a share of the total. Works on a CSV too, and the original table is not changed.',
     'feat.f10h': 'Charts, shapes and pictures',
     'feat.f10p':
-      'In an RSF spreadsheet, make bar, line, area, pie or doughnut charts, and place shapes, text boxes, and PNG, JPEG, WebP or SVG pictures.',
+      'In an RSF or XLSX spreadsheet, make bar, line, area, pie, scatter, radar, bubble and other charts. Add small charts inside cells (sparklines), shapes, text boxes and pictures, too.',
     'feat.f11h': 'Printing and PDF',
     'feat.f11p':
-      'Set a print area, choose the paper size, orientation and scale, and see how many pages it takes in the preview. To make a PDF, choose Save as PDF in the print dialog.',
+      'Choose the print area, paper size, margins and scale. Repeat heading rows on every page, and put page numbers or the date in the header and footer. The preview shows how many pages it takes. To make a PDF, choose Save as PDF in the print dialog.',
     'feat.f13h': 'JSON and YAML files',
     'feat.f13p':
       'Open and save JSON and YAML files as they are, with keys and values in color and line numbers down the side. A syntax error is marked on its line, with what is wrong and how to fix it. See the structure as a tree, too.',
@@ -817,6 +853,9 @@ export const I18N = {
     'feat.f17h': 'Open from the desktop',
     'feat.f17p':
       'Install the web app from Chrome or Edge on a computer, and open a CSV file from its right-click menu, or with a double-click once Refrain Sheet is the default app.',
+    'feat.f18h': 'Tables, merged cells and links',
+    'feat.f18p':
+      'Turn a range into a table and pick its look, with headers and banded rows. Merge cells, hide rows, columns and sheets, and link to a web page or another cell. Choose a number format with a preview.',
     'csv.h2': 'Only the cells you edit change.\nEvery other byte stays the same.',
     'csv.p':
       'No garbled text, no lost leading zeros. CSV files headed back into accounting, payroll or ordering systems are saved just as they were opened. Save without editing and you get a byte-for-byte identical file.',
@@ -874,6 +913,33 @@ export const I18N = {
     'csv.m6h': 'See every change before you save',
     'csv.m6p':
       'The edited-cell count in the status bar opens a list of each edited cell with its value before and after. Export the list as a CSV file for whoever checks the changes.',
+    'xlsx.h2': 'Edit XLSX files, too.\nSaving rewrites only what you changed.',
+    'xlsx.p':
+      'Open an XLSX file, change its values, formulas, formatting or charts, and save it to the same file. Only what you changed, and the results of the formulas that use it, is rewritten.',
+    'xlsx.p2':
+      'What the app cannot edit, such as pivot tables and macros already in the file, stays there. Macros are never loaded, so they never run.',
+    'xlsx.alt':
+      'Refrain Sheet with an XLSX sales table open: data bars have been added to the Amount column, and a bar chart of the amounts below the table',
+    'xlsx.cap':
+      'The sample sales table (XLSX) with data bars and a bar chart added. Open the same sample from Try a sample on the home screen of the app.',
+    'xlsx.f1h': 'Formatting shown as the file sets it',
+    'xlsx.f1p':
+      'Number formats, borders, merged cells, table styles, wrapped and vertical text and more are shown. Saving writes only the formatting you changed and leaves the other settings in the file.',
+    'xlsx.f2h': 'Charts, shapes and pictures you can edit',
+    'xlsx.f2p':
+      'Bar, line, pie, scatter and other charts, shapes, pictures and sparklines are shown. Change where they are, their colors, or a chart’s type and axes, and save that in the XLSX file.',
+    'xlsx.f3h': 'Validation and conditional formatting that work',
+    'xlsx.f3p':
+      'Choices from a list, limits on what can be entered, data bars, icon sets and more work as soon as the file opens. Change the rules or add your own, and save them, too.',
+    'xlsx.f4h': 'References follow rows, columns and sheets',
+    'xlsx.f4p':
+      'When you insert, delete or move rows, columns or sheets, the formulas, charts, print areas and more that refer to them are rewritten to match.',
+    'xlsx.f5h': 'What cannot be saved is listed first',
+    'xlsx.f5p':
+      'If the XLSX file cannot hold some of your changes, they are listed before anything is written. To keep every change, save as a new RSF file instead.',
+    'xlsx.f6h': 'Large files save quickly',
+    'xlsx.f6p':
+      'The parts you did not change are reused as they are in the file. In our benchmark, a file of 100,000 rows and two million cells was saved in about 0.6 seconds after one cell was edited.',
     'use.h2': 'For the everyday trouble with business CSV files.',
     'use.c1t': 'Accounting and tax',
     'use.c1h': 'Account codes lose their leading zero and the import fails',
@@ -992,7 +1058,7 @@ export const I18N = {
     'cmp.r6': 'Formulas, functions, formatting',
     'cmp.r6a': 'A very wide range',
     'cmp.r6b':
-      '493 functions, pivot tables and charts. Formulas and formatting are used in an RSF spreadsheet.',
+      '493 functions, pivot tables and charts. Formulas and formatting are used in an RSF or XLSX spreadsheet.',
     'cmp.r7': 'Getting started',
     'cmp.r7a': 'May need an install or an account',
     'cmp.r7b': 'Just open it in a browser — no sign-in, no account',
@@ -1001,13 +1067,13 @@ export const I18N = {
     'faq.h2': 'Frequently asked questions',
     'faq.q0': 'What is Refrain Sheet?',
     'faq.a0':
-      'Refrain Sheet is a free, lightweight spreadsheet and CSV editor that edits and saves CSV files just as they were opened. Saving changes only the cells you edited: leading zeros, the character encoding (UTF-8, Shift_JIS, EUC-JP), line endings and quotes stay as they were. For formulas and multiple sheets, you convert the file to an RSF spreadsheet. It comes as a web app that runs in your browser and as an offline version that works without a network, and neither needs an install or an account. It is open source under the MIT license.',
+      'Refrain Sheet is a free, lightweight spreadsheet and CSV editor that edits and saves CSV files just as they were opened. Saving changes only the cells you edited: leading zeros, the character encoding (UTF-8, Shift_JIS, EUC-JP), line endings and quotes stay as they were. To use formulas and multiple sheets with a CSV, you convert it to an RSF spreadsheet. XLSX files can also be opened, edited and saved to the same file. It comes as a web app that runs in your browser and as an offline version that works without a network, and neither needs an install or an account. It is open source under the MIT license.',
     'faq.q10': 'Is it free?',
     'faq.a10':
       'Yes. It is open source under the MIT license, with no account needed. Use the web app in your browser, or download the offline version.',
     'faq.q2': 'Is it a replacement for Excel?',
     'faq.a2':
-      'No — it has a different purpose. Refrain Sheet is a lightweight spreadsheet for handling your data without breaking it, and Excel compatibility is not claimed. CSV files are edited as they are; for formulas and formatting you convert to an RSF spreadsheet.',
+      'No — it has a different purpose. Refrain Sheet is a lightweight spreadsheet for handling your data without breaking it, and Excel compatibility is not claimed. CSV files are edited as they are; for formulas and formatting you convert to an RSF spreadsheet. In an XLSX file, saving rewrites only what you changed.',
     'faq.q8': 'How do I keep leading zeros in a CSV file?',
     'faq.a8':
       'You don’t have to do anything. Values are never type-inferred, so "0123" or a number of 16 digits or more is handled as the text it is written as and written back unchanged on save. Whether the receiving system accepts that value depends on that system, so check its specification beforehand.',
@@ -1019,7 +1085,13 @@ export const I18N = {
       'Yes. The delimiter is detected among comma, semicolon and tab, and if the guess is wrong you can reopen the file with a chosen delimiter. Saving writes the file back with its original delimiter. Files named .tsv open the same way as CSV files. JSONL files (.jsonl and .ndjson, one JSON object on each line) also open as a table you can edit.',
     'faq.q18': 'Can it open XLSX files?',
     'faq.a18':
-      'Yes, and you can edit it and save it to the same file. It opens with its formulas, formatting, merged cells, links, column widths, table styles, conditional formatting, comments, pictures, charts and more. Saving rewrites only what you changed, such as values, formulas, formatting, merged cells, links, tables, column widths, comments, filters, pictures, shapes, charts, and inserted, deleted, hidden or shown rows, columns and sheets; anything the app does not support, such as macros, stays in the file as it was. Changes an XLSX file cannot hold are listed before you save, and you can save everything as a new RSF file instead. You can also export a table as an XLSX file.',
+      'Yes, and you can edit it and save it to the same file. It opens with its formulas, formatting, merged cells, tables, links, conditional formatting, data validation, comments, pictures, shapes, charts, print settings and more. Chrome and Edge save over the original file; Firefox and Safari save by downloading. If a file has something the app cannot show, a list says so when it opens. Files protected with a password and files in the older .xls format cannot be opened. You can also export a table as an XLSX file.',
+    'faq.q25': 'Do pivot tables and macros survive when I edit and save an XLSX file?',
+    'faq.a25':
+      'Yes. Saving rewrites only what you changed and the results of the formulas that use it. What the app cannot edit, such as pivot tables, macros or the shadow of a chart, stays in the file. Macros are never loaded, so they never run. Changes an XLSX file cannot hold are listed before you save; to keep those too, save everything as a new RSF file.',
+    'faq.q26': 'Can it open a JSON file as a table?',
+    'faq.a26':
+      'Yes. Choose Data > Import JSON as Table…, or the button on the home screen. The file must be a list in [ ] with the data of each row in { }. The names of the keys become the headings in row 1. The original JSON file is not changed; the table opens as a new RSF spreadsheet. Help > JSON That Opens as a Table shows which shapes do not work and how to fix them. You can also open a JSON file as text and edit it as it is.',
     'faq.q6': 'Can I add formulas or colors while keeping the file a CSV?',
     'faq.a6':
       'Formulas and formatting (bold, color, borders) need an RSF spreadsheet, and you convert to RSF explicitly when you want them. Sorting, filtering, pivot tables, Clean Up Values, and deleting rows or duplicate rows work on a CSV as it is. Converting does not change the original CSV file, and formatting never changes a cell’s value, formula results or CSV export.',

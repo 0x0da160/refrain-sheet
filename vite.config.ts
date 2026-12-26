@@ -16,6 +16,7 @@ import {
   selectPrecacheList,
 } from './scripts/lib/pwa.mjs';
 import { APP_HEADERS, HEADERS_FILE, headersFile } from './scripts/lib/site-headers.mjs';
+import { testProjects } from './scripts/lib/test-projects.mjs';
 
 /**
  * The build must work when dist/index.html is opened directly via file://.
@@ -204,10 +205,8 @@ export default defineConfig(({ command, mode }) => {
     ],
     test: {
       environment: 'node',
-      include: ['tests/**/*.test.ts'],
-      benchmark: {
-        include: ['bench/**/*.bench.ts'],
-      },
+      // Which test files run in which pool, and why (scripts/lib/test-projects.mjs).
+      projects: testProjects(import.meta.dirname),
       // `npm run test:coverage`. The thresholds are a floor, not a target: a
       // restructuring change must not leave code less tested than before.
       coverage: {

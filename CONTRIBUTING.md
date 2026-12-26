@@ -80,7 +80,8 @@ wasm/         Rust crate compiled to WebAssembly (CSV core, compression,
 tests/        core/, app/, ui/ (each test stands where the module it tests
               stands in src/), tooling/ (scripts, workflows, repository rules),
               site/, support/ (shared helpers); fixtures/rsf/ is the frozen
-              .rsf compatibility corpus
+              .rsf compatibility corpus. Which files share a process, and the
+              jsdom files that cannot: scripts/lib/test-projects.mjs
 bench/        reproducible performance benchmarks (npm run bench)
 scripts/      build/, check/, release/, security/, ui-check/, bench/ and shared
               lib/ (npm run …)

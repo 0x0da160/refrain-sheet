@@ -38,9 +38,24 @@ really is internal, rather than inventing an entry to satisfy it.
 
 ## [Unreleased]
 
+### Added
+
+- Pictures placed in cells in .xlsx files are shown, in the cells and through formulas such as `INDEX` and `XLOOKUP` that choose one. They are printed, copied as an image, kept in .rsf files and written back. Before, the cells showed an error or a text.
+- GIF and BMP pictures are shown, on the sheet and in cells, and can be inserted. An animated GIF shows as it does in any web page. A .rsf file with one opens only in this release and later ones.
+- The pictures in headers and footers of .xlsx files, such as a logo or a pale mark behind the cells, are printed and in the preview, kept in .rsf files and written back.
+- Buttons, checkboxes, option buttons, lists and other form controls in .xlsx files are shown and printed as they are in the file. Pressing one does nothing: a checkbox does not change, and a button does not run its macro. They stay in the file when you save, and go with the sheet into .rsf and new .xlsx files. ActiveX controls are still only listed when you open the file.
+
 ### Changed
 
 - The landing page has a new chapter on editing XLSX files, with a picture of the app, and its list of features, comparison and FAQ cover what was added in 0.13: more functions and charts, tables, merged cells and links, more rules for cells, more printing settings, JSON as a table, and Markdown find and replace, line spacing and themes. Both languages have it.
+
+### Fixed
+
+- Typing in a cell of the first row, or of a frozen row, shows the text in the cell. It was hidden under the row and could be seen only in the formula bar.
+- Pictures, charts and shapes over the first row or over frozen rows and columns are shown there. The part over these rows was hidden before, and what lay over a frozen column moved away when the grid was scrolled.
+- In the dark look, the text of a shape without a fill can be read where the cells under it have a light color.
+- Formulas of .xlsx files whose results had no room, which show `#SPILL!`, are read as formulas. The cells showed `#VALUE!` before, and the formula was gone.
+- Printing waits until all pictures are ready. With the preview not drawn, some could be missing on paper.
 
 ## [0.13.3] - 2026-12-26
 

@@ -254,9 +254,13 @@ function sizeSheets(
   sheets: readonly ReadSheet[],
 ): Array<{ name: string; rows: string[][]; columnCount: number }> | null {
   const sizes = sheets.map((sheet) => {
-    const reach = reachOf(sheet);
-    const blank = sheet.builder.isEmpty && reach.rows === 0;
-    return sheet.builder.size(blank ? { rows: NEW_DOC_ROWS, cols: NEW_DOC_COLS } : reach);
+    const { rows, cols } = reachOf(sheet);
+    // One without a cell, also one that has only a button or a picture, is as large as a new one.
+    return sheet.builder.size(
+      sheet.builder.isEmpty && (rows === 0 || sheet.objects.length > 0)
+        ? { rows: Math.max(NEW_DOC_ROWS, rows), cols: Math.max(NEW_DOC_COLS, cols) }
+        : { rows, cols },
+    );
   });
   if (sizes.reduce((sum, { rows, cols }) => sum + rows * cols, 0) > MAX_IMPORTED_CELLS) {
     return null;

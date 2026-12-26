@@ -154,10 +154,23 @@ decompression ceiling, a bound on total materialized cells, any structural
 failure aborting the whole import).
 
 **What the app does not show is said when the file is opened**
-(`src/core/interchange/xlsx/read/left-out.ts`): buttons and other controls,
-embedded files, pictures behind the cells or in a header, worksheets from right to
-left or with their formulas shown, and sheets that may not be added or renamed.
-None of it is read, and saving into the file keeps it.
+(`src/core/interchange/xlsx/read/left-out.ts`): controls that are a picture another
+application drew (ActiveX), embedded files, pictures behind the cells, worksheets from
+right to left or with their formulas shown, and sheets that may not be added or
+renamed. None of it is read, and saving into the file keeps it.
+
+**A picture placed in a cell** is the formula `=PICTURE("<id>","<text>")` in the app
+(`src/core/formula/picture-value.ts`,
+`src/core/interchange/xlsx/read/rich-values.ts`): its value is the text that describes
+the picture, and formulas such as `INDEX` hand on the picture with it. In the file it
+is a rich value of the cell, which the app writes for new ones, too.
+
+**The parts of a form** (`src/core/interchange/xlsx/read/controls.ts`), such as buttons
+and checkboxes, are objects with a `control`
+(`src/core/workbook/sheet/controls.ts`). They are shown and printed as the file has
+them and do nothing: what one would do is a macro, or in a cell it is tied to. They are
+read from the shapes of the comments, where every application that writes controls has
+them. Saving into the file leaves them alone and lists the ones that were changed.
 
 ### Saving into an `.xlsx` file
 
@@ -239,6 +252,10 @@ themes.
     address or, without `TargetMode`, to a place in the file (`#Sheet1!A1`). The app
     writes a new one when the link changes, and when the place has moved. A link on a
     whole group is not read, and is listed.
+  - The pictures of a header or footer
+    (`src/core/interchange/xlsx/read/page-pictures.ts`) are shapes of a part of their
+    own, one for each place that has the code `&G`. The page setup keeps them
+    (`src/core/workbook/page-pictures.ts`).
   - A picture has the border the file gives it. Another form than a rectangle, another
     color, and a shadow are not drawn, and are listed (`pictureDetail`).
   - A sheet that is only a chart is a worksheet without gridlines in the app, with

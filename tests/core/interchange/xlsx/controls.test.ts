@@ -181,6 +181,16 @@ describe('the controls of an .xlsx file', () => {
     expect(first.objects.map(({ text }) => text)).toEqual(['2\n3', '2', undefined]);
   });
 
+  it('are on a worksheet as large as a new one when it has no cell', async () => {
+    const own = book([['Button']]);
+    const [sheet] = own.sheets;
+    const { first } = await readBook({
+      ...own,
+      sheets: [{ ...sheet, xml: sheet.xml.replace(/<row.*<\/row>/s, '') }],
+    });
+    expect([first.rowCount, first.columnCount, first.objects.length]).toEqual([100, 26, 1]);
+  });
+
   it('stop at the edge of the cell they end in', async () => {
     const { first } = await readBook(book([['Checkbox', { anchor: '1, 9000, 1, 9000, 2, 10, 2, 9000' }]]));
     const [{ row, col, width, height }] = first.objects;

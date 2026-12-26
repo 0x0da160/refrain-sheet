@@ -73,6 +73,18 @@ hold is no longer bound by the size of its versions written out in full: a
 worksheet of 30,000 rows and 12 columns with formatting reached that bound after 14 saves, and could
 then not be saved. And a version is rebuilt when it is opened, not with the file.
 
+## Version 3
+
+Only a file with a GIF or BMP picture in its `images` is version 3. Such pictures came
+in with `.xlsx` files, and a reader of version 2 refuses a type it does not know as
+damage (`bad-shape`). With the version raised it says `bad-version` instead, whose
+message leads to the latest release. Every other file stays version 2.
+
+What came with it needs no new version: `pageSetup.pictures`, the pictures in headers
+and footers, is ignored by an earlier reader, which prints without them. An object's
+`control` is ignored too, and leaves the rectangle with its label. A cell with
+`=PICTURE(…)` shows `#NAME?` there and keeps its formula.
+
 ## Changes that kept version 1
 
 Two changes kept `"version": 1`. After 0.9.14 the writer emits

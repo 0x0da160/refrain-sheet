@@ -38,24 +38,24 @@ the same content is the same document.
 
 ## Workbook (top level)
 
-| Key                | Type             | Required | Meaning                                                                                  |
-| ------------------ | ---------------- | -------- | ---------------------------------------------------------------------------------------- |
-| `format`           | string           | yes      | Always `"refrain-sheet"`. Anything else is `bad-shape`.                                  |
-| `version`          | integer          | yes      | The document version: `2`, or `1` in older files. Any other value is `bad-version`.      |
-| `app`              | object           | no       | `{ "name", "version" }` of the application that last saved the file.                     |
-| `id`               | string           | no       | Stable workbook identifier, kept across saves.                                           |
-| `created`          | ISO 8601 string  | no       | When the workbook was created. Unparseable values are ignored.                           |
-| `updated`          | ISO 8601 string  | no       | When it was last saved. Unparseable values are ignored.                                  |
-| `delimiter`        | string           | no       | `","` (default), `";"`, or `"\t"`: the default for CSV export.                           |
-| `timezone`         | string           | no       | IANA zone for `TODAY()`/`NOW()`. Left out for UTC; an unknown zone falls back to UTC.    |
-| `language`         | string           | no       | `"ja"` for `TEXT()` weekday names. Left out for English; an unknown value falls back.    |
-| `activeSheet`      | string           | no       | The id of the worksheet to show on open; the first one when missing or unknown.          |
-| `autoFormatSource` | boolean          | no       | Whether the JSON/YAML editors reformat their source on commit. Left out when `false`.    |
-| `view`             | object           | no       | File-level display settings (below). Left out when the file specifies none.              |
-| `folders`          | array of objects | no       | Sheet folders (below), at most 256. Left out when the file has none.                     |
-| `sheets`           | array of objects | yes      | 1–256 worksheets, in tab order (see below).                                              |
-| `images`           | object           | no       | The pictures image objects show (below), keyed by id. Left out when the file has none.   |
-| `history`          | object           | no       | Version history (see below). Left out when history is on with no snapshots and no limit. |
+| Key                | Type             | Required | Meaning                                                                                          |
+| ------------------ | ---------------- | -------- | ------------------------------------------------------------------------------------------------ |
+| `format`           | string           | yes      | Always `"refrain-sheet"`. Anything else is `bad-shape`.                                          |
+| `version`          | integer          | yes      | The document version: `2`; `3` with GIF or BMP pictures; `1` in older files; else `bad-version`. |
+| `app`              | object           | no       | `{ "name", "version" }` of the application that last saved the file.                             |
+| `id`               | string           | no       | Stable workbook identifier, kept across saves.                                                   |
+| `created`          | ISO 8601 string  | no       | When the workbook was created. Unparseable values are ignored.                                   |
+| `updated`          | ISO 8601 string  | no       | When it was last saved. Unparseable values are ignored.                                          |
+| `delimiter`        | string           | no       | `","` (default), `";"`, or `"\t"`: the default for CSV export.                                   |
+| `timezone`         | string           | no       | IANA zone for `TODAY()`/`NOW()`. Left out for UTC; an unknown zone falls back to UTC.            |
+| `language`         | string           | no       | `"ja"` for `TEXT()` weekday names. Left out for English; an unknown value falls back.            |
+| `activeSheet`      | string           | no       | The id of the worksheet to show on open; the first one when missing or unknown.                  |
+| `autoFormatSource` | boolean          | no       | Whether the JSON/YAML editors reformat their source on commit. Left out when `false`.            |
+| `view`             | object           | no       | File-level display settings (below). Left out when the file specifies none.                      |
+| `folders`          | array of objects | no       | Sheet folders (below), at most 256. Left out when the file has none.                             |
+| `sheets`           | array of objects | yes      | 1–256 worksheets, in tab order (see below).                                                      |
+| `images`           | object           | no       | The pictures the file shows (below), keyed by id. Left out when it has none.                     |
+| `history`          | object           | no       | Version history (see below). Left out when history is on with no snapshots and no limit.         |
 
 ## Worksheet
 
@@ -140,20 +140,21 @@ without the key prints with those last used in the browser.
 { "paper": "A4", "landscape": true, "fit": { "across": 1 }, "titleRows": "1:2", "footer": "&P / &N" }
 ```
 
-| Key                                                                                                                  | Meaning                                                                                                                                                                                                                        |
-| -------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `paper`                                                                                                              | `A3`–`A6`, `B4`–`B6` (JIS), `Postcard`, `Letter`, `Legal`, `Tabloid`, `Executive`, `Statement`.                                                                                                                                |
-| `scale`                                                                                                              | Percent, 10–400.                                                                                                                                                                                                               |
-| `fit`                                                                                                                | Shrink to this many pages, `across` and `down`; one left out is as many as needed. Then `scale` does not count.                                                                                                                |
-| `margins`                                                                                                            | Millimetres: `top`, `bottom` (19.05), `left`, `right` (17.78), `header`, `footer` (7.62).                                                                                                                                      |
-| `landscape`, `gridlines`, `headings`, `centerAcross`, `centerDown`, `acrossFirst`, `textsKeepSize`, `textsKeepPlace` | `true` or left out: lying paper; gridlines; row numbers and column letters; cells in the middle of the page; pages to the right before those below; header and footer not scaled with the cells, not aligned with the margins. |
-| `titleRows`, `titleColumns`                                                                                          | Rows and columns on every page: `"1:2"`, `"A:A"`.                                                                                                                                                                              |
-| `rowBreaks`, `columnBreaks`                                                                                          | Rows and columns a page starts with: `[41, 81]`, `["F"]`.                                                                                                                                                                      |
-| `rowsPerPage`                                                                                                        | The most rows of a page, 1–10,000.                                                                                                                                                                                             |
-| `header`, `footer`                                                                                                   | At most 255 characters, with the codes of `.xlsx` files (`&L`, `&C`, `&R`, `&P`, …).                                                                                                                                           |
-| `first`, `even`                                                                                                      | `{ "header", "footer" }`: what the first page and even ones have instead.                                                                                                                                                      |
-| `firstPage`                                                                                                          | The number of the first page.                                                                                                                                                                                                  |
-| `rowHeight`                                                                                                          | The height in px of rows without one of their own, for cells that print as tight as in the `.xlsx` file they came from.                                                                                                        |
+| Key                                                                                                                  | Meaning                                                                                                                                                                                                                                                                                                     |
+| -------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `paper`                                                                                                              | `A3`–`A6`, `B4`–`B6` (JIS), `Postcard`, `Letter`, `Legal`, `Tabloid`, `Executive`, `Statement`.                                                                                                                                                                                                             |
+| `scale`                                                                                                              | Percent, 10–400.                                                                                                                                                                                                                                                                                            |
+| `fit`                                                                                                                | Shrink to this many pages, `across` and `down`; one left out is as many as needed. Then `scale` does not count.                                                                                                                                                                                             |
+| `margins`                                                                                                            | Millimetres: `top`, `bottom` (19.05), `left`, `right` (17.78), `header`, `footer` (7.62).                                                                                                                                                                                                                   |
+| `landscape`, `gridlines`, `headings`, `centerAcross`, `centerDown`, `acrossFirst`, `textsKeepSize`, `textsKeepPlace` | `true` or left out: lying paper; gridlines; row numbers and column letters; cells in the middle of the page; pages to the right before those below; header and footer not scaled with the cells, not aligned with the margins.                                                                              |
+| `titleRows`, `titleColumns`                                                                                          | Rows and columns on every page: `"1:2"`, `"A:A"`.                                                                                                                                                                                                                                                           |
+| `rowBreaks`, `columnBreaks`                                                                                          | Rows and columns a page starts with: `[41, 81]`, `["F"]`.                                                                                                                                                                                                                                                   |
+| `rowsPerPage`                                                                                                        | The most rows of a page, 1–10,000.                                                                                                                                                                                                                                                                          |
+| `header`, `footer`                                                                                                   | At most 255 characters, with the codes of `.xlsx` files (`&L`, `&C`, `&R`, `&P`, …).                                                                                                                                                                                                                        |
+| `first`, `even`                                                                                                      | `{ "header", "footer" }`: what the first page and even ones have instead.                                                                                                                                                                                                                                   |
+| `pictures`                                                                                                           | The pictures in place of `&G`, one for each text and part: `text` (`header`, `footer`, or those with `first` or `even` in front, as `firstHeader`), `part` (`left`, `center`, `right`), `image` (an id in `images`), `width` and `height` in points, `crop` as that of an image object, and `opacity`, 0–1. |
+| `firstPage`                                                                                                          | The number of the first page.                                                                                                                                                                                                                                                                               |
+| `rowHeight`                                                                                                          | The height in px of rows without one of their own, for cells that print as tight as in the `.xlsx` file they came from.                                                                                                                                                                                     |
 
 A number out of range is brought into it, and rows and columns outside the
 worksheet are dropped. A key of another type, an unknown paper, a flag that is not
@@ -795,6 +796,7 @@ a row height or column width changes.
 | `crop`                     | object | Image only: `{ "top", "right", "bottom", "left" }`, percent cut off each side.          |
 | `aspectFree`               | `true` | Image only: resizing may change its width-to-height ratio.                              |
 | `chart`                    | object | Chart only, required: the chart's type, cells and settings (Charts, below).             |
+| `control`                  | object | Rectangle only: it is a part of a form (below).                                         |
 | `group`                    | string | The group it belongs to: 1–32 of `A-Z a-z 0-9 _ -`, shared by every member.             |
 
 `shape` has the names drawing files have for the figures. A `rect` can be one of
@@ -812,6 +814,13 @@ ways; `fill` (`none`, or a shade of the shape's own: `lighten`, `lightenLess`,
 `darken`, `darkenLess`); and `stroke` (`false`: without a line). The paths are at most
 200,000 characters together.
 
+`control` makes the rectangle a button, a checkbox or another part of a form, with
+`text` as its label (`src/core/workbook/sheet/controls.ts`): `type` is `button`,
+`checkbox`, `radio`, `group`, `label`, `list`, `dropdown`, `spinner` or `scrollbar`;
+`state` is `on` or `mixed` for a checkbox or radio button, and left out when it is not
+chosen; `unprinted` is `true` for one that is on the screen only. It does nothing when
+it is pressed. Any other value is `bad-shape`.
+
 Anything else in a known key — a flag set to anything but `true`, an
 anchor spelled another way or outside the worksheet, a duplicate `id`, an
 unknown `kind`, or the key on a source worksheet — is `bad-shape`; more
@@ -819,7 +828,7 @@ than 1,000 objects is `too-large`. Releases older than this key ignore it
 and show no shapes. Those that have it and not the later keys, `shape`,
 `handles`, `outline`, `fillGradient`, `dash`, `startHead`, `endHead`,
 `fontFamily`, `underline`, `strike`, `runs`, `textDirection`, `noWrap`,
-`textInsets` and `link`, show the plain kind with the rest of its settings,
+`textInsets`, `link` and `control`, show the plain kind with the rest of its settings,
 and an image without its border.
 
 Objects that share a `group` id are one group: the application picks,
@@ -1019,20 +1028,22 @@ release that reads `objects`.
 
 ### Images
 
-The top-level `images` holds each picture once, however many image objects
-(on any worksheet) show it: `{ "<id>": { "type", "data" } }`.
+The top-level `images` holds each picture once, however many image objects, cells
+(`=PICTURE("<id>","<text>")`) and headers or footers (`pageSetup.pictures`) on any
+worksheet show it: `{ "<id>": { "type", "data" } }`.
 
-| Key    | Type   | Meaning                                                                    |
-| ------ | ------ | -------------------------------------------------------------------------- |
-| `type` | string | `image/png`, `image/jpeg`, `image/webp`, or `image/svg+xml`.               |
-| `data` | string | The picture's bytes as Base64 (standard alphabet, padded, no line breaks). |
+| Key    | Type   | Meaning                                                                               |
+| ------ | ------ | ------------------------------------------------------------------------------------- |
+| `type` | string | `image/png`, `image/jpeg`, `image/webp`, `image/svg+xml`, `image/gif` or `image/bmp`. |
+| `data` | string | The picture's bytes as Base64 (standard alphabet, padded, no line breaks).            |
 
 An id is 1–64 of `A-Z a-z 0-9 _ -`. The writer names a picture from its
 bytes (`img-` and a hash), but readers must not depend on that. The
-picture's bytes must be what `type` says — PNG and JPEG and WebP by their
+picture's bytes must be what `type` says — all but SVG by their
 signature, SVG as UTF-8 text with an `<svg` element — else `bad-shape`; a
 picture over 20 MiB, or more than 1,000 pictures, is `too-large`. The writer
-keeps only the pictures some image object shows. An application shows a
+keeps only the pictures the file shows somewhere. A file with a GIF or BMP picture
+is `"version": 3` ([compatibility.md](compatibility.md#version-3)). An application shows a
 picture only as an image (for SVG: never as a document, so its scripts and
 external references stay inert). Every release older than this key also
 predates `objects`, so it opens such a file without its shapes and

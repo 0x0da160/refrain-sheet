@@ -44,6 +44,17 @@
   isolation: isolate;
 }
 
+/* The picture in a cell, in place of its value: as large as fits, where the cell has its text
+   (`object-position`). */
+.cell-picture {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  pointer-events: none;
+}
+
 /* The icon a conditional format puts beside a number, or in its place. */
 .cell-icon {
   position: absolute;

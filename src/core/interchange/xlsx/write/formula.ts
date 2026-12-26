@@ -74,6 +74,8 @@ const REACHES_OUT = new Set(
   ).split(' '),
 );
 const REACHES_OUT_FAMILY = /^(?:_XLL\.|CUBE|GOOGLE|IMPORT)/;
+/** The one function only this app has: a picture in a cell is written as such (`cell-pictures.ts`). */
+const OWN = 'PICTURE';
 
 /** The arguments (from 0) that must be cells, not a value worked out; a function is asked per position. */
 const CELL_ARGUMENTS: Readonly<Record<string, (index: number) => boolean>> = {
@@ -306,7 +308,7 @@ class FormulaWriter {
   }
 
   private call(name: string): string | null {
-    if (reachesOut(name.replace(STORAGE_PREFIX, '')) && !(this.mayLink && name === 'HYPERLINK')) {
+    if (staysHere(name.replace(STORAGE_PREFIX, '')) && !(this.mayLink && name === 'HYPERLINK')) {
       return null;
     }
     return WORKSHEET_FUTURE.has(name) ? `_xlfn._xlws.${name}` : FUTURE.has(name) ? `_xlfn.${name}` : name;
@@ -353,8 +355,9 @@ function matching(tokens: readonly Token[], i: number, step: 1 | -1): number {
   return i;
 }
 
-function reachesOut(name: string): boolean {
-  return REACHES_OUT.has(name) || REACHES_OUT_FAMILY.test(name);
+/** Whether a file is never given a formula that calls `name`. */
+function staysHere(name: string): boolean {
+  return name === OWN || REACHES_OUT.has(name) || REACHES_OUT_FAMILY.test(name);
 }
 
 /** The app's errors the format does not have, as the nearest it does. */

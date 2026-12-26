@@ -543,7 +543,7 @@ export class ClipboardController {
   }
 }
 
-/** The first PNG, JPEG, WebP or SVG file on the clipboard, if any. */
+/** The first file on the clipboard that is a picture the app shows, if any. */
 function pastedPicture(event: ClipboardEvent): File | null {
   for (const file of Array.from(event.clipboardData?.files ?? [])) {
     if ((SHEET_IMAGE_TYPES as readonly string[]).includes(file.type)) {

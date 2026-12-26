@@ -61,7 +61,7 @@ describe('a line of dashes', () => {
 });
 
 describe('the lines through a cell', () => {
-  const diagonalNode = (style: CellStyle): SVGElement | undefined => drawings(style)[0];
+  const diagonalNode = (style: CellStyle): Element | undefined => drawings(style)[0];
   const lines = (style: CellStyle): string[] =>
     [...(diagonalNode(style)?.querySelectorAll('line') ?? [])].map(
       (l) => `${l.getAttribute('y1')} ${l.getAttribute('y2')}`,
@@ -103,8 +103,7 @@ describe('the small chart in a cell', () => {
     color: '#0000ff',
     width: 0.75,
   };
-  const drawn = (own: SparklinePicture | null): SVGElement | undefined =>
-    drawings({ sparkline: () => own })[0];
+  const drawn = (own: SparklinePicture | null): Element | undefined => drawings({ sparkline: () => own })[0];
 
   it('is as large as the cell, with lines as wide as the zoom says', () => {
     const svg = drawn(picture)!;

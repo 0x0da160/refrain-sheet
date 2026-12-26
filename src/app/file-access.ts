@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MIT
+import { SHEET_IMAGE_TYPES } from '../core/workbook/sheet/images';
 import { isMinimalEdition } from './edition';
 
 export interface OpenedFile {
@@ -177,7 +178,7 @@ export function pickImageFile(doc: Document, maxSize: number): Promise<Uint8Arra
   return new Promise((resolve, reject) => {
     const input = doc.createElement('input');
     input.type = 'file';
-    input.accept = '.png,.jpg,.jpeg,.webp,.svg,image/png,image/jpeg,image/webp,image/svg+xml';
+    input.accept = `.png,.jpg,.jpeg,.gif,.bmp,.webp,.svg,${SHEET_IMAGE_TYPES.join(',')}`;
     input.style.display = 'none';
     input.addEventListener('change', () => {
       const file = input.files?.[0];

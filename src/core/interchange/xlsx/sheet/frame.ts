@@ -102,6 +102,8 @@ export interface SheetOutput {
     style: CellStyle | null,
     block?: string,
   ): void;
+  /** A picture in place of a value, by its `vm` in the file; `formula` hands it on, if one does. */
+  picture(col: number, vm: number, style: CellStyle | null, formula?: StoredFormula, block?: string): void;
   /** The width of a column in the file, px, once every row is written. */
   columnPixels(col: number, paper?: number): number;
   finish(frame: SheetFrame): Uint8Array | PackedPart;

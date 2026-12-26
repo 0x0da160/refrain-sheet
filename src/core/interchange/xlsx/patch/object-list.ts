@@ -13,6 +13,7 @@ import { patchChart } from '../chart/patch';
 import { chartXml } from '../chart/write';
 import { elementsIn, type ObjectEdit, type ObjectPlaces, patchDrawing, type PatchedDrawing } from './drawing';
 import { NO_DRAWING, type ObjectParts, type SheetSizes } from '../write/drawing';
+import { PICTURE_ENDINGS } from '../write/pictures';
 import { attrOf, mapElements } from '../move/xml';
 import { Fitting } from './fitting';
 import { chartIn, relationsIn } from './object';
@@ -268,14 +269,13 @@ export class PictureParts {
     if (known && [known.bitmap, known.svg ?? known.bitmap].every((part) => pack.has(part))) {
       return known;
     }
-    const isDirect = image.type === 'image/png' || image.type === 'image/jpeg';
-    const bytes = isDirect ? image.bytes : await this.toPng(image);
+    const ending = PICTURE_ENDINGS[image.type];
+    const bytes = ending ? image.bytes : await this.toPng(image);
     if (!bytes) {
       return null;
     }
-    const [extension, type] = image.type === 'image/jpeg' ? ['jpeg', image.type] : ['png', 'image/png'];
-    const files: PictureFiles = { bitmap: patch.freePath('xl/media/image', `.${extension}`) };
-    patch.addPart(files.bitmap, bytes, type);
+    const files: PictureFiles = { bitmap: patch.freePath('xl/media/image', `.${ending ?? 'png'}`) };
+    patch.addPart(files.bitmap, bytes, ending ? image.type : 'image/png');
     if (image.type === 'image/svg+xml') {
       files.svg = patch.freePath('xl/media/image', '.svg');
       patch.addPart(files.svg, image.bytes, image.type);

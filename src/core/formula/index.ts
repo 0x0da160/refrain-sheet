@@ -82,6 +82,7 @@ export {
   type ValueGrid,
 } from './value';
 export { valueTarget } from './linked-value';
+export { valuePicture } from './picture-value';
 export {
   FUNCTION_INFOS,
   SUPPORTED_FUNCTIONS,

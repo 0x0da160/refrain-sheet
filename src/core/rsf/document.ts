@@ -21,6 +21,7 @@ import {
 } from './codec';
 import { DEFAULT_SHEET_NAME, MAX_WORKSHEETS } from '../workbook/sheet/registry';
 import { DEFAULT_TIMEZONE, isValidTimeZone, localTimeZone } from '../workbook/timezone';
+import { cellPictureIds } from '../workbook/cell-pictures';
 import { settleCharts } from '../workbook/chart/follow';
 import { isLineHidden } from '../workbook/shown-rows';
 import type { SheetImageEntry } from '../workbook/sheet/images';
@@ -680,12 +681,14 @@ export class RsfDocument extends Workbook {
   }
 
   /**
-   * The pictures the saved worksheets show, in first-shown order. An image
+   * The pictures the saved worksheets show, in their cells and then as
+   * objects, each in first-shown order. An image
    * object whose picture is missing (never expected) is left out of the
    * file rather than written as a reference the reader would reject.
    */
   private keepShownImages(sheets: RsfWorkbookData['sheets']): SheetImageEntry[] {
-    const shown = new Set<string>();
+    const inCells = this.images.size > 0 ? this.sheets.flatMap((sheet) => [...cellPictureIds(sheet)]) : [];
+    const shown = new Set(inCells);
     for (const entry of sheets) {
       if (!entry.objects) {
         continue;

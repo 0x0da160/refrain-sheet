@@ -8,10 +8,11 @@
  */
 import { fontFamilyCss } from '../app/cell-fonts';
 import { t } from '../app/i18n';
+import { imageDataUrl } from '../app/picture-image';
 import { shownTarget } from '../core/link-target';
 import type { RsfDocument } from '../core/rsf/document';
 import { chartData } from '../core/workbook/chart/data';
-import { bytesToBase64, type SheetImage } from '../core/workbook/sheet/images';
+import type { SheetImage } from '../core/workbook/sheet/images';
 import type { CellStyle } from '../core/workbook/cell/style';
 import { objectRuns, TEXT_INSETS } from '../core/workbook/sheet/object-text';
 import { hasLine, isLineKind, objectDefaults, type SheetObject } from '../core/workbook/sheet/objects';
@@ -34,18 +35,6 @@ export interface ObjectBox {
 /** What the settings of an object are called after: the figure of a shape, else its kind. */
 export const objectTypeName = ({ kind, shape, outline }: SheetObject): string =>
   t(outline ? 'panel.objects.shape.free' : shape ? `shape.${shape}` : `object.kind.${kind}`);
-
-const dataUrls = new WeakMap<Uint8Array, string>();
-
-/** A picture as a `data:` URL (the only image source the offline policy allows), made once per picture. */
-export function imageDataUrl(image: SheetImage): string {
-  let url = dataUrls.get(image.bytes);
-  if (url === undefined) {
-    url = `data:${image.type};base64,${bytesToBase64(image.bytes)}`;
-    dataUrls.set(image.bytes, url);
-  }
-  return url;
-}
 
 /**
  * An image object's picture: the part left after the crop, stretched to

@@ -233,7 +233,7 @@ class CellReader {
       formula,
       hasValue,
       isoDate: false,
-      hasValueMetadata: false,
+      valueMetadata: 0,
     };
   }
 }

@@ -290,7 +290,7 @@ function buildObjects(
       }
     }
     const valid = validateObject(object, sheet.rowCount, sheet.columnCount);
-    if (valid && (!valid.image || pictures.size <= MAX_FILE_IMAGES)) {
+    if (valid && (!valid.image || doc.images.size <= MAX_FILE_IMAGES)) {
       out.push(valid);
       places.set(valid.id, read.path);
     } else {

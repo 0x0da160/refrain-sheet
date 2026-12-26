@@ -19,9 +19,10 @@ import { bytesToBase64, imageSize, type SheetImage } from '../core/workbook/shee
 import { charLooks, TEXT_INSETS } from '../core/workbook/sheet/object-text';
 import { hasLine, isLineKind, objectDefaults, type SheetObject } from '../core/workbook/sheet/objects';
 import { fontFamilyCss } from '../app/cell-fonts';
+import { imageDataUrl, loadedImage } from '../app/picture-image';
 import { wrapRanges } from '../core/text-wrap';
 import { reachOf, shapeSvg, textAreaOf } from './shape-svg';
-import { chartSvg, imageDataUrl } from './sheet-object-view';
+import { chartSvg } from './sheet-object-view';
 import { svgNode } from './svg';
 
 const XML_NS = 'http://www.w3.org/XML/1998/namespace';
@@ -290,11 +291,8 @@ async function drawPng(
   if (!ctx) {
     return null;
   }
-  const image = new Image();
-  image.src = url;
-  try {
-    await image.decode();
-  } catch {
+  const image = await loadedImage(url);
+  if (!image) {
     return null;
   }
   ctx.drawImage(image, 0, 0, canvas.width, canvas.height);

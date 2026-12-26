@@ -349,7 +349,10 @@ function readPicture(node: XmlNode, box: Box, ctx: DrawingContext): Omit<ReadObj
 }
 
 /** The picture in `part`, read once however many objects show it; null when the app cannot show it. */
-function pictureOf(part: string, { pack, pictures }: DrawingContext): SheetImage | null {
+export function pictureOf(
+  part: string,
+  { pack, pictures }: Pick<DrawingContext, 'pack' | 'pictures'>,
+): SheetImage | null {
   let picture = pictures.get(part);
   if (picture === undefined) {
     const read = pack.read(part, MAX_IMAGE_BYTES);

@@ -169,6 +169,21 @@ export function paintSparkline(
   ctx.restore();
 }
 
+/** The picture in a cell, as large as fits, placed as its text would be. */
+export function paintPicture(
+  ctx: CanvasRenderingContext2D,
+  { look }: CellVisualStyle,
+  { x, y, w, h }: Box,
+  image: HTMLImageElement,
+): void {
+  const { naturalWidth: wide, naturalHeight: high } = image;
+  const scale = wide > 0 && high > 0 ? Math.min(w / wide, h / high) : 0;
+  const part = { left: 0, top: 0, center: 0.5, middle: 0.5, right: 1, bottom: 1 };
+  const dx = (w - wide * scale) * part[look?.horizontalAlign ?? 'center'];
+  const dy = (h - high * scale) * part[look?.verticalAlign ?? 'middle'];
+  ctx.drawImage(image, x + dx, y + dy, wide * scale, high * scale);
+}
+
 /** The icon of a conditional format, `size` px large, `side` px from the edge of its cell. */
 export function paintIcon(
   ctx: CanvasRenderingContext2D,

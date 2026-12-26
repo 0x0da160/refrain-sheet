@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** One worksheet of the app written into an `.xlsx` file: its cells row by row, then everything around them. */
 import { EMPTY_VALUE, type FormulaValue, isFormula } from '../../../formula';
+import { pictureOfInput } from '../../../formula/picture-value';
 import { forEachIndexSliced, type SliceOptions } from '../../../scheduler';
 import { redrawnDate, redraws } from '../../../workbook/cell/number-format';
 import type { CellStyle } from '../../../workbook/cell/style';
@@ -9,7 +10,6 @@ import { DEFAULT_ROW_HEIGHT } from '../../../workbook/row-heights';
 import { spanAt } from '../../../workbook/hidden-lines';
 import type { RsfDocument } from '../../../rsf/document';
 import { runsForText } from '../../../workbook/rich-text';
-import type { SheetImage } from '../../../workbook/sheet/images';
 import { withLinks } from '../../../workbook/sheet/links';
 import type { SheetObject } from '../../../workbook/sheet/objects';
 import type { Worksheet } from '../../../workbook/worksheet';
@@ -27,6 +27,7 @@ import { FlatTables } from '../flat-tables';
 import { hyperlinks, linkTarget } from './links';
 import { mergeCells } from './merges';
 import { rowBreaksInFile } from './page-breaks';
+import type { WrittenPictures } from './pictures';
 import { storedFormula } from './formula';
 import { laterSparklines, sparklineGroups } from '../sparkline/write';
 import { dataValidations } from './validations';
@@ -44,10 +45,7 @@ export interface GridWriteContext {
   losses: LossLog<XlsxExportLossKind>;
   /** Write each formula's result instead of the formula. */
   values: boolean;
-  /** A picture as PNG, for the types the format does not have, or null when it cannot be drawn. */
-  toPng: (image: SheetImage) => Promise<Uint8Array | null>;
-  /** The pictures already in the file, by id: the part and, for a drawing, its original. */
-  pictures: Map<string, { bitmap: string; svg?: string } | null>;
+  pictures: WrittenPictures;
   /** The worksheet the file opens on: the one the app shows, or the next one when that is hidden. */
   active: string;
   /** Parts named so far, by kind, so every one gets a number of its own. */
@@ -247,13 +245,18 @@ class GridWriter {
       return;
     }
     const value = ctx.doc.evaluateInSheet(sheet, row, col);
+    const picture = typed ? undefined : ctx.book.cellPictures.numberOf(value);
+    if (picture !== undefined) {
+      this.picture(row, col, input, picture, style);
+      return;
+    }
     if (typed || ctx.values) {
       this.plain(row, col, value, style, input);
       return;
     }
     const formula = this.formulas.at(row, col, input);
     if (formula === null) {
-      ctx.losses.add('formula', sheet.name, row, col);
+      ctx.losses.add(pictureOfInput(input) ? 'picture' : 'formula', sheet.name, row, col);
       this.plain(row, col, value, style);
       return;
     }
@@ -262,6 +265,19 @@ class GridWriter {
         ? { ...value, value: value.value.slice(0, MAX_CELL_TEXT) }
         : value;
     out.formula(col, formula, result, style, this.block(row, col));
+  }
+
+  /** A cell that stands for a picture: one of its own, or one its formula hands on. */
+  private picture(row: number, col: number, input: string, vm: number, style: CellStyle | null): void {
+    const { ctx, sheet, out } = this;
+    const isOwn = ctx.values || pictureOfInput(input) !== null;
+    const formula = isOwn ? null : this.formulas.at(row, col, input);
+    if (formula === null) {
+      if (!isOwn) ctx.losses.add('formula', sheet.name, row, col);
+      out.picture(col, vm, style);
+      return;
+    }
+    out.picture(col, vm, style, formula, this.block(row, col));
   }
 
   /** The range the result of an array formula fills, or undefined for any other formula. */
@@ -286,6 +302,11 @@ class GridWriter {
     const { ctx, out, sheet } = this;
     if (value.type !== 'string') {
       out.value(col, value, style);
+      return;
+    }
+    const picture = ctx.book.cellPictures.numberOf(value);
+    if (picture !== undefined) {
+      out.picture(col, picture, style);
       return;
     }
     const text = value.value;
@@ -433,7 +454,7 @@ class GridWriter {
     if (object.kind !== 'image') {
       return {};
     }
-    const picture = object.image === undefined ? null : await this.picture(object.image);
+    const picture = object.image === undefined ? null : await ctx.pictures.of(object.image);
     return (
       picture && {
         picture: {
@@ -442,30 +463,6 @@ class GridWriter {
         },
       }
     );
-  }
-
-  /** The picture `id` in the file, added the first time it is asked for. */
-  private async picture(id: string): Promise<{ bitmap: string; svg?: string } | null> {
-    const { book, doc, pictures, toPng } = this.ctx;
-    const known = pictures.get(id);
-    if (known !== undefined) {
-      return known;
-    }
-    const image = doc.images.get(id);
-    const direct = image?.type === 'image/png' || image?.type === 'image/jpeg';
-    const bytes = !image ? null : direct ? image.bytes : await toPng(image);
-    let made: { bitmap: string; svg?: string } | null = null;
-    if (image && bytes) {
-      const name = `xl/media/image${pictures.size + 1}`;
-      made = { bitmap: `${name}.${image.type === 'image/jpeg' ? 'jpeg' : 'png'}` };
-      book.pack.add(made.bitmap, 'image', bytes);
-      if (image.type === 'image/svg+xml') {
-        made.svg = `${name}.svg`;
-        book.pack.add(made.svg, 'image', image.bytes);
-      }
-    }
-    pictures.set(id, made);
-    return made;
   }
 }
 

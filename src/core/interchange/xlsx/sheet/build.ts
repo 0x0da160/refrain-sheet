@@ -11,6 +11,7 @@
  */
 import { MAX_SPILL_ANCHORS, MAX_SPILL_CELLS } from '../../../formula/spill';
 import type { FormulaValue } from '../../../formula/value';
+import { pictureValue, valuePicture } from '../../../formula/picture-value';
 import { isFormula, parseFormula } from '../../../formula';
 import { CellMemo } from '../../../workbook/cell/memo';
 import { SparseCellMap } from '../../../workbook/sparse-cell-map';
@@ -21,7 +22,7 @@ import { FormulaRunBuilder } from '../../../workbook/formula-runs';
 import { MAX_TEXT_RUNS, type RunFormat, type TextRun } from '../../../workbook/rich-text';
 import { clampRowHeight, MAX_ROW_HEIGHT, MIN_ROW_HEIGHT } from '../../../workbook/row-heights';
 import { RSF_COL_WIDTH_MAX, RSF_COL_WIDTH_MIN } from '../../../rsf/codec';
-import type { SheetImage } from '../../../workbook/sheet/images';
+import { type ImageStore, MAX_FILE_IMAGES, type SheetImage } from '../../../workbook/sheet/images';
 import type { Worksheet } from '../../../workbook/worksheet';
 import { MAX_IMPORTED_CELLS } from '../../import-limits';
 import { type Area, cellCount, LAST_ROW, readArea } from '../area';
@@ -48,6 +49,7 @@ import {
   TALL_ROW,
 } from './geometry';
 import { digitWidth, EXTRA_PADDING, PX_PER_POINT, widthToPixels } from '../sizes';
+import type { RichValues } from '../read/rich-values';
 import type { RichPart } from '../read/strings';
 import type { CellFormat, StyleSheet } from '../read/styles';
 import { boolAttr, numAttr } from '../xml';
@@ -66,6 +68,9 @@ export interface BookContext {
   losses: LossLog;
   /** The pictures read so far, by part (null: not one the app shows). */
   pictures: Map<string, SheetImage | null>;
+  rich: RichValues;
+  /** The pictures placed in cells. */
+  cellImages: ImageStore;
   /** What all worksheets together have taken so far, against the limits below. */
   totals: ImportTotals;
 }
@@ -117,7 +122,7 @@ const BLANK_CELL: Omit<RawCell, 'row' | 'col' | 'format'> = {
   formula: null,
   hasValue: false,
   isoDate: false,
-  hasValueMetadata: false,
+  valueMetadata: 0,
 };
 
 const isBlankText = (value: FormulaValue): boolean => value.type === 'empty';
@@ -263,6 +268,9 @@ export class SheetBuilder implements SheetHandler {
     if (this.book.date1904 && cell.value.type === 'number' && format.number.isDate) {
       cell.value = { type: 'number', value: serialFrom1904(cell.value.value) };
     }
+    if (cell.valueMetadata > 0 && cell.value.type === 'error') {
+      cell.value = this.richValue(cell.valueMetadata, row, col) ?? cell.value;
+    }
     if (block) {
       block.stored.set(row, col, cell.value);
       if (cell.value.type !== 'empty') {
@@ -275,14 +283,28 @@ export class SheetBuilder implements SheetHandler {
     const input = cell.formula
       ? this.formulaInput(cell, cell.formula, translated)
       : this.valueInput(cell.value, row, col);
+    if (!cell.formula && valuePicture(cell.value) !== null) {
+      this.stored.set(row, col, cell.value); // the app keeps it as a formula
+    }
     if (input !== '') {
       this.place(row, col, input, format, translated?.ok === true && translated.copied === true);
     }
-    if (cell.hasValueMetadata && isError(cell.value)) {
-      this.book.losses.add('picture', this.name, row, col);
-    }
     this.addStyle(row, col, this.withRuns(this.styleFor(cell, format), cell, input), format.visibleBlank);
     this.countLosses(cell, format);
+  }
+
+  /** The picture or the newer error a cell stands for in the file, or null when the app does not know it. */
+  private richValue(vm: number, row: number, col: number): FormulaValue | null {
+    const { rich, cellImages, losses } = this.book;
+    const held = rich.at(vm);
+    if (held && 'error' in held) {
+      return { type: 'error', code: held.error };
+    }
+    if (!held || cellImages.size >= MAX_FILE_IMAGES) {
+      losses.add('picture', this.name, row, col);
+      return null;
+    }
+    return pictureValue(cellImages.add(held.picture), held.alt);
   }
 
   /** `copied`: `input` is known to be the formula right above it filled down. */
@@ -747,7 +769,3 @@ export const locksCells = (parts: RawSheet['parts']): boolean =>
 /** Whether a row or column of cells formatted so has something for its blank cells, which the file does not list. */
 const reachesBlanks = ({ visibleBlank, style }: CellFormat): boolean =>
   visibleBlank || style?.unlocked === true;
-
-function isError(value: FormulaValue): boolean {
-  return value.type === 'error';
-}

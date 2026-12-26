@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /**
  * The file's `images` key in `.rsf` (knowledge/formats/rsf/json-document.md):
- * the pictures image objects show, each stored once and named by id,
+ * the pictures image objects and cells show, each stored once and named by id,
  * `{ "<id>": { "type": "image/png", "data": "<Base64>" } }`. Like every
  * key in the codec, a known key with the wrong shape fails the whole file.
  */
@@ -23,6 +23,17 @@ export interface RsfImageList {
 }
 
 type Fail = (reason?: 'too-large') => never;
+
+/**
+ * The document version of a file with pictures of the types a reader of version
+ * 2 does not know: it would call the whole file damaged.
+ */
+export const PICTURE_TYPES_VERSION = 3;
+const LATER_TYPES: ReadonlySet<string> = new Set(['image/gif', 'image/bmp']);
+
+/** Whether any picture of the file asks for {@link PICTURE_TYPES_VERSION}. */
+export const hasLaterPictures = ({ images = [] }: RsfImageList): boolean =>
+  images.some(({ type }) => LATER_TYPES.has(type));
 
 /** The file's `images` key, left out when it has none. */
 export function imagesToJson(data: RsfImageList): {

@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: MIT
 import type { NotifyPort, EditDialogsPort } from '../ports/ui-port';
-import { isCsv } from '../../core/editor-document';
+import { isCsv, isWorkbook } from '../../core/editor-document';
 import type { CellRange } from '../../core/clipboard';
 import { isFormula, shiftFormulaRefs } from '../../core/formula';
+import { bringPictures } from '../../core/workbook/cell-pictures';
 import type { CellChange, HistoryEntry } from '../../core/workbook/history';
 import { mergeIndex } from '../../core/workbook/merged-cells';
 import type { RsfDocument } from '../../core/rsf/document';
@@ -138,6 +139,10 @@ export class PasteFillCommands {
       }
     }
 
+    if (containsFormula && isWorkbook(tab.doc)) {
+      this.bringPictures(tab.doc, matrix);
+    }
+
     // Rows hidden by an active filter are never modified by a paste: the
     // change list skips them (documented, notified below when it happens).
     const hidden = this.state.hiddenRows(tab);
@@ -178,6 +183,12 @@ export class PasteFillCommands {
       }
       return this.applyPasteChanges(tab, paste, changes);
     });
+  }
+
+  /** Take over the pictures of copied cells, which may come from another file that is open. */
+  bringPictures(doc: RsfDocument, matrix: string[][]): void {
+    const books = this.state.tabs.map((tab) => tab.doc).filter(isWorkbook);
+    bringPictures(doc, matrix, books);
   }
 
   /** Collect the changes for one destination row of a (possibly tiled) paste. */

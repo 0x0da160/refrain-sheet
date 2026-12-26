@@ -5,6 +5,7 @@
  * the app shows it, and then written.
  */
 import { EMPTY_VALUE, type FormulaValue, isFormula, literalToValue, parseFormula } from '../../../formula';
+import { pictureOfInput } from '../../../formula/picture-value';
 import { sliceTimer } from '../../../scheduler';
 import { dateTextSerial, readsOtherwise, serialInFile } from '../../../workbook/cell/number-format';
 import { hiddenLines, spanAt } from '../../../workbook/hidden-lines';
@@ -26,6 +27,7 @@ import {
   type StyleEdit,
 } from '../edit-collect';
 import { giveContent, type SheetPlan, textCell, type Write } from '../edit-plan';
+import { FiledPictures } from '../patch/cell-pictures';
 import { type FeatureEdit, patchFeatures } from '../patch/features';
 import { FormatChanges, WRAPPED } from '../format-change';
 import { formulaAt, StoredFormulas } from '../formula-copies';
@@ -53,6 +55,7 @@ import { type CellEdit, patchSheetPart } from '../patch/sheet';
 import { readGeometry } from '../sheet/geometry';
 import { MAX_COL_INDEX } from '../read/sheet';
 import { digitWidth, EXTRA_PADDING, pixelsToWidth } from '../sizes';
+import { RichValues } from '../read/rich-values';
 import { richStrings } from '../read/strings';
 import { StylePatcher } from '../patch/style';
 import { readStyles, type StyleSheet } from '../read/styles';
@@ -82,6 +85,7 @@ export class EditWriter {
   /** Where the objects are in the drawings that change. */
   readonly places = new Map<Worksheet, ObjectPlaces>();
   private readonly pictures: PictureParts;
+  private readonly cellPictures: FiledPictures;
   private readonly tables: TableParts;
   private readonly plans = new Map<Worksheet, SheetPlan>();
   private readonly stylesPath: string;
@@ -121,6 +125,7 @@ export class EditWriter {
     this.inFile = new Map(sheets.map((sheet, i) => [sheet, book.sheets[i]]));
     const parts = book.sheets.map(({ path }) => path);
     this.pictures = new PictureParts(doc.images, parts, toPng);
+    this.cellPictures = new FiledPictures(new RichValues(pack, book.path, new Map()), doc.images);
     this.tables = new TableParts(patch, book);
     this.fileNames = new Map(
       sheets.map((sheet, i) => [sheet.name.trim().toLowerCase(), book.sheets[i].fileName]),
@@ -486,6 +491,9 @@ export class EditWriter {
       return () => ({ kind: 'value', value: literal });
     }
     const value = this.cut(doc.evaluateInSheet(sheet, row, col));
+    if (pictureOfInput(input) && this.cellPictures.numberOf(value) !== undefined) {
+      return () => ({ kind: 'value', value });
+    }
     const stored = plan.formulas.at(row, col, input);
     if (stored === null) {
       return this.resultOnly(sheet, row, col, input, value);
@@ -705,6 +713,7 @@ export class EditWriter {
         formatWith: (format, change) => this.styles?.format(format, change) ?? format,
         isRich: (index) => this.richStrings().has(index),
         resultAt: (row, col) => this.resultAt(sheet, row, col),
+        pictureNumber: (value) => this.cellPictures.numberOf(value),
       });
       if (!patched) {
         return null;

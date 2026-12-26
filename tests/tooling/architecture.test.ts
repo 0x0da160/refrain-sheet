@@ -114,7 +114,7 @@ describe('src/ architecture', () => {
       const path = m[1];
       if (path === 'formula/value.ts') return 0;
       if (
-        /^formula\/(column-(?:grid|notes)|columnar|criteria|date|format-(?:code|date|draw|names)|in-order|kept-results|linked-value|plain-refs|refs|row-groups|special-functions|spread|tally|text|text-format|text-number)\.ts$/.test(
+        /^formula\/(column-(?:grid|notes)|columnar|criteria|date|format-(?:code|date|draw|names)|in-order|kept-results|linked-value|picture-value|plain-refs|refs|row-groups|special-functions|spread|tally|text|text-format|text-number)\.ts$/.test(
           path,
         )
       )

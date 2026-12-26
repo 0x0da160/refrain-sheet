@@ -29,6 +29,12 @@ const PNG = new Uint8Array([
   64, 232, 221, 0, 0, 0, 13, 73, 68, 65, 84, 120, 156, 99, 248, 207, 0, 4, 255, 1, 7, 0, 1, 255, 226, 35, 158,
   89, 0, 0, 0, 0, 73, 69, 78, 68, 174, 66, 96, 130,
 ]);
+/** The start of a GIF 3 × 2 px large, and of a BMP 5 × 4 px large stored from its top row down. */
+const GIF = new Uint8Array([0x47, 0x49, 0x46, 0x38, 0x39, 0x61, 3, 0, 2, 0, 0, 0, 0]);
+const BMP = new Uint8Array([
+  ...[0x42, 0x4d, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 40, 0, 0, 0],
+  ...[5, 0, 0, 0, 0xfc, 0xff, 0xff, 0xff, 1, 0, 24, 0],
+]);
 const svg = (text: string): Uint8Array => new TextEncoder().encode(text);
 const SVG = svg(
   '<svg xmlns="http://www.w3.org/2000/svg" width="300" height="150"><rect width="10" height="10"/></svg>',
@@ -87,18 +93,22 @@ beforeEach(() => {
 });
 
 describe('sheet images: pictures', () => {
-  it('tells PNG, JPEG, WebP and SVG apart and refuses anything else', () => {
+  it('tells PNG, JPEG, GIF, BMP, WebP and SVG apart and refuses anything else', () => {
     expect(sniffImageType(PNG)).toBe('image/png');
     expect(sniffImageType(new Uint8Array([0xff, 0xd8, 0xff, 0xe0]))).toBe('image/jpeg');
     expect(sniffImageType(svg('RIFF\0\0\0\0WEBPVP8X'))).toBe('image/webp');
     expect(sniffImageType(SVG)).toBe('image/svg+xml');
     expect(sniffImageType(svg('<html><body>no</body></html>'))).toBeNull();
-    expect(sniffImageType(svg('GIF89a'))).toBeNull();
+    expect(sniffImageType(GIF)).toBe('image/gif');
+    expect(sniffImageType(BMP)).toBe('image/bmp');
+    expect(sniffImageType(svg('BM is a text that goes on for a while'))).toBeNull();
     expect(sniffImageType(new Uint8Array([0xff, 0xfe, 0x3c, 0x00]))).toBeNull();
   });
 
   it('reads the size a picture states', () => {
     expect(imageSize({ type: 'image/png', bytes: PNG })).toEqual({ width: 2, height: 1 });
+    expect(imageSize({ type: 'image/gif', bytes: GIF })).toEqual({ width: 3, height: 2 });
+    expect(imageSize({ type: 'image/bmp', bytes: BMP })).toEqual({ width: 5, height: 4 });
     expect(imageSize({ type: 'image/svg+xml', bytes: SVG })).toEqual({ width: 300, height: 150 });
     expect(imageSize({ type: 'image/svg+xml', bytes: svg('<svg viewBox="0 0 40 20"></svg>') })).toEqual({
       width: 40,
@@ -281,7 +291,7 @@ describe('sheet images: commands', () => {
   it('refuses a file that is not a picture, or one over the size limit', async () => {
     const { doc, tab, commands, notify } = setup();
     await commands.insertImage(tab, svg('plain text'));
-    expect(notify).toHaveBeenLastCalledWith(expect.stringContaining('PNG, JPEG, WebP'), 'warn');
+    expect(notify).toHaveBeenLastCalledWith(expect.stringContaining('PNG, JPEG, GIF, BMP, WebP'), 'warn');
     const huge = new Uint8Array(MAX_IMAGE_BYTES + 1);
     huge.set(PNG);
     await commands.insertImage(tab, huge);

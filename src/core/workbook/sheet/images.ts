@@ -1,18 +1,25 @@
 // SPDX-License-Identifier: MIT
 /**
  * The pictures a workbook holds for its image objects (`SheetObject.image`,
- * see `objects.ts`). Each picture's bytes are kept once per file and
- * every image object that shows it names it by id, so the same picture
+ * see `objects.ts`) and its cells (`PICTURE`). Each picture's bytes are kept once per file and
+ * whatever shows it names it by id, so the same picture
  * placed twice (or on two sheets) is stored once.
  *
  * Saved in the RSF container as the file's `images` key
- * (knowledge/formats/rsf/json-document.md). Only PNG, JPEG, WebP and SVG are
- * accepted, and a picture's declared type must match its bytes. Pictures are
+ * (knowledge/formats/rsf/json-document.md). Only PNG, JPEG, GIF, BMP, WebP and
+ * SVG are accepted, all of them left to the browser to draw, and a picture's declared type must match its bytes. Pictures are
  * only ever shown through an `<img>` element, where an SVG's scripts and
  * external references do not run or load.
  */
 
-export const SHEET_IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'image/svg+xml'] as const;
+export const SHEET_IMAGE_TYPES = [
+  'image/png',
+  'image/jpeg',
+  'image/webp',
+  'image/svg+xml',
+  'image/gif',
+  'image/bmp',
+] as const;
 export type SheetImageType = (typeof SHEET_IMAGE_TYPES)[number];
 
 /** A picture's bytes and type. Treat the bytes as immutable. */
@@ -39,6 +46,10 @@ function startsWith(bytes: Uint8Array, prefix: readonly number[], at = 0): boole
 
 const PNG = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
 const JPEG = [0xff, 0xd8, 0xff];
+const GIF = [0x47, 0x49, 0x46, 0x38];
+/** `BM`, and the lengths the header after the file's own may have. */
+const BMP = [0x42, 0x4d];
+const BMP_HEADERS: readonly number[] = [12, 40, 52, 56, 64, 108, 124];
 const RIFF = [0x52, 0x49, 0x46, 0x46];
 const WEBP = [0x57, 0x45, 0x42, 0x50];
 
@@ -57,6 +68,9 @@ function svgText(bytes: Uint8Array): string | null {
 export function sniffImageType(bytes: Uint8Array): SheetImageType | null {
   if (startsWith(bytes, PNG)) return 'image/png';
   if (startsWith(bytes, JPEG)) return 'image/jpeg';
+  if (startsWith(bytes, GIF)) return 'image/gif';
+  if (startsWith(bytes, BMP) && bytes.length > 26 && BMP_HEADERS.includes(u32le(bytes, 14)))
+    return 'image/bmp';
   if (startsWith(bytes, RIFF) && startsWith(bytes, WEBP, 8)) return 'image/webp';
   return svgText(bytes) !== null ? 'image/svg+xml' : null;
 }
@@ -67,6 +81,8 @@ function u16be(b: Uint8Array, at: number): number {
 function u32be(b: Uint8Array, at: number): number {
   return ((b[at] << 24) >>> 0) + ((b[at + 1] << 16) | (b[at + 2] << 8) | b[at + 3]);
 }
+const u16le = (b: Uint8Array, at: number): number => b[at] | (b[at + 1] << 8);
+const u32le = (b: Uint8Array, at: number): number => u16le(b, at) | (u16le(b, at + 2) << 16);
 function u24le(b: Uint8Array, at: number): number {
   return b[at] | (b[at + 1] << 8) | (b[at + 2] << 16);
 }
@@ -89,6 +105,16 @@ function jpegSize(b: Uint8Array): { width: number; height: number } | null {
     at += 2 + u16be(b, at + 2);
   }
   return null;
+}
+
+function bmpSize(b: Uint8Array): { width: number; height: number } | null {
+  if (b.length < 26) {
+    return null;
+  }
+  // The oldest header has short numbers; in the others a picture stored from its top row down has a height below 0.
+  return u32le(b, 14) === 12
+    ? { width: u16le(b, 18), height: u16le(b, 20) }
+    : { width: u32le(b, 18), height: Math.abs(u32le(b, 22)) };
 }
 
 function webpSize(b: Uint8Array): { width: number; height: number } | null {
@@ -151,6 +177,10 @@ export function imageSize(image: SheetImage): { width: number; height: number } 
     size = webpSize(b);
   } else if (image.type === 'image/svg+xml') {
     size = svgSize(b);
+  } else if (image.type === 'image/gif' && b.length >= 10) {
+    size = { width: u16le(b, 6), height: u16le(b, 8) };
+  } else if (image.type === 'image/bmp') {
+    size = bmpSize(b);
   }
   return size && size.width > 0 && size.height > 0 ? size : null;
 }
@@ -187,6 +217,10 @@ function sameBytes(a: Uint8Array, b: Uint8Array): boolean {
  */
 export class ImageStore {
   private readonly byId = new Map<string, SheetImage>();
+
+  get size(): number {
+    return this.byId.size;
+  }
 
   get(id: string): SheetImage | undefined {
     return this.byId.get(id);
@@ -234,8 +268,8 @@ export class ImageStore {
     return renamed;
   }
 
-  /** The pictures named by `ids` that are here, in the order given. */
-  entries(ids: Iterable<string>): SheetImageEntry[] {
+  /** The pictures named by `ids` that are here, in the order given; all of them when none is. */
+  entries(ids: Iterable<string> = this.byId.keys()): SheetImageEntry[] {
     const out: SheetImageEntry[] = [];
     for (const id of ids) {
       const image = this.byId.get(id);

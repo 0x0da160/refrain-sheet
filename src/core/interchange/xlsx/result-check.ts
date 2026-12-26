@@ -195,7 +195,8 @@ class ResultCheck {
       return 'same';
     }
     if (!block && result.grid) {
-      return 'several';
+      // Kept as the array it is when cells in its way are all that stops it.
+      return stored.type === 'error' && stored.code === '#SPILL!' ? 'same' : 'several';
     }
     if (block) {
       return result.grid && sameBlock(block, result.grid, stored) ? 'same' : 'different';

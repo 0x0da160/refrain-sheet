@@ -21,7 +21,7 @@ import { eachLine, type RowVisibility } from '../hidden-change';
 import { hidesOtherRows } from '../sheet/geometry';
 import { type HeadChange, patchHead, withHidden } from './sheet-head';
 import { columnAfter, readRoot, scalarValue } from '../read/sheet';
-import { cached, formulaCell, typeOf } from '../write/sheet';
+import { cached, formulaCell, PICTURE, pictureCell, typeOf } from '../write/sheet';
 import { attrs, boolAttr, escapeXml, numAttr, XmlScanner } from '../xml';
 
 /** What a cell of the file is to hold. */
@@ -67,6 +67,8 @@ export interface SheetPatch {
   readonly stale: readonly Area[];
   /** What the formula of a cell in {@link stale} comes to, or null to leave its stored result. */
   resultAt(row: number, col: number): FormulaValue | null;
+  /** The `vm` of a cell whose value stands for a picture of the file, or undefined for any other value. */
+  pictureNumber(value: FormulaValue): number | undefined;
 }
 
 export interface PatchedSheet {
@@ -526,9 +528,18 @@ class SheetPatcher {
   ): string {
     const start = `<c${attrs({ r: cellLabel(row, col), s: Number(format) || undefined })}`;
     const { value } = content;
+    const picture = this.patch.pictureNumber(value);
     if (content.kind === 'formula') {
       const block = content.block && areaLabel(content.block);
-      return this.named(start + formulaCell(content.formula, value, block, true));
+      return this.named(
+        start +
+          (picture === undefined
+            ? formulaCell(content.formula, value, block, true)
+            : pictureCell(picture, content.formula, block, true)),
+      );
+    }
+    if (picture !== undefined) {
+      return this.named(start + pictureCell(picture));
     }
     if (value.type === 'empty') {
       return this.named(`${start}/>`);
@@ -663,9 +674,11 @@ class SheetPatcher {
     const tag = this.src.slice(from, tagTo);
     let newTag = format === cell.format ? tag : withAttr(tag, 's', Number(format) || undefined);
     if (result) {
-      newTag = withAttr(newTag, 't', typeOf(result));
+      const picture = this.patch.pictureNumber(result);
+      const stored = picture === undefined ? result : PICTURE;
+      newTag = withAttr(withAttr(newTag, 't', typeOf(stored)), 'vm', picture?.toString());
       const at = value ?? { from: formula!.to, to: formula!.to };
-      this.splice(at.from, at.to, this.named(cached(result)));
+      this.splice(at.from, at.to, this.named(cached(stored)));
     }
     if (newTag !== tag) {
       this.splice(from, tagTo, newTag);

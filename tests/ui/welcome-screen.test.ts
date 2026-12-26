@@ -84,10 +84,10 @@ describe('welcome screen (initial screen)', () => {
     expect(welcome.element.hidden).toBe(true);
   });
 
-  it('groups the entry points under Open and New', () => {
+  it('groups the entry points under Open, New and Try a sample', () => {
     const { welcome } = setup();
     const titles = [...welcome.element.querySelectorAll('.welcome-group-title')].map((h) => h.textContent);
-    expect(titles).toEqual([t('welcome.openTitle'), t('welcome.newTitle')]);
+    expect(titles).toEqual([t('welcome.openTitle'), t('welcome.newTitle'), t('welcome.trySample')]);
     const open = welcome.element.querySelector('.welcome-open-group')!;
     // No Google Drive in this build; the JSON-table import is there, then
     // New here? with the Getting Started guide.
@@ -125,24 +125,32 @@ describe('welcome screen (initial screen)', () => {
     expect(ui.showAbout).toHaveBeenCalledWith('gettingStarted');
   });
 
-  it.each([
-    ['budget', 0, '.rsf'],
-    ['notes', 1, '.md'],
-  ] as const)('opens the sample %s from Try a sample, and leaves the home screen', (kind, index, ext) => {
+  it('offers a sample of every file format under Try a sample, and opens it', async () => {
     const { state, welcome } = setup();
-    const row = welcome.element.querySelector<HTMLElement>('.welcome-new-here .welcome-samples')!;
-    expect(row.getAttribute('role')).toBe('group');
-    expect(document.getElementById(row.getAttribute('aria-labelledby')!)?.textContent).toBe(
+    const group = welcome.element.querySelector<HTMLElement>('.welcome-samples-group')!;
+    expect(document.getElementById(group.getAttribute('aria-labelledby')!)?.textContent).toBe(
       t('welcome.trySample'),
     );
-    const buttons = row.querySelectorAll<HTMLButtonElement>('button.welcome-sample');
-    expect([...buttons].map((b) => b.textContent)).toEqual([
-      t('welcome.sampleBudget'),
-      t('welcome.sampleNotes'),
+    const buttons = [...group.querySelectorAll<HTMLButtonElement>('button.welcome-sample')];
+    const textOf = (button: HTMLElement, part: string): string | null =>
+      button.querySelector(part)!.textContent;
+    expect(buttons.map((b) => [textOf(b, '.choice-name'), textOf(b, '.choice-note')])).toEqual([
+      ['Budget', 'Spreadsheet'],
+      ['Sales', 'XLSX'],
+      ['Contacts', 'CSV'],
+      ['Stock list', 'TSV'],
+      ['Weather log', 'JSONL'],
+      ['Notes', 'Markdown'],
+      ['Book list', 'JSON'],
+      ['Recipe', 'YAML'],
+      ['Invitation', 'Plain Text'],
     ]);
-    buttons[index].click();
-    expect(state.tabs).toHaveLength(1);
-    expect(state.tabs[0].name).toBe(`${t(`sample.${kind}.name`)}${ext}`);
+    const extensions = ['.rsf', '.xlsx', '.csv', '.tsv', '.jsonl', '.md', '.json', '.yaml', '.txt'];
+    for (const [i, button] of buttons.entries()) {
+      button.click();
+      await vi.waitFor(() => expect(state.tabs).toHaveLength(i + 1));
+      expect(state.activeTab!.name).toMatch(new RegExp(`^Sample .*\\${extensions[i]}$`));
+    }
     expect(welcome.element.hidden).toBe(true);
   });
 

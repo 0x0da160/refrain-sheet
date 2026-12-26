@@ -26,6 +26,7 @@ import type { Tab } from '../../state';
 import type { DisplayLevelSettings } from '../../settings';
 import type { Worksheet } from '../../../core/workbook/worksheet';
 import { getToolbarShown, setToolbarShown } from '../../prefs/toolbar';
+import type { SampleKind } from '../samples';
 import { withTab, type CommandContext, type CommandSpec } from './types';
 
 /**
@@ -170,14 +171,30 @@ function moveTab(move: TabMove): CommandSpec {
   );
 }
 
+/** Help ▸ Open a Sample: the sample `kind` in a new tab. */
+function openSample(kind: SampleKind): CommandSpec {
+  return {
+    run: async ({ parts }) => {
+      await parts.fileIo.creating.openSample(kind);
+    },
+  };
+}
+
 export const APP_COMMANDS = {
   'app.settings': { run: settings },
   // Help > Search Actions… and Alt+/: the field beside the menu bar (D-54).
   'app.findAction': { run: (ctx) => ctx.commands.panelActions?.openActionSearch() },
   'help.gettingStarted': { run: (ctx) => ctx.ui.showAbout('gettingStarted') },
-  // Help ▸ Open a Sample: a small document to try things on, in a new tab.
-  'help.sampleBudget': { run: (ctx) => void ctx.parts.fileIo.creating.openSample('budget') },
-  'help.sampleNotes': { run: (ctx) => void ctx.parts.fileIo.creating.openSample('notes') },
+  // Help ▸ Open a Sample: a small document to try things on for each file format, in a new tab.
+  'help.sampleBudget': openSample('budget'),
+  'help.sampleSales': openSample('sales'),
+  'help.sampleContacts': openSample('contacts'),
+  'help.sampleStock': openSample('stock'),
+  'help.sampleWeather': openSample('weather'),
+  'help.sampleNotes': openSample('notes'),
+  'help.sampleBooks': openSample('books'),
+  'help.sampleRecipe': openSample('recipe'),
+  'help.sampleInvitation': openSample('invitation'),
   'help.formula': { run: (ctx) => ctx.ui.showFormulaHelp() },
   // Help ▸ Terms and How It Works: the background dialogs and messages point to.
   'help.terms': { run: (ctx) => ctx.ui.showAbout('terms') },

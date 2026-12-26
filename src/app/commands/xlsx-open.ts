@@ -30,10 +30,13 @@ export interface ReadXlsx {
 }
 
 /** The workbook `file` holds, or null when it cannot be read (the reason is shown). */
-export async function readXlsxFile(ui: NotifyPort, file: OpenedFile): Promise<ReadXlsx | null> {
+export async function readXlsxFile(
+  ui: NotifyPort,
+  file: Pick<OpenedFile, 'name' | 'bytes'>,
+): Promise<ReadXlsx | null> {
   const { name, bytes } = file;
   const read = await withBusyIfLarge(
-    file.size > LARGE_OPEN_BYTES,
+    bytes.length > LARGE_OPEN_BYTES,
     ui,
     t('loading.opening', { name }),
     async () => {

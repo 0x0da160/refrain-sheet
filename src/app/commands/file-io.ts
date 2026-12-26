@@ -49,7 +49,7 @@ interface GridAutoFitPort {
  * and converting a CSV document to the RSF spreadsheet format.
  */
 export class FileIoCommands {
-  /** File > New, New CSV, New TSV, New JSONL and New Markdown / JSON / YAML. */
+  /** File > New, New CSV, New TSV, New JSONL and New Markdown / JSON / YAML, and the samples. */
   readonly creating: NewDocuments;
   /** Opening files: picked, dropped, recent, reopened, and every supported format. */
   readonly opening: FileOpening;
@@ -72,7 +72,7 @@ export class FileIoCommands {
   ) {
     this.opening = new FileOpening(this);
     this.exporting = new FileExporting(this);
-    this.creating = new NewDocuments(state);
+    this.creating = new NewDocuments(state, this.opening);
     this.xlsx = new XlsxSaving(this);
   }
 
@@ -731,7 +731,7 @@ export class FileIoCommands {
    * cancelled. The dialog opens only while the user's click or key press is
    * fresh, so call this before any slow `await` (see {@link requestSaveHandle}).
    */
-  private async acquireSaveHandle(
+  async acquireSaveHandle(
     tab: Tab,
     kind: SavePickerKind,
   ): Promise<{ ok: true; handle: FileSystemFileHandle | null } | { ok: false }> {

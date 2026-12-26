@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 import { isCommandAvailable, isMinimalEdition } from '../app/edition';
-import { BookOpen, Cloud, FolderOpen, NotebookText, TableProperties, Wallet, type IconNode } from 'lucide';
+import { BookOpen, Cloud, FolderOpen, TableProperties, type IconNode } from 'lucide';
 import type { CommandId, Commands } from '../app/commands';
 import type { RecentFileChoice } from '../app/ports/ui-port';
 import { formatShortDateTime, t } from '../app/i18n';
@@ -19,8 +19,8 @@ const RECENT_SHOWN = 5;
  * or a blank grid. The recent files first, for someone coming back to one
  * (design system D-67); then two groups of entry points side by side — Open
  * (a file, Google Drive, a JSON table, and under New here? the Getting
- * Started guide and the samples) and New (every kind File > New makes) — and
- * the drag & drop hint. Under the logotype, one line says what the
+ * Started guide) and New (every kind File > New makes) — with a sample of
+ * every file format under them, and the drag & drop hint. Under the logotype, one line says what the
  * app is in the two promises a first-time user needs (a CSV file is not
  * broken, and files stay on the device); the fuller app description lives in
  * Help ▸ About, not here. Application-level preferences live
@@ -66,7 +66,11 @@ export class WelcomeScreen {
           el('p', { text: t(this.subtitleKey(drive)) }),
         ]),
         recent,
-        el('div', { className: 'welcome-groups' }, [this.openGroup(drive), this.newGroup()]),
+        el('div', { className: 'welcome-groups' }, [
+          this.openGroup(drive),
+          this.newGroup(),
+          this.sampleGroup(),
+        ]),
         el('p', { className: 'welcome-drop', text: t('welcome.drop') }),
       ]),
     );
@@ -148,11 +152,7 @@ export class WelcomeScreen {
     ]);
   }
 
-  /**
-   * New here?: a way in for someone who has not used the app before — the
-   * Getting Started guide, then a sample spreadsheet and Markdown notes to
-   * try things on.
-   */
+  /** New here?: a way in for someone who has not used the app before, the Getting Started guide. */
   private newHere(): HTMLElement {
     return el(
       'div',
@@ -167,22 +167,6 @@ export class WelcomeScreen {
           attrs: { id: 'welcome-new-here-heading' },
         }),
         this.button('choice', 'help.gettingStarted', 'menu.help.gettingStarted', BookOpen, 'welcome-guide'),
-        el(
-          'div',
-          {
-            className: 'welcome-samples',
-            attrs: { role: 'group', 'aria-labelledby': 'welcome-samples-label' },
-          },
-          [
-            el('span', {
-              className: 'welcome-samples-label',
-              text: t('welcome.trySample'),
-              attrs: { id: 'welcome-samples-label' },
-            }),
-            this.button('choice', 'help.sampleBudget', 'welcome.sampleBudget', Wallet, 'welcome-sample'),
-            this.button('choice', 'help.sampleNotes', 'welcome.sampleNotes', NotebookText, 'welcome-sample'),
-          ],
-        ),
       ],
     );
   }
@@ -215,6 +199,78 @@ export class WelcomeScreen {
         ),
       );
     return this.group('welcome-new-heading', 'welcome.newTitle', 'welcome-new-group', items);
+  }
+
+  /** Try a sample: a small document in each file format, with the format under its name. */
+  private sampleGroup(): HTMLElement {
+    const samples: Array<{ command: CommandId; labelKey: string; formatKey: string; icon: IconNode }> = [
+      {
+        command: 'help.sampleBudget',
+        labelKey: 'welcome.sampleBudget',
+        formatKey: 'welcome.new',
+        icon: KIND_ICONS.rsf,
+      },
+      {
+        command: 'help.sampleSales',
+        labelKey: 'welcome.sampleSales',
+        formatKey: 'welcome.xlsx',
+        icon: KIND_ICONS.rsf,
+      },
+      {
+        command: 'help.sampleContacts',
+        labelKey: 'welcome.sampleContacts',
+        formatKey: 'welcome.newCsv',
+        icon: KIND_ICONS.csv,
+      },
+      {
+        command: 'help.sampleStock',
+        labelKey: 'welcome.sampleStock',
+        formatKey: 'welcome.newTsv',
+        icon: KIND_ICONS.tsv,
+      },
+      {
+        command: 'help.sampleWeather',
+        labelKey: 'welcome.sampleWeather',
+        formatKey: 'welcome.newJsonl',
+        icon: KIND_ICONS.jsonl,
+      },
+      {
+        command: 'help.sampleNotes',
+        labelKey: 'welcome.sampleNotes',
+        formatKey: 'welcome.newMarkdown',
+        icon: KIND_ICONS.markdown,
+      },
+      {
+        command: 'help.sampleBooks',
+        labelKey: 'welcome.sampleBooks',
+        formatKey: 'welcome.newJson',
+        icon: KIND_ICONS.json,
+      },
+      {
+        command: 'help.sampleRecipe',
+        labelKey: 'welcome.sampleRecipe',
+        formatKey: 'welcome.newYaml',
+        icon: KIND_ICONS.yaml,
+      },
+      {
+        command: 'help.sampleInvitation',
+        labelKey: 'welcome.sampleInvitation',
+        formatKey: 'welcome.newText',
+        icon: KIND_ICONS.text,
+      },
+    ];
+    const items = samples
+      .filter(({ command }) => isCommandAvailable(command))
+      .map(({ command, labelKey, formatKey, icon }) =>
+        choiceButton({
+          name: t(labelKey),
+          note: t(formatKey),
+          icon,
+          className: 'welcome-sample',
+          onClick: () => void this.commands.run(command),
+        }),
+      );
+    return this.group('welcome-samples-heading', 'welcome.trySample', 'welcome-samples-group', items);
   }
 
   /** List the newest recent files (both places together), with Show All for the rest. */

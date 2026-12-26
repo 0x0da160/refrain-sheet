@@ -41,6 +41,7 @@ really is internal, rather than inventing an entry to satisfy it.
 ### Added
 
 - Markdown documents have a line spacing: Narrow, Standard or Wide. Choose it with View > Markdown > Line Spacing… or its button on the toolbar. It applies to the formatted view and the preview in every display theme, and is remembered in this browser.
+- Help > Open a Sample and Try a sample on the home screen have a sample for every file format: XLSX, CSV, TSV, JSONL, JSON, YAML and plain text join the spreadsheet and the Markdown notes. The home screen shows each sample's format under its name. The CSV-only edition has the CSV and TSV samples.
 
 ### Changed
 

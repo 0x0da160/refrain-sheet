@@ -236,7 +236,7 @@ Refrain Sheet は、書式とバイト列を保持する CSV 編集、RSF への
 - `t()` は印を外した文字列を返すので、読み上げ、検索、`aria-label`、`title` には
   印が出ない。印を表示に使うのは `tFormatted`・`tFormattedParagraph`・
   `tFormattedParagraphs`（`src/ui/formatted-text.ts`）で、HTML としては解釈
-  しない。見本ファイル（`sample.*`）は Markdown の本文なので、印をそのまま残す。
+  しない。見本ファイル（`sample.*`）はファイルの中身なので、印をそのまま残す。
 
 **注意書きの枠**（`callout`、`src/ui/callout.ts`）
 

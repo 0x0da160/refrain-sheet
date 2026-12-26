@@ -48,6 +48,7 @@ import { getAutoFitOnOpen, getMaxFileSize } from '../settings';
 import {
   CSV_EXTENSION,
   TSV_EXTENSION,
+  XLSX_EXTENSION,
   isGridSurface,
   LARGE_OPEN_BYTES,
   warnProtectedAndOfferUnlock,
@@ -64,7 +65,6 @@ import { showRsfInvalid, unlockEncryptedRsf, type LoadedRsf } from './rsf-io';
 import type { FileIoCommands } from './file-io';
 import type { RecentFileChoice } from '../ports/ui-port';
 
-const XLSX_EXTENSION = '.xlsx';
 const JSON_EXTENSION = '.json';
 
 /** The kind a file opens as: the XLSX importer, or one of the kinds in {@link OpenAsKind}. */
@@ -112,7 +112,7 @@ export class FileOpening {
    * an explicit prior choice always wins over the app default, matching
    * `getWrapCells` and the app zoom preference.
    */
-  private async autoFitOnOpen(tab: Tab): Promise<void> {
+  async autoFitOnOpen(tab: Tab): Promise<void> {
     if (!getAutoFitOnOpen() || tab.colWidths.length > 0 || !isGridSurface(tab)) {
       return;
     }
@@ -438,20 +438,29 @@ export class FileOpening {
     return { doc: result.doc, encryption: null };
   }
 
-  /**
-   * Open a `.xlsx` workbook. The tab keeps the file's handle and name, and a
-   * save writes the changed cells into that file (see `XlsxSaving`). A file
-   * that cannot be changed that way becomes a new `.rsf` tab with no file
-   * behind it. What the workbook could not take over from the file is listed
-   * once it is open.
-   */
   private async openXlsxFile(file: OpenedFile): Promise<void> {
     if (await this.alreadyOpen(file)) {
       return;
     }
+    await this.showXlsx(file);
+  }
+
+  /**
+   * Show a `.xlsx` workbook in a new tab, or nothing when it cannot be read
+   * (the reason is shown). The tab keeps the file's handle and name, and a
+   * save writes the changed cells into that file (see `XlsxSaving`). A file
+   * that cannot be changed that way becomes a new `.rsf` tab with no file
+   * behind it. What the workbook could not take over from the file is listed
+   * once it is open. `madeHere`: the app wrote the bytes (the sample), so the
+   * tab is a new document rather than an opened file.
+   */
+  async showXlsx(
+    file: Pick<OpenedFile, 'name' | 'bytes' | 'handle' | 'stamp'>,
+    madeHere = false,
+  ): Promise<Tab | null> {
     const read = await readXlsxFile(this.core.ui, file);
     if (!read) {
-      return;
+      return null;
     }
     const { doc, losses, original } = read;
     const name = original ? file.name : rsfNameOf(file.name);
@@ -460,16 +469,18 @@ export class FileOpening {
     if (!original) {
       doc.markUnsaved();
     }
-    const tab = this.core.state.addTab(name, doc, handle, true, {
+    const tab = this.core.state.addTab(name, doc, handle, !madeHere, {
       rsfSaveExplained: true, // opened as a spreadsheet file; no explanation needed
       freeze: doc.activeSheet.view.freeze,
       ...(original && {
-        xlsx: { original, accepted: new Set(), zoomed: new Set() },
+        xlsx: { original, accepted: new Set(), zoomed: new Set(), madeHere },
         diskStamp: handle ? (file.stamp ?? null) : null,
-        fileSize: file.bytes.length,
+        fileSize: madeHere ? null : file.bytes.length,
       }),
     });
-    this.core.ui.notify(t(original ? 'notify.xlsxOpened' : 'notify.xlsxImported', { name }), 'info');
+    if (!madeHere) {
+      this.core.ui.notify(t(original ? 'notify.xlsxOpened' : 'notify.xlsxImported', { name }), 'info');
+    }
     await this.autoFitOnOpen(tab);
     if (tab.xlsx) {
       tab.xlsx.original = shownAs(tab.xlsx.original, xlsxShown(doc, tab)); // no change of the user's so far
@@ -477,6 +488,7 @@ export class FileOpening {
     if (losses.length > 0) {
       await this.core.ui.showLossReport(importLossReport(file.name, losses, original !== null));
     }
+    return tab;
   }
 
   /**

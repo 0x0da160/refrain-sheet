@@ -63,7 +63,7 @@ export function onLocaleChange(fn: () => void): () => void {
  * it as formatted text (`tFormatted` in `src/ui/formatted-text.ts`, design system
  * D-61): `**…**` around the point a reader must not miss, and `` `…` ``
  * around a literal — a formula, a value, a key. The sample documents
- * (`sample.*`) are Markdown, so their asterisks and backquotes are content.
+ * (`sample.*`) are the text of a file, so their asterisks and backquotes are content.
  */
 const MARKS = /\*\*|`/g;
 

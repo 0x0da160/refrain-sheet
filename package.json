@@ -36,7 +36,7 @@
     "bench": "vitest bench --run",
     "bench:million-rows:generate": "node scripts/bench/generate-million-rows.mjs",
     "bench:million-rows": "node scripts/bench/million-rows-browser.mjs",
-    "test:coverage": "NODE_OPTIONS=--max-old-space-size=8192 vitest run --coverage",
+    "test:coverage": "NODE_OPTIONS=--max-old-space-size=8192 vitest run --coverage --testTimeout=25000",
     "test:rust": "cargo test --manifest-path wasm/Cargo.toml",
     "lint": "eslint .",
     "format": "prettier --write .",

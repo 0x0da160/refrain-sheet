@@ -38,6 +38,8 @@ really is internal, rather than inventing an entry to satisfy it.
 
 ## [Unreleased]
 
+## [0.13.4] - 2026-12-26
+
 ### Added
 
 - Pictures placed in cells in .xlsx files are shown, in the cells and through formulas such as `INDEX` and `XLOOKUP` that choose one. They are printed, copied as an image, kept in .rsf files and written back. Before, the cells showed an error or a text.

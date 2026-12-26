@@ -350,6 +350,23 @@ describe('CI job layout', () => {
 
   it('keeps an aggregate `ci` job that requires every other job', () => {
     expect(ci).toMatch(/^ {2}ci:\s*\n\s*name: ci\s*\n\s*needs:\s*\[checks, test, build\]/m);
-    expect(ci).toMatch(/--shard=\$\{\{ matrix\.shard \}\}\/2/);
+  });
+
+  it('runs every shard of the tests', () => {
+    const shards = /shard: \[([\d, ]+)\]/.exec(ci)![1].split(', ').map(Number);
+    expect(shards).toEqual(shards.map((_, index) => index + 1));
+    expect(ci).toContain(`npm run test -- --shard=\${{ matrix.shard }}/${shards.length}\n`);
+  });
+
+  it('runs every browser check in one step, after the builds they open', () => {
+    const together = readFileSync('scripts/check/browser.mjs', 'utf8');
+    for (const name of ['ui:check', 'ui:check:minimal', 'security:dynamic']) {
+      expect(together, name).toContain(`['${name}']`);
+    }
+    const step = ci.indexOf('npm run check:browser\n');
+    for (const build of ['build', 'build:minimal', 'build:hosted']) {
+      expect(ci.indexOf(`npm run ${build}\n`), build).toBeGreaterThan(0);
+      expect(ci.indexOf(`npm run ${build}\n`), build).toBeLessThan(step);
+    }
   });
 });

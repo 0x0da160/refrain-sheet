@@ -18,9 +18,9 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
-# The static checks, the unit tests (in two shards, the longest step) and the
-# builds with their browser checks run in parallel. Each pays one cached
-# dependency install, a few seconds.
+# The static checks, the unit tests (in four shards) and the builds with their
+# browser checks run in parallel. Each job takes 15 to 20 seconds to start, so
+# more shards would gain little.
 
 jobs:
   checks:
@@ -56,13 +56,13 @@ jobs:
         run: npm run audit:ci
 
   test:
-    name: Test (shard ${{ matrix.shard }}/2)
+    name: Test (shard ${{ matrix.shard }}/4)
     runs-on: ubuntu-latest
     timeout-minutes: 15
     strategy:
       fail-fast: true
       matrix:
-        shard: [1, 2]
+        shard: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@v7
         with:
@@ -71,7 +71,7 @@ jobs:
       - uses: $/.github/actions/setup
 
       - name: Test
-        run: npm run test -- --shard=${{ matrix.shard }}/2
+        run: npm run test -- --shard=${{ matrix.shard }}/4
 
       # Nothing above may leave a tracked file modified: a drifting lockfile, a
       # generated artifact committed by mistake, or a formatter/codegen side
@@ -102,28 +102,13 @@ jobs:
       - name: Validate self-contained distribution
         run: npm run check:dist
 
-      # Open the offline dist/index.html via file:// in headless Chromium, the
-      # way a user does, and fail on a render failure or any console/page error
-      # (scripts/ui-check/index.mjs). The browser comes from Playwright's own
-      # download, installed by an explicit step like the Dockerfile's, never
-      # by an npm lifecycle script.
-      - name: Install headless Chromium for the UI check
-        run: npx --no-install playwright install --with-deps chromium
-
-      - name: Headless-browser UI check
-        run: npm run ui:check
-
       # The CSV-only minimal edition (src/app/edition.ts): the offline policy in
-      # its own dist-minimal/. The check opens the same CSV in both editions,
-      # edits and saves it, and fails unless the saved bytes are identical.
+      # its own dist-minimal/.
       - name: Build the minimal edition
         run: npm run build:minimal
 
       - name: Validate minimal distribution
         run: npm run check:dist:minimal
-
-      - name: Minimal edition UI check
-        run: npm run ui:check:minimal
 
       # The hosted artifact (app.refrain-sheet.com) is built from the same
       # sources and differs only in its Content-Security-Policy, which
@@ -143,11 +128,18 @@ jobs:
       - name: Validate hosted distribution
         run: npm run check:dist:hosted
 
-      # Attacks the three builds above in the same browser: script injected
-      # into the page must not run more script or connect anywhere, and hostile
-      # files of every format must stay inert (scripts/security/dynamic.mjs).
-      - name: Dynamic security check
-        run: npm run security:dynamic
+      # The browser comes from Playwright's own download, installed by an
+      # explicit step like the Dockerfile's, never by an npm lifecycle script.
+      # The checks open no window, so they need the headless build alone. The
+      # runner has the system libraries; `--with-deps` would add only fonts,
+      # which no check looks at, from a mirror that has taken three minutes.
+      - name: Install headless Chromium for the browser checks
+        run: npx --no-install playwright install --only-shell chromium
+
+      # Opens the three builds above in headless Chromium, the way a user does,
+      # and attacks them; which checks, and why, is in scripts/check/browser.mjs.
+      - name: Browser checks
+        run: npm run check:browser
 
       - name: Ensure the working tree is clean after install/build
         run: |

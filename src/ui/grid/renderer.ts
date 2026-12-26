@@ -223,6 +223,7 @@ export class GridRenderer {
   }
 
   onScroll(): void {
+    this.core.objects.panes.scrolled(this.core.element.scrollTop, this.core.element.scrollLeft);
     if (this.core.scrollScheduled) {
       return;
     }
@@ -235,6 +236,7 @@ export class GridRenderer {
       this.core.scrollScheduled = false;
       const tab = this.core.state.activeTab;
       if (!tab || tab.doc !== this.core.lastDoc || this.windowCoversViewport(tab)) {
+        if (tab && this.editsPinnedCell()) this.keepEditorPlaced();
         return;
       }
       this.render(tab);
@@ -307,6 +309,7 @@ export class GridRenderer {
     const viewW = Math.max(0, this.core.element.clientWidth - this.core.metrics.overlayWidth(tab));
     const scrollTop = this.core.element.scrollTop;
     const scrollLeft = this.core.element.scrollLeft;
+    this.core.objects.panes.scrolled(scrollTop, scrollLeft);
     const rowCount = tab.doc.rowCount;
     const startRow = this.core.metrics.scrollRowBase(tab);
     // Row window from the height index: the scroll layer's content origin is
@@ -588,6 +591,12 @@ export class GridRenderer {
    * e.g. the grid scrolled a few rows to keep it above an on-screen keyboard —
    * and commit only once the cell has left the window.
    */
+  private editsPinnedCell(): boolean {
+    const { editor, pointer } = this.core;
+    const cell = editor && pointer.cellAt(editor.row, editor.col);
+    return cell !== null && cell.closest('.vgrid-sticky, .colpin') !== null;
+  }
+
   private keepEditorPlaced(): void {
     if (!this.core.editor) {
       return;

@@ -3,16 +3,60 @@
 /* ---------- Shapes over the grid ----------
    One layer in the grid canvas (src/ui/grid/objects/layer.ts), stacked with
    the copy-source outline (4): above the cells and selection handles, below
-   the cell editor, row numbers, pinned rows and column headers (see the
-   stacking list in grid.css). The layer itself takes no pointer input; only
-   the shapes do. */
+   the cell editor, row numbers and column headers (see the stacking list in
+   grid.css). While the grid is scrolled, what is over pinned rows and columns
+   is drawn again in panes of their size, which stay in place with them
+   (src/ui/grid/objects/panes.ts), and the layer ends at pinned columns. The
+   layers themselves take no pointer input; only the shapes do. */
+
+.sheet-object-panes {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  pointer-events: none;
+}
+
+.sheet-objects-pinned {
+  position: sticky;
+  grid-area: 1 / 1;
+  align-self: start;
+  justify-self: start;
+  z-index: 4;
+  clip-path: inset(100%);
+}
+
+.sheet-objects-pinned.pinned-left {
+  height: 100%;
+}
+
+.sheet-objects-pinned.pinned-top {
+  width: 100%;
+}
+
+.sheet-objects-pinned:is(.pinned-top, .pinned-corner) {
+  z-index: 7;
+}
+
+/* What reaches past the last row or column is seen there. */
+.scrolled-right .pinned-left {
+  clip-path: inset(0 0 -100vmax 0);
+}
+
+.scrolled-down .pinned-top {
+  clip-path: inset(0 -100vmax 0 var(--pinned-end));
+}
+
+.scrolled-down .pinned-corner {
+  clip-path: inset(0);
+}
+
+.scrolled-right .frozen-cols .sheet-objects {
+  clip-path: inset(0 -100vmax -100vmax var(--pinned-end));
+}
 
 .sheet-objects {
   position: absolute;
-  top: 0;
-  left: 0;
-  width: 0;
-  height: 0;
+  inset: 0;
   z-index: 4;
   pointer-events: none;
 }

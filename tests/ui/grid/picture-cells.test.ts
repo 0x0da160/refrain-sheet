@@ -75,14 +75,15 @@ describe('a picture in a cell', () => {
     expect(img.alt).toBe('Image');
   });
 
-  it('is printed', () => {
+  it('is printed', async () => {
     const { state, tab } = open();
     let printed: HTMLImageElement[] = [];
     window.print = () => {
       printed = [...document.querySelectorAll<HTMLImageElement>('.print-root .print-table img.cell-picture')];
     };
     printTab(state, tab, DEFAULT_PRINT_SETTINGS);
-    expect(printed.map(({ alt }) => alt)).toEqual(['Logo', 'Logo']);
+    // Not before the pictures are ready.
+    await vi.waitFor(() => expect(printed.map(({ alt }) => alt)).toEqual(['Logo', 'Logo']));
   });
 
   it('is in the copied image, as large as fits', async () => {

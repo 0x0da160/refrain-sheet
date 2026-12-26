@@ -25,14 +25,16 @@ import {
   type SheetObject,
 } from '../../../core/workbook/sheet/objects';
 import { withObjectText } from '../../../core/workbook/sheet/object-text';
-import { clearChildren, el } from '../../dom';
+import { el } from '../../dom';
 import { lineEnds } from '../../shape-svg';
 import { buildObjectElement, drawObject, type ObjectBox } from '../../sheet-object-view';
-import { snapMove, unionBox, type GuideBox, type GuideLine } from './guides';
+import { snapMove, unionBox, type GuideBox } from './guides';
 import { withGroups } from '../../../core/workbook/object-arrange';
 import { openObjectMenu, rightClickMenu, swallowNextAltUp } from './menu';
 import { DOUBLE_PRESS_MS, DOUBLE_PRESS_SLOP_PX, dragThreshold, heldForMenu } from './press';
 import { objectBar } from './bar';
+import { ObjectPanes } from './panes';
+import { colorTextOnCells } from './text-color';
 import type { GridCore } from '../core';
 
 const BOX_HANDLES = ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w'] as const;
@@ -68,6 +70,7 @@ interface ObjectDrag {
 
 export class ObjectLayer {
   readonly element: HTMLElement;
+  readonly panes: ObjectPanes;
   /** Inputs of the last render; an equal set skips the rebuild (scrolling renders often). */
   private signature: unknown[] | null = null;
   private drag: ObjectDrag | null = null;
@@ -83,7 +86,8 @@ export class ObjectLayer {
   private readonly onDragKey = (event: KeyboardEvent): void => this.dragKey(event);
 
   constructor(private readonly core: GridCore) {
-    this.element = el('div', { className: 'sheet-objects' });
+    this.panes = new ObjectPanes(core);
+    this.element = this.panes.element;
     this.element.addEventListener('pointerdown', (event) => this.pointerDown(event));
     // The grid starts a cell selection on mousedown; a press on an object is the object's.
     this.element.addEventListener('mousedown', (event) => {
@@ -122,7 +126,7 @@ export class ObjectLayer {
   render(tab: Tab | null, force = false): void {
     if (!tab) {
       this.signature = null;
-      clearChildren(this.element);
+      this.panes.place(null, []);
       return;
     }
     if (this.editing !== null) {
@@ -139,6 +143,8 @@ export class ObjectLayer {
       this.core.metrics.heightsVersion,
       this.core.metrics.colOffsetIndex(tab),
       this.core.metrics.hiddenOf(tab),
+      this.core.layout?.sticky,
+      this.core.layout?.stickyCol,
       selected.join('\n'),
     ];
     if (
@@ -162,25 +168,31 @@ export class ObjectLayer {
         ? selected[selected.length - 1]
         : null);
     const picked = new Set(selected);
-    const nodes: HTMLElement[] = [];
-    for (const o of objects) {
-      if (!o.hidden) {
-        nodes.push(this.objectElement(tab, o, picked.has(o.id)));
-      }
-    }
+    const shown = objects.filter((o) => !o.hidden);
+    const nodes = shown.map((o) => this.objectElement(tab, o, picked.has(o.id)));
     const one = selected.length === 1 && !this.drag ? objects.find((o) => o.id === selected[0]) : null;
     const bar = one && objectBar(this.core, tab, one, this.boxOf(tab, one), () => this.editText(one.id));
-    this.element.replaceChildren(...nodes, ...(bar ? [bar] : []));
+    this.panes.place(tab, [...nodes, ...(bar ? [bar] : [])]);
+    shown.forEach((o) => this.copyToPinned(tab, o, picked.has(o.id)));
     if (focused) {
       this.elementFor(focused)?.focus({ preventScroll: true });
     }
   }
 
-  private objectElement(tab: Tab, o: SheetObject, selected: boolean): HTMLElement {
-    const box = this.boxOf(tab, o);
+  private copyToPinned(tab: Tab, o: SheetObject, selected: boolean): void {
+    this.panes.copy(this.boxOf(tab, o), o.rotation ?? 0, (box) => this.objectElement(tab, o, selected, box));
+  }
+
+  private objectElement(
+    tab: Tab,
+    o: SheetObject,
+    selected: boolean,
+    box: ObjectBox = this.boxOf(tab, o),
+  ): HTMLElement {
     const zoom = this.core.metrics.zoomOf(tab);
     const node = isWorkbook(tab.doc) ? drawObject(tab.doc, o, box, zoom) : buildObjectElement(o, box, zoom);
     node.tabIndex = -1;
+    colorTextOnCells(this.core, tab, o, this.boxOf(tab, o), node);
     if (selected) {
       node.classList.add('selected');
       if (isPositionLocked(o)) {
@@ -212,11 +224,7 @@ export class ObjectLayer {
   }
 
   private elementFor(id: string): HTMLElement | null {
-    return (
-      [...this.element.querySelectorAll<HTMLElement>('.sheet-object')].find(
-        (node) => node.dataset.objectId === id,
-      ) ?? null
-    );
+    return this.panes.nodesOf(id)[0] ?? null;
   }
 
   private objectFrom(target: EventTarget | null): HTMLElement | null {
@@ -462,22 +470,18 @@ export class ObjectLayer {
     }
     drag.lastX = x;
     drag.lastY = y;
-    const dx = x - drag.startX;
-    const dy = y - drag.startY;
+    const { dx, dy } = this.dragged(drag, x, y);
     if (drag.mode === 'move') {
       if (drag.alt && !this.paperSquare(tab)) {
         // Alt: each moved object's corner lands on the nearest cell corner,
         // shown while dragging, exactly where the release will put it.
         drag.shift = { dx, dy };
         for (const o of drag.originals) {
-          const node = this.elementFor(o.id);
-          if (node) {
-            const box = this.boxOf(tab, o);
-            const to = this.boxOf(tab, this.placeAt(tab, o, box.x + dx, box.y + dy, true));
-            node.style.translate = `${to.x - box.x}px ${to.y - box.y}px`;
-          }
+          const box = this.boxOf(tab, o);
+          const to = this.boxOf(tab, this.placeAt(tab, o, box.x + dx, box.y + dy, true));
+          this.shift(o.id, to.x - box.x, to.y - box.y);
         }
-        this.showGuides([]);
+        this.panes.showGuides([]);
         return;
       }
       // On grid paper the moved objects step from square to square.
@@ -487,19 +491,26 @@ export class ObjectLayer {
           : snapMove(drag.bounds, drag.others, dx, dy)
         : { dx, dy, guides: [] };
       drag.shift = { dx: snap.dx, dy: snap.dy };
-      for (const o of drag.originals) {
-        const node = this.elementFor(o.id);
-        if (node) {
-          node.style.translate = `${snap.dx}px ${snap.dy}px`;
-        }
-      }
-      this.showGuides(snap.guides);
+      drag.originals.forEach(({ id }) => this.shift(id, snap.dx, snap.dy));
+      this.panes.showGuides(snap.guides);
       return;
     }
     const o = drag.originals[0];
     drag.preview = this.resized(tab, o, drag.handle ?? 'se', dx, dy, drag.shiftKey, drag.alt);
-    const node = this.elementFor(o.id);
+    const [node, ...copies] = this.panes.nodesOf(o.id);
     node?.replaceWith(this.objectElement(tab, drag.preview, true));
+    copies.forEach((copy) => copy.remove());
+    this.copyToPinned(tab, drag.preview, true);
+  }
+
+  /** How far the pointer at (`x`, `y`) has dragged, in canvas pixels. */
+  private dragged({ startX, startY }: ObjectDrag, x: number, y: number): { dx: number; dy: number } {
+    const { dx, dy } = this.panes.crossing({ x: startX, y: startY }, { x, y });
+    return { dx: x - startX + dx, dy: y - startY + dy };
+  }
+
+  private shift(id: string, dx: number, dy: number): void {
+    this.panes.nodesOf(id).forEach((node) => (node.style.translate = `${dx}px ${dy}px`));
   }
 
   /**
@@ -611,9 +622,7 @@ export class ObjectLayer {
       swallowNextAltUp();
     }
     if (drag.mode === 'move') {
-      const { dx, dy } = alt
-        ? { dx: event.clientX - drag.startX, dy: event.clientY - drag.startY }
-        : drag.shift;
+      const { dx, dy } = alt ? this.dragged(drag, event.clientX, event.clientY) : drag.shift;
       const moved = drag.originals.map((o) => {
         const box = this.boxOf(tab, o);
         return this.placeAt(tab, o, box.x + dx, box.y + dy, alt);
@@ -631,25 +640,8 @@ export class ObjectLayer {
     this.elementFor(drag.id)?.focus({ preventScroll: true });
   }
 
-  /** Draw the guide lines of the current move (none: remove them). */
-  private showGuides(guides: readonly GuideLine[]): void {
-    for (const old of this.element.querySelectorAll('.sheet-object-guide')) {
-      old.remove();
-    }
-    for (const g of guides) {
-      const line = el('div', {
-        className: `sheet-object-guide guide-${g.axis}`,
-        attrs: { 'aria-hidden': 'true' },
-      });
-      line.style.left = `${g.axis === 'x' ? g.at : g.from}px`;
-      line.style.top = `${g.axis === 'x' ? g.from : g.at}px`;
-      line.style[g.axis === 'x' ? 'height' : 'width'] = `${g.to - g.from}px`;
-      this.element.append(line);
-    }
-  }
-
   private stopDrag(): void {
-    this.showGuides([]);
+    this.panes.showGuides([]);
     this.drag = null;
     document.removeEventListener('pointermove', this.onMove);
     document.removeEventListener('pointerup', this.onUp);
@@ -711,6 +703,10 @@ export class ObjectLayer {
     const node = this.elementFor(id);
     if (!tab || !o || !node || !INLINE_TEXT_KINDS.has(o.kind) || o.lockEdit || tab.readOnly) {
       return false;
+    }
+    if (this.panes.isPinned(id)) {
+      // Its text is typed where it is among the cells, which is out of sight under the pinned ones.
+      this.core.element.scrollTo(0, 0);
     }
     this.editing = o.id;
     this.element.querySelector('.sheet-object-bar')?.remove();

@@ -55,7 +55,9 @@
      4    the copy-source outline
      5    the inline cell editor
      6    row numbers (.vcell.vrowhead) and the add-row button
-     7    the pinned rows (.vgrid-sticky, holding .vgrid-stickyrow rows)
+     7    the pinned rows (.vgrid-sticky, holding .vgrid-stickyrow rows) while
+          the grid is scrolled down, and over them the shapes and the editor
+          of their cells; 3 while nothing can be under them
      8    the column-header row (.vgrid-header) and the add-column button
    So anything scrolled under the row numbers, the sticky row, or the column
    headers is covered by them. Inside the header row (its own context): the
@@ -70,6 +72,11 @@
 
 .vgrid-sticky {
   position: sticky;
+  z-index: 3;
+}
+
+.vgrid-canvas.scrolled-down .vgrid-sticky,
+.vgrid-canvas.scrolled-down.sink-pinned :is(.grid-sink, .rich-cell-editor) {
   z-index: 7;
 }
 

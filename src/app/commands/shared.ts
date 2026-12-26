@@ -12,6 +12,7 @@ export const CSV_EXTENSION = '.csv';
 export const TSV_EXTENSION = '.tsv';
 /** The file extension a new JSON Lines table gets. */
 export const JSONL_EXTENSION = '.jsonl';
+export const XLSX_EXTENSION = '.xlsx';
 import { t } from '../i18n';
 
 /**

@@ -393,10 +393,17 @@ describe('menus by what they act on (design system D-54)', () => {
     ]);
   });
 
-  it('Help ▸ Open a Sample opens the budget spreadsheet or the Markdown notes', () => {
+  it('Help ▸ Open a Sample has one for each file format', () => {
     expect(commandsIn(submenuOf(menu('menu.help').items, 'menu.help.samples'))).toEqual([
       'help.sampleBudget',
+      'help.sampleSales',
+      'help.sampleContacts',
+      'help.sampleStock',
+      'help.sampleWeather',
       'help.sampleNotes',
+      'help.sampleBooks',
+      'help.sampleRecipe',
+      'help.sampleInvitation',
     ]);
   });
 

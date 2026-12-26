@@ -109,6 +109,11 @@ describe('the CSV-only minimal edition', () => {
     expect(listed.filter((id) => /^(data|drive|format|insert|object|worksheet)\./.test(id))).toEqual([]);
     expect(listed).not.toContain('file.new');
     expect(listed).not.toContain('sheet.convert');
+    // Of the samples, those that open as a table of plain text.
+    expect(listed.filter((id) => id.startsWith('help.sample'))).toEqual([
+      'help.sampleContacts',
+      'help.sampleStock',
+    ]);
     expect(menus.map((m) => m.labelKey)).not.toContain('menu.format');
     expect(menus.every((m) => m.items.length > 0 && tidy(m.items))).toBe(true);
     // Both new tables sit in the File menu itself, with no submenu for one item.

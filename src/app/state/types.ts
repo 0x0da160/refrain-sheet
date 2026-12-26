@@ -48,6 +48,8 @@ export interface XlsxLink {
   accepted: Set<XlsxEditLossKind>;
   /** The worksheets, by id, whose zoom the user has set since the file was opened. */
   zoomed: Set<string>;
+  /** The app made the file (the sample workbook), so it is nowhere yet: the first save asks where to put it. */
+  madeHere?: boolean;
 }
 
 export interface Tab {
@@ -142,8 +144,8 @@ export interface Tab {
    */
   readOnly: boolean;
   /**
-   * True only for a CSV tab created by `File > New CSV` (`NewDocuments.newCsvDocument`)
-   * that has never been saved (to disk or Drive) since. There is no on-disk
+   * True only for a CSV tab created here, by `File > New CSV` or as a sample
+   * (`NewDocuments`), that has never been saved (to disk or Drive) since. There is no on-disk
    * byte layout to protect yet, so structural edits (row/column insert and
    * delete) are allowed directly on the CSV document as an exception to the
    * usual "convert to RSF first" rule (#479) — see the `csvStructure` history

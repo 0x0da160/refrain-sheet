@@ -78,11 +78,12 @@ their own row at the top.
   files first, when there are any (design system D-67; the rest waits up to
   300ms for them instead of moving down), then an **Open**
   group (Open File…, Open from Google Drive… in the hosted build, Import
-  JSON as Table… with a `?` that opens its help, then under **New here?** the Getting Started guide and
-  Try a sample (the budget spreadsheet or the Markdown notes), left out of
-  the minimal edition), a **New** group (Spreadsheet, CSV, Markdown, JSON, YAML,
-  Plain Text — the same kinds as File > New), and the
-  drop hint (`src/ui/welcome-screen.ts`).
+  JSON as Table… with a `?` that opens its help, then under **New here?** the
+  Getting Started guide, left out of the minimal edition), a **New** group
+  (Spreadsheet, CSV, Markdown, JSON, YAML, Plain Text — the same kinds as
+  File > New), **Try a sample** under both (one for each file format, its
+  format under its name; CSV and TSV in the minimal edition), and the drop
+  hint (`src/ui/welcome-screen.ts`).
 
 ## Worksheet strip (below the grid)
 

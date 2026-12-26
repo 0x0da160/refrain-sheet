@@ -138,7 +138,7 @@ export const I18N = {
       '「操作を検索」に名前や別の言い方（「ソート」など）を入れると、メニューのどの操作も見つかります。よく使う作業はキーボードだけでもできます。',
     'feat.f15h': '「はじめに」と見本',
     'feat.f15p':
-      '「ヘルプ > はじめに」で、最初に知っておきたいことを6つの手順で確かめられます。保存のしかたや文字コードは「用語と仕組み」にまとめてあり、家計簿とMarkdownのメモの見本もあります。',
+      '「ヘルプ > はじめに」で、最初に知っておきたいことを6つの手順で確かめられます。保存のしかたや文字コードは「用語と仕組み」にまとめてあり、対応するファイル形式ごとの見本もあります。',
     'feat.f16h': 'ファイルに合ったツールバー',
     'feat.f16p':
       '表計算・CSV・Markdown・JSONとYAML・テキストのそれぞれで、ツールバーはそこで使える操作から並びます。並びは種類ごとに変えられます。',
@@ -810,7 +810,7 @@ export const I18N = {
       'Type a name, or another word for it such as "dark mode", into Search Actions to find any menu command. Common tasks can be done with the keyboard alone.',
     'feat.f15h': 'Getting Started and samples',
     'feat.f15p':
-      'Help > Getting Started walks through the first things to know in six short steps, Terms and How It Works explains saving and encodings in one place, and a sample budget and sample notes are there to try things on.',
+      'Help > Getting Started walks through the first things to know in six short steps, Terms and How It Works explains saving and encodings in one place, and there is a sample of every file format to try things on.',
     'feat.f16h': 'A toolbar for each kind of file',
     'feat.f16p':
       'Spreadsheets, CSV files, Markdown, JSON and YAML, and plain text each get a toolbar that starts with what works there. Rearrange each one to suit you.',

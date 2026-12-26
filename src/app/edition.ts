@@ -95,9 +95,14 @@ const LEFT_OUT = new Set<CommandId>([
   'help.terms',
   // About file.importJsonTable, which this edition has not.
   'help.jsonTable',
-  // A workbook with formulas and a Markdown document: neither is a CSV file.
+  // The samples but the CSV and TSV ones: each opens in a format this edition has not.
   'help.sampleBudget',
+  'help.sampleSales',
+  'help.sampleWeather',
   'help.sampleNotes',
+  'help.sampleBooks',
+  'help.sampleRecipe',
+  'help.sampleInvitation',
 ]);
 
 /** Whether this edition has `id` at all. Menus, the toolbar and shortcuts leave out a command it lacks. */

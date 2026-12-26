@@ -41,7 +41,7 @@ really is internal, rather than inventing an entry to satisfy it.
 ### Added
 
 - Markdown documents have a line spacing: Narrow, Standard or Wide. Choose it with View > Markdown > Line Spacing… or its button on the toolbar. It applies to the formatted view and the preview in every display theme, and is remembered in this browser.
-
+- Help > Open a Sample and Try a sample on the home screen have a sample for every file format: XLSX, CSV, TSV, JSONL, JSON, YAML and plain text join the spreadsheet and the Markdown notes. The home screen shows each sample's format under its name. The CSV-only edition has the CSV and TSV samples.
 - Help > JSON That Opens as a Table explains what Import JSON as Table reads: an example with the table it becomes, how keys and values turn into columns and cells, and the shapes that do not work with how to change them. The `?` beside the button on the home screen opens it, and so does the message about a file that could not be imported.
 
 ### Changed

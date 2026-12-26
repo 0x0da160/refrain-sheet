@@ -6,7 +6,7 @@
    bar, grid) are hidden entirely, so no empty tab strip or stale document
    state remains on screen. Built by src/ui/welcome-screen.ts: a centered
    column of the header, the recent files, the Open and New groups (side by
-   side above the phone width), and the drop hint. `.welcome-action` and
+   side above the phone width), the samples, and the drop hint. `.welcome-action` and
    `.welcome-text-action` are also hooks for tests, scripts/ui-check/ and
    scripts/build/capture-landing-screenshots.mjs. */
 
@@ -125,18 +125,13 @@
   font-weight: var(--weight-regular);
 }
 
-/* Try a sample: a label over two choices side by side. */
-.welcome-samples {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-2);
-  padding-top: var(--space-1);
+/* Try a sample: under both groups, a card for each file format, three by three. */
+.welcome-samples-group {
+  grid-column: 1 / -1;
 }
 
-.welcome-samples-label {
-  grid-column: 1 / -1;
-  color: var(--fg-muted);
-  font-size: var(--text-caption);
+.welcome-samples-group .welcome-group-items {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
 /* Recent files: one card per file, name left, place and time right. */
@@ -170,7 +165,7 @@
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .welcome-new-group .welcome-group-items {
+  :is(.welcome-new-group, .welcome-samples-group) .welcome-group-items {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 

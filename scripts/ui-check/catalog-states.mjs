@@ -228,20 +228,26 @@ export const STATES = [
     doc: 'rsf',
     act: openXlsxFile,
   },
-  {
-    id: 'sample-budget',
-    group: 'documents',
-    title: 'The sample budget, opened from Home',
-    doc: 'home',
-    act: command('help.sampleBudget'),
-  },
-  {
-    id: 'sample-notes',
-    group: 'documents',
-    title: 'The sample notes, opened from Home',
-    doc: 'home',
-    act: command('help.sampleNotes'),
-  },
+  ...[
+    ['sample-budget', 'budget', 'help.sampleBudget'],
+    ['sample-sales', 'sales (XLSX)', 'help.sampleSales'],
+    ['sample-contacts', 'contacts (CSV)', 'help.sampleContacts'],
+    ['sample-stock', 'stock list (TSV)', 'help.sampleStock'],
+    ['sample-weather', 'weather log (JSONL)', 'help.sampleWeather'],
+    ['sample-notes', 'notes (Markdown)', 'help.sampleNotes'],
+    ['sample-books', 'book list (JSON)', 'help.sampleBooks'],
+    ['sample-recipe', 'recipe (YAML)', 'help.sampleRecipe'],
+    ['sample-invitation', 'invitation (text)', 'help.sampleInvitation'],
+  ].map(
+    /** @returns {CatalogState} */
+    ([id, name, commandId]) => ({
+      id,
+      group: 'documents',
+      title: `The sample ${name}, opened from Home`,
+      doc: 'home',
+      act: command(commandId),
+    }),
+  ),
   { id: 'csv-open', group: 'documents', title: 'CSV just opened (protected)', doc: 'csv' },
   {
     id: 'csv-unlock-prompt',
@@ -596,6 +602,7 @@ export const STATES = [
     ['submenu-format-numbers', 'Format > Numbers', 'menu.format', 'menu.format.numbers'],
     ['submenu-sheet-new', 'Sheet > New sheet', 'menu.sheet', 'menu.sheet.newSheet'],
     ['submenu-sheet-move', 'Sheet > Move sheet', 'menu.sheet', 'menu.sheet.moveSheet'],
+    ['submenu-help-samples', 'Help > Open a sample', 'menu.help', 'menu.help.samples'],
   ].map(([id, title, ...keys]) => ({ id, group: 'submenus', title, doc: 'rsf', act: submenu(...keys) })),
   // Submenus for one kind of document, opened on that document.
   ...[

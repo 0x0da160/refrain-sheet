@@ -309,7 +309,6 @@ describe('release commit (CHANGELOG.md + code statistics)', () => {
   });
 
   it('leaves the tests out of the dry run only for the commit that other jobs test', () => {
-    expect(manualRelease).toContain('ref: ${{ needs.validate.outputs.main_sha }}');
     expect(manualRelease).toContain('MAIN_SHA: ${{ needs.validate.outputs.main_sha }}');
     expect(manualRelease).toContain('--tests-run-at "$MAIN_SHA"');
     expectAllShards(manualRelease);
@@ -318,6 +317,11 @@ describe('release commit (CHANGELOG.md + code statistics)', () => {
     expect(script).toMatch(
       /if \(head === testsRunAt\) \{\s*console\.warn\([^;]*;[^;]*\);\s*\} else \{\s*npmRun\('test'\);\s*\}/,
     );
+  });
+
+  it('names no commit but main in the checkouts of a manual release', () => {
+    const refs = [...manualRelease.matchAll(/^ +ref: (.*)$/gm)].map((match) => match[1]);
+    expect(refs).toEqual(['main', 'main', 'main', 'main']);
   });
 
   it('releases the version that was approved, or nothing', () => {

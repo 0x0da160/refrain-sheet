@@ -103,9 +103,14 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: node scripts/release/eligibility.mjs
 
-  # The tests take the longest, so they run beside the dry run, on the commit the
-  # job above decided on. An interrupted release has nothing to check here: its
-  # steps are skipped, not the job, or every job that needs it would be skipped too.
+  # The tests take the longest, so they run beside the dry run. They check out
+  # `main`, never a commit handed over by another job, so only merged code runs
+  # here. If `main` moves meanwhile, no commit goes out half tested: the dry run
+  # tests a commit other than main_sha itself, and the release script repeats
+  # every check on a commit other than the dry run's.
+  #
+  # An interrupted release has nothing to check here: its steps are skipped, not
+  # the job, or every job that needs it would be skipped too.
   test:
     name: Test (shard ${{ matrix.shard }}/4)
     needs: validate
@@ -121,7 +126,7 @@ jobs:
       - uses: actions/checkout@v7
         if: needs.validate.outputs.mode == 'release'
         with:
-          ref: ${{ needs.validate.outputs.main_sha }}
+          ref: main
           persist-credentials: false
 
       - uses: actions/setup-node@v7

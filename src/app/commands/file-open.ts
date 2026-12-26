@@ -30,7 +30,6 @@ import { LosslessDocument } from '../../core/csv/lossless-document';
 import { MAX_WORKSHEETS, RsfDocument, RSF_EXTENSION, RSF_LEGACY_EXTENSION } from '../../core/rsf/document';
 import { validateDocument } from '../../core/csv/validation';
 import { parseJsonWorkbook, type JsonImportError } from '../../core/interchange/json-import';
-import { shownAs } from '../../core/interchange/xlsx/edit';
 import type { Tab } from '../state';
 import { defaultSheetName } from '../state/defaults';
 import { readFileObject, type OpenedFile } from '../file-access';
@@ -56,10 +55,7 @@ import {
 } from './shared';
 import { loadJsonl } from './jsonl-open';
 import { csvRows, sheetNameBase } from './tab-as-sheet';
-import { importLossReport } from './xlsx-report';
-import { xlsxShown } from './xlsx-look';
-import { readXlsxFile } from './xlsx-open';
-import { rsfNameOf } from './xlsx-save';
+import { showXlsx } from './xlsx-open';
 import { showRsfInvalid, unlockEncryptedRsf, type LoadedRsf } from './rsf-io';
 
 import type { FileIoCommands } from './file-io';
@@ -439,56 +435,9 @@ export class FileOpening {
   }
 
   private async openXlsxFile(file: OpenedFile): Promise<void> {
-    if (await this.alreadyOpen(file)) {
-      return;
+    if (!(await this.alreadyOpen(file))) {
+      await showXlsx(this.core, file);
     }
-    await this.showXlsx(file);
-  }
-
-  /**
-   * Show a `.xlsx` workbook in a new tab, or nothing when it cannot be read
-   * (the reason is shown). The tab keeps the file's handle and name, and a
-   * save writes the changed cells into that file (see `XlsxSaving`). A file
-   * that cannot be changed that way becomes a new `.rsf` tab with no file
-   * behind it. What the workbook could not take over from the file is listed
-   * once it is open. `madeHere`: the app wrote the bytes (the sample), so the
-   * tab is a new document rather than an opened file.
-   */
-  async showXlsx(
-    file: Pick<OpenedFile, 'name' | 'bytes' | 'handle' | 'stamp'>,
-    madeHere = false,
-  ): Promise<Tab | null> {
-    const read = await readXlsxFile(this.core.ui, file);
-    if (!read) {
-      return null;
-    }
-    const { doc, losses, original } = read;
-    const name = original ? file.name : rsfNameOf(file.name);
-    doc.name = name;
-    const handle = original ? file.handle : null;
-    if (!original) {
-      doc.markUnsaved();
-    }
-    const tab = this.core.state.addTab(name, doc, handle, !madeHere, {
-      rsfSaveExplained: true, // opened as a spreadsheet file; no explanation needed
-      freeze: doc.activeSheet.view.freeze,
-      ...(original && {
-        xlsx: { original, accepted: new Set(), zoomed: new Set(), madeHere },
-        diskStamp: handle ? (file.stamp ?? null) : null,
-        fileSize: madeHere ? null : file.bytes.length,
-      }),
-    });
-    if (!madeHere) {
-      this.core.ui.notify(t(original ? 'notify.xlsxOpened' : 'notify.xlsxImported', { name }), 'info');
-    }
-    await this.autoFitOnOpen(tab);
-    if (tab.xlsx) {
-      tab.xlsx.original = shownAs(tab.xlsx.original, xlsxShown(doc, tab)); // no change of the user's so far
-    }
-    if (losses.length > 0) {
-      await this.core.ui.showLossReport(importLossReport(file.name, losses, original !== null));
-    }
-    return tab;
   }
 
   /**

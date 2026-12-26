@@ -15,10 +15,11 @@ import type { AppState, Tab } from '../state';
 import { defaultSheetName } from '../state/defaults';
 import { getLocale, t } from '../i18n';
 import type { TableFormat } from '../table-format';
-import type { FileOpening } from './file-open';
+import type { FileIoCommands } from './file-io';
 import { SAMPLE_FORMATS, sampleRows, sampleText, type SampleKind } from './samples';
 import { CSV_EXTENSION, JSONL_EXTENSION, TSV_EXTENSION, XLSX_EXTENSION } from './shared';
 import { xlsxFont } from './xlsx-look';
+import { showXlsx } from './xlsx-open';
 
 /** The kinds of document File > New can create besides RSF and CSV. */
 export type NewTextFileKind = 'markdown' | 'json' | 'yaml' | 'text';
@@ -46,10 +47,11 @@ export class NewDocuments {
   /** Counters for Help ▸ Open a Sample, one per sample, so each copy gets a distinct name. */
   private readonly sampleCounts: Partial<Record<SampleKind, number>> = {};
 
-  constructor(
-    private readonly state: AppState,
-    private readonly opening: Pick<FileOpening, 'autoFitOnOpen' | 'showXlsx'>,
-  ) {}
+  private readonly state: AppState;
+
+  constructor(private readonly core: FileIoCommands) {
+    this.state = core.state;
+  }
 
   /**
    * File > New: create a blank spreadsheet document in a new active tab. New
@@ -162,7 +164,7 @@ export class NewDocuments {
           format === 'jsonl' ? jsonlTable(bytes) : LosslessDocument.fromBytes(bytes, { delimiter }),
           kind === 'contacts' ? { wrapCells: true } : {}, // a note of two lines, shown whole
         );
-        await this.opening.autoFitOnOpen(tab);
+        await this.core.opening.autoFitOnOpen(tab);
         return tab;
       }
       default:
@@ -183,7 +185,7 @@ export class NewDocuments {
       values: false,
       look: () => ({ wrap: false, gridlines: true, font: null }),
     });
-    const tab = made && (await this.opening.showXlsx({ name, bytes: made.bytes, handle: null }, true));
+    const tab = made && (await showXlsx(this.core, { name, bytes: made.bytes, handle: null }, true));
     if (!tab) {
       throw new Error('the sample .xlsx file does not read back');
     }

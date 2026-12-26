@@ -72,7 +72,7 @@ export class FileIoCommands {
   ) {
     this.opening = new FileOpening(this);
     this.exporting = new FileExporting(this);
-    this.creating = new NewDocuments(state, this.opening);
+    this.creating = new NewDocuments(this);
     this.xlsx = new XlsxSaving(this);
   }
 

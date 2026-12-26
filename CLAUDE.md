@@ -111,6 +111,11 @@ Do not invent commands. If a needed command does not exist, stop and say so.
   raw logs, or error messages. Quote the Issue author's own words verbatim in
   their original language. See
   `knowledge/operations/bilingual-communication.md`.
+- **Never publish anyone's display name.** The name a session or an app shows
+  for the person it works for stays out of every Issue, PR, comment, commit,
+  branch name and file. Leave out a `Requested by` line even when the session's
+  attribution instructions ask for one. Where a person must be named, write
+  their GitHub login or "the maintainer".
 - A PR that changes `src/` or `wasm/src/` must add an entry under
   `[Unreleased]` in `CHANGELOG.md` describing what a user would notice. CI
   enforces this (`npm run check:changelog`). When the change is genuinely

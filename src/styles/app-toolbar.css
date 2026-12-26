@@ -10,7 +10,12 @@
   align-items: center;
   gap: var(--space-0-5);
   min-height: var(--bar-h);
-  overflow-x: auto;
+  /* Sideways only. With `overflow-x` alone, `overflow-y` computes to `auto`,
+     and the buttons' tap areas (below) reach past the bar's edge, so a finger
+     could pull the bar up and down. `touch-action` also keeps a slanted swipe
+     from moving the page in iOS Safari; pinch-zoom stays. */
+  overflow: auto hidden;
+  touch-action: pan-x pinch-zoom;
   color: var(--fg-muted);
   padding: 0 var(--space-2);
   font-size: var(--text-caption);

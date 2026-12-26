@@ -44,10 +44,42 @@ concurrency:
 # (non actions/*) action would instead be pinned to a full commit SHA.
 
 jobs:
-  # Everything that runs code from the repository or from a dependency happens
-  # here, with a token that can only read. The jobs that can write get finished
-  # files and run nothing that came with them, so a dependency that turned
-  # malicious could not change the repository or sign anything as this one.
+  # Everything that runs code from the repository or from a dependency happens in
+  # `test` and `build`, with a token that can only read. The jobs that can write
+  # get finished files and run nothing that came with them, so a dependency that
+  # turned malicious could not change the repository or sign anything as this one.
+  #
+  # The tests take the longest, so they run beside the build.
+  test:
+    name: Test (shard ${{ matrix.shard }}/4)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: true
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      # The exact tag, as in the build job below.
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.tag || github.ref_name }}
+          persist-credentials: false
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          package-manager-cache: false
+
+      - name: Install dependencies (no lifecycle scripts)
+        run: npm ci --ignore-scripts --no-audit
+
+      - name: Test
+        env:
+          SHARD: ${{ matrix.shard }}
+        run: npm run test -- --shard="$SHARD/4"
+
   build:
     name: Check and build
     runs-on: ubuntu-latest
@@ -121,9 +153,6 @@ jobs:
 
       - name: Lint
         run: npm run lint
-
-      - name: Test
-        run: npm run test
 
       - name: Build
         run: npm run build
@@ -212,11 +241,12 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-  # Signs and publishes what the build job made. It checks out no code and
-  # installs nothing: GitHub's own actions, `gh` and the shell only.
+  # Signs and publishes what the build job made, once every test has passed. It
+  # checks out no code and installs nothing: GitHub's own actions, `gh` and the
+  # shell only.
   release:
     name: Publish the GitHub Release
-    needs: build
+    needs: [build, test]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     # The narrowest write set publishing needs: repository contents (the GitHub

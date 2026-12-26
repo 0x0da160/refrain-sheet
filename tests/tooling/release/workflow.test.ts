@@ -22,6 +22,12 @@ const job = (name: string): string => {
   if (text === undefined) throw new Error(`no job ${name}`);
   return text;
 };
+/** A job that splits the tests runs every part of them. */
+const expectAllShards = (text: string): void => {
+  const shards = /shard: \[([\d, ]+)\]/.exec(text)![1].split(', ').map(Number);
+  expect(shards).toEqual(shards.map((_, index) => index + 1));
+  expect(text).toMatch(new RegExp(`--shard=.+/${shards.length}"?\\n`));
+};
 const allWorkflows = [release, ci, dependencyReview, manualRelease, wasm, scheduledChecks, setup];
 
 describe('release + Pages workflow triggers', () => {
@@ -68,6 +74,8 @@ describe('release + Pages workflow permissions and jobs', () => {
     expect(job('build')).toMatch(/permissions:\s*\n\s*contents:\s*read\s*\n\s*outputs:/);
     expect(job('build')).not.toMatch(/:\s*write\b/);
     expect(job('build')).toContain('npm ci --ignore-scripts');
+    expect(job('test')).toMatch(/permissions:\s*\n\s*contents:\s*read\s*\n\s*strategy:/);
+    expect(job('test')).not.toMatch(/:\s*write\b/);
     for (const name of ['release', 'deploy-pages']) {
       const text = job(name).replace(/^\s*#.*$/gm, '');
       expect(text, name).toMatch(/:\s*write\b/);
@@ -76,7 +84,7 @@ describe('release + Pages workflow permissions and jobs', () => {
   });
 
   it('publishes the files the build job made, and nothing else', () => {
-    expect(job('release')).toMatch(/^ {4}needs: build$/m);
+    expect(job('release')).toMatch(/^ {4}needs: \[build, test\]$/m);
     const upload = /name: release-files\s+path: \|\n((?: {12}.*\n)+)/.exec(job('build'))?.[1];
     expect(upload?.trim().split(/\s*\n\s*/)).toEqual([
       '${{ steps.package.outputs.zip_name }}',
@@ -94,6 +102,15 @@ describe('release + Pages workflow permissions and jobs', () => {
     expect([...order].sort((a, b) => a - b)).toEqual(order);
     // A digest that differs stops the job by default; nothing may turn that off.
     expect(steps).not.toContain('digest-mismatch');
+  });
+
+  it('tests the exact tag it publishes, in full and without a cache', () => {
+    const ref = 'ref: ${{ inputs.tag || github.ref_name }}';
+    for (const name of ['test', 'build']) {
+      expect(job(name), name).toContain(ref);
+      expect(job(name), name).toContain('package-manager-cache: false');
+    }
+    expectAllShards(job('test'));
   });
 
   it('builds and uploads the built dist/ as the Pages artifact after checks', () => {
@@ -291,6 +308,18 @@ describe('release commit (CHANGELOG.md + code statistics)', () => {
     );
   });
 
+  it('leaves the tests out of the dry run only for the commit that other jobs test', () => {
+    expect(manualRelease).toContain('ref: ${{ needs.validate.outputs.main_sha }}');
+    expect(manualRelease).toContain('MAIN_SHA: ${{ needs.validate.outputs.main_sha }}');
+    expect(manualRelease).toContain('--tests-run-at "$MAIN_SHA"');
+    expectAllShards(manualRelease);
+    // Any other commit is tested by the dry run itself (the else branch).
+    const script = readFileSync('scripts/release/index.mjs', 'utf8');
+    expect(script).toMatch(
+      /if \(head === testsRunAt\) \{\s*console\.warn\([^;]*;[^;]*\);\s*\} else \{\s*npmRun\('test'\);\s*\}/,
+    );
+  });
+
   it('releases the version that was approved, or nothing', () => {
     expect(manualRelease.match(/npm run release -- [^\n]*--expect "\$TAG"/g)).toHaveLength(2);
     expect(manualRelease.match(/npm run release -- /g)).toHaveLength(2);
@@ -316,7 +345,9 @@ describe('manual release', () => {
 
   it('pushes only from the bump job, and only when the validate job said so', () => {
     const bump = jobs.slice(jobs.indexOf('\n  bump:\n'), jobs.indexOf('\n  release:\n'));
-    expect(bump).toMatch(/needs: validate\n {4}if: needs\.validate\.outputs\.publish == 'true'\n/);
+    expect(bump).toMatch(
+      /needs: \[validate, test, dry-run\]\n {4}if: needs\.validate\.outputs\.publish == 'true'\n/,
+    );
     expect(bump).toContain('contents: write');
     expect(jobs).toMatch(/publish: \$\{\{ .* && !inputs\.dry_run \}\}/);
   });
@@ -353,9 +384,8 @@ describe('CI job layout', () => {
   });
 
   it('runs every shard of the tests', () => {
-    const shards = /shard: \[([\d, ]+)\]/.exec(ci)![1].split(', ').map(Number);
-    expect(shards).toEqual(shards.map((_, index) => index + 1));
-    expect(ci).toContain(`npm run test -- --shard=\${{ matrix.shard }}/${shards.length}\n`);
+    expect(ci).toContain('npm run test -- --shard=');
+    expectAllShards(ci);
   });
 
   it('runs every browser check in one step, after the builds they open', () => {

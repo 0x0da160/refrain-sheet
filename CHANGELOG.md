@@ -42,8 +42,11 @@ really is internal, rather than inventing an entry to satisfy it.
 
 - Markdown documents have a line spacing: Narrow, Standard or Wide. Choose it with View > Markdown > Line Spacing… or its button on the toolbar. It applies to the formatted view and the preview in every display theme, and is remembered in this browser.
 
+- Help > JSON That Opens as a Table explains what Import JSON as Table reads: an example with the table it becomes, how keys and values turn into columns and cells, and the shapes that do not work with how to change them. The `?` beside the button on the home screen opens it, and so does the message about a file that could not be imported.
+
 ### Changed
 
+- Import JSON as Table puts the names of the keys in row 1, above the values. They were left out before, so the table did not say what each column was, and exporting it as JSON again took the first record for the keys. Now the export gives back the same keys.
 - Find and Replace stay in the formatted view of a Markdown document instead of switching to the Markdown text. They search the text as it reads there, so `**bold** text` is found as `bold text`, and mark the matches in place. Replacing changes only the text found and leaves the rest of the Markdown, link addresses included, as it is. To find markup or an address, switch to Markdown Text.
 
 ### Fixed

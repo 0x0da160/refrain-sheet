@@ -72,13 +72,17 @@ does, and the app says what a conversion leaves out.
   installed and has none of this (`npm run check:dist` asserts it).
 - **JSON as a table** (`src/core/interchange/json-import.ts`):
   **Data > Import JSON as Table…** accepts a `.json`
-  file containing a top-level array of flat (non-nested) objects — one
-  array element per row, columns as the union of every object's keys in
-  first-seen order. A deeply nested value (an object or array as a
+  file containing a top-level array of flat (non-nested) objects — the keys
+  in row 1, then one array element per row, columns as the union of every
+  object's keys in first-seen order. JSON export reads its field names from
+  row 1, so the keys survive a round trip. A deeply nested value (an object or array as a
   property value) has no single standard flattening convention, so a
   document shaped that way is rejected with a typed error (`invalid-json`,
   `not-an-array`, `empty-array`, `not-flat-object`) rather than being
-  silently flattened or dropped.
+  silently flattened or dropped. **Help > JSON That Opens as a Table** (also
+  behind the `?` beside the home screen's button, and in the message about a
+  refused file) shows a sample, the table the importer makes of it, and the
+  refused shapes with how to change them.
 - **XLSX** (`src/core/interchange/xlsx/import.ts`): an arbitrary, untrusted
   `.xlsx` (a ZIP archive of OOXML parts) becomes a workbook with everything
   the app's own model can hold; see [XLSX import](#xlsx-import) below. The tab

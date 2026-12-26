@@ -179,6 +179,8 @@ export const APP_COMMANDS = {
   'help.sampleBudget': { run: (ctx) => void ctx.parts.fileIo.creating.openSample('budget') },
   'help.sampleNotes': { run: (ctx) => void ctx.parts.fileIo.creating.openSample('notes') },
   'help.formula': { run: (ctx) => ctx.ui.showFormulaHelp() },
+  // Help ▸ JSON That Opens as a Table: also the "?" beside Import JSON as Table… on the home screen.
+  'help.jsonTable': { run: (ctx) => ctx.ui.showAbout('jsonTable') },
   // Help ▸ Terms and How It Works: the background dialogs and messages point to.
   'help.terms': { run: (ctx) => ctx.ui.showAbout('terms') },
   'help.shortcuts': { run: (ctx) => ctx.ui.showAbout('shortcuts') },

@@ -109,7 +109,7 @@ export function createUiPort({
     chooseExportSheet: (sheets, currentId) => dialogs.chooseExportSheet(sheets, currentId),
     confirm: (title, message, ok, cancel) => dialogs.confirm(title, message, ok, cancel),
     showLossReport: (report) => dialogs.showLossReport(report),
-    showMessage: (title, message) => dialogs.showMessage(title, message),
+    showMessage: (title, message, help) => dialogs.showMessage(title, message, help),
     notify: (text, kind, undoable, instead) =>
       toasts.notify(text, kind, undoable ? undoAction(undoable, instead) : null),
     openFindBar: (replaceMode) => (replaceMode ? findBar().open(true) : findBar().find()),

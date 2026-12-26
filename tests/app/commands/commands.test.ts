@@ -1277,8 +1277,22 @@ describe('opening and saving Markdown, JSON, YAML, and text files', () => {
     const tab = state.activeTab!;
     expect(tab.name).toBe('rows.rsf');
     expect(tab.textFile).toBeNull();
-    expect(tab.doc.getValue(0, 1)).toBe('x');
-    expect(tab.doc.getValue(1, 0)).toBe('2');
+    expect(tab.doc.getValue(0, 1)).toBe('b');
+    expect(tab.doc.getValue(1, 1)).toBe('x');
+    expect(tab.doc.getValue(2, 0)).toBe('2');
+  });
+
+  it('says why a .json file is no table, with the way to the help on what is', async () => {
+    const ui = stubUi();
+    const { state, commands } = setup(ui);
+    const { parts } = commands as unknown as { parts: { fileIo: FileIoCommands } };
+    await parts.fileIo.opening.importJsonTables([opened('one.json', utf8('{"a":1}'))]);
+    expect(state.tabs).toHaveLength(0);
+    expect(ui.showMessage).toHaveBeenCalledWith(
+      t('dialog.jsonInvalid.title'),
+      expect.stringContaining(t('dialog.jsonInvalid.notAnArray')),
+      'jsonTable',
+    );
   });
 });
 
@@ -1544,6 +1558,8 @@ describe('Help menu commands', () => {
     expect(ui.showFormulaHelp).toHaveBeenCalled();
     await commands.run('help.terms');
     expect(ui.showAbout).toHaveBeenLastCalledWith('terms');
+    await commands.run('help.jsonTable');
+    expect(ui.showAbout).toHaveBeenLastCalledWith('jsonTable');
   });
 });
 

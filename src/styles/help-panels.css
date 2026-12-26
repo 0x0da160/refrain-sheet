@@ -97,7 +97,7 @@
 }
 
 /* Paragraphs set for reading beside the sheet: more open than a form's notes. */
-:is(.getting-started, .terms-help, .formula-help) p {
+:is(.getting-started, .terms-help, .formula-help, .json-table-help) p {
   line-height: 1.7;
 }
 
@@ -125,4 +125,18 @@
   gap: var(--space-1);
   margin: 0;
   padding-inline-start: var(--space-4);
+}
+
+/* JSON That Opens as a Table: the rules as a list, and each refused sample
+   over how to change it. */
+.help-list {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  padding-inline-start: var(--space-4);
+}
+
+.help-refused {
+  display: grid;
+  gap: var(--space-1);
 }

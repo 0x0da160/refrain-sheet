@@ -46,6 +46,7 @@ really is internal, rather than inventing an entry to satisfy it.
 
 ### Changed
 
+- Import JSON as Table puts the names of the keys in row 1, above the values. They were left out before, so the table did not say what each column was, and exporting it as JSON again took the first record for the keys. Now the export gives back the same keys.
 - Find and Replace stay in the formatted view of a Markdown document instead of switching to the Markdown text. They search the text as it reads there, so `**bold** text` is found as `bold text`, and mark the matches in place. Replacing changes only the text found and leaves the rest of the Markdown, link addresses included, as it is. To find markup or an address, switch to Markdown Text.
 
 ## [0.13.1] - 2026-12-25

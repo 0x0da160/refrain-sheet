@@ -547,7 +547,8 @@ export class FileOpening {
    * matching handle, since a `.json` file is never the save target for the
    * resulting document. Only a top-level array
    * of flat (non-nested) objects is supported (see `parseJsonWorkbook`);
-   * columns are the union of every object's keys, in first-seen order.
+   * row 1 holds the keys, and columns are the union of every object's keys,
+   * in first-seen order.
    */
   private async importJsonTable(file: OpenedFile): Promise<void> {
     const result = await withBusyIfLarge(

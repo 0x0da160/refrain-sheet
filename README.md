@@ -29,7 +29,7 @@ guarantee and its documented exceptions are in
 CSVのフィールド値だけを編集し、区切り文字、引用符、空白、改行コード、文字コード、
 BOM、不正なCSV領域などを可能な限り保持します。
 XLSXファイルも、変更したところだけを書き換えて同じファイルに保存できます。
-数式（493の関数）、ピボットテーブル、グラフ、条件付き書式、印刷にも対応し、
+数式（494の関数）、ピボットテーブル、グラフ、条件付き書式、印刷にも対応し、
 Markdown、JSON、JSON Lines、YAML、テキストのファイルもそのまま開いて編集できます。
 
 [`CHANGELOG.md`](CHANGELOG.md) tracks notable user-visible changes by version.
@@ -78,7 +78,7 @@ bundle:
   rows, columns, and sheets inserted, deleted, moved, renamed, hidden, or
   shown. Changes the file cannot hold are listed before saving and can be
   kept in a new `.rsf` file.
-- **Spreadsheet mode via RSF.** Formulas (493 functions, `LET` and `LAMBDA`,
+- **Spreadsheet mode via RSF.** Formulas (494 functions, `LET` and `LAMBDA`,
   cross-sheet references, dynamic arrays), multiple worksheets (including
   Markdown/JSON/YAML/plain-text worksheets), cell formatting, merged cells,
   tables, links, comments, and in-file version history with restore/preview.

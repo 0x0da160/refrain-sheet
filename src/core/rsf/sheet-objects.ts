@@ -95,7 +95,7 @@ export function objectsToJson(objects: readonly SheetObject[]): Json[] {
 }
 
 /** `{ "top", "right", "bottom", "left" }`, copied to exactly those keys (ranges are checked with the object). */
-function cropFromJson(value: unknown, fail: Fail): ObjectCrop {
+export function cropFromJson(value: unknown, fail: Fail): ObjectCrop {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) {
     return fail();
   }

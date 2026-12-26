@@ -148,7 +148,7 @@ async function readWorkbook(
   }
   addFilters(doc, losses, sheets);
   await checkResults(doc, sheets, { stale: book.staleResults, iterative: book.iterative, losses });
-  addFeatures({ pack, book, doc, styles: context.styles, losses }, sheets);
+  addFeatures({ pack, book, doc, styles, losses, pictures }, sheets);
   if (pack.has('xl/vbaProject.bin')) {
     losses.add('macro');
   }

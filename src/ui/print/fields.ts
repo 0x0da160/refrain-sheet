@@ -409,6 +409,7 @@ function texts(setup: PageSetup): Group {
       ...usual.read(),
       first: onFirst.read(),
       even: onEven.read(),
+      pictures: setup.pictures,
       textsKeepSize: scaled.box.checked ? undefined : true,
       textsKeepPlace: aligned.box.checked ? undefined : true,
       firstPage: number.read(),

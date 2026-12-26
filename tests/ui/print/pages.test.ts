@@ -11,6 +11,7 @@ import { AppState } from '../../../src/app/state';
 import { RsfDocument } from '../../../src/core/rsf/document';
 import type { PageSetup } from '../../../src/core/workbook/page-setup';
 import { buildPrintLayer, type PrintLayer } from '../../../src/ui/print/view';
+import { png } from '../../support/xlsx-drawings';
 
 beforeEach(() => setLocale('en'));
 afterEach(() => {
@@ -151,6 +152,33 @@ describe('the texts above and below the cells', () => {
     expect(texts(layer(grid(), { ...setup, ...own, firstPage: 8 }))).toEqual([
       ...['first', 'odd 9', 'even 10', 'odd 11'],
     ]);
+  });
+
+  it('have the pictures of the file in them, behind the cells', () => {
+    const doc = grid();
+    const image = doc.images.add({ type: 'image/png', bytes: png(1) });
+    const picture = { text: 'header', part: 'left', image, width: 72, height: 36 } as const;
+    const setup: PageSetup = {
+      header: '&L&G logo&R&G',
+      footer: '&G',
+      scale: 50,
+      pictures: [
+        { ...picture, crop: { top: 0, right: 50, bottom: 0, left: 0 } },
+        { ...picture, part: 'right', image: 'gone' },
+        { ...picture, text: 'footer', part: 'center', opacity: 0.3 },
+      ],
+    };
+    const [{ element }] = layer(doc, setup).laid;
+    const [left, foot, ...others] = element.querySelectorAll<HTMLElement>('.print-page-picture');
+    expect(others).toEqual([]);
+    expect([left.style.width, left.style.height, left.style.opacity]).toEqual(['48px', '24px', '']);
+    expect(left.querySelector('img')?.style.width).toBe('96px');
+    expect(left.parentElement?.textContent).toBe(' logo');
+    expect(foot.style.opacity).toBe('0.3');
+    expect(foot.querySelector('img')?.src).toMatch(/^data:image\/png;base64,/);
+    expect(element.firstElementChild?.className).toContain('print-page-header');
+    const large = layer(doc, { ...setup, textsKeepSize: true }).laid[0].element;
+    expect(large.querySelector<HTMLElement>('.print-page-picture')?.style.width).toBe('96px');
   });
 
   it('count on over the sheets of a file', () => {

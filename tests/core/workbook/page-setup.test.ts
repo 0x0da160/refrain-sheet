@@ -17,6 +17,7 @@ import {
   shiftPageSetupForInsert,
   tidyPageSetup,
 } from '../../../src/core/workbook/page-setup';
+import type { PagePicture } from '../../../src/core/workbook/page-pictures';
 import {
   type PagePart,
   pageTextOf,
@@ -166,8 +167,49 @@ describe('the texts above and below the cells', () => {
     );
   });
 
-  it('leave out pictures, codes that are none and an ampersand at the end', () => {
-    expect(shown('a&Gb&Zc&')).toBe('a|b|c|&');
+  it('leave out codes that are none and an ampersand at the end', () => {
+    expect(shown('a&Zb&')).toBe('a|b|&');
+  });
+});
+
+describe('the pictures in the texts', () => {
+  const at = (text: PagePicture['text'], part: PagePart, more: Partial<PagePicture> = {}): PagePicture => ({
+    ...{ text, part, image: 'logo', width: 30, height: 10 },
+    ...more,
+  });
+
+  it('are those of the parts that ask for one, in the order of the texts', () => {
+    const setup: PageSetup = {
+      header: '&L&G&C&&G&RPage &g',
+      first: { header: '', footer: '&G' },
+      pictures: [
+        ...[at('firstFooter', 'center'), at('header', 'right'), at('header', 'center'), at('header', 'left')],
+        ...[at('evenHeader', 'center'), at('header', 'left', { image: 'second' })],
+      ],
+    };
+    const { pictures } = tidyPageSetup(setup);
+    expect(pictures?.map(({ text, part, image }) => `${text} ${part} ${image}`)).toEqual([
+      'header left logo',
+      'header right logo',
+      'firstFooter center logo',
+    ]);
+    expect(tidyPageSetup({ ...setup, first: undefined, header: '' })).not.toHaveProperty('pictures');
+    expect(pageSetupsEqual(setup, { ...setup, pictures: [] })).toBe(false);
+  });
+
+  it('say nothing that goes without saying, and have a size', () => {
+    const one = (more: Partial<PagePicture>): readonly PagePicture[] | undefined =>
+      tidyPageSetup({ header: '&G', pictures: [at('header', 'center', more)] }).pictures;
+    expect(one({ opacity: 1, width: 30.004 })).toEqual([at('header', 'center')]);
+    expect(one({ opacity: 0.30005 })).toEqual([at('header', 'center', { opacity: 0.3 })]);
+    expect(one({ crop: { top: 50, right: 0, bottom: 50, left: 0 } })).toEqual([at('header', 'center')]);
+    expect(one({ width: 0 })).toBeUndefined();
+    expect(one({ height: 1e9 })?.[0].height).toBe(5000);
+  });
+
+  it('go along with the rest of the settings when rows are inserted', () => {
+    const setup = { header: '&G', rowBreaks: [3], pictures: [at('header', 'center')] };
+    expect(shiftPageSetupForInsert(setup, 'row', 0, 2)).toEqual({ ...setup, rowBreaks: [5] });
   });
 });
 

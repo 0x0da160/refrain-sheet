@@ -1405,6 +1405,35 @@ const writtenCases: FixtureCase[] = [
     },
   },
   {
+    // The pictures above and below the cells of a page (`pageSetup.pictures`), one with every setting.
+    file: 'page-pictures.rsf',
+    engine: 'wasm',
+    encodes: true,
+    data: {
+      delimiter: ',',
+      activeSheetId: 's1',
+      sheets: [
+        {
+          ...{ id: 's1', name: 'Logo', rowCount: 3, columnCount: 2 },
+          cells: [[0, 0, 'Item']],
+          pageSetup: {
+            header: '&L&G',
+            first: { header: '&C&G', footer: '' },
+            pictures: [
+              { text: 'header', part: 'left', image: 'logo', width: 24, height: 17.25 },
+              {
+                ...{ text: 'firstHeader', part: 'center', image: 'logo', width: 300, height: 200 },
+                crop: { top: 0, right: 12.5, bottom: 25, left: 0 },
+                opacity: 0.3,
+              },
+            ],
+          },
+        },
+      ],
+      images: [{ id: 'logo', type: 'image/png', bytes: FIXTURE_PNG }],
+    },
+  },
+  {
     // Sparklines (`sparklines`), one with every setting and one with none, on a
     // locked worksheet that shows no zeros (`hidesZeros`) and has cells to fill
     // in (`unlocked`).

@@ -267,7 +267,7 @@ function placementValid(o: SheetObject, rows: number, cols: number): boolean {
   );
 }
 
-function cropValid(crop: ObjectCrop): boolean {
+export function cropValid(crop: ObjectCrop): boolean {
   const side = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v >= 0 && v < 100;
   return (
     typeof crop === 'object' &&

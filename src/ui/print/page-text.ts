@@ -1,23 +1,34 @@
 // SPDX-License-Identifier: MIT
-/** The texts above and below the cells of a printed page (`../../core/workbook/page-text.ts`). */
+/** The texts above and below the cells of a printed page, and the pictures in them (`../../core/workbook/page-text.ts`). */
 import { fontFamilyCss } from '../../app/cell-fonts';
 import { getLocale } from '../../app/i18n';
 import type { PageBox } from '../../core/print-layout';
-import type { PageSetup, PageTexts } from '../../core/workbook/page-setup';
+import {
+  pageTextNamed,
+  type PageTextName,
+  pictureAt,
+  type PictureSpot,
+} from '../../core/workbook/page-pictures';
+import type { PageSetup } from '../../core/workbook/page-setup';
 import {
   PAGE_PARTS,
   type PageField,
+  type PagePart,
   type PageTextRun,
   partsOfPageText,
   readPageText,
 } from '../../core/workbook/page-text';
+import type { SheetImage } from '../../core/workbook/sheet/images';
 import { el } from '../dom';
+import { pictureElement } from '../sheet-object-view';
 
 /** What the codes of the texts stand for on every page of a print. */
 export interface PrintFacts {
   file: string;
   pages: number;
   now: Date;
+  /** A picture of the file. */
+  image: (id: string) => SheetImage | undefined;
 }
 
 /** Which page it is: `number` as printed, and `isFirst` on its sheet. */
@@ -32,9 +43,13 @@ export interface PagePlace {
 /** The size of text without one of its own, in points. */
 const USUAL_SIZE = 11;
 
-const textsFor = (setup: PageSetup, { number, isFirst }: PagePlace): PageTexts =>
-  (isFirst ? setup.first : undefined) ??
-  (number % 2 === 0 ? setup.even : undefined) ?? { header: setup.header ?? '', footer: setup.footer ?? '' };
+/** The texts of a page: its first one and the even ones may have their own. */
+const textsFor = (setup: PageSetup, { number, isFirst }: PagePlace): readonly [PageTextName, PageTextName] =>
+  isFirst && setup.first
+    ? ['firstHeader', 'firstFooter']
+    : number % 2 === 0 && setup.even
+      ? ['evenHeader', 'evenFooter']
+      : ['header', 'footer'];
 
 /** The elements of the texts of a page, at their places on the paper `box`. */
 export function pageTexts(
@@ -43,8 +58,8 @@ export function pageTexts(
   place: PagePlace,
   facts: PrintFacts,
 ): HTMLElement[] {
-  const texts = textsFor(setup, place);
-  const fields: Record<PageField, (plus: number) => string> = {
+  const names = textsFor(setup, place);
+  const fields: Record<Exclude<PageField, 'picture'>, (plus: number) => string> = {
     page: (plus) => String(place.number + plus),
     pages: () => String(facts.pages),
     date: () => facts.now.toLocaleDateString(getLocale()),
@@ -53,11 +68,21 @@ export function pageTexts(
     sheet: () => place.sheet,
   };
   const scale = setup.textsKeepSize ? 1 : place.scale;
-  return (['header', 'footer'] as const).flatMap((side) => {
-    if (texts[side] === '') {
+  return (['header', 'footer'] as const).flatMap((side, i) => {
+    const text = pageTextNamed(setup, names[i]);
+    if (text === '') {
       return [];
     }
-    const parts = partsOfPageText(texts[side]);
+    const parts = partsOfPageText(text);
+    const node = (run: PageTextRun, part: PagePart): Node => {
+      const own = run.text;
+      if (typeof own === 'string') {
+        return span(run, own, scale);
+      }
+      return own.field === 'picture'
+        ? picture(setup, { text: names[i], part }, facts, scale)
+        : span(run, fields[own.field](own.plus), scale);
+    };
     const row = el(
       'div',
       { className: `print-page-text print-page-${side}` },
@@ -65,7 +90,7 @@ export function pageTexts(
         el(
           'div',
           {},
-          readPageText(parts[part]).map((run) => span(run, fields, scale)),
+          readPageText(parts[part]).map((run) => node(run, part)),
         ),
       ),
     );
@@ -79,13 +104,24 @@ export function pageTexts(
   });
 }
 
-function span(
-  run: PageTextRun,
-  fields: Readonly<Record<PageField, (plus: number) => string>>,
-  scale: number,
-): HTMLElement {
-  const { text, font, size, color, script } = run;
-  const node = el('span', { text: typeof text === 'string' ? text : fields[text.field](text.plus) });
+const PX_PER_POINT = 96 / 72;
+
+/** The picture at a place in the texts; nothing when the file has none for it. */
+function picture(setup: PageSetup, spot: PictureSpot, { image }: PrintFacts, scale: number): Node {
+  const own = pictureAt(setup, spot);
+  const shown = own && image(own.image);
+  if (!own || !shown) {
+    return document.createTextNode('');
+  }
+  const [w, h] = [own.width, own.height].map((points) => points * PX_PER_POINT * scale);
+  const node = el('span', { className: 'print-page-picture' }, [pictureElement(own, { w, h }, shown)]);
+  Object.assign(node.style, { width: `${w}px`, height: `${h}px`, opacity: String(own.opacity ?? '') });
+  return node;
+}
+
+function span(run: PageTextRun, text: string, scale: number): HTMLElement {
+  const { font, size, color, script } = run;
+  const node = el('span', { text });
   const lines = [run.underline && 'underline', run.strike && 'line-through'].filter(Boolean);
   Object.assign(node.style, {
     fontFamily: font ? fontFamilyCss(font) : '',

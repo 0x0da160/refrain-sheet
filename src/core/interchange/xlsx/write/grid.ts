@@ -6,6 +6,7 @@ import { forEachIndexSliced, type SliceOptions } from '../../../scheduler';
 import { redrawnDate, redraws } from '../../../workbook/cell/number-format';
 import type { CellStyle } from '../../../workbook/cell/style';
 import { linksOfFormulas } from '../../../workbook/formula-links';
+import type { PagePicture } from '../../../workbook/page-pictures';
 import { DEFAULT_ROW_HEIGHT } from '../../../workbook/row-heights';
 import { spanAt } from '../../../workbook/hidden-lines';
 import type { RsfDocument } from '../../../rsf/document';
@@ -27,6 +28,7 @@ import { FlatTables } from '../flat-tables';
 import { hyperlinks, linkTarget } from './links';
 import { mergeCells } from './merges';
 import { rowBreaksInFile } from './page-breaks';
+import { pagePictureShapes } from './page-pictures';
 import type { WrittenPictures } from './pictures';
 import { storedFormula } from './formula';
 import { laterSparklines, sparklineGroups } from '../sparkline/write';
@@ -210,6 +212,7 @@ class GridWriter {
     const last = [
       await this.drawing(path),
       this.comments(path),
+      await this.pagePictures(path),
       this.tableParts(path),
       later && `<extLst>${later}</extLst>`,
     ];
@@ -393,6 +396,27 @@ class GridWriter {
     const shapes = `xl/drawings/vmlDrawing${n}.vml`;
     book.pack.add(shapes, 'vmlDrawing', new TextEncoder().encode(commentShapes(comments, this.index + 1)));
     return tag('legacyDrawing', { 'r:id': book.pack.relate(path, 'vmlDrawing', shapes) });
+  }
+
+  /** Add the pictures above and below the cells of a page. */
+  private async pagePictures(path: string): Promise<string> {
+    const { ctx, sheet, index } = this;
+    const { pack } = ctx.book;
+    const part = `xl/drawings/vmlDrawingHF${index + 1}.vml`;
+    const shown: Array<{ picture: PagePicture; id: string }> = [];
+    for (const picture of sheet.pageSetup?.pictures ?? []) {
+      const file = await ctx.pictures.of(picture.image);
+      if (file) {
+        shown.push({ picture, id: pack.relate(part, 'image', file.bitmap) });
+      } else {
+        ctx.losses.add('picture', sheet.name);
+      }
+    }
+    if (shown.length === 0) {
+      return '';
+    }
+    pack.add(part, 'vmlDrawing', new TextEncoder().encode(pagePictureShapes(shown, index + 1)));
+    return tag('legacyDrawingHF', { 'r:id': pack.relate(path, 'vmlDrawing', part) });
   }
 
   private async drawing(path: string): Promise<string> {

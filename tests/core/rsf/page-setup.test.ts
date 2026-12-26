@@ -13,6 +13,7 @@ import {
 import { RsfDocument } from '../../../src/core/rsf/document';
 import type { PageSetup } from '../../../src/core/workbook/page-setup';
 import { rsfFromTree, rsfTree } from '../../support/rsf-single-sheet';
+import { png } from '../../support/xlsx-drawings';
 
 const sheet: RsfWorksheetData = { id: 's1', name: 'Sheet1', rowCount: 20, columnCount: 4, cells: [] };
 const book = (pageSetup?: PageSetup): RsfWorkbookData => ({
@@ -57,11 +58,35 @@ const every: PageSetup = {
   rowHeight: 20,
 };
 
+const logo = { text: 'header', part: 'center', image: 'logo', width: 30, height: 10 };
+
 describe('page settings in an .rsf file', () => {
   it('come back as they were', () => {
     const decoded = decodeRsfWorkbook(encodeRsfWorkbook(book(every)));
     expect(decoded.ok && decoded.data.sheets[0].pageSetup).toEqual(every);
     expect(read({ scale: 65 })).toEqual({ scale: 65 });
+  });
+
+  it('have the pictures of the texts, as far as the file holds them', () => {
+    const picture = { text: 'header', part: 'left', width: 24, height: 12 } as const;
+    const pictures = (image: string): PageSetup['pictures'] => [
+      { ...picture, image },
+      { ...picture, part: 'right', image: 'gone' },
+      {
+        ...{ ...picture, text: 'firstFooter', image, opacity: 0.3 },
+        crop: { top: 1, right: 2, bottom: 3, left: 4 },
+      },
+    ];
+    const doc = RsfDocument.empty('b.rsf', 5, 5, 'S');
+    const id = doc.images.add({ type: 'image/png', bytes: png(1) });
+    const texts = { header: '&L&G&R&G', first: { header: '', footer: '&L&G' } };
+    doc.setPageSetupOn(undefined, { ...texts, pictures: pictures(id) });
+    expect(doc.activeSheet.pageSetup?.pictures).toEqual(pictures(id));
+    const again = RsfDocument.fromBytes(doc.toBytes(), 'b.rsf');
+    if (!again.ok) throw new Error(again.error);
+    const [left, , cut] = pictures(id)!;
+    expect(again.doc.activeSheet.pageSetup).toEqual({ ...texts, pictures: [left, cut] });
+    expect(again.doc.images.get(id)?.bytes).toEqual(png(1));
   });
 
   it('are the ones of the worksheet that is opened, copied and saved', () => {
@@ -106,6 +131,12 @@ describe('page settings in an .rsf file', () => {
     ['breaks that are no list', { columnBreaks: 'C' }],
     ['a text that is none', { header: 3 }],
     ['texts of the first page that are none', { first: 'cover' }],
+    ['pictures that are no list', { pictures: {} }],
+    ['a picture in no text', { header: '&G', pictures: [{ ...logo, text: 'side' }] }],
+    ['a picture without a size', { header: '&G', pictures: [{ ...logo, width: 0 }] }],
+    ['a picture cut to nothing', { header: '&G', pictures: [{ ...logo, crop: { top: 100 } }] }],
+    ['a picture with a name that is none', { header: '&G', pictures: [{ ...logo, image: 'a b' }] }],
+    ['more pictures than there are places', { header: '&G', pictures: Array(19).fill(logo) }],
   ])('are refused with %s', (_, value) => {
     expect(read(value)).toBe('bad-shape');
   });

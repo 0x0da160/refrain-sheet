@@ -40,7 +40,6 @@ export function tellLeftOut(
   tell('control', controls, Math.max(controls.length, older));
   tell('embedded', objectsIn(parts, 'oleObjects', 'oleObject'));
   tell('background', parts.get('picture') ?? []);
-  tell('headerPicture', parts.get('legacyDrawingHF') ?? []);
 
   const view = childrenOf(parts.get('sheetViews')?.[0], 'sheetView')[0]?.attrs ?? {};
   const isOther =

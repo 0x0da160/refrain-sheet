@@ -47,14 +47,11 @@ describe('what a worksheet has that the app does not show', () => {
     expect(await lossesOf(sheet, { parts: { 'xl/drawings/vmlDrawing1.vml': notes } })).toEqual([]);
   });
 
-  it('is said of embedded files and of pictures behind the cells and at the edge of the page', async () => {
+  it('is said of embedded files and of pictures behind the cells', async () => {
     const embedded = `<oleObject progId="Document" shapeId="7" r:id="rId3"><objectPr>${from(0, 9)}</objectPr></oleObject>`;
     const xml = `${CELL}<oleObjects>${twice(embedded)}</oleObjects>`;
     expect(await lossesOf({ xml })).toEqual(['embedded: 1 at S!A10']);
-    expect(await lossesOf({ xml: `${CELL}<legacyDrawingHF r:id="rId1"/><picture r:id="rId2"/>` })).toEqual([
-      'background: 1 at S',
-      'headerPicture: 1 at S',
-    ]);
+    expect(await lossesOf({ xml: `${CELL}<picture r:id="rId2"/>` })).toEqual(['background: 1 at S']);
   });
 
   it('is said of ways to show the cells', async () => {

@@ -76,7 +76,8 @@ const every: PageSetup = {
   header: '&Rright&Lleft', // the order it was written in stays
   footer: '&P / &N',
   first: { header: '', footer: 'cover' },
-  even: { header: 'even', footer: '' },
+  even: { header: 'even', footer: '&G' },
+  pictures: [{ text: 'evenFooter', part: 'center', image: 'logo', width: 30, height: 10 }],
   ...{ textsKeepSize: true, textsKeepPlace: true, firstPage: 3, rowHeight: 20 },
 };
 
@@ -110,7 +111,8 @@ describe('the print panel of a sheet with its own page settings', () => {
     button('dialog.print.keep').click();
     expect(doc.activeSheet.pageSetup).toEqual({
       ...every,
-      ...{ fit: undefined, colBreaks: undefined, even: undefined, firstPage: undefined },
+      ...{ fit: undefined, colBreaks: undefined, firstPage: undefined },
+      ...{ even: undefined, pictures: undefined }, // the picture was in the texts of even pages
       scale: 85,
       titleRows: { from: 2, to: 2 },
       titleCols: { from: 1, to: 2 },

@@ -37,11 +37,15 @@ export const objectTypeName = ({ kind, shape, outline }: SheetObject): string =>
   t(outline ? 'panel.objects.shape.free' : shape ? `shape.${shape}` : `object.kind.${kind}`);
 
 /**
- * An image object's picture: the part left after the crop, stretched to
+ * The picture of an image object, or of a text on a printed page: the part left after the crop, stretched to
  * fill the box and mirrored as the object says. A missing picture draws an
  * empty frame.
  */
-function pictureElement(o: SheetObject, box: ObjectBox, image: SheetImage | undefined): HTMLElement {
+export function pictureElement(
+  o: Pick<SheetObject, 'crop' | 'flipH' | 'flipV'>,
+  box: Pick<ObjectBox, 'w' | 'h'>,
+  image: SheetImage | undefined,
+): HTMLElement {
   const frame = el('div', { className: 'sheet-object-picture' });
   if (!image) {
     frame.classList.add('missing');

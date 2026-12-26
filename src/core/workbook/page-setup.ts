@@ -13,6 +13,7 @@
  */
 import { movedAxisIndex } from '../formula';
 import type { HiddenSpan } from './hidden-lines';
+import { type PagePicture, tidyPagePictures } from './page-pictures';
 import { clampRowHeight } from './row-heights';
 import { movePrintArea, shiftPrintAreaForDelete, shiftPrintAreaForInsert } from './print-area';
 
@@ -97,6 +98,8 @@ export interface PageSetup {
   /** What the first page and the even ones have instead. */
   readonly first?: PageTexts;
   readonly even?: PageTexts;
+  /** The pictures the texts have, one at most in each of their parts. */
+  readonly pictures?: readonly PagePicture[];
   /** The texts keep their size whatever the scale is, or their distance from the sides whatever the margins are. */
   readonly textsKeepSize?: true;
   readonly textsKeepPlace?: true;
@@ -180,7 +183,8 @@ export function tidyPageSetup(setup: PageSetup, rows = Infinity, cols = Infinity
     firstPage: firstPage === undefined ? undefined : whole(firstPage, 0, MAX_FIRST_PAGE),
     rowHeight: setup.rowHeight === undefined ? undefined : clampRowHeight(setup.rowHeight),
   };
-  return Object.fromEntries(Object.entries(all).filter(([, value]) => value !== undefined));
+  const said = { ...all, pictures: tidyPagePictures({ ...all, pictures: setup.pictures }) };
+  return Object.fromEntries(Object.entries(said).filter(([, value]) => value !== undefined));
 }
 
 export const pageSetupsEqual = (a: PageSetup | null, b: PageSetup | null): boolean =>

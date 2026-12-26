@@ -23,6 +23,7 @@ import type { ReadObject } from './drawing';
 import { readFilter } from './filter';
 import { tellLeftOut } from './left-out';
 import { readLinks } from './links';
+import { withPagePictures } from './page-pictures';
 import { MAX_FORM_ROWS, openAreas, openCells } from './open-cells';
 import type { LossLog } from '../losses';
 import type { XlsxPackage } from '../package';
@@ -55,6 +56,8 @@ export interface FeatureContext {
   doc: RsfDocument;
   styles: StyleSheet;
   losses: LossLog;
+  /** The pictures read so far, by their parts. */
+  pictures: Map<string, SheetImage | null>;
 }
 
 /** How many rows and columns comments, objects, tables, sparklines and rules for blank cells need. */
@@ -166,7 +169,8 @@ export function addFeatures(ctx: FeatureContext, sheets: readonly LoadedSheet[])
     sheet.printArea = printAreaOf(ctx.book, source, sheet);
     const titles = ctx.book.builtInName('_xlnm.Print_Titles', source);
     const page = { parts, titles, palette: ctx.styles.palette, isChart: source.isChart };
-    sheet.pageSetup = readPageSetup(page, sheet.rowCount, sheet.columnCount);
+    const setup = readPageSetup(page, sheet.rowCount, sheet.columnCount);
+    sheet.pageSetup = withPagePictures(setup, parts, { ...ctx, path: source.path, sheet: sheet.name });
     sheet.objects = buildObjects(ctx, loaded, cells, pictures);
     addLinks(ctx, loaded);
     const pivots = ctx.pack.rels(source.path).filter(({ type }) => type === 'pivottable').length;

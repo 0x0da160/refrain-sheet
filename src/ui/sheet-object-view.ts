@@ -8,11 +8,13 @@
  */
 import { fontFamilyCss } from '../app/cell-fonts';
 import { t } from '../app/i18n';
+import { imageDataUrl } from '../app/picture-image';
 import { shownTarget } from '../core/link-target';
 import type { RsfDocument } from '../core/rsf/document';
 import { chartData } from '../core/workbook/chart/data';
-import { bytesToBase64, type SheetImage } from '../core/workbook/sheet/images';
+import type { SheetImage } from '../core/workbook/sheet/images';
 import type { CellStyle } from '../core/workbook/cell/style';
+import { hasState } from '../core/workbook/sheet/controls';
 import { objectRuns, TEXT_INSETS } from '../core/workbook/sheet/object-text';
 import { hasLine, isLineKind, objectDefaults, type SheetObject } from '../core/workbook/sheet/objects';
 import { buildChartSvg } from './chart/view';
@@ -32,27 +34,36 @@ export interface ObjectBox {
 }
 
 /** What the settings of an object are called after: the figure of a shape, else its kind. */
-export const objectTypeName = ({ kind, shape, outline }: SheetObject): string =>
-  t(outline ? 'panel.objects.shape.free' : shape ? `shape.${shape}` : `object.kind.${kind}`);
+export const objectTypeName = ({ kind, shape, outline, control }: SheetObject): string =>
+  t(
+    control
+      ? `object.control.${control.type}`
+      : outline
+        ? 'panel.objects.shape.free'
+        : shape
+          ? `shape.${shape}`
+          : `object.kind.${kind}`,
+  );
 
-const dataUrls = new WeakMap<Uint8Array, string>();
-
-/** A picture as a `data:` URL (the only image source the offline policy allows), made once per picture. */
-export function imageDataUrl(image: SheetImage): string {
-  let url = dataUrls.get(image.bytes);
-  if (url === undefined) {
-    url = `data:${image.type};base64,${bytesToBase64(image.bytes)}`;
-    dataUrls.set(image.bytes, url);
-  }
-  return url;
-}
+/** What an object is called: a control by its state too, which the drawing alone would show. */
+const spokenName = (o: SheetObject): string =>
+  o.control && hasState(o.control)
+    ? t('object.control.stated', {
+        name: o.name,
+        state: t(`object.control.state.${o.control.state ?? 'off'}`),
+      })
+    : o.name;
 
 /**
- * An image object's picture: the part left after the crop, stretched to
+ * The picture of an image object, or of a text on a printed page: the part left after the crop, stretched to
  * fill the box and mirrored as the object says. A missing picture draws an
  * empty frame.
  */
-function pictureElement(o: SheetObject, box: ObjectBox, image: SheetImage | undefined): HTMLElement {
+export function pictureElement(
+  o: Pick<SheetObject, 'crop' | 'flipH' | 'flipV'>,
+  box: Pick<ObjectBox, 'w' | 'h'>,
+  image: SheetImage | undefined,
+): HTMLElement {
   const frame = el('div', { className: 'sheet-object-picture' });
   if (!image) {
     frame.classList.add('missing');
@@ -87,7 +98,7 @@ export function buildObjectElement(
 ): HTMLElement {
   const node = el('div', {
     className: `sheet-object sheet-object-${o.kind}`,
-    attrs: { 'data-object-id': o.id, role: 'img', 'aria-label': o.name },
+    attrs: { 'data-object-id': o.id, role: 'img', 'aria-label': spokenName(o) },
   });
   node.style.left = `${box.x}px`;
   node.style.top = `${box.y}px`;

@@ -543,6 +543,8 @@ export class EditSession {
     s.top = `${rect.top - origin.top}px`;
     s.width = `${editorWidth(this.core, rect)}px`;
     s.height = `${rect.height}px`;
+    // A pinned row covers what is over the cells that scroll, but not the editor of its own cell.
+    this.core.canvas.classList.toggle('sink-pinned', cell.closest('.vgrid-sticky') !== null);
     this.core.editor?.rich?.place();
   }
 

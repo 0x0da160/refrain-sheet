@@ -29,6 +29,7 @@ import {
   type ShapeForm,
 } from '../shape';
 import { chartSpecValid, type ChartSpec } from './charts';
+import { type ObjectControl, toControl } from './controls';
 import { insetsValid, type TextInsets } from './object-text';
 import { IMAGE_ID_PATTERN } from './images';
 import type { TextRun } from '../rich-text';
@@ -109,6 +110,8 @@ export interface SheetObject {
   aspectFree?: true;
   /** Chart only: what it shows and how (required). */
   chart?: ChartSpec;
+  /** Rectangle only: the part of a form it is, whose label is the text. */
+  control?: ObjectControl;
   /** `#rrggbb`, or `'none'` for no fill / no line. Left out: the kind's default. */
   fill?: string;
   /** Instead of the one color of `fill`, which stays for readers that do not know this. */
@@ -267,7 +270,7 @@ function placementValid(o: SheetObject, rows: number, cols: number): boolean {
   );
 }
 
-function cropValid(crop: ObjectCrop): boolean {
+export function cropValid(crop: ObjectCrop): boolean {
   const side = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v >= 0 && v < 100;
   return (
     typeof crop === 'object' &&
@@ -297,9 +300,10 @@ function imageFieldsValid(o: SheetObject): boolean {
 
 /** Whether the figure fits the kind: a rectangle has one with an inside, a line another way to its end. */
 function figureValid(o: SheetObject): boolean {
-  const { kind, shape, handles, outline, startHead, endHead } = o;
+  const { kind, shape, handles, outline, startHead, endHead, control } = o;
   const isLine = isLineKind(kind);
   return (
+    (control === undefined || (kind === 'rect' && toControl(control) !== null)) &&
     (shape === undefined || (isLine ? isLineForm(shape) : kind === 'rect' && isShapeForm(shape))) &&
     (outline === undefined || (kind === 'rect' && shape === undefined && outlineValid(outline))) &&
     (handles === undefined ||

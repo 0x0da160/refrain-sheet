@@ -388,7 +388,7 @@ describe('.rsf codec: validation of hand-edited files', () => {
 
   it('rejects an unknown document version as bad-version', () => {
     const t = tree();
-    t.version = 3;
+    t.version = 4;
     expect(decodeTree(t)).toEqual({ ok: false, error: 'bad-version' });
   });
 

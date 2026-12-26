@@ -9,6 +9,7 @@
  * those formulas and writes the plain typed cell again.
  */
 import { MAX_FORMULA_LENGTH, parseFormula } from '../../formula';
+import { pictureInput, valuePicture } from '../../formula/picture-value';
 import { type FormulaValue, parseNumericText } from '../../formula/value';
 
 /** Whether the app would not read `text`, typed as it is, as this same text. */
@@ -49,6 +50,10 @@ export function inputOf(value: FormulaValue): string {
     case 'error':
       return `=${value.code}`;
     case 'string': {
+      const picture = valuePicture(value);
+      if (picture !== null) {
+        return pictureInput(picture, value.value);
+      }
       if (!needsQuoting(value.value)) {
         return value.value;
       }

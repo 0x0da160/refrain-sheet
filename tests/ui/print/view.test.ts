@@ -14,6 +14,7 @@ import type { PageSetup } from '../../../src/core/workbook/page-setup';
 import { openPrintPanel } from '../../../src/ui/dialogs/print';
 import { printTab } from '../../../src/ui/print/view';
 import { doc as csvDoc } from '../../support/helpers';
+import { png } from '../../support/xlsx-drawings';
 
 /** A window whose print() records the layer as it stands, then fires afterprint. */
 function fakeWindow(): { win: Window; printed: string[][][]; titles: string[][] } {
@@ -316,6 +317,19 @@ describe('printTab', () => {
       ['x', 'y'],
       ['1', '2'],
     ]);
+  });
+
+  it('waits for the pictures that are still to be read', async () => {
+    const { state, tab, doc } = book([['x']]);
+    const image = doc.images.add({ type: 'image/png', bytes: png(1) });
+    const picture = { text: 'header', part: 'center', image, width: 30, height: 10 } as const;
+    const { win, printed } = fakeWindow();
+    const complete = vi.spyOn(HTMLImageElement.prototype, 'complete', 'get').mockReturnValue(false);
+    expect(printTab(state, tab, withPage({ header: '&G', pictures: [picture] }), win)).toBeNull();
+    expect(printed).toEqual([]);
+    await vi.waitFor(() => expect(printed).toEqual([[['x']]]));
+    complete.mockRestore();
+    expect(document.querySelector('.print-root')).toBeNull();
   });
 
   it('refuses an empty sheet and a print that is too large', () => {

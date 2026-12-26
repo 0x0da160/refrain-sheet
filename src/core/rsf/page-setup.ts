@@ -7,6 +7,7 @@
  */
 import { columnIndex, columnLabel } from '../formula';
 import { type HiddenSpan, spanToText } from '../workbook/hidden-lines';
+import { PAGE_TEXT_NAMES, type PagePicture } from '../workbook/page-pictures';
 import {
   MAX_PAGE_TEXT,
   type PageSetup,
@@ -17,6 +18,10 @@ import {
   tidyPageSetup,
   USUAL_MARGINS,
 } from '../workbook/page-setup';
+import { PAGE_PARTS } from '../workbook/page-text';
+import { IMAGE_ID_PATTERN } from '../workbook/sheet/images';
+import { cropValid } from '../workbook/sheet/objects';
+import { cropFromJson } from './sheet-objects';
 
 type Fail = (reason?: 'too-large') => never;
 type Json = string | number | boolean | null | Json[] | { [key: string]: Json };
@@ -26,7 +31,7 @@ type Raw = { [key: string]: unknown };
 const MAX_BREAKS = 1_000_000;
 
 export function pageSetupToJson(setup: PageSetup): { [key: string]: Json } {
-  const { titleRows, titleCols, rowBreaks, colBreaks, first, even, fit, margins, ...plain } =
+  const { titleRows, titleCols, rowBreaks, colBreaks, first, even, fit, margins, pictures, ...plain } =
     tidyPageSetup(setup);
   return {
     ...plain,
@@ -38,6 +43,9 @@ export function pageSetupToJson(setup: PageSetup): { [key: string]: Json } {
     ...(colBreaks && { columnBreaks: colBreaks.map(columnLabel) }),
     ...(first && { first: { ...first } }),
     ...(even && { even: { ...even } }),
+    ...(pictures && {
+      pictures: pictures.map(({ crop, ...own }) => ({ ...own, ...(crop && { crop: { ...crop } }) })),
+    }),
   };
 }
 
@@ -84,6 +92,7 @@ export function pageSetupFromJson(value: unknown, rows: number, cols: number, fa
       footer: own('footer', (own) => text(own, fail)),
       first: own('first', (own) => textsOf(own, fail)),
       even: own('even', (own) => textsOf(own, fail)),
+      pictures: own('pictures', (list) => pictures(list, fail)),
       textsKeepSize: flag('textsKeepSize'),
       textsKeepPlace: flag('textsKeepPlace'),
       firstPage: count(raw, 'firstPage'),
@@ -106,6 +115,32 @@ const text = (value: unknown, fail: Fail): string =>
 function textsOf(value: unknown, fail: Fail): PageTexts {
   const { header = '', footer = '' } = object(value, fail);
   return { header: text(header, fail), footer: text(footer, fail) };
+}
+
+function pictures(value: unknown, fail: Fail): PagePicture[] {
+  // One at most in each part of each text.
+  if (!Array.isArray(value) || value.length > PAGE_TEXT_NAMES.length * PAGE_PARTS.length) {
+    return fail();
+  }
+  return value.map((entry: unknown) => {
+    const raw = object(entry, fail);
+    const oneOf = <T extends string>(key: string, known: readonly T[]): T =>
+      known.find((name) => name === raw[key]) ?? fail();
+    const size = (key: string): number => {
+      const points = number(raw[key], fail);
+      return points !== undefined && points > 0 ? points : fail();
+    };
+    const crop = raw.crop === undefined ? undefined : cropFromJson(raw.crop, fail);
+    return {
+      text: oneOf('text', PAGE_TEXT_NAMES),
+      part: oneOf('part', PAGE_PARTS),
+      image: typeof raw.image === 'string' && IMAGE_ID_PATTERN.test(raw.image) ? raw.image : fail(),
+      width: size('width'),
+      height: size('height'),
+      ...(crop && { crop: cropValid(crop) ? crop : fail() }),
+      ...(raw.opacity !== undefined && { opacity: number(raw.opacity, fail) }),
+    };
+  });
 }
 
 function span(value: unknown, axis: 'row' | 'col', fail: Fail): HiddenSpan {

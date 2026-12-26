@@ -22,11 +22,24 @@ const CONTENT_TYPES = {
   table: `${SHEET_ML}.table+xml`,
   drawing: 'application/vnd.openxmlformats-officedocument.drawing+xml',
   chart: 'application/vnd.openxmlformats-officedocument.drawingml.chart+xml',
+  richValueRel: 'application/vnd.ms-excel.richvaluerel+xml',
+  rdRichValue: 'application/vnd.ms-excel.rdrichvalue+xml',
+  rdRichValueStructure: 'application/vnd.ms-excel.rdrichvaluestructure+xml',
+  rdRichValueTypes: 'application/vnd.ms-excel.rdrichvaluetypes+xml',
   /** Typed by its extension instead ({@link EXTENSIONS}). */
   image: null,
   vmlDrawing: null,
 } as const;
 export type PartType = keyof typeof CONTENT_TYPES;
+
+const RICH_DATA = 'http://schemas.microsoft.com/office/2017/06/relationships';
+/** The relationship types that are not among the format's own ({@link OFFICE}). */
+const LATER_TYPES: Readonly<Partial<Record<string, string>>> = {
+  richValueRel: 'http://schemas.microsoft.com/office/2022/10/relationships/richValueRel',
+  rdRichValue: `${RICH_DATA}/rdRichValue`,
+  rdRichValueStructure: `${RICH_DATA}/rdRichValueStructure`,
+  rdRichValueTypes: `${RICH_DATA}/rdRichValueTypes`,
+};
 
 const EXTENSIONS: Readonly<Record<string, string>> = {
   rels: 'application/vnd.openxmlformats-package.relationships+xml',
@@ -34,6 +47,8 @@ const EXTENSIONS: Readonly<Record<string, string>> = {
   vml: 'application/vnd.openxmlformats-officedocument.vmlDrawing',
   png: 'image/png',
   jpeg: 'image/jpeg',
+  gif: 'image/gif',
+  bmp: 'image/bmp',
   svg: 'image/svg+xml',
 };
 
@@ -128,7 +143,7 @@ export class PackageWriter {
     const list = this.rels.get(from) ?? [];
     this.rels.set(from, list);
     const id = `rId${list.length + 1}`;
-    list.push(tag('Relationship', { Id: id, Type: `${OFFICE}/${type}`, ...target }));
+    list.push(tag('Relationship', { Id: id, Type: LATER_TYPES[type] ?? `${OFFICE}/${type}`, ...target }));
     return id;
   }
 

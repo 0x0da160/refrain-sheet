@@ -17,13 +17,12 @@ import {
   rsfSheets,
   type RsfDecodeError,
   type RsfWorkbookData,
-  type RsfWorksheetData,
 } from './codec';
 import { DEFAULT_SHEET_NAME, MAX_WORKSHEETS } from '../workbook/sheet/registry';
 import { DEFAULT_TIMEZONE, isValidTimeZone, localTimeZone } from '../workbook/timezone';
 import { settleCharts } from '../workbook/chart/follow';
 import { isLineHidden } from '../workbook/shown-rows';
-import type { SheetImageEntry } from '../workbook/sheet/images';
+import { renameImages, shownImages } from './shown-images';
 import { viewToJson, type RsfViewSettings } from './view';
 import { VersionHistory } from '../workbook/version-history';
 import type { RsfHistorySnapshot } from './history';
@@ -631,7 +630,7 @@ export class RsfDocument extends Workbook {
       return entry;
     });
     settleCharts(sheets, this);
-    const images = this.keepShownImages(sheets);
+    const images = shownImages(this.images, this.sheets, sheets);
     const content: RsfWorkbookData = {
       delimiter: this.delimiter,
       // Record the creating/updating application (single source of truth).
@@ -680,32 +679,6 @@ export class RsfDocument extends Workbook {
   }
 
   /**
-   * The pictures the saved worksheets show, in first-shown order. An image
-   * object whose picture is missing (never expected) is left out of the
-   * file rather than written as a reference the reader would reject.
-   */
-  private keepShownImages(sheets: RsfWorkbookData['sheets']): SheetImageEntry[] {
-    const shown = new Set<string>();
-    for (const entry of sheets) {
-      if (!entry.objects) {
-        continue;
-      }
-      const kept = entry.objects.filter(
-        (o) => o.image === undefined || this.images.get(o.image) !== undefined,
-      );
-      for (const o of kept) {
-        if (o.image !== undefined) shown.add(o.image);
-      }
-      if (kept.length === 0) {
-        delete entry.objects;
-      } else if (kept.length !== entry.objects.length) {
-        entry.objects = kept;
-      }
-    }
-    return this.images.entries(shown);
-  }
-
-  /**
    * Export the active worksheet's computed values as CSV text (lossy: formulas
    * become their calculated values; spreadsheet metadata, the other worksheets,
    * and the original byte layout are not preserved).
@@ -749,19 +722,6 @@ export class RsfDocument extends Workbook {
   validationChoices(own: CellValidation, row: number, col: number): Choice[] {
     return this.engine.validations.choicesOf(this.activeSheet, own, row, col);
   }
-}
-
-/** A worksheet record with its image objects' picture ids changed as `renamed` says. */
-function renameImages(entry: RsfWorksheetData, renamed: Map<string, string>): RsfWorksheetData {
-  if (renamed.size === 0 || !entry.objects) {
-    return entry;
-  }
-  return {
-    ...entry,
-    objects: entry.objects.map((o) =>
-      o.image !== undefined && renamed.has(o.image) ? { ...o, image: renamed.get(o.image) } : o,
-    ),
-  };
 }
 
 /** The file-level settings a version is told apart by (see `VersionHistory.record`), as comparable text. */

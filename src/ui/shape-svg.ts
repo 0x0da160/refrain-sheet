@@ -18,6 +18,8 @@ import {
   type TextArea,
 } from '../core/workbook/shape';
 import { isLineKind, type LineHead, objectDefaults, type SheetObject } from '../core/workbook/sheet/objects';
+import { controlTextArea } from '../core/workbook/sheet/controls';
+import { controlNodes } from './control-svg';
 import { svgNode } from './svg';
 
 type Spot = readonly [x: number, y: number];
@@ -71,6 +73,9 @@ function figureOf(o: SheetObject, w: number, h: number): ShapeDrawing | null {
 
 /** Where a shape's text goes in its box of `w` by `h` pixels. */
 export function textAreaOf(o: SheetObject, w: number, h: number): TextArea {
+  if (o.control) {
+    return controlTextArea(o.control, w, h);
+  }
   // An ellipse's text stays in the largest box that fits inside.
   const [dx, dy] = o.kind === 'ellipse' ? [w, h].map((size) => (size / 2) * (1 - Math.SQRT1_2)) : [0, 0];
   const [left, top, right, bottom] = figureOf(o, w, h)?.text ?? [dx, dy, w - dx, h - dy];
@@ -320,7 +325,11 @@ export function shapeSvg(o: SheetObject, w: number, h: number, zoom: number): SV
     'aria-hidden': 'true',
   });
   svg.append(
-    ...(isLineKind(o.kind) ? lineNodes(o, w, h, stroke, width, zoom) : bodyNodes(o, w, h, stroke, width)),
+    ...(o.control
+      ? controlNodes(o, o.control, w, h, zoom)
+      : isLineKind(o.kind)
+        ? lineNodes(o, w, h, stroke, width, zoom)
+        : bodyNodes(o, w, h, stroke, width)),
   );
   return svg;
 }

@@ -2,9 +2,12 @@
 /**
  * What CSS has no property for, of a cell's fill and lines: patterns and
  * gradients, the bars of conditional formats, lines of dashes and dots, lines
- * from corner to corner, and icons. All but the last two are layers of the
- * cell's background, made of CSS gradients; those are drawings in the cell.
+ * from corner to corner, icons, small charts and pictures. All but the lines
+ * from corner to corner and what follows them are layers of the cell's
+ * background, made of CSS gradients; those are drawings in the cell.
  */
+import { t } from '../../app/i18n';
+import { imageDataUrl } from '../../app/picture-image';
 import { type FillGradient, patternTile } from '../../core/workbook/cell/fill';
 import { dashPattern } from '../../core/workbook/cell/line-dash';
 import {
@@ -17,7 +20,8 @@ import {
 import { ICON_BOX, iconDrawing } from '../../core/workbook/conditional/icons';
 import { BAR_INSET, type CellBar, FADED } from '../../core/workbook/conditional/scale';
 import type { IconChoice } from '../../core/workbook/conditional/rule';
-import type { ShownStyle } from '../../core/workbook/conditional/shown';
+import type { CellPicture, ShownStyle } from '../../core/workbook/conditional/shown';
+import { el } from '../dom';
 import { svgNode } from '../svg';
 import { sparklineNode } from './sparkline';
 
@@ -153,11 +157,26 @@ export function paintLayers(cell: HTMLElement, layers: readonly Layer[]): void {
   style.backgroundOrigin = layers.length > 0 ? 'border-box' : '';
 }
 
-/** What is drawn in a cell over its background: the lines through it, and the icon of a conditional format. */
-export const drawings = (style: ShownStyle | null): SVGElement[] =>
-  [sparklineOf(style), diagonalNode(style), style?.icon ? iconNode(style, style.icon) : null].filter(
-    (node) => node !== null,
-  );
+/** What is drawn in a cell over its background: a picture, the lines through it, and the icon of a conditional format. */
+export const drawings = (style: ShownStyle | null): Array<SVGElement | HTMLElement> =>
+  [
+    sparklineOf(style),
+    style?.picture ? pictureNode(style, style.picture) : null,
+    diagonalNode(style),
+    style?.icon ? iconNode(style, style.icon) : null,
+  ].filter((node) => node !== null);
+
+/** A picture in place of the cell's value, as large as fits, placed as the cell's text would be. */
+function pictureNode(style: ShownStyle, { image, alt }: CellPicture): HTMLElement {
+  const node = el('img', {
+    className: 'cell-picture',
+    attrs: { src: imageDataUrl(image), alt: alt || t('object.kind.image'), draggable: 'false' },
+  });
+  const across = { left: 'left', center: 'center', right: 'right' }[style.horizontalAlign ?? 'center'];
+  const down = { top: 'top', middle: 'center', bottom: 'bottom' }[style.verticalAlign ?? 'middle'];
+  node.style.objectPosition = `${across} ${down}`;
+  return node;
+}
 
 function sparklineOf(style: ShownStyle | null): SVGElement | null {
   const picture = style?.sparkline?.();

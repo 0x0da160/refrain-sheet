@@ -11,6 +11,7 @@ import { AppState } from '../../../src/app/state';
 import { RsfDocument } from '../../../src/core/rsf/document';
 import type { PageSetup } from '../../../src/core/workbook/page-setup';
 import { buildPrintLayer, type PrintLayer } from '../../../src/ui/print/view';
+import { png } from '../../support/xlsx-drawings';
 
 beforeEach(() => setLocale('en'));
 afterEach(() => {
@@ -132,6 +133,19 @@ describe('the pages of a grid', () => {
   });
 });
 
+describe('the parts of a form over the cells', () => {
+  it('are printed, but for those that are for the screen only', () => {
+    const doc = grid();
+    const own = { kind: 'rect', row: 0, col: 0, dx: 0, dy: 0, width: 80, height: 20 } as const;
+    doc.setObjectsOn(undefined, [
+      { ...own, id: 'a', name: 'Run', text: 'Run', control: { type: 'button', unprinted: true } },
+      { ...own, id: 'b', name: 'Yes', text: 'Yes', control: { type: 'checkbox', state: 'on' } },
+    ]);
+    const shown = [...layer(doc, {}).laid[0].element.querySelectorAll('.sheet-object')];
+    expect(shown.map((node) => node.textContent)).toEqual(['Yes']);
+  });
+});
+
 describe('the texts above and below the cells', () => {
   const setup: PageSetup = { rowBreaks: [2, 4, 6], fit: { across: 1 } };
 
@@ -151,6 +165,33 @@ describe('the texts above and below the cells', () => {
     expect(texts(layer(grid(), { ...setup, ...own, firstPage: 8 }))).toEqual([
       ...['first', 'odd 9', 'even 10', 'odd 11'],
     ]);
+  });
+
+  it('have the pictures of the file in them, behind the cells', () => {
+    const doc = grid();
+    const image = doc.images.add({ type: 'image/png', bytes: png(1) });
+    const picture = { text: 'header', part: 'left', image, width: 72, height: 36 } as const;
+    const setup: PageSetup = {
+      header: '&L&G logo&R&G',
+      footer: '&G',
+      scale: 50,
+      pictures: [
+        { ...picture, crop: { top: 0, right: 50, bottom: 0, left: 0 } },
+        { ...picture, part: 'right', image: 'gone' },
+        { ...picture, text: 'footer', part: 'center', opacity: 0.3 },
+      ],
+    };
+    const [{ element }] = layer(doc, setup).laid;
+    const [left, foot, ...others] = element.querySelectorAll<HTMLElement>('.print-page-picture');
+    expect(others).toEqual([]);
+    expect([left.style.width, left.style.height, left.style.opacity]).toEqual(['48px', '24px', '']);
+    expect(left.querySelector('img')?.style.width).toBe('96px');
+    expect(left.parentElement?.textContent).toBe(' logo');
+    expect(foot.style.opacity).toBe('0.3');
+    expect(foot.querySelector('img')?.src).toMatch(/^data:image\/png;base64,/);
+    expect(element.firstElementChild?.className).toContain('print-page-header');
+    const large = layer(doc, { ...setup, textsKeepSize: true }).laid[0].element;
+    expect(large.querySelector<HTMLElement>('.print-page-picture')?.style.width).toBe('96px');
   });
 
   it('count on over the sheets of a file', () => {

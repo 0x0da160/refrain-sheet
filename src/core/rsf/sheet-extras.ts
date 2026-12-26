@@ -46,6 +46,8 @@ import type { PivotRecord } from '../pivot';
 import { pageSetupFromJson, pageSetupToJson } from './page-setup';
 import { firstPivotFromJson, pivotFromJson, pivotToJson } from './pivot';
 
+export { hasLaterPictures, PICTURE_TYPES_VERSION } from './images';
+
 /** The file-level keys kept here: the sheet folders and the pictures. */
 export interface RsfFileExtras extends RsfFolderList, RsfImageList {}
 

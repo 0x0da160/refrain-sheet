@@ -38,8 +38,8 @@ export interface RawCell {
   hasValue: boolean;
   /** The value is written as an ISO 8601 date, which is one whatever the cell's format. */
   isoDate: boolean;
-  /** The cell holds something its value does not say (a picture in the cell, a linked data type). */
-  hasValueMetadata: boolean;
+  /** What the cell holds beside its value (`rich-values.ts`): the file's `vm`, or 0 for nothing. */
+  valueMetadata: number;
 }
 
 export interface RawRow {
@@ -250,7 +250,7 @@ export function readCell(
     formula: null,
     hasValue: false,
     isoDate: false,
-    hasValueMetadata: scan.attr('vm') !== null,
+    valueMetadata: numAttr(scan.attr('vm')) ?? 0,
   };
   if (scan.empty) {
     return cell;

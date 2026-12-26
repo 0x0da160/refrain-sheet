@@ -34,6 +34,7 @@ import {
   type PrintSettings,
 } from '../../core/print-layout';
 import type { PageSetup } from '../../core/workbook/page-setup';
+import type { SheetImage } from '../../core/workbook/sheet/images';
 import { clipPrintArea, parsePrintArea, printAreaToText } from '../../core/workbook/print-area';
 import { canHoldPageSetup, pageSetupOf, setPageSetup } from '../../app/state/page-setup';
 import { openPrintPanel, type PrintPanelInput } from '../dialogs/print';
@@ -111,10 +112,13 @@ export function buildPrintLayer(
   if (pages === 0) {
     return 'empty';
   }
-  const facts = { file: tab.name, pages, now: new Date() };
+  const { doc } = tab;
+  const image = (id: string): SheetImage | undefined => (isWorkbook(doc) ? doc.images.get(id) : undefined);
+  const facts = { file: tab.name, pages, now: new Date(), image };
   for (const { page, part, place } of placed) {
     if (!page.flows) {
-      page.element.append(...pageTexts(part.setup, page.box, place, facts));
+      // Under the cells, which a picture on the whole page is meant to be behind.
+      page.element.prepend(...pageTexts(part.setup, page.box, place, facts));
     }
   }
   return { laid: placed.map(({ page }) => page), papers, pages };
@@ -146,8 +150,8 @@ function flowingText(part: TextPart, title: string | null, { inner }: PageBox): 
 }
 
 /**
- * Print `tab` with `settings`. Returns why nothing printed, or null once
- * the browser's print has been opened.
+ * Print `tab` with `settings`. Returns why nothing printed, or null when
+ * the browser's print opens, at once or as soon as every picture is read.
  */
 export function printTab(
   state: AppState,
@@ -178,14 +182,23 @@ export function printTab(
     win.removeEventListener('afterprint', cleanup);
   };
   win.addEventListener('afterprint', cleanup);
-  try {
-    win.print();
-  } finally {
-    // `print()` returns once the dialog closes in every current browser;
-    // `afterprint` covers any that return early.
-    if (typeof win.onafterprint === 'undefined') {
-      cleanup();
+  const open = (): void => {
+    try {
+      win.print();
+    } finally {
+      // `print()` returns once the dialog closes in every current browser;
+      // `afterprint` covers any that return early.
+      if (typeof win.onafterprint === 'undefined') {
+        cleanup();
+      }
     }
+  };
+  // The browser prints what it has: a picture the preview did not show is still to be read.
+  const waiting = [...root.querySelectorAll('img')].filter(({ complete }) => !complete);
+  if (waiting.length === 0) {
+    open();
+  } else {
+    void Promise.allSettled(waiting.map(async (picture) => picture.decode())).then(open);
   }
   return null;
 }

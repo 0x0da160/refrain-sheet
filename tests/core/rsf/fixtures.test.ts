@@ -6,12 +6,12 @@
  * encoder and decoder that drift together still pass. These fixtures are
  * committed bytes (tests/fixtures/rsf/), checked two ways:
  *
- *  1. **Decode (the compatibility guarantee).** The committed bytes of both
- *     document versions (`v1/`, `v2/`) must still decode to the input they
+ *  1. **Decode (the compatibility guarantee).** The committed bytes of every
+ *     document version (`v1/`, `v2/`, `v3/`) must still decode to the input they
  *     were written from. A fixture is never rewritten: a file saved by a
  *     release must open in every later release that reads its version.
  *  2. **Encode (output stability).** Encoding the same input must still
- *     reproduce the fixture of the version this release writes (`v2/`)
+ *     reproduce the fixture of the versions this release writes (`v2/`, `v3/`)
  *     byte-for-byte — for the compressed fixtures this also pins the embedded
  *     WASM codec's output (src/generated/). An intentional output change fails
  *     here: keep the old fixture (its decode check stays), mark its `encodes`
@@ -44,6 +44,15 @@ import type { ValidationRule } from '../../../src/core/workbook/validation/rule'
 import type { ChartSpec } from '../../../src/core/workbook/sheet/charts';
 import type { SheetObject } from '../../../src/core/workbook/sheet/objects';
 
+/** A GIF of one red pixel, and a BMP of one red pixel. */
+const FIXTURE_GIF = new Uint8Array([
+  ...[0x47, 0x49, 0x46, 0x38, 0x39, 0x61, 1, 0, 1, 0, 0x80, 0, 0, 0xff, 0, 0, 0, 0, 0],
+  ...[0x2c, 0, 0, 0, 0, 1, 0, 1, 0, 0, 2, 2, 0x44, 1, 0, 0x3b],
+]);
+const FIXTURE_BMP = new Uint8Array([
+  ...[0x42, 0x4d, 58, 0, 0, 0, 0, 0, 0, 0, 54, 0, 0, 0, 40, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 24, 0],
+  ...[0, 0, 0, 0, 4, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0xff, 0],
+]);
 /** A 2 × 1 PNG (a red and a blue pixel). */
 const FIXTURE_PNG = new Uint8Array([
   137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82, 0, 0, 0, 2, 0, 0, 0, 1, 8, 2, 0, 0, 0, 123,
@@ -1396,6 +1405,78 @@ const writtenCases: FixtureCase[] = [
     },
   },
   {
+    // The pictures above and below the cells of a page (`pageSetup.pictures`), one with every setting.
+    file: 'page-pictures.rsf',
+    engine: 'wasm',
+    encodes: true,
+    data: {
+      delimiter: ',',
+      activeSheetId: 's1',
+      sheets: [
+        {
+          ...{ id: 's1', name: 'Logo', rowCount: 3, columnCount: 2 },
+          cells: [[0, 0, 'Item']],
+          pageSetup: {
+            header: '&L&G',
+            first: { header: '&C&G', footer: '' },
+            pictures: [
+              { text: 'header', part: 'left', image: 'logo', width: 24, height: 17.25 },
+              {
+                ...{ text: 'firstHeader', part: 'center', image: 'logo', width: 300, height: 200 },
+                crop: { top: 0, right: 12.5, bottom: 25, left: 0 },
+                opacity: 0.3,
+              },
+            ],
+          },
+        },
+      ],
+      images: [{ id: 'logo', type: 'image/png', bytes: FIXTURE_PNG }],
+    },
+  },
+  {
+    // The parts of a form over the cells (an object's `control`), one with every setting.
+    file: 'controls.rsf',
+    engine: 'wasm',
+    encodes: true,
+    data: {
+      delimiter: ',',
+      activeSheetId: 's1',
+      sheets: [
+        {
+          ...{ id: 's1', name: 'Form', rowCount: 8, columnCount: 4 },
+          cells: [[0, 0, 'Item']],
+          objects: [
+            {
+              ...{
+                id: 'o1',
+                name: 'Button',
+                kind: 'rect',
+                row: 1,
+                col: 1,
+                dx: 2,
+                dy: 3,
+                width: 90,
+                height: 24,
+              },
+              ...{
+                fill: '#f0f0f0',
+                stroke: '#8c8c8c',
+                text: 'Run',
+                control: { type: 'button' },
+                lockEdit: true,
+              },
+            },
+            {
+              ...{ id: 'o2', name: 'Yes', kind: 'rect', row: 3, col: 1, dx: 0, dy: 0, width: 90, height: 20 },
+              ...{ fill: 'none', stroke: 'none', text: 'Yes' },
+              control: { type: 'checkbox', state: 'mixed', unprinted: true },
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
     // Sparklines (`sparklines`), one with every setting and one with none, on a
     // locked worksheet that shows no zeros (`hidesZeros`) and has cells to fill
     // in (`unlocked`).
@@ -1767,6 +1848,31 @@ const cases: FixtureCase[] = [
     .filter((c) => c.encodes)
     .map((c) => ({ ...c, file: `v2/${c.file.replace('-compact', '')}` })),
   ...newCases.map((c) => ({ ...c, file: `v2/${c.file}` })),
+  // The pictures only this version may have.
+  {
+    file: 'v3/pictures.rsf',
+    engine: 'wasm',
+    encodes: true,
+    data: {
+      delimiter: ',',
+      activeSheetId: 's1',
+      sheets: [
+        {
+          ...{ id: 's1', name: 'Pictures', rowCount: 4, columnCount: 2 },
+          cells: [
+            [0, 0, 'Logo'],
+            [0, 1, '=PICTURE("p1", "The logo")'],
+            [1, 1, '=PICTURE("p2")'],
+            [2, 1, '=B1'],
+          ],
+        },
+      ],
+      images: [
+        { id: 'p1', type: 'image/gif', bytes: FIXTURE_GIF },
+        { id: 'p2', type: 'image/bmp', bytes: FIXTURE_BMP },
+      ],
+    },
+  },
 ];
 
 function loadFixture(file: string, encode: () => Uint8Array): Uint8Array {
@@ -1788,7 +1894,7 @@ function withEngine<T>(engine: CsvEngineName, run: () => T): T {
   }
 }
 
-describe('frozen .rsf fixtures (document versions 1 and 2)', () => {
+describe('frozen .rsf fixtures (document versions 1 to 3)', () => {
   beforeAll(async () => {
     // Compressed fixtures need the embedded WASM codec engine.
     await initCsvEngine();

@@ -8,7 +8,7 @@
  */
 import { type EditorDocument, isWorkbook } from '../../core/editor-document';
 import type { RsfDocument } from '../../core/rsf/document';
-import { type ShownLook, shownStyle, shownText } from '../../core/workbook/conditional/shown';
+import { cellPicture, type ShownLook, shownStyle, shownText } from '../../core/workbook/conditional/shown';
 import { hiddenLines } from '../../core/workbook/hidden-lines';
 import {
   type CellLook,
@@ -59,13 +59,21 @@ function lookWith(doc: RsfDocument, sheet: Worksheet, rows: ShownLines, cols: Sh
     sheet.conditionalFormats.length > 0
       ? (row: number, col: number) => shownStyle(doc, sheet, row, col, look(row, col))
       : look;
-  if (sheet.sparklines.length === 0) {
-    return shown;
+  const charted: ShownLook =
+    sheet.sparklines.length > 0
+      ? (row, col) => {
+          const own = findSparkline(sheet.sparklines, row, col);
+          const style = shown(row, col);
+          return own ? { ...style, sparkline: () => sparklinePicture(doc, sheet, own, row, col) } : style;
+        }
+      : shown;
+  if (doc.images.size === 0) {
+    return charted;
   }
   return (row, col) => {
-    const own = findSparkline(sheet.sparklines, row, col);
-    const style = shown(row, col);
-    return own ? { ...style, sparkline: () => sparklinePicture(doc, sheet, own, row, col) } : style;
+    const picture = cellPicture(doc, sheet, row, col);
+    const style = charted(row, col);
+    return picture ? { ...style, picture } : style;
   };
 }
 

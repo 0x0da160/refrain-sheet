@@ -134,12 +134,18 @@ export class Placement {
 
   /** The corner `name` of an anchor at a point: the cell it is in, and how far into it. */
   corner(name: 'from' | 'to', x: number, y: number): string {
-    const [col, colOff] = locate(x, (c) => this.left(c), MAX_COLS);
-    const [row, rowOff] = locate(y, (r) => this.top(r), MAX_ROWS);
+    const { row, col, dx, dy } = this.cellAt(x, y);
     return (
-      `<xdr:${name}><xdr:col>${col}</xdr:col><xdr:colOff>${emu(colOff)}</xdr:colOff>` +
-      `<xdr:row>${row}</xdr:row><xdr:rowOff>${emu(rowOff)}</xdr:rowOff></xdr:${name}>`
+      `<xdr:${name}><xdr:col>${col}</xdr:col><xdr:colOff>${emu(dx)}</xdr:colOff>` +
+      `<xdr:row>${row}</xdr:row><xdr:rowOff>${emu(dy)}</xdr:rowOff></xdr:${name}>`
     );
+  }
+
+  /** The cell a point is in, and how far into it. */
+  cellAt(x: number, y: number): CellPoint {
+    const [col, dx] = locate(x, (c) => this.left(c), MAX_COLS);
+    const [row, dy] = locate(y, (r) => this.top(r), MAX_ROWS);
+    return { row, col, dx, dy };
   }
 
   private left(col: number): number {

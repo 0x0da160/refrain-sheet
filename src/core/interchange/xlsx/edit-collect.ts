@@ -29,6 +29,7 @@ import type { SheetOrganization } from '../../workbook/sheet/folders';
 import {
   isLineKind,
   objectListsEqual,
+  type SheetObject,
   type SheetObjectKind,
   wholePixels,
 } from '../../workbook/sheet/objects';
@@ -706,9 +707,31 @@ function changedFeatures(
   );
   if (objects) {
     const { goneObjects: gone, base } = before;
-    edit.objects = { before: objects.map(wholePixels), now, places: base.places, gone };
+    const [was, is] = [objects.map(wholePixels), now].map((all) => all.filter(({ control }) => !control));
+    if (!objectListsEqual(was, is)) edit.objects = { before: was, now: is, places: base.places, gone };
+    edit.controls = changedControls(objects.map(wholePixels), now);
   }
   return Object.values(edit).some((value) => value !== undefined) ? edit : null;
+}
+
+/** The controls that are new, gone or something else, but for the locks, which the file does not have. */
+function changedControls(
+  before: readonly SheetObject[],
+  now: readonly SheetObject[],
+): SheetObject[] | undefined {
+  const texts = (objects: readonly SheetObject[]): Map<string, SheetObject> =>
+    new Map(
+      objects.flatMap((object) => {
+        const own = { ...object, lockEdit: undefined, lockPosition: undefined };
+        return object.control ? [[JSON.stringify(own), object]] : [];
+      }),
+    );
+  const [was, is] = [texts(before), texts(now)];
+  const changed = [
+    ...[...is].filter(([own]) => !was.has(own)),
+    ...[...was].filter(([own, { id }]) => !is.has(own) && !now.some((object) => object.id === id)),
+  ];
+  return changed.length > 0 ? changed.map(([, object]) => object) : undefined;
 }
 
 function changedComments(sheet: Worksheet, before: SheetBefore): CommentChange[] {

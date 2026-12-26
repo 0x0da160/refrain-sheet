@@ -77,7 +77,7 @@
 .print-page-text {
   position: absolute;
   display: grid;
-  grid-template-columns: 1fr auto 1fr;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   gap: 1em;
   line-height: 1.2;
 }
@@ -91,7 +91,15 @@
 }
 
 .print-page-text > :nth-child(3) {
+  justify-self: end; /* what is wider than its part goes on over the others, not off the page */
   text-align: right;
+}
+
+/* On the line of the text beside it, like a letter of its size. */
+.print-page-picture {
+  position: relative;
+  display: inline-block;
+  vertical-align: bottom;
 }
 
 .print-page-footer {

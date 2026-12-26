@@ -193,7 +193,7 @@ describe('objects read from an .xlsx file', () => {
 
   it('gives a shape it does not have the nearest one, and leaves out a picture it cannot show', async () => {
     const book = await read(anchor(shape('<a:prstGeom prst="gear6"/>'), 0, 0) + anchor(picture(), 0, 4), {
-      parts: { 'xl/media/image1.png': new TextEncoder().encode('GIF89a') },
+      parts: { 'xl/media/image1.png': new TextEncoder().encode('II*\0') },
     });
     expect(only(book).kind).toBe('rect');
     expect(book.losses).toEqual(['picture: 1 at S!A5', 'shapeDetail: 1 at S!A1']);

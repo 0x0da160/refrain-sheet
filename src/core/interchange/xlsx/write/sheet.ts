@@ -128,6 +128,11 @@ export class SheetWriter implements SheetOutput {
     this.push(col, s, formulaCell(formulaAt(formula, this.row), result, block));
   }
 
+  picture(col: number, vm: number, style: CellStyle | null, formula?: StoredFormula, block?: string): void {
+    const s = this.styles.cellIndex({ style, sheet: this.defaults });
+    this.push(col, s, pictureCell(vm, formula && formulaAt(formula, this.row), block));
+  }
+
   columnPixels(col: number, paper?: number): number {
     return this.widths.pixels(col, paper);
   }
@@ -242,6 +247,16 @@ export function formulaCell(formula: string, result: FormulaValue, block?: strin
     `${escapeXml(formula)}</f>${known ? cached(result) : ''}</c>`
   );
 }
+
+/** A cell that stands for a picture, from its attributes after the style to its end; see {@link formulaCell}. */
+export function pictureCell(vm: number, formula?: string, block?: string, fixed = false): string {
+  const cell =
+    formula === undefined ? ` t="e">${cached(PICTURE)}</c>` : formulaCell(formula, PICTURE, block, fixed);
+  return ` vm="${vm}"${cell}`;
+}
+
+/** What the cell of a picture holds for applications that do not know of any. */
+export const PICTURE: FormulaValue = { type: 'error', code: '#VALUE!' };
 
 function joined(area: Area | null, row: number, col: number): Area {
   return area

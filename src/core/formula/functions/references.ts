@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: MIT
 /**
- * The size of a range, a cell's address as text, and values that lead somewhere.
+ * The size of a range, a cell's address as text, and values that lead somewhere
+ * or stand for a picture.
  */
 import { linkedValue } from '../linked-value';
+import { pictureValue } from '../picture-value';
 import { columnLabel, MAX_REF_COLUMN, MAX_REF_ROW, quoteSheetName } from '../refs';
 import { numberValue, textValue } from '../value';
 import { EACH, type FunctionDef, functionGroup } from './contract';
@@ -54,6 +56,23 @@ def({
     return shown.type === 'error'
       ? shown
       : linkedValue(shown.type === 'empty' ? numberValue(0) : shown, target.s);
+  },
+});
+
+def({
+  name: 'PICTURE',
+  minArgs: 1,
+  maxArgs: 2,
+  signature: 'PICTURE(picture_id, [alt_text])',
+  example: '=PICTURE("img-0123456789abcdef-4k", "Logo")',
+  category: 'lookup',
+  perCell: EACH,
+  call: ([id, alt]) => {
+    const [name, text] = [textOf(id), alt ? textOf(alt) : { ok: true as const, s: '' }];
+    if (!name.ok) {
+      return name.error;
+    }
+    return text.ok ? pictureValue(name.s, text.s) : text.error;
   },
 });
 

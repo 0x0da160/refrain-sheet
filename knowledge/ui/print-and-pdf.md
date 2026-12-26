@@ -107,7 +107,9 @@ number of pages.
 
 The texts above and below the cells keep the codes of the format (`&P` the page
 number, `&N` the number of pages, `&D`, `&T`, `&F`, `&A`, and those for a font, a
-size, a color, bold and so on), which `src/core/workbook/page-text.ts` reads. The
+size, a color, bold and so on), which `src/core/workbook/page-text.ts` reads. `&G` is
+a picture an `.xlsx` file came with (`src/core/workbook/page-pictures.ts`), drawn
+behind the cells, as a watermark is; the app does not add one. The
 app draws them itself, so the browser's own header and footer can be turned off
 in its dialog.
 
@@ -153,7 +155,6 @@ points to the browser's print dialog.
 
 One print lays out at most 200,000 cells, those of repeated rows and columns
 included, and 20,000 pages; a larger one is refused with a message suggesting a
-selection. Pictures in a header or footer (`&G`) and the settings of `.xlsx` files
-for black and white, drafts, comments and errors stay in the file and do nothing
-here. Locked (unreadable) sheets, once they
+selection. The settings of `.xlsx` files for black and white, drafts, comments and
+errors stay in the file and do nothing here. Locked (unreadable) sheets, once they
 exist, are left out.

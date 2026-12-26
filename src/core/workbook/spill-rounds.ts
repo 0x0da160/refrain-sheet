@@ -27,6 +27,7 @@ import {
   SpillPlacement,
 } from '../formula/spill';
 import { valueTarget } from '../formula/linked-value';
+import { valuePicture } from '../formula/picture-value';
 import type { FormulaValue, ValueGrid } from '../formula/value';
 import { CellMarks } from './cell/marks';
 import type { FormulaRun } from './formula-runs';
@@ -485,7 +486,7 @@ function sameResult(a: ArrayResult['grid'], b: ArrayResult['grid']): boolean {
   );
 }
 
-/** Whether two values are the same one, or are equal and lead nowhere (see `linked-value.ts`). */
+/** Whether two values are the same one, or are equal, lead to the same place and stand for the same picture. */
 function sameValue(a: FormulaValue, b: FormulaValue): boolean {
   return (
     a === b ||
@@ -493,6 +494,7 @@ function sameValue(a: FormulaValue, b: FormulaValue): boolean {
       (a.type === 'error'
         ? a.code === (b as { code: string }).code
         : a.type === 'empty' || a.value === (b as { value: unknown }).value) &&
-      valueTarget(a) === valueTarget(b))
+      valueTarget(a) === valueTarget(b) &&
+      valuePicture(a) === valuePicture(b))
   );
 }

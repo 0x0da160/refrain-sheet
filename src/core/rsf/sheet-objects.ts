@@ -10,6 +10,7 @@ import type { OutlinePart } from '../workbook/shape';
 import { gradientFromJson, gradientToJson, runsFromJson, runsToJson } from './cell-style';
 import { chartFromJson, chartToJson } from './sheet-charts';
 import { objectRuns } from '../workbook/sheet/object-text';
+import { toControl } from '../workbook/sheet/controls';
 import type { LinkGoal } from '../workbook/sheet/links';
 import {
   MAX_OBJECT_TEXT_LENGTH,
@@ -32,6 +33,7 @@ const OPTIONAL_KEYS = [
   'image',
   'crop',
   'aspectFree',
+  'control',
   'fill',
   'stroke',
   'strokeWidth',
@@ -95,7 +97,7 @@ export function objectsToJson(objects: readonly SheetObject[]): Json[] {
 }
 
 /** `{ "top", "right", "bottom", "left" }`, copied to exactly those keys (ranges are checked with the object). */
-function cropFromJson(value: unknown, fail: Fail): ObjectCrop {
+export function cropFromJson(value: unknown, fail: Fail): ObjectCrop {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) {
     return fail();
   }
@@ -164,6 +166,9 @@ export function objectsFromJson(value: unknown, rows: number, cols: number, fail
     }
     if (entry.crop !== undefined) {
       object.crop = cropFromJson(entry.crop, fail);
+    }
+    if (entry.control !== undefined) {
+      object.control = toControl(entry.control) ?? fail();
     }
     if (entry.link !== undefined) {
       object.link = linkFromJson(entry.link, fail);

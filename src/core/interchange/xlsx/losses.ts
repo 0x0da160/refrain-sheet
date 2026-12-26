@@ -70,6 +70,7 @@ export const XLSX_EXPORT_LOSSES = [
   'picture',
   'chart',
   'pageBreaks',
+  'controlChoices',
 ] as const;
 export type XlsxExportLossKind = (typeof XLSX_EXPORT_LOSSES)[number];
 

@@ -3,6 +3,7 @@
  * Edit > Insert Copied Cells / Rows / Columns: shift the existing cells out
  * of the way and insert the most recent copy, as one undoable operation.
  */
+import { isWorkbook } from '../../core/editor-document';
 import { columnLabel, isFormula, shiftFormulaRefs } from '../../core/formula';
 import { forEachIndexSliced } from '../../core/scheduler';
 import type { Selection, Tab } from '../state';
@@ -157,6 +158,9 @@ export class InsertCopiedCommands {
     const { matrix, origin } = copied;
     const height = matrix.length;
     const width = matrix[0].length;
+    if (isWorkbook(tab.doc)) {
+      this.core.bringPictures(tab.doc, matrix);
+    }
     if (height * width <= LARGE_OP_CELLS) {
       return copied;
     }

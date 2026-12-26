@@ -27,6 +27,7 @@ import {
 } from '../core/workbook/cell/text-fit';
 import { type Spill, spillsIn } from '../core/workbook/cell/text-spill';
 import type { JoinedCell } from '../core/workbook/merged-layout';
+import type { SheetImage } from '../core/workbook/sheet/images';
 import {
   layoutStyledRangeForImage,
   type CellVisualStyle,
@@ -34,9 +35,10 @@ import {
   type VisualDisplaySource,
 } from '../core/screenshot-layout';
 import { type ShownLook, shownStyle } from '../core/workbook/conditional/shown';
-import { type Box, paintFill, paintIcon, paintLines, paintSparkline } from './cell-canvas';
+import { type Box, paintFill, paintIcon, paintLines, paintPicture, paintSparkline } from './cell-canvas';
 import { paintText, type TextPen } from './cell-canvas-text';
 import { CellMeasurer, type SheetFont, sheetFontOf, widthOfText } from './cell-measure';
+import { imageDataUrl, loadedImage } from './picture-image';
 import type { Tab } from './state';
 import { hiddenLinesOn } from './state/hidden-lines';
 import { shownValue } from './state/shown-look';
@@ -303,11 +305,24 @@ export async function renderStyledRangeToPng(
   ctx.scale(scale, scale);
   ctx.fillStyle = appearance.cellBg;
   ctx.fillRect(0, 0, width, height);
-  paintCells(ctx, studio, rowHeights, appearance);
+  paintCells(ctx, studio, rowHeights, appearance, await loadPictures(layout));
 
   return new Promise((resolve) => {
     canvas.toBlob((blob) => resolve(blob), 'image/png');
   });
+}
+
+/** The pictures in the cells, ready to be drawn; one the browser cannot show is left out. */
+async function loadPictures({
+  styles,
+}: StyledImageLayout): Promise<ReadonlyMap<SheetImage, HTMLImageElement>> {
+  const loaded = new Map<SheetImage, HTMLImageElement>();
+  const images = new Set(styles.flat().flatMap(({ look }) => (look?.picture ? [look.picture.image] : [])));
+  for (const image of images) {
+    const element = await loadedImage(imageDataUrl(image));
+    if (element) loaded.set(image, element);
+  }
+  return loaded;
 }
 
 /** Paint the cells in three passes, so that no fill is over a line or a text of the cell beside it. */
@@ -316,6 +331,7 @@ function paintCells(
   studio: Studio,
   rowHeights: number[],
   appearance: GridAppearance,
+  pictures: ReadonlyMap<SheetImage, HTMLImageElement>,
 ): void {
   const { layout, measurer, zoom, wraps } = studio;
   const { colWidths, matrix, styles } = layout;
@@ -342,6 +358,8 @@ function paintCells(
   for (const { style, box } of cells) {
     paintFill(ctx, style, box, colorOf(style));
     paintSparkline(ctx, style, box, zoom);
+    const picture = style.look?.picture && pictures.get(style.look.picture.image);
+    if (picture) paintPicture(ctx, style, box, picture);
     paintIcon(ctx, style, box, measurer.size(style.look) * ICON_SIZE, 4 * zoom);
   }
   const pen: TextPen = {

@@ -7,6 +7,7 @@ import { newXlsxSheet, newXlsxStrings } from '../../../csv/engine';
 import { sliceTimer } from '../../../scheduler';
 import type { DisplayLanguageId } from '../../../workbook/display-language';
 import type { Area } from '../area';
+import { CellPictures } from './cell-pictures';
 import { PackageWriter } from './package';
 import { SharedStrings, STRINGS_HEAD } from './shared-strings';
 import { CoreSheetWriter } from './sheet-core';
@@ -44,15 +45,6 @@ export function fileSheetNames(names: readonly string[], others: readonly string
   });
 }
 
-/** The one kind of cell metadata written: a formula whose result spills over the cells beside it. */
-const METADATA =
-  `<metadata xmlns="${SPREADSHEET_NS}" xmlns:xda="http://schemas.microsoft.com/office/spreadsheetml/2017/dynamicarray">` +
-  '<metadataTypes count="1"><metadataType name="XLDAPR" minSupportedVersion="120000" copy="1" pasteAll="1" ' +
-  'pasteValues="1" merge="1" splitFirst="1" rowColShift="1" clearFormats="1" clearComments="1" assign="1" ' +
-  'coerce="1" cellMeta="1"/></metadataTypes><futureMetadata name="XLDAPR" count="1"><bk><extLst>' +
-  '<ext uri="{bdbb8cdc-fa1e-496e-a857-3c3f30c029c3}"><xda:dynamicArrayProperties fDynamic="1" fCollapsed="0"/>' +
-  '</ext></extLst></bk></futureMetadata><cellMetadata count="1"><bk><rc t="1" v="0"/></bk></cellMetadata></metadata>';
-
 export class WorkbookWriter {
   readonly pack = new PackageWriter();
   /** The cells' text: in the Rust core, or here where it cannot run. */
@@ -65,6 +57,8 @@ export class WorkbookWriter {
   readonly digit: number;
   /** Set when a worksheet has a formula that spills. */
   hasSpills = false;
+  /** The pictures that stand in cells. */
+  readonly cellPictures = new CellPictures();
   private readonly definedNames: string[] = [];
 
   constructor(
@@ -134,9 +128,13 @@ export class WorkbookWriter {
       pack.relate(WORKBOOK, 'sharedStrings', 'xl/sharedStrings.xml');
       pack.add('xl/sharedStrings.xml', 'sharedStrings', strings);
     }
-    if (this.hasSpills) {
+    const { cellPictures, hasSpills } = this;
+    if (hasSpills || !cellPictures.isEmpty) {
       pack.relate(WORKBOOK, 'sheetMetadata', 'xl/metadata.xml');
-      pack.add('xl/metadata.xml', 'sheetMetadata', METADATA);
+      pack.add('xl/metadata.xml', 'sheetMetadata', cellPictures.metadata(hasSpills));
+    }
+    if (!cellPictures.isEmpty) {
+      cellPictures.write(pack, WORKBOOK);
     }
     return pack.zip();
   }

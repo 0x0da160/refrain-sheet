@@ -255,6 +255,7 @@ exports[`core export surface > keeps every core module exporting the same names 
     "sheetNameNeedsQuoting",
     "shiftFormulaRefs",
     "signatureParameter",
+    "valuePicture",
     "valueTarget",
   ],
   "formula-criteria": [
@@ -901,6 +902,7 @@ exports[`recalculation corpus > evaluates every non-volatile function example id
   "PHI =PHI(0.75)": "0.301137432154804",
   "PHONETIC =PHONETIC(A1)": "",
   "PI =PI()": "3.14159265358979",
+  "PICTURE =PICTURE("img-0123456789abcdef-4k", "Logo")": "Logo",
   "PMT =PMT(0.03/12, 36, 1000000)": "-29081.2096306523",
   "POISSON =POISSON(2, 5, TRUE)": "0.124652019483081",
   "POISSON.DIST =POISSON.DIST(2, 5, TRUE)": "0.124652019483081",

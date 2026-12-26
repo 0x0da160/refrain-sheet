@@ -4,8 +4,8 @@
  * stands on the left, in the center and on the right, told apart by codes, as
  * it is written in `.xlsx` files: `&L`, `&C` and `&R` begin a part, `&P` is
  * the page number, `&N` the number of pages, `&D` and `&T` today's date and
- * the time, `&F` the name of the file, `&A` that of the sheet, and `&&` an
- * ampersand. Others change how the text after them looks: `&B` bold, `&14`
+ * the time, `&F` the name of the file, `&A` that of the sheet, `&G` a picture
+ * (`page-pictures.ts`), and `&&` an ampersand. Others change how the text after them looks: `&B` bold, `&14`
  * its size in points, `&"Arial,Bold"` its font, `&KFF0000` its color.
  */
 
@@ -14,7 +14,7 @@ export const PAGE_PARTS: readonly PagePart[] = ['left', 'center', 'right'];
 const PART_CODES: Readonly<Record<PagePart, string>> = { left: '&L', center: '&C', right: '&R' };
 
 /** What is only known when the page is printed. */
-export type PageField = 'page' | 'pages' | 'date' | 'time' | 'file' | 'sheet';
+export type PageField = 'page' | 'pages' | 'date' | 'time' | 'file' | 'sheet' | 'picture';
 
 interface PageTextLook {
   readonly font?: string;
@@ -42,6 +42,7 @@ const FIELDS: Readonly<Record<string, PageField>> = {
   T: 'time',
   F: 'file',
   A: 'sheet',
+  G: 'picture',
 };
 /** A number right after a page number is added to it. */
 const ADDED = /^([+-])(\d+)/;
@@ -98,7 +99,7 @@ function lookOfFont(look: PageTextLook, text: string): PageTextLook {
   };
 }
 
-/** The pieces of one part of a text, each with one look. Codes without a meaning here, such as a picture's, are left out. */
+/** The pieces of one part of a text, each with one look. Codes without a meaning are left out. */
 export function readPageText(part: string): PageTextRun[] {
   const runs: PageTextRun[] = [];
   let look: PageTextLook = {};

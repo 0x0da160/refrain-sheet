@@ -30,7 +30,7 @@ import {
   sheetTail,
   turnOf,
 } from '../sheet/frame';
-import { formulaCell, isPlain, numberUnits } from './sheet';
+import { formulaCell, isPlain, numberUnits, pictureCell } from './sheet';
 import type { SheetDefaults, StyleTable } from './styles';
 import { escapeXml } from '../xml';
 import type { PackedPart } from '../zip';
@@ -218,6 +218,12 @@ export class CoreSheetWriter implements SheetOutput {
     if (result.type === 'number') {
       this.number(result.value);
     }
+  }
+
+  picture(col: number, vm: number, style: CellStyle | null, formula?: StoredFormula, block?: string): void {
+    const made = pictureCell(vm, formula && formulaAt(formula, this.row), block);
+    this.put(Kind.Made | (col << 16), this.look(style).index, 0, made.length);
+    this.add(made);
   }
 
   columnPixels(col: number, paper?: number): number {

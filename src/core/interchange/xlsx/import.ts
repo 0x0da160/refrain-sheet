@@ -16,9 +16,12 @@
 import { DEFAULT_DISPLAY_LANGUAGE, type DisplayLanguageId } from '../../workbook/display-language';
 import { NEW_DOC_COLS, NEW_DOC_ROWS, RsfDocument } from '../../rsf/document';
 import { yieldToBrowser } from '../../scheduler';
+import { ImageStore } from '../../workbook/sheet/images';
+import { MAX_SHEET_OBJECTS } from '../../workbook/sheet/objects';
 import { MAX_IMPORTED_CELLS } from '../import-limits';
 import { addFeatures, addFilters, addMerges, type LoadedSheet, reachOf } from './read/features';
 import { type ReadComment, readComments } from './read/comments';
+import { readControls } from './read/controls';
 import { readDrawing, type ReadObject } from './read/drawing';
 import { asWorksheet } from './patch/chart-sheet';
 import type { ObjectPlaces } from './patch/drawing';
@@ -26,6 +29,7 @@ import { LossLog, XLSX_IMPORT_LOSSES, type XlsxLoss } from './losses';
 import { decodeText, XlsxPackage } from './package';
 import { checkResults } from './result-check';
 import { type BookContext, noTotals, SheetBuilder } from './sheet/build';
+import { RichValues } from './read/rich-values';
 import { type RawSheet, readSheetPart } from './read/sheet';
 import { scanSharedStrings, scanSheetPart } from './sheet/scan';
 import { readSharedStrings, type SharedString } from './read/strings';
@@ -110,13 +114,16 @@ async function readWorkbook(
   const stylesXml = relatedXml(pack, book, 'styles');
   const styles = readStyles(stylesXml, relatedXml(pack, book, 'theme'), language);
   const lookOf = tableLooks(stylesXml, styles.palette);
+  const pictures: BookContext['pictures'] = new Map();
   const context: BookContext = {
     styles,
     language,
     date1904: book.date1904,
     staleResults: book.staleResults,
     losses,
-    pictures: new Map(),
+    pictures,
+    rich: new RichValues(pack, book.path, pictures),
+    cellImages: new ImageStore(),
     totals: noTotals(),
   };
   const read: ReadSheet[] = [];
@@ -134,6 +141,7 @@ async function readWorkbook(
     return fail('too-large');
   }
   const doc = RsfDocument.fromSheetValues(name, values, language);
+  doc.images.load(context.cellImages.entries());
   const sheets = read.map((sheet, i): LoadedSheet => ({ ...sheet, sheet: doc.sheets[i], places: new Map() }));
   for (const loaded of sheets) {
     await yieldToBrowser();
@@ -142,7 +150,7 @@ async function readWorkbook(
   }
   addFilters(doc, losses, sheets);
   await checkResults(doc, sheets, { stale: book.staleResults, iterative: book.iterative, losses });
-  addFeatures({ pack, book, doc, styles: context.styles, losses }, sheets);
+  addFeatures({ pack, book, doc, styles, losses, pictures }, sheets);
   if (pack.has('xl/vbaProject.bin')) {
     losses.add('macro');
   }
@@ -219,22 +227,25 @@ async function readSheet(
   const { builder, raw } = cells;
   builder.parts = raw.parts;
   const drawing = pack.partOf(source.path, raw.parts.get('drawing')?.[0]?.attrs.id);
+  const { geometry } = builder;
+  const objects = drawing
+    ? readDrawing({
+        ...{ pack, path: drawing, geometry, losses },
+        palette: styles.palette,
+        scope: source.scope,
+        sheet: source.name,
+        pictures: context.pictures,
+      })
+    : [];
+  const controls = readControls({
+    ...{ pack, path: source.path, parts: raw.parts, sheet: source.name, geometry, losses },
+    room: MAX_SHEET_OBJECTS - objects.length,
+  });
   return {
     source,
     builder,
     comments: readComments(pack, source.path, source.name, losses),
-    objects: drawing
-      ? readDrawing({
-          pack,
-          path: drawing,
-          palette: styles.palette,
-          scope: source.scope,
-          sheet: source.name,
-          geometry: builder.geometry,
-          pictures: context.pictures,
-          losses,
-        })
-      : [],
+    objects: [...objects, ...controls],
   };
 }
 
@@ -243,9 +254,13 @@ function sizeSheets(
   sheets: readonly ReadSheet[],
 ): Array<{ name: string; rows: string[][]; columnCount: number }> | null {
   const sizes = sheets.map((sheet) => {
-    const reach = reachOf(sheet);
-    const blank = sheet.builder.isEmpty && reach.rows === 0;
-    return sheet.builder.size(blank ? { rows: NEW_DOC_ROWS, cols: NEW_DOC_COLS } : reach);
+    const { rows, cols } = reachOf(sheet);
+    // One without a cell, also one that has only a button or a picture, is as large as a new one.
+    return sheet.builder.size(
+      sheet.builder.isEmpty && (rows === 0 || sheet.objects.length > 0)
+        ? { rows: Math.max(NEW_DOC_ROWS, rows), cols: Math.max(NEW_DOC_COLS, cols) }
+        : { rows, cols },
+    );
   });
   if (sizes.reduce((sum, { rows, cols }) => sum + rows * cols, 0) > MAX_IMPORTED_CELLS) {
     return null;

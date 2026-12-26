@@ -15,7 +15,9 @@ import type { RsfDocument } from '../../rsf/document';
 import type { SheetImage } from '../../workbook/sheet/images';
 import type { Worksheet } from '../../workbook/worksheet';
 import type { SliceOptions } from '../../scheduler';
+import { cellPictureIds } from '../../workbook/cell-pictures';
 import { type GridWriteContext, writeGrid } from './write/grid';
+import { WrittenPictures } from './write/pictures';
 import { LossLog, XLSX_EXPORT_LOSSES, type XlsxExportLossKind, type XlsxLoss } from './losses';
 import type { SheetLook } from './sheet/frame';
 import { TableNames } from './write/sheet-tables';
@@ -102,14 +104,15 @@ export async function exportWorkbook(
       losses.add('sheetName', names[i]);
     }
   });
+  const book = new WorkbookWriter(names, options.font, doc.displayLanguage);
+  const toPng = options.toPng ?? (() => Promise.resolve(null));
   const ctx: GridWriteContext = {
     doc,
-    book: new WorkbookWriter(names, options.font, doc.displayLanguage),
+    book,
     losses,
     active: doc.shownFrom(doc.activeSheetId) ?? doc.activeSheetId,
     values: options.values,
-    toPng: options.toPng ?? (() => Promise.resolve(null)),
-    pictures: new Map(),
+    pictures: new WrittenPictures(doc.images, book.pack, toPng),
     counts: { drawing: 0, chart: 0, comments: 0, table: 0 },
     tableNames: new TableNames(),
   };
@@ -136,6 +139,12 @@ async function writeSheets(
   const { doc, losses } = ctx;
   const total = doc.sheets.reduce((sum, sheet) => sum + sheet.rowCount, 0);
   let done = 0;
+  // Before any cell: a formula may show the picture of a cell further on.
+  const inCells = doc.images.size > 0 ? doc.sheets.flatMap((sheet) => [...cellPictureIds(sheet)]) : [];
+  for (const id of new Set(inCells)) {
+    const part = await ctx.pictures.of(id);
+    if (part) ctx.book.cellPictures.add(id, part.bitmap);
+  }
   for (const [i, sheet] of doc.sheets.entries()) {
     const look = lookOf(sheet);
     if (sheet.kind !== 'grid') {

@@ -140,7 +140,7 @@ function sheetPart(
   const active = sheet === doc.activeSheet;
   const hidden = { rows: hiddenLinesOn(sheet, 'row'), cols: hiddenLinesOn(sheet, 'col') };
   const objects = sheet.objects
-    .filter((o) => !o.hidden)
+    .filter((o) => !o.hidden && !o.control?.unprinted)
     .map((o) => ({ o, row: pastHidden(hidden.rows, o.row), col: pastHidden(hidden.cols, o.col) }));
   const isTight = setup.rowHeight !== undefined;
   const width = (c: number): number =>

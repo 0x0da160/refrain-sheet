@@ -91,10 +91,11 @@ describe('welcome screen (initial screen)', () => {
     const open = welcome.element.querySelector('.welcome-open-group')!;
     // No Google Drive in this build; the JSON-table import is there, then
     // New here? with the Getting Started guide.
-    expect([...open.querySelectorAll('.welcome-group-items button')].map((b) => b.textContent)).toEqual([
-      t('welcome.open'),
-      t('welcome.importJsonTable'),
-    ]);
+    expect(
+      [...open.querySelectorAll('.welcome-group-items button')].map(
+        (b) => b.getAttribute('aria-label') ?? b.textContent,
+      ),
+    ).toEqual([t('welcome.open'), t('welcome.importJsonTable'), t('menu.help.jsonTable')]);
     const kinds = welcome.element.querySelectorAll('.welcome-new-group button');
     expect(kinds).toHaveLength(8);
   });
@@ -110,6 +111,13 @@ describe('welcome screen (initial screen)', () => {
     expect(welcome.element.querySelector('.welcome-open-group')!.textContent).toContain(
       t('welcome.openDrive'),
     );
+  });
+
+  it('explains Import JSON as Table behind the "?" beside it', () => {
+    const { ui, state, welcome } = setup();
+    welcome.element.querySelector<HTMLButtonElement>('.welcome-open-row .welcome-help')!.click();
+    expect(ui.showAbout).toHaveBeenCalledWith('jsonTable');
+    expect(state.tabs).toHaveLength(0);
   });
 
   it('offers the Getting Started guide under New here?, and opens it in Help', () => {

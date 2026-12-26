@@ -258,6 +258,7 @@ const COMMAND_IDS: readonly CommandId[] = [
   'help.sampleRecipe',
   'help.sampleInvitation',
   'help.formula',
+  'help.jsonTable',
   'help.terms',
   'help.shortcuts',
   'markdown.formatted',

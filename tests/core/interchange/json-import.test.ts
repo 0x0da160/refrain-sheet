@@ -18,10 +18,7 @@ describe('parseJsonWorkbook: round trip with this app’s own export', () => {
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     expect(result.columnCount).toBe(2);
-    expect(result.rows).toEqual([
-      ['1', 'hello'],
-      ['2', 'world'],
-    ]);
+    expect(result.rows).toEqual(rows);
   });
 
   it('round-trips TRUE/FALSE and blank cells through export and back', () => {
@@ -33,15 +30,12 @@ describe('parseJsonWorkbook: round trip with this app’s own export', () => {
     const result = parseJsonWorkbook(buildJsonExport(rows));
     expect(result.ok).toBe(true);
     if (!result.ok) return;
-    expect(result.rows).toEqual([
-      ['TRUE', ''],
-      ['FALSE', 'x'],
-    ]);
+    expect(result.rows).toEqual(rows);
   });
 });
 
 describe('parseJsonWorkbook: flat array-of-objects shape', () => {
-  it('reads a simple array of flat objects into a dense grid', () => {
+  it('reads a simple array of flat objects into a dense grid, the keys in row 1', () => {
     const result = parseJsonWorkbook(
       bytesOf(
         JSON.stringify([
@@ -54,6 +48,7 @@ describe('parseJsonWorkbook: flat array-of-objects shape', () => {
     if (!result.ok) return;
     expect(result.columnCount).toBe(2);
     expect(result.rows).toEqual([
+      ['a', 'b'],
       ['1', 'x'],
       ['2', 'y'],
     ]);
@@ -65,6 +60,7 @@ describe('parseJsonWorkbook: flat array-of-objects shape', () => {
     if (!result.ok) return;
     expect(result.columnCount).toBe(3);
     expect(result.rows).toEqual([
+      ['a', 'b', 'c'],
       ['1', '', ''],
       ['', '2', ''],
       ['3', '', '4'],
@@ -75,14 +71,14 @@ describe('parseJsonWorkbook: flat array-of-objects shape', () => {
     const result = parseJsonWorkbook(bytesOf(JSON.stringify([{ a: true, b: false, c: null }])));
     expect(result.ok).toBe(true);
     if (!result.ok) return;
-    expect(result.rows).toEqual([['TRUE', 'FALSE', '']]);
+    expect(result.rows.slice(1)).toEqual([['TRUE', 'FALSE', '']]);
   });
 
   it('converts numbers to their plain decimal text', () => {
     const result = parseJsonWorkbook(bytesOf(JSON.stringify([{ a: 42 }, { a: -3.5 }])));
     expect(result.ok).toBe(true);
     if (!result.ok) return;
-    expect(result.rows).toEqual([['42'], ['-3.5']]);
+    expect(result.rows.slice(1)).toEqual([['42'], ['-3.5']]);
   });
 });
 

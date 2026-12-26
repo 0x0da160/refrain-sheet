@@ -996,6 +996,7 @@ export const STATES = [
   },
   dialog('getting-started', 'Getting started', 'help.gettingStarted'),
   dialog('formula-help', 'Formula help', 'help.formula'),
+  dialog('json-table-help', 'JSON that opens as a table', 'help.jsonTable'),
   dialog('terms-help', 'Terms and how it works', 'help.terms'),
   dialog('shortcuts', 'Keyboard shortcuts', 'help.shortcuts'),
   dialog('about', 'About', 'help.about'),

@@ -103,6 +103,14 @@
   justify-content: flex-start;
 }
 
+/* A button and the "?" that explains it. */
+.welcome-open-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-1);
+}
+
 /* New here?: under Open's buttons, where Open had room to spare. */
 .welcome-new-here {
   display: grid;

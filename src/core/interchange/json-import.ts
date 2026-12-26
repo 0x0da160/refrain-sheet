@@ -3,8 +3,9 @@
  * JSON → workbook import.
  *
  * Reads a flat, tabular subset of JSON — a top-level array of flat objects,
- * one element per row, columns as the union of every object's keys in
- * first-seen order — into row-major grid values, following the same lossy
+ * the keys in row 1 and then one element per row, columns as the union of
+ * every object's keys in first-seen order — into row-major grid values (the
+ * shape `buildJsonExport` reads back), following the same lossy
  * "import → new RSF tab" scope already used for `.xlsx`
  * (`src/core/interchange/xlsx/import.ts`). Deeply nested values (an object or array as a property
  * value) have no single standard flattening convention, so a document
@@ -44,7 +45,7 @@ function displayValue(value: FlatValue): string {
 }
 
 /**
- * Parse JSON bytes into a dense grid. Never throws: a parse failure or a
+ * Parse JSON bytes into a dense grid whose first row is the keys. Never throws: a parse failure or a
  * document shape this importer does not support (not an array, an empty
  * array, or an element that is not a flat object) is reported as a typed
  * error, and nothing is partially returned.
@@ -78,7 +79,7 @@ export function parseJsonWorkbook(bytes: Uint8Array): JsonImportResult {
       if (index === undefined) {
         index = columnIndex.size;
         columnIndex.set(key, index);
-        if (parsed.length * columnIndex.size > MAX_IMPORTED_CELLS) {
+        if ((parsed.length + 1) * columnIndex.size > MAX_IMPORTED_CELLS) {
           return { ok: false, error: 'too-large' };
         }
       }
@@ -91,5 +92,6 @@ export function parseJsonWorkbook(bytes: Uint8Array): JsonImportResult {
   for (const row of rows) {
     while (row.length < columnCount) row.push('');
   }
+  rows.unshift([...columnIndex.keys()]);
   return { ok: true, rows, columnCount };
 }

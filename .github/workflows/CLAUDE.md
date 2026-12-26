@@ -21,8 +21,9 @@ permissions, triggers, or secrets is high-risk: get human approval first.**
   rarely useful job belongs in a manual (`workflow_dispatch`) workflow or in
   the release.
 - **Shared steps:** `.github/actions/setup` installs Node.js and the locked
-  dependencies; CI's static checks are `npm run check`, so a new gate is added
-  to `scripts/check/index.mjs`, not to `ci.yml`. The release workflows keep
+  dependencies; CI's static checks are `npm run check` and its browser checks
+  `npm run check:browser`, so a new gate is added to `scripts/check/index.mjs`
+  or `scripts/check/browser.mjs`, not to `ci.yml`. The release workflows keep
   their own steps.
 - **Names:** a workflow's `name` matches its file name, and every job has a
   `name`.

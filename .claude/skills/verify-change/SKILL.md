@@ -15,22 +15,20 @@ check jobs), so a change that passes here should pass CI. `CLAUDE.md` requires a
 `check`, `build`, `test` and `check:dist`; the other rows are what CI runs on top of that. Report
 nothing as passed unless it actually ran.
 
-| Step                  | Command                                               | When                                       |
-| --------------------- | ----------------------------------------------------- | ------------------------------------------ |
-| Static checks         | `npm run check`                                       | always                                     |
-| Type-check + build    | `npm run build`                                       | always                                     |
-| Unit tests            | `npm run test`                                        | always                                     |
-| Self-contained dist   | `npm run check:dist`                                  | always                                     |
-| Production audit      | `npm run audit:ci`                                    | always (network-dependent)                 |
-| Changelog entry       | `npm run check:changelog`                             | pull requests only (see below)             |
-| Browser check         | `npm run ui:check`                                    | always, after the build (needs a Chromium) |
-| Minimal edition       | `npm run build:minimal`, `npm run check:dist:minimal` | always                                     |
-| Minimal browser check | `npm run ui:check:minimal`                            | always (needs `dist/` and `dist-minimal/`) |
-| Hosted edition        | `npm run build:hosted`, `npm run check:dist:hosted`   | always                                     |
-| Dynamic security      | `npm run security:dynamic`                            | always (needs all three builds, Chromium)  |
-| Clean tree            | `git status --porcelain`                              | always, last; it must print nothing        |
-| Rust tests            | `npm run test:rust`                                   | only if `wasm/` changed                    |
-| Rebuild WASM          | `npm run build:wasm`                                  | only if `wasm/` Rust source changed        |
+| Step                | Command                                               | When                                              |
+| ------------------- | ----------------------------------------------------- | ------------------------------------------------- |
+| Static checks       | `npm run check`                                       | always                                            |
+| Type-check + build  | `npm run build`                                       | always                                            |
+| Unit tests          | `npm run test`                                        | always                                            |
+| Self-contained dist | `npm run check:dist`                                  | always                                            |
+| Production audit    | `npm run audit:ci`                                    | always (network-dependent)                        |
+| Changelog entry     | `npm run check:changelog`                             | pull requests only (see below)                    |
+| Minimal edition     | `npm run build:minimal`, `npm run check:dist:minimal` | always                                            |
+| Hosted edition      | `npm run build:hosted`, `npm run check:dist:hosted`   | always                                            |
+| Browser checks      | `npm run check:browser`                               | always, after the three builds (needs a Chromium) |
+| Clean tree          | `git status --porcelain`                              | always, last; it must print nothing               |
+| Rust tests          | `npm run test:rust`                                   | only if `wasm/` changed                           |
+| Rebuild WASM        | `npm run build:wasm`                                  | only if `wasm/` Rust source changed               |
 
 Local/Docker form: `docker compose run --rm app <command>`.
 CI/runner form: `npm ci --ignore-scripts` first, then the same npm scripts. CI installs from the
@@ -53,8 +51,10 @@ as root and leaves root-owned build artifacts (e.g. `dist/`) that make a later n
   (`scripts/check/index.mjs`) and names the ones that failed; run just those again while fixing.
   Its `check:eol` is date-driven: an overdue EOL, plan, or quarterly review is printed as a warning
   even though the change did not cause it, and the weekly `scheduled-checks.yml` run fails on it.
-- **Browser checks** (`ui:check`, `ui:check:minimal`, `security:dynamic`) open the built files in headless
-  Chromium. CI installs it with `npx --no-install playwright install --with-deps chromium`;
+- **`check:browser`** runs `ui:check`, `ui:check:minimal` and `security:dynamic` side by side and
+  names the ones that failed; run just those again while fixing. They open the built files in headless
+  Chromium. CI installs it with
+  `npx --no-install playwright install --only-shell chromium`;
   the Docker image already has it. With no usable browser, mark them
   **Skipped (unavailable)**. If you ran them with a substitute browser or an overridden
   `PLAYWRIGHT_BROWSERS_PATH`, say so next to the result.

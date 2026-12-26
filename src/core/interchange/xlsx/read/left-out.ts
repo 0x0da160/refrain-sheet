@@ -5,15 +5,14 @@
  * into it: this only finds out that it is there, so that the user is told.
  */
 import type { LossLog, XlsxImportLossKind } from '../losses';
-import type { XlsxPackage } from '../package';
 import { boolAttr, child, childrenOf, descend, descendants, numAttr, type XmlNode } from '../xml';
 
-/** What the first versions of the format call the kinds of a form control, among the shapes of comments. */
-const CONTROLS =
-  /\sObjectType\s*=\s*["'](?:Button|Checkbox|Dialog|Drop|Edit|GBox|Label|List|Radio|Scroll|Spin)["']/g;
-
 /** The elements `name` in or beside the elements `list` of the worksheet, each object once: a file may say it twice, for older applications. */
-function objectsIn(parts: ReadonlyMap<string, readonly XmlNode[]>, list: string, name: string): XmlNode[] {
+export function objectsIn(
+  parts: ReadonlyMap<string, readonly XmlNode[]>,
+  list: string,
+  name: string,
+): XmlNode[] {
   const nodes = [...(parts.get(list) ?? []), ...(parts.get('AlternateContent') ?? [])];
   const byId = new Map<string, XmlNode>();
   for (const node of nodes.flatMap((own) => descendants(own, name))) {
@@ -25,19 +24,14 @@ function objectsIn(parts: ReadonlyMap<string, readonly XmlNode[]>, list: string,
 
 export function tellLeftOut(
   losses: LossLog,
-  pack: XlsxPackage,
   parts: ReadonlyMap<string, readonly XmlNode[]>,
-  { name, path }: { name: string; path: string },
+  name: string,
 ): void {
-  const tell = (kind: XlsxImportLossKind, objects: readonly XmlNode[], count = objects.length): void => {
+  const tell = (kind: XlsxImportLossKind, objects: readonly XmlNode[]): void => {
     const from = descendants(objects[0], 'from')[0];
     const at = (own: string): number => numAttr(child(from, own)?.text) ?? -1;
-    losses.add(kind, name, at('row'), at('col'), count);
+    losses.add(kind, name, at('row'), at('col'), objects.length);
   };
-  const controls = objectsIn(parts, 'controls', 'control');
-  const shapes = parts.has('legacyDrawing') ? pack.partOfType(path, 'vmldrawing') : null;
-  const older = shapes === null ? 0 : (pack.text(shapes)?.match(CONTROLS)?.length ?? 0);
-  tell('control', controls, Math.max(controls.length, older));
   tell('embedded', objectsIn(parts, 'oleObjects', 'oleObject'));
   tell('background', parts.get('picture') ?? []);
 

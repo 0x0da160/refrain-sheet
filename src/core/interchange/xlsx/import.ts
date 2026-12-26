@@ -17,9 +17,11 @@ import { DEFAULT_DISPLAY_LANGUAGE, type DisplayLanguageId } from '../../workbook
 import { NEW_DOC_COLS, NEW_DOC_ROWS, RsfDocument } from '../../rsf/document';
 import { yieldToBrowser } from '../../scheduler';
 import { ImageStore } from '../../workbook/sheet/images';
+import { MAX_SHEET_OBJECTS } from '../../workbook/sheet/objects';
 import { MAX_IMPORTED_CELLS } from '../import-limits';
 import { addFeatures, addFilters, addMerges, type LoadedSheet, reachOf } from './read/features';
 import { type ReadComment, readComments } from './read/comments';
+import { readControls } from './read/controls';
 import { readDrawing, type ReadObject } from './read/drawing';
 import { asWorksheet } from './patch/chart-sheet';
 import type { ObjectPlaces } from './patch/drawing';
@@ -225,22 +227,25 @@ async function readSheet(
   const { builder, raw } = cells;
   builder.parts = raw.parts;
   const drawing = pack.partOf(source.path, raw.parts.get('drawing')?.[0]?.attrs.id);
+  const { geometry } = builder;
+  const objects = drawing
+    ? readDrawing({
+        ...{ pack, path: drawing, geometry, losses },
+        palette: styles.palette,
+        scope: source.scope,
+        sheet: source.name,
+        pictures: context.pictures,
+      })
+    : [];
+  const controls = readControls({
+    ...{ pack, path: source.path, parts: raw.parts, sheet: source.name, geometry, losses },
+    room: MAX_SHEET_OBJECTS - objects.length,
+  });
   return {
     source,
     builder,
     comments: readComments(pack, source.path, source.name, losses),
-    objects: drawing
-      ? readDrawing({
-          pack,
-          path: drawing,
-          palette: styles.palette,
-          scope: source.scope,
-          sheet: source.name,
-          geometry: builder.geometry,
-          pictures: context.pictures,
-          losses,
-        })
-      : [],
+    objects: [...objects, ...controls],
   };
 }
 

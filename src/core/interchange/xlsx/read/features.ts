@@ -175,7 +175,7 @@ export function addFeatures(ctx: FeatureContext, sheets: readonly LoadedSheet[])
     addLinks(ctx, loaded);
     const pivots = ctx.pack.rels(source.path).filter(({ type }) => type === 'pivottable').length;
     ctx.losses.add('pivotTable', sheet.name, -1, -1, pivots);
-    tellLeftOut(ctx.losses, ctx.pack, parts, { name: sheet.name, path: source.path });
+    tellLeftOut(ctx.losses, parts, sheet.name);
   }
 }
 
@@ -293,16 +293,42 @@ function buildObjects(
         losses.add('chartDetail', sheet.name, row, col);
       }
     }
+    if (read.choices) {
+      const text = shownChoices(doc, object, read.choices, source.scope);
+      if (text !== '') object.text = text;
+    }
     const valid = validateObject(object, sheet.rowCount, sheet.columnCount);
     if (valid && (!valid.image || doc.images.size <= MAX_FILE_IMAGES)) {
       out.push(valid);
-      places.set(valid.id, read.path);
+      if (read.path !== null) places.set(valid.id, read.path);
     } else {
       losses.add(kind, sheet.name, row, col);
     }
   }
   return out;
 }
+
+/** What a list control shows of the cells its choices are in: as many as go in its box, or the one that is chosen. */
+function shownChoices(
+  doc: RsfDocument,
+  { control, height }: SheetObject,
+  { range, first }: NonNullable<ReadObject['choices']>,
+  scope: BookSheet['scope'],
+): string {
+  const operand = readOperand(range, scope);
+  const area = operand && 'area' in operand ? operand.area : null;
+  const sheet = doc.sheetByName(area?.sheet ?? '');
+  const isList = control?.type === 'list';
+  const from = (area?.top ?? 0) + Math.max(0, isList ? first : first - 1);
+  const count = isList ? Math.min(MAX_CHOICES, Math.ceil(height / CHOICE_HEIGHT)) : Math.min(1, first);
+  return Array.from({ length: Math.max(0, count) }, (_, i) => from + i)
+    .filter((row) => area && sheet && row <= area.bottom && sheet.contains(row, area.left))
+    .map((row) => doc.getSheetDisplayValue(sheet!.id, row, area!.left).replace(/\s+/g, ' '))
+    .join('\n');
+}
+/** The height of a line of a list, px, and the most lines read for one. */
+const CHOICE_HEIGHT = 14;
+const MAX_CHOICES = 100;
 
 /** The worksheet's links, and which of the file's the app does not have. */
 function addLinks({ losses, pack }: FeatureContext, { sheet, builder, source }: LoadedSheet): void {

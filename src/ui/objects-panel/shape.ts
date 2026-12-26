@@ -139,6 +139,9 @@ const FREE = 'free';
 /** Which figure a shape is, how its handles are set, and whether it is mirrored. */
 function shapeForm(ctx: ShapePanelContext): HTMLElement[] {
   const { o } = ctx;
+  if (o.control) {
+    return [];
+  }
   const own = (kind: 'rect' | 'ellipse'): Option => [kind, t(`object.kind.${kind}`)];
   const groups = SHAPE_GROUPS.map(({ group, forms }) => ({
     label: t(`shape.group.${group}`),

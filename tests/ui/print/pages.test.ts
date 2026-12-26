@@ -133,6 +133,19 @@ describe('the pages of a grid', () => {
   });
 });
 
+describe('the parts of a form over the cells', () => {
+  it('are printed, but for those that are for the screen only', () => {
+    const doc = grid();
+    const own = { kind: 'rect', row: 0, col: 0, dx: 0, dy: 0, width: 80, height: 20 } as const;
+    doc.setObjectsOn(undefined, [
+      { ...own, id: 'a', name: 'Run', text: 'Run', control: { type: 'button', unprinted: true } },
+      { ...own, id: 'b', name: 'Yes', text: 'Yes', control: { type: 'checkbox', state: 'on' } },
+    ]);
+    const shown = [...layer(doc, {}).laid[0].element.querySelectorAll('.sheet-object')];
+    expect(shown.map((node) => node.textContent)).toEqual(['Yes']);
+  });
+});
+
 describe('the texts above and below the cells', () => {
   const setup: PageSetup = { rowBreaks: [2, 4, 6], fit: { across: 1 } };
 

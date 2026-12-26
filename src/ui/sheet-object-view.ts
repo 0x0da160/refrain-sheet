@@ -14,6 +14,7 @@ import type { RsfDocument } from '../core/rsf/document';
 import { chartData } from '../core/workbook/chart/data';
 import type { SheetImage } from '../core/workbook/sheet/images';
 import type { CellStyle } from '../core/workbook/cell/style';
+import { hasState } from '../core/workbook/sheet/controls';
 import { objectRuns, TEXT_INSETS } from '../core/workbook/sheet/object-text';
 import { hasLine, isLineKind, objectDefaults, type SheetObject } from '../core/workbook/sheet/objects';
 import { buildChartSvg } from './chart/view';
@@ -33,8 +34,25 @@ export interface ObjectBox {
 }
 
 /** What the settings of an object are called after: the figure of a shape, else its kind. */
-export const objectTypeName = ({ kind, shape, outline }: SheetObject): string =>
-  t(outline ? 'panel.objects.shape.free' : shape ? `shape.${shape}` : `object.kind.${kind}`);
+export const objectTypeName = ({ kind, shape, outline, control }: SheetObject): string =>
+  t(
+    control
+      ? `object.control.${control.type}`
+      : outline
+        ? 'panel.objects.shape.free'
+        : shape
+          ? `shape.${shape}`
+          : `object.kind.${kind}`,
+  );
+
+/** What an object is called: a control by its state too, which the drawing alone would show. */
+const spokenName = (o: SheetObject): string =>
+  o.control && hasState(o.control)
+    ? t('object.control.stated', {
+        name: o.name,
+        state: t(`object.control.state.${o.control.state ?? 'off'}`),
+      })
+    : o.name;
 
 /**
  * The picture of an image object, or of a text on a printed page: the part left after the crop, stretched to
@@ -80,7 +98,7 @@ export function buildObjectElement(
 ): HTMLElement {
   const node = el('div', {
     className: `sheet-object sheet-object-${o.kind}`,
-    attrs: { 'data-object-id': o.id, role: 'img', 'aria-label': o.name },
+    attrs: { 'data-object-id': o.id, role: 'img', 'aria-label': spokenName(o) },
   });
   node.style.left = `${box.x}px`;
   node.style.top = `${box.y}px`;

@@ -9,6 +9,7 @@ import type { CellConditionalFormat } from '../../../workbook/conditional/rule';
 import type { CellValidation } from '../../../workbook/validation/rule';
 import type { SheetFilter } from '../../../workbook/filter';
 import type { RsfDocument } from '../../../rsf/document';
+import type { SheetObject } from '../../../workbook/sheet/objects';
 import type { Worksheet } from '../../../workbook/worksheet';
 import { type Area, clipArea, LAST_ROW } from '../area';
 import { type CommentChange, patchComments } from './comments';
@@ -53,6 +54,8 @@ export interface FeatureEdit {
   conditionalFormats?: readonly CellConditionalFormat[];
   sparklines?: true;
   objects?: ObjectEdit;
+  /** The controls that changed, which the app does not do in the file. */
+  controls?: readonly SheetObject[];
   printArea?: true;
   /** How the file has its pages made, as the app has it. */
   pageSetup?: { before: PageSetup | null };
@@ -189,6 +192,7 @@ export async function patchFeatures(edit: FeatureEdit, ctx: FeatureContext): Pro
       (row, col) => lose('threadedComment', row, col),
     );
   }
+  edit.controls?.forEach(({ row, col }) => lose('object', row, col));
   const places = edit.objects
     ? await patchObjects(edit.objects, {
         ...{ patch, tail, doc, path, root, shown: ctx.shown, pictures: ctx.pictures },

@@ -29,10 +29,12 @@ import { EMU, pictureLine, readShape } from './shape';
 export interface ReadObject {
   /** Everything but the id; `row` and `col` may lie outside the worksheet's cells. */
   object: Omit<SheetObject, 'id'>;
-  /** Where its element is in the drawing: the place among its siblings of each element on the way to it. */
-  path: string;
+  /** Where its element is in the drawing: the place among its siblings of each element on the way to it. Null: not there. */
+  path: string | null;
   picture?: SheetImage;
   chartPart?: string;
+  /** The cells whose texts a control offers, and which of them it shows first: a list from 0, a drop-down list from 1. */
+  choices?: { range: string; first: number };
 }
 
 export interface DrawingContext {
@@ -50,11 +52,15 @@ export interface DrawingContext {
   losses: LossLog;
 }
 
-interface Box {
+/** A point in a cell. */
+interface Place {
   row: number;
   col: number;
   dx: number;
   dy: number;
+}
+
+interface Box extends Place {
   width: number;
   height: number;
   /** Set for the box an object has before it is turned; an anchor has the one it fills after that. */
@@ -148,6 +154,14 @@ export function boxOf(anchor: XmlNode, geometry: SheetGeometry): Box | null {
   }
   const to = corner(child(anchor, 'to'), geometry);
   if (anchor.name !== 'twoCellAnchor' || !to) {
+    return null;
+  }
+  return boxBetween(from, to, geometry);
+}
+
+/** The box from a place in one cell to a place in another. */
+export function boxBetween(from: Place, to: Place, geometry: SheetGeometry): Box | null {
+  if (![from, to].every(({ row, col }) => validIndex(row, 1_048_576) && validIndex(col, 16_384))) {
     return null;
   }
   const between = (axis: Axis, a: number, b: number): number => (a < b ? axis.start(b) - axis.start(a) : 0);

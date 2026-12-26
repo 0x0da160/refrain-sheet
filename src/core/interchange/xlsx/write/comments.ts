@@ -57,14 +57,24 @@ export const NOTE_SHAPE_TYPE =
   '<v:stroke joinstyle="miter"/><v:path gradientshapeok="t" o:connecttype="rect"/></v:shapetype>';
 
 /** The boxes, hidden until their cell is pointed at. `sheet` (from 1) keeps shape ids apart between worksheets. */
-export function commentShapes(comments: readonly SheetComment[], sheet: number): string {
-  const shapes = comments.map((comment, i) => commentShape(comment, sheet * 1024 + i + 1, i + 1));
+export function commentShapes(
+  comments: readonly SheetComment[],
+  sheet: number,
+  /** The other shapes of the part, which lie over the boxes: what they are shapes of, and each by its id and order. */
+  others: { type: string; shapes: ReadonlyArray<(id: number, order: number) => string> } = NO_SHAPES,
+): string {
+  const all = [
+    ...comments.map((comment) => (id: number, order: number) => commentShape(comment, id, order)),
+    ...others.shapes,
+  ];
+  const shapes = all.map((shape, i) => shape(sheet * 1024 + i + 1, i + 1));
   return (
     `<xml${attrs(SHAPE_NAMESPACES)}>` +
-    `<o:shapelayout v:ext="edit"><o:idmap v:ext="edit" data="${escapeXml(shapeIdBlocks(sheet, comments.length))}"/></o:shapelayout>` +
-    `${NOTE_SHAPE_TYPE}${shapes.join('')}</xml>`
+    `<o:shapelayout v:ext="edit"><o:idmap v:ext="edit" data="${escapeXml(shapeIdBlocks(sheet, all.length))}"/></o:shapelayout>` +
+    `${NOTE_SHAPE_TYPE}${others.type}${shapes.join('')}</xml>`
   );
 }
+const NO_SHAPES = { type: '', shapes: [] };
 
 /** The box of one note; those with a higher `order` lie over the others. */
 export function commentShape({ row, col, text }: SheetComment, id: number, order: number): string {

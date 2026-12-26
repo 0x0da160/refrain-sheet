@@ -19,7 +19,8 @@ import { arrayBlock } from '../array-block';
 import { literalFormulaValue, needsQuoting } from '../cell-input';
 import { chartXml } from '../chart/write';
 import { commentShapes, commentsXml, type SheetComment } from './comments';
-import { drawingXml, type ObjectParts } from './drawing';
+import { CONTROL_SHAPE_TYPE, controlShape } from './controls';
+import { drawingXml, type ObjectParts, Placement, type SheetSizes } from './drawing';
 import { autoFilter, filterArea, filteredRows } from './filter';
 import { pageElements, titlesFormula } from '../sheet/page-setup';
 import { formulaAt, StoredFormulas } from '../formula-copies';
@@ -381,20 +382,35 @@ class GridWriter {
     return parts.length === 0 ? '' : tag('tableParts', { count: parts.length }, parts.join(''));
   }
 
+  /** Add the notes of the cells, and the shapes of theirs and of the parts of forms. */
   private comments(path: string): string {
     const { book, counts } = this.ctx;
     const comments: SheetComment[] = this.sheet
       .collectComments()
       .filter(([row, col]) => row < this.rowCount && col < this.columnCount)
       .map(([row, col, text]) => ({ row, col, text }));
-    if (comments.length === 0) {
+    const controls = this.sheet.objects.filter(({ control }) => control);
+    if (comments.length + controls.length === 0) {
       return '';
     }
+    for (const { control, text, row, col } of controls) {
+      // The format has them in cells, which the app does not know.
+      const isChoice = control!.type === 'list' || control!.type === 'dropdown';
+      if (isChoice && text) this.ctx.losses.add('controlChoices', this.sheet.name, row, col);
+    }
     const n = (counts.comments += 1);
-    book.pack.add(`xl/comments${n}.xml`, 'comments', commentsXml(comments, book.styles.defaultFont.name));
-    book.pack.relate(path, 'comments', `xl/comments${n}.xml`);
+    if (comments.length > 0) {
+      book.pack.add(`xl/comments${n}.xml`, 'comments', commentsXml(comments, book.styles.defaultFont.name));
+      book.pack.relate(path, 'comments', `xl/comments${n}.xml`);
+    }
+    const place = new Placement(this.sizes());
+    const forms = {
+      type: controls.length > 0 ? CONTROL_SHAPE_TYPE : '',
+      shapes: controls.map((own) => (id: number, order: number) => controlShape(own, place, id, order)),
+    };
     const shapes = `xl/drawings/vmlDrawing${n}.vml`;
-    book.pack.add(shapes, 'vmlDrawing', new TextEncoder().encode(commentShapes(comments, this.index + 1)));
+    const xml = commentShapes(comments, this.index + 1, forms);
+    book.pack.add(shapes, 'vmlDrawing', new TextEncoder().encode(xml));
     return tag('legacyDrawing', { 'r:id': book.pack.relate(path, 'vmlDrawing', shapes) });
   }
 
@@ -422,12 +438,13 @@ class GridWriter {
   private async drawing(path: string): Promise<string> {
     const { ctx, sheet } = this;
     const { book, counts } = ctx;
-    if (sheet.objects.length === 0) {
+    const objects = sheet.objects.filter(({ control }) => !control);
+    if (objects.length === 0) {
       return '';
     }
     const part = `xl/drawings/drawing${counts.drawing + 1}.xml`;
     const parts = new Map<SheetObject, ObjectParts>();
-    for (const object of sheet.objects) {
+    for (const object of objects) {
       const made = await this.partsOf(object, part);
       if (made) {
         parts.set(object, { ...made, ...this.linkOf(object, part) });
@@ -439,18 +456,22 @@ class GridWriter {
       return '';
     }
     counts.drawing += 1;
-    const sizes = {
-      colWidth: (col: number) =>
-        spanAt(sheet.hiddenCols, col) ? 0 : this.out.columnPixels(col, sheet.paper),
-      rowHeight: (row: number) =>
-        this.isHidden(row) ? 0 : (sheet.paper ?? sheet.rowHeights.get(row) ?? DEFAULT_ROW_HEIGHT),
-    };
     book.pack.add(
       part,
       'drawing',
-      drawingXml(sheet.objects, sizes, (object) => parts.get(object) ?? null),
+      drawingXml(objects, this.sizes(), (object) => parts.get(object) ?? null),
     );
     return tag('drawing', { 'r:id': book.pack.relate(path, 'drawing', part) });
+  }
+
+  /** The sizes of the worksheet's rows and columns in the file, once its cells are written. */
+  private sizes(): SheetSizes {
+    const { sheet } = this;
+    return {
+      colWidth: (col) => (spanAt(sheet.hiddenCols, col) ? 0 : this.out.columnPixels(col, sheet.paper)),
+      rowHeight: (row) =>
+        this.isHidden(row) ? 0 : (sheet.paper ?? sheet.rowHeights.get(row) ?? DEFAULT_ROW_HEIGHT),
+    };
   }
 
   /** Relate the drawing to where a click on `object` leads. */

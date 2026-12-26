@@ -1434,6 +1434,49 @@ const writtenCases: FixtureCase[] = [
     },
   },
   {
+    // The parts of a form over the cells (an object's `control`), one with every setting.
+    file: 'controls.rsf',
+    engine: 'wasm',
+    encodes: true,
+    data: {
+      delimiter: ',',
+      activeSheetId: 's1',
+      sheets: [
+        {
+          ...{ id: 's1', name: 'Form', rowCount: 8, columnCount: 4 },
+          cells: [[0, 0, 'Item']],
+          objects: [
+            {
+              ...{
+                id: 'o1',
+                name: 'Button',
+                kind: 'rect',
+                row: 1,
+                col: 1,
+                dx: 2,
+                dy: 3,
+                width: 90,
+                height: 24,
+              },
+              ...{
+                fill: '#f0f0f0',
+                stroke: '#8c8c8c',
+                text: 'Run',
+                control: { type: 'button' },
+                lockEdit: true,
+              },
+            },
+            {
+              ...{ id: 'o2', name: 'Yes', kind: 'rect', row: 3, col: 1, dx: 0, dy: 0, width: 90, height: 20 },
+              ...{ fill: 'none', stroke: 'none', text: 'Yes' },
+              control: { type: 'checkbox', state: 'mixed', unprinted: true },
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
     // Sparklines (`sparklines`), one with every setting and one with none, on a
     // locked worksheet that shows no zeros (`hidesZeros`) and has cells to fill
     // in (`unlocked`).

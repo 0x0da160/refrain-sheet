@@ -32,8 +32,8 @@ const MAX_ALT_LENGTH = 1000;
 
 /** An alternative text of a file as a formula can hold it: one line, and not endless. */
 export const pictureText = (alt: string): string =>
-  // eslint-disable-next-line no-control-regex
   alt
+    // eslint-disable-next-line no-control-regex
     .replace(/[\u0000-\u001f\u007f]+/g, ' ')
     .trim()
     .slice(0, MAX_ALT_LENGTH);

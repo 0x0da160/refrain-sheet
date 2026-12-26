@@ -567,6 +567,7 @@ export class FileOpening {
       await this.core.ui.showMessage(
         t('dialog.jsonInvalid.title'),
         t('dialog.jsonInvalid.message', { name: file.name, reason: t(reasonKey[result.error]) }),
+        'jsonTable',
       );
       return;
     }

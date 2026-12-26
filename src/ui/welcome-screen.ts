@@ -1,12 +1,21 @@
 // SPDX-License-Identifier: MIT
 import { isCommandAvailable, isMinimalEdition } from '../app/edition';
-import { BookOpen, Cloud, FolderOpen, NotebookText, TableProperties, Wallet, type IconNode } from 'lucide';
+import {
+  BookOpen,
+  CircleHelp,
+  Cloud,
+  FolderOpen,
+  NotebookText,
+  TableProperties,
+  Wallet,
+  type IconNode,
+} from 'lucide';
 import type { CommandId, Commands } from '../app/commands';
 import type { RecentFileChoice } from '../app/ports/ui-port';
 import { formatShortDateTime, t } from '../app/i18n';
 import { createAppLogotype } from './app-icon';
 import { el, clearChildren } from './dom';
-import { linkButton, textButton } from './components/button';
+import { iconButton, linkButton, textButton } from './components/button';
 import { choiceButton } from './components/choice';
 import { fileIcon, KIND_ICONS } from './kind-icons';
 
@@ -18,8 +27,9 @@ const RECENT_SHOWN = 5;
  * document tab is closed, so the application never sits on an empty tab strip
  * or a blank grid. The recent files first, for someone coming back to one
  * (design system D-67); then two groups of entry points side by side — Open
- * (a file, Google Drive, a JSON table, and under New here? the Getting
- * Started guide and the samples) and New (every kind File > New makes) — and
+ * (a file, Google Drive, a JSON table with the "?" that explains it, and
+ * under New here? the Getting Started guide and the samples) and New (every
+ * kind File > New makes) — and
  * the drag & drop hint. Under the logotype, one line says what the
  * app is in the two promises a first-time user needs (a CSV file is not
  * broken, and files stay on the device); the fuller app description lives in
@@ -128,19 +138,30 @@ export class WelcomeScreen {
 
   /** Open: the file picker first, then Google Drive and the JSON-table import where this build has them. */
   private openGroup(drive: boolean): HTMLElement {
-    const items = [this.button('primary', 'file.open', 'welcome.open', FolderOpen, 'welcome-open')];
+    const items: HTMLElement[] = [
+      this.button('primary', 'file.open', 'welcome.open', FolderOpen, 'welcome-open'),
+    ];
     if (drive) {
       items.push(this.button('button', 'drive.open', 'welcome.openDrive', Cloud, 'welcome-open'));
     }
     if (isCommandAvailable('file.importJsonTable')) {
+      // The "?" says which JSON it reads, before a file is chosen.
       items.push(
-        this.button(
-          'button',
-          'file.importJsonTable',
-          'welcome.importJsonTable',
-          TableProperties,
-          'welcome-open',
-        ),
+        el('div', { className: 'welcome-open-row' }, [
+          this.button(
+            'button',
+            'file.importJsonTable',
+            'welcome.importJsonTable',
+            TableProperties,
+            'welcome-open',
+          ),
+          iconButton({
+            label: t('menu.help.jsonTable'),
+            icon: CircleHelp,
+            className: 'welcome-help',
+            onClick: () => void this.commands.run('help.jsonTable'),
+          }),
+        ]),
       );
     }
     return this.group('welcome-open-heading', 'welcome.openTitle', 'welcome-open-group', items, [

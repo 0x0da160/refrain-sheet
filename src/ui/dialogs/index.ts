@@ -43,7 +43,7 @@ import type {
   WorkbookReplaceConfirmInput,
 } from '../../app/commands';
 import type { SparklinesDialogInput, SparklinesDialogResult } from '../../app/ports/ui-port';
-import { Undo2 } from 'lucide';
+import { CircleHelp, Undo2 } from 'lucide';
 import { t, type LocaleId } from '../../app/i18n';
 import type { DelimiterId } from '../../core/csv/byte-csv-parser';
 import type {
@@ -63,6 +63,7 @@ import type { AddSheetKind } from '../../core/workbook/grid-paper';
 import type {
   CsvChangesChoice,
   FolderPickerInput,
+  HelpSection,
   LossReport,
   SheetNameResult,
   XlsxExportChoice,
@@ -72,6 +73,7 @@ import { openColumnMenu } from '../column-menu';
 import { chooseFolder, promptFolderName } from './sheet-folders';
 import { chooseHiddenSheets } from './hidden-sheets';
 import { callout } from '../callout';
+import { textButton } from '../components/button';
 import { el } from '../dom';
 import { formattedParagraph, tFormatted, tFormattedParagraph } from '../formatted-text';
 import { AppSettingsDialogs } from './app-settings';
@@ -96,6 +98,7 @@ import {
   showAboutPanel,
   showFormulaHelpPanel,
   showGettingStartedPanel,
+  showJsonTableHelpPanel,
   showShortcutsPanel,
   showTermsPanel,
 } from './help-panels';
@@ -609,16 +612,27 @@ export class Dialogs {
     );
   }
 
-  showMessage(title: string, message: string): Promise<void> {
-    return openDialog<void>(
+  /** With `help`, a button at the footer's start closes the message and opens that Help panel. */
+  async showMessage(title: string, message: string, help?: HelpSection): Promise<void> {
+    const openHelp = await openDialog<boolean>(
       title,
-      undefined,
+      false,
       (body, buttons, close) => {
         body.append(...message.split('\n').map((line) => formattedParagraph(line)));
-        buttons.append(dialogButton(t('dialog.ok'), true, true, () => close(undefined)));
+        if (help) {
+          buttons.append(
+            atStart(
+              textButton({ label: t('dialog.viewHelp'), icon: CircleHelp, onClick: () => close(true) }),
+            ),
+          );
+        }
+        buttons.append(dialogButton(t('dialog.ok'), true, true, () => close(false)));
       },
       'sm',
     );
+    if (help && openHelp) {
+      void this.showAbout(help);
+    }
   }
 
   /** What a conversion between file formats changed or left out. See `loss-report.ts`. */
@@ -626,13 +640,14 @@ export class Dialogs {
     return showLossReport(report);
   }
 
-  /** Help ▸ About, Keyboard Shortcuts, Getting Started, or Terms and How It Works: each its own side panel (`help-panels.ts`). */
-  showAbout(section: 'about' | 'shortcuts' | 'gettingStarted' | 'terms' = 'about'): Promise<void> {
-    const panels = {
+  /** A Help panel other than Formula and Function Help: each its own side panel (`help-panels.ts`). */
+  showAbout(section: HelpSection = 'about'): Promise<void> {
+    const panels: Record<HelpSection, () => Promise<void>> = {
       about: showAboutPanel,
       shortcuts: showShortcutsPanel,
       gettingStarted: showGettingStartedPanel,
       terms: showTermsPanel,
+      jsonTable: showJsonTableHelpPanel,
     };
     return panels[section]();
   }

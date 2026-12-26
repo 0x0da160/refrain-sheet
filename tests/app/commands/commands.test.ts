@@ -1280,6 +1280,19 @@ describe('opening and saving Markdown, JSON, YAML, and text files', () => {
     expect(tab.doc.getValue(0, 1)).toBe('x');
     expect(tab.doc.getValue(1, 0)).toBe('2');
   });
+
+  it('says why a .json file is no table, with the way to the help on what is', async () => {
+    const ui = stubUi();
+    const { state, commands } = setup(ui);
+    const { parts } = commands as unknown as { parts: { fileIo: FileIoCommands } };
+    await parts.fileIo.opening.importJsonTables([opened('one.json', utf8('{"a":1}'))]);
+    expect(state.tabs).toHaveLength(0);
+    expect(ui.showMessage).toHaveBeenCalledWith(
+      t('dialog.jsonInvalid.title'),
+      expect.stringContaining(t('dialog.jsonInvalid.notAnArray')),
+      'jsonTable',
+    );
+  });
 });
 
 describe('saving a new CSV file', () => {
@@ -1544,6 +1557,8 @@ describe('Help menu commands', () => {
     expect(ui.showFormulaHelp).toHaveBeenCalled();
     await commands.run('help.terms');
     expect(ui.showAbout).toHaveBeenLastCalledWith('terms');
+    await commands.run('help.jsonTable');
+    expect(ui.showAbout).toHaveBeenLastCalledWith('jsonTable');
   });
 });
 

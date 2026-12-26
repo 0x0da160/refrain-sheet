@@ -77,6 +77,21 @@
   overflow-wrap: anywhere;
 }
 
+/* A literal of several lines: its own block, as wide as the text around it. */
+.fmt-code-block {
+  margin: 0;
+  border-radius: var(--radius-sm);
+  background: var(--bg-fill);
+  color: var(--fg-default);
+  padding: var(--space-2) var(--space-3);
+  font-family: var(--font-code);
+  font-feature-settings: var(--font-feature-data);
+  font-size: max(var(--text-min), 0.875em);
+  line-height: var(--leading-body);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
 .fmt-path {
   box-decoration-break: clone;
   -webkit-box-decoration-break: clone;

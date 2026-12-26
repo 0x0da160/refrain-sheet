@@ -1,16 +1,19 @@
 // SPDX-License-Identifier: MIT
 /**
  * The Help menu's side panels: Getting Started, Formula and Function Help,
- * Terms and How It Works, Keyboard Shortcuts (Formula Help and Shortcuts are
- * searchable), and About. Each is something read while working on the sheet,
- * so each opens as a side panel beside the grid rather than a dialog over it
- * (design system D-46), only once at a time, and closes with its × or
- * Escape.
+ * JSON That Opens as a Table, Terms and How It Works, Keyboard Shortcuts
+ * (Formula Help and Shortcuts are searchable), and About. Each is something
+ * read while working on the sheet, so each opens as a side panel beside the
+ * grid rather than a dialog over it (design system D-46), only once at a
+ * time, and closes with its × or Escape.
  */
 import {
   Binary,
   BookOpen,
   BookText,
+  Braces,
+  CircleHelp,
+  CircleX,
   FileSpreadsheet,
   FolderOpen,
   FunctionSquare,
@@ -22,6 +25,7 @@ import {
   Save,
   Search,
   Settings,
+  TableProperties,
   TextCursorInput,
   Undo2,
   type IconNode,
@@ -31,6 +35,8 @@ import { t } from '../../app/i18n';
 import { displayShortcut, displayShortcutKeys, isMacPlatform, SHORTCUT_GROUPS } from '../../app/shortcuts';
 import { APP_VERSION_DISPLAY } from '../../app/version';
 import { FUNCTION_INFOS, type FunctionCategory } from '../../core/formula';
+import { parseJsonWorkbook } from '../../core/interchange/json-import';
+import { columnLabel } from '../../core/formula/refs';
 import { el } from '../dom';
 import { functionDescription } from '../function-description';
 import { createIcon } from '../icon';
@@ -212,6 +218,92 @@ export function showTermsPanel(): Promise<void> {
             ...paragraphs(`dialog.terms.${topic}.body`),
           ]),
         ),
+      );
+    },
+  );
+}
+
+/** JSON the import refuses, in order: a sample and how to change it (`dialog.jsonTable.refused.<id>`). */
+const REFUSED_JSON = ['wrapped', 'nested', 'noKeys', 'lines'] as const;
+
+/** A sample of several lines, set as text. */
+const codeBlock = (text: string): HTMLElement =>
+  el('pre', { className: 'fmt-code-block' }, [el('code', { text })]);
+
+/**
+ * The table Data > Import JSON as Table… makes of `json`, under the sheet's
+ * own row and column headings. It is read by the import itself, so the help
+ * cannot show anything the import does not do.
+ */
+function importedTable(json: string): HTMLElement {
+  const read = parseJsonWorkbook(new TextEncoder().encode(json));
+  const rows = read.ok ? read.rows : [];
+  const columns = Array.from({ length: read.ok ? read.columnCount : 0 }, (_, col) => columnLabel(col));
+  return el(
+    'table',
+    { className: 'data-table', attrs: { 'aria-label': t('dialog.jsonTable.shape.table') } },
+    [
+      el('thead', {}, [
+        el('tr', {}, [el('td'), ...columns.map((name) => el('th', { text: name, attrs: { scope: 'col' } }))]),
+      ]),
+      el(
+        'tbody',
+        {},
+        rows.map((row, i) =>
+          el('tr', {}, [
+            el('th', { text: String(i + 1), attrs: { scope: 'row' } }),
+            ...row.map((value) => el('td', { text: value })),
+          ]),
+        ),
+      ),
+    ],
+  );
+}
+
+/**
+ * Help ▸ JSON That Opens as a Table: the one shape Data > Import JSON as
+ * Table… reads, with a sample and the table it becomes; how keys and values
+ * become columns and cells; the shapes it refuses and how to change them;
+ * and what the opened table is. The "?" beside the import on the home screen
+ * and the message about a file it refused open it too.
+ */
+export function showJsonTableHelpPanel(): Promise<void> {
+  return openSidePanel<void>(
+    { title: t('dialog.jsonTable.title'), icon: CircleHelp, fallback: undefined, key: 'help.jsonTable' },
+    (body) => {
+      body.classList.add('json-table-help');
+      const topic = (id: string, icon: IconNode, blocks: HTMLElement[]): HTMLElement =>
+        el('section', { className: 'form-section help-topic' }, [
+          helpTopicTitle(icon, t(`dialog.jsonTable.${id}.title`)),
+          ...blocks,
+        ]);
+      const sample = t('dialog.jsonTable.shape.sample');
+      body.append(
+        el('div', { className: 'form-section' }, paragraphs('dialog.jsonTable.intro')),
+        topic('shape', Braces, [
+          codeBlock(sample),
+          tFormattedParagraph('dialog.jsonTable.shape.result'),
+          importedTable(sample),
+        ]),
+        topic('rules', TableProperties, [
+          el(
+            'ul',
+            { className: 'help-list' },
+            paragraphs('dialog.jsonTable.rules.body').map((rule) => el('li', {}, [rule])),
+          ),
+        ]),
+        topic(
+          'refused',
+          CircleX,
+          REFUSED_JSON.map((id) =>
+            el('div', { className: 'help-refused' }, [
+              codeBlock(t(`dialog.jsonTable.refused.${id}.sample`)),
+              tFormattedParagraph(`dialog.jsonTable.refused.${id}.fix`),
+            ]),
+          ),
+        ),
+        topic('after', FileSpreadsheet, paragraphs('dialog.jsonTable.after.body')),
+        helpDetails(tFormatted('dialog.jsonTable.note.encoding'), tFormatted('dialog.jsonTable.note.digits')),
       );
     },
   );

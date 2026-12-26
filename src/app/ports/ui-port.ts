@@ -122,6 +122,9 @@ export type ConvertReason =
 export type CsvChangesChoice =
   { kind: 'save' } | { kind: 'record' } | { kind: 'goTo'; row: number; col: number };
 
+/** The Help menu's side panels other than Formula and Function Help, by the end of their `help.*` command id. */
+export type HelpSection = 'about' | 'shortcuts' | 'gettingStarted' | 'jsonTable' | 'terms';
+
 /** One row of the File > Open Recent… list (see `chooseRecentFile`). */
 export interface RecentFileChoice {
   id: string;
@@ -328,7 +331,8 @@ export interface NotifyPort {
    * D-57). False on Esc, any other key or press, or another document; the caller turns protection off.
    */
   requestEditing(tab: Tab): Promise<boolean>;
-  showMessage(title: string, message: string): Promise<void>;
+  /** Say something until it is closed. With `help`, a button beside OK closes it and opens that Help panel. */
+  showMessage(title: string, message: string, help?: HelpSection): Promise<void>;
   /** Show what a conversion between file formats changed or left out, until it is closed. */
   showLossReport(report: LossReport): Promise<void>;
   /**
@@ -645,8 +649,8 @@ export interface SheetNameResult {
 interface PanelsPort {
   openFindBar(replaceMode: boolean): void;
   findNext(direction: 1 | -1): void;
-  /** Open a Help side panel: About (the default), Keyboard Shortcuts, Getting Started, or Terms and How It Works. */
-  showAbout(section?: 'about' | 'shortcuts' | 'gettingStarted' | 'terms'): void;
+  /** Open a Help side panel (About by default). */
+  showAbout(section?: HelpSection): void;
   /** Open the offline formula & function help panel. */
   showFormulaHelp(): void;
   /** Open the local, read-only SQL query panel (see `src/core/sql/engine.ts`). */

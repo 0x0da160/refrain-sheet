@@ -452,6 +452,7 @@ function helpMenu(): MenuDef {
         ],
       },
       { labelKey: 'menu.help.formula', command: 'help.formula' },
+      { labelKey: 'menu.help.jsonTable', command: 'help.jsonTable' },
       { labelKey: 'menu.help.terms', command: 'help.terms' },
       { labelKey: 'menu.help.shortcuts', command: 'help.shortcuts', shortcut: 'Ctrl+/' },
       { labelKey: 'menu.help.about', command: 'help.about' },

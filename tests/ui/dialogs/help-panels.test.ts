@@ -6,12 +6,14 @@
  * once at a time, Version History answering through its Save Settings and
  * Restore buttons, and Compare staying open to run again.
  */
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DiffDialogInput } from '../../../src/app/commands';
-import { getLocale, setLocale, t } from '../../../src/app/i18n';
+import { getLocale, LOCALES, setLocale, t } from '../../../src/app/i18n';
 import { DiffError } from '../../../src/core/diff-engine';
+import { parseJsonWorkbook } from '../../../src/core/interchange/json-import';
 import { RsfHistorySnapshot } from '../../../src/core/rsf/history';
 import { Dialogs } from '../../../src/ui/dialogs';
+import { shimDialogElement } from '../../support/dialog-shim';
 
 const locale = getLocale();
 beforeEach(() => setLocale('en'));
@@ -211,6 +213,63 @@ describe('Terms and How It Works panel', () => {
     void dialogs.showAbout('terms');
     await dialogs.showAbout('terms');
     expect(panels()).toHaveLength(1);
+  });
+});
+
+describe('JSON That Opens as a Table panel', () => {
+  beforeAll(shimDialogElement);
+
+  const read = (json: string) => parseJsonWorkbook(new TextEncoder().encode(json));
+  const openPanel = (): HTMLElement => {
+    void new Dialogs().showAbout('jsonTable');
+    return panels()[0];
+  };
+
+  it.each(LOCALES)('shows a sample the import reads, and the very table it makes (%s)', (lang) => {
+    setLocale(lang);
+    const panel = openPanel();
+    expect(titleOf(panel)).toBe(t('dialog.jsonTable.title'));
+    const sample = panel.querySelector('.fmt-code-block')!.textContent!;
+    const result = read(sample);
+    if (!result.ok) throw new Error(result.error);
+    const cells = Array.from(panel.querySelectorAll('.data-table tbody tr'), (row) =>
+      Array.from(row.querySelectorAll('td'), (cell) => cell.textContent),
+    );
+    expect(cells).toEqual(result.rows);
+    expect(cells.flat()).toContain('');
+    const columns = Array.from(panel.querySelectorAll('.data-table thead th'), (th) => th.textContent);
+    expect(columns).toEqual(['A', 'B', 'C']);
+  });
+
+  it.each(LOCALES)('lists as refused only JSON the import does refuse (%s)', (lang) => {
+    setLocale(lang);
+    const samples = Array.from(openPanel().querySelectorAll('.help-refused .fmt-code-block'), (block) =>
+      read(block.textContent!),
+    );
+    expect(samples.map((result) => (result.ok ? 'read' : result.error))).toEqual([
+      'not-an-array',
+      'not-flat-object',
+      'not-flat-object',
+      'invalid-json',
+    ]);
+  });
+
+  it('opens from the message about a file the import refused, and not when that is only closed', async () => {
+    const dialogs = new Dialogs();
+    const footer = (): HTMLButtonElement[] => [
+      ...document.querySelectorAll<HTMLButtonElement>('dialog .dialog-buttons button'),
+    ];
+    const closed = dialogs.showMessage('title', 'message', 'jsonTable');
+    expect(footer().map((b) => b.textContent)).toEqual([t('dialog.viewHelp'), t('dialog.ok')]);
+    footer()[1].click();
+    await closed;
+    expect(panels()).toHaveLength(0);
+
+    const helped = dialogs.showMessage('title', 'message', 'jsonTable');
+    footer()[0].click();
+    await helped;
+    expect(document.querySelector('dialog')).toBeNull();
+    expect(panels().map(titleOf)).toEqual([t('dialog.jsonTable.title')]);
   });
 });
 

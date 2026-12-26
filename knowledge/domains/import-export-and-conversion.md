@@ -78,7 +78,10 @@ does, and the app says what a conversion leaves out.
   property value) has no single standard flattening convention, so a
   document shaped that way is rejected with a typed error (`invalid-json`,
   `not-an-array`, `empty-array`, `not-flat-object`) rather than being
-  silently flattened or dropped.
+  silently flattened or dropped. **Help > JSON That Opens as a Table** (also
+  behind the `?` beside the home screen's button, and in the message about a
+  refused file) shows a sample, the table the importer makes of it, and the
+  refused shapes with how to change them.
 - **XLSX** (`src/core/interchange/xlsx/import.ts`): an arbitrary, untrusted
   `.xlsx` (a ZIP archive of OOXML parts) becomes a workbook with everything
   the app's own model can hold; see [XLSX import](#xlsx-import) below. The tab

@@ -38,6 +38,10 @@ really is internal, rather than inventing an entry to satisfy it.
 
 ## [Unreleased]
 
+### Changed
+
+- The landing page has a new chapter on editing XLSX files, with a picture of the app, and its list of features, comparison and FAQ cover what was added in 0.13: more functions and charts, tables, merged cells and links, more rules for cells, more printing settings, JSON as a table, and Markdown find and replace, line spacing and themes. Both languages have it.
+
 ## [0.13.3] - 2026-12-26
 
 ### Fixed

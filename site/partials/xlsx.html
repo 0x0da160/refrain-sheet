@@ -1,0 +1,82 @@
+<!-- SPDX-License-Identifier: MIT -->
+<!-- XLSX: the CSV chapter's promise for spreadsheet files, only what you
+     change is rewritten. A real capture of the app's own XLSX sample
+     (scripts/build/capture-landing-screenshots.mjs), one per language: the
+     build puts the page's language in place of `{lang}` in the file names. -->
+<section aria-labelledby="xlsx-title" class="rb-section xlsx" id="xlsx">
+  <div class="rb-wrap xlsx-grid">
+    <div class="xlsx-copy">
+      <p class="rb-eyebrow chapter" lang="en"><span class="chapter-no">03</span>XLSX</p>
+      <h2 class="rb-h2" data-i18n="xlsx.h2" id="xlsx-title">
+        XLSXファイルも直して保存。<br />変えたところだけ書き換える。
+      </h2>
+      <p class="rb-prose" data-i18n="xlsx.p">
+        XLSXファイルを開き、値や数式、書式、グラフを直して、同じファイルに保存できます。書き換えるのは変更したところと、それを使う数式の結果だけです。
+      </p>
+      <p class="rb-prose" data-i18n="xlsx.p2">
+        元のファイルにあるピボットテーブルやマクロのように、このアプリで編集できないものもファイルに残ります。マクロは読み込まないので、実行されることはありません。
+      </p>
+    </div>
+    <figure class="rb-shot xlsx-shot">
+      <img
+        alt="Refrain Sheetの画面。XLSXの売上表を開き、金額の列にデータバーを、表の下に金額の棒グラフを加えている"
+        data-i18n="xlsx.alt"
+        data-i18n-attr="alt"
+        decoding="async"
+        height="1520"
+        loading="lazy"
+        sizes="(min-width: 56.25em) 600px, calc(100vw - 2.5rem)"
+        src="assets/refrain-sheet-xlsx-editor-{lang}.webp"
+        srcset="
+          assets/refrain-sheet-xlsx-editor-{lang}-400w.webp  400w,
+          assets/refrain-sheet-xlsx-editor-{lang}-800w.webp  800w,
+          assets/refrain-sheet-xlsx-editor-{lang}.webp      1800w
+        "
+        width="1800"
+      />
+      <figcaption data-i18n="xlsx.cap">
+        見本の売上表（XLSX）を開き、データバーと棒グラフを加えたところ。同じ見本は、アプリのホーム画面の「見本で試す」から開けます。
+      </figcaption>
+    </figure>
+  </div>
+  <div class="rb-wrap">
+    <ul class="points xlsx-features">
+      <li class="point">
+        <h3 class="point-name" data-i18n="xlsx.f1h">書式を、ファイルの設定に合わせて表示</h3>
+        <p data-i18n="xlsx.f1p">
+          数値の表示形式、罫線、セルの結合、テーブルの見た目、折り返しや縦書きなどを表示します。保存するときは変えた書式だけを書き込み、ほかの設定はファイルに残します。
+        </p>
+      </li>
+      <li class="point">
+        <h3 class="point-name" data-i18n="xlsx.f2h">グラフ・図形・画像も編集できる</h3>
+        <p data-i18n="xlsx.f2p">
+          棒・折れ線・円・散布図などのグラフ、図形、画像、スパークラインを表示します。位置や色、グラフの種類や軸を変えて、XLSXファイルに保存できます。
+        </p>
+      </li>
+      <li class="point">
+        <h3 class="point-name" data-i18n="xlsx.f3h">入力規則と条件付き書式が、そのまま働く</h3>
+        <p data-i18n="xlsx.f3p">
+          一覧からの選択、入力できる値の制限、データバーやアイコンセットなどを、開いたときから使えます。規則を直したり加えたりして、保存することもできます。
+        </p>
+      </li>
+      <li class="point">
+        <h3 class="point-name" data-i18n="xlsx.f4h">行・列・シートを動かしても、参照が合う</h3>
+        <p data-i18n="xlsx.f4p">
+          行や列、シートを挿入・削除・移動すると、それを参照する数式、グラフ、印刷範囲なども合わせて書き換えます。
+        </p>
+      </li>
+      <li class="point">
+        <h3 class="point-name" data-i18n="xlsx.f5h">保存できない変更は、保存の前に一覧で</h3>
+        <p data-i18n="xlsx.f5p">
+          XLSXファイルに保存できない変更があるときは、書き込む前に一覧で示します。変更をすべて残したいときは、新しいRSFファイルとして保存できます。
+        </p>
+      </li>
+      <li class="point">
+        <h3 class="point-name" data-i18n="xlsx.f6h">大きなファイルも、短い時間で保存</h3>
+        <p data-i18n="xlsx.f6p">
+          変更のない部分は、ファイルの中のデータをそのまま使います。当方のベンチマーク（10万行・200万セル）では、1つのセルを直したあとの保存が約0.6秒でした。
+        </p>
+      </li>
+    </ul>
+  </div>
+</section>

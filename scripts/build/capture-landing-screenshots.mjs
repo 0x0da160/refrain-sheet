@@ -13,7 +13,9 @@
 //   - the clean-up block of site/partials/csv.html: a Shift_JIS member list
 //     after two Data > Clean Up Values tools (Pad Numbers with Zeros, then
 //     Full-width and Half-width), with its edited-cells list open, in
-//     Japanese.
+//     Japanese;
+//   - site/partials/xlsx.html: the app's own XLSX sample (Help > Open a
+//     Sample) with data bars and a chart added, once per language.
 // It writes each shot into site/assets/ as a master-resolution .webp plus
 // the smaller responsive srcset variants the partials already reference. Re-run this whenever the UI changes enough
 // that the screenshot looks stale; it always overwrites the same file
@@ -150,7 +152,7 @@ const PHONE_LEDGER = {
   },
 };
 
-/** The responsive widths each shot's srcset expects (site/partials/csv.html, mobile.html). */
+/** The responsive widths each shot's srcset expects (site/partials/csv.html, xlsx.html, mobile.html). */
 const DESKTOP_WIDTHS = [400, 800];
 const PHONE_WIDTHS = [400];
 
@@ -227,12 +229,22 @@ async function openCleanFile(page, name, bytes) {
 const REMARK_CELL = '[data-row="2"][data-col="4"]';
 const REMARK = ['残り12点', '・要発注'];
 
-/** Widens the selected cell's column to its text, by name through Search Actions (Alt+/). */
+/** Runs a menu command by the name it has in `locale`, through Search Actions (Alt+/). */
+async function runAction(page, locale, labelKey) {
+  await page.keyboard.press('Alt+/');
+  await page.keyboard.type(appLocale(locale)[labelKey].replace('…', ''));
+  await page.keyboard.press('Enter');
+}
+
+/** Closes the notices of what was just done. */
+async function closeNotices(page) {
+  for (const close of await page.locator('.toast-close').all()) await close.click();
+}
+
+/** Widens the selected cell's column to its text. */
 async function autoFitColumn(page, locale) {
   // Column widths are view state: the file and its edit count do not change.
-  await page.keyboard.press('Alt+/');
-  await page.keyboard.type(appLocale(locale)['menu.sheet.autoFitCols']);
-  await page.keyboard.press('Enter');
+  await runAction(page, locale, 'menu.sheet.autoFitCols');
   await page.waitForTimeout(300);
 }
 
@@ -299,9 +311,7 @@ const MEMBER_LIST_CSV = ledgerCsv('会員番号,氏名,フリガナ,郵便番号
 /** Runs one Clean Up Values tool on the column of `cell`, by name through Search Actions, with its defaults. */
 async function cleanUpColumn(page, cell, labelKey) {
   await page.locator(cell).click();
-  await page.keyboard.press('Alt+/');
-  await page.keyboard.type(appLocale('ja')[labelKey].replace('…', ''));
-  await page.keyboard.press('Enter');
+  await runAction(page, 'ja', labelKey);
   // The dialog counts the cells it will change before its button can be pressed.
   const apply = page.locator('dialog[open] button.primary');
   await apply.filter({ hasText: /\d/ }).waitFor();
@@ -320,8 +330,8 @@ async function captureChangesList(browser) {
   await page.locator('.protection-banner .banner-action').click();
   await cleanUpColumn(page, '[data-row="1"][data-col="0"]', 'menu.data.zeroPad');
   await cleanUpColumn(page, '[data-row="1"][data-col="2"]', 'menu.data.convertWidth');
-  // Close the "Changed N cells" notices, which would show through the dialog's backdrop.
-  for (const close of await page.locator('.toast-close').all()) await close.click();
+  // The "Changed N cells" notices would show through the dialog's backdrop.
+  await closeNotices(page);
   await page.locator('.status-more:visible').click();
   await page
     .locator('.status-details-popover tr', { hasText: appLocale('ja')['csvChanges.title'] })
@@ -330,6 +340,51 @@ async function captureChangesList(browser) {
   await page.waitForSelector('dialog[open] .csv-changes-list');
   await page.waitForTimeout(300);
   await writeWebp('csv-changes-list', await page.screenshot(), DESKTOP_WIDTHS);
+  await page.context().close();
+}
+
+/**
+ * The XLSX chapter's shot: the sample .xlsx file every visitor can open from
+ * the home screen, after data bars on its amounts and a chart under them,
+ * each set in its own panel as a user would.
+ */
+async function captureXlsx(browser, locale) {
+  const page = await newPage(browser, { locale, theme: 'light', device: DESKTOP });
+  const text = appLocale(locale);
+  await page.locator('button', { hasText: text['welcome.xlsx'] }).first().click();
+  const cell = (row, col) => page.locator(`[data-row="${row}"][data-col="${col}"]`);
+  await cell(0, 0).waitFor();
+
+  // The sample has its amounts in D2:D6, and the names they belong to in column A.
+  await cell(1, 3).click();
+  await cell(5, 3).click({ modifiers: ['Shift'] });
+  await runAction(page, locale, 'menu.format.conditionalFormatting');
+  await page.locator('#cf-kind').selectOption('dataBar');
+  await page.getByRole('button', { name: text['dialog.conditionalFormat.apply'], exact: true }).click();
+
+  await cell(0, 0).click();
+  await runAction(page, locale, 'menu.insert.chart');
+  const field = (key) => page.locator(`[data-focus-key="${key}"]`);
+  for (const [key, value] of [
+    ['chart:range', 'A1:A6,D1:D6'],
+    ['chart:title', await cell(0, 3).innerText()],
+    ['x', '24'],
+    ['y', '192'],
+    ['width', '600'],
+    ['height', '300'],
+  ]) {
+    // The panel draws itself again after each setting it takes.
+    await page.waitForTimeout(300);
+    await field(key).fill(value);
+    await field(key).press('Tab');
+  }
+  await field('chart:legend').selectOption('none');
+  while (await page.locator('.side-panel-close-btn:visible').count())
+    await page.locator('.side-panel-close-btn:visible').first().click();
+  await closeNotices(page);
+  await cell(1, 3).click();
+  await page.waitForTimeout(300);
+  await writeWebp(`xlsx-editor-${locale}`, await page.screenshot(), DESKTOP_WIDTHS);
   await page.context().close();
 }
 
@@ -398,6 +453,7 @@ async function main() {
     await writeWebp('shift-jis-csv-editor', await page.screenshot(), DESKTOP_WIDTHS);
     await page.context().close();
     for (const locale of ['ja', 'en']) await capturePhone(browser, locale);
+    for (const locale of ['ja', 'en']) await captureXlsx(browser, locale);
     await captureChangesList(browser);
   } finally {
     await browser.close();

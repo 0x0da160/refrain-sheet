@@ -38,6 +38,8 @@ really is internal, rather than inventing an entry to satisfy it.
 
 ## [Unreleased]
 
+## [0.13.5] - 2026-12-28
+
 ### Added
 
 - Rows and columns can be grouped, one group inside another, and folded away with one press. View > Hide & Group Rows and Columns (before: Hidden Rows & Columns) and the menu of a row number or column letter have the commands, and each group has a button beside the row numbers or over the column letters. Groups are kept in .rsf files, and an earlier release shows the same rows and columns.

@@ -482,8 +482,8 @@ export class PointerInput {
     // would otherwise start, and drive the drag through the same code the
     // mouse path uses.
     event.preventDefault();
+    this.core.autoScroll.track(event); // first, as for the mouse (`./core.ts`)
     this.core.drags.onResizeMove(event);
-    this.core.autoScroll.track(event);
     this.onMouseMove(event);
   }
 

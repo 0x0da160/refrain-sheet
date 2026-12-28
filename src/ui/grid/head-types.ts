@@ -105,10 +105,11 @@ export class HeadTypes {
 }
 
 /** What a header shows now, so that drawing it again for the same does nothing. */
-const painted = new WeakMap<HTMLElement, ColumnTypes>();
+const painted = new WeakMap<HTMLElement, { types: ColumnTypes; hasRoom: boolean }>();
 
 function paintHead(head: HTMLElement, col: number, types: ColumnTypes | null, hasRoom: boolean): void {
-  if ((painted.get(head) ?? null) === types) {
+  const last = painted.get(head);
+  if ((last?.types ?? null) === types && (!last || last.hasRoom === hasRoom)) {
     return;
   }
   head.querySelector('.head-type')?.remove();
@@ -118,7 +119,7 @@ function paintHead(head: HTMLElement, col: number, types: ColumnTypes | null, ha
     setTooltip(head, about);
     return;
   }
-  painted.set(head, types);
+  painted.set(head, { types, hasRoom });
   const counts = types.counts.map(({ type, count }) =>
     t('grid.colTypes.count', { type: cellTypeName(type), n: count.toLocaleString('en-US') }),
   );

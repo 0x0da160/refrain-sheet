@@ -235,6 +235,25 @@ describe('drag auto-scroll past the grid edge', () => {
     mouseup();
   });
 
+  it('stays at its row while a column is resized, though the header is at the top edge', () => {
+    const { grid } = setupCsv(500, 300);
+    grid.element.scrollTop = 4000;
+    grid.element.dispatchEvent(new Event('scroll'));
+    vi.advanceTimersByTime(TICK_MS);
+    mousedown(grid.element.querySelector<HTMLElement>('[data-colresize="0"]')!, { clientX: 100 });
+
+    moveAt(VIEW_WIDTH / 2, 5);
+    vi.advanceTimersByTime(TICK_MS * 10);
+    expect(grid.element.scrollTop).toBe(4000);
+    expect(grid.element.scrollLeft).toBe(0);
+
+    moveAt(VIEW_WIDTH + BEYOND_EDGE, 5);
+    vi.advanceTimersByTime(TICK_MS * 10);
+    expect(grid.element.scrollTop).toBe(4000);
+    expect(grid.element.scrollLeft).toBeGreaterThan(0);
+    mouseup();
+  });
+
   it('never scrolls when the grid has no real layout (e.g. hidden, or an unmocked test)', () => {
     const state = new AppState();
     const commands = new Commands(state, stubUi(), document);

@@ -7,8 +7,9 @@ import type { CellRange } from '../../core/clipboard';
 import { ColOffsetIndex } from '../../core/col-offset-index';
 import { RowHeightIndex } from '../../core/row-height-index';
 import { type CellEdges, edgesPast } from '../../core/workbook/hidden-lines';
-import type { RowHeights } from '../../core/workbook/row-heights';
+import { type RowHeights, withRowHeights } from '../../core/workbook/row-heights';
 import type { SheetSort } from '../../core/workbook/sort';
+import type { Worksheet } from '../../core/workbook/worksheet';
 import type { Around } from './range-outline';
 import { drawnGroups } from './group-marks';
 import {
@@ -79,6 +80,9 @@ export class GridMetrics {
   private readonly indexSized = new WeakMap<object, RowHeights | null>();
   /** The size of the view while a render holds it (see {@link holdingView}), else null. */
   private view: { width: number; height: number } | null = null;
+  /** A row whose edge is dragged: its height now, and with it those of the sheet, which has none of it yet. */
+  private rowDrag: { tab: Tab; sheet: Worksheet; row: number; height: number; heights: RowHeights } | null =
+    null;
 
   /**
    * @param onIndexReset called whenever a row-height index is rebuilt from
@@ -223,7 +227,50 @@ export class GridMetrics {
   /** The row heights a person set on the active sheet (doc row → px at 100%), or null for none. */
   sizedOf(tab: Tab): RowHeights | null {
     const sheet = isWorkbook(tab.doc) ? tab.doc.activeSheet : null;
-    return sheet && sheet.paper === undefined && sheet.rowHeights.size > 0 ? sheet.rowHeights : null;
+    if (!sheet || sheet.paper !== undefined) {
+      return null;
+    }
+    const heights = this.rowDrag?.sheet === sheet ? this.rowDrag.heights : sheet.rowHeights;
+    return heights.size > 0 ? heights : null;
+  }
+
+  /**
+   * Show document row `row` at `px` (at 100% zoom) while its edge is dragged,
+   * without telling the sheet. The other rows keep the height they were
+   * measured at. False when it is that high already.
+   */
+  dragRowHeight(tab: Tab, row: number, px: number): boolean {
+    if (!isWorkbook(tab.doc)) {
+      return false;
+    }
+    const sheet = tab.doc.activeSheet;
+    const index = this.heightIndex(tab);
+    const heights = withRowHeights(sheet.rowHeights, [row], px);
+    const height = heights.get(row)!;
+    if ((this.sizedOf(tab)?.get(row) ?? null) === height) {
+      return false;
+    }
+    this.rowDrag = { tab, sheet, row, height, heights };
+    index.set(this.state.sortSlot(tab, row), Math.round(height * this.zoomOf(tab)));
+    this.indexSized.set(tab.doc, heights);
+    this.heightsVersion += 1;
+    return true;
+  }
+
+  /**
+   * The edge of a row was let go: have `commit` give the sheet the height it
+   * is shown at, or with null forget that height.
+   */
+  endRowDrag(commit: ((tab: Tab, row: number, height: number) => void) | null): void {
+    const drag = this.rowDrag;
+    if (drag && commit && isWorkbook(drag.tab.doc) && drag.tab.doc.activeSheet === drag.sheet) {
+      commit(drag.tab, drag.row, drag.height);
+      // The same heights as those shown, in a map of the sheet's own: no row has to be measured again.
+      if (this.indexSized.get(drag.tab.doc) === drag.heights) {
+        this.indexSized.set(drag.tab.doc, drag.sheet.rowHeights);
+      }
+    }
+    this.rowDrag = null;
   }
 
   /** A document row's set height in on-screen px, or null when it has none. */

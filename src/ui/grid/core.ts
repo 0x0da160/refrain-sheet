@@ -9,6 +9,7 @@
  * - `wrap` — `WrapLayout` (./wrap-layout.ts)
  * - `cells` — `CellBuilder` (./cell-builder.ts)
  * - `merges` — `MergeLayer` (./merge-layer.ts)
+ * - `mover` — `CellMover` (./mover.ts)
  * - `joints` — `LineJoints` (./line-joints.ts)
  * - `selectionView` — `SelectionView` (./selection-view.ts)
  * - `pointer` — `PointerInput` (./pointer-input.ts)
@@ -51,6 +52,7 @@ import { CellText } from './cell-text';
 import { HeadTypes } from './head-types';
 import { LineJoints } from './line-joints';
 import { MergeLayer } from './merge-layer';
+import { CellMover } from './mover';
 import { SelectionView } from './selection-view';
 import { PointerInput } from './pointer-input';
 import { DragOperations } from './drag-operations';
@@ -113,7 +115,8 @@ export class GridCore {
   readonly cells: CellBuilder;
   readonly text: CellText;
   readonly merges: MergeLayer;
-  readonly joints: LineJoints;
+  readonly mover = new CellMover(this);
+  readonly joints = new LineJoints(this);
   readonly headTypes: HeadTypes;
   readonly selectionView: SelectionView;
   readonly pointer: PointerInput;
@@ -213,8 +216,8 @@ export class GridCore {
   resizeScheduled = false;
   /** Active column-resize drag, if any. */
   resizing: { col: number; startX: number; startWidth: number } | null = null;
-  /** A row-height drag: the document row, where it started, and the height it had (undefined: automatic). */
-  rowResizing: { row: number; startY: number; startHeight: number; before: number | undefined } | null = null;
+  /** A row-height drag: the document row, where it started, and how high it was drawn. */
+  rowResizing: { row: number; startY: number; startHeight: number } | null = null;
   /** Active fill-handle drag, if any. */
   filling: { source: CellRange; target: { row: number; col: number } } | null = null;
   /**
@@ -301,7 +304,6 @@ export class GridCore {
     this.cells = new CellBuilder(this);
     this.text = new CellText(this);
     this.merges = new MergeLayer(this);
-    this.joints = new LineJoints(this);
     this.headTypes = new HeadTypes(this);
     this.selectionView = new SelectionView(this);
     this.pointer = new PointerInput(this);
@@ -340,6 +342,7 @@ export class GridCore {
     });
     this.autoScroll = new EdgeAutoScroller(this.element, {
       dragActive: () => this.pointer.hasEdgeScrollableDrag(),
+      dragsSideways: () => this.resizing !== null,
       hasTab: () => this.state.activeTab !== null,
       scrolled: (clientX, clientY) => {
         const tab = this.state.activeTab;
@@ -451,11 +454,13 @@ export class GridCore {
     this.element.addEventListener('mousemove', (event) => this.pointer.onMouseMove(event));
     this.element.addEventListener('dblclick', (event) => this.pointer.onDoubleClick(event));
     this.element.addEventListener('contextmenu', (event) => this.pointer.onContextMenu(event));
-    document.addEventListener('mousemove', (event) => this.drags.onResizeMove(event));
     // Mousemove bubbles to document regardless of which element the pointer
     // is over, so this alone drives auto-scroll for a drag whose pointer has
-    // left the grid entirely, not just one still inside `this.element`.
+    // left the grid entirely, not just one still inside `this.element`. It
+    // reads where the grid is, so it comes before the resize that moves the
+    // cells: the browser would otherwise lay them out once more to tell.
     document.addEventListener('mousemove', (event) => this.autoScroll.track(event));
+    document.addEventListener('mousemove', (event) => this.drags.onResizeMove(event));
     document.addEventListener('mouseup', () => this.pointer.endActiveDrags());
     // Touch/pen equivalents of the mouse drag wiring above (#290). A real
     // mouse also dispatches pointer events, so every handler below bails out

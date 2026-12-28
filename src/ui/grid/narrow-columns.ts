@@ -18,6 +18,10 @@ export function setCellWidth(cell: HTMLElement, width: number, zoom: number): vo
     cell.classList.add('narrow');
     cell.style.setProperty('--cell-width', `${width}px`);
     cell.style.setProperty('--cell-side', `${sideInColumn(width / zoom)}px`);
+  } else if (cell.classList.contains('narrow')) {
+    cell.classList.remove('narrow');
+    cell.style.removeProperty('--cell-width');
+    cell.style.removeProperty('--cell-side');
   }
 }
 

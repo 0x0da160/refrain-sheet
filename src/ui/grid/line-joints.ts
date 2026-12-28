@@ -52,10 +52,15 @@ export class LineJoints {
     }
   }
 
-  /** Join the lines of the rows in the window, all painted by now. */
-  draw(tab: Tab): void {
+  /** Leave nothing but the cells in the rows. */
+  clear(): void {
     this.nodes.forEach((node) => node.remove());
     this.nodes = [];
+  }
+
+  /** Join the lines of the rows in the window, all painted by now. */
+  draw(tab: Tab): void {
+    this.clear();
     const { core } = this;
     const win = core.window;
     if (!win || ![...this.drawn.values()].some((row) => row.size > 0)) {

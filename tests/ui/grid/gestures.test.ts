@@ -62,6 +62,7 @@ describe('EdgeAutoScroller', () => {
     const scrolled = vi.fn();
     const scroller = new EdgeAutoScroller(element, {
       dragActive: () => active,
+      dragsSideways: () => false,
       hasTab: () => true,
       scrolled,
     });

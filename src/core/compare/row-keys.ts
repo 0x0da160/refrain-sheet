@@ -2,7 +2,7 @@
 /** Finding the columns whose values tell the rows of two tables apart, such as a product code. */
 import type { ComparedColumn } from './columns';
 import { cellDifference, looksNumeric, looseText, withoutLeadingZeros } from './loose';
-import type { Pace } from './sequence';
+import { inTurns, type Pace } from './sequence';
 
 type Rows = ReadonlyArray<readonly string[]>;
 type Side = 'left' | 'right';
@@ -60,9 +60,6 @@ function namesACode(name: string): boolean {
   return /(^|[^a-z])(id|no|code|key|sku|jan|number)([^a-z]|$)/.test(words) || /コード|番号|キー/.test(name);
 }
 
-/** Every how many rows a loop asks for a rest. */
-const REST_ROWS = 1024;
-
 /**
  * Of `counting`, columns that count the rows of both tables, those whose number
  * stands beside other rows than before: a row was put in and the ones after it
@@ -80,19 +77,17 @@ async function numberedAgain(
   const text = (row: readonly string[] | undefined, side: Side): string =>
     row ? others.map((column) => row[column[side]] ?? '').join('\u0001') : '';
   const at = new Map<string, number>();
-  for (let i = 0; i < left.length; i++) {
+  await inTurns(left.length, pace, (i) => {
     const key = text(left[i], 'left');
     at.set(key, at.has(key) ? -1 : i);
-    const wait = i % REST_ROWS === 0 ? pace() : null;
-    if (wait) await wait;
-  }
+  });
   const again: ComparedColumn[] = [];
   for (const column of counting) {
     const start = Number(right[0][column.right]) - Number(left[0][column.left]);
     const shifts = new Map<number, number>();
     let kept = 0;
     let went = 0;
-    for (let j = 0; j < right.length; j++) {
+    await inTurns(right.length, pace, (j) => {
       const key = text(right[j], 'right');
       const i = at.get(key) ?? -1;
       if (text(left[j + start], 'left') === key) kept++;
@@ -100,9 +95,7 @@ async function numberedAgain(
         went++;
         shifts.set(j - i, (shifts.get(j - i) ?? 0) + 1);
       }
-      const wait = j % REST_ROWS === 0 ? pace() : null;
-      if (wait) await wait;
-    }
+    });
     const together = [...shifts.values()].reduce((most, count) => Math.max(most, count), 0);
     if (went > kept || together > Math.max(1, went / 2)) again.push(column);
   }
@@ -117,19 +110,25 @@ class KeySearch {
     private readonly shared: readonly ComparedColumn[],
     /** Columns that count the rows, and still count the same ones. */
     private readonly counting: readonly ComparedColumn[],
+    private readonly pace: Pace,
   ) {}
 
   /** Where each key stands, or null when too many rows have none or share one. */
-  private positions(rows: Rows, key: Omit<RowKey, 'score'>, side: Side): Map<string, number> | null {
+  private async positions(
+    rows: Rows,
+    key: Omit<RowKey, 'score'>,
+    side: Side,
+  ): Promise<Map<string, number> | null> {
     const at = new Map<string, number>();
     const most = Math.max(1, rows.length * MAX_UNCLEAR);
     let unclear = 0;
-    for (let i = 0; i < rows.length; i++) {
+    await inTurns(rows.length, this.pace, (i) => {
       const text = keyText(rows[i], key.columns, side, key.dropZeros);
       if (text !== '' && !at.has(text)) at.set(text, i);
-      else if (++unclear > most) return null;
-    }
-    return at;
+      else unclear++;
+      return unclear <= most;
+    });
+    return unclear > most ? null : at;
   }
 
   /** The share of the other cells that agree, in up to a thousand of the rows `key` pairs. */
@@ -152,9 +151,9 @@ class KeySearch {
     return seen > 0 ? same / seen : 1;
   }
 
-  rate(columns: ComparedColumn[], dropZeros = false): RowKey | null {
-    const a = this.positions(this.left, { columns, dropZeros }, 'left');
-    const b = a && this.positions(this.right, { columns, dropZeros }, 'right');
+  async rate(columns: ComparedColumn[], dropZeros = false): Promise<RowKey | null> {
+    const a = await this.positions(this.left, { columns, dropZeros }, 'left');
+    const b = a && (await this.positions(this.right, { columns, dropZeros }, 'right'));
     if (!a || !b) {
       return null;
     }
@@ -180,10 +179,10 @@ class KeySearch {
   }
 
   /** Whether `columns` could be a key, from the first rows alone. */
-  couldBe(columns: ComparedColumn[]): boolean {
-    const clear = (rows: Rows, side: Side): boolean =>
-      this.positions(rows.slice(0, QUICK_LOOK_ROWS), { columns, dropZeros: false }, side) !== null;
-    return clear(this.left, 'left') && clear(this.right, 'right');
+  async couldBe(columns: ComparedColumn[]): Promise<boolean> {
+    const clear = async (rows: Rows, side: Side): Promise<boolean> =>
+      (await this.positions(rows.slice(0, QUICK_LOOK_ROWS), { columns, dropZeros: false }, side)) !== null;
+    return (await clear(this.left, 'left')) && clear(this.right, 'right');
   }
 }
 
@@ -216,10 +215,10 @@ export async function findRowKeys(
   const rest = both.filter((column) => !counting.includes(column));
   const again = await numberedAgain(left, right, counting, rest, pace);
   const shared = both.filter((column) => !again.includes(column));
-  const search = new KeySearch(left, right, shared, counting);
+  const search = new KeySearch(left, right, shared, counting, pace);
   const found: RowKey[] = [];
   for (const column of shared) {
-    const key = search.rate([column]);
+    const key = await search.rate([column]);
     if (key) found.push(key);
     if (key && key.score >= SURE) break;
     const wait = pace();
@@ -227,7 +226,7 @@ export async function findRowKeys(
   }
   if (!found.some((key) => key.score >= NEEDS_MORE)) {
     for (const columns of combinations(shared)) {
-      const key = search.couldBe(columns) ? search.rate(columns) : null;
+      const key = (await search.couldBe(columns)) ? await search.rate(columns) : null;
       const wait = pace();
       if (wait) await wait;
       if (key) {

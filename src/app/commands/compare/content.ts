@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** What the two files of a comparison hold, as the comparison reads it: rows of text, or one text. */
-import type { Pace } from '../../../core/compare/sequence';
+import { inTurns, type Pace } from '../../../core/compare/sequence';
 import { decodeBytes, type EncodingId } from '../../../core/csv/encoding';
 import type { LosslessDocument } from '../../../core/csv/lossless-document';
 import { serializeDocument } from '../../../core/csv/serializer';
@@ -60,39 +60,34 @@ export function sharedWays(left: ComparedFile, right: ComparedFile): CompareAs[]
 const lineBreaksIn = (text: string): number =>
   text.includes('\n') || text.includes('\r') ? (text.match(/\r\n|\r|\n/g)?.length ?? 0) : 0;
 
-/** Every how many rows a long read asks for a rest. */
-const REST_ROWS = 256;
-
 async function readCsvRows(doc: LosslessDocument, pace: Pace): Promise<ComparedTable> {
   const rows: string[][] = [];
   const lines: number[] = [];
   const total = doc.rowCount;
   let line = 0;
   let cells = 0;
-  for (let r = 0; r < total && cells < MAX_COMPARED_CELLS; r++) {
+  await inTurns(total, pace, (r) => {
     const row = Array.from({ length: doc.fieldCount(r) }, (_, c) => doc.getDisplayValue(r, c));
     lines.push(line);
     line += 1 + row.reduce((breaks, value) => breaks + lineBreaksIn(value), 0);
     cells += Math.max(1, row.length);
     rows.push(row);
-    const wait = r % REST_ROWS === 0 ? pace() : null;
-    if (wait) await wait;
-  }
+    return cells < MAX_COMPARED_CELLS;
+  });
   return { rows, lines, cutFrom: rows.length < total ? total : null };
 }
 
 async function readSheetRows(doc: RsfDocument, sheet: Worksheet, pace: Pace): Promise<ComparedTable> {
   const { rows: total, cols } = sheet.usedExtent();
   const rows: string[][] = [];
-  for (let r = 0; r < total && rows.length * cols < MAX_COMPARED_CELLS; r++) {
+  await inTurns(total, pace, (r) => {
     rows.push(
       Array.from({ length: cols }, (_, c) =>
         valueText(doc.evaluateInSheet(sheet, r, c), sheet.getStyle(r, c)?.numberFormat, doc.displayLanguage),
       ),
     );
-    const wait = r % REST_ROWS === 0 ? pace() : null;
-    if (wait) await wait;
-  }
+    return rows.length * cols < MAX_COMPARED_CELLS;
+  });
   return { rows, lines: null, cutFrom: rows.length < total ? total : null };
 }
 

@@ -14,6 +14,18 @@ export type Pair = [left: number, right: number];
 /** Lets a long run give the browser a turn: null, or a promise to wait for (`sliceTimer`). */
 export type Pace = () => Promise<void> | null;
 
+/** After how many rows a long run asks whether to rest. */
+const REST_ROWS = 256;
+
+/** Calls `step` for 0 to `count` - 1 with rests between; it stops early where `step` gives false. */
+export async function inTurns(count: number, pace: Pace, step: (i: number) => boolean | void): Promise<void> {
+  for (let i = 0; i < count; i++) {
+    if (step(i) === false) return;
+    const wait = i % REST_ROWS === 0 ? pace() : null;
+    if (wait) await wait;
+  }
+}
+
 /** One line of a comparison: an entry on both sides, or on one (the other is -1). */
 export interface Placed {
   left: number;

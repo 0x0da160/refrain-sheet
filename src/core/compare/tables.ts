@@ -13,7 +13,7 @@
 import { alignColumns, countNoteRows, joinRenamed, startsWithData, type ComparedColumn } from './columns';
 import { cellDifference, looseText, styleReason, type CellDifference, type StyleReason } from './loose';
 import { findRowKeys, keyText, type RowKey } from './row-keys';
-import { matchSame, pairSimilar, weave, type Pace, type Pair, type Placed } from './sequence';
+import { inTurns, matchSame, pairSimilar, weave, type Pace, type Pair, type Placed } from './sequence';
 
 export type { ComparedColumn } from './columns';
 
@@ -99,9 +99,6 @@ const sameRow = (a: Row, b: Row): boolean => a.join('\u0001') === b.join('\u0001
 /** How much the first column counts: it says more often than the others what a row is about. */
 const FIRST_COLUMN = 1.5;
 
-/** Every how many rows a loop asks for a rest. */
-const REST_ROWS = 256;
-
 /** The text of the cells of `columns` that a row is recognized by; `unlike` when it has too few. */
 function rowText(
   row: Row,
@@ -134,10 +131,10 @@ class RowMatcher {
   }
 
   /** Pairs rows with the same key; rows that share one are paired from the top. */
-  byKey(key: Pick<RowKey, 'columns' | 'dropZeros'>, clues: readonly ComparedColumn[]): Pair[] {
+  async byKey(key: Pick<RowKey, 'columns' | 'dropZeros'>, clues: readonly ComparedColumn[]): Promise<Pair[]> {
     const waiting = new Map<string, number[]>();
-    this.left.forEach((row, i) => {
-      const text = keyText(row, key.columns, 'left', key.dropZeros);
+    await inTurns(this.left.length, this.pace, (i) => {
+      const text = keyText(this.left[i], key.columns, 'left', key.dropZeros);
       if (text === '') return;
       const rows = waiting.get(text);
       if (rows) {
@@ -147,8 +144,8 @@ class RowMatcher {
     });
     const pairs: Pair[] = [];
     const seen = new Set<string>();
-    this.right.forEach((row, j) => {
-      const text = keyText(row, key.columns, 'right', key.dropZeros);
+    await inTurns(this.right.length, this.pace, (j) => {
+      const text = keyText(this.right[j], key.columns, 'right', key.dropZeros);
       if (text === '') return;
       if (seen.has(text)) this.repeated++;
       seen.add(text);
@@ -364,7 +361,7 @@ export async function compareTables(
   const matcher = new RowMatcher(left, right, pace);
   let pairs: Pair[];
   if (match === 'order') pairs = matcher.inOrder();
-  else if (key) pairs = matcher.byKey(key, clues);
+  else if (key) pairs = await matcher.byKey(key, clues);
   else pairs = await matcher.byContent(clues.length > 0 ? clues : shared);
 
   const columns = joinRenamed(aligned, left, right, pairs);
@@ -378,11 +375,7 @@ export async function compareTables(
     options.ignoreStyle ?? false,
   );
   const steps = weave(pairs, left.length, right.length) as Step[];
-  for (let n = 0; n < steps.length; n++) {
-    judge.judge(steps[n]);
-    const wait = n % REST_ROWS === 0 ? pace() : null;
-    if (wait) await wait;
-  }
+  await inTurns(steps.length, pace, (n) => judge.judge(steps[n]));
   return {
     left: { rows: left, offset: leftNotes + named },
     right: { rows: right, offset: rightNotes + named },

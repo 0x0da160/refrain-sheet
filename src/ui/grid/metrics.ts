@@ -10,7 +10,16 @@ import { type CellEdges, edgesPast } from '../../core/workbook/hidden-lines';
 import type { RowHeights } from '../../core/workbook/row-heights';
 import type { SheetSort } from '../../core/workbook/sort';
 import type { Around } from './range-outline';
-import { COL_WIDTH, ROW_HEAD_WIDTH, ROW_HEIGHT, WRAP_LINE_HEIGHT, WRAP_VERTICAL_PAD } from './geometry';
+import { drawnGroups } from './group-marks';
+import {
+  COL_WIDTH,
+  GROUP_LANE,
+  GROUP_LANE_TOUCH,
+  ROW_HEAD_WIDTH,
+  ROW_HEIGHT,
+  WRAP_LINE_HEIGHT,
+  WRAP_VERTICAL_PAD,
+} from './geometry';
 
 /** Cached column-offset index plus the state it was built from, for invalidation. */
 interface ColOffsetCache {
@@ -216,9 +225,26 @@ export class GridMetrics {
     return Math.round(WRAP_VERTICAL_PAD * this.zoomOf(tab));
   }
 
+  /** Zoomed width of a level of groups in px. */
+  groupLane(tab: Tab): number {
+    const isTouch = globalThis.matchMedia?.('(pointer: coarse)').matches ?? false;
+    return Math.round((isTouch ? GROUP_LANE_TOUCH : GROUP_LANE) * this.zoomOf(tab));
+  }
+
+  /** The room beside the row numbers, or over the column letters, for groups. */
+  groupRoom(tab: Tab, axis: 'row' | 'col'): number {
+    const levels = drawnGroups(tab, axis)?.levels.length ?? 0;
+    return levels === 0 ? 0 : levels * this.groupLane(tab);
+  }
+
   /** Zoomed row-header width in px. */
   headW(tab: Tab): number {
-    return Math.round(ROW_HEAD_WIDTH * this.zoomOf(tab));
+    return Math.round(ROW_HEAD_WIDTH * this.zoomOf(tab)) + this.groupRoom(tab, 'row');
+  }
+
+  /** Height of the column header in px: a single line, and the groups over it. */
+  headH(tab: Tab): number {
+    return this.rowH(tab) + this.groupRoom(tab, 'col');
   }
 
   /**
@@ -338,9 +364,9 @@ export class GridMetrics {
     return this.frozenRowCount(tab);
   }
 
-  /** Height of the sticky overlays: the single-line column header plus the pinned rows. */
+  /** Height of the sticky overlays: the column header plus the pinned rows. */
   overlayHeight(tab: Tab): number {
-    return this.rowH(tab) + this.pinnedHeight(tab);
+    return this.headH(tab) + this.pinnedHeight(tab);
   }
 
   /** Total height of the pinned rows (each at its own, possibly wrapped, height). */

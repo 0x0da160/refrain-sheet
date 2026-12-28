@@ -238,7 +238,7 @@ export class ObjectLayer {
     const z = this.core.metrics.zoomOf(tab);
     return {
       x: this.core.metrics.headW(tab) + this.core.metrics.colOffset(tab, o.col) + o.dx * z,
-      y: this.core.metrics.rowH(tab) + this.core.metrics.heightIndex(tab).offsetOf(o.row) + o.dy * z,
+      y: this.core.metrics.headH(tab) + this.core.metrics.heightIndex(tab).offsetOf(o.row) + o.dy * z,
       w: o.width * z,
       h: o.height * z,
     };
@@ -255,7 +255,7 @@ export class ObjectLayer {
       const end = start + this.core.metrics.colWidth(tab, col);
       return head + (x - start <= end - x ? start : end);
     }
-    const head = this.core.metrics.rowH(tab);
+    const head = this.core.metrics.headH(tab);
     const idx = this.core.metrics.heightIndex(tab);
     const y = Math.max(0, at - head);
     const row = Math.max(0, Math.min(tab.doc.rowCount - 1, idx.rowAtOffset(y, tab.doc.rowCount)));
@@ -279,7 +279,7 @@ export class ObjectLayer {
     const colIdx = this.core.metrics.colOffsetIndex(tab);
     const idx = this.core.metrics.heightIndex(tab);
     const cx = Math.max(0, x - this.core.metrics.headW(tab));
-    const cy = Math.max(0, y - this.core.metrics.rowH(tab));
+    const cy = Math.max(0, y - this.core.metrics.headH(tab));
     let col = Math.max(0, Math.min(tab.doc.columnCount - 1, colIdx.colAtOrBefore(cx)));
     let row = Math.max(0, Math.min(tab.doc.rowCount - 1, idx.rowAtOffset(cy, tab.doc.rowCount)));
     if (snap) {
@@ -327,7 +327,7 @@ export class ObjectLayer {
     flat: boolean,
   ): [number, number] {
     const square = this.paperSquare(tab) ?? 1;
-    const origin = axis === 'x' ? this.core.metrics.headW(tab) : this.core.metrics.rowH(tab);
+    const origin = axis === 'x' ? this.core.metrics.headW(tab) : this.core.metrics.headH(tab);
     const snap = (v: number): number => origin + Math.max(0, Math.round((v - origin) / square)) * square;
     const a = snap(from);
     const b = snap(to);
@@ -340,14 +340,14 @@ export class ObjectLayer {
     const z = this.core.metrics.zoomOf(tab);
     return {
       x: Math.round((box.x - this.core.metrics.headW(tab)) / z),
-      y: Math.round((box.y - this.core.metrics.rowH(tab)) / z),
+      y: Math.round((box.y - this.core.metrics.headH(tab)) / z),
     };
   }
 
   /** The object moved so its top-left corner is at (`x`, `y`) from the sheet's, in pixels at 100%. */
   movedTo(tab: Tab, o: SheetObject, x: number, y: number): SheetObject {
     const z = this.core.metrics.zoomOf(tab);
-    return this.placeAt(tab, o, this.core.metrics.headW(tab) + x * z, this.core.metrics.rowH(tab) + y * z);
+    return this.placeAt(tab, o, this.core.metrics.headW(tab) + x * z, this.core.metrics.headH(tab) + y * z);
   }
 
   // ----- Pointer -----

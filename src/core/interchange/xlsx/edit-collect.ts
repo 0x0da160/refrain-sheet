@@ -20,6 +20,7 @@ import { filtersEqual } from '../../workbook/filter';
 import type { CommentChange } from './patch/comments';
 import type { HistoryEntry, Operation } from '../../workbook/history';
 import type { HiddenSpans } from '../../workbook/hidden-lines';
+import { type LineGroups, NO_GROUPS } from '../../workbook/line-groups';
 import { mergeIndex, mergesEqual } from '../../workbook/merged-cells';
 import { type PageSetup, pageSetupsEqual } from '../../workbook/page-setup';
 import { printAreasEqual } from '../../workbook/print-area';
@@ -55,6 +56,7 @@ import type { ObjectPlaces } from './patch/drawing';
 import type { FeatureEdit } from './patch/features';
 import { type HiddenChange, hiddenChange } from './hidden-change';
 import type { LossLog, XlsxEditLossKind } from './losses';
+import { type Outline, outlineChange } from './outline';
 import { hasTableNews, refilters, type TablesEdit, tablesEdit } from './table-changes';
 
 /** How the app shows a worksheet, as far as the file has a place for it. None of it is in the undo history. */
@@ -88,6 +90,8 @@ export interface BaseSheet {
   readonly hiddenRows: HiddenSpans;
   readonly hiddenCols: HiddenSpans;
   readonly hidden: boolean;
+  readonly rowGroups: LineGroups;
+  readonly colGroups: LineGroups;
   /** Where its objects are in its drawing. */
   readonly places: ObjectPlaces;
 }
@@ -110,6 +114,8 @@ const nothing = ({ id, name }: Worksheet): BaseSheet => ({
   hiddenRows: [],
   hiddenCols: [],
   hidden: false,
+  rowGroups: NO_GROUPS,
+  colGroups: NO_GROUPS,
   places: new Map(),
 });
 
@@ -126,6 +132,8 @@ export interface ShownChange {
   /** The rows and columns to hide and to show, null for none. */
   hiddenRows: HiddenChange | null;
   hiddenCols: HiddenChange | null;
+  /** The groups of rows and those of columns, null for the ones that stay. */
+  outline?: { rows: Outline | null; cols: Outline | null };
 }
 
 export interface StyleEdit {
@@ -518,6 +526,21 @@ function stepsOf(
   return steps;
 }
 
+/** The groups of rows and those of columns that are not as the file has them. */
+function groupChange(
+  sheet: Worksheet,
+  base: SheetBefore['base'],
+  steps: SheetBefore['steps'],
+): Pick<ShownChange, 'outline'> {
+  const rows = outlineChange({ groups: base.rowGroups, spans: base.hiddenRows }, steps.rows, {
+    ...{ groups: sheet.rowGroups, spans: sheet.hiddenRows, size: sheet.rowCount },
+  });
+  const cols = outlineChange({ groups: base.colGroups, spans: base.hiddenCols }, steps.cols, {
+    ...{ groups: sheet.colGroups, spans: sheet.hiddenCols, size: sheet.columnCount },
+  });
+  return rows || cols ? { outline: { rows, cols } } : {};
+}
+
 /** What is another way in `now`, or null. */
 function shownChange(
   sheet: Worksheet,
@@ -536,6 +559,7 @@ function shownChange(
       spans: sheet.hiddenCols,
       size: sheet.columnCount,
     }),
+    ...groupChange(sheet, base, steps),
   };
   const columns = Math.max(before.colWidths.length, now.colWidths.length);
   for (let col = 0; col < columns; col++) {

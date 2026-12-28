@@ -260,7 +260,7 @@ it and shows the cells with their own formatting, so the key does not raise
 ### Hidden rows, columns and worksheets
 
 `hiddenRows` and `hiddenColumns` list the rows and columns a person hid with
-View > Hidden Rows & Columns (`src/core/workbook/hidden-lines.ts`), as spans of
+View > Hide & Group Rows and Columns (`src/core/workbook/hidden-lines.ts`), as spans of
 1-based row numbers (`"3:5"`, a single row `"3:3"`) and of column letters in
 upper case (`"C:E"`), from the first to the last. Their cells stay in `cells`
 as they are. The rows a `filter` hides are not listed. A value that is not a
@@ -277,6 +277,36 @@ when `activeSheetId` names a hidden one.
 
 A reader that does not know these keys ignores them and shows everything, so
 they do not raise `version`.
+
+### Groups of rows and columns
+
+`rowGroups` and `columnGroups` hold the groups a person folds away and opens
+(`src/core/rsf/line-groups.ts`, `src/core/workbook/line-groups.ts`):
+
+```json
+"rowGroups": {
+  "groups": [
+    { "rows": "2:9", "level": 1 },
+    { "rows": "3:5", "level": 2, "folded": true }
+  ],
+  "buttons": "above"
+},
+"columnGroups": { "groups": [{ "columns": "C:E", "level": 1 }], "buttons": "left" }
+```
+
+`rows` and `columns` are spelled as in `hiddenRows` and `hiddenColumns`. `level`
+is 1 to 7, 1 for the outermost. `folded` is `true` for a folded group, whose
+lines are in `hiddenRows` or `hiddenColumns` too; one inside another folded
+group has it when it stays folded once that one is opened. `buttons` (`"above"`
+for rows, `"left"` for columns) says that the button of a group is before its
+lines; without it, it is after them.
+
+Any other shape, or the key on a non-grid worksheet, is `bad-shape`, and more
+than 1,000,000 groups are `too-large`. A reader cuts the groups to `rows` and
+`cols` and each level to the one before it, joins groups of a level that meet,
+and goes by the hidden lines: a group is folded when all of its lines are
+hidden. A reader that does not know the keys ignores them. It hides the same
+rows and columns, so the keys do not raise `version`.
 
 ### Pivot table
 

@@ -160,17 +160,17 @@ function clearedLooks(doc: RsfDocument, axis: 'row' | 'col', index: number, coun
 
 /**
  * The active worksheet's data-validation rules, conditional formats, sparklines, print
- * area, page setup, merged cells, links, tables and hidden rows and columns as they are, placed
- * ahead of a deletion so undo restores what it shrank or removed (see the
+ * area, page setup, merged cells, links, tables, hidden rows and columns and their groups as they are,
+ * placed ahead of a deletion so undo restores what it shrank or removed (see the
  * `validations`, `conditionalFormats`, `sparklines`, `printArea`, `pageSetup`, `merges`, `links`,
- * `tables` and `hiddenLines` operations).
+ * `tables`, `hiddenLines` and `lineGroups` operations).
  */
 function sheetSnapshots(doc: RsfDocument): Operation[] {
   const { validations: rules, conditionalFormats: formats, printArea: area, merges } = doc.activeSheet;
   const { pageSetup: pages, links, tables, hiddenRows: rows, hiddenCols: cols } = doc.activeSheet;
   const {
     activeSheetId: sheetId,
-    activeSheet: { sparklines },
+    activeSheet: { sparklines, rowGroups, colGroups },
   } = doc;
   return [
     { type: 'validations', before: rules, after: rules, sheetId },
@@ -183,6 +183,8 @@ function sheetSnapshots(doc: RsfDocument): Operation[] {
     { type: 'tables', before: tables, after: tables, sheetId },
     { type: 'hiddenLines', axis: 'row', before: rows, after: rows, sheetId },
     { type: 'hiddenLines', axis: 'col', before: cols, after: cols, sheetId },
+    { type: 'lineGroups', axis: 'row', before: rowGroups, after: rowGroups, sheetId },
+    { type: 'lineGroups', axis: 'col', before: colGroups, after: colGroups, sheetId },
   ];
 }
 

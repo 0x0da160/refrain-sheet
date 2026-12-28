@@ -8,11 +8,10 @@
  * (`sheet-objects.ts`), its `paper` square (`grid-paper.ts`), its
  * `rowHeights` (`row-heights.ts`), its `printArea` (`print-area.ts`), its
  * `pageSetup` (`page-setup.ts`), its `mergedCells` (`merged-cells.ts`), its `links` (`links.ts`), its `hiddenRows` and `hiddenColumns`
- * (`hidden-lines.ts`), whether it is `hidden` itself, its pivot table link
+ * (`hidden-lines.ts`), its `rowGroups` and `columnGroups` (`line-groups.ts`), whether it is `hidden` itself, its pivot table link
  * (`pivot.ts`), and the file's `images` (`images.ts`). Like every key in the codec, a
  * known key with the wrong shape fails the whole file.
  */
-import { columnIndex } from '../formula';
 import type { CellValidation } from '../workbook/validation/rule';
 import {
   foldersFromJson,
@@ -32,7 +31,15 @@ import { checkChartSources } from './sheet-charts';
 import { objectsFromJson, objectsToJson } from './sheet-objects';
 import type { SheetObject } from '../workbook/sheet/objects';
 import { isPaperSquare } from '../workbook/grid-paper';
-import { spanToText, tidySpans, type HiddenSpan, type HiddenSpans } from '../workbook/hidden-lines';
+import {
+  spanFromText,
+  spanToText,
+  tidySpans,
+  type HiddenSpan,
+  type HiddenSpans,
+} from '../workbook/hidden-lines';
+import { type LineGroups, NO_GROUPS } from '../workbook/line-groups';
+import { groupsFromJson, groupsToJson } from './line-groups';
 import { MAX_MERGED_RANGES, tidyMerges, type MergedRange } from '../workbook/merged-cells';
 import { linksFromJson, linksToJson } from './links';
 import { tablesFromJson, tablesToJson } from './tables';
@@ -110,6 +117,9 @@ export interface RsfSheetExtras extends RsfSheetPlacement {
   /** The rows and columns a person hid, as spans in order; never all of them. */
   hiddenRows?: HiddenSpans;
   hiddenColumns?: HiddenSpans;
+  /** The groups of rows and columns that can be folded away. */
+  rowGroups?: LineGroups;
+  columnGroups?: LineGroups;
   /** The worksheet strip leaves the worksheet out. */
   hidden?: boolean;
   /**
@@ -164,6 +174,9 @@ export function sheetExtrasToJson(sheet: RsfSheetExtras): { [key: string]: Json 
   if (sheet.hiddenColumns && sheet.hiddenColumns.length > 0) {
     out.hiddenColumns = sheet.hiddenColumns.map((span) => spanToText(span, 'col'));
   }
+  const rowGroups = groupsToJson(sheet.rowGroups ?? NO_GROUPS, 'row');
+  const columnGroups = groupsToJson(sheet.columnGroups ?? NO_GROUPS, 'col');
+  Object.assign(out, rowGroups && { rowGroups }, columnGroups && { columnGroups });
   if (sheet.hidden) {
     out.hidden = true;
   }
@@ -229,7 +242,8 @@ export function sheetExtrasFromJson(
       : fail();
   }
   Object.assign(out, blocksFromJson(value, sheet, fail));
-  Object.assign(out, hiddenFromJson(value, sheet, fail, out.paper !== undefined));
+  const isPaper = out.paper !== undefined;
+  Object.assign(out, hiddenFromJson(value, sheet, fail, isPaper), foldsFromJson(value, sheet, fail, isPaper));
   // `pivotTable` holds every setting; the first release's `pivot` is still read, and the newer key wins.
   if (value.pivot !== undefined || value.pivotTable !== undefined) {
     if ((sheet.kind ?? 'grid') !== 'grid') {
@@ -291,6 +305,23 @@ function hiddenFromJson(
   return out;
 }
 
+/** The worksheet's `rowGroups` and `columnGroups`, which grid paper has none of either. */
+function foldsFromJson(
+  value: { [key: string]: unknown },
+  { kind = 'grid', rowCount, columnCount }: { kind?: string; rowCount: number; columnCount: number },
+  fail: Fail,
+  isPaper: boolean,
+): Pick<RsfSheetExtras, 'rowGroups' | 'columnGroups'> {
+  const { rowGroups, columnGroups } = value;
+  if (kind !== 'grid' && (rowGroups !== undefined || columnGroups !== undefined)) {
+    return fail();
+  }
+  const rows = rowGroups === undefined ? undefined : groupsFromJson(rowGroups, 'row', rowCount, fail);
+  const cols =
+    columnGroups === undefined ? undefined : groupsFromJson(columnGroups, 'col', columnCount, fail);
+  return isPaper ? {} : { ...(rows && { rowGroups: rows }), ...(cols && { columnGroups: cols }) };
+}
+
 /**
  * A grid-only list key (`conditionalFormats`, `objects`) read by `read`
  * against the worksheet's size: undefined when absent or empty, and
@@ -346,13 +377,7 @@ function hiddenSpansFromJson(value: unknown, axis: 'row' | 'col', size: number, 
   if (value.length > MAX_HIDDEN_SPANS) {
     return fail('too-large');
   }
-  const line = (name: string): number => (axis === 'row' ? Number(name) - 1 : columnIndex(name));
-  const spans = value.map((text: unknown): HiddenSpan => {
-    const ends = typeof text === 'string' ? text.split(':') : [];
-    const span = { from: line(ends[0] ?? ''), to: line(ends[1] ?? '') };
-    const inOrder = span.from >= 0 && span.from <= span.to && span.to < Number.MAX_SAFE_INTEGER;
-    return inOrder && spanToText(span, axis) === text ? span : fail();
-  });
+  const spans = value.map((text: unknown): HiddenSpan => spanFromText(text, axis) ?? fail());
   return tidySpans(spans, size);
 }
 

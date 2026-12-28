@@ -27,6 +27,7 @@ import { viewToJson, type RsfViewSettings } from './view';
 import { VersionHistory } from '../workbook/version-history';
 import type { RsfHistorySnapshot } from './history';
 import { spansEqual, tidySpans, type HiddenSpans } from '../workbook/hidden-lines';
+import { groupsEqual, tidyGroups, type LineGroups } from '../workbook/line-groups';
 import { mergesEqual, tidyMerges, type MergedRange } from '../workbook/merged-cells';
 import { linksEqual, type SheetLinks, tidyLinks } from '../workbook/sheet/links';
 import { type SheetTables, tablesEqual, tidyTables } from '../workbook/sheet/tables';
@@ -413,6 +414,15 @@ export class RsfDocument extends Workbook {
       if (axis === 'row') {
         this.engine.shownRowsChanged();
       }
+    }
+  }
+
+  /** Replace the groups of a worksheet's rows or columns (persisted, so this marks the file changed). */
+  setLineGroupsOn(sheetId: string | undefined, axis: 'row' | 'col', groups: LineGroups): void {
+    const sheet = this.resolveSheet(sheetId);
+    const lines = axis === 'row' ? 'rowGroups' : 'colGroups';
+    if (this.bumpIf(!groupsEqual(sheet[lines], groups))) {
+      sheet[lines] = tidyGroups(groups, axis === 'row' ? sheet.rowCount : sheet.columnCount);
     }
   }
 

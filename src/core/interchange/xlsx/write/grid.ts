@@ -9,6 +9,7 @@ import { linksOfFormulas } from '../../../workbook/formula-links';
 import type { PagePicture } from '../../../workbook/page-pictures';
 import { DEFAULT_ROW_HEIGHT } from '../../../workbook/row-heights';
 import { spanAt } from '../../../workbook/hidden-lines';
+import { NO_GROUPS } from '../../../workbook/line-groups';
 import type { RsfDocument } from '../../../rsf/document';
 import { runsForText } from '../../../workbook/rich-text';
 import { withLinks } from '../../../workbook/sheet/links';
@@ -37,7 +38,15 @@ import { dataValidations } from './validations';
 import { conditionalFormats } from '../conditional/write';
 import { MAX_COL_INDEX } from '../read/sheet';
 import { hasFilter, type TableNames, tableXml, type WrittenTable, writtenTables } from './sheet-tables';
-import { MAX_CELL_TEXT, SHEET_LOCK, type SheetLook, type SheetOutput, sheetViews } from '../sheet/frame';
+import {
+  MAX_CELL_TEXT,
+  SHEET_LOCK,
+  type SheetFrame,
+  type SheetLook,
+  type SheetOutput,
+  sheetViews,
+} from '../sheet/frame';
+import { outlineOf } from '../outline';
 import { argb } from './styles';
 import type { WorkbookWriter } from './workbook';
 import { tag } from '../xml';
@@ -79,6 +88,7 @@ class GridWriter {
   private readonly out: SheetOutput;
   /** The rows its filter hides. */
   private readonly filtered: ReadonlySet<number>;
+  private readonly outline: SheetFrame['outline'];
   private readonly spills: boolean;
   private readonly formulas: StoredFormulas;
   /** The names of the worksheets in the file, by the ones in the app without their case. */
@@ -109,6 +119,13 @@ class GridWriter {
     this.sheetNames = new Map(doc.sheets.map((s, i) => [s.name.trim().toLowerCase(), book.names[i]]));
     this.formulas = new StoredFormulas(sheet, this.nameInFile);
     this.filtered = filteredRows(ctx.doc, sheet);
+    this.outline =
+      sheet.rowGroups === NO_GROUPS && sheet.colGroups === NO_GROUPS
+        ? undefined
+        : {
+            rows: outlineOf(sheet.rowGroups, sheet.hiddenRows, sheet.rowCount),
+            cols: outlineOf(sheet.colGroups, sheet.hiddenCols, sheet.columnCount),
+          };
     const written = writtenTables(sheet, doc);
     this.tables = [...written.values()].filter((table) => table !== null);
     const flat = sheet.tables.filter((table) => table.look && !written.get(table));
@@ -126,7 +143,8 @@ class GridWriter {
 
   row(row: number): void {
     const { sheet, out } = this;
-    out.startRow(row, { height: sheet.rowHeights.get(row), hidden: this.isHidden(row) });
+    const outline = this.outline?.rows.at(row);
+    out.startRow(row, { height: sheet.rowHeights.get(row), hidden: this.isHidden(row), outline });
     const styles = sheet.rowStyles(row);
     const headers = this.headers.get(row);
     for (let col = 0; col < this.columnCount; col++) {
@@ -217,11 +235,15 @@ class GridWriter {
       this.tableParts(path),
       later && `<extLst>${later}</extLst>`,
     ];
+    if (this.outline?.rows.at(this.rowCount).collapsed && this.rowCount <= LAST_ROW) {
+      this.out.startRow(this.rowCount, { outline: { collapsed: true } });
+    }
     const data = this.out.finish({
       tabColor: sheet.tabColor === undefined ? undefined : argb(sheet.tabColor),
       views: sheetViews(look, sheet.id === ctx.active),
       columnCount: this.columnCount,
       hiddenCols: sheet.hiddenCols,
+      outline: this.outline,
       paper: sheet.paper,
       fitted: setup.fit !== undefined,
       after: after.join(''),

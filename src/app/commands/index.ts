@@ -2,8 +2,10 @@
 import { isCsv, isWorkbook } from '../../core/editor-document';
 import type { HorizontalAlign, VerticalAlign } from '../../core/workbook/cell/style';
 import { setRowHeights } from './row-height';
+import { toggleGroups } from './groups';
 import { showHiddenLines } from './hidden';
 import type { HiddenSpans } from '../../core/workbook/hidden-lines';
+import type { LineGroup } from '../../core/workbook/line-groups';
 import type { CellRange, TableCopyFormat } from '../../core/clipboard';
 import type { Choice } from '../../core/workbook/validation/engine';
 import type { CellValidation } from '../../core/workbook/validation/rule';
@@ -658,6 +660,11 @@ export class Commands {
   /** Show rows or columns a person hid again, by the mark on a header next to them. See `showHiddenLines`. */
   async showHiddenLines(tab: Tab, axis: 'row' | 'col', lines: HiddenSpans): Promise<boolean> {
     return showHiddenLines(this.state, this.ui, tab, axis, lines);
+  }
+
+  /** Fold groups of rows or columns, or open them, by their button beside the headers. See `toggleGroups`. */
+  async toggleGroups(tab: Tab, axis: 'row' | 'col', groups: readonly LineGroup[]): Promise<boolean> {
+    return toggleGroups(this.state, this.ui, tab, axis, groups);
   }
 
   /** Replace every match in the active tab (or workbook-wide) as one atomic, singly-undoable operation. */

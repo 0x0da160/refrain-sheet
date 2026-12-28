@@ -160,12 +160,14 @@ export class SheetWriter implements SheetOutput {
     const own = look.height !== undefined ? points(look.height) : undefined;
     const tall =
       own === undefined && this.need > ROW_HEIGHT ? Math.min(MAX_ROW_POINTS, this.need) : undefined;
-    if (cells.length > 0 || own !== undefined || look.hidden || look.always) {
+    const said = look.outline?.outlineLevel || look.outline?.collapsed;
+    if (cells.length > 0 || own !== undefined || look.hidden || look.always || said) {
       const attributes = attrs({
         r: this.row + 1,
         ht: own ?? tall,
         customHeight: own !== undefined,
         hidden: look.hidden,
+        ...look.outline,
       });
       this.rows.push(cells.length > 0 ? `<row${attributes}>${cells.join('')}</row>` : `<row${attributes}/>`);
     }

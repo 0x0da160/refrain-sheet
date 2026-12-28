@@ -25,7 +25,11 @@ import type { NotifyPort, WorksheetDialogsPort } from '../ports/ui-port';
 import { offerEditAccess } from './shared';
 
 /** The first and last selected row, or column. */
-function selectedLines(state: AppState, tab: Tab, axis: LineAxis): { from: number; to: number } | null {
+export function selectedLines(
+  state: AppState,
+  tab: Tab,
+  axis: LineAxis,
+): { from: number; to: number } | null {
   const range = state.selectedRange(tab);
   if (!range) {
     return null;
@@ -33,12 +37,12 @@ function selectedLines(state: AppState, tab: Tab, axis: LineAxis): { from: numbe
   return axis === 'row' ? { from: range.top, to: range.bottom } : { from: range.left, to: range.right };
 }
 
-/** Why this tab has no rows and columns to hide, or null when it has. */
-function noLines(tab: Tab): string | null {
+/** Why this tab has no rows and columns to hide, or to group (`what`), or null when it has. */
+export function noLines(tab: Tab, what: 'hidden' | 'groups' = 'hidden'): string | null {
   if (sheetWithLines(tab)) {
     return null;
   }
-  return t(isWorkbook(tab.doc) ? 'menu.hidden.noCellsTooltip' : 'menu.hidden.csvOnlyTooltip');
+  return t(isWorkbook(tab.doc) ? `menu.${what}.noCellsTooltip` : `menu.${what}.csvOnlyTooltip`);
 }
 
 /** Why the selected rows, or columns, cannot be hidden, or null when they can. */

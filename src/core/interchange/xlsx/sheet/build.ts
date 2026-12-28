@@ -30,6 +30,7 @@ import { inputOf, needsQuoting } from '../cell-input';
 import { FormulaReader } from '../formula-fill';
 import type { FormulaScope, FormulaTranslation } from '../read/formula';
 import type { LossLog } from '../losses';
+import { buttonsBefore, OutlineReader } from '../outline';
 import {
   type RawCell,
   type RawFormula,
@@ -52,7 +53,7 @@ import { digitWidth, EXTRA_PADDING, PX_PER_POINT, widthToPixels } from '../sizes
 import type { RichValues } from '../read/rich-values';
 import type { RichPart } from '../read/strings';
 import type { CellFormat, StyleSheet } from '../read/styles';
-import { boolAttr, numAttr } from '../xml';
+import { boolAttr, child, numAttr } from '../xml';
 
 /** What every worksheet of one file is read with. */
 export interface BookContext {
@@ -159,6 +160,8 @@ export class SheetBuilder implements SheetHandler {
   /** The rows the file hides, by hand or by its filter, and those it says nothing of that. */
   private readonly rowsHidden = new Set<number>();
   private readonly rowsShown = new Set<number>();
+  private readonly rowGroups = new OutlineReader();
+  private readonly colGroups = new OutlineReader();
   /** The file hides every row it does not list. */
   private othersHidden = false;
   private valueRows = 0;
@@ -188,6 +191,7 @@ export class SheetBuilder implements SheetHandler {
       ...column,
       format: format === null ? null : (this.book.styles.formats[format] ?? null),
     }));
+    for (const { from, to, level, collapsed } of this.columns) this.colGroups.add(from, to, level, collapsed);
     this.columnFills = this.columns.some(({ format }) => format && reachesBlanks(format));
     this.othersHidden = hidesOtherRows(parts.get('sheetFormatPr')?.[0]?.attrs);
   }
@@ -208,9 +212,7 @@ export class SheetBuilder implements SheetHandler {
     if (format && (this.rowFill || this.columnFills)) {
       this.rowFormats.set(row.row, format);
     }
-    if (row.outline) {
-      this.book.losses.add('outline', this.name);
-    }
+    this.rowGroups.add(row.row, row.row, row.level, row.collapsed);
   }
 
   /** Whether the file holds more than can be kept, so that reading it stops. */
@@ -720,7 +722,7 @@ export class SheetBuilder implements SheetHandler {
   get geometry(): SheetGeometry {
     return (this.laidOut ??= layOut(
       this.parts.get('sheetFormatPr')?.[0]?.attrs,
-      this.columns.map((column) => ({ ...column, format: null })),
+      this.columns,
       {
         heights: new Map([...this.heights].map(([row, px]) => [row, Math.abs(px)])),
         hidden: this.rowsHidden,
@@ -759,6 +761,9 @@ export class SheetBuilder implements SheetHandler {
     if (cols.length > 0 && sheet.hiddenCols.length === 0) {
       this.book.losses.add('hiddenColumn', this.name, 0, 0, columnCount);
     }
+    const side = child(this.parts.get('sheetPr')?.[0], 'outlinePr');
+    sheet.rowGroups = this.rowGroups.groups(sheet.hiddenRows, rowCount, buttonsBefore(side, 'row'));
+    sheet.colGroups = this.colGroups.groups(sheet.hiddenCols, columnCount, buttonsBefore(side, 'col'));
   }
 }
 

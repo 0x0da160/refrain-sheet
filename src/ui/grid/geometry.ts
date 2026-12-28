@@ -33,3 +33,6 @@ export const MAX_COL_WIDTH = 1200;
 export const ROW_HEAD_WIDTH = 64;
 export const OVERSCAN_ROWS = 8;
 export const OVERSCAN_COLS = 3;
+/** The room beside the row numbers, or over the column letters, that a level of groups takes: more under a finger. */
+export const GROUP_LANE = 16;
+export const GROUP_LANE_TOUCH = 24;

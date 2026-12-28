@@ -8,6 +8,7 @@ import type { LosslessDocument } from '../csv/lossless-document';
 import type { PrintArea } from '../print-layout';
 import type { PageSetup } from './page-setup';
 import type { HiddenSpans } from './hidden-lines';
+import type { LineGroups } from './line-groups';
 import type { MergedRange } from './merged-cells';
 import type { SheetLinks } from './sheet/links';
 import type { SheetTables } from './sheet/tables';
@@ -219,6 +220,8 @@ export type Operation =
       after: HiddenSpans;
       sheetId?: string;
     }
+  /** Swap the groups of a worksheet's rows or columns, like the lines a person hid. */
+  | { type: 'lineGroups'; axis: 'row' | 'col'; before: LineGroups; after: LineGroups; sheetId?: string }
   /**
    * Delete or restore whole rows of a plain CSV document, keeping every
    * other byte of the file (knowledge/domains/csv-preservation-guarantee.md). `records`
@@ -297,7 +300,8 @@ function isEmpty(entry: HistoryEntry): boolean {
       op.type === 'merges' ||
       op.type === 'links' ||
       op.type === 'tables' ||
-      op.type === 'hiddenLines'
+      op.type === 'hiddenLines' ||
+      op.type === 'lineGroups'
     ) {
       return op.before === op.after;
     }

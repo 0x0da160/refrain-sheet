@@ -63,7 +63,11 @@ const enum RowFlag {
   Height = 1 << 8,
   Hidden = 1 << 9,
   Always = 1 << 10,
+  Collapsed = 1 << 14,
 }
+
+/** How many groups a row is in, in the bits between its flags. */
+const LEVEL_SHIFT = 11;
 
 const enum Flag {
   Exact = 1 << 8,
@@ -133,13 +137,15 @@ export class CoreSheetWriter implements SheetOutput {
     private readonly language: DisplayLanguageId,
   ) {}
 
-  startRow(row: number, { height, hidden, always }: RowLook = {}): void {
+  startRow(row: number, { height, hidden, always, outline = {} }: RowLook = {}): void {
     this.row = row;
     this.put(
       Kind.Row |
         (height === undefined ? 0 : RowFlag.Height) |
         (hidden ? RowFlag.Hidden : 0) |
-        (always ? RowFlag.Always : 0),
+        (always ? RowFlag.Always : 0) |
+        ((outline.outlineLevel ?? 0) << LEVEL_SHIFT) |
+        (outline.collapsed ? RowFlag.Collapsed : 0),
       row,
     );
     if (height !== undefined) {

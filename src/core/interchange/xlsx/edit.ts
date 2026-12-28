@@ -94,6 +94,8 @@ const baseOf = (
     hiddenRows: sheet.hiddenRows,
     hiddenCols: sheet.hiddenCols,
     hidden: sheet.hidden,
+    rowGroups: sheet.rowGroups,
+    colGroups: sheet.colGroups,
     places: places[i] ?? new Map(),
   }));
 

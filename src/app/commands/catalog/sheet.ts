@@ -11,8 +11,19 @@ import { tableFormatOf } from '../../table-format';
 import { clearPivotLinks } from '../../state/pivot-links';
 import { hasLeadingNotes, removeLeadingNotes } from '../leading-notes';
 import {
+  foldAllBlocked,
+  foldEveryGroup,
+  groupBlocked,
+  regroupSelected,
+  switchButtons,
+  toggleBlocked,
+  toggleHere,
+  ungroupBlocked,
+} from '../groups';
+import {
   hideBlocked,
   hideSelected,
+  noLines,
   showAllBlocked,
   showBlocked,
   showEveryLine,
@@ -37,7 +48,7 @@ function sheetOp(id: SheetOpId, axis: 'row' | 'col'): CommandSpec {
   );
 }
 
-/** Hiding rows and columns or showing them again: `blocked` says why it cannot be done, or null when it can. */
+/** Hiding rows and columns, showing them again, and their groups: `blocked` says why it cannot be done, or null when it can. */
 function hiding(
   blocked: (ctx: CommandContext, tab: Tab) => string | null,
   run: CommandSpec['run'],
@@ -48,6 +59,13 @@ function hiding(
     run,
   };
 }
+
+/** Making a group of the selected rows or columns, or taking them out of theirs (`by` -1). */
+const grouping = (axis: 'row' | 'col', by: 1 | -1): CommandSpec =>
+  hiding(
+    ({ state }, tab) => (by === 1 ? groupBlocked : ungroupBlocked)(state, tab, axis),
+    ({ tab, state, ui }) => tab && regroupSelected(state, ui, tab, axis, by),
+  );
 
 /** A workbook-only command that runs against the active tab's workbook. */
 function forWorkbook(
@@ -233,6 +251,30 @@ export const SHEET_COMMANDS = {
   'sheet.showAllHidden': hiding(
     (_, tab) => showAllBlocked(tab),
     ({ tab, state, ui }) => tab && showEveryLine(state, ui, tab),
+  ),
+  'sheet.groupRows': grouping('row', 1),
+  'sheet.ungroupRows': grouping('row', -1),
+  'sheet.groupCols': grouping('col', 1),
+  'sheet.ungroupCols': grouping('col', -1),
+  'sheet.toggleGroup': hiding(
+    ({ state }, tab) => toggleBlocked(state, tab),
+    ({ tab, state, ui }) => tab && toggleHere(state, ui, tab),
+  ),
+  'sheet.foldGroups': hiding(
+    (_, tab) => foldAllBlocked(tab, true),
+    ({ tab, state, ui }) => tab && foldEveryGroup(state, ui, tab, true),
+  ),
+  'sheet.openGroups': hiding(
+    (_, tab) => foldAllBlocked(tab, false),
+    ({ tab, state, ui }) => tab && foldEveryGroup(state, ui, tab, false),
+  ),
+  'sheet.groupButtonsAbove': hiding(
+    (_, tab) => noLines(tab, 'groups'),
+    ({ tab, state, ui }) => tab && switchButtons(state, ui, tab, 'row'),
+  ),
+  'sheet.groupButtonsLeft': hiding(
+    (_, tab) => noLines(tab, 'groups'),
+    ({ tab, state, ui }) => tab && switchButtons(state, ui, tab, 'col'),
   ),
   // Filter and Sort work on a CSV tab too, on screen only: the file is saved unchanged.
   'sheet.filter': {

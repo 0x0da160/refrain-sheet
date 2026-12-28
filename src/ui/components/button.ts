@@ -136,6 +136,7 @@ export type ButtonPart =
   | 'cell-list-button'
   | 'head-insert'
   | 'head-hidden'
+  | 'group-button'
   | 'sheet-grid-add';
 
 export function partButton(

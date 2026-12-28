@@ -17,6 +17,7 @@ import { nextZoomLevel } from '../../app/settings';
 import { el, clearChildren } from '../dom';
 import { tFormatted } from '../formatted-text';
 import { OVERSCAN_COLS, OVERSCAN_ROWS } from './geometry';
+import { drawnGroups } from './group-marks';
 import { TYPE_COLORS } from './type-marks';
 import type { RowHeightIndex } from '../../core/row-height-index';
 import type { GridCore, LayoutSignature, RenderWindow } from './core';
@@ -119,6 +120,8 @@ export class GridRenderer {
       hidden: this.core.metrics.hiddenOf(tab),
       hiddenCols: unseenCols(tab),
       merges: mergesOf(tab).ranges,
+      rowGroups: drawnGroups(tab, 'row'),
+      colGroups: drawnGroups(tab, 'col'),
     };
   }
 
@@ -140,7 +143,9 @@ export class GridRenderer {
       a.zoom === b.zoom &&
       a.hidden === b.hidden &&
       a.hiddenCols === b.hiddenCols &&
-      a.merges === b.merges
+      a.merges === b.merges &&
+      a.rowGroups === b.rowGroups &&
+      a.colGroups === b.colGroups
     );
   }
 
@@ -468,6 +473,9 @@ export class GridRenderer {
     // of truth so CSS line heights and element heights can never drift apart.
     this.core.element.style.setProperty('--sheet-zoom', String(this.core.metrics.zoomOf(tab)));
     this.core.element.style.setProperty('--grid-row-height', `${this.core.metrics.rowH(tab)}px`);
+    this.core.element.style.setProperty('--group-lane', `${this.core.metrics.groupLane(tab)}px`);
+    this.core.element.style.setProperty('--group-rows', `${this.core.metrics.groupRoom(tab, 'row')}px`);
+    this.core.element.style.setProperty('--group-cols', `${this.core.metrics.groupRoom(tab, 'col')}px`);
     this.core.element.classList.toggle('grid-paper', this.core.metrics.paperOf(tab) !== undefined);
     this.core.element.style.setProperty('--grid-wrap-line', `${this.core.metrics.wrapLineH(tab)}px`);
     // Use the element's own document, not the global `document`: a deferred
@@ -498,7 +506,7 @@ export class GridRenderer {
   private buildHeaderRow(tab: Tab, win: RenderWindow, totalW: number, originX: number): void {
     clearChildren(this.core.headerEl);
     this.core.headerEl.style.width = `${totalW}px`;
-    this.core.headerEl.style.height = `${this.core.metrics.rowH(tab)}px`;
+    this.core.headerEl.style.height = `${this.core.metrics.headH(tab)}px`;
     this.core.headerEl.append(this.core.cells.buildCorner(tab));
     const frozenCols = this.core.metrics.frozenColCount(tab);
     this.core.cells.appendPinned(tab, this.core.headerEl, frozenCols, (c) =>
@@ -522,7 +530,7 @@ export class GridRenderer {
       this.core.stickyEl.hidden = false;
       this.core.stickyEl.style.width = `${totalW}px`;
       this.core.stickyEl.style.height = `${this.core.metrics.pinnedHeight(tab)}px`;
-      this.core.stickyEl.style.top = `${this.core.metrics.rowH(tab)}px`;
+      this.core.stickyEl.style.top = `${this.core.metrics.headH(tab)}px`;
       for (const slot of pinned) {
         const row = this.core.metrics.docRowOf(tab, slot);
         const rowEl = el('div', {

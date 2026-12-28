@@ -16,6 +16,7 @@ import {
   type SheetObject,
 } from '../../core/workbook/sheet/objects';
 import { moveSpans, shiftSpansForDelete, shiftSpansForInsert } from '../../core/workbook/hidden-lines';
+import { moveGroups, shiftGroupsForDelete, shiftGroupsForInsert } from '../../core/workbook/line-groups';
 import { moveMerges, shiftMergesForDelete, shiftMergesForInsert } from '../../core/workbook/merged-cells';
 import { rowHeightsAt } from '../../core/workbook/row-heights';
 import {
@@ -199,6 +200,7 @@ function rangedOps(
   const { id: sheetId, validations: rules, conditionalFormats: formats, merges, tables } = sheet;
   const { printArea: area, pageSetup: pages, sparklines } = sheet;
   const lines = axis === 'row' ? sheet.hiddenRows : sheet.hiddenCols;
+  const groups = axis === 'row' ? sheet.rowGroups : sheet.colGroups;
   const dest = to > from ? to - count : to;
   /** Where the delete and insert alone leave the rules. */
   const structuralMove = <T extends RangedRule>(places: RulePlaces<T>, own: readonly T[]): T[] =>
@@ -215,6 +217,7 @@ function rangedOps(
       { type: 'links', before: sheet.links, after: links, sheetId },
       { type: 'tables', before: tables, after: tables, sheetId },
       { type: 'hiddenLines', axis, before: lines, after: lines, sheetId },
+      { type: 'lineGroups', axis, before: groups, after: groups, sheetId },
     ],
     placed: [
       {
@@ -276,6 +279,13 @@ function rangedOps(
         axis,
         before: shiftSpansForInsert(shiftSpansForDelete(lines, from, count), dest, count),
         after: moveSpans(lines, from, count, to),
+        sheetId,
+      },
+      {
+        type: 'lineGroups',
+        axis,
+        before: shiftGroupsForInsert(shiftGroupsForDelete(groups, from, count), dest, count),
+        after: moveGroups(groups, from, count, to),
         sheetId,
       },
     ],

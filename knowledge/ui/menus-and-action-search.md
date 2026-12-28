@@ -59,14 +59,14 @@ pointer (`src/ui/grid/context-menu-items.ts`, `src/ui/tab-bar.ts`):
   Columns and Filter & Sort as submenus with the Sheet menu's labels.
 - **A column header** gets whole-column work first, at the top level:
   Insert Columns Left and Right, Delete Columns, Auto-Fit Column Width,
-  then Sort, Filter and Filter & Sort from Headers, then Clean Up Values
+  Hide and Show Columns, Groups as a submenu, then Sort, Filter and Filter & Sort from Headers, then Clean Up Values
   as a submenu with the value tools of Data > Clean Up Values (Trim
   Spaces to Replace in Column, not the file-wide ones), then Cut, Copy,
   Paste, Paste Special and Insert Copied Columns. On a CSV file the
   value tools are what changes a column without turning the file into a
   spreadsheet, as inserting or deleting columns would.
-- **A row header** gets Insert Rows Above and Below, Delete Rows and Row
-  Height, then Cut, Copy, Paste, Paste Special and Insert Copied Rows.
+- **A row header** gets Insert Rows Above and Below, Delete Rows, Row
+  Height, Hide and Show Rows and Groups, then Cut, Copy, Paste, Paste Special and Insert Copied Rows.
 - **A file tab** gets Save and Save with Options (with their shortcuts)
   first, then moving the tab, then Close File. Right-clicking a tab makes
   it the active one, so Save saves the file the menu was opened on.

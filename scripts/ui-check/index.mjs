@@ -23,8 +23,10 @@
 // shows its own toolbar, and the formula bar and worksheet tabs only where
 // they mean something. A sixth runs the opening check
 // (scripts/ui-check/opening.mjs): a menu can be used while it is appearing. A
-// last page runs the code-lines check (scripts/ui-check/code-lines.mjs): the
-// drawn lines of a long JSON document stay under the typed ones.
+// seventh runs the code-lines check (scripts/ui-check/code-lines.mjs): the
+// drawn lines of a long JSON document stay under the typed ones. A last page
+// runs the comparison check (scripts/ui-check/comparison.mjs): the two sides of
+// a comparison stay at the same place while it is scrolled.
 //
 //   npm run build   # dist/ must already exist
 //   npm run ui:check
@@ -40,6 +42,7 @@ import { checkTextSheetClipboard } from './text-sheet-clipboard.mjs';
 import { checkScenes } from './scenes.mjs';
 import { checkOpening } from './opening.mjs';
 import { checkCodeLines } from './code-lines.mjs';
+import { checkComparison } from './comparison.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const indexHtml = join(root, 'dist', 'index.html');
@@ -106,6 +109,11 @@ try {
     await codePage.goto(pathToFileURL(indexHtml).href);
     await codePage.waitForSelector('.menu-bar', { state: 'attached', timeout: 10_000 });
     errors.push(...(await checkCodeLines(codePage)));
+    const comparePage = await browser.newPage({ viewport: { width: 1400, height: 900 } });
+    comparePage.on('pageerror', (error) => errors.push(`page error: ${error.message}`));
+    await comparePage.goto(pathToFileURL(indexHtml).href);
+    await comparePage.waitForSelector('.menu-bar', { state: 'attached', timeout: 10_000 });
+    errors.push(...(await checkComparison(comparePage)));
   }
 } finally {
   await browser.close();

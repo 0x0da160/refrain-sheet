@@ -53,7 +53,8 @@ export class TableView implements CompareBody {
   private readonly pinned: boolean;
   /** Where each column starts, in em, with the end of the last one. */
   private readonly starts: number[] = [0];
-  private readonly digits: number;
+  /** The width of the column of row numbers, in em. */
+  private readonly numberWidth: number;
   /** The widest a column gets, in em. */
   private readonly widest: number;
   private readonly track = el('div', { className: 'compare-track' });
@@ -81,11 +82,13 @@ export class TableView implements CompareBody {
       table.left.rows.length + table.left.offset,
       table.right.rows.length + table.right.offset,
     );
-    this.digits = Math.max(3, String(longest).length);
+    // In one table the names of the two files stand over the numbers.
+    const names = layout === 'one' ? [t('compare.left'), t('compare.right')] : [];
+    this.numberWidth = Math.max(3 * 0.6, String(longest).length * 0.6, ...names.map(textWidth)) + 1;
     this.widest = layout === 'one' ? 26 : context.narrow ? 12 : 19;
     for (const width of this.widths()) this.starts.push(this.starts[this.starts.length - 1] + width);
     this.element = scrollRegion(`compare-table ${layout}`, t('compare.result'));
-    this.element.style.setProperty('--number-width', `${this.digits * 0.6 + 1}em`);
+    this.element.style.setProperty('--number-width', `${this.numberWidth}em`);
     this.layer.setAttribute('role', 'table');
     this.layer.setAttribute('aria-rowcount', String(this.rows.length + 1));
     this.track.append(this.layer);
@@ -259,7 +262,7 @@ export class TableView implements CompareBody {
 
   private get paneWidth(): number {
     const numbers = this.layout === 'flip' ? 1 : 2;
-    const sides = this.element.clientWidth - (numbers * (this.digits * 0.6 + 1) + 2) * this.em;
+    const sides = this.element.clientWidth - (numbers * this.numberWidth + 2) * this.em;
     return Math.max(this.em, this.layout === 'side' ? sides / 2 : sides);
   }
 

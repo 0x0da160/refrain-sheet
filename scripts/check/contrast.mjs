@@ -215,8 +215,8 @@ const THEMES = {
  *    bars and the welcome screen.
  *  - link on bg-raised: links in dialogs.
  *  - fg-default / warning-text on warning-subtle: the warning banner in
- *    dialogs and the diff panel, the warning toast, the diff panel's
- *    "modified" badge, and the protection banner asking to start editing.
+ *    dialogs, the warning toast, a comparison's "changed" badge, and the
+ *    protection banner asking to start editing.
  *  - fg-default on info-subtle: the protection banner above the table and
  *    the background callout.
  *  - fg-default on accent-subtle, fg-default on bg-sunken: the callouts that
@@ -224,8 +224,10 @@ const THEMES = {
  *    (`…`) in explanatory text (design system D-61).
  *  - accent-text on accent-subtle, fg-muted on bg-sunken (3:1, icons): a
  *    help topic's icon tile and the tip callout's icon.
- *  - success-text on success-subtle, danger-text on danger-subtle: the diff
- *    panel's "added" and "deleted" badges.
+ *  - success-text on success-subtle, danger-text on danger-subtle, info-text
+ *    on info-subtle: a comparison's "added", "removed" and "moved" badges.
+ *  - canvas-text and state-*-text on state-*: values and signs in a row that a
+ *    comparison marks.
  *  - danger-text on bg-raised / bg-surface: error text in dialogs and bars.
  *  - danger-contrast on danger: the error toast.
  *  - inverse-text on inverse-bg: the ordinary toast.
@@ -278,11 +280,15 @@ const PAIRS = [
   ['success-text', 'bg-surface', 4.5],
   ['success-text', 'success-subtle', 4.5],
   ['danger-text', 'danger-subtle', 4.5],
+  ['info-text', 'info-subtle', 4.5],
   ['canvas-text', 'canvas-bg', 4.5],
   ['canvas-text', 'canvas-row-alt', 4.5],
   ['canvas-text', 'canvas-row-alt-strong', 4.5],
   ['canvas-text', 'canvas-selection', 4.5],
-  ['canvas-text', 'state-modified', 4.5],
+  ...['state-modified', 'state-added', 'state-removed', 'state-info'].flatMap((state) => [
+    ['canvas-text', state, 4.5],
+    [`${state}-text`, state, 4.5],
+  ]),
   ['canvas-header-text', 'canvas-header-bg', 4.5],
   ['canvas-header-selected-text', 'canvas-header-selected-bg', 4.5],
   ['canvas-text-muted', 'canvas-bg', 4.5],

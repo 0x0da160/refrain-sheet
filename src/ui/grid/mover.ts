@@ -14,6 +14,7 @@ import { mergesOf } from '../../app/state/merged-cells';
 import { isWorkbook } from '../../core/editor-document';
 import type { RowHeightIndex } from '../../core/row-height-index';
 import type { GridCore, RenderWindow } from './core';
+import { setCellWidth } from './narrow-columns';
 
 /** A row that is drawn, and the display slot it is at. */
 interface DrawnRow {
@@ -26,7 +27,8 @@ interface ColumnPlaces {
   /** The columns drawn, the pinned ones first. */
   cols: number[];
   pinned: number;
-  widths: string[];
+  widths: number[];
+  zoom: number;
   /** How far from the row numbers each pinned column is. */
   lefts: string[];
   /** The width of the columns that are not drawn, before the first that is. */
@@ -71,6 +73,7 @@ export class CellMover {
     stickyEl.style.width = width;
     stickyEl.style.height = `${metrics.pinnedHeight(tab)}px`;
     rowsLayer.style.height = `${layerHeight}px`;
+    this.core.joints.clear();
     placeColumns(headerEl, places);
     for (const { element, slot } of rows.scrolled) {
       element.style.top = `${idx.offsetOf(slot) - originY}px`;
@@ -89,6 +92,7 @@ export class CellMover {
       this.core.canvas.querySelectorAll('.merge-row').forEach((row) => row.remove());
       this.core.merges.build(tab, win, idx);
     }
+    this.core.joints.draw(tab);
   }
 
   private columnPlaces(tab: Tab, win: RenderWindow): ColumnPlaces {
@@ -97,15 +101,16 @@ export class CellMover {
     const pinnedCols = metrics.shownCols(tab, 0, frozen);
     const cols = [...pinnedCols, ...metrics.shownCols(tab, win.colStart, win.colEnd)];
     const pinned = pinnedCols.length;
-    const widths = cols.map((col) => `${metrics.colWidth(tab, col)}px`);
+    const widths = cols.map((col) => metrics.colWidth(tab, col));
     return {
       cols,
       pinned,
       widths,
+      zoom: metrics.zoomOf(tab),
       lefts: pinnedCols.map((col) => `${metrics.headW(tab) + metrics.colOffset(tab, col)}px`),
       gap: `${metrics.colOffset(tab, win.colStart) - metrics.colOffset(tab, frozen)}px`,
       resized: [...cols.keys()].filter(
-        (place) => cellAt(headerEl, place, pinned).style.width !== widths[place],
+        (place) => cellAt(headerEl, place, pinned).style.width !== `${widths[place]}px`,
       ),
     };
   }
@@ -137,9 +142,9 @@ function cellAt(rowEl: HTMLElement, place: number, pinned: number): HTMLElement 
   return rowEl.children[place + (place < pinned ? 1 : 2)] as HTMLElement;
 }
 
-function placeColumns(rowEl: HTMLElement, { pinned, widths, lefts, gap, resized }: ColumnPlaces): void {
+function placeColumns(rowEl: HTMLElement, { pinned, widths, zoom, lefts, gap, resized }: ColumnPlaces): void {
   for (const place of resized) {
-    cellAt(rowEl, place, pinned).style.width = widths[place];
+    setCellWidth(cellAt(rowEl, place, pinned), widths[place], zoom);
   }
   lefts.forEach((left, place) => (cellAt(rowEl, place, pinned).style.left = left));
   (rowEl.children[pinned + 1] as HTMLElement).style.width = gap;

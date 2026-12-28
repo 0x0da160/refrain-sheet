@@ -22,7 +22,6 @@ function setup(rows: ReadonlyArray<readonly Cell[]>, { widths = [100, 100, 100, 
   Object.defineProperty(grid.element, 'clientHeight', { value: 520, configurable: true });
   Object.defineProperty(grid.element, 'clientWidth', { value: 900, configurable: true });
   document.body.append(grid.element);
-  state.setWrapCells(wrap);
   grid.setTextMeasurer((text) => text.length * 10);
   const doc = RsfDocument.empty('t.rsf', 5, 4);
   rows.forEach((cells, row) =>
@@ -34,6 +33,7 @@ function setup(rows: ReadonlyArray<readonly Cell[]>, { widths = [100, 100, 100, 
   );
   const tab = state.addTab('t.rsf', doc, null);
   tab.colWidths = widths;
+  if (wrap) state.setWrapCells(true);
   grid.refresh();
   const cell = (row: number, col: number): HTMLElement =>
     grid.element.querySelector<HTMLElement>(`.vcell[data-row="${row}"][data-col="${col}"]`)!;
@@ -47,6 +47,24 @@ afterEach(() => document.body.replaceChildren());
 
 const lines = (count: number): string => `${count * WRAP_LINE_HEIGHT + WRAP_VERTICAL_PAD}px`;
 
+describe('a narrow column', () => {
+  it('has a heading, cells and merged cells no wider than it is', () => {
+    const { cell, doc, grid } = setup([['a', 'b']], { widths: [10, 20, 100, 100] });
+    doc.setMergesOn(undefined, [{ top: 1, left: 1, bottom: 2, right: 1 }]);
+    grid.refresh();
+    const heading = grid.element.querySelector<HTMLElement>('[data-colhead="0"]')!;
+    for (const one of [heading, cell(0, 0), cell(0, 1), cell(1, 1)]) {
+      expect(one.classList.contains('narrow')).toBe(true);
+    }
+    expect(cell(1, 1).classList.contains('merged')).toBe(true);
+    expect([cell(0, 0), cell(0, 1)].map((one) => one.style.getPropertyValue('--cell-side'))).toEqual([
+      '0px',
+      '2px',
+    ]);
+    expect(cell(0, 2).classList.contains('narrow')).toBe(false);
+  });
+});
+
 describe('text that does not fit its cell', () => {
   it('goes over the blank cells beside it, and stays in the text of its own cell', () => {
     const { cell } = setup([['a longer text than A', '', '', 'x']]);
@@ -57,6 +75,16 @@ describe('text that does not fit its cell', () => {
     expect(cell(0, 0).classList.contains('under-text')).toBe(true);
     expect(cell(0, 1).classList.contains('under-text')).toBe(false);
     expect(cell(0, 1).textContent).toBe('');
+  });
+
+  it('goes on past the last column, where there is no cell to go over', () => {
+    const { cell } = setup([
+      ['', '', '', 'a text of 30 letters, all told'],
+      ['', '', 'a text of 30 letters, all told', ''],
+    ]);
+    // Over as many columns of the usual width (104px) as it takes, less the line of the last one.
+    expect(cell(0, 3).querySelector<HTMLElement>('.cell-over-text')!.style.width).toBe('307px');
+    expect(cell(1, 2).querySelector<HTMLElement>('.cell-over-text')!.style.width).toBe('303px');
   });
 
   it('is given up as soon as the cell beside it has a value', () => {
@@ -136,6 +164,13 @@ describe('text laid out in another way', () => {
     expect(cell(0, 0).classList.contains('indent-start')).toBe(true);
     expect(cell(0, 0).style.getPropertyValue('--cell-indent')).toBe('18px');
     expect(cell(0, 1).classList.contains('indent-end')).toBe(true);
+  });
+
+  it('is moved in no further than its cell goes', () => {
+    const { cell } = setup([[['a', { indent: 9, horizontalAlign: 'left' }], 'x']], {
+      widths: [50, 100, 100, 100],
+    });
+    expect(cell(0, 0).style.getPropertyValue('--cell-indent')).toBe('50px');
   });
 
   it('is centered over the cells that say so', () => {

@@ -196,7 +196,8 @@ themes.
 - **How a worksheet is shown** is compared with how it was when the file was
   opened (`SheetShown`): column widths, row heights, frozen panes, grid lines,
   and the tab's color (`src/core/interchange/xlsx/patch/sheet-head.ts`). The
-  zoom is written when the user set it. The wrap button, the sort order and what
+  zoom is written when the user set it. The wrap button (off when a file is
+  opened, whatever this browser does by default), the sort order and what
   only this browser is set to are not written, and not listed.
 - **What a worksheet has beside its cells** is changed the same way
   (`src/core/interchange/xlsx/patch/features.ts`): a rule, a comment or a filter

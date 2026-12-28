@@ -45,6 +45,7 @@ import {
 } from './formula-ref-overlay';
 import { fillerNode, malformedFieldTooltip, paintAlign, paintCellStyle, paintJustSaved } from './cell-paint';
 import { spanOf } from './cell-span';
+import { setCellWidth } from './narrow-columns';
 import { columnTooltip } from './head-types';
 import { markGroups } from './group-marks';
 import { markHiddenBeside } from './hidden-marks';
@@ -86,7 +87,7 @@ export class CellBuilder {
         ...tooltipAttrs(columnTooltip(c, pinned)),
       },
     });
-    head.style.width = `${this.core.metrics.colWidth(tab, c)}px`;
+    this.setWidth(tab, head, c);
     // Active filter: every column of the filtered range gets a keyboard-
     // accessible filter button in its header; columns that carry criteria
     // show it filled. The button dispatches the same shared filter command
@@ -379,10 +380,15 @@ export class CellBuilder {
     rowEl.append(...cells);
   }
 
+  private setWidth(tab: Tab, cell: HTMLElement, col: number): void {
+    const { metrics } = this.core;
+    setCellWidth(cell, metrics.colWidth(tab, col), metrics.zoomOf(tab));
+  }
+
   /** The place a merged block takes in one row and column: invisible, under the block's own cell (`merge-layer.ts`). */
   private buildUnderMerge(tab: Tab, c: number): HTMLElement {
     const place = el('div', { className: 'vcell under-merge', attrs: { 'aria-hidden': 'true' } });
-    place.style.width = `${this.core.metrics.colWidth(tab, c)}px`;
+    this.setWidth(tab, place, c);
     return place;
   }
 
@@ -409,7 +415,7 @@ export class CellBuilder {
   private buildDataCell(tab: Tab, row: number, c: number, fieldCount: number): HTMLElement {
     if (c >= fieldCount) {
       const voidCell = el('div', { className: 'vcell void', attrs: { 'aria-hidden': 'true' } });
-      voidCell.style.width = `${this.core.metrics.colWidth(tab, c)}px`;
+      this.setWidth(tab, voidCell, c);
       return voidCell;
     }
     const cell = el('div', {
@@ -421,7 +427,7 @@ export class CellBuilder {
         'aria-colindex': String(c + 2),
       },
     });
-    cell.style.width = `${this.core.metrics.colWidth(tab, c)}px`;
+    this.setWidth(tab, cell, c);
     this.paintCell(tab, cell, row, c);
     return cell;
   }
@@ -498,7 +504,7 @@ export class CellBuilder {
         );
       }
       const edges = this.core.metrics.edgesOf(tab, spanOf(cell));
-      paintCellStyle(cell, doc, row, col, edges, look);
+      this.core.joints.note(row, col, paintCellStyle(cell, doc, row, col, edges, look));
       const looksLike = paintCellType(cell, doc, row, col, this.core.element.classList.contains(TYPE_COLORS));
       if (looksLike) {
         titleParts.push(t('grid.looksOtherwiseTitle', cellTypeWords(looksLike)));

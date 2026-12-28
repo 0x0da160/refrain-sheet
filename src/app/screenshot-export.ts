@@ -16,14 +16,17 @@ import { isWorkbook, type EditorDocument } from '../core/editor-document';
 import type { CellRange } from '../core/clipboard';
 import { isLightFill } from '../core/markdown/theme';
 import { literalToValue } from '../core/formula/value';
-import type { CellStyle } from '../core/workbook/cell/style';
+import { type CellLines, lineJoints } from '../core/workbook/cell/line-joint';
+import { BORDER_SIDES, type BorderSide, type CellStyle } from '../core/workbook/cell/style';
 import { mayNeedHeight } from '../core/workbook/cell/tall-text';
 import {
   besideText,
+  CELL_SIDE,
   heightForText,
   ICON_SIZE,
   INDENT_WIDTH,
   lineHeightOf,
+  sideInColumn,
 } from '../core/workbook/cell/text-fit';
 import { type Spill, spillsIn } from '../core/workbook/cell/text-spill';
 import type { JoinedCell } from '../core/workbook/merged-layout';
@@ -35,7 +38,15 @@ import {
   type VisualDisplaySource,
 } from '../core/screenshot-layout';
 import { type ShownLook, shownStyle } from '../core/workbook/conditional/shown';
-import { type Box, paintFill, paintIcon, paintLines, paintPicture, paintSparkline } from './cell-canvas';
+import {
+  type Box,
+  paintFill,
+  paintIcon,
+  paintJoint,
+  paintLines,
+  paintPicture,
+  paintSparkline,
+} from './cell-canvas';
 import { paintText, type TextPen } from './cell-canvas-text';
 import { CellMeasurer, type SheetFont, sheetFontOf, widthOfText } from './cell-measure';
 import { imageDataUrl, loadedImage } from './picture-image';
@@ -55,7 +66,6 @@ const DEFAULT_ROW_HEIGHT = 24;
 const WRAP_LINE_HEIGHT = 18;
 const WRAP_VERTICAL_PAD = 8;
 const MAX_WRAP_LINES = 12;
-const CELL_PADDING_X = 6;
 const CELL_PADDING_Y = 3;
 const FALLBACK_FONT: SheetFont = {
   family: 'system-ui, -apple-system, "Segoe UI", sans-serif',
@@ -200,8 +210,9 @@ function computeRowHeights(studio: Studio): number[] {
       return 0;
     }
     const indent = (look?.indent ?? 0) * INDENT_WIDTH * zoom;
+    const width = sum(layout.colWidths.slice(c, c + span.colSpan));
     return heightForText(layout.matrix[r][c], look ?? {}, {
-      width: sum(layout.colWidths.slice(c, c + span.colSpan)) - 2 * CELL_PADDING_X * zoom - 1 - indent,
+      width: width - 2 * sideInColumn(width / zoom) * zoom - 1 - indent,
       line: lineOf(studio, look),
       usualLine: line,
       pad,
@@ -238,7 +249,7 @@ function spillsOf({ layout, measurer, zoom, wraps }: Studio, r: number): Spill[]
       width: (col) => layout.colWidths[col],
       measure: (text, look) => widthOfText(measurer, text, look),
       size: (look) => measurer.size(look),
-      chrome: (look) => 2 * CELL_PADDING_X * zoom + besideText(look, measurer.size(look), zoom) + 1,
+      chrome: (look) => 2 * CELL_SIDE * zoom + besideText(look, measurer.size(look), zoom) + 1,
       wraps,
     },
     0,
@@ -366,14 +377,15 @@ function paintCells(
     ctx,
     measurer,
     zoom,
-    side: CELL_PADDING_X * zoom,
+    side: CELL_SIDE * zoom,
     above: CELL_PADDING_Y * zoom,
     wraps,
     maxLines: MAX_WRAP_LINES,
   };
   for (const { text, style, box, spill } of cells) {
     const { align, look } = style;
-    paintText(pen, {
+    const side = sideInColumn(box.w / zoom) * zoom;
+    paintText(side < pen.side ? { ...pen, side } : pen, {
       text,
       style,
       color: colorOf(style),
@@ -387,4 +399,48 @@ function paintCells(
   for (const { style, box, under } of cells) {
     paintLines(ctx, style, appearance.gridLine, box, under);
   }
+  joinLines(ctx, layout, { xs, ys, rowHeights });
+}
+
+/** Join the lines where they meet, as `ui/grid/line-joints.ts` does on the sheet. */
+function joinLines(
+  ctx: CanvasRenderingContext2D,
+  { joined, styles, colWidths }: StyledImageLayout,
+  { xs, ys, rowHeights }: { xs: number[]; ys: number[]; rowHeights: number[] },
+): void {
+  const count = colWidths.length;
+  /** The lines the edges of each place of a merged cell do not have. */
+  const inside = new Map<number, BorderSide[]>();
+  for (const [place, cell] of joined) {
+    if (!cell) continue;
+    for (let r = 0; r < cell.rowSpan; r++) {
+      for (let c = 0; c < cell.colSpan; c++) {
+        inside.set(place + r * count + c, [
+          ...(r > 0 ? (['borderTop'] as const) : []),
+          ...(c > 0 ? (['borderLeft'] as const) : []),
+          ...(r < cell.rowSpan - 1 ? (['borderBottom'] as const) : []),
+          ...(c < cell.colSpan - 1 ? (['borderRight'] as const) : []),
+        ]);
+      }
+    }
+  }
+  const rows = styles.map((row, r) =>
+    row.map((style, c) => {
+      const lines: CellLines = {};
+      for (const side of BORDER_SIDES) {
+        if (!inside.get(r * count + c)?.includes(side)) lines[side] = style[side];
+      }
+      return lines;
+    }),
+  );
+  rows.forEach((row, r) => {
+    for (const joint of lineJoints(count, row, rows[r + 1] ?? [])) {
+      const rightOf = (c: number): number => xs[c] + colWidths[c];
+      paintJoint(ctx, joint, {
+        right: joint.at === 'left' ? xs[0] + joint.width : rightOf(joint.to),
+        length: rightOf(joint.to) - rightOf(joint.from),
+        y: joint.at === 'top' ? ys[r] : ys[r] + rowHeights[r] - joint.height,
+      });
+    }
+  });
 }

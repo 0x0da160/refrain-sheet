@@ -18,6 +18,7 @@ import { wrapsText } from '../../core/workbook/cell/tall-text';
 import { besideText } from '../../core/workbook/cell/text-fit';
 import { type Spill, type SpillRow, spillsIn } from '../../core/workbook/cell/text-spill';
 import { type CellBox, fitText, LAID_CLASSES, layAsLooked, layOver } from '../cell/layout';
+import { textRoom } from './narrow-columns';
 import type { GridCore } from './core';
 import type { GridMeasurer } from './wrap-layout';
 
@@ -79,9 +80,11 @@ export class CellText {
     if (spill) {
       const { metrics } = this.core;
       const start = metrics.colOffset(tab, spill.from);
+      // Past the last column a text goes on as over columns of the usual width.
+      const past = Math.max(0, spill.to + 1 - doc.columnCount) * metrics.colWidth(tab, doc.columnCount);
       layOver(cell, {
         before: metrics.colOffset(tab, col) - start,
-        width: metrics.colOffset(tab, spill.to + 1) - start - 1,
+        width: metrics.colOffset(tab, spill.to + 1) + past - start - 1,
         align: spill.align,
       });
       return null;
@@ -92,12 +95,16 @@ export class CellText {
   private boxOf(tab: Tab, row: number, col: number, style: CellStyle | null): CellBox {
     const { metrics, wrap, state } = this.core;
     const { measurer } = this;
+    const zoom = metrics.zoomOf(tab);
     return {
-      room: measurer ? metrics.cellWidth(tab, row, col) - this.chrome(tab, style, measurer) : 0,
+      room: measurer
+        ? textRoom(measurer, metrics.cellWidth(tab, row, col), zoom) -
+          besideText(style, measurer.size(style), zoom)
+        : 0,
       height: metrics.cellHeight(tab, row, col) - metrics.wrapPad(tab),
       line: measurer && style ? wrap.lineHeight(tab, style, measurer) : metrics.wrapLineH(tab),
       wraps: state.wrapCells,
-      zoom: metrics.zoomOf(tab),
+      zoom,
       measurer,
     };
   }
@@ -149,10 +156,11 @@ export class CellText {
     const merges = mergesOf(tab);
     const look = shownLook(core.state, tab);
     const frozen = core.metrics.frozenColCount(tab);
-    /** The row between two columns: text does not go across the edge of the frozen ones. */
+    /** The row between two columns: text does not go across the edge of the frozen ones, but past the last one. */
     const part = (first: number, end: number): SpillRow => ({
       blank: (col) =>
-        col >= first && col < end && sheet.getValue(row, col) === '' && merges.at(row, col) === null,
+        col >= doc.columnCount ||
+        (col >= first && col < end && sheet.getValue(row, col) === '' && merges.at(row, col) === null),
       look: (col) => (merges.at(row, col) ? null : look(row, col)),
       text: (col) => {
         if (col < first || col >= end || merges.at(row, col)) return null;

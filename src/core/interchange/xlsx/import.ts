@@ -155,6 +155,8 @@ async function readWorkbook(
     losses.add('macro');
   }
   doc.setActiveSheetId(doc.sheets[book.active].id);
+  // Its cells say one by one whether they wrap, so none does for a setting of this browser.
+  doc.fileWrap = false;
   return {
     ok: true,
     doc,

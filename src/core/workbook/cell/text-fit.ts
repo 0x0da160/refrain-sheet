@@ -10,6 +10,14 @@ import { countVisualLines, type WrapMeasure, wrapVisualLines } from '../../text-
 import type { CellStyle } from './style';
 import { wrapsText } from './tall-text';
 
+/** What a cell keeps free at each side of its text, px (`--cell-side` in the stylesheets). */
+export const CELL_SIDE = 6;
+/** What a column has to be wide for a letter of the usual font and the line beside it, px. */
+const ONE_LETTER = 16;
+/** The same in a column `width` px wide: a narrow one leaves the room to its text. */
+export const sideInColumn = (width: number): number =>
+  Math.min(CELL_SIDE, Math.max(0, (width - ONE_LETTER) / 2));
+
 /** How far one step of indent moves text (px). */
 export const INDENT_WIDTH = 9;
 /** The size of an icon beside a number, and the room it takes, for a font of size 1. */

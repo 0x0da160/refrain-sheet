@@ -82,8 +82,8 @@ function drawn({ element }: Grid): string[] {
   );
 }
 
-/** A sheet with what depends on the sizes of cells: texts over blank cells, numbers cut short, merged and hidden cells. */
-function openMixed() {
+/** A sheet with what depends on the sizes of cells: texts over blank cells, numbers cut short, lines, merged and hidden cells. */
+function openMixed(colWidths: number[] = []) {
   const sheet = open(
     Array.from({ length: 14 }, (_, r) => [
       `R${r}`,
@@ -101,9 +101,23 @@ function openMixed() {
   ]);
   doc.setHiddenLinesOn(undefined, 'row', [{ from: 7, to: 7 }]);
   doc.setCellStyleOn(undefined, 3, 0, { bold: true, verticalAlign: 'bottom' });
+  const line = { borderBottom: '#cc0000', borderBottomWidth: 'thick', borderRight: '#cc0000' } as const;
+  for (const [row, col] of [
+    [1, 0],
+    [3, 1],
+    [3, 2],
+    [6, 2],
+    [9, 0],
+  ]) {
+    doc.setCellStyleOn(undefined, row, col, line);
+  }
+  tab.colWidths = colWidths;
   state.setTabFreeze(tab, { rows: 2, cols: 2 });
   state.setSelection(tab, { row: 3, col: 1 }, { row: 5, col: 2 });
   grid.refresh();
+  expect(
+    grid.element.querySelectorAll('.vgrid-rows .line-joints, .merge-row .line-joint').length,
+  ).toBeGreaterThan(2);
   /** A grid that is drawn for the first time at the sizes there are now. */
   const anew = (): string[] => {
     const other = mountGrid(state, sheet.commands);
@@ -143,6 +157,19 @@ describe('dragging the edge of a column', () => {
     expect(cell(1, 0).parentElement).toBe(row);
     expect(cell(1, 2)).toBe(last);
     expect(changed.takeRecords()).toEqual([]);
+    letGo();
+  });
+
+  it('gives a narrow column that gets wider the usual space around its text', () => {
+    const { grid, tab, cell, anew } = openMixed([104, 104, 104, 104, 20]);
+    expect(cell(3, 4).classList).toContain('narrow');
+    press(grid, '[data-colresize="4"]');
+    for (const x of [8, 40, 12]) {
+      moveBy({ x });
+      expect(tab.colWidths[4]).toBe(20 + x);
+      expect(cell(3, 4).classList.contains('narrow')).toBe(x < 20);
+      expect(drawn(grid)).toEqual(anew());
+    }
     letGo();
   });
 

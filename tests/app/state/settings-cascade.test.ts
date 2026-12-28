@@ -21,6 +21,7 @@ import { decodeRsfWorkbook, rsfJsonText } from '../../../src/core/rsf/codec';
 import { RsfDocument } from '../../../src/core/rsf/document';
 import { resolveSetting, SETTING_PRECEDENCE } from '../../../src/core/settings-cascade';
 import { getSheetFont, setBrowserSheetFont } from '../../../src/app/sheet-font';
+import { doc as csvDoc } from '../../support/helpers';
 import {
   displayedSheetFont,
   resolveSheetFont,
@@ -131,6 +132,40 @@ describe('AppState: sheet > file > browser', () => {
     expect(tab.zoom).toBe(150);
     state.reapplyViewSettings();
     expect(tab.zoom).toBe(150);
+  });
+
+  it('takes the wrapping last used for a CSV table only: a workbook says for its cells whether they wrap', () => {
+    setWrapCellsPreference(true);
+    const state = new AppState();
+    const csv = state.addTab('a.csv', csvDoc('a\n'), null);
+    const workbook = state.addTab('a.rsf', rsfDoc(), null);
+    expect([csv.wrapCells, workbook.wrapCells]).toEqual([true, false]);
+    // A worksheet keeps its own, which is not the last used of a CSV table.
+    state.setWrapCells(true);
+    expect((workbook.doc as RsfDocument).displayWrap).toBe(true);
+    state.setWrapCells(false);
+    expect([workbook.wrapCells, getWrapCells()]).toEqual([false, true]);
+    state.activateTab(csv.id);
+    state.setWrapCells(false);
+    expect(getWrapCells()).toBe(false);
+  });
+
+  it('does not wrap the cells of a file that says they do not, whatever the browser does by default', () => {
+    setBrowserWrap(true);
+    const state = new AppState();
+    const doc = rsfDoc();
+    doc.fileWrap = false; // as a file read from .xlsx has it
+    expect(state.addTab('a.rsf', doc, null).wrapCells).toBe(false);
+    expect(state.addTab('b.rsf', reopen(doc), null).wrapCells).toBe(false);
+  });
+
+  it('goes on wrapping a CSV table that becomes a workbook', () => {
+    const state = new AppState();
+    const csv = state.addTab('a.csv', csvDoc('a\n'), null);
+    state.setWrapCells(true);
+    const doc = state.convertToRsfNewTab(csv)!;
+    expect(state.activeTab!.wrapCells).toBe(true);
+    expect(reopen(doc).displayWrap).toBe(true);
   });
 
   it('re-resolves every open tab when the browser default changes', () => {

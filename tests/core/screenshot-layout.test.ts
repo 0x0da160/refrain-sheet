@@ -162,6 +162,32 @@ describe('layoutStyledRangeForImage', () => {
     expect(layout.styles[1][1].borderLeft).toBeNull();
   });
 
+  it('has the lines over and before its first cells, whichever of the two cells they are of', () => {
+    const [own, over] = ['#111111', '#222222'];
+    const source = fakeSource({
+      rows: [
+        ['a', 'b', 'c'],
+        ['d', 'e', 'f'],
+        ['g', 'h', 'i'],
+      ],
+      styles: {
+        '0,2': { borderBottom: over },
+        '1,1': { borderTop: own, borderLeft: own },
+        '2,2': { borderTop: own, borderLeft: own },
+      },
+    });
+    const range = { top: 1, left: 1, bottom: 2, right: 2 };
+    const { styles } = layoutStyledRangeForImage(source, range, null, [50, 50], 20);
+    expect(styles[0][0]).toMatchObject({ borderTop: { color: own }, borderLeft: { color: own } });
+    expect(styles[0][1]).toMatchObject({ borderTop: { color: over }, borderLeft: null });
+    // Inside the picture the cell before has it.
+    expect(styles[1][1]).toMatchObject({ borderTop: null, borderLeft: null });
+    // A row that is not shown has no line for the one after it.
+    const hidden = { ...source, hiddenRows: [{ from: 0, to: 0 }] };
+    const under = layoutStyledRangeForImage(hidden, range, null, [50, 50], 20);
+    expect(under.styles[0][1].borderTop).toBeNull();
+  });
+
   it('resolves a shared bottom/right border from either neighbor, matching resolveSharedBorder', () => {
     const source = fakeSource({
       rows: [['a'], ['b']],

@@ -13,6 +13,7 @@ import { mayNeedHeight, wrapsText } from '../../core/workbook/cell/tall-text';
 import { rulesChangeText } from '../../core/workbook/conditional/shown';
 import { heightForText, INDENT_WIDTH, lineHeightOf, type TextRoom } from '../../core/workbook/cell/text-fit';
 import { countVisualLines, rowHeightForLines } from '../../core/text-wrap';
+import { textRoom } from './narrow-columns';
 import type { GridCore } from './core';
 import { MAX_WRAP_LINES } from './geometry';
 import type { GridMeasurer } from './wrap-layout';
@@ -53,9 +54,9 @@ export function rowFitter({ metrics, state }: GridCore, tab: Tab, m: GridMeasure
   };
   const widths: number[] = [];
   const widthOf = (row: number, col: number): number =>
-    (joins && merges.at(row, col)
-      ? metrics.cellWidth(tab, row, col)
-      : (widths[col] ??= metrics.colWidth(tab, col))) - m.chrome;
+    joins && merges.at(row, col)
+      ? textRoom(m, metrics.cellWidth(tab, row, col), zoom)
+      : (widths[col] ??= textRoom(m, metrics.colWidth(tab, col), zoom));
   /** Whether a cell has a number, or null for one with nothing in it. */
   const hasNumber = (row: number, col: number): boolean | null => {
     const type = book?.evaluateCell(row, col).type;

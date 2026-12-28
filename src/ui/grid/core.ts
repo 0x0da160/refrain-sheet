@@ -10,6 +10,7 @@
  * - `cells` — `CellBuilder` (./cell-builder.ts)
  * - `merges` — `MergeLayer` (./merge-layer.ts)
  * - `mover` — `CellMover` (./mover.ts)
+ * - `joints` — `LineJoints` (./line-joints.ts)
  * - `selectionView` — `SelectionView` (./selection-view.ts)
  * - `pointer` — `PointerInput` (./pointer-input.ts)
  * - `drags` — `DragOperations` (./drag-operations.ts)
@@ -49,6 +50,7 @@ import { type GridMeasurer, WrapLayout } from './wrap-layout';
 import { CellBuilder } from './cell-builder';
 import { CellText } from './cell-text';
 import { HeadTypes } from './head-types';
+import { LineJoints } from './line-joints';
 import { MergeLayer } from './merge-layer';
 import { CellMover } from './mover';
 import { SelectionView } from './selection-view';
@@ -114,6 +116,7 @@ export class GridCore {
   readonly text: CellText;
   readonly merges: MergeLayer;
   readonly mover = new CellMover(this);
+  readonly joints = new LineJoints(this);
   readonly headTypes: HeadTypes;
   readonly selectionView: SelectionView;
   readonly pointer: PointerInput;

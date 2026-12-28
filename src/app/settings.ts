@@ -19,7 +19,8 @@
  * wins. The browser level ({@link getBrowserZoom}, {@link getBrowserWrap}) is
  * this browser's default, unset unless chosen in File > Settings…. The "last
  * used" values ({@link getSheetZoom}, {@link getWrapCells}) are not a level:
- * they are only the fallback when no level specifies anything.
+ * they are only the fallback when no level specifies anything, and the one for
+ * wrapping is only for CSV tables.
  */
 
 import type { GridLookLayer } from '../core/grid-look';
@@ -163,10 +164,10 @@ export function nextZoomLevel(current: number, direction: 1 | -1): number {
 const WRAP_CELLS_KEY = 'refrain-csv-html.wrapCells';
 
 /**
- * The application-level "wrap long rows" preference. **Default: off.** Used
- * for documents that carry no wrap setting of their own (plain CSV documents,
- * and RSF worksheets saved before wrap persistence existed); an RSF worksheet's
- * stored value always wins. Never written into any document's bytes.
+ * Whether long rows wrap in a CSV table, as last chosen in this browser: such a
+ * file has nowhere to keep it. **Default: off.** Never written into any
+ * document's bytes, and not asked for a workbook, whose worksheets and cells
+ * say it themselves.
  */
 export function getWrapCells(): boolean {
   return safeStorageGet(WRAP_CELLS_KEY) === '1';
@@ -209,8 +210,8 @@ export function setBrowserZoom(zoom: number | undefined): void {
 
 /**
  * This browser's default for wrapping long rows, used when neither the
- * worksheet nor the file sets one; `undefined` when unset (the last-used value
- * applies). **Default: unset.**
+ * worksheet nor the file sets one; `undefined` when unset (a CSV table then
+ * takes the last-used value, and a worksheet does not wrap). **Default: unset.**
  */
 export function getBrowserWrap(): boolean | undefined {
   const stored = safeStorageGet(BROWSER_WRAP_KEY);

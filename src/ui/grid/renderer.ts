@@ -475,6 +475,7 @@ export class GridRenderer {
       // Built anew below, even when the same rows and columns are to be drawn.
     } else if (this.sameWindow(this.core.window, win) && this.samePins(tab)) {
       this.core.cells.paintWindowCells(tab);
+      this.core.joints.draw(tab);
       this.core.headTypes.render(tab);
       this.core.selectionView.refreshSelection();
       this.core.cells.refreshFormulaRefs();
@@ -484,11 +485,13 @@ export class GridRenderer {
     this.core.window = win;
     this.core.layout = this.layoutSignature(tab);
     const geometry = this.applyGeometry(tab, idx);
+    this.core.joints.begin();
     this.buildHeaderRow(tab, win, geometry.totalW, geometry.originX);
     this.core.headTypes.render(tab);
     this.buildPinnedRows(tab, win, idx, geometry.totalW);
     this.buildDataRows(tab, win, idx, geometry);
     this.core.merges.build(tab, win, idx);
+    this.core.joints.draw(tab);
     this.keepEditorPlaced();
     this.core.selectionView.refreshSelection();
     this.core.cells.refreshFormulaRefs();

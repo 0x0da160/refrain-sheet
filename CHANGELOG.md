@@ -49,6 +49,7 @@ really is internal, rather than inventing an entry to satisfy it.
 - The window of the installed app shows only the name of the app in its title bar, without the description after it, and the logo at the top left is gone there. In a browser tab both stay as they were.
 - Saving a change to a .xlsx file with tens of thousands of conditional formats takes less time.
 - Dragging the edge of the window, of a side panel or of the list of sheets is smoother while a worksheet is open: the cells are drawn again only when the larger view needs more of them, not on every movement.
+- Wrap Long Cell Text turned on for one file no longer wraps the cells of every other .rsf and .xlsx file you open. A worksheet wraps when it is turned on for it, and otherwise only the cells that are set to wrap do. A CSV file, which cannot keep the setting, still opens as you last had it.
 - Dragging the edge of a column in a long worksheet with Wrap Long Cell Text on no longer stalls. The rows out of sight take their new heights when you let go, and the cells you see stay where they are while you drag.
 - Dragging the edge of a column or a row takes about half as long for each movement: the cells you see are moved, not drawn anew. In a long worksheet with wrapped text, dragging the edge of a row no longer stalls.
 - Typing in a long JSON or YAML document, scrolling it and changing the size of the window are faster: only the lines near the view are drawn.
@@ -57,6 +58,11 @@ really is internal, rather than inventing an entry to satisfy it.
 
 - Opening more files than the tabs have room for no longer brings up a scroll bar that makes the top bar taller and moves the sheet down, and the same goes for the tabs of the sheets at the bottom. Turn the mouse wheel over the tabs to reach the others; the ends of the row fade where there are more.
 - Dragging the edge of a column no longer scrolls the worksheet up when it was scrolled down.
+- Long text in the last columns of a worksheet goes on past the edge of the sheet. It was cut there with "…" although nothing was beside it.
+- The lines around cells meet at every corner. The top left corner of a box was missing, and a thick or colored line had a small gap at each gridline it crossed.
+- A column narrower than the space around a cell's text no longer pushes the cells after it to the right, away from the merged cells, the lines and the column headings. The same goes for a narrow column with a filter button or an icon.
+- A single character shows whole in a narrow column, such as those of a form drawn on small squares. It was cut with "…".
+- Copy as Image of a box includes the lines at its top and its left. They were left out unless the box was in the first row or column of the worksheet.
 
 ## [0.13.4] - 2026-12-26
 

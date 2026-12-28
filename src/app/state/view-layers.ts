@@ -19,7 +19,7 @@ import { DEFAULT_SHEET_FONT, getBrowserSheetFont, isSheetFontId, type SheetFontI
  * A document's effective zoom and wrap, resolved **worksheet > file > browser**
  * (`src/core/settings-cascade.ts`). The browser level lives in `localStorage`;
  * the file and worksheet levels exist only for RSF documents (the active
- * worksheet's). When no level specifies a value, the value last used in this
+ * worksheet's). When no level specifies a zoom, the one last used in this
  * browser applies.
  */
 export function resolveZoom(doc: EditorDocument): ResolvedSetting<number> {
@@ -39,7 +39,12 @@ export function resolveZoom(doc: EditorDocument): ResolvedSetting<number> {
   return { value: clampSheetZoom(resolved.value), source: resolved.source };
 }
 
-/** See {@link resolveZoom}; `sheet` picks a worksheet other than the active one (for printing). */
+/**
+ * See {@link resolveZoom}; `sheet` picks a worksheet other than the active one
+ * (for printing). The value last used in this browser is only for a CSV table,
+ * which has nowhere to keep its own. In a workbook the cells to wrap are marked,
+ * so where no level says so, a longer text goes on over the blank cells beside it.
+ */
 export function resolveWrap(doc: EditorDocument, sheet?: Worksheet): ResolvedSetting<boolean> {
   const rsf = workbookOf(doc);
   const target = sheet ?? rsf?.activeSheet;
@@ -53,7 +58,7 @@ export function resolveWrap(doc: EditorDocument, sheet?: Worksheet): ResolvedSet
   }
   return resolveSetting(
     { browser: getBrowserWrap(), file: rsf?.fileWrap, sheet: (sheet ?? rsf?.activeSheet)?.displayWrap },
-    getWrapCells(),
+    rsf ? false : getWrapCells(),
   );
 }
 

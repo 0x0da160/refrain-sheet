@@ -55,7 +55,7 @@ describe('default cell metrics', () => {
     expect(css).toContain('--grid-row-height: 24px');
     const vcell = /\n\.vcell\s*\{([^}]*)\}/.exec(css)![1];
     expect(vcell).toMatch(
-      /padding:\s*calc\(3px \* var\(--sheet-zoom, 1\)\) calc\(6px \* var\(--sheet-zoom, 1\)\)/,
+      /padding:\s*calc\(3px \* var\(--sheet-zoom, 1\)\) calc\(var\(--cell-side, 6px\) \* var\(--sheet-zoom, 1\)\)/,
     );
   });
 

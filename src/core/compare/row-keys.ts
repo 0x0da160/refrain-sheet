@@ -60,20 +60,64 @@ function namesACode(name: string): boolean {
   return /(^|[^a-z])(id|no|code|key|sku|jan|number)([^a-z]|$)/.test(words) || /コード|番号|キー/.test(name);
 }
 
-class KeySearch {
-  /** Columns that only count the rows. */
-  private readonly numbering: Set<ComparedColumn>;
+/** Every how many rows a loop asks for a rest. */
+const REST_ROWS = 1024;
 
+/**
+ * Of `counting`, columns that count the rows of both tables, those whose number
+ * stands beside other rows than before: a row was put in and the ones after it
+ * all count one more, or the table was sorted and numbered again. Rows that
+ * only changed keep their number.
+ */
+async function numberedAgain(
+  left: Rows,
+  right: Rows,
+  counting: readonly ComparedColumn[],
+  others: readonly ComparedColumn[],
+  pace: Pace,
+): Promise<ComparedColumn[]> {
+  if (counting.length === 0) return [];
+  const text = (row: readonly string[] | undefined, side: Side): string =>
+    row ? others.map((column) => row[column[side]] ?? '').join('\u0001') : '';
+  const at = new Map<string, number>();
+  for (let i = 0; i < left.length; i++) {
+    const key = text(left[i], 'left');
+    at.set(key, at.has(key) ? -1 : i);
+    const wait = i % REST_ROWS === 0 ? pace() : null;
+    if (wait) await wait;
+  }
+  const again: ComparedColumn[] = [];
+  for (const column of counting) {
+    const start = Number(right[0][column.right]) - Number(left[0][column.left]);
+    const shifts = new Map<number, number>();
+    let kept = 0;
+    let went = 0;
+    for (let j = 0; j < right.length; j++) {
+      const key = text(right[j], 'right');
+      const i = at.get(key) ?? -1;
+      if (text(left[j + start], 'left') === key) kept++;
+      else if (i >= 0) {
+        went++;
+        shifts.set(j - i, (shifts.get(j - i) ?? 0) + 1);
+      }
+      const wait = j % REST_ROWS === 0 ? pace() : null;
+      if (wait) await wait;
+    }
+    const together = [...shifts.values()].reduce((most, count) => Math.max(most, count), 0);
+    if (went > kept || together > Math.max(1, went / 2)) again.push(column);
+  }
+  return again;
+}
+
+class KeySearch {
   constructor(
     private readonly left: Rows,
     private readonly right: Rows,
-    /** The columns both tables have. */
+    /** The columns both tables have, without those that were numbered again. */
     private readonly shared: readonly ComparedColumn[],
-  ) {
-    this.numbering = new Set(
-      shared.filter((column) => isRunningNumber(left, column.left) && isRunningNumber(right, column.right)),
-    );
-  }
+    /** Columns that count the rows, and still count the same ones. */
+    private readonly counting: readonly ComparedColumn[],
+  ) {}
 
   /** Where each key stands, or null when too many rows have none or share one. */
   private positions(rows: Rows, key: Omit<RowKey, 'score'>, side: Side): Map<string, number> | null {
@@ -90,7 +134,7 @@ class KeySearch {
 
   /** The share of the other cells that agree, in up to a thousand of the rows `key` pairs. */
   private agreement(key: readonly ComparedColumn[], a: Map<string, number>, b: Map<string, number>): number {
-    const others = this.shared.filter((column) => !key.includes(column) && !this.numbering.has(column));
+    const others = this.shared.filter((column) => !key.includes(column));
     const step = Math.max(1, Math.floor(b.size / 1000));
     let n = 0;
     let seen = 0;
@@ -123,16 +167,16 @@ class KeySearch {
       return dropZeros ? null : this.rate(columns, true);
     }
     const agreement = this.agreement(columns, a, b);
-    // A running number names the row only when what stands beside it agrees.
-    if (columns.some((column) => this.numbering.has(column)) && agreement < NEEDS_MORE) {
-      return null;
-    }
     const named = columns.some((column) => namesACode(column.name));
     const onlyNumbers = columns.every((column) =>
       this.right.slice(0, 50).every((row) => looksNumeric(row[column.right] ?? '')),
     );
-    const hint = named ? 0.1 : onlyNumbers ? -0.1 : 0;
-    return { columns, dropZeros, score: share * agreement + hint };
+    // Codes and names say which row it is even where everything beside them
+    // changed; plain numbers can be the same by chance.
+    if (named || !onlyNumbers || columns.some((column) => this.counting.includes(column))) {
+      return { columns, dropZeros, score: share * (0.5 + 0.5 * agreement) + (named ? 0.1 : 0) };
+    }
+    return { columns, dropZeros, score: share * agreement - 0.1 };
   }
 
   /** Whether `columns` could be a key, from the first rows alone. */
@@ -153,14 +197,26 @@ function combinations(columns: readonly ComparedColumn[]): ComparedColumn[][] {
   return [...twos, ...threes];
 }
 
-/** The keys the rows of both tables can be matched by, the best first. */
+export interface RowKeys {
+  /** The keys the rows of both tables can be matched by, the best first. */
+  keys: RowKey[];
+  /** Columns with a running number that says nothing about the row it stands in. */
+  numberedAgain: ComparedColumn[];
+}
+
 export async function findRowKeys(
   left: Rows,
   right: Rows,
-  shared: readonly ComparedColumn[],
+  both: readonly ComparedColumn[],
   pace: Pace,
-): Promise<RowKey[]> {
-  const search = new KeySearch(left, right, shared);
+): Promise<RowKeys> {
+  const counting = both.filter(
+    (column) => isRunningNumber(left, column.left) && isRunningNumber(right, column.right),
+  );
+  const rest = both.filter((column) => !counting.includes(column));
+  const again = await numberedAgain(left, right, counting, rest, pace);
+  const shared = both.filter((column) => !again.includes(column));
+  const search = new KeySearch(left, right, shared, counting);
   const found: RowKey[] = [];
   for (const column of shared) {
     const key = search.rate([column]);
@@ -180,5 +236,5 @@ export async function findRowKeys(
       }
     }
   }
-  return found.sort((a, b) => b.score - a.score);
+  return { keys: found.sort((a, b) => b.score - a.score), numberedAgain: again };
 }

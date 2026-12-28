@@ -42,6 +42,37 @@ describe('rows are matched by what names them', () => {
     expect(found(without)).toEqual({ added: 1 });
   });
 
+  it('keeps to a running number as long as it counts the same rows', async () => {
+    const before = [['id', 'price'], ...rows<Cell>(8, (i) => [i + 1, 100 + i * 10])];
+    const some = copy(before);
+    some[3][1] = 5;
+    some[6][1] = 7;
+    const changed = await compare(before, some);
+    expect(keyNames(changed)).toEqual(['id']);
+    expect(found(changed)).toEqual({ changed: 2 });
+    // Every price went up: still the same rows.
+    const all = before.map(([id, price], i) => [id, i === 0 ? price : Number(price) + 1]);
+    expect(found(await compare(before, all))).toEqual({ changed: 8 });
+    // A row put in, and all after it counted again.
+    const items = rows<Cell>(3000, (i) => [`part ${i}`]);
+    const more = [...items.slice(0, 1500), ['new part'], ...items.slice(1500)];
+    const numbered = (table: Cell[][]): Cell[][] => [
+      ['id', 'part'],
+      ...table.map((row, i) => [i + 1, ...row]),
+    ];
+    const result = await compare(numbered(items), numbered(more));
+    expect(keyNames(result)).toEqual(['part']);
+    expect(result.counts.added).toBe(1);
+  });
+
+  it('goes by codes and names even when everything beside them changed', async () => {
+    const before = [['name', 'price'], ...rows<Cell>(30, (i) => [name(i), i])];
+    const after = [['name', 'price'], ...rows<Cell>(30, (i) => [name(i), i + 0.5])];
+    const result = await compare(before, after);
+    expect(keyNames(result)).toEqual(['name']);
+    expect(found(result)).toEqual({ changed: 30 });
+  });
+
   it('uses a key that repeats once, and matches the repeated rows from the top', async () => {
     const before: Cell[][] = [
       ['code', 'name', 'qty'],

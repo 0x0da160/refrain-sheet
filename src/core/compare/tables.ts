@@ -96,6 +96,9 @@ const widthOf = (rows: readonly Row[]): number => rows.reduce((width, row) => Ma
 
 const sameRow = (a: Row, b: Row): boolean => a.join('\u0001') === b.join('\u0001');
 
+/** How much the first column counts: it says more often than the others what a row is about. */
+const FIRST_COLUMN = 1.5;
+
 /** Every how many rows a loop asks for a rest. */
 const REST_ROWS = 256;
 
@@ -190,9 +193,9 @@ class RowMatcher {
       const b = looseRight(j);
       let equal = 0;
       for (let k = 0; k < a.length; k++) {
-        if (a[k] === b[k]) equal++;
+        if (a[k] === b[k]) equal += k === 0 ? FIRST_COLUMN : 1;
       }
-      return equal / Math.max(1, a.length);
+      return equal / (a.length - 1 + FIRST_COLUMN);
     };
     const pairs = await pairSimilar(same, left.length, right.length, alike, pace);
     return this.pairLeftovers(pairs, clues);
@@ -352,9 +355,12 @@ export async function compareTables(
 
   const aligned = alignColumns(headings(a, hasHeader), headings(b, hasHeader), hasHeader);
   const shared = aligned.filter((column) => column.left >= 0 && column.right >= 0);
-  const found = (await findRowKeys(left, right, shared, pace)).filter((key) => key.score >= MIN_KEY_SCORE);
+  const { keys, numberedAgain } = await findRowKeys(left, right, shared, pace);
+  const found = keys.filter((one) => one.score >= MIN_KEY_SCORE);
   const key = chooseKey(match, shared, found);
-  const clues = shared.filter((column) => !key?.columns.includes(column) && !skip.has(column.id));
+  const clues = shared.filter(
+    (column) => !key?.columns.includes(column) && !numberedAgain.includes(column) && !skip.has(column.id),
+  );
   const matcher = new RowMatcher(left, right, pace);
   let pairs: Pair[];
   if (match === 'order') pairs = matcher.inOrder();

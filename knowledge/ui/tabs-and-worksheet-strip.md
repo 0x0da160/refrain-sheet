@@ -56,11 +56,11 @@ name of the app, so the logotype is left out there (`display-mode:
 standalone`) and the tabs start at the left edge; full screen has no title
 bar and shows the logotype. After the name the title says which file is in
 front, where Save writes it, and whether it is protected or has unsaved
-changes, in the order a file tab's hint has them
-(`installWindowTitle`, `src/ui/shell/window-title.ts`):
-`Refrain Sheet — sales.csv — This device — Unsaved changes`. With no file
-open it is the name alone. A browser tab keeps the page's title, which the
-hosted build words for search results.
+changes, in the order a file tab's hint has them, with an em space between
+the parts and no mark (`installWindowTitle`,
+`src/ui/shell/window-title.ts`). With no file open it is the name alone. A
+browser tab keeps the page's title, which the hosted build words for search
+results.
 
 - The title starts with the app's name because Chromium (159) shows only the
   name for a title that does not. The `application-title` meta tag, made for

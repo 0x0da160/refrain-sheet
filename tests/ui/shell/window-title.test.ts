@@ -16,6 +16,9 @@ let mode: 'browser' | 'standalone';
 let modeListeners: Array<() => void>;
 let windowListeners: Array<[string, EventListener]>;
 
+/** The app's name and `parts`, with an em space between them. */
+const titleOf = (...parts: string[]): string => ['Refrain Sheet', ...parts].join('\u2003');
+
 /** The window moves between a tab and a window of its own. */
 function moveTo(next: typeof mode): void {
   mode = next;
@@ -65,14 +68,14 @@ describe("the title of the installed app's window", () => {
   it('names the file in front, where it is saved and what state it is in', () => {
     installed();
     const tab = state.addTab('sales.csv', doc('a,b\n1,2\n'), { name: 'sales.csv' } as FileSystemFileHandle);
-    expect(document.title).toBe('Refrain Sheet — sales.csv — This device');
+    expect(document.title).toBe(titleOf('sales.csv', 'This device'));
 
     state.editCell(tab, 1, 0, '9');
-    expect(document.title).toBe('Refrain Sheet — sales.csv — This device — Unsaved changes');
+    expect(document.title).toBe(titleOf('sales.csv', 'This device', 'Unsaved changes'));
 
     state.undo(tab);
     state.setReadOnly(tab, true);
-    expect(document.title).toBe('Refrain Sheet — sales.csv — This device — Protected');
+    expect(document.title).toBe(titleOf('sales.csv', 'This device', 'Protected'));
   });
 
   it('follows the file in front, and drops it when the last one closes', () => {
@@ -91,14 +94,14 @@ describe("the title of the installed app's window", () => {
     installed();
     const tab = state.addTab('Untitled.csv', doc('a\n'), null);
     state.editCell(tab, 0, 0, 'x');
-    expect(document.title).toBe('Refrain Sheet — Untitled.csv — Not saved yet');
+    expect(document.title).toBe(titleOf('Untitled.csv', 'Not saved yet'));
   });
 
   it('is in the language of the app', () => {
     installed();
     state.addTab('sales.csv', doc('a\n'), null);
     setLocale('ja');
-    expect(document.title).toBe('Refrain Sheet — sales.csv — まだ保存していません');
+    expect(document.title).toBe(titleOf('sales.csv', 'まだ保存していません'));
   });
 
   it('leaves the title of a browser tab as the page has it', () => {

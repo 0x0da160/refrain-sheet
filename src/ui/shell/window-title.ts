@@ -17,6 +17,9 @@ import { locationText } from '../status-bar/details';
  */
 export const HISTORY_TITLE_MS = 10_000;
 
+/** Between the parts of the title: an em space, which stands out from the plain spaces inside them. */
+const GAP = '\u2003';
+
 /**
  * Chrome and Edge on a computer. Elsewhere the title is left without the
  * file: a phone has no title bar, and other browsers are not known to keep a
@@ -50,7 +53,7 @@ export function installWindowTitle(state: AppState): void {
     if (isAppWindow()) {
       const tab = nameOnly ? null : state.activeTab;
       // Chromium shows a title in full only when it starts with the app's name.
-      title = [t('app.title'), ...(tab ? fileParts(tab) : [])].join(' — ');
+      title = [t('app.title'), ...(tab ? fileParts(tab) : [])].join(GAP);
     }
     if (document.title !== title) {
       document.title = title;

@@ -10,6 +10,7 @@ import type { Tab } from '../../app/state';
 import { closeColumnMenu } from '../column-menu';
 import { closeAllContextMenus } from '../context-menu';
 import type { Dialogs } from '../dialogs';
+import { chooseFilesToCompare } from '../dialogs/compare-files';
 import { chooseTextLayout } from '../dialogs/text-layout';
 import type { FindBar } from '../find/bar';
 import type { Grid } from '../grid';
@@ -123,7 +124,7 @@ export function createUiPort({
     showAbout: (section) => void dialogs.showAbout(section),
     showFormulaHelp: () => void dialogs.showFormulaHelp(),
     showSqlQuery: (input) => dialogs.showSqlQuery(input),
-    showDiff: (input) => dialogs.showDiff(input),
+    chooseFilesToCompare: (input) => chooseFilesToCompare(input),
     showPivot: (input) => dialogs.showPivot(input),
     chooseSettings: (current) => dialogs.chooseSettings(current),
     chooseTimezone: (current) => dialogs.chooseTimezone(current),

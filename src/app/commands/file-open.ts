@@ -79,7 +79,7 @@ interface LoadedDocument {
  * The kind a file opens as from its name alone, or null when the name does not
  * say (then its content, or the user, decides; see `FileOpening.choiceFor`).
  */
-function kindOfName(name: string): OpenAsKind | null {
+export function kindOfName(name: string): OpenAsKind | null {
   const lower = name.toLowerCase();
   if (lower.endsWith(RSF_EXTENSION) || lower.endsWith(RSF_LEGACY_EXTENSION)) {
     return 'rsf';
@@ -236,7 +236,7 @@ export class FileOpening {
   }
 
   /** Report a file over the size limit; true when it must not be opened. */
-  private async refuseTooLarge(file: OpenedFile): Promise<boolean> {
+  async refuseTooLarge(file: OpenedFile): Promise<boolean> {
     if (!file.tooLarge && file.size <= getMaxFileSize()) {
       return false;
     }
@@ -409,7 +409,7 @@ export class FileOpening {
    * file, or an encrypted file is not unlocked (the reason is shown). Its keys
    * come back too, so a later save seals the file under them.
    */
-  private async loadRsf(file: OpenedFile): Promise<LoadedRsf | null> {
+  async loadRsf(file: OpenedFile): Promise<LoadedRsf | null> {
     if (isRsfEncryptedContainer(file.bytes)) {
       return unlockEncryptedRsf(this.core.ui, file);
     }

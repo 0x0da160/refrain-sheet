@@ -21,6 +21,7 @@ import { nextZoomLevel } from '../settings';
 import { CleanUpCommands } from './clean-up';
 import { RemoveDuplicatesCommands } from './remove-duplicates';
 import { CommentCommands } from './comment';
+import { CompareCommands } from './compare';
 import { ConditionalFormatCommands } from './conditional-format';
 import { ValidationCommands } from './data-validation';
 import { SparklineCommands } from './sparklines';
@@ -43,7 +44,6 @@ import type { ObjectImagePort } from './object-export';
 import type { SheetObject } from '../../core/workbook/sheet/objects';
 import { WorksheetCommands } from './worksheets';
 import { SqlCommands, type SqlRunOutcome } from './sql';
-import { DiffCommands } from './diff';
 import { PivotCommands } from './pivot';
 import type { FlashFillPreview } from './fill';
 import { type PastedCells, PasteFillCommands } from './paste-fill';
@@ -186,7 +186,7 @@ export class Commands {
       removeDuplicates: new RemoveDuplicatesCommands(state, ui),
       format: new FormatCommands(state, ui),
       sql: new SqlCommands(),
-      diff: new DiffCommands(),
+      compare: new CompareCommands(state, ui, dom, fileIo),
       pivot: new PivotCommands(),
     };
   }

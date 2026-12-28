@@ -90,7 +90,7 @@ function noOpUiPort(): UiPort {
     showAbout: () => {},
     showFormulaHelp: () => {},
     showSqlQuery: async () => undefined,
-    showDiff: async () => undefined,
+    chooseFilesToCompare: async () => null,
     showPivot: async () => undefined,
     confirmReplaceAllWorkbook: async () => false,
     confirmRangeMoveOverwrite: async () => false,

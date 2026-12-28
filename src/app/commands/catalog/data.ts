@@ -1,15 +1,12 @@
 // SPDX-License-Identifier: MIT
-/** Data commands (`data.*`): clean up values, SQL query, two-tab compare, pivot table, validation, comments. */
+/** Data commands (`data.*`): clean up values, SQL query, comparison of two files, pivot table, validation, comments. */
 import type { CleanUpTool } from '../../../core/clean-up';
-import type { DiffResult } from '../../../core/diff-engine';
 import { isCsv, isDelimitedFile, isWorkbook } from '../../../core/editor-document';
 import type { PivotLink, PivotRequest } from '../../../core/pivot';
 import type { SqlQueryResult } from '../../../core/sql/engine';
 import type { Operation } from '../../../core/workbook/history';
 import { RsfDocument, RSF_EXTENSION } from '../../../core/rsf/document';
-import { DEFAULT_CSV_EXPORT_OPTIONS, encodeCsvExport } from '../../../core/interchange/csv-export';
 import { tableFileBaseName, workbookFileBaseName } from '../../../core/interchange/open-kind';
-import { saveBytesAs } from '../../file-access';
 import { getLocale, t } from '../../i18n';
 import { pivotLinkOn, setPivotLinkOn } from '../../state/pivot-links';
 import type { Tab } from '../../state';
@@ -225,54 +222,6 @@ function updatePivot(
   };
 }
 
-/**
- * Data > Compare / Diff…: open the local, read-only two-tab compare panel.
- * See `src/core/diff-engine.ts` for the engine and its documented scope.
- */
-function showDiff(ctx: CommandContext, tab: Tab): Promise<void> {
-  const { state, parts } = ctx;
-  return ctx.ui.showDiff({
-    currentTabName: tab.name,
-    currentColumns: parts.diff.listColumns(tab),
-    tabs: parts.diff.listComparableTabs(state, tab),
-    columnsForTab: (tabId) => {
-      const other = state.tabs.find((candidate) => candidate.id === tabId);
-      return other ? parts.diff.listColumns(other) : [];
-    },
-    runDiff: (baselineTabId, options) => {
-      // The dialog is modal, so the tab list cannot change while it is open.
-      const baselineTab = state.tabs.find((candidate) => candidate.id === baselineTabId)!;
-      return parts.diff.runDiff(baselineTab, tab, options);
-    },
-    exportCsv: (result) => exportDiffCsv(ctx, tab, result),
-  });
-}
-
-/** Export the shown diff rows as a plain UTF-8 CSV download (never the source documents). */
-async function exportDiffCsv(ctx: CommandContext, tab: Tab, result: DiffResult): Promise<boolean> {
-  const rows = ctx.parts.diff.buildDiffCsvRows(result);
-  const encoded = encodeCsvExport(rows, ',', DEFAULT_CSV_EXPORT_OPTIONS);
-  if (!encoded.ok) {
-    return false; // unreachable for UTF-8, kept for type-safety with encodeCsvExport's signature
-  }
-  const name = `${tableFileBaseName(workbookFileBaseName(tab.name))}-diff.csv`;
-  try {
-    await saveBytesAs(ctx.dom, name, encoded.bytes, 'csv');
-    return true;
-  } catch (err) {
-    // A cancelled save picker (AbortError) is a silent no-op, matching every
-    // other save/export flow's contract; anything else is reported.
-    if (err instanceof DOMException && err.name === 'AbortError') {
-      return false;
-    }
-    ctx.ui.notify(
-      t('notify.saveFailed', { name, error: err instanceof Error ? err.message : String(err) }),
-      'error',
-    );
-    return false;
-  }
-}
-
 /** Data > Clean Up Values: one tool's dialog, on a CSV file or a spreadsheet sheet of cells. */
 function cleanUp(tool: CleanUpTool): CommandSpec {
   return {
@@ -320,8 +269,8 @@ export const DATA_COMMANDS = {
   // Files picked from disk, not an open tab, so it runs with none open (csv-check-sheets.md, PR 7).
   'data.runStepsOnFiles': { run: (ctx) => new CsvStepsBatchCommands(ctx.ui, ctx.dom).open() },
   'data.runSqlQuery': withTab(showSqlQuery),
-  // A second open tab is required to pick a baseline against.
-  'data.compareDiff': withTab(showDiff, (ctx) => ctx.state.tabs.length >= 2),
+  // Either file can be picked from the device, so it runs with none open.
+  'data.compareDiff': { run: (ctx) => ctx.parts.compare.choose() },
   'data.pivotTable': withTab(showPivot),
   // Validation and comments stay clickable on a CSV tab: running one explains
   // that it needs an RSF spreadsheet document and offers to convert.

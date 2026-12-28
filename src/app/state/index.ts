@@ -16,6 +16,7 @@ import { StructuralOpsState } from './structural-ops';
 import { resolveWrap, resolveZoom } from './view-layers';
 import { EditingState } from './editing';
 import type { FormulaRefTarget, Selection, SelectionKind, StateEventType, Tab } from './types';
+import { ComparisonsState } from './comparisons';
 import { SheetFoldersState } from './sheet-folders';
 import { ObjectSelection } from './object-selection';
 import { WorksheetsState } from './worksheets';
@@ -78,6 +79,9 @@ export class AppState {
 
   /** Sheet folder operations — see `SheetFoldersState`. */
   readonly folders: SheetFoldersState;
+
+  /** The open comparisons of two files — see `ComparisonsState`. */
+  readonly comparisons = new ComparisonsState(this);
 
   /** Which objects (shapes) are picked — see `ObjectSelection`. */
   readonly objectSelection = new ObjectSelection(this);
@@ -160,6 +164,15 @@ export class AppState {
     this.activeTabId = tab.id;
     this.emit('tabs');
     return tab;
+  }
+
+  /** Put a closed tab back, as it was when it was closed, and show it. */
+  restoreTab(tab: Tab): void {
+    if (!this.tabs.includes(tab)) {
+      this.tabs.push(tab);
+    }
+    this.activeTabId = tab.id;
+    this.emit('tabs');
   }
 
   closeTab(id: string): void {

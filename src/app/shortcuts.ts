@@ -428,6 +428,7 @@ export const SHORTCUT_GROUPS: readonly ShortcutGroup[] = [
       { keys: ['Ctrl+Shift+0'], descKey: 'shortcut.zoomReset' },
       { keys: ['Ctrl+Wheel'], descKey: 'shortcut.zoomWheel' },
       { keys: ['Alt+Z'], descKey: 'shortcut.wrap' },
+      { keys: ['Alt+↓', 'Alt+↑'], descKey: 'shortcut.compareStep' },
       { keys: ['Ctrl+/'], descKey: 'shortcut.list' },
       { keys: ['Alt+/'], descKey: 'shortcut.findAction' },
     ],
@@ -458,6 +459,8 @@ const MAC_SHORTCUT_OVERRIDES: Readonly<Record<string, string>> = {
   // The Mac keyboard names the Alt key Option.
   'Alt+Enter': 'Option+Enter',
   'Alt+Down': 'Option+Down',
+  'Alt+↓': 'Option+↓',
+  'Alt+↑': 'Option+↑',
   'Alt+W': 'Option+W',
   'Alt+Z': 'Option+Z',
   'Alt+/': 'Option+/',

@@ -17,6 +17,7 @@ import {
   type ComparedFile,
   type CompareSide,
 } from '../../app/state/comparisons';
+import { displayShortcut, isMacPlatform } from '../../app/shortcuts';
 import { isWorkbook } from '../../core/editor-document';
 import type { StepKind } from '../../core/compare/tables';
 import { barButton, iconButton, linkButton, partButton } from '../components/button';
@@ -150,7 +151,9 @@ export function controlBar(
   const go = (by: 1 | -1, icon: IconNode, name: string): HTMLElement =>
     iconButton({
       label: t(`compare.${name}`),
-      tooltip: t(`compare.${name}.key`),
+      tooltip: t(`compare.${name}.key`, {
+        key: displayShortcut(by > 0 ? 'Alt+↓' : 'Alt+↑', isMacPlatform()),
+      }),
       icon,
       attrs: { id: `compare-${name}` },
       onClick: () => actions.step(by),

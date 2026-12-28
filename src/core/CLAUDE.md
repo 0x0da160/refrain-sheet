@@ -13,7 +13,7 @@ still governs; this adds only what is specific to `src/core/`.
   engine), `workbook/` (the workbook and its worksheets), `rsf/` (the `.rsf`
   file: the document and its codec), `interchange/` (XLSX/JSON/CSV import and
   export), and `markdown/`, `source/` (JSON, YAML and text), `pivot/`, `sql/`,
-  `pattern/`; `editor-document.ts` is the only place that tests a document's
+  `pattern/`, `compare/` (two tables or texts); `editor-document.ts` is the only place that tests a document's
   `kind`.
 - **RSF is a persisted-format contract — high risk.** `src/core/rsf/codec.ts`
   and `src/core/rsf/document.ts` (with `workbook/worksheet-data.ts`) read files

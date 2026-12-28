@@ -41,6 +41,9 @@ it.
   sheet do with it, and how files keep it.
 - [Find, Replace, and Go to Cell](find-replace-and-goto.md) — the Find/Replace
   bar, match case, bounded regex mode, and RSF's workbook-wide search scope.
+- [Comparing two files](comparing-two-files.md) — two files dropped together,
+  the comparison's own tab, how rows are matched, what counts as a change, and
+  the ways to show it on a computer and on a phone.
 - [Column resize and auto-fit](column-resize-and-autofit.md) — manual
   drag-resize, single- and multi-column auto-fit, what auto-fit actually
   measures, and the virtualized sampling strategy for huge sheets.

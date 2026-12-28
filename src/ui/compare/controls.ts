@@ -43,7 +43,7 @@ export interface CompareActions {
 }
 
 /** The ways to show this comparison: text has no list of cells, and a phone no room for two tables. */
-export function layoutsOf(session: CompareSession, narrow: boolean): CompareLayout[] {
+function layoutsOf(session: CompareSession, narrow: boolean): CompareLayout[] {
   return COMPARE_LAYOUTS.filter(
     (layout) => !(layout === 'list' && session.as === 'text') && !(layout === 'side' && narrow),
   );

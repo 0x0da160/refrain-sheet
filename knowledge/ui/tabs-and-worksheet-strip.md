@@ -87,6 +87,8 @@ results.
   [../operations/security-threat-model.md](../operations/security-threat-model.md)
   for what the list stores.
 - Unsaved tabs show a `●` dirty indicator.
+- A [comparison of two files](comparing-two-files.md) has a tab after the files.
+  It is reached and closed as they are, but cannot be moved, saved or renamed.
 - Close a tab with its × button, **File > Close File** or a key: Ctrl+W in
   the installed app's own window, Alt+W there and in a browser tab. In a tab
   the browser closes the tab with Ctrl+W before the page sees the key, and no

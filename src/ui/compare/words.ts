@@ -144,7 +144,7 @@ export function fileDifferences({ comparison, result }: CompareSession): string[
 }
 
 /** The columns left out of the comparison, by name. */
-export function skippedColumns({ result }: CompareSession): string {
+function skippedColumns({ result }: CompareSession): string {
   return result?.as === 'table' ? titles(result.table.columns.filter((column) => column.skipped)) : '';
 }
 

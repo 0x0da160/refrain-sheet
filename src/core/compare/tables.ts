@@ -55,7 +55,7 @@ export interface CompareTablesOptions {
   ignoreStyle?: boolean;
 }
 
-export interface TableSide {
+interface TableSide {
   /** The rows below the headings. */
   rows: readonly Row[];
   /** How many rows of the file stand above them: notes and headings. */

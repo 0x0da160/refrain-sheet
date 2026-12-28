@@ -107,6 +107,10 @@ Two independent tab strips exist and must not be confused:
 | `TabBar` (above grid)   | open **documents** (files)                | `AppState.tabs`      |
 | `SheetBar` (below grid) | **worksheets** inside the active workbook | `RsfDocument.sheets` |
 
+After the files, `TabBar` also lists the open comparisons
+(`AppState.comparisons`). A comparison holds no document, and is in front only
+while no file is: see [Comparing two files](../ui/comparing-two-files.md).
+
 Conversion between the two document kinds is **always explicit and
 confirmed** (never silent), and CSV → RSF is documented as lossy with
 respect to the original byte layout.

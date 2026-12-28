@@ -17,7 +17,7 @@ export type CompareAs = 'table' | 'text';
  * The most cells read from each file. A table past it is compared up to
  * there, and the comparison says so.
  */
-export const MAX_COMPARED_CELLS = 5_000_000;
+const MAX_COMPARED_CELLS = 5_000_000;
 
 export interface ComparedTable {
   rows: string[][];

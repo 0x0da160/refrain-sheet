@@ -200,8 +200,9 @@ moved into the Rust core.
 - **XLSX parts other than cells** (styles, drawings, charts, comments) — small
   in any file, and each has rules of its own; they stay in TypeScript. The
   cells and the shared strings did move, see the next section.
-- **Diff review** (`src/core/diff-engine.ts`) — `Map`-based row matching,
-  already `O(baselineRows + currentRows)`, only runs on-demand.
+- **Comparing two files** (`src/core/compare/`) — `Map`-based matching in
+  proportion to the rows, a bounded search only between them, sliced so the
+  window stays responsive, and only runs on demand.
 - **Flash Fill** — inference runs only over tiny user-typed examples; too
   branchy (four distinct op kinds) to benefit from a tight Rust loop.
 - **Column autofit and text wrapping** — dominated by canvas

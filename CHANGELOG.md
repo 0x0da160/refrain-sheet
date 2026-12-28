@@ -43,6 +43,10 @@ really is internal, rather than inventing an entry to satisfy it.
 - Rows and columns can be grouped, one group inside another, and folded away with one press. View > Hide & Group Rows and Columns (before: Hidden Rows & Columns) and the menu of a row number or column letter have the commands, and each group has a button beside the row numbers or over the column letters. Groups are kept in .rsf files, and an earlier release shows the same rows and columns.
 - Groups in .xlsx files are read, folded as they were, and written back when you change them. Before, the app only said that the rows were no longer grouped.
 
+### Changed
+
+- Saving a change to a .xlsx file with tens of thousands of conditional formats takes less time.
+
 ## [0.13.4] - 2026-12-26
 
 ### Added

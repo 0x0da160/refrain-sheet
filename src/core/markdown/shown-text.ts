@@ -35,8 +35,8 @@ import type { MarkdownInline } from './index';
 export interface MarkdownLineSink {
   /** A line of a heading, paragraph or list item. */
   text(nodes: MarkdownInline[], at: number): void;
-  /** A table cell; `first` in its row. `raw` is its source text, with `\|` for a pipe. */
-  cell(nodes: MarkdownInline[], raw: string, at: number, first: boolean): void;
+  /** A table cell; `first` in its row, whose line starts at `row`. `raw` is its source text, with `\|` for a pipe. */
+  cell(nodes: MarkdownInline[], raw: string, at: number, first: boolean, row: number): void;
   /** A line of a code block. */
   code(text: string, at: number): void;
 }
@@ -62,8 +62,8 @@ interface ShownPiece extends SourceSpan {
   readonly text: string;
   /** The mark or link the piece is all the text of, markup included: it goes when the text does. */
   readonly whole?: SourceSpan;
-  /** Whether the piece is in a table cell, where a pipe has to be escaped. */
-  readonly cell: boolean;
+  /** For a piece in a table cell, where a pipe has to be escaped: where its row starts, after the quote marks. */
+  readonly row?: number;
 }
 
 export interface ShownMarkdown {
@@ -96,8 +96,8 @@ class ShownTextBuilder {
     this.started = true;
   }
 
-  add(text: string, at: number, size = text.length, whole?: SourceSpan, cell = false): void {
-    this.pieces.push({ from: this.text.length, text, at, size, cell, ...(whole ? { whole } : {}) });
+  add(text: string, at: number, size = text.length, whole?: SourceSpan, row?: number): void {
+    this.pieces.push({ from: this.text.length, text, at, size, row, ...(whole ? { whole } : {}) });
     this.text += text;
   }
 
@@ -161,7 +161,7 @@ class ShownTextBuilder {
   }
 
   /** A table cell: its offsets count each `\|` of `raw` as the one character it stands for. */
-  cell(nodes: readonly MarkdownInline[], raw: string, at: number, first: boolean): void {
+  cell(nodes: readonly MarkdownInline[], raw: string, at: number, first: boolean, row: number): void {
     this.begin(first ? '\n' : '\t');
     const places: number[] = [];
     for (let i = 0; i < raw.length; i++) {
@@ -180,7 +180,7 @@ class ShownTextBuilder {
           size: place(inner.offset + inner.size) - place(inner.offset),
         };
         if (size !== text.length) {
-          this.add(text, place(offset), size, whole, true);
+          this.add(text, place(offset), size, whole, row);
           return;
         }
         // Every pipe a cell shows is an escaped one: a piece of its own, between the plain text.
@@ -189,7 +189,7 @@ class ShownTextBuilder {
         for (const part of parts) {
           const start = place(done);
           done += part.length;
-          this.add(part, start, place(done) - start, parts.length === 1 ? whole : undefined, true);
+          this.add(part, start, place(done) - start, parts.length === 1 ? whole : undefined, row);
         }
       },
     );
@@ -224,7 +224,7 @@ export function shownTextOf(source: string, trace: LineTracer): ShownMarkdown {
   const body = frontmatter?.end ?? 0;
   trace(lines.slice(body), starts.slice(body), {
     text: (nodes, start) => builder.textLine(nodes, start),
-    cell: (nodes, raw, start, first) => builder.cell(nodes, raw, start, first),
+    cell: (nodes, raw, start, first, row) => builder.cell(nodes, raw, start, first, row),
     code: (text, start) => builder.codeLine(text, start),
   });
   return { text: builder.text, source: normalized, pieces: builder.pieces };
@@ -287,7 +287,9 @@ function cutsOf(pieces: readonly ShownPiece[], edit: ShownEdit): Array<[number, 
  * its own there (`\\|` reads as a backslash and a pipe), so it stays as it is.
  */
 function written(text: string, piece: ShownPiece): string {
-  return piece.cell ? text.replace(/[\r\n\t]+/g, ' ').replace(/\|/g, '\\|') : text.replace(/[\r\n]+/g, ' ');
+  return piece.row !== undefined
+    ? text.replace(/[\r\n\t]+/g, ' ').replace(/\|/g, '\\|')
+    : text.replace(/[\r\n]+/g, ' ');
 }
 
 /**
@@ -295,8 +297,10 @@ function written(text: string, piece: ShownPiece): string {
  * still has all its cells when `after` follows. A space keeps a backslash from
  * making the delimiter an escaped pipe. An outer pipe holds a first or last
  * cell that is now empty, and a row whose only pipe was in the changed text.
+ * The row starts after `quoted` characters: a `>` from there on is the text of
+ * a cell, not a quote mark.
  */
-function withItsCells(before: string, after: string): string {
+function withItsCells(before: string, after: string, quoted: number): string {
   if (before.endsWith('\\') && after.startsWith('|')) {
     return `${before} `;
   }
@@ -304,7 +308,7 @@ function withItsCells(before: string, after: string): string {
   if (rest === '' && /(?:^|[^\\])\|\s*$/.test(before)) {
     return `${before}|`;
   }
-  const start = /[^\s>]|$/.exec(before)!.index;
+  const start = before.length - before.slice(quoted).trimStart().length;
   const emptyFirst = start === before.length && (rest === '' || rest.startsWith('|'));
   return emptyFirst || !(before + after).includes('|')
     ? `${before.slice(0, start)}|${before.slice(start)}`
@@ -348,11 +352,17 @@ function editShownMarkdown(shown: ShownMarkdown, edits: readonly ShownEdit[]): s
     const start = line.lastIndexOf('\n') + 1;
     out += line.slice(0, start);
     line = line.slice(start);
-    if (piece.cell) {
-      line = withItsCells(line, source.slice(done, lineEnd(source, done)));
+    if (piece.row !== undefined) {
+      const quoted = piece.row - lineStart(source, piece.row);
+      line = withItsCells(line, source.slice(done, lineEnd(source, done)), quoted);
     }
   }
   return out + line + source.slice(done);
+}
+
+/** Where the line of `source` that holds `at` starts. */
+function lineStart(source: string, at: number): number {
+  return at === 0 ? 0 : source.lastIndexOf('\n', at - 1) + 1;
 }
 
 /** Where the line of `source` that holds `at` ends. */

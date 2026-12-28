@@ -252,7 +252,7 @@ function readTable(
   const readRow = (at: number): MarkdownInline[][] =>
     splitTableRow(lines[at]).map((cell, column) => {
       const nodes = parseInline(cellText(cell));
-      trace?.sink.cell(nodes, cell.raw, trace.starts[at] + cell.at, column === 0);
+      trace?.sink.cell(nodes, cell.raw, trace.starts[at] + cell.at, column === 0, trace.starts[at]);
       return nodes;
     });
   const header = readRow(i);

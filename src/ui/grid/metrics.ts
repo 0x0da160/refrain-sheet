@@ -77,6 +77,8 @@ export class GridMetrics {
   private readonly indexSort = new WeakMap<object, SheetSort | null>();
   /** Set row heights the row-height index was built with, per document. */
   private readonly indexSized = new WeakMap<object, RowHeights | null>();
+  /** The size of the view while a render holds it (see {@link holdingView}), else null. */
+  private view: { width: number; height: number } | null = null;
 
   /**
    * @param onIndexReset called whenever a row-height index is rebuilt from
@@ -88,6 +90,26 @@ export class GridMetrics {
     private readonly element: HTMLElement,
     private readonly onIndexReset: () => void,
   ) {}
+
+  /**
+   * Run `draw` with the size of the view as it is now. How many rows and
+   * columns stay pinned depends on that size, and every row drawn asks for it:
+   * read anew between two writes, it has the browser lay out the page each time.
+   */
+  holdingView(draw: () => void): void {
+    const outer = this.view;
+    this.view ??= this.viewSize();
+    try {
+      draw();
+    } finally {
+      this.view = outer;
+    }
+  }
+
+  /** The size of the scrolling container without its scrollbars, px. */
+  private viewSize(): { width: number; height: number } {
+    return this.view ?? { width: this.element.clientWidth, height: this.element.clientHeight };
+  }
 
   /** Drop every measured row height (the text measurer changed). */
   clearRowHeights(tabs: readonly Tab[]): void {
@@ -304,7 +326,7 @@ export class GridMetrics {
     let n = Math.max(1, frozen);
     // Keep at least one scrollable row on screen: a freeze point far down the
     // sheet pins only as many rows as fit (never measured without a layout).
-    const viewH = this.element.clientHeight;
+    const viewH = this.viewSize().height;
     if (viewH > 0) {
       n = Math.min(n, Math.max(1, Math.floor(viewH / this.rowH(tab)) - 2));
     }
@@ -386,7 +408,7 @@ export class GridMetrics {
       return n; // asked for every row drawn: do not make the browser lay the page out for it
     }
     // Like rows: pin only as many columns as leave one scrollable column.
-    const viewW = this.element.clientWidth - this.headW(tab);
+    const viewW = this.viewSize().width - this.headW(tab);
     if (viewW <= 0) {
       return n;
     }

@@ -155,8 +155,20 @@ export class DragOperations {
   }
 
   endResize(): void {
+    const drag = this.core.resizing;
     this.core.resizing = null;
     this.core.rowResizing = null;
+    if (drag) {
+      this.measureOutOfSight();
+    }
+  }
+
+  /** Measure the rows out of sight for a column's new width, which waited for the drag to end. */
+  private measureOutOfSight(): void {
+    const tab = this.core.state.activeTab;
+    if (tab && this.core.wrapPassSig === null && this.core.wrap.measuresRows(tab)) {
+      this.core.renderer.render(tab);
+    }
   }
 
   /** Abort a column-width or row-height drag, restoring the size it started at. */
@@ -168,6 +180,7 @@ export class DragOperations {
     const tab = this.core.state.activeTab;
     if (tab && drag) {
       this.setColWidth(tab, drag.col, drag.startWidth);
+      this.measureOutOfSight();
     }
     if (tab && rowDrag) {
       this.core.commands.setRowHeight(tab, [rowDrag.row], rowDrag.before ?? null);

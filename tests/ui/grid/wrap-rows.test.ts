@@ -167,6 +167,40 @@ describe('conditional row-height wrapping', () => {
     expect(tab.doc.rowCount).toBe(rows);
   });
 
+  it('measures the rows out of sight once, when the drag of a column edge ends', async () => {
+    // Row 900, far out of sight, wraps as soon as column A is narrow.
+    const far = 'hello far away';
+    const lines = Array.from({ length: 1000 }, (_, r) => (r === 900 ? `${far},y` : `r${r},b`));
+    const { grid } = setup(lines.join('\n') + '\n', { colWidths: [300, 132] });
+    const nextFrame = (): Promise<unknown> => new Promise((done) => requestAnimationFrame(done));
+    await nextFrame();
+    const canvas = grid.element.querySelector<HTMLElement>('.vgrid-canvas')!;
+    const oneLineEach = canvas.style.height;
+    let farMeasured = 0;
+    grid.setTextMeasurer((text: string) => {
+      farMeasured += text === far ? 1 : 0;
+      return measure(text);
+    });
+    grid.refresh();
+    await nextFrame();
+    farMeasured = 0;
+
+    const mouse = (type: string, clientX: number): MouseEvent =>
+      new MouseEvent(type, { bubbles: true, clientX, button: 0 });
+    grid.element.querySelector('[data-colresize="0"]')!.dispatchEvent(mouse('mousedown', 300));
+    for (const x of [250, 200, 150, 100]) {
+      document.dispatchEvent(mouse('mousemove', x));
+      await nextFrame();
+    }
+    expect(farMeasured).toBe(0);
+    expect(canvas.style.height).toBe(oneLineEach);
+
+    document.dispatchEvent(mouse('mouseup', 100));
+    await nextFrame();
+    expect(farMeasured).toBeGreaterThan(0);
+    expect(Number.parseInt(canvas.style.height, 10)).toBeGreaterThan(Number.parseInt(oneLineEach, 10));
+  });
+
   it('renders as a no-op instead of throwing when its environment is gone', () => {
     const { grid } = setup('hello world,x\n', { colWidths: [50, 132] });
     // A deferred pass — the off-screen wrap measure, the scroll rAF, or an async

@@ -7,7 +7,7 @@
  * deterministic across machines. Throughput itself is measured by
  * `npm run bench` (see knowledge/operations/performance-measurements.md).
  */
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppState } from '../../../src/app/state';
 import { Commands, type UiPort } from '../../../src/app/commands';
 import { forEachIndexSliced } from '../../../src/core/scheduler';
@@ -85,6 +85,101 @@ describe('in-place repaint (no full-grid rerender for cell edits)', () => {
     state.editCell(tab, 5, 0, 'elsewhere');
     grid.refresh();
     expect(grid.element.querySelector('.cell-editor')).toBe(input);
+  });
+});
+
+describe('resizing the grid (window edge, side panel, sheet list)', () => {
+  /** What the grid's `ResizeObserver` was given to call. */
+  let resized: (entries: { contentRect: { width: number } }[]) => void = () => {};
+  /** The size of the view, and how often it was asked for. */
+  const view = { width: 900, height: 520, reads: 0 };
+
+  beforeEach(() => {
+    Object.assign(view, { width: 900, height: 520, reads: 0 });
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(callback: typeof resized) {
+          resized = callback;
+        }
+        observe(): void {}
+      },
+    );
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  function resizable(csv: string) {
+    const setup = gridSetup(csv);
+    const { element } = setup.grid;
+    const size = (of: 'width' | 'height') => ({
+      configurable: true,
+      get: () => {
+        view.reads += 1;
+        return view[of];
+      },
+    });
+    Object.defineProperty(element, 'clientHeight', size('height'));
+    Object.defineProperty(element, 'clientWidth', size('width'));
+    return setup;
+  }
+
+  async function resizeTo(width: number, height: number): Promise<void> {
+    Object.assign(view, { width, height });
+    resized([{ contentRect: { width } }]);
+    await new Promise((done) => requestAnimationFrame(done));
+  }
+
+  const rowsShown = (grid: Grid): number => grid.element.querySelectorAll('.vgrid-row').length;
+
+  it('leaves the cells as they are while the rows and columns drawn still fill the view', async () => {
+    const { grid } = resizable(bigCsv(1000, 30));
+    let changes = 0;
+    new MutationObserver((records) => {
+      changes += records.length;
+    }).observe(grid.element.querySelector('.vgrid-rows')!, {
+      attributes: true,
+      childList: true,
+      subtree: true,
+    });
+    for (const [width, height] of [
+      [890, 520],
+      [700, 400],
+      [910, 530],
+    ]) {
+      await resizeTo(width, height);
+    }
+    expect(changes).toBe(0);
+  });
+
+  it('draws more rows and columns once the view outgrows them', async () => {
+    const { grid } = resizable(bigCsv(1000, 60));
+    const before = rowsShown(grid);
+    expect(grid.element.querySelector('[data-row="5"][data-col="20"]')).toBeNull();
+    await resizeTo(2400, 1200);
+    expect(rowsShown(grid)).toBeGreaterThan(before);
+    expect(grid.element.querySelector('[data-row="5"][data-col="20"]')).not.toBeNull();
+  });
+
+  it('pins fewer frozen rows when they no longer fit', async () => {
+    const { grid, state, tab } = resizable(bigCsv(1000));
+    state.setTabFreeze(tab, { rows: 12, cols: 0 });
+    grid.refresh();
+    const pinned = (): number => grid.element.querySelectorAll('.vgrid-stickyrow').length;
+    expect(pinned()).toBe(12);
+    await resizeTo(900, 200);
+    expect(pinned()).toBeLessThan(12);
+  });
+
+  it('asks for the size of the view as often for many rows as for few', () => {
+    const readsToDraw = (rows: number): number => {
+      const { grid, state, tab } = resizable(bigCsv(rows));
+      state.setTabZoom(tab, 125); // the next refresh draws every row anew
+      view.reads = 0;
+      grid.refresh();
+      expect(rowsShown(grid)).toBeGreaterThanOrEqual(Math.min(rows, 20) - 1);
+      return view.reads;
+    };
+    expect(readsToDraw(1000)).toBe(readsToDraw(3));
   });
 });
 

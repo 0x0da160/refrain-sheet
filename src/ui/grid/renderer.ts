@@ -299,8 +299,28 @@ export class GridRenderer {
       if (!tab || tab.doc !== this.core.lastDoc) {
         return;
       }
+      // Dragging the edge of the window, a panel or the sheet list resizes the
+      // grid on every frame. The cells do not depend on its size, only on the
+      // font, which another width of the window may change (mobile-layout.css).
+      if (this.core.layout?.font !== this.fontSignature()) {
+        this.core.window = null; // force a rebuild, which notes the font
+      } else if (this.shows(tab)) {
+        this.followViewEdges(tab);
+        return;
+      }
       this.render(tab);
     });
+  }
+
+  /** Put what keeps inside the view, not at a place of its own among the cells, where the view now ends. */
+  private followViewEdges(tab: Tab): void {
+    if (!this.core.composing) {
+      this.keepEditorPlaced(); // an IME composition is left alone, as in `render`
+    }
+    this.core.refreshBesideCell(tab);
+    if (this.core.formulaRefs.length > 0) {
+      this.core.cells.refreshFormulaRefs();
+    }
   }
 
   /**
@@ -404,6 +424,11 @@ export class GridRenderer {
     if (this.core.element.hidden) {
       return;
     }
+    this.core.metrics.holdingView(() => this.draw(tab));
+  }
+
+  /** {@link render}, once it is sure that there is something to draw. */
+  private draw(tab: Tab): void {
     this.core.editorClosed = false;
     const idx = this.core.metrics.heightIndex(tab);
     // Conditional wrapping: measure the rows about to be shown so their heights
@@ -629,15 +654,15 @@ export class GridRenderer {
   }
 
   /**
-   * Invalidate cached row heights for a tab and restart the off-screen pass
-   * (used after column-width changes / auto-fit, which change wrapping without
-   * changing the layout signature).
+   * Have every row of a tab measured again (used after column-width changes /
+   * auto-fit, which change wrapping without changing the layout signature).
+   * Until the off-screen pass reaches a row it keeps the height it had, which
+   * is nearer than one line, so what is on screen stays where it is.
    */
   invalidateRowHeights(tab: Tab): void {
     if (!this.core.wrap.measuresRows(tab)) {
       return;
     }
-    this.core.metrics.heightIndex(tab).clear();
     this.core.wrapPassSig = null;
     this.core.metrics.heightsVersion += 1;
   }

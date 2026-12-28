@@ -214,7 +214,7 @@ export class SourceEditor implements FindSurface {
     let top: number;
     let height: number;
     if (line) {
-      top = line.offsetTop;
+      top = this.code!.lineTop(this.code!.lineOf(offset));
       height = line.offsetHeight;
     } else {
       // The textarea scrolls by itself: estimate from the line number.
@@ -412,7 +412,7 @@ export class SourceEditor implements FindSurface {
     const line = code.lineOf(focus);
     const column = focus - code.lineStart(line);
     const step = Math.max(1, box.clientHeight - 2 * (code.lineElement(line)?.offsetHeight ?? 20));
-    const y = (code.lineElement(line)?.offsetTop ?? 0) + direction * step;
+    const y = code.lineTop(line) + direction * step;
     const target = code.lineAtY(Math.max(0, y));
     const lineEnd = target + 1 < code.lineCount ? code.lineStart(target + 1) - 1 : ta.value.length;
     const caret = Math.min(code.lineStart(target) + column, lineEnd);

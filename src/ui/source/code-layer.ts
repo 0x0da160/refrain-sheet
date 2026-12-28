@@ -9,7 +9,8 @@
  *
  * Both lay the text out the same way (the same font, padding and wrapping;
  * see `source-code.css`), and both sit in one scrolling box, so they never
- * drift apart while scrolling. One element per line; an edit rebuilds only
+ * drift apart while scrolling. One element per line, in blocks that are laid
+ * out only near the view (`./line-blocks.ts`); an edit rebuilds only
  * the lines it changed (and those whose syntax state it changed), and a
  * caret move only the lines whose marks moved. Text is only ever set as
  * text (`textContent`).
@@ -24,6 +25,7 @@ import {
   type DataToken,
 } from '../../core/source/data-syntax';
 import { el } from '../dom';
+import { LineBlocks } from './line-blocks';
 
 /** Past this many characters the text is not coloured: the layer shows it plain, with its line numbers. */
 export const MAX_COLORED_SOURCE = 256 * 1024;
@@ -54,6 +56,7 @@ const TOKEN_CLASS: Record<DataToken['kind'], string> = {
 
 export class SourceCodeLayer {
   readonly element: HTMLElement;
+  private readonly blocks: LineBlocks;
   /** The text the lines show now. */
   private text = '';
   private lines: string[] = [];
@@ -75,6 +78,7 @@ export class SourceCodeLayer {
 
   constructor(private readonly language: DataLanguage) {
     this.element = el('div', { className: 'source-code-layer', attrs: { 'aria-hidden': 'true' } });
+    this.blocks = new LineBlocks(this.element);
   }
 
   /** The text shown now. */
@@ -107,6 +111,12 @@ export class SourceCodeLayer {
     return low;
   }
 
+  /** How far (px) the top of line `index` is from the top of the layer. */
+  lineTop(index: number): number {
+    const line = this.elements[index];
+    return line ? line.getBoundingClientRect().top - this.element.getBoundingClientRect().top : 0;
+  }
+
   /** Where line `index` starts in the text. */
   lineStart(index: number): number {
     return this.starts[Math.max(0, Math.min(index, this.starts.length - 1))] ?? 0;
@@ -118,7 +128,7 @@ export class SourceCodeLayer {
     let high = this.elements.length - 1;
     while (low < high) {
       const mid = (low + high + 1) >> 1;
-      if (this.elements[mid].offsetTop <= y) {
+      if (this.lineTop(mid) <= y) {
         low = mid;
       } else {
         high = mid - 1;
@@ -142,7 +152,7 @@ export class SourceCodeLayer {
       this.colored = colored;
       this.lines = [];
       this.elements = [];
-      this.element.replaceChildren();
+      this.blocks.clear();
     }
     const next = text.split('\n');
     const prev = this.lines;
@@ -209,14 +219,8 @@ export class SourceCodeLayer {
     for (let j = top; j < rebuiltTo; j += 1) {
       fresh.push(this.renderLine(j));
     }
-    const before = this.elements[oldRebuiltTo] ?? null;
-    for (const old of this.elements.slice(top, oldRebuiltTo)) {
-      old.remove();
-    }
-    for (const line of fresh) {
-      this.element.insertBefore(line, before);
-    }
     this.elements = [...this.elements.slice(0, top), ...fresh, ...this.elements.slice(oldRebuiltTo)];
+    this.blocks.replace(top, oldRebuiltTo, fresh, this.elements, next);
     // Marks were on lines that may have moved or gone: place them again.
     this.marked = new Set(marked);
     this.placeMarks();

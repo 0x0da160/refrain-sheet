@@ -679,7 +679,9 @@ number in the danger colours with a wavy line under the error. The
 textarea's own text is transparent and only its caret and selection show,
 except while an IME composes, when its text shows and the colours go. Only
 the lines an edit changed are redrawn (and those below whose state it
-changed, such as an opened quote); above 256 KB the text is drawn without
+changed, such as an opened quote), and only the lines near the view are laid
+out (`src/ui/source/line-blocks.ts`, which must keep the drawn text exactly
+as tall as the textarea's); above 256 KB the text is drawn without
 colours and above 1 MB the textarea goes back to plain. Enter indents the
 new line by the structure (`newlineForData`, `src/core/text-editing.ts`).
 Under the hybrid theme the editor follows the dark shell, so the syntax

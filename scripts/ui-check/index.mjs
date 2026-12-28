@@ -21,8 +21,10 @@
 // on a Markdown sheet act on its selected text, not the whole sheet. A fifth
 // runs the scene check (scripts/ui-check/scenes.mjs): each kind of document
 // shows its own toolbar, and the formula bar and worksheet tabs only where
-// they mean something. A last page runs the opening check
-// (scripts/ui-check/opening.mjs): a menu can be used while it is appearing.
+// they mean something. A sixth runs the opening check
+// (scripts/ui-check/opening.mjs): a menu can be used while it is appearing. A
+// last page runs the code-lines check (scripts/ui-check/code-lines.mjs): the
+// drawn lines of a long JSON document stay under the typed ones.
 //
 //   npm run build   # dist/ must already exist
 //   npm run ui:check
@@ -37,6 +39,7 @@ import { checkTypeAfterUnlock } from './type-after-unlock.mjs';
 import { checkTextSheetClipboard } from './text-sheet-clipboard.mjs';
 import { checkScenes } from './scenes.mjs';
 import { checkOpening } from './opening.mjs';
+import { checkCodeLines } from './code-lines.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const indexHtml = join(root, 'dist', 'index.html');
@@ -98,6 +101,11 @@ try {
     await scenePage.goto(pathToFileURL(indexHtml).href);
     await scenePage.waitForSelector('.menu-bar', { state: 'attached', timeout: 10_000 });
     errors.push(...(await checkScenes(scenePage)));
+    const codePage = await browser.newPage({ viewport: { width: 1400, height: 900 } });
+    codePage.on('pageerror', (error) => errors.push(`page error: ${error.message}`));
+    await codePage.goto(pathToFileURL(indexHtml).href);
+    await codePage.waitForSelector('.menu-bar', { state: 'attached', timeout: 10_000 });
+    errors.push(...(await checkCodeLines(codePage)));
   }
 } finally {
   await browser.close();

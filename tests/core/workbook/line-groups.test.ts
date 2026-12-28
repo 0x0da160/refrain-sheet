@@ -22,12 +22,9 @@ const groups = (...levels: string[]): LineGroups =>
   tidyGroups({
     buttonBefore: false,
     levels: levels.map((text) => {
-      const spans = text.split(' ').map((part) => {
-        const [from, to] = part.replace('*', '').split('-').map(Number);
-        return { from, to: to ?? from, isFolded: part.endsWith('*') };
-      });
-      const lines = spans.map(({ from, to }) => ({ from, to }));
-      return { lines, folded: lines.filter((_, i) => spans[i].isFolded) };
+      const parts = text.split(' ');
+      const lines = spans(text.replaceAll('*', ''));
+      return { lines, folded: lines.filter((_, i) => parts[i].endsWith('*')) };
     }),
   });
 

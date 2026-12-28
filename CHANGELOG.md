@@ -42,13 +42,19 @@ really is internal, rather than inventing an entry to satisfy it.
 
 - Rows and columns can be grouped, one group inside another, and folded away with one press. View > Hide & Group Rows and Columns (before: Hidden Rows & Columns) and the menu of a row number or column letter have the commands, and each group has a button beside the row numbers or over the column letters. Groups are kept in .rsf files, and an earlier release shows the same rows and columns.
 - Groups in .xlsx files are read, folded as they were, and written back when you change them. Before, the app only said that the rows were no longer grouped.
+- Alt+W (Option+W on a Mac) closes the file in front. In the window of the installed app Ctrl+W (Cmd+W) does too, instead of closing the window; with no file open it still closes the window. In a browser tab Ctrl+W stays the browser's, which closes the tab before a page can use the key.
 
 ### Changed
 
+- The window of the installed app shows only the name of the app in its title bar, without the description after it, and the logo at the top left is gone there. In a browser tab both stay as they were.
 - Saving a change to a .xlsx file with tens of thousands of conditional formats takes less time.
 - Dragging the edge of the window, of a side panel or of the list of sheets is smoother while a worksheet is open: the cells are drawn again only when the larger view needs more of them, not on every movement.
 - Dragging the edge of a column in a long worksheet with Wrap Long Cell Text on no longer stalls. The rows out of sight take their new heights when you let go, and the cells you see stay where they are while you drag.
 - Typing in a long JSON or YAML document, scrolling it and changing the size of the window are faster: only the lines near the view are drawn.
+
+### Fixed
+
+- Opening more files than the tabs have room for no longer brings up a scroll bar that makes the top bar taller and moves the sheet down, and the same goes for the tabs of the sheets at the bottom. Turn the mouse wheel over the tabs to reach the others; the ends of the row fade where there are more.
 
 ## [0.13.4] - 2026-12-26
 

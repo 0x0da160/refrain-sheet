@@ -6,6 +6,7 @@
  * {@link startApp}.
  */
 import { removeAiModelLeftovers } from '../../app/ai-model-cleanup';
+import { installWindowTitle } from '../../app/app-window';
 import { Commands } from '../../app/commands';
 import { fixImportCells } from '../../app/commands/import-fix';
 import { t } from '../../app/i18n';
@@ -34,6 +35,7 @@ import { undoAction } from './undo-action';
 declare const __HOSTED_PWA__: boolean;
 
 export function startApp(): void {
+  installWindowTitle();
   applyInitialPreferences();
   startEngines();
   installTooltips();

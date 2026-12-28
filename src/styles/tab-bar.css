@@ -9,7 +9,6 @@
   align-items: center;
   gap: var(--space-0-5);
   min-height: var(--bar-h);
-  overflow-x: auto;
   padding: 0 var(--space-2);
 }
 
@@ -100,15 +99,10 @@
     grid-column: 5;
   }
 
-  /* More tabs than fit scroll under a short fade before the menu names, so
-     a tab cut off there reads as one that continues, not as one that runs
-     into the menus. The end padding keeps the last tab clear of the fade. */
   #app.tabs-in-menu-row .tab-bar {
     grid-row: 1;
     grid-column: 3;
     min-width: 0;
-    padding-inline-end: var(--space-4);
-    mask-image: linear-gradient(to left, transparent, #000 var(--space-4));
   }
 
   #app.tabs-in-menu-row .app-content {

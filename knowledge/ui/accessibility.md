@@ -44,7 +44,10 @@ editing, find/replace, and dialogs. Concretely:
   history navigation with Alt+Arrow, address bar, print, **zoom**, dev
   tools, browser tab switching with Ctrl+Tab / Ctrl+PageUp/PageDown /
   Ctrl+1–9) are never intercepted; zoom in particular stays the browser's
-  because low-vision users depend on it.
+  because low-vision users depend on it. The one exception is Ctrl+W in the
+  installed app's own window, which has no browser tabs: it closes the file
+  in front, and the window itself once no file is open
+  ([tabs-and-worksheet-strip.md](tabs-and-worksheet-strip.md)).
 - **Spreadsheet keys win over the browser's.** The conventional
   spreadsheet keys a page can take are always the app's, wherever focus is:
   **Ctrl+F** Find, **Ctrl+H** Replace (Cmd+Shift+H on macOS), **F3 /

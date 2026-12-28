@@ -17,7 +17,6 @@
   align-items: center;
   gap: var(--space-0-5);
   padding: 0 var(--space-2);
-  overflow-x: auto;
   flex: 1 1 auto;
   min-width: 0;
 }
@@ -149,7 +148,8 @@
 
   /* A column of tabs reads as a list: rows at the list-row height
      (--control-h, --control-px) with a little air between them, as the
-     design system's sidebars use, rather than the row strip's tight tabs. */
+     design system's sidebars use, rather than the row strip's tight tabs.
+     It has the scroll bar a list has, and no fades (tab-overflow.css). */
   #app.sheet-tabs-vertical .sheet-strip {
     flex-direction: column;
     align-items: stretch;
@@ -157,7 +157,10 @@
     padding: var(--space-2) var(--space-1);
     overflow-x: hidden;
     overflow-y: auto;
+    scrollbar-width: auto;
     min-height: 0;
+    mask-image: none;
+    animation: none;
   }
 
   #app.sheet-tabs-vertical :is(.sheet-tab, .sheet-folder-header) {

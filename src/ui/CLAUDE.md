@@ -51,7 +51,8 @@ governs; this adds only what is specific to `src/ui/`.
   UI changes from the user's goal, never "same as Excel", and escalate the
   cases listed in `knowledge/decisions/ip-risk-policy.md` §5.
 - **Shortcuts.** Key routing lives in `src/app/shortcuts.ts`; never take a key
-  the browser needs (tab/window keys, reload, zoom, print, dev tools).
+  the browser needs (tab/window keys, reload, zoom, print, dev tools). The one
+  exception is Ctrl+W in the installed app's own window (`isAppWindow`).
   Spreadsheet keys the browser also uses (Ctrl+F/H/G/E, F3) are always the
   app's. Menu labels go through `displayShortcut` (Cmd on macOS). For how
   other spreadsheets bind a key, see

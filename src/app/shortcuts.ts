@@ -6,7 +6,7 @@
  *
  * - **Never fight the browser, OS, or assistive technology.** Application
  *   shortcuts never take the keys a page cannot or must not override: new
- *   window/tab (Ctrl+N/T), close tab/window (Ctrl+W), reload (Ctrl+R/F5),
+ *   window/tab (Ctrl+N/T), close tab/window (Ctrl+W in a browser tab), reload (Ctrl+R/F5),
  *   history navigation (Alt+Arrow), address bar (Ctrl+L), print (Ctrl+P),
  *   zoom (Ctrl +/-/0 — low-vision users depend on it), dev tools (F12), and
  *   browser tab switching (Ctrl+Tab, Ctrl+PageUp/Down, Ctrl+1–9).
@@ -19,8 +19,12 @@
  *   Ctrl+E (Flash Fill). The grid is virtualized, so the browser's own find
  *   cannot see rows outside the viewport anyway; the browser's find stays
  *   reachable from its own menu.
- * - Commands whose conventional key the browser keeps (New, Close File)
- *   have no shortcut rather than an unusual one; sheet switching uses
+ * - Close File is Ctrl+W only in the installed app's own window
+ *   ({@link ShortcutContext.appWindow}), where the browser hands the key to the
+ *   page. In a browser tab the browser closes the tab before a page sees the
+ *   key, so Alt+W closes the file there (and in the app's window too).
+ * - Another command whose conventional key the browser keeps (New) has no
+ *   shortcut rather than an unusual one; sheet switching uses
  *   Ctrl+Alt+PageDown/PageUp because plain Ctrl+PageDown/PageUp is browser
  *   tab switching. See
  *   `knowledge/references/spreadsheet-shortcut-comparison.md` for how other
@@ -63,6 +67,8 @@ export interface ShortcutContext {
    * (default) or only the formatting.
    */
   shiftPaste?: 'formats' | 'values';
+  /** The app is installed and runs in its own window (`isAppWindow`), where Ctrl+W is its own to use. */
+  appWindow?: boolean;
 }
 
 /** The subset of `KeyboardEvent` the resolver reads (keeps it DOM-free/testable). */
@@ -105,34 +111,32 @@ export function resolveShortcut(event: ShortcutKey, ctx: ShortcutContext): Comma
   ) {
     return event.key === 'PageDown' ? 'worksheet.next' : 'worksheet.prev';
   }
-  // Alt+Z (Option+Z on a Mac) turns wrapping on or off, as in common code
-  // editors. Matched on the physical key, since Option+Z types "Ω" on a Mac;
-  // AltGr (Ctrl+Alt) is left alone.
-  if (
-    event.altKey &&
-    !mod &&
-    !event.shiftKey &&
-    (event.code === 'KeyZ' || (event.code === undefined && event.key.toLowerCase() === 'z'))
-  ) {
+  if (event.altKey) {
+    return mod || event.shiftKey ? null : resolveAlt(event);
+  }
+  return mod ? resolveModified(event, ctx) : resolveFunctionKey(event, ctx);
+}
+
+/**
+ * The only three Alt (Option on a Mac) combinations of the app, wherever focus
+ * is; AltGr (Ctrl+Alt) and OS combinations are left alone. Matched on the
+ * physical key, since Option+Z types "Ω" on a Mac.
+ */
+function resolveAlt(event: ShortcutKey): CommandId | null {
+  const isKey = (code: string, key: string): boolean =>
+    event.code === code || (event.code === undefined && event.key.toLowerCase() === key);
+  // Turns wrapping on or off, as in common code editors.
+  if (isKey('KeyZ', 'z')) {
     return 'view.wrap';
   }
-  // Alt+/ (Option+/ on a Mac) opens the action search beside the menu bar
-  // (design system D-54), wherever focus is. Matched on the physical key for
-  // the same reason as Alt+Z; Ctrl+K and Ctrl+Shift+P stay the browser's.
-  if (
-    event.altKey &&
-    !mod &&
-    !event.shiftKey &&
-    (event.code === 'Slash' || (event.code === undefined && event.key === '/'))
-  ) {
+  // Opens the action search beside the menu bar (design system D-54); Ctrl+K
+  // and Ctrl+Shift+P stay the browser's.
+  if (isKey('Slash', '/')) {
     return 'app.findAction';
   }
-  // Apart from Alt+Z and Alt+/ above, Alt is never part of an application accelerator,
-  // so AltGr and OS combinations are left alone.
-  if (mod && !event.altKey) {
-    return resolveModified(event, ctx);
-  }
-  return mod || event.altKey ? null : resolveFunctionKey(event, ctx);
+  // Closes the file, from a text field too: a text or Markdown file has the
+  // keyboard in its field all the time.
+  return isKey('KeyW', 'w') ? 'file.closeTab' : null;
 }
 
 /** Ctrl/Cmd (never Alt) combinations. */
@@ -141,6 +145,10 @@ function resolveModified(event: ShortcutKey, ctx: ShortcutContext): CommandId | 
   const owned = resolveAlwaysOwned(key, event.shiftKey);
   if (owned) {
     return owned;
+  }
+  // Close File, where the browser has no tab to close with it (see the module note).
+  if (key === 'w' && !event.shiftKey && ctx.appWindow === true) {
+    return 'file.closeTab';
   }
   const gridFocused = ctx.inGrid === true && !ctx.inTextField;
   // Today's date (Ctrl+;) / the current time (Ctrl+Shift+;) into the active
@@ -302,6 +310,8 @@ export function localDateStamp(kind: DateStampKind, now: Date = new Date()): str
 interface ShortcutDoc {
   /** Alternative keys, written the Windows/Linux way (see {@link displayShortcutKeys}). */
   keys: readonly string[];
+  /** More keys, listed first, that work only in the installed app's own window. */
+  appWindowKeys?: readonly string[];
   descKey: string;
 }
 
@@ -323,6 +333,7 @@ export const SHORTCUT_GROUPS: readonly ShortcutGroup[] = [
       { keys: ['Ctrl+O'], descKey: 'shortcut.open' },
       { keys: ['Ctrl+S'], descKey: 'shortcut.save' },
       { keys: ['Ctrl+Shift+S'], descKey: 'shortcut.saveOptions' },
+      { keys: ['Alt+W'], appWindowKeys: ['Ctrl+W'], descKey: 'shortcut.closeFile' },
     ],
   },
   {
@@ -447,6 +458,7 @@ const MAC_SHORTCUT_OVERRIDES: Readonly<Record<string, string>> = {
   // The Mac keyboard names the Alt key Option.
   'Alt+Enter': 'Option+Enter',
   'Alt+Down': 'Option+Down',
+  'Alt+W': 'Option+W',
   'Alt+Z': 'Option+Z',
   'Alt+/': 'Option+/',
   'Alt+Shift+Up': 'Option+Shift+Up',

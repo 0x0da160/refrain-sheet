@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 import { Cloud, HardDrive, Lock, X } from 'lucide';
+import { closeFileShortcut } from '../app/app-window';
 import type { AppState, Tab } from '../app/state';
 import type { CommandId, Commands } from '../app/commands';
 import { getLocale, t } from '../app/i18n';
@@ -7,6 +8,7 @@ import { ICON_BY_COMMAND } from './command-icons';
 import { ContextMenu, type ContextMenuEntry } from './context-menu';
 import { el, clearChildren } from './dom';
 import { createIcon } from './icon';
+import { scrollSidewaysByWheel } from './strip-wheel';
 import { setDraggedTabId } from './tab-drag';
 import { iconButton } from './components/button';
 import { tooltipAttrs } from './tooltip';
@@ -61,6 +63,7 @@ export class TabBar {
     });
     this.element.append(this.liveRegion);
     this.element.addEventListener('dragend', () => this.clearDragState());
+    scrollSidewaysByWheel(this.element);
     this.render();
   }
 
@@ -344,6 +347,7 @@ export class TabBar {
     entries.push('separator', {
       label: t('tab.close'),
       icon: ICON_BY_COMMAND['file.closeTab'],
+      shortcut: closeFileShortcut(),
       onSelect: () => void this.commands.run('file.closeTab'),
     });
     this.contextMenu = ContextMenu.open(entries, x, y, { onClose: () => (this.contextMenu = null) });

@@ -32,6 +32,7 @@ import { el, clearChildren, onClickWithPointer } from '../dom';
 import { createIcon } from '../icon';
 import { editNameInPlace } from '../sheet-name-field';
 import { buildSheetListResizer } from '../sheet-list-resizer';
+import { scrollSidewaysByWheel } from '../strip-wheel';
 import { folderHeaderTitle, markActiveSheet } from './active';
 import { attachTabDrop } from './drop';
 import { iconButton, partButton } from '../components/button';
@@ -173,6 +174,7 @@ export class SheetBar {
     this.resizer = buildSheetListResizer(this.element);
     this.element.append(this.liveRegion, this.strip, this.resizer);
     this.element.addEventListener('dragend', () => this.clearDragState());
+    scrollSidewaysByWheel(this.strip);
     attachTabDrop(this.strip, this.state, this.commands, () => this.dragId !== null);
     this.render();
   }

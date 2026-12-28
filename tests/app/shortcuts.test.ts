@@ -292,6 +292,35 @@ describe('resolveShortcut — Alt+Z', () => {
   });
 });
 
+describe('resolveShortcut — Close File', () => {
+  const ctrlW = key({ key: 'w', code: 'KeyW', ctrlKey: true });
+
+  it('takes Ctrl+W (Cmd+W) only in the window of the installed app, from a text field too', () => {
+    expect(resolveShortcut(ctrlW, { ...GRID, appWindow: false })).toBeNull();
+    expect(resolveShortcut(ctrlW, { ...GRID, appWindow: true })).toBe('file.closeTab');
+    expect(resolveShortcut(ctrlW, { ...FIELD, appWindow: true })).toBe('file.closeTab');
+    expect(resolveShortcut(key({ key: 'w', metaKey: true }), { ...GRID, appWindow: true })).toBe(
+      'file.closeTab',
+    );
+  });
+
+  it('leaves Ctrl+Shift+W, which closes the whole window, to the browser', () => {
+    const shifted = key({ key: 'W', code: 'KeyW', ctrlKey: true, shiftKey: true });
+    expect(resolveShortcut(shifted, { ...GRID, appWindow: true })).toBeNull();
+  });
+
+  it('takes Alt+W everywhere, also on a Mac (Option+W types "∑")', () => {
+    expect(resolveShortcut(key({ key: 'w', code: 'KeyW', altKey: true }), GRID)).toBe('file.closeTab');
+    expect(resolveShortcut(key({ key: '∑', code: 'KeyW', altKey: true }), FIELD)).toBe('file.closeTab');
+    expect(displayShortcut('Alt+W', true)).toBe('Option+W');
+  });
+
+  it('leaves AltGr (Ctrl+Alt) and Alt+Shift+W alone', () => {
+    expect(resolveShortcut(key({ key: 'w', code: 'KeyW', altKey: true, ctrlKey: true }), GRID)).toBeNull();
+    expect(resolveShortcut(key({ key: 'W', code: 'KeyW', altKey: true, shiftKey: true }), GRID)).toBeNull();
+  });
+});
+
 describe('resolveShortcut — Alt+/ (design system D-54)', () => {
   it('opens the action search from anywhere, also on a Mac (Option+/ types "÷")', () => {
     expect(resolveShortcut(key({ key: '/', code: 'Slash', altKey: true }), GRID)).toBe('app.findAction');

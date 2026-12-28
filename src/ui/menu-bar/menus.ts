@@ -43,6 +43,7 @@ import {
   ZoomIn,
   Type,
 } from 'lucide';
+import { closeFileShortcut } from '../../app/app-window';
 import type { CommandId } from '../../app/commands';
 import { isCommandAvailable, isMinimalEdition } from '../../app/edition';
 import { pruneItems } from './prune';
@@ -151,7 +152,7 @@ function fileMenu(checks: MenuChecks): MenuDef {
       'separator',
       { labelKey: 'menu.file.settings', command: 'app.settings' },
       'separator',
-      { labelKey: 'menu.file.closeTab', command: 'file.closeTab' },
+      { labelKey: 'menu.file.closeTab', command: 'file.closeTab', shortcut: closeFileShortcut },
     ],
   };
 }

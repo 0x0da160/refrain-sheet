@@ -56,6 +56,8 @@ export function edgeScrollDirection(
 export interface AutoScrollHost {
   /** Whether a drag that should auto-scroll the viewport is active. */
   dragActive(): boolean;
+  /** Whether that drag only goes left and right: a column's edge, held in the header at the top of the grid. */
+  dragsSideways(): boolean;
   /** Whether a document is showing (a nudge needs something to scroll). */
   hasTab(): boolean;
   /**
@@ -88,7 +90,10 @@ export class EdgeAutoScroller {
       return;
     }
     const dir = edgeScrollDirection(this.element.getBoundingClientRect(), event.clientX, event.clientY);
-    if (!dir) {
+    if (dir && this.host.dragsSideways()) {
+      dir.dy = 0;
+    }
+    if (!dir || (dir.dx === 0 && dir.dy === 0)) {
       this.stop();
       return;
     }

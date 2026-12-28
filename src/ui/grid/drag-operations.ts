@@ -49,7 +49,6 @@ export class DragOperations {
         row,
         startY: event.clientY,
         startHeight: head?.parentElement?.getBoundingClientRect().height || this.core.metrics.rowH(tab),
-        before: tab.doc.activeSheet.rowHeights.get(row),
       };
       event.preventDefault();
       event.stopPropagation();
@@ -111,11 +110,10 @@ export class DragOperations {
     // A width change alters which cells wrap, so cached wrap heights are stale.
     this.core.renderer.invalidateRowHeights(tab);
     this.core.metrics.invalidateColOffsets(tab);
-    this.core.window = null; // force a re-layout with the new width
-    this.core.renderer.render(tab);
+    this.core.renderer.render(tab, true);
   }
 
-  /** Frame-coalesced column-width application (a resize re-lays-out the window). */
+  /** Frame-coalesced column-width application. */
   readonly applyResize = frameCoalesced<{ tab: Tab; col: number; width: number }>(({ tab, col, width }) => {
     if (!this.core.resizing || this.core.state.activeTab !== tab) {
       return;
@@ -123,13 +121,19 @@ export class DragOperations {
     this.setColWidth(tab, col, width);
   });
 
-  /** Frame-coalesced row-height application from an on-screen height (stored at 100% zoom). */
+  /**
+   * Frame-coalesced drawing of a dragged row at an on-screen height. The sheet
+   * gets the height when the drag ends: every change of it has the whole
+   * window look at the sheet again.
+   */
   readonly applyRowResize = frameCoalesced<{ tab: Tab; row: number; height: number }>(
     ({ tab, row, height }) => {
       if (!this.core.rowResizing || this.core.state.activeTab !== tab) {
         return;
       }
-      this.core.commands.setRowHeight(tab, [row], height / this.core.metrics.zoomOf(tab));
+      if (this.core.metrics.dragRowHeight(tab, row, height / this.core.metrics.zoomOf(tab))) {
+        this.core.renderer.render(tab, true);
+      }
     },
   );
 
@@ -161,6 +165,7 @@ export class DragOperations {
     if (drag) {
       this.measureOutOfSight();
     }
+    this.core.metrics.endRowDrag((tab, row, height) => this.core.commands.setRowHeight(tab, [row], height));
   }
 
   /** Measure the rows out of sight for a column's new width, which waited for the drag to end. */
@@ -182,8 +187,11 @@ export class DragOperations {
       this.setColWidth(tab, drag.col, drag.startWidth);
       this.measureOutOfSight();
     }
-    if (tab && rowDrag) {
-      this.core.commands.setRowHeight(tab, [rowDrag.row], rowDrag.before ?? null);
+    if (rowDrag) {
+      this.core.metrics.endRowDrag(null);
+      if (tab) {
+        this.core.renderer.render(tab);
+      }
     }
   }
 

@@ -59,6 +59,16 @@ export class SelectionView {
     );
     this.markColumn(range, one || kind === 'col');
     this.markRowsAndHeaders(range, one || kind === 'row');
+    this.placeOverlays(tab, drawn);
+  }
+
+  /** The cells moved and are marked already: have what is drawn over the selection go with them. */
+  followCells(tab: Tab): void {
+    const range = this.core.state.selectedRange(tab);
+    this.placeOverlays(tab, range && this.core.metrics.shownWithin(tab, range));
+  }
+
+  private placeOverlays(tab: Tab, drawn: CellRange | null): void {
     this.placeFillHandle(tab, drawn);
     this.placeMoveHandle(tab, drawn);
     this.placeCopySourceOutline();
@@ -66,6 +76,7 @@ export class SelectionView {
     this.core.editing.positionSink();
     this.core.refreshBesideCell(tab);
   }
+
   /** Mark the in-range, active, and anchor cells among the rendered ones. */
   private markCells(range: CellRange | null, active: Selection | null, anchor: Selection | null): void {
     const cells = this.core.canvas.querySelectorAll<HTMLElement>('[data-row][data-col]');

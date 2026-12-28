@@ -692,16 +692,29 @@ export class CellBuilder {
     });
   }
 
+  private repaintCell(tab: Tab, cell: HTMLElement): void {
+    const row = Number(cell.dataset.row);
+    const col = Number(cell.dataset.col);
+    if (this.core.editor?.row !== row || this.core.editor.col !== col) {
+      this.paintCell(tab, cell, row, col); // never the cell under an open inline editor
+    }
+  }
+
+  /** Repaint the cells of `cols` (null: all) in a rendered row, and the text that reaches it from out of sight. */
+  paintRowCells(tab: Tab, rowEl: HTMLElement, cols: ReadonlySet<number> | null): void {
+    for (const cell of rowEl.querySelectorAll<HTMLElement>('[data-row][data-col]')) {
+      if (cols === null || cols.has(Number(cell.dataset.col))) {
+        this.repaintCell(tab, cell);
+      }
+    }
+    this.appendTextFromOutside(tab, rowEl, Number(rowEl.dataset.row));
+  }
+
   /** Repaint the currently rendered cells in place (values/classes only). */
   paintWindowCells(tab: Tab): void {
     const cells = this.core.canvas.querySelectorAll<HTMLElement>('[data-row][data-col]');
     for (const cell of cells) {
-      const row = Number(cell.dataset.row);
-      const col = Number(cell.dataset.col);
-      if (this.core.editor && this.core.editor.row === row && this.core.editor.col === col) {
-        continue; // never clobber the cell under an open inline editor
-      }
-      this.paintCell(tab, cell, row, col);
+      this.repaintCell(tab, cell);
     }
     for (const rowEl of this.core.canvas.querySelectorAll<HTMLElement>(
       '[role="row"][data-row]:not(.merge-row)',

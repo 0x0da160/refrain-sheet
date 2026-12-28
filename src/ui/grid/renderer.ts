@@ -373,8 +373,13 @@ export class GridRenderer {
    * overscan's worth of rows instead of on every row boundary crossed.
    */
   private windowCoversViewport(tab: Tab): boolean {
+    return this.core.window?.heights === this.core.metrics.heightsVersion && this.coversView(tab);
+  }
+
+  /** Whether the rows and columns that are drawn are all that the view needs, wherever they have to go. */
+  private coversView(tab: Tab): boolean {
     const win = this.core.window;
-    if (win === null || win.heights !== this.core.metrics.heightsVersion || !this.samePins(tab)) {
+    if (win === null || !this.samePins(tab)) {
       return false;
     }
     const { first, last, firstCol, lastCol } = this.viewportSpan(tab);
@@ -397,7 +402,13 @@ export class GridRenderer {
     );
   }
 
-  render(tab: Tab): void {
+  /**
+   * Draw the rows and columns in view. `resized`: nothing but sizes changed
+   * since the last time, as while the edge of a column or a row is dragged;
+   * the cells drawn then go to their new places (`./mover.ts`), and are
+   * built anew only when the view needs others.
+   */
+  render(tab: Tab, resized = false): void {
     // Rendering reaches for the GLOBAL `document` (directly, and through the
     // `el` DOM builder), so it is only safe while a browsing context exists.
     // Three callers are deferred — the off-screen wrap-measure pass, the scroll
@@ -424,11 +435,11 @@ export class GridRenderer {
     if (this.core.element.hidden) {
       return;
     }
-    this.core.metrics.holdingView(() => this.draw(tab));
+    this.core.metrics.holdingView(() => this.draw(tab, resized));
   }
 
   /** {@link render}, once it is sure that there is something to draw. */
-  private draw(tab: Tab): void {
+  private draw(tab: Tab, resized: boolean): void {
     this.core.editorClosed = false;
     const idx = this.core.metrics.heightIndex(tab);
     // Conditional wrapping: measure the rows about to be shown so their heights
@@ -457,7 +468,12 @@ export class GridRenderer {
       win = this.computeWindow(tab);
       this.core.wrap.scheduleWrapPass(tab, measurer);
     }
-    if (this.sameWindow(this.core.window, win) && this.samePins(tab)) {
+    if (resized) {
+      if (this.moveCells(tab, idx)) {
+        return;
+      }
+      // Built anew below, even when the same rows and columns are to be drawn.
+    } else if (this.sameWindow(this.core.window, win) && this.samePins(tab)) {
       this.core.cells.paintWindowCells(tab);
       this.core.headTypes.render(tab);
       this.core.selectionView.refreshSelection();
@@ -479,8 +495,32 @@ export class GridRenderer {
     this.core.objects.render(tab);
   }
 
+  /** Move the cells that are drawn to where the sizes now put them; false when the view needs others. */
+  private moveCells(tab: Tab, idx: RowHeightIndex): boolean {
+    if (this.core.window === null || !this.coversView(tab)) {
+      return false;
+    }
+    const win = { ...this.core.window, heights: this.core.metrics.heightsVersion };
+    const rows = this.core.mover.drawnRows(tab, win, idx);
+    if (!rows) {
+      return false;
+    }
+    this.core.window = win;
+    this.core.mover.move(tab, win, idx, rows, this.applyGeometry(tab, idx));
+    this.core.headTypes.render(tab);
+    this.keepEditorPlaced();
+    if (mergesOf(tab).ranges.length > 0 || this.core.formulaRefs.length > 0) {
+      this.core.selectionView.refreshSelection(); // the merged cells were built anew
+      this.core.cells.refreshFormulaRefs();
+    } else {
+      this.core.selectionView.followCells(tab);
+    }
+    this.core.objects.render(tab);
+    return true;
+  }
+
   /**
-   * Size the canvas and apply the zoom metrics for a full rebuild, returning
+   * Size the canvas and apply the zoom metrics for new sizes, returning
    * the geometry the row builders position against.
    */
   private applyGeometry(

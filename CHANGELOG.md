@@ -50,11 +50,13 @@ really is internal, rather than inventing an entry to satisfy it.
 - Saving a change to a .xlsx file with tens of thousands of conditional formats takes less time.
 - Dragging the edge of the window, of a side panel or of the list of sheets is smoother while a worksheet is open: the cells are drawn again only when the larger view needs more of them, not on every movement.
 - Dragging the edge of a column in a long worksheet with Wrap Long Cell Text on no longer stalls. The rows out of sight take their new heights when you let go, and the cells you see stay where they are while you drag.
+- Dragging the edge of a column or a row takes about half as long for each movement: the cells you see are moved, not drawn anew. In a long worksheet with wrapped text, dragging the edge of a row no longer stalls.
 - Typing in a long JSON or YAML document, scrolling it and changing the size of the window are faster: only the lines near the view are drawn.
 
 ### Fixed
 
 - Opening more files than the tabs have room for no longer brings up a scroll bar that makes the top bar taller and moves the sheet down, and the same goes for the tabs of the sheets at the bottom. Turn the mouse wheel over the tabs to reach the others; the ends of the row fade where there are more.
+- Dragging the edge of a column no longer scrolls the worksheet up when it was scrolled down.
 
 ## [0.13.4] - 2026-12-26
 

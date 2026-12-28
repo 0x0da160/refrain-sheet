@@ -24,13 +24,16 @@ import type { GridMeasurer } from './wrap-layout';
 export class CellText {
   private measurer: GridMeasurer | null = null;
   /** The texts that go beyond their cell, by document row, since the last {@link begin}. */
-  private readonly spills = new Map<number, Spill[]>();
+  private spills = new Map<number, Spill[]>();
+  /** Those of the window as it was painted before. */
+  private before: ReadonlyMap<number, Spill[]> = new Map();
 
   constructor(private readonly core: GridCore) {}
 
   /** The window is about to be painted: read the font again, and what is where. */
   begin({ doc }: Tab): void {
-    this.spills.clear();
+    this.before = this.spills;
+    this.spills = new Map();
     this.measurer =
       isWorkbook(doc) && doc.activeSheet.kind === 'grid' ? this.core.wrap.buildWrapMeasurer() : null;
   }
@@ -114,6 +117,26 @@ export class CellText {
       this.spills.set(row, spills);
     }
     return spills;
+  }
+
+  /**
+   * The columns whose text in `row` has to do with `cols`, which got another
+   * width: their own, and those of a text that goes, or went, over one of
+   * them. Null for all of them, when it is not known how the row was painted.
+   */
+  meeting(tab: Tab, row: number, cols: ReadonlySet<number>): ReadonlySet<number> | null {
+    const before = this.before.get(row);
+    if (!before || !isWorkbook(tab.doc)) {
+      return null;
+    }
+    const all = new Set(cols);
+    for (const { from, to } of [...before, ...this.spillsOf(tab, tab.doc, row)]) {
+      const over = Array.from({ length: to - from + 1 }, (_, i) => from + i);
+      if (over.some((col) => cols.has(col))) {
+        over.forEach((col) => all.add(col));
+      }
+    }
+    return all;
   }
 
   private findSpills(tab: Tab, doc: RsfDocument, row: number): Spill[] {

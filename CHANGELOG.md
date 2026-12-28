@@ -46,7 +46,7 @@ really is internal, rather than inventing an entry to satisfy it.
 
 ### Changed
 
-- The window of the installed app shows only the name of the app in its title bar, without the description after it, and the logo at the top left is gone there. In a browser tab both stay as they were.
+- The title bar of the installed app's window says which file is in front, where it is saved, and whether it is protected or has unsaved changes, in place of the description of the app. This is in Chrome and Edge on a computer, from about ten seconds after the app opens, so that file names stay out of the browsing history. The logo at the top left is gone in that window. In a browser tab both stay as they were.
 - Saving a change to a .xlsx file with tens of thousands of conditional formats takes less time.
 - Dragging the edge of the window, of a side panel or of the list of sheets is smoother while a worksheet is open: the cells are drawn again only when the larger view needs more of them, not on every movement.
 - Wrap Long Cell Text turned on for one file no longer wraps the cells of every other .rsf and .xlsx file you open. A worksheet wraps when it is turned on for it, and otherwise only the cells that are set to wrap do. A CSV file, which cannot keep the setting, still opens as you last had it.

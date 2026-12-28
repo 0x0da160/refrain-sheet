@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT
-import { t } from './i18n';
 
 /**
  * Whether the app is installed and runs in a window of its own, not in a
@@ -32,20 +31,4 @@ export function isAppWindow(): boolean {
 /** The key the menus show for Close File: Ctrl+W wherever it reaches the app. */
 export function closeFileShortcut(): string {
   return isAppWindow() ? 'Ctrl+W' : 'Alt+W';
-}
-
-/**
- * Keep the window's title bar to the app's name. Chrome and Edge write the
- * page's title there, and the hosted page's says what the app is for people
- * who find it through search. A browser tab keeps that title.
- */
-export function installWindowTitle(): void {
-  const pageTitle = document.title;
-  const apply = (): void => {
-    document.title = isAppWindow() ? t('app.title') : pageTitle;
-  };
-  apply();
-  if (typeof globalThis.matchMedia === 'function') {
-    globalThis.matchMedia('(display-mode: browser)').addEventListener('change', apply);
-  }
 }

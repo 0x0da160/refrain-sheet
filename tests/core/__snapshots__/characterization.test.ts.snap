@@ -148,12 +148,6 @@ exports[`core export surface > keeps every core module exporting the same names 
   "date-stamp": [
     "dateStamp",
   ],
-  "diff-engine": [
-    "DIFF_MAX_KEY_COLUMNS",
-    "DIFF_MAX_RESULT_ROWS",
-    "DiffError",
-    "computeDiff",
-  ],
   "display-language": [
     "DEFAULT_DISPLAY_LANGUAGE",
     "isValidDisplayLanguage",

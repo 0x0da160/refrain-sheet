@@ -23,7 +23,6 @@ import type {
   CsvStepsSaveDialogInput,
   DataValidationDialogInput,
   DataValidationDialogResult,
-  DiffDialogInput,
   FilterDialogInput,
   FilterDialogResult,
   FlashFillPreview,
@@ -106,7 +105,6 @@ import { RangeRuleDialogs } from './range-rule';
 import { SheetOpsDialogs } from './sheet-ops';
 import { SqlQueryDialogs } from './sql';
 import { chooseVersionHistoryPanel } from './version-history-panel';
-import { DiffDialogs } from './diff';
 import { PivotDialogs } from './pivot';
 import { atStart, dialogButton, openDialog } from './shared';
 import type { LocalSettings } from '../../app/settings';
@@ -119,7 +117,6 @@ export class Dialogs {
   private readonly ruleDialogs = new RangeRuleDialogs();
   private readonly format = new FormatDialogs();
   private readonly sqlQuery = new SqlQueryDialogs();
-  private readonly diff = new DiffDialogs();
   private readonly pivot = new PivotDialogs();
 
   confirmValidation(name: string, summary: ValidationSummary): Promise<boolean> {
@@ -659,10 +656,6 @@ export class Dialogs {
 
   showSqlQuery(input: SqlQueryDialogInput): Promise<void> {
     return this.sqlQuery.showSqlQuery(input);
-  }
-
-  showDiff(input: DiffDialogInput): Promise<void> {
-    return this.diff.showDiff(input);
   }
 
   showPivot(input: PivotDialogInput): Promise<void> {

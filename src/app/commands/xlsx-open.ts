@@ -34,7 +34,7 @@ interface ReadXlsx {
 }
 
 /** The workbook `file` holds, or null when it cannot be read (the reason is shown). */
-async function readXlsxFile(
+export async function readXlsxFile(
   ui: NotifyPort,
   file: Pick<OpenedFile, 'name' | 'bytes'>,
 ): Promise<ReadXlsx | null> {

@@ -8,7 +8,6 @@
 import { removeAiModelLeftovers } from '../../app/ai-model-cleanup';
 import { Commands } from '../../app/commands';
 import { fixImportCells } from '../../app/commands/import-fix';
-import { t } from '../../app/i18n';
 import { AppState } from '../../app/state';
 import { installLaunchFiles, launchQueueOf } from '../../app/launch-files';
 import { installOpenFilesChannel } from '../../app/open-elsewhere';
@@ -80,11 +79,11 @@ export function startApp(): void {
     return;
   }
   const drop = mountLayout(app, surfaces, loadingOverlay, toasts);
-  const refreshAll = subscribeSurfaces(state, surfaces, app, drop.message);
+  const refreshAll = subscribeSurfaces(state, surfaces, app);
   state.subscribe(() => toasts.refresh());
   installClipboardEvents(surfaces);
   installShortcuts(commands, surfaces);
-  installFileDrop(commands, drop);
+  installFileDrop(state, commands, drop);
   installLeaveConfirmation(state, surfaces);
   // The hosted build's offline support and its "new version is ready" notice.
   // The offline file:// build compiles this out.
@@ -93,7 +92,6 @@ export function startApp(): void {
   }
 
   refreshAll(true);
-  drop.message.textContent = t('drop.hint');
   // Files opened from the operating system into the installed hosted app
   // (double-click, Open With). Taken once the app is drawn, so they open as
   // tabs over the home screen. The offline file:// build compiles this out.

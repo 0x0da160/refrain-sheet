@@ -103,7 +103,7 @@ describe('the shell and the notes banner', () => {
     const surfaces = new Proxy({ notesBanner: banner } as Record<PropertyKey, unknown>, {
       get: (target, key) => (target[key] ??= standIn()),
     }) as unknown as Surfaces;
-    subscribeSurfaces(state, surfaces, document.createElement('div'), document.createElement('div'));
+    subscribeSurfaces(state, surfaces, document.createElement('div'));
     const tab = state.addTab('ga4.csv', doc(GA4), null, true);
     state.setReadOnly(tab, false);
     expect(banner.element.hidden).toBe(false);

@@ -23,7 +23,7 @@ import { iconButton } from '../components/button';
  * refuses a write on a `readOnly` tab (`refuseReadOnlyWrite`,
  * `refuseLockedSheetWrite`) before this port would ever be consulted. Purely
  * informational actions that never mutate (Copy, cell navigation, the
- * built-in SQL/Diff panels) are unaffected — they don't go through `UiPort`
+ * built-in SQL panel) are unaffected — they don't go through `UiPort`
  * at all.
  */
 function noOpUiPort(): UiPort {
@@ -90,7 +90,7 @@ function noOpUiPort(): UiPort {
     showAbout: () => {},
     showFormulaHelp: () => {},
     showSqlQuery: async () => undefined,
-    showDiff: async () => undefined,
+    chooseFilesToCompare: async () => null,
     showPivot: async () => undefined,
     confirmReplaceAllWorkbook: async () => false,
     confirmRangeMoveOverwrite: async () => false,

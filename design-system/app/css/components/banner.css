@@ -133,6 +133,11 @@
   color: var(--success-text);
 }
 
+.badge-info {
+  background: var(--info-subtle);
+  color: var(--info-text);
+}
+
 .badge-warning {
   background: var(--warning-subtle);
   color: var(--warning-text);

@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: MIT
-import { Cloud, HardDrive, Lock, X } from 'lucide';
+import { Cloud, GitCompare, HardDrive, Lock, X } from 'lucide';
 import { closeFileShortcut } from '../app/app-window';
 import type { AppState, Tab } from '../app/state';
+import type { Comparison } from '../app/state/comparisons';
 import type { CommandId, Commands } from '../app/commands';
 import { getLocale, t } from '../app/i18n';
+import { comparisonName } from './compare/words';
 import { ICON_BY_COMMAND } from './command-icons';
 import { ContextMenu, type ContextMenuEntry } from './context-menu';
 import { el, clearChildren } from './dom';
@@ -39,7 +41,8 @@ const TAB_MENU_ITEMS: TabMenuItem[] = [
  * menu for keyboard/menu-driven movement. Reordering only changes the strip
  * order: each tab keeps its document, dirty state, selection, undo history,
  * file handle, and mode untouched, and the active tab stays active. Tab
- * order lives only in this session; it is never persisted.
+ * order lives only in this session; it is never persisted. The tabs of
+ * comparisons stand after the files' and stay in the order they were opened.
  */
 export class TabBar {
   readonly element: HTMLElement;
@@ -47,7 +50,7 @@ export class TabBar {
   private readonly liveRegion: HTMLElement;
   private dragId: string | null = null;
   private contextMenu: ContextMenu | null = null;
-  /** The file whose tab was last brought into view. */
+  /** The file or comparison whose tab was last brought into view. */
   private shownTabId: string | null = null;
   /** What the tabs on screen say, as {@link signature} has it. */
   private shown: string | null = null;
@@ -71,7 +74,9 @@ export class TabBar {
   private signature(): string {
     const { tabs, activeTabId } = this.state;
     const files = tabs.map((tab) => [tab.id, tab.name, Boolean(tab.drive), tab.readOnly, tab.doc.isDirty]);
-    return JSON.stringify([getLocale(), activeTabId, files]);
+    const { list, active } = this.state.comparisons;
+    const compared = list.map((comparison) => [comparison.id, comparisonName(comparison)]);
+    return JSON.stringify([getLocale(), activeTabId, files, active?.id, compared]);
   }
 
   render(): void {
@@ -90,9 +95,13 @@ export class TabBar {
     for (const tab of this.state.tabs) {
       this.element.append(this.buildTab(tab));
     }
+    for (const comparison of this.state.comparisons.list) {
+      this.element.append(this.buildComparisonTab(comparison));
+    }
     this.element.scrollLeft = scrolled;
-    if (this.state.activeTabId !== this.shownTabId) {
-      this.shownTabId = this.state.activeTabId;
+    const front = this.state.activeTabId ?? this.state.comparisons.active?.id ?? null;
+    if (front !== this.shownTabId) {
+      this.shownTabId = front;
       this.scrollActiveIntoView();
     }
   }
@@ -232,6 +241,52 @@ export class TabBar {
     return tabEl;
   }
 
+  /** The tab of a comparison, after the files: it has a name and a close button, and nothing to save or move. */
+  private buildComparisonTab(comparison: Comparison): HTMLElement {
+    const { comparisons } = this.state;
+    const active = comparisons.active?.id === comparison.id;
+    const name = comparisonName(comparison);
+    const tabEl = el(
+      'div',
+      {
+        className: 'tab',
+        attrs: {
+          role: 'tab',
+          'data-tab-id': comparison.id,
+          tabindex: active ? '0' : '-1',
+          'aria-selected': active ? 'true' : 'false',
+          ...tooltipAttrs(`${name} — ${t('tab.comparison')}`),
+        },
+      },
+      [
+        el('span', { className: 'tab-source', attrs: { 'aria-label': t('tab.comparison') } }, [
+          createIcon(GitCompare, 'tab-source-icon', 14),
+        ]),
+        el('span', { className: 'tab-label', text: name }),
+      ],
+    );
+    const close = iconButton({
+      label: `${t('tab.closeComparison')}: ${name}`,
+      icon: X,
+      small: true,
+      className: 'tab-close',
+    });
+    close.addEventListener('click', (event) => {
+      event.stopPropagation();
+      comparisons.close(comparison.id);
+    });
+    tabEl.append(close);
+    tabEl.addEventListener('click', () => comparisons.activate(comparison.id));
+    tabEl.addEventListener('keydown', (event) => this.onKeyDown(event, comparison.id));
+    return tabEl;
+  }
+
+  /** Bring a file or a comparison to the front. */
+  private activate(id: string): void {
+    if (this.state.tabIndex(id) >= 0) this.state.activateTab(id);
+    else this.state.comparisons.activate(id);
+  }
+
   /**
    * Roving-tabindex keyboard model: arrows move between document tabs (and
    * activate), Home/End jump to the ends, and Alt+arrows reorder — a
@@ -239,13 +294,14 @@ export class TabBar {
    * `SheetBar.onKeyDown` so the two adjacent tablists behave the same way.
    */
   private onKeyDown(event: KeyboardEvent, id: string): void {
-    const index = this.state.tabIndex(id);
-    const last = this.state.tabs.length - 1;
+    const ids = [...this.state.tabs, ...this.state.comparisons.list].map((tab) => tab.id);
+    const index = ids.indexOf(id);
+    const last = ids.length - 1;
     const go = (target: number): void => {
       event.preventDefault();
-      const next = this.state.tabs[Math.max(0, Math.min(last, target))];
+      const next = ids[Math.max(0, Math.min(last, target))];
       if (next) {
-        this.state.activateTab(next.id);
+        this.activate(next);
         this.focusActive();
       }
     };
@@ -283,7 +339,7 @@ export class TabBar {
       case 'Enter':
       case ' ':
         event.preventDefault();
-        this.state.activateTab(id);
+        this.activate(id);
         return;
       default:
         return;

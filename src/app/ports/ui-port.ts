@@ -11,7 +11,6 @@ import type { OpenAsKind } from '../../core/interchange/open-kind';
 import type { EncodingId } from '../../core/csv/encoding';
 import type { ValidationSettings } from '../../core/workbook/validation/rule';
 import type { SparklineLook } from '../../core/workbook/sparkline/rule';
-import type { DiffOptions, DiffResult } from '../../core/diff-engine';
 import type { SqlQueryResult } from '../../core/sql/engine';
 import type { ColumnFilter } from '../../core/workbook/filter';
 import type { SortKey } from '../../core/workbook/sort';
@@ -23,6 +22,7 @@ import type { Tab } from '../state';
 import type { LocaleId } from '../i18n';
 import type { ConditionalFormatDialogInput, ConditionalFormatDialogResult } from './conditional-format-port';
 import type { PivotDialogInput } from './pivot-port';
+import type { CompareFilesPort } from './compare-port';
 import type { CleanUpChoice, CleanUpDialogInput } from './clean-up-port';
 import type { RemoveDuplicatesChoice, RemoveDuplicatesDialogInput } from './remove-duplicates-port';
 import type { CsvStepsDialogsPort } from './csv-steps-port';
@@ -34,6 +34,7 @@ import type { LossReport, XlsxSaveQuestion } from './xlsx-port';
 
 export type * from './conditional-format-port';
 export type * from './pivot-port';
+export type * from './compare-port';
 export type * from './clean-up-port';
 export type * from './remove-duplicates-port';
 export type * from './csv-steps-port';
@@ -43,7 +44,6 @@ export type * from './table-port';
 export type * from './format-port';
 export type * from './xlsx-port';
 import type { SqlRunOutcome, SqlSource } from '../commands/sql';
-import type { DiffRunOutcome, DiffTabOption } from '../commands/diff';
 import type { FlashFillPreview } from '../commands/fill';
 import type { LocalSettings } from '../settings';
 
@@ -73,24 +73,6 @@ export interface SqlQueryDialogInput {
    * returns the new sheet's name, or null when none could be added.
    */
   writeResult: (result: SqlQueryResult) => string | null;
-}
-
-/**
- * Everything the two-tab compare dialog needs. `currentTabName` is always the
- * active tab (fixed for the dialog's lifetime); `tabs` lists every other open
- * tab, pickable as the baseline ("before") side — see `src/core/diff-engine.ts`
- * and `src/app/commands/diff.ts` for the engine and adapter.
- */
-export interface DiffDialogInput {
-  currentTabName: string;
-  /** Column names for the active (current) tab, for the key/compare pickers. */
-  currentColumns: string[];
-  tabs: DiffTabOption[];
-  /** Column names for a candidate baseline tab, by id. */
-  columnsForTab: (tabId: string) => string[];
-  runDiff: (baselineTabId: string, options: DiffOptions) => DiffRunOutcome;
-  /** Export the shown diff rows as a CSV file. Returns false if the user cancels the save. */
-  exportCsv: (result: DiffResult) => Promise<boolean>;
 }
 
 /**
@@ -655,8 +637,6 @@ interface PanelsPort {
   showFormulaHelp(): void;
   /** Open the local, read-only SQL query panel (see `src/core/sql/engine.ts`). */
   showSqlQuery(input: SqlQueryDialogInput): Promise<void>;
-  /** Open the local, read-only two-tab compare panel (see `src/core/diff-engine.ts`). */
-  showDiff(input: DiffDialogInput): Promise<void>;
   /** Open the pivot table panel: the active table, summarized into a new sheet (`src/core/pivot/index.ts`). */
   showPivot(input: PivotDialogInput): Promise<void>;
   /** Edit local settings; returns the chosen values, or null when cancelled. */
@@ -723,6 +703,7 @@ export interface UiPort
     EditDialogsPort,
     RangeDialogsPort,
     FormatDialogsPort,
+    CompareFilesPort,
     WorksheetDialogsPort,
     PanelsPort,
     GridViewPort {}

@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: MIT
 /**
  * The title bar of the installed app's window: the app's name, then the file
- * in front. A browser tab keeps the page's own title, which says what the app
+ * or the comparison in front. A browser tab keeps the page's own title, which says what the app
  * is for people who find it through search.
  */
 import { isAppWindow } from '../../app/app-window';
 import { onLocaleChange, t } from '../../app/i18n';
 import type { AppState, Tab } from '../../app/state';
+import { comparisonName } from '../compare/words';
 import { locationText } from '../status-bar/details';
 
 /**
@@ -52,8 +53,10 @@ export function installWindowTitle(state: AppState): void {
     let title = pageTitle;
     if (isAppWindow()) {
       const tab = nameOnly ? null : state.activeTab;
+      const comparison = nameOnly ? null : state.comparisons.active;
       // Chromium shows a title in full only when it starts with the app's name.
-      title = [t('app.title'), ...(tab ? fileParts(tab) : [])].join(GAP);
+      const front = tab ? fileParts(tab) : comparison ? [comparisonName(comparison)] : [];
+      title = [t('app.title'), ...front].join(GAP);
     }
     if (document.title !== title) {
       document.title = title;

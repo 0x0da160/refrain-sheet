@@ -162,6 +162,45 @@ async function editDropped(app, fileName) {
   await app.select(1, 0, 1, 0);
 }
 
+/** The sample CSV a month later: a changed amount and note, a row less and two rows more. */
+const LATER_CSV = [
+  ...SAMPLE_CSV.replace(
+    '2026-11-04,South,にんじん,26,60,1560,',
+    '2026-11-04,South,にんじん,40,60,2400,urgent',
+  )
+    .split('\r\n')
+    .filter((line) => !line.startsWith('2026-11-09')),
+  '2026-11-29,East,いちご,12,300,3600,',
+  '2026-11-30,West,ぶどう,8,450,3600,new',
+].join('\r\n');
+
+/** Drags the sample CSV and a later one over the window; `drop` lets go on the place to compare them. */
+async function compareFiles(app, drop = true) {
+  await app.page.evaluate(
+    ({ files, types }) => {
+      const data = new DataTransfer();
+      for (const [name, text] of files) data.items.add(new File([text], name));
+      for (const type of types) {
+        const at = { clientX: globalThis.innerWidth * 0.3, clientY: globalThis.innerHeight * 0.4 };
+        globalThis.dispatchEvent(
+          new DragEvent(type, { dataTransfer: data, bubbles: true, cancelable: true, ...at }),
+        );
+      }
+    },
+    {
+      files: [
+        ['sales-2026-11.csv', SAMPLE_CSV],
+        ['sales-2026-12.csv', LATER_CSV],
+      ],
+      types: drop ? ['dragenter', 'dragover', 'drop'] : ['dragenter', 'dragover'],
+    },
+  );
+  if (drop) {
+    await app.page.locator('.compare-table, .compare-cards').waitFor();
+    await app.press('Alt+ArrowDown');
+  }
+}
+
 /** Opens an XLSX file with an array formula, which the app itself does not write. */
 async function openArrayFile(app) {
   const rels = (type, target) =>
@@ -516,6 +555,66 @@ export const STATES = [
         await app.command(id);
       }
     },
+  },
+
+  // Comparing two files.
+  {
+    id: 'comparison-drop',
+    group: 'documents',
+    title: 'Two files dragged over the window',
+    doc: 'home',
+    act: (app) => compareFiles(app, false),
+  },
+  {
+    id: 'comparison',
+    group: 'documents',
+    title: 'Two files compared, at the first change',
+    doc: 'home',
+    act: (app) => compareFiles(app),
+  },
+  ...[
+    ['one', 'as one table'],
+    ['list', 'as a list of the changes'],
+    ['flip', 'one over the other'],
+  ].map(([layout, how]) => ({
+    id: `comparison-${layout}`,
+    group: 'documents',
+    title: `Two files compared ${how}`,
+    doc: 'home',
+    sizes: ['desktop', 'laptop', 'tablet'],
+    act: async (app) => {
+      await compareFiles(app);
+      await app.click(`.compare-bar label:has(input[value="${layout}"])`);
+    },
+  })),
+  {
+    id: 'comparison-text',
+    group: 'documents',
+    title: 'Two CSV files compared as text',
+    doc: 'home',
+    sizes: ['desktop', 'laptop', 'tablet'],
+    act: async (app) => {
+      await compareFiles(app);
+      await app.click('.compare-bar label:has(input[value="text"])');
+      await app.page.locator('.compare-text').waitFor();
+    },
+  },
+  {
+    id: 'comparison-settings',
+    group: 'documents',
+    title: 'The settings of a comparison',
+    doc: 'home',
+    act: async (app) => {
+      await compareFiles(app);
+      await app.click(app.size === 'phone' ? '#compare-phone-settings' : '#compare-settings');
+    },
+  },
+  {
+    id: 'comparison-files',
+    group: 'dialogs',
+    title: 'Data > Compare Two Files…: choosing the files',
+    doc: 'csv',
+    act: (app) => app.command('data.compareDiff'),
   },
 
   // The menu bar.

@@ -1,15 +1,12 @@
 // SPDX-License-Identifier: MIT
 // @vitest-environment jsdom
 /**
- * Help, Keyboard Shortcuts, Formula Help, Terms and How It Works, File Version History and Compare /
- * Diff open as side panels beside the sheet (design system D-46): each only
- * once at a time, Version History answering through its Save Settings and
- * Restore buttons, and Compare staying open to run again.
+ * Help, Keyboard Shortcuts, Formula Help, Terms and How It Works and File Version History open as
+ * side panels beside the sheet (design system D-46): each only once at a time, Version History
+ * answering through its Save Settings and Restore buttons.
  */
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { DiffDialogInput } from '../../../src/app/commands';
 import { getLocale, LOCALES, setLocale, t } from '../../../src/app/i18n';
-import { DiffError } from '../../../src/core/diff-engine';
 import { parseJsonWorkbook } from '../../../src/core/interchange/json-import';
 import { RsfHistorySnapshot } from '../../../src/core/rsf/history';
 import { Dialogs } from '../../../src/ui/dialogs';
@@ -303,31 +300,5 @@ describe('File Version History panel', () => {
     const closed = dialogs.chooseVersionHistory(true, undefined, []);
     panels()[0].querySelector<HTMLButtonElement>('.side-panel-close-btn')!.click();
     await expect(closed).resolves.toBeNull();
-  });
-});
-
-describe('Compare / Diff panel', () => {
-  it('runs from the footer and stays open to run again', () => {
-    const runDiff = vi.fn<DiffDialogInput['runDiff']>(() => ({
-      ok: false,
-      error: new DiffError('noKeyColumns', 'no key'),
-    }));
-    const input = {
-      currentTabName: 'now.csv',
-      currentColumns: ['id', 'name'],
-      tabs: [{ id: 't1', name: 'before.csv' }],
-      columnsForTab: () => ['id', 'name'],
-      runDiff,
-      exportCsv: vi.fn(async () => true),
-    } as unknown as DiffDialogInput;
-    void new Dialogs().showDiff(input);
-    const panel = panels()[0];
-    expect(titleOf(panel)).toBe(t('dialog.diff.title'));
-    const footer = Array.from(panel.querySelectorAll<HTMLButtonElement>('.dialog-buttons button'));
-    expect(footer.map((b) => b.textContent)).toEqual([t('dialog.diff.exportCsv'), t('dialog.diff.run')]);
-    panel.querySelector<HTMLInputElement>('input[type="checkbox"][value="id"]')!.checked = true;
-    footer[1].click();
-    expect(runDiff).toHaveBeenCalledWith('t1', expect.objectContaining({ keyColumns: ['id'] }));
-    expect(panel.isConnected).toBe(true);
   });
 });

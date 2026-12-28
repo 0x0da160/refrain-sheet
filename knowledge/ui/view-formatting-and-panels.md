@@ -848,8 +848,8 @@ instead of separate popup layouts:
   result, lists moved through) is a side panel. Help ▸ Getting Started,
   About, Keyboard Shortcuts, Formula and Function Help, JSON That Opens as
   a Table and Terms and How It Works (`src/ui/dialogs/help-panels.ts`),
-  Sheet ▸ File Version History (`version-history-panel.ts`) and Data ▸
-  Compare / Diff (`diff.ts`) are panels. A panel opened with a `key` exists
+  Sheet ▸ File Version History (`version-history-panel.ts`) and the settings
+  of a [comparison](comparing-two-files.md) are panels. A panel opened with a `key` exists
   once: asking for it again expands the open one. Keyboard Shortcuts has a
   search field at the top, like Formula Help: it keeps the rows whose keys
   (as shown on this platform) or description hold what is typed, hides a

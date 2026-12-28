@@ -58,7 +58,6 @@ const CORE_MODULES: Record<string, () => Promise<unknown>> = {
   'csv-export': () => import('../../src/core/interchange/csv-export'),
   'data-validation': () => import('../../src/core/workbook/validation/rule'),
   'date-stamp': () => import('../../src/core/date-stamp'),
-  'diff-engine': () => import('../../src/core/diff-engine'),
   'display-language': () => import('../../src/core/workbook/display-language'),
   encoding: () => import('../../src/core/csv/encoding'),
   'fill-series': () => import('../../src/core/fill-series'),

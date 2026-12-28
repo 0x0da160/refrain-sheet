@@ -15,9 +15,9 @@ import type { UiPort } from '../../ports/ui-port';
 import type { CleanUpCommands } from '../clean-up';
 import type { ConditionalFormatCommands } from '../conditional-format';
 import type { CommentCommands } from '../comment';
+import type { CompareCommands } from '../compare';
 import type { ValidationCommands } from '../data-validation';
 import type { SparklineCommands } from '../sparklines';
-import type { DiffCommands } from '../diff';
 import type { DriveIoCommands } from '../drive-io';
 import type { FileIoCommands } from '../file-io';
 import type { FilterCommands } from '../filter';
@@ -57,7 +57,7 @@ export interface CommandParts {
   readonly removeDuplicates: RemoveDuplicatesCommands;
   readonly format: FormatCommands;
   readonly sql: SqlCommands;
-  readonly diff: DiffCommands;
+  readonly compare: CompareCommands;
   readonly pivot: PivotCommands;
 }
 

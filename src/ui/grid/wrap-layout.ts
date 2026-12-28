@@ -38,6 +38,9 @@ export interface GridMeasurer {
 }
 
 export class WrapLayout {
+  /** Counts the off-screen passes: one that a later one replaced stops at its next pause. */
+  private passes = 0;
+
   constructor(private readonly core: GridCore) {}
 
   /**
@@ -202,9 +205,14 @@ export class WrapLayout {
    * offsets become exact without a synchronous full-document loop. Idempotent
    * per layout: it no-ops while a pass for the same signature is already
    * running or finished, and restarts when the document, dimensions, font,
-   * locale, or wrap mode change (which invalidate cached heights).
+   * locale, or wrap mode change (which invalidate cached heights). While a
+   * column's edge is dragged, which gives another width on every frame, it
+   * waits for the drag to end (`DragOperations.endResize`).
    */
   scheduleWrapPass(tab: Tab, m: GridMeasurer): void {
+    if (this.core.resizing) {
+      return;
+    }
     const sig = this.layoutToken(tab);
     if (this.core.wrapPassSig === sig) {
       return;
@@ -220,7 +228,9 @@ export class WrapLayout {
     const total = doc.rowCount;
     const scrollRows = total - startRow;
     const large = scrollRows > WRAP_PASS_BUSY_ROWS;
+    const pass = ++this.passes;
     const current = () =>
+      this.passes === pass &&
       this.core.state.activeTab === tab &&
       tab.doc === doc &&
       this.measuresRows(tab) &&

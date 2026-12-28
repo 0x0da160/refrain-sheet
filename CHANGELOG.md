@@ -46,6 +46,8 @@ really is internal, rather than inventing an entry to satisfy it.
 ### Changed
 
 - Saving a change to a .xlsx file with tens of thousands of conditional formats takes less time.
+- Dragging the edge of the window, of a side panel or of the list of sheets is smoother while a worksheet is open: the cells are drawn again only when the larger view needs more of them, not on every movement.
+- Dragging the edge of a column in a long worksheet with Wrap Long Cell Text on no longer stalls. The rows out of sight take their new heights when you let go, and the cells you see stay where they are while you drag.
 
 ## [0.13.4] - 2026-12-26
 

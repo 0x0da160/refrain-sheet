@@ -322,24 +322,40 @@ function readAs(
     .sort((a, b) => b.rule.priority - a.rule.priority);
   const found = new Map<number, FileRule>();
   const taken = new Set<FileRule>();
+  type Own = (typeof all)[number];
+  /** Told by a key: a file can have many more rules than the app keeps, and looking through all for each takes long. */
   const match = (
-    isLike: (own: (typeof all)[number], cf: CellConditionalFormat, at: number) => boolean,
-  ): void =>
+    keyOf: (own: Own) => string,
+    keyAt: (cf: CellConditionalFormat, at: number) => string,
+  ): void => {
+    const byKey = new Map<string, Own[]>();
+    for (const own of all) {
+      const key = keyOf(own);
+      const known = byKey.get(key);
+      if (known) known.push(own);
+      else byKey.set(key, [own]);
+    }
     before.forEach((cf, at) => {
       const known = found.has(at)
         ? undefined
-        : all.find(
-            (own) =>
-              !taken.has(own.rule) && isLike(own, cf, at) && areSameCells(areasOf(cf), own.rule.areas, sheet),
-          );
+        : byKey
+            .get(keyAt(cf, at))
+            ?.find(({ rule }) => !taken.has(rule) && areSameCells(areasOf(cf), rule.areas, sheet));
       if (known) {
         found.set(at, known.rule);
         taken.add(known.rule);
       }
     });
+  };
   const texts = before.map((cf) => textOf([asWritten(cf, sheet, ctx) ?? cf.rule, cf.stop]));
-  match(({ text }, _, at) => text === texts[at]);
+  match(
+    ({ text }) => text,
+    (_, at) => texts[at],
+  );
   // One whose words are others, such as a reference to cells that are gone, is told by what it is for.
-  match(({ cf: { rule } }, cf) => rule.kind === cf.rule.kind);
+  match(
+    ({ cf }) => cf.rule.kind,
+    (cf) => cf.rule.kind,
+  );
   return found;
 }

@@ -2,12 +2,13 @@
 /**
  * Everything a worksheet keeps by the cells it reaches over (validation
  * rules, conditional formats, the print area, the rows and columns of the page
- * setup, merged cells, links, tables, hidden rows and columns, and objects),
- * moved together when rows or columns are inserted or deleted.
+ * setup, merged cells, links, tables, hidden rows and columns, their groups,
+ * and objects), moved together when rows or columns are inserted or deleted.
  */
 import { type CellConditionalFormat, formatPlaces } from '../conditional/rule';
 import { type CellValidation, validationPlaces } from '../validation/rule';
 import { shiftSpansForDelete, shiftSpansForInsert, type HiddenSpans } from '../hidden-lines';
+import { type LineGroups, shiftGroupsForDelete, shiftGroupsForInsert } from '../line-groups';
 import { shiftMergesForDelete, shiftMergesForInsert, type MergedRange } from '../merged-cells';
 import { shiftPrintAreaForDelete, shiftPrintAreaForInsert } from '../print-area';
 import { type PageSetup, shiftPageSetupForDelete, shiftPageSetupForInsert } from '../page-setup';
@@ -29,6 +30,8 @@ interface RangeHolder {
   tables: SheetTables;
   hiddenRows: HiddenSpans;
   hiddenCols: HiddenSpans;
+  rowGroups: LineGroups;
+  colGroups: LineGroups;
   objects: SheetObject[];
 }
 
@@ -49,6 +52,8 @@ export function shiftRangesForInsert(
   sheet.tables = shiftTablesForInsert(sheet.tables, axis, at, count);
   const lines = axis === 'row' ? 'hiddenRows' : 'hiddenCols';
   sheet[lines] = shiftSpansForInsert(sheet[lines], at, count);
+  const groups = axis === 'row' ? 'rowGroups' : 'colGroups';
+  sheet[groups] = shiftGroupsForInsert(sheet[groups], at, count);
   sheet.objects = shiftObjectsForInsert(sheet.objects, axis, at, count);
 }
 
@@ -76,5 +81,7 @@ export function shiftRangesForDelete(
   sheet.tables = shiftTablesForDelete(sheet.tables, axis, index, count);
   const lines = axis === 'row' ? 'hiddenRows' : 'hiddenCols';
   sheet[lines] = shiftSpansForDelete(sheet[lines], index, count, left);
+  const groups = axis === 'row' ? 'rowGroups' : 'colGroups';
+  sheet[groups] = shiftGroupsForDelete(sheet[groups], index, count, left);
   sheet.objects = shiftObjectsForDelete(sheet.objects, axis, index, count, left);
 }

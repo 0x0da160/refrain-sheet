@@ -21,7 +21,6 @@ export const XLSX_IMPORT_LOSSES = [
   'hiddenSheet',
   'hiddenRow',
   'hiddenColumn',
-  'outline',
   'sheetView',
   'sheetKind',
   'sheetLimit',

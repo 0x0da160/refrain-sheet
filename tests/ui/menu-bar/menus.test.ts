@@ -221,6 +221,13 @@ describe('menus by what they act on (design system D-54)', () => {
       'sheet.hideCols',
       'sheet.showCols',
       'sheet.showAllHidden',
+      'sheet.groupRows',
+      'sheet.ungroupRows',
+      'sheet.groupCols',
+      'sheet.ungroupCols',
+      'sheet.toggleGroup',
+      'sheet.foldGroups',
+      'sheet.openGroups',
     ]);
     expect(commandsIn(submenuOf(view, 'menu.view.gridLook'))).toEqual([
       'view.bandedRows',

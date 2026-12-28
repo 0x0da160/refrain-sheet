@@ -8,6 +8,7 @@ import {
   ClipboardCopy,
   ClipboardList,
   ClipboardPaste,
+  Group,
   Link2,
   ListFilter,
   Table,
@@ -15,6 +16,7 @@ import {
 } from 'lucide';
 import type { Tab } from '../../app/state';
 import type { CommandId, Commands } from '../../app/commands';
+import { hasButtonsBefore } from '../../app/commands/groups';
 import { t } from '../../app/i18n';
 import { CHECKABLE_ICONS, ICON_BY_COMMAND } from '../command-icons';
 import { isCommandAvailable } from '../../app/edition';
@@ -153,6 +155,30 @@ function headerClipboard(copied: CommandId, copiedKey: string): ContextMenuDef[]
   ];
 }
 
+/** The groups of the rows, or columns, in the menu of a header. */
+const groupMenu = (axis: 'row' | 'col'): ContextMenuDef => ({
+  labelKey: 'menu.groups',
+  icon: Group,
+  submenu: [
+    axis === 'row'
+      ? { command: 'sheet.groupRows', labelKey: 'menu.groups.groupRows' }
+      : { command: 'sheet.groupCols', labelKey: 'menu.groups.groupCols' },
+    axis === 'row'
+      ? { command: 'sheet.ungroupRows', labelKey: 'menu.groups.ungroupRows' }
+      : { command: 'sheet.ungroupCols', labelKey: 'menu.groups.ungroupCols' },
+    'separator',
+    { command: 'sheet.toggleGroup', labelKey: 'menu.groups.toggle' },
+    { command: 'sheet.foldGroups', labelKey: 'menu.groups.foldAll' },
+    { command: 'sheet.openGroups', labelKey: 'menu.groups.openAll' },
+    'separator',
+    {
+      command: axis === 'row' ? 'sheet.groupButtonsAbove' : 'sheet.groupButtonsLeft',
+      labelKey: axis === 'row' ? 'menu.groups.buttonsAbove' : 'menu.groups.buttonsLeft',
+      checked: (_, tab) => hasButtonsBefore(tab, axis),
+    },
+  ],
+});
+
 /**
  * A column header's right-click menu: what is done to whole columns comes
  * first (insert, delete, fit the width, sort and filter by them, clean up
@@ -169,6 +195,7 @@ const COLUMN_HEADER_ITEMS: ContextMenuDef[] = [
   { command: 'sheet.autoFitCols', labelKey: 'menu.sheet.autoFitCols' },
   { command: 'sheet.hideCols', labelKey: 'menu.hidden.hideCols' },
   { command: 'sheet.showCols', labelKey: 'menu.hidden.showCols' },
+  groupMenu('col'),
   'separator',
   { command: 'sheet.sort', labelKey: 'menu.sheet.sort' },
   { command: 'sheet.filter', labelKey: 'menu.sheet.filter' },
@@ -191,6 +218,7 @@ const ROW_HEADER_ITEMS: ContextMenuDef[] = [
   { command: 'format.rowHeight', labelKey: 'menu.format.rowHeight' },
   { command: 'sheet.hideRows', labelKey: 'menu.hidden.hideRows' },
   { command: 'sheet.showRows', labelKey: 'menu.hidden.showRows' },
+  groupMenu('row'),
   'separator',
   ...headerClipboard('edit.insertCopiedRows', 'menu.edit.insertCopiedRows'),
 ];

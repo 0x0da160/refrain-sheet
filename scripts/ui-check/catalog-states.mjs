@@ -339,6 +339,23 @@ export const STATES = [
     },
   },
   {
+    id: 'rsf-groups',
+    group: 'documents',
+    title: 'Groups of rows, one inside another and one folded, and of columns',
+    doc: 'rsf',
+    act: async (app) => {
+      await app.select(1, 0, 4, 0);
+      await app.command('sheet.groupRows');
+      await app.select(2, 0, 3, 0);
+      await app.command('sheet.groupRows');
+      await app.select(6, 0, 7, 0);
+      await app.command('sheet.groupRows');
+      await app.command('sheet.toggleGroup');
+      await app.select(0, 1, 0, 2);
+      await app.command('sheet.groupCols');
+    },
+  },
+  {
     id: 'rsf-formula-edit',
     group: 'documents',
     title: 'Editing a formula: references are coloured',
@@ -594,6 +611,12 @@ export const STATES = [
     ['submenu-edit-fill', 'Edit > Fill', 'menu.edit', 'menu.edit.fill'],
     ['submenu-edit-find-replace', 'Edit > Find and replace', 'menu.edit', 'menu.edit.findReplace'],
     ['submenu-view-zoom', 'View > Zoom', 'menu.view', 'menu.view.zoom'],
+    [
+      'submenu-view-hidden-lines',
+      'View > Hide and group rows and columns',
+      'menu.view',
+      'menu.view.hiddenLines',
+    ],
     ['submenu-view-grid-look', 'View > Grid look', 'menu.view', 'menu.view.gridLook'],
     ['submenu-view-bars', 'View > Toolbar and status bar', 'menu.view', 'menu.view.bars'],
     ['submenu-insert-rows-columns', 'Insert > Rows and columns', 'menu.insert', 'menu.sheet.rowsAndColumns'],
@@ -640,7 +663,17 @@ export const STATES = [
     doc: 'rsf',
     act: async (app) => {
       await app.rightClick('[data-rowhead="3"]');
-      await app.click(app.page.locator('.context-menu .menu-item.has-submenu').first(), 'Paste Special');
+      await app.click(app.page.locator('.context-menu .menu-item.has-submenu').last(), 'Paste Special');
+    },
+  },
+  {
+    id: 'ctx-groups',
+    group: 'context-menus',
+    title: 'Groups in the right-click menu of a row header',
+    doc: 'rsf',
+    act: async (app) => {
+      await app.rightClick('[data-rowhead="3"]');
+      await app.click(app.page.locator('.context-menu .menu-item.has-submenu').first(), 'Groups');
     },
   },
   {

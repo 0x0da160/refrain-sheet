@@ -24,7 +24,7 @@ export function colorTextOnCells(
   if (!o.text || !isBare || !isWorkbook(doc)) {
     return;
   }
-  const y = Math.max(0, box.y + box.h / 2 - metrics.rowH(tab));
+  const y = Math.max(0, box.y + box.h / 2 - metrics.headH(tab));
   const x = Math.max(0, box.x + box.w / 2 - metrics.headW(tab));
   const row = Math.min(doc.rowCount - 1, metrics.heightIndex(tab).rowAtOffset(y, doc.rowCount));
   const col = Math.min(doc.columnCount - 1, metrics.colOffsetIndex(tab).colAtOrBefore(x));

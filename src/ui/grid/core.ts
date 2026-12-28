@@ -99,6 +99,9 @@ export interface LayoutSignature {
   hiddenCols: unknown;
   /** The sheet's merged cells; a change replaces the list. */
   merges: unknown;
+  /** The groups drawn beside the rows and over the columns. */
+  rowGroups: unknown;
+  colGroups: unknown;
 }
 
 export class GridCore {

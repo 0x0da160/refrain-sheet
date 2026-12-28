@@ -167,15 +167,14 @@ const columns: Rewrite = (xml, { steps }) => {
     return { xml: own, from, to };
   });
   const map = AxisMap.after(steps.cols);
+  /** Undefined for a new column, too: what it is in the app is written like any change. */
   const settingsOf = (col: number): string | undefined => {
     const old = map.at(col);
     return known.find(({ from, to }) => from <= old && old <= to)?.xml;
   };
   const runs: ColumnRun[] = [];
-  let level: string | undefined;
   for (let col = 0; col <= MAX_COL_INDEX; col++) {
-    const own = map.at(col) < 0 ? grouped(level, settingsOf(nextKnown(map, col))) : settingsOf(col);
-    level = map.at(col) < 0 ? level : own;
+    const own = settingsOf(col);
     const last = runs[runs.length - 1];
     if (own !== undefined && last?.xml === own && last.to === col - 1) {
       last.to = col;
@@ -189,21 +188,6 @@ const columns: Rewrite = (xml, { steps }) => {
   }));
   return now.length === 0 ? null : putTogether({ tag, children: now });
 };
-
-/** The next column from `col` on that the file has. */
-function nextKnown(map: AxisMap, col: number): number {
-  let at = col;
-  while (at <= MAX_COL_INDEX && map.at(at) < 0) at += 1;
-  return at;
-}
-
-/** The settings of a new column between two of one group, which it belongs to; undefined where it is in none. */
-function grouped(before: string | undefined, after: string | undefined): string | undefined {
-  const level = (own: string | undefined): number => numAttr(own ? attrOf(own, 'outlineLevel') : null) ?? 0;
-  return before !== undefined && level(before) > 0 && level(before) === level(after)
-    ? ['style', 'hidden', 'collapsed'].reduce((own, name) => withAttr(own, name, undefined), before)
-    : undefined;
-}
 
 /** A page break is named by how many rows or columns come before it. */
 const pageBreak =

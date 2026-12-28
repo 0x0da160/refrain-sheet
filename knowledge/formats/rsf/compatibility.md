@@ -160,6 +160,12 @@ keys too (see
 release before them shows those rows, columns and worksheets, and saving the
 file there drops the hiding and nothing else.
 
+The groups of rows and columns, `rowGroups` and `columnGroups`, are such keys as
+well (see [json-document.md](json-document.md#groups-of-rows-and-columns)). The
+rows and columns of folded ones are listed as hidden too, so a release before
+them leaves out the same ones. Saving the file there drops the groups and
+nothing else.
+
 The links of a worksheet's cells, `links`, are a new optional key as well (see
 [json-document.md](json-document.md#links)). A release before it shows the text
 of those cells as it looks, and saving the file there drops the links and

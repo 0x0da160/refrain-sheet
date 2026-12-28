@@ -31,7 +31,8 @@ it.
   them, and what is refused so that no value is hidden without a word.
 - [Hidden rows, columns and sheets](hidden-rows-columns-and-sheets.md) — the
   marks that say something is hidden, how it differs from what a filter hides,
-  and what print, sorting and files do with it.
+  groups of rows and columns that fold away, and what print, sorting and files
+  do with it.
 - [Links in cells and on objects](links-in-cells.md) — what a link may lead to, which ones are
   opened and which are only shown, the bar beside the cell, and what editing,
   copying, moving and files do with them.

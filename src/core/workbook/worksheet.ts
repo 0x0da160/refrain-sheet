@@ -6,6 +6,7 @@ import type { CellConditionalFormat } from './conditional/rule';
 import type { CellValidation } from './validation/rule';
 import type { SheetSparklines } from './sparkline/rule';
 import type { HiddenSpans } from './hidden-lines';
+import { type LineGroups, NO_GROUPS } from './line-groups';
 import type { MergedRange } from './merged-cells';
 import type { SheetLinks } from './sheet/links';
 import type { SheetTables } from './sheet/tables';
@@ -89,9 +90,8 @@ export class Worksheet {
 
   /**
    * The block of cells File > Print… prints for this worksheet when "Print
-   * area" is chosen (`print-area.ts`), or null for none. Persisted in the
-   * RSF container (`printArea`), changed only through undoable history
-   * entries, and moved with row/column insertion and deletion.
+   * area" is chosen (`print-area.ts`), or null for none; kept and changed like
+   * {@link merges}.
    */
   printArea: PrintArea | null = null;
 
@@ -103,11 +103,10 @@ export class Worksheet {
   pageSetup: PageSetup | null = null;
 
   /**
-   * Blocks of cells shown as one, none overlapping another (see
-   * `merged-cells.ts`). Persisted in the RSF container (`mergedCells`),
-   * changed only through undoable history entries, and moved with
-   * row/column insertion and deletion. Treat the list as immutable: a
-   * change replaces it.
+   * Blocks of cells shown as one, none overlapping another (`merged-cells.ts`).
+   * Persisted in the RSF container, changed only through undoable history
+   * entries, and moved with row/column insertion and deletion. Treat the list
+   * as immutable: a change replaces it.
    */
   merges: readonly MergedRange[] = [];
 
@@ -120,14 +119,13 @@ export class Worksheet {
   /** The small charts in cells (`sparkline/rule.ts`); kept and changed like {@link merges}. */
   sparklines: SheetSparklines = [];
 
-  /**
-   * Rows and columns a person hid (see `hidden-lines.ts`). Persisted in the
-   * RSF container (`hiddenRows`, `hiddenColumns`), changed only through
-   * undoable history entries, and moved with row/column insertion and
-   * deletion. The rows a filter hides are not among them.
-   */
+  /** Rows and columns a person hid, but not a filter (`hidden-lines.ts`); kept and changed like {@link merges}. */
   hiddenRows: HiddenSpans = [];
   hiddenCols: HiddenSpans = [];
+
+  /** Groups of rows and columns to fold away (`line-groups.ts`); kept and changed like {@link merges}. */
+  rowGroups: LineGroups = NO_GROUPS;
+  colGroups: LineGroups = NO_GROUPS;
 
   /**
    * Conditional-formatting rules, which give a cell a look by the value it
@@ -784,6 +782,8 @@ export class Worksheet {
     copy.sparklines = this.sparklines;
     copy.hiddenRows = this.hiddenRows;
     copy.hiddenCols = this.hiddenCols;
+    copy.rowGroups = this.rowGroups;
+    copy.colGroups = this.colGroups;
     copy.objects = this.objects.slice();
   }
 

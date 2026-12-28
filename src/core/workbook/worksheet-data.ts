@@ -14,13 +14,23 @@ import { MAX_CONDITIONAL_FORMAT_RULES } from './conditional/rule';
 import { isValidSparklines, MAX_SPARKLINES } from './sparkline/rule';
 import type { RsfWorksheetData } from '../rsf/codec';
 import { MAX_SHEET_OBJECTS, validateObject } from './sheet/objects';
-import { tidySpans } from './hidden-lines';
+import { type HiddenSpans, tidySpans } from './hidden-lines';
+import { groupsWith, type LineGroups, NO_GROUPS, tidyGroups } from './line-groups';
 import { tidyMerges } from './merged-cells';
 import { tidyLinks } from './sheet/links';
 import { tidyTables } from './sheet/tables';
 import { tidyPageSetup } from './page-setup';
 import { clipPrintArea } from './print-area';
 import { Worksheet } from './worksheet';
+
+/** What is hidden, and the groups that fold rows and columns away. */
+function adoptHidden(sheet: Worksheet, entry: RsfWorksheetData): void {
+  sheet.hiddenRows = entry.hiddenRows ?? [];
+  sheet.hiddenCols = entry.hiddenColumns ?? [];
+  sheet.rowGroups = entry.rowGroups ?? NO_GROUPS;
+  sheet.colGroups = entry.columnGroups ?? NO_GROUPS;
+  sheet.hidden = entry.hidden === true;
+}
 
 /** Materialize one decoded worksheet record (already validated by the codec). */
 export function worksheetFromData(entry: RsfWorksheetData): Worksheet {
@@ -58,9 +68,7 @@ export function worksheetFromData(entry: RsfWorksheetData): Worksheet {
   sheet.merges = entry.mergedCells ?? [];
   sheet.links = entry.links ?? [];
   sheet.tables = entry.tables ?? [];
-  sheet.hiddenRows = entry.hiddenRows ?? [];
-  sheet.hiddenCols = entry.hiddenColumns ?? [];
-  sheet.hidden = entry.hidden === true;
+  adoptHidden(sheet, entry);
   sheet.validations = entry.validations?.slice() ?? [];
   sheet.conditionalFormats = entry.conditionalFormats?.slice() ?? [];
   sheet.sparklines = entry.sparklines ?? [];
@@ -103,14 +111,25 @@ function displayToData(sheet: Worksheet): RsfWorksheetData['display'] {
   return undefined;
 }
 
-/** What a person hid: rows and columns of the worksheet, and the worksheet itself. */
-function hiddenToData(sheet: Worksheet): Pick<RsfWorksheetData, 'hiddenRows' | 'hiddenColumns' | 'hidden'> {
+/** What a person hid, rows and columns of the worksheet and the worksheet itself, and the groups to fold away. */
+function hiddenToData(
+  sheet: Worksheet,
+): Pick<RsfWorksheetData, 'hiddenRows' | 'hiddenColumns' | 'rowGroups' | 'columnGroups' | 'hidden'> {
   const grid = sheet.kind === 'grid' && sheet.paper === undefined;
   const hiddenRows = grid ? tidySpans(sheet.hiddenRows, sheet.rowCount) : [];
   const hiddenColumns = grid ? tidySpans(sheet.hiddenCols, sheet.columnCount) : [];
+  const { rowGroups, colGroups } = sheet;
+  const groupsOf = (groups: LineGroups, hidden: HiddenSpans, size: number): LineGroups | undefined => {
+    const own = grid ? groupsWith(tidyGroups(groups, size), hidden) : NO_GROUPS;
+    return own.levels.length > 0 || own.buttonBefore ? own : undefined;
+  };
+  const rows = groupsOf(rowGroups, hiddenRows, sheet.rowCount);
+  const columns = groupsOf(colGroups, hiddenColumns, sheet.columnCount);
   return {
     ...(hiddenRows.length > 0 ? { hiddenRows } : {}),
     ...(hiddenColumns.length > 0 ? { hiddenColumns } : {}),
+    ...(rows ? { rowGroups: rows } : {}),
+    ...(columns ? { columnGroups: columns } : {}),
     ...(sheet.hidden ? { hidden: true } : {}),
   };
 }

@@ -141,7 +141,15 @@ class CellReader {
 
   private startRow(row: number, tagLength: number, texts: Texts): void {
     this.row = row;
-    const plain = { row, height: null, custom: false, hidden: false, format: null, outline: false };
+    const plain = {
+      row,
+      height: null,
+      custom: false,
+      hidden: false,
+      format: null,
+      level: 0,
+      collapsed: false,
+    };
     if (tagLength === 0) {
       this.builder.row(plain);
       return;

@@ -100,7 +100,7 @@ read into a **new** `.rsf` spreadsheet tab and never mutated itself.
 What is read: values, formulas, number and date formats, fonts, colors,
 pattern and gradient fills, borders and diagonal lines, alignment, indents,
 rotation, wrapping and shrinking, text with parts of its own font, column widths
-and row heights, merged cells, links, tables, hidden rows, columns and worksheets, frozen panes,
+and row heights, merged cells, links, tables, hidden rows, columns and worksheets, groups of rows and columns, frozen panes,
 zoom, grid lines, tab colors, the print area and page settings, sheet protection, filters, conditional formatting, data validation, comments,
 pictures, shapes, charts, and sparklines. `src/core/interchange/xlsx/` has one module per
 part of the format in `read/`, and `src/core/interchange/xlsx/sheet/build.ts`
@@ -390,6 +390,12 @@ themes.
   the file marks as hidden for good ("very hidden") stays so until it is shown.
   See
   [../ui/hidden-rows-columns-and-sheets.md](../ui/hidden-rows-columns-and-sheets.md).
+- **Groups of rows and columns** are, in the file, a level for each line and a
+  mark on the line next to a folded group (`xlsx/outline.ts`). When a group, what
+  is folded or the place of the buttons changed, or lines came into a group, the
+  levels and marks of the sheet's rows or columns are written; those that are
+  the same stay as they are. Where two groups end together, the mark is the outer
+  one's: that the inner one stays folded in a folded one is not kept there.
 - **What stands in the way of any write** (`XLSX_EDIT_BLOCKS`): a change that
   takes apart what the format keeps in one piece, such as merged cells, a fixed
   array, a table whose columns come from a query, or a pivot table. The dialog

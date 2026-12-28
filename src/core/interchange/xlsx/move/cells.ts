@@ -8,12 +8,12 @@
 import { columnLabel } from '../../../formula';
 import { sliceTimer } from '../../../scheduler';
 import { type Area, areaLabel, contains, readArea } from '../area';
-import { areaAfter, AxisMap, isPushedOut, pointAfter } from '../axis-steps';
+import { areaAfter, isPushedOut, pointAfter } from '../axis-steps';
 import type { FileFormula } from '../file-refs';
 import { areaIn, type Moves } from './xml';
 import { withAttr } from '../raw-xml';
 import { columnAfter } from '../read/sheet';
-import { escapeXml, numAttr, XmlScanner } from '../xml';
+import { escapeXml, XmlScanner } from '../xml';
 
 /** What the caller is told of on the way. */
 export interface CellNews {
@@ -57,7 +57,6 @@ const settled = (pieces: Piece[]): string | Piece[] =>
 /** A row where it is now. */
 interface MovedRow {
   at: number;
-  level: number;
   text: string | Piece[];
 }
 
@@ -131,39 +130,24 @@ export class CellMover {
       }
       row = index;
       const now = pointAfter(moves.steps.rows, row, 'rows');
-      const level = numAttr(scan.attr('outlineLevel')) ?? 0;
       this.pieces = [];
       if (!this.moveRow(row, now)) {
         return null;
       }
       if (now !== null) {
-        rows.push({ at: now, level, text: settled(this.pieces) });
+        rows.push({ at: now, text: settled(this.pieces) });
       }
     }
     if (!scan.closing) {
       return null; // the part ends inside its cells
     }
     rows.sort((a, b) => a.at - b.at);
-    return [head, ...this.withGrouped(rows, head), src.slice(scan.from, scan.to)];
-  }
-
-  /** The rows' text, with new rows in the middle of a group belonging to it. */
-  private withGrouped(rows: readonly MovedRow[], head: string): string[] {
-    const prefix = head.slice(1, head.indexOf('sheetData'));
-    const out: string[] = [];
-    const isNew = AxisMap.after(this.moves.steps.rows);
-    rows.forEach(({ at, level, text }, i) => {
-      const above = i > 0 ? rows[i - 1] : null;
-      for (let row = above && level > 0 && above.level === level ? above.at + 1 : at; row < at; row++) {
-        if (isNew.at(row) < 0) out.push(`<${prefix}row r="${row + 1}" outlineLevel="${level}"/>`);
-      }
-      out.push(
-        typeof text === 'string'
-          ? text
-          : text.map((piece) => (typeof piece === 'string' ? piece : leaderText(piece))).join(''),
-      );
-    });
-    return out;
+    const texts = rows.map(({ text }) =>
+      typeof text === 'string'
+        ? text
+        : text.map((piece) => (typeof piece === 'string' ? piece : leaderText(piece))).join(''),
+    );
+    return [head, ...texts, src.slice(scan.from, scan.to)];
   }
 
   /** Copy what is between the last piece and `to`. */

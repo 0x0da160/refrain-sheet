@@ -8,6 +8,7 @@ import { cellLabel } from '../../../formula';
 import type { FreezePanes } from '../../../workbook/worksheet';
 import { changedLines, type HiddenChange, hiddenNow } from '../hidden-change';
 import { attrOf } from '../move/xml';
+import type { LineOutline, Outline } from '../outline';
 import {
   childOf,
   type ElementSpan,
@@ -20,7 +21,7 @@ import {
   takeApart,
   withAttr,
 } from '../raw-xml';
-import { DEFAULT_WIDTH } from '../sheet/geometry';
+import { DEFAULT_HEIGHT, DEFAULT_WIDTH } from '../sheet/geometry';
 import { argb } from '../write/styles';
 import { boolAttr, numAttr, tag, XmlScanner } from '../xml';
 
@@ -41,6 +42,8 @@ export interface HeadChange {
   /** Column widths in the format's unit; null is the worksheet's usual one. */
   widths?: ReadonlyMap<number, number | null>;
   hiddenCols?: HiddenChange | null;
+  /** The groups of rows and those of columns, null for the ones that stay. */
+  outline?: { readonly rows: Outline | null; readonly cols: Outline | null };
 }
 
 /** The elements before the cells, in the format's order. */
@@ -67,9 +70,10 @@ export function patchHead(
     splices.push(known ? { from: known.from, to: known.to, text } : { from: at, to: at, text });
   };
   const { tabColor, freeze, gridlines, zeros, zoom, filtered, fitted } = change;
-  const { widths = new Map(), hiddenCols = null } = change;
+  const { widths = new Map(), hiddenCols = null, outline } = change;
   const isPlain = !elements.some(({ name }) => name === 'sheetPr');
-  const isOther = [filtered, fitted].some((own) => own !== undefined && (own || !isPlain));
+  const sides = [outline?.rows?.buttonBefore, outline?.cols?.buttonBefore];
+  const isOther = [filtered, fitted, ...sides].some((own) => own !== undefined && (own || !isPlain));
   if (tabColor !== undefined || isOther) {
     put('sheetPr', (xml) => sheetProperties(xml ?? `<${prefix}sheetPr/>`, change));
   }
@@ -85,17 +89,28 @@ export function patchHead(
       return putTogether(views);
     });
   }
-  if (widths.size > 0 || hiddenCols) {
+  if (outline) {
+    const isKnown = elements.some(({ name }) => name === 'sheetFormatPr');
+    if (isKnown || outline.rows?.depth || outline.cols?.depth) {
+      put('sheetFormatPr', (xml) => {
+        let own = xml ?? `<${prefix}sheetFormatPr defaultRowHeight="${DEFAULT_HEIGHT}"/>`;
+        if (outline.rows) own = withAttr(own, 'outlineLevelRow', outline.rows.depth || undefined);
+        if (outline.cols) own = withAttr(own, 'outlineLevelCol', outline.cols.depth || undefined);
+        return own;
+      });
+    }
+  }
+  if (widths.size > 0 || hiddenCols || outline?.cols) {
     const format = elements.find(({ name }) => name === 'sheetFormatPr');
     const own = format && attrOf(src.slice(format.from, format.to), 'defaultColWidth');
     const usual = numAttr(own) ?? DEFAULT_WIDTH;
-    put('cols', (xml) => columnsWith(xml ?? `<${prefix}cols/>`, usual, widths, hiddenCols));
+    put('cols', (xml) => columnsWith(xml ?? `<${prefix}cols/>`, usual, widths, hiddenCols, outline?.cols));
   }
   return splices;
 }
 
-/** The properties `xml` of a sheet with the color of its tab, and whether it is filtered and fitted to pages, as in `change`. */
-export function sheetProperties(xml: string, { tabColor, filtered, fitted }: HeadChange): string {
+/** The properties `xml` of a sheet as in `change`: the color of its tab, its groups, and whether it is filtered and fitted to pages. */
+export function sheetProperties(xml: string, { tabColor, filtered, fitted, outline }: HeadChange): string {
   const properties = takeApart(xml);
   if (tabColor !== undefined) {
     const color = tabColor === null ? null : tag('tabColor', { rgb: argb(tabColor) });
@@ -103,6 +118,16 @@ export function sheetProperties(xml: string, { tabColor, filtered, fitted }: Hea
   }
   if (filtered !== undefined) {
     properties.tag = withAttr(properties.tag, 'filterMode', filtered ? 1 : undefined);
+  }
+  if (outline) {
+    let own = childOf(properties, 'outlinePr') ?? '<outlinePr/>';
+    for (const [name, lines] of [
+      ['summaryBelow', outline.rows],
+      ['summaryRight', outline.cols],
+    ] as const) {
+      if (lines) own = withAttr(own, name, lines.buttonBefore ? 0 : undefined);
+    }
+    setChild(properties, PROPERTIES_ORDER, 'outlinePr', /=/.test(own) ? own : null);
   }
   if (fitted !== undefined) {
     const own = childOf(properties, 'pageSetUpPr') ?? '<pageSetUpPr/>';
@@ -147,13 +172,18 @@ function viewWith(xml: string, { freeze, gridlines, zeros, zoom }: HeadChange): 
   return putTogether(view);
 }
 
-/** What becomes of a column: its width, null being the usual one, and whether it is hidden; undefined: as before. */
+/** What becomes of a column: its width, null being the usual one, whether it is hidden and its groups; undefined: as before. */
 interface ColumnChange {
   width: number | null | undefined;
   hidden: boolean | undefined;
+  /** The groups it is in, when they are to be written. */
+  groups: LineOutline | undefined;
 }
 
-const SAME: ColumnChange = { width: undefined, hidden: undefined };
+const SAME: ColumnChange = { width: undefined, hidden: undefined, groups: undefined };
+
+const sameGroups = (a: LineOutline | undefined, b: LineOutline | undefined): boolean =>
+  a === b || (!!a && !!b && a.outlineLevel === b.outlineLevel && a.collapsed === b.collapsed);
 
 interface Columns {
   from: number;
@@ -163,8 +193,8 @@ interface Columns {
 }
 
 /**
- * `<cols>` with the columns in `widths` (0-based) and `hidden` given theirs and
- * every other setting kept. A changed setting always says a width, if only the
+ * `<cols>` with the columns in `widths` (0-based), `hidden` and `outline` given
+ * theirs and every other setting kept. A changed setting always says a width, if only the
  * `usual` one: without it, some applications show the column with none.
  */
 function columnsWith(
@@ -172,6 +202,7 @@ function columnsWith(
   usual: number,
   widths: ReadonlyMap<number, number | null>,
   hidden: HiddenChange | null,
+  outline: Outline | null = null,
 ): string {
   const list = takeApart(xml);
   const known = list.children
@@ -191,17 +222,20 @@ function columnsWith(
       last?.to === from - 1 &&
       last.xml === setting &&
       last.width === change.width &&
-      last.hidden === change.hidden
+      last.hidden === change.hidden &&
+      sameGroups(last.groups, change.groups)
     ) {
       last.to = to;
-    } else if (setting !== null || typeof change.width === 'number' || change.hidden) {
+    } else if (setting !== null || typeof change.width === 'number' || change.hidden || change.groups) {
       out.push({ from, to, xml: setting, ...change });
     }
   };
-  const changed = [...new Set([...widths.keys(), ...changedLines(hidden)])].sort((a, b) => a - b);
+  const grouped = outline ? groupedColumns(known, outline) : new Set<number>();
+  const changed = [...new Set([...widths.keys(), ...changedLines(hidden), ...grouped])].sort((a, b) => a - b);
   const changeOf = (col: number): ColumnChange => ({
     width: widths.get(col),
     hidden: hiddenNow(hidden, col),
+    groups: outline && grouped.has(col) ? outline.at(col) : undefined,
   });
   let next = 0;
   /** The changed columns before `end` that no setting of the file is about. */
@@ -222,18 +256,21 @@ function columnsWith(
     if (at <= to) add(at, to, setting, SAME);
   }
   addNew(Infinity);
-  const columns = out.map(({ from, to, xml: setting, width, hidden: hides }) => {
+  const columns = out.map(({ from, to, xml: setting, width, hidden: hides, groups }) => {
     let column = takeApart(setting ?? `<${prefix}col/>`).tag;
     column = withAttr(withAttr(column, 'min', from + 1), 'max', to + 1);
     if (hides !== undefined) {
       column = withHidden(column, hides, 'width', 'customWidth');
+    }
+    if (outline && groups) {
+      column = withOutline(column, from, outline);
     }
     if (width !== undefined) {
       column = withAttr(column, 'bestFit', undefined);
       column = withAttr(column, 'width', width ?? undefined);
       column = withAttr(column, 'customWidth', width === null ? undefined : 1);
     }
-    const isChanged = hides !== undefined || width !== undefined;
+    const isChanged = hides !== undefined || width !== undefined || groups !== undefined;
     if (isChanged && saysMore(column) && !attrOf(column, 'width')) {
       column = withAttr(column, 'width', usual);
     }
@@ -241,6 +278,31 @@ function columnsWith(
   });
   list.children = columns.filter(({ xml: column }) => saysMore(column));
   return list.children.length === 0 ? '' : putTogether(list);
+}
+
+/** The columns whose groups are to be written: those that are in one, and those the file has in one. */
+function groupedColumns(known: readonly Columns[], outline: Outline): ReadonlySet<number> {
+  const columns = new Set(outline.lines());
+  for (const { from, to, xml } of known) {
+    const isGrouped =
+      xml !== null && ['outlineLevel', 'collapsed'].some((name) => attrOf(xml, name) !== null);
+    for (let col = from; isGrouped && col <= Math.min(to, outline.size); col++) columns.add(col);
+  }
+  return columns;
+}
+
+/**
+ * The tag of a row or of columns in the groups that `line` is in now. Past the
+ * worksheet's size in the app the file's own stay, but for the mark of a group
+ * that ends there.
+ */
+export function withOutline(tag: string, line: number, outline: Outline): string {
+  if (line > outline.size) {
+    return tag;
+  }
+  const { outlineLevel, collapsed } = outline.at(line);
+  const marked = withAttr(tag, 'collapsed', collapsed ? 1 : undefined);
+  return line === outline.size ? marked : withAttr(marked, 'outlineLevel', outlineLevel);
 }
 
 /** Whether a setting is about more than which columns it is for. */

@@ -46,6 +46,7 @@ import {
 import { fillerNode, malformedFieldTooltip, paintAlign, paintCellStyle, paintJustSaved } from './cell-paint';
 import { spanOf } from './cell-span';
 import { columnTooltip } from './head-types';
+import { markGroups } from './group-marks';
 import { markHiddenBeside } from './hidden-marks';
 import { richTextNodes } from '../rich-text-render';
 import { matchesInValue } from '../../core/search';
@@ -137,6 +138,7 @@ export class CellBuilder {
    */
   private appendHeaderTools(tab: Tab, head: HTMLElement, axis: 'row' | 'col', index: number): void {
     const doc = tab.doc;
+    markGroups(this.core, tab, head, axis, index);
     const gapBefore = markHiddenBeside(this.core, tab, head, axis, index);
     if (isWorkbook(doc) && doc.activeSheet.locked) {
       return;

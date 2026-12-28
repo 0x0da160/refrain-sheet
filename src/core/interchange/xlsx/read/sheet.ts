@@ -50,7 +50,9 @@ export interface RawRow {
   hidden: boolean;
   /** The format of the cells the row does not list, or null. */
   format: number | null;
-  outline: boolean;
+  /** How many groups it is in, and whether one next to it is folded (`outline.ts`). */
+  level: number;
+  collapsed: boolean;
 }
 
 export interface RawSheet {
@@ -196,7 +198,8 @@ export function readRow(scan: XmlScanner, row: number): RawRow {
     custom: boolAttr(scan.attr('customHeight')),
     hidden: boolAttr(scan.attr('hidden')) || height === 0,
     format: boolAttr(scan.attr('customFormat')) ? numAttr(scan.attr('s')) : null,
-    outline: (numAttr(scan.attr('outlineLevel')) ?? 0) > 0,
+    level: numAttr(scan.attr('outlineLevel')) ?? 0,
+    collapsed: boolAttr(scan.attr('collapsed')),
   };
 }
 

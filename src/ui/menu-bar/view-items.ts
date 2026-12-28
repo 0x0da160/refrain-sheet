@@ -33,7 +33,7 @@ export function freezeItems(checks: MenuChecks): MenuItemDef[] {
   ];
 }
 
-/** View > Hidden Rows & Columns: leaving the selected ones out, and showing them again. */
+/** View > Hide & Group Rows and Columns: leaving the selected ones out and showing them again, and their groups. */
 export function hiddenLineItems(): Array<MenuItemDef | 'separator'> {
   return [
     { labelKey: 'menu.hidden.hideRows', command: 'sheet.hideRows' },
@@ -43,6 +43,16 @@ export function hiddenLineItems(): Array<MenuItemDef | 'separator'> {
     { labelKey: 'menu.hidden.showCols', command: 'sheet.showCols' },
     'separator',
     { labelKey: 'menu.hidden.showAll', command: 'sheet.showAllHidden' },
+    'separator',
+    { labelKey: 'menu.groups.groupRows', command: 'sheet.groupRows' },
+    { labelKey: 'menu.groups.ungroupRows', command: 'sheet.ungroupRows' },
+    'separator',
+    { labelKey: 'menu.groups.groupCols', command: 'sheet.groupCols' },
+    { labelKey: 'menu.groups.ungroupCols', command: 'sheet.ungroupCols' },
+    'separator',
+    { labelKey: 'menu.groups.toggle', command: 'sheet.toggleGroup' },
+    { labelKey: 'menu.groups.foldAll', command: 'sheet.foldGroups' },
+    { labelKey: 'menu.groups.openAll', command: 'sheet.openGroups' },
   ];
 }
 

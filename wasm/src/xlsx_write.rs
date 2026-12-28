@@ -54,6 +54,11 @@ const UNKNOWN_NAME: &str = "#NAME?";
 const HEIGHT: u32 = 1 << 8;
 const HIDDEN: u32 = 1 << 9;
 const ALWAYS: u32 = 1 << 10;
+/// How many groups the row is in, in 3 bits from this one on.
+const LEVEL_SHIFT: u32 = 11;
+const LEVEL: u32 = 7 << LEVEL_SHIFT;
+/// The group next to the row is folded.
+const COLLAPSED: u32 = 1 << 14;
 /// Cell flags, in the same bits. A number is one only when it is typed as it would be shown.
 const EXACT: u32 = 1 << 8;
 /// The style's date format cannot draw the number.
@@ -323,7 +328,7 @@ impl SheetWriter {
         let Some(row) = self.row.take() else {
             return Row::default();
         };
-        if row.cells.is_empty() && row.flags & (HEIGHT | HIDDEN | ALWAYS) == 0 {
+        if row.cells.is_empty() && row.flags & (HEIGHT | HIDDEN | ALWAYS | LEVEL | COLLAPSED) == 0 {
             return row;
         }
         let out = self.part.plain();
@@ -339,6 +344,13 @@ impl SheetWriter {
         }
         if row.flags & HIDDEN != 0 {
             out.extend_from_slice(b"\" hidden=\"1");
+        }
+        if row.flags & LEVEL != 0 {
+            out.extend_from_slice(b"\" outlineLevel=\"");
+            out.push(b'0' + ((row.flags & LEVEL) >> LEVEL_SHIFT) as u8);
+        }
+        if row.flags & COLLAPSED != 0 {
+            out.extend_from_slice(b"\" collapsed=\"1");
         }
         if row.cells.is_empty() {
             out.extend_from_slice(b"\"/>");
@@ -705,6 +717,8 @@ mod tests {
             word(FORMULA, 3, ERROR << 4), 0, 0, 5 | 7 << 16,
             word(VALUE, 4, TRUE << 4), 0, 0, 0,
             word(7, 5, SIZED), 0, 0, 4,
+            word(ROW, 0, HIDDEN | 2 << LEVEL_SHIFT), 3, 0, 0,
+            word(ROW, 0, COLLAPSED), 4, 0, 0,
         ];
         let text = "りん😀 5 007x>y#NUM!#CYCLE!/>ab".to_owned();
         sheet.give(words, vec![30.0, -2.5], text);
@@ -725,7 +739,8 @@ mod tests {
              <row r=\"3\" ht=\"30\" customHeight=\"1\" hidden=\"1\"><c r=\"A3\" s=\"2\"/>\
              <c r=\"B3\" s=\"2\"><f>A3*2</f><v>-2.5</v></c><c r=\"C3\" t=\"str\"><f>A3*2</f><v>x&gt;y</v></c>\
              <c r=\"D3\" t=\"e\"><f>A3*2</f><v>#NUM!</v></c><c r=\"E3\" t=\"b\"><v>1</v></c>\
-             <c r=\"F3\"/>ab</row>"
+             <c r=\"F3\"/>ab</row>\
+             <row r=\"4\" hidden=\"1\" outlineLevel=\"2\"/><row r=\"5\" collapsed=\"1\"/>"
         );
         assert_eq!(used, Some((2, 27)));
         assert_eq!(sheet.fits()[0].text, 7);

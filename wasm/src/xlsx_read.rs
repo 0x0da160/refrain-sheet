@@ -538,7 +538,9 @@ impl SheetReader {
                 b"r" if row.is_none() => {
                     row = Some(whole_number(attr.value).ok_or(Stop::Odd)?.checked_sub(1).ok_or(Stop::Odd)?);
                 }
-                b"ht" | b"customHeight" | b"hidden" | b"customFormat" | b"outlineLevel" => says_more = true,
+                b"ht" | b"customHeight" | b"hidden" | b"customFormat" | b"outlineLevel" | b"collapsed" => {
+                    says_more = true;
+                }
                 b"s" | b"spans" => {}
                 name => says_more |= ends_with_name(name, &[b"ht", b"customHeight", b"hidden", b"customFormat", b"s"]),
             }

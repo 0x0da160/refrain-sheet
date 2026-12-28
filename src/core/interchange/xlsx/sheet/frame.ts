@@ -12,8 +12,9 @@ import { type HiddenSpans, spanAt } from '../../../workbook/hidden-lines';
 import type { TextRun } from '../../../workbook/rich-text';
 import { type Area, areaLabel } from '../area';
 import type { StoredFormula } from '../formula-copies';
+import { type LineOutline, type Outline, outlineProperties } from '../outline';
 import { CELL_CHROME, EXTRA_PADDING, halfWidths, pixelsToWidth, PX_PER_POINT, widthToPixels } from '../sizes';
-import { RELATIONSHIP_NS, SPREADSHEET_NS, tag, XML_DECLARATION } from '../xml';
+import { attrs, RELATIONSHIP_NS, SPREADSHEET_NS, tag, XML_DECLARATION } from '../xml';
 import type { PackedPart } from '../zip';
 
 /** Longest text a cell of the format holds. */
@@ -37,6 +38,8 @@ export interface SheetFrame {
   views: string;
   columnCount: number;
   hiddenCols?: HiddenSpans;
+  /** The groups of its rows and columns; left out for none. */
+  outline?: { readonly rows: Outline; readonly cols: Outline };
   /** Set when every row and column is one square of this size, px. */
   paper?: number;
   /** Its cells are fitted to a number of pages when it is printed. */
@@ -67,6 +70,7 @@ export interface RowLook {
   /** The height given to the row, px. */
   height?: number;
   hidden?: boolean;
+  outline?: LineOutline;
   /** Write the row even when it has no cells. */
   always?: boolean;
 }
@@ -167,16 +171,23 @@ export class ColumnWidths {
     return widthToPixels(this.width(col, paper), this.digit);
   }
 
-  xml({ columnCount, paper, hiddenCols = [] }: SheetFrame): string {
+  xml({ columnCount, paper, hiddenCols = [], outline }: SheetFrame): string {
     const width = (col: number): number => this.width(col, paper);
-    const isHidden = (col: number): boolean => spanAt(hiddenCols, col) !== null;
+    const setting = (col: number): string =>
+      attrs({
+        width: width(col),
+        hidden: spanAt(hiddenCols, col) !== null,
+        ...outline?.cols.at(col),
+        customWidth: true,
+      });
     const out: string[] = [];
-    for (let from = 0; from < columnCount;) {
-      const own = width(from);
-      const hidden = isHidden(from);
+    // The button of a group at the sheet's edge is on the column after it.
+    const count = columnCount + (outline?.cols.at(columnCount).collapsed ? 1 : 0);
+    for (let from = 0; from < count;) {
+      const own = setting(from);
       let to = from + 1;
-      while (to < columnCount && width(to) === own && isHidden(to) === hidden) to += 1;
-      out.push(tag('col', { min: from + 1, max: to, width: own, hidden, customWidth: true }));
+      while (to < count && setting(to) === own) to += 1;
+      out.push(`<col${attrs({ min: from + 1, max: to })}${own}/>`);
       from = to;
     }
     return out.length === 0 ? '' : `<cols>${out.join('')}</cols>`;
@@ -197,6 +208,7 @@ export function sheetHead(frame: SheetFrame, { widths, used }: RowsSummary): str
   const dimension = used ? `A1:${cellLabel(used.bottom, used.right)}` : 'A1';
   const properties =
     (frame.tabColor ? tag('tabColor', { rgb: frame.tabColor }) : '') +
+    (frame.outline ? outlineProperties(frame.outline.rows, frame.outline.cols) : '') +
     (frame.fitted ? tag('pageSetUpPr', { fitToPage: true }) : '');
   return (
     `${XML_DECLARATION}<worksheet xmlns="${SPREADSHEET_NS}" xmlns:r="${RELATIONSHIP_NS}">` +
@@ -208,6 +220,8 @@ export function sheetHead(frame: SheetFrame, { widths, used }: RowsSummary): str
       defaultColWidth: widths.width(frame.columnCount, frame.paper),
       defaultRowHeight: frame.paper ? points(frame.paper) : ROW_HEIGHT,
       customHeight: true,
+      outlineLevelRow: frame.outline?.rows.depth || undefined,
+      outlineLevelCol: frame.outline?.cols.depth || undefined,
     }) +
     widths.xml(frame) +
     '<sheetData>'

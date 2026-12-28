@@ -31,11 +31,18 @@ export interface ColumnSetting {
   hidden: boolean;
   /** The index of the format of their blank cells. */
   format: number | null;
+  /** How many groups they are in, and whether one next to them is folded (`outline.ts`). */
+  level: number;
+  collapsed: boolean;
 }
+
+/** What of {@link ColumnSetting} says how much room the columns take. */
+type ColumnRoom = Pick<ColumnSetting, 'from' | 'to' | 'width' | 'hidden'>;
 
 /** A column's width when the file does not say, in characters. */
 export const DEFAULT_WIDTH = 8.43 + 5 / 7;
-const DEFAULT_HEIGHT = 15;
+/** The height of a row when the file does not say, in points. */
+export const DEFAULT_HEIGHT = 15;
 
 /**
  * The width of a column that has none, in characters, by the `<sheetFormatPr>`
@@ -64,6 +71,8 @@ export function readColumns(cols: XmlNode | undefined): ColumnSetting[] {
             width: width || null,
             hidden: boolAttr(node.attrs.hidden) || width === 0,
             format: numAttr(node.attrs.style),
+            level: numAttr(node.attrs.outlineLevel) ?? 0,
+            collapsed: boolAttr(node.attrs.collapsed),
           },
         ];
   });
@@ -99,7 +108,7 @@ export interface RowSizes {
  */
 export function layOut(
   usual: Readonly<Record<string, string>> | undefined,
-  columns: readonly ColumnSetting[],
+  columns: readonly ColumnRoom[],
   { heights, hidden, listed }: RowSizes,
   digit: number,
 ): SheetGeometry {
@@ -177,7 +186,7 @@ export function readGeometry(xml: string, digit: number, change: SizeChange = {}
     columns.find(({ from: first, to }) => first <= col && col <= to);
   const { widths, hiddenCols } = change;
   const changed = [...new Set([...(widths?.keys() ?? []), ...changedLines(hiddenCols ?? null)])].map(
-    (col): ColumnSetting => {
+    (col): ColumnRoom => {
       const known = settingOf(col);
       const width = widths?.get(col);
       return {
@@ -185,7 +194,6 @@ export function readGeometry(xml: string, digit: number, change: SizeChange = {}
         to: col,
         width: width === undefined ? (known?.width ?? null) : width,
         hidden: hiddenNow(hiddenCols ?? null, col) ?? known?.hidden ?? false,
-        format: null,
       };
     },
   );

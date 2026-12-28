@@ -54,7 +54,7 @@ export class ObjectPanes {
     const cols = layout?.stickyCol ?? 0;
     const width = metrics.colOffset(tab, cols);
     const height = metrics.heightIndex(tab).offsetOf(rows);
-    this.head = { x: metrics.headW(tab), y: metrics.rowH(tab) };
+    this.head = { x: metrics.headW(tab), y: metrics.headH(tab) };
     this.edge = { x: cols > 0 ? this.head.x + width : null, y: rows > 0 ? this.head.y + height : null };
     const { left, top, corner } = this.pinned;
     left.hidden = cols === 0;

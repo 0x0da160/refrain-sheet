@@ -12,6 +12,7 @@ import { filtersEqual } from '../../core/workbook/filter';
 import { sameRules } from '../../core/workbook/rules/area';
 import { objectListsEqual } from '../../core/workbook/sheet/objects';
 import { spansEqual } from '../../core/workbook/hidden-lines';
+import { groupsEqual } from '../../core/workbook/line-groups';
 import { mergesEqual, mergeSplitBySort } from '../../core/workbook/merged-cells';
 import { pageSetupsEqual } from '../../core/workbook/page-setup';
 import { printAreasEqual } from '../../core/workbook/print-area';
@@ -92,6 +93,9 @@ function changesSomething(op: Operation): boolean {
   }
   if (op.type === 'hiddenLines') {
     return !spansEqual(op.before, op.after);
+  }
+  if (op.type === 'lineGroups') {
+    return !groupsEqual(op.before, op.after);
   }
   if (op.type === 'pivot') {
     return !pivotLinksEqual(op.before, op.after);
@@ -724,7 +728,8 @@ function applySwapOp(
         | 'merges'
         | 'links'
         | 'tables'
-        | 'hiddenLines';
+        | 'hiddenLines'
+        | 'lineGroups';
     }
   >,
   direction: 'before' | 'after',
@@ -760,6 +765,9 @@ function applySwapOp(
       return;
     case 'hiddenLines':
       doc.setHiddenLinesOn(op.sheetId, op.axis, pick(op));
+      return;
+    case 'lineGroups':
+      doc.setLineGroupsOn(op.sheetId, op.axis, pick(op));
       return;
     case 'merges': {
       doc.setMergesOn(op.sheetId, pick(op));

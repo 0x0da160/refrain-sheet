@@ -3,18 +3,20 @@
  * The mark on a row number or column letter next to rows or columns a person
  * hid: a double line where they are missing, and a button that names them and
  * shows them again. It is on the header that follows them, or on the last one
- * when they end the sheet. Rows a filter hides have no mark: the filter's own
- * buttons say so.
+ * when they end the sheet. Rows a filter hides have no mark, and those of a
+ * folded group only the line: the filter's and the group's own buttons say so.
  */
 import { ChevronsLeftRight, ChevronsUpDown } from 'lucide';
 import { t } from '../../app/i18n';
 import type { Tab } from '../../app/state';
 import { hiddenBeside, hiddenSpansOf } from '../../app/state/hidden-lines';
+import { outsideFolds } from '../../app/state/line-groups';
 import { columnLabel } from '../../core/formula';
 import type { HiddenSpans } from '../../core/workbook/hidden-lines';
 import { partButton } from '../components/button';
 import { createIcon } from '../icon';
 import type { GridCore } from './core';
+import { drawnGroups } from './group-marks';
 
 /** As many hidden blocks as a mark's label names; more are only counted. */
 const NAMED_BLOCKS = 3;
@@ -66,15 +68,23 @@ export function markHiddenBeside(
   }
   const before = hiddenBeside(core.state, tab, axis, line, -1).lines;
   const after = hiddenBeside(core.state, tab, axis, line, 1);
+  /** The button of a folded group shows its lines again. */
+  const unsaid = (lines: HiddenSpans): HiddenSpans =>
+    drawnGroups(tab, axis) ? outsideFolds(tab, axis, lines) : lines;
+  const [own, last] = [unsaid(before), unsaid(after.lines)];
   if (before.length > 0) {
     head.classList.add('gap-before');
-    head.append(markButton(core, tab, axis, before));
+  }
+  if (own.length > 0) {
+    head.append(markButton(core, tab, axis, own));
   }
   if (after.lines.length > 0 && after.next === null) {
-    const button = markButton(core, tab, axis, after.lines);
-    button.classList.add('head-hidden-after');
     head.classList.add('gap-after');
-    head.append(button);
+    if (last.length > 0) {
+      const button = markButton(core, tab, axis, last);
+      button.classList.add('head-hidden-after');
+      head.append(button);
+    }
   }
   return before.length > 0;
 }

@@ -156,7 +156,7 @@
   z-index: 8;
   box-sizing: border-box;
   /* Exactly as tall as the column-header row it extends, at every zoom. */
-  height: var(--grid-row-height);
+  height: calc(var(--grid-row-height) + var(--group-cols, 0px));
   border-left: none;
   border-radius: 0 var(--radius-md) var(--radius-md) 0;
 }
@@ -331,10 +331,8 @@
 
 .col-resize-handle {
   position: absolute;
-  top: 0;
-  right: -3px;
+  inset: var(--group-cols, 0px) -3px 0 auto;
   width: 7px;
-  height: 100%;
   cursor: col-resize;
   z-index: 4;
   touch-action: none;
@@ -646,7 +644,7 @@
 /* Grid paper (src/core/workbook/grid-paper.ts): column letters in small
    type, cut rather than ellipsized, so the narrow squares stay readable. */
 .grid-paper .vcell.vhead {
-  padding: 0;
+  padding: var(--group-cols, 0px) 0 0;
   font-size: calc(9px * var(--sheet-zoom, 1));
   text-overflow: clip;
 }
@@ -736,7 +734,7 @@
 }
 
 .vhead > .head-grip {
-  top: 0;
+  top: var(--group-cols, 0px);
   left: 50%;
   transform: translateX(-50%);
   width: min(20px, calc(100% - 8px));
@@ -751,7 +749,7 @@
 
 .vrowhead > .head-grip {
   top: 50%;
-  left: 0;
+  left: var(--group-rows, 0px);
   transform: translateY(-50%);
   width: 7px;
   height: min(20px, 100%);
@@ -826,32 +824,32 @@
 }
 
 .vhead.gap-before::before {
-  inset: 0 auto 0 0;
+  inset: var(--group-cols, 0px) auto 0 0;
   border-left-width: 3px;
 }
 
 .vhead.gap-after::before {
-  inset: 0 0 0 auto;
+  inset: var(--group-cols, 0px) 0 0 auto;
   border-right-width: 3px;
 }
 
 .vrowhead.gap-before::before {
-  inset: 0 0 auto;
+  inset: 0 0 auto var(--group-rows, 0px);
   border-top-width: 3px;
 }
 
 .vrowhead.gap-after::before {
-  inset: auto 0 0;
+  inset: auto 0 0 var(--group-rows, 0px);
   border-bottom-width: 3px;
 }
 
 /* The only shown row or column, with hidden ones on both sides. */
 .vhead.gap-before.gap-after::before {
-  inset: 0;
+  inset: var(--group-cols, 0px) 0 0;
 }
 
 .vrowhead.gap-before.gap-after::before {
-  inset: 0;
+  inset: 0 0 0 var(--group-rows, 0px);
 }
 
 .head-hidden {
@@ -873,19 +871,97 @@
 }
 
 .vhead > .head-hidden {
-  inset: 0 auto 0 3px;
+  inset: var(--group-cols, 0px) auto 0 3px;
 }
 
 .vhead > .head-hidden-after {
-  inset: 0 8px 0 auto;
+  inset: var(--group-cols, 0px) 8px 0 auto;
 }
 
 .vrowhead > .head-hidden {
-  inset: 0 auto 0 8px;
+  inset: 0 auto 0 calc(var(--group-rows, 0px) + 8px);
 }
 
 .vrowhead.gap-before > .head-hidden-after {
-  left: 26px;
+  left: calc(var(--group-rows, 0px) + 26px);
+}
+
+/* Groups of rows and columns (src/ui/grid/group-marks.ts), in the room the
+   grid keeps for them beside the row numbers (`--group-rows`) and over the
+   column letters (`--group-cols`): a lane per level, the outermost first, with
+   a line along each group that is open and the button that folds or opens it
+   on the row or column next to it. */
+.vcell.vhead {
+  padding-top: calc(var(--group-cols, 0px) + 3px * var(--sheet-zoom, 1));
+}
+
+.group-line,
+.group-button {
+  position: absolute;
+  --lane-at: calc(var(--lane) * var(--group-lane));
+}
+
+.group-line {
+  border: 0 solid var(--canvas-text-muted);
+  pointer-events: none;
+}
+
+.vrowhead > .group-line {
+  inset: 0 auto 0 calc(var(--lane-at) + var(--group-lane) / 2);
+  width: 5px;
+  border-left-width: 1px;
+}
+
+.vrowhead > .group-line.starts {
+  top: 4px;
+  border-top-width: 1px;
+}
+
+.vrowhead > .group-line.ends {
+  bottom: 4px;
+  border-bottom-width: 1px;
+}
+
+.vhead > .group-line {
+  inset: calc(var(--lane-at) + var(--group-lane) / 2) 0 auto 0;
+  height: 5px;
+  border-top-width: 1px;
+}
+
+.vhead > .group-line.starts {
+  left: 4px;
+  border-left-width: 1px;
+}
+
+.vhead > .group-line.ends {
+  right: 4px;
+  border-right-width: 1px;
+}
+
+.group-button {
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  background: inherit;
+  border: 0;
+  color: var(--canvas-header-text);
+  cursor: pointer;
+}
+
+.group-button:hover {
+  color: var(--canvas-selection-border);
+}
+
+.vrowhead > .group-button {
+  inset: 0 auto 0 var(--lane-at);
+  width: var(--group-lane);
+}
+
+.vhead > .group-button {
+  inset: var(--lane-at) 0 auto;
+  height: var(--group-lane);
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -944,7 +1020,7 @@
    filled when the column carries criteria. */
 .filter-indicator {
   position: absolute;
-  top: 50%;
+  top: calc(50% + var(--group-cols, 0px) / 2);
   /* Clear of the column's right-boundary + (8px into the header). */
   right: max(9px, 6px * var(--sheet-zoom, 1));
   transform: translateY(-50%);

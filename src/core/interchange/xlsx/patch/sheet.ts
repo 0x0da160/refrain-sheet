@@ -19,7 +19,8 @@ import { sameValue } from '../result-check';
 import { textElement } from '../write/shared-strings';
 import { eachLine, type RowVisibility } from '../hidden-change';
 import { hidesOtherRows } from '../sheet/geometry';
-import { type HeadChange, patchHead, withHidden } from './sheet-head';
+import type { Outline } from '../outline';
+import { type HeadChange, patchHead, withHidden, withOutline } from './sheet-head';
 import { columnAfter, readRoot, scalarValue } from '../read/sheet';
 import { cached, formulaCell, PICTURE, pictureCell, typeOf } from '../write/sheet';
 import { attrs, boolAttr, escapeXml, numAttr, XmlScanner } from '../xml';
@@ -254,9 +255,9 @@ class SheetPatcher {
   private rowsToWrite(): number[] {
     const { cells, heights, rows } = this.patch;
     const shown = this.othersHidden && rows ? eachLine(rows.show) : [];
-    return [...new Set([...cells.keys(), ...heights.keys(), ...(rows?.hide ?? []), ...shown])].sort(
-      (a, b) => a - b,
-    );
+    const grouped = this.outline ? [...this.outline.lines()].filter((row) => row <= LAST_ROW) : [];
+    const known = [...cells.keys(), ...heights.keys(), ...(rows?.hide ?? []), ...shown, ...grouped];
+    return [...new Set(known)].sort((a, b) => a - b);
   }
 
   /**
@@ -315,7 +316,7 @@ class SheetPatcher {
       }
       const changes = this.patch.cells.has(row) || this.patch.heights.has(row);
       if (!changes && this.staleHere.length === 0 && this.orphans.size === 0) {
-        if (this.patch.rows) {
+        if (this.patch.rows || this.outline) {
           const { tag } = this;
           const now = this.shown(tag, row);
           if (now !== tag) this.splice(scan.from, scan.to, now);
@@ -372,20 +373,27 @@ class SheetPatcher {
       const cells = this.newCells(row, edits, null);
       const hidden = this.patch.isHidden(row);
       const own = this.withHeight(this.named(`<row${attrs({ r: row + 1 })}>`), row, false, edits);
-      const tag = hidden ? withAttr(own, 'hidden', 1) : own;
+      const grouped = this.outline ? withOutline(own, row, this.outline) : own;
+      const tag = hidden ? withAttr(grouped, 'hidden', 1) : grouped;
       if (cells !== '') {
         out += tag + cells + this.named('</row>');
-      } else if (this.patch.heights.get(row) != null || hidden !== this.othersHidden) {
+      } else if (grouped !== own || this.patch.heights.get(row) != null || hidden !== this.othersHidden) {
         out += `${tag.slice(0, -1)}/>`;
       }
     }
     return out;
   }
 
-  /** The row's tag, hidden or shown as it is now. */
+  /** The groups of the rows, when they are to be written. */
+  private get outline(): Outline | null {
+    return this.patch.head.outline?.rows ?? null;
+  }
+
+  /** The row's tag, hidden or shown and in the groups it is in now. */
   private shown(tag: string, row: number): string {
     const hidden = this.patch.rows?.now(row);
-    return hidden === undefined ? tag : withHidden(tag, hidden, 'ht', 'customHeight');
+    const own = hidden === undefined ? tag : withHidden(tag, hidden, 'ht', 'customHeight');
+    return this.outline ? withOutline(own, row, this.outline) : own;
   }
 
   /** The row's tag with the height it is given, or one that fits what `edits` make of its cells. */

@@ -1794,6 +1794,50 @@ const looked: Array<[number, number, CellStyle]> = [
 ];
 const newCases: FixtureCase[] = [
   {
+    // Groups of rows and columns (`rowGroups`, `columnGroups`), one inside
+    // another. The folded ones are among the hidden rows and columns too.
+    file: 'line-groups.rsf',
+    engine: 'wasm',
+    encodes: true,
+    data: {
+      delimiter: ',',
+      activeSheetId: 's1',
+      sheets: [
+        {
+          id: 's1',
+          name: '内訳',
+          rowCount: 12,
+          columnCount: 8,
+          cells: [
+            [0, 0, '合計'],
+            [0, 1, '=SUM(B2:B12)'],
+            [1, 0, '東京'],
+            [2, 1, '120'],
+          ],
+          hiddenRows: [{ from: 2, to: 4 }],
+          hiddenColumns: [{ from: 3, to: 5 }],
+          rowGroups: {
+            levels: [
+              { lines: [{ from: 1, to: 6 }], folded: [] },
+              {
+                lines: [
+                  { from: 2, to: 4 },
+                  { from: 6, to: 6 },
+                ],
+                folded: [{ from: 2, to: 4 }],
+              },
+            ],
+            buttonBefore: true,
+          },
+          columnGroups: {
+            levels: [{ lines: [{ from: 3, to: 5 }], folded: [{ from: 3, to: 5 }] }],
+            buttonBefore: false,
+          },
+        },
+      ],
+    },
+  },
+  {
     file: 'looks.rsf',
     engine: 'wasm',
     encodes: true,

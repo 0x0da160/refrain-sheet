@@ -11,7 +11,7 @@
  * keys `hiddenRows` and `hiddenColumns` as `"3:5"` and `"C:E"`, and moved with
  * inserted, deleted and moved rows and columns.
  */
-import { columnLabel } from '../formula';
+import { columnIndex, columnLabel } from '../formula';
 
 /** Lines `from` to `to`, both hidden, counted from 0. */
 export interface HiddenSpan {
@@ -181,4 +181,12 @@ export function hiddenLines(spans: HiddenSpans): ReadonlySet<number> {
 export function spanToText({ from, to }: HiddenSpan, axis: 'row' | 'col'): string {
   const name = (line: number): string => (axis === 'row' ? String(line + 1) : columnLabel(line));
   return `${name(from)}:${name(to)}`;
+}
+
+/** Reads {@link spanToText}, spelled just as it writes it; null for anything else. */
+export function spanFromText(text: unknown, axis: 'row' | 'col'): HiddenSpan | null {
+  const ends = typeof text === 'string' ? text.split(':') : [];
+  const [from, to] = [0, 1].map((i) => (axis === 'row' ? Number(ends[i]) - 1 : columnIndex(ends[i] ?? '')));
+  const inOrder = from >= 0 && from <= to && to < Number.MAX_SAFE_INTEGER;
+  return inOrder && spanToText({ from, to }, axis) === text ? { from, to } : null;
 }

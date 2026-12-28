@@ -8,6 +8,11 @@
   padding-right: calc(26px * var(--sheet-zoom, 1));
 }
 
+/* A narrow column has no such room (narrow-columns.ts): the button is over the text. */
+.vcell.narrow.has-filter-button {
+  padding-right: calc(var(--cell-side, 6px) * var(--sheet-zoom, 1));
+}
+
 /* A real <button> (outside the Tab order: the grid owns Tab; Alt+Down on
    the cell is the keyboard route). A small square, borderless tile at rest
    so it sits quietly in the header; tinted like a selected header once the

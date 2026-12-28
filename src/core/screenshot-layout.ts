@@ -97,9 +97,10 @@ export interface StyledImageLayout {
 
 /**
  * Resolve one cell's appearance exactly as `Grid.paintCell` does: a border
- * side is only painted directly on the sheet's first row/column, since every
+ * side is only painted directly in the first row/column, since every
  * other shared edge is already resolved (and painted once) from the
- * neighboring cell's opposite side. A cell with no alignment of its own
+ * neighboring cell's opposite side. That neighbor is not in the picture for
+ * its `first` row and column, which have the line for it. A cell with no alignment of its own
  * sits where `autoAlign` puts its value, as on screen. A merged cell ends at
  * the `edges` of its block, and has those of its last row and column.
  */
@@ -108,8 +109,13 @@ function resolveCellVisualStyle(
   row: number,
   col: number,
   edges: CellEdges,
+  first: { row: boolean; col: boolean },
 ): CellVisualStyle {
   const style = source.getStyle(row, col);
+  const isShown = (spans: HiddenSpans | undefined, at: number): boolean =>
+    at >= 0 && !spanAt(spans ?? [], at);
+  const above = first.row && isShown(source.hiddenRows, row - 1) ? source.getStyle(row - 1, col) : null;
+  const before = first.col && isShown(source.hiddenCols, col - 1) ? source.getStyle(row, col - 1) : null;
   const lastRow = edges.bottom === row ? style : source.getStyle(edges.bottom, col);
   const lastCol = edges.right === col ? style : source.getStyle(row, edges.right);
   const below = edges.below < source.rowCount ? source.getStyle(edges.below, col) : null;
@@ -132,8 +138,14 @@ function resolveCellVisualStyle(
     backgroundColor,
     lineRight: gridlineOver(backgroundColor, right?.backgroundColor),
     lineBottom: gridlineOver(backgroundColor, below?.backgroundColor),
-    borderTop: edges.onTop ? borderSideValue(style, 'borderTop') : null,
-    borderLeft: edges.onLeft ? borderSideValue(style, 'borderLeft') : null,
+    borderTop:
+      edges.onTop || first.row
+        ? resolveSharedBorder(borderSideValue(above, 'borderBottom'), borderSideValue(style, 'borderTop'))
+        : null,
+    borderLeft:
+      edges.onLeft || first.col
+        ? resolveSharedBorder(borderSideValue(before, 'borderRight'), borderSideValue(style, 'borderLeft'))
+        : null,
     borderBottom: resolveSharedBorder(
       borderSideValue(lastRow, 'borderBottom'),
       borderSideValue(below, 'borderTop'),
@@ -171,7 +183,8 @@ export function layoutStyledRangeForImage(
       const span = block ?? { top: r, left: c, bottom: r, right: c };
       const { top, left } = span;
       row.push(source.getDisplayValue(top, left));
-      styleRow.push(resolveCellVisualStyle(source, top, left, edgesPast(span, hiddenRows, hiddenCols)));
+      const edges = edgesPast(span, hiddenRows, hiddenCols);
+      styleRow.push(resolveCellVisualStyle(source, top, left, edges, { row: i === 0, col: j === 0 }));
     });
     matrix.push(row);
     styles.push(styleRow);

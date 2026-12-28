@@ -514,9 +514,7 @@ export class StructuralOpsState {
     const name = `${base}${RSF_EXTENSION}`;
     // `prebuilt` comes from the time-sliced conversion of large documents
     // (identical content, collected with progress instead of one long loop).
-    const doc = prebuilt ?? RsfDocument.fromLossless(tab.doc, name, defaultSheetName(), getLocale());
-    keepSortFilter(tab.doc, doc);
-    doc.name = name;
+    const doc = workbookOfTable(tab, tab.doc, name, prebuilt);
     tab.doc = doc;
     tab.name = name;
     tab.handle = null;
@@ -541,9 +539,7 @@ export class StructuralOpsState {
     }
     const base = tableFileBaseName(tab.name);
     const name = `${base}${RSF_EXTENSION}`;
-    const doc = prebuilt ?? RsfDocument.fromLossless(tab.doc, name, defaultSheetName(), getLocale());
-    keepSortFilter(tab.doc, doc);
-    doc.name = name;
+    const doc = workbookOfTable(tab, tab.doc, name, prebuilt);
     doc.markUnsaved();
     this.state.addTab(name, doc, null);
     return doc;
@@ -575,16 +571,14 @@ export class StructuralOpsState {
 
   /**
    * Turn wrapping on/off for the active tab. Purely visual: it never changes
-   * document content, CSV bytes, or the dirty state. The choice also becomes
-   * the last-used value (the fallback when no level specifies one), and an RSF
-   * worksheet remembers it — the narrowest level, so it wins — for
-   * persistence with the next save.
+   * document content, CSV bytes, or the dirty state. A worksheet remembers the
+   * choice (the narrowest level, so it wins) for persistence with the next
+   * save. For a CSV table, which has nowhere to keep it, it becomes the
+   * last-used value, which the next CSV table opens with.
    */
   setWrapCells(wrap: boolean): void {
     const tab = this.state.activeTab;
-    // A Markdown/JSON/YAML/text worksheet's wrap is its own; it is not the
-    // grid's last-used value.
-    if (!(tab && isWorkbook(tab.doc) && tab.doc.activeSheet.kind !== 'grid')) {
+    if (!(tab && isWorkbook(tab.doc))) {
       setWrapCellsPreference(wrap);
     }
     if (!tab) {
@@ -770,6 +764,20 @@ export class StructuralOpsState {
       tab.freeze = null;
     }
   }
+}
+
+/** The CSV table of `tab` as a workbook that shows it as before: sorted, filtered, and wrapped when it was. */
+function workbookOfTable(
+  tab: Tab,
+  from: LosslessDocument,
+  name: string,
+  prebuilt?: RsfDocument,
+): RsfDocument {
+  const doc = prebuilt ?? RsfDocument.fromLossless(from, name, defaultSheetName(), getLocale());
+  keepSortFilter(from, doc);
+  if (tab.wrapCells) doc.displayWrap = true;
+  doc.name = name;
+  return doc;
 }
 
 /**

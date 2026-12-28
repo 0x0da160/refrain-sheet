@@ -199,7 +199,7 @@
   /* The lines are a cell's own where a fill covers them (cell-paint.ts). */
   border-right: 1px solid var(--line-right, var(--canvas-grid));
   border-bottom: 1px solid var(--line-bottom, var(--canvas-grid));
-  padding: calc(3px * var(--sheet-zoom, 1)) calc(6px * var(--sheet-zoom, 1));
+  padding: calc(3px * var(--sheet-zoom, 1)) calc(var(--cell-side, 6px) * var(--sheet-zoom, 1));
   /* Resolved from the *inherited* (zoom-scaled) row height, so the line box
      tracks the row height at every zoom level. */
   line-height: calc(var(--grid-row-height) - 1px - 6px * var(--sheet-zoom, 1));
@@ -697,6 +697,38 @@
 
 .merge-cut.colpin-edge {
   border-right: 1px solid var(--canvas-grid-strong);
+}
+
+/* Where the lines around the cells meet (src/ui/grid/line-joints.ts): over
+   the cells of the row, under what marks the selected ones. Those of the
+   pinned columns stay with them. */
+.line-joint {
+  position: absolute;
+  box-sizing: content-box;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+
+/* After the merged cell it is at the corner of. */
+.merge-row > .line-joint {
+  z-index: 1;
+}
+
+.line-joints {
+  position: sticky;
+  z-index: 3;
+  flex: none;
+  width: 0;
+  height: 100%;
+}
+
+.vcell:is(.selected, .anchor, .range-edge-below, .range-edge-after) {
+  z-index: 1;
+}
+
+.vcell.colpin:is(.selected, .anchor, .range-edge-below, .range-edge-after) {
+  z-index: 3;
 }
 
 /* Row/column header hover tools (see `CellBuilder.appendHeaderTools`): a

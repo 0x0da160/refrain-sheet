@@ -63,6 +63,7 @@ really is internal, rather than inventing an entry to satisfy it.
 - A column narrower than the space around a cell's text no longer pushes the cells after it to the right, away from the merged cells, the lines and the column headings. The same goes for a narrow column with a filter button or an icon.
 - A single character shows whole in a narrow column, such as those of a form drawn on small squares. It was cut with "…".
 - Copy as Image of a box includes the lines at its top and its left. They were left out unless the box was in the first row or column of the worksheet.
+- Replace in a formatted Markdown document no longer adds a "|" to a table row whose first cell starts with ">".
 
 ## [0.13.4] - 2026-12-26
 

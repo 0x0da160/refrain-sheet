@@ -169,6 +169,18 @@ describe('replacing shown text', () => {
     expect(replaceAll(table, '|', '')).toBe('|h|\n|---|\n|ab\n|');
   });
 
+  it('takes a ">" in a row of a table that is not quoted for the text of its first cell', () => {
+    const table = '| h | h |\n| --- | --- |\n> | a |\n> a | b |';
+    expect(shownMarkdown(table).text).toBe('h\th\n>\ta\n> a\tb');
+    expect(replaceAll(table, '>', '>')).toBe(table);
+    expect(replaceAll(table, 'a', '')).toBe('| h | h |\n| --- | --- |\n> |  |\n>  | b |');
+    expect(replaceAll('|h|\n|---|\n> a\\|b', '|', '/')).toBe('|h|\n|---|\n|> a/b');
+    // In a quote the first ">" is its mark, and only the next one is text.
+    const quote = '> | h | h |\n> | --- | --- |\n> > | a |';
+    expect(replaceAll(quote, '>', '>')).toBe(quote);
+    expect(replaceAll(quote, '>', '')).toBe('> | h | h |\n> | --- | --- |\n> | | a |');
+  });
+
   it('never joins the lines a match runs over', () => {
     expect(replaceAll('# one\n\n- two', 'one\\ntwo', 'both', true)).toBe('# both\n\n- ');
     expect(replaceAll('one\n\ntwo', '\\n', '!', true)).toBe('one!\n\ntwo');
@@ -237,7 +249,7 @@ describe('shown text of any source', () => {
           if (piece.text === '\n') {
             expect(written).toMatch(/^<br\s*\/?>$/i);
           } else {
-            expect(written).toBe(piece.cell && piece.text === '|' ? '\\|' : piece.text);
+            expect(written).toBe(piece.row !== undefined && piece.text === '|' ? '\\|' : piece.text);
           }
           expect(piece.at).toBeGreaterThanOrEqual(end);
           end = piece.at + piece.size;
@@ -261,9 +273,10 @@ describe('shown text of any source', () => {
         fc.constantFrom('|', ' | '),
         fc.constantFrom('', '|'),
         fc.constantFrom('', '|'),
-        fc.constantFrom('', '> '),
+        fc.constantFrom('', '>', '> '), // the text of the first cell here, not a quote mark
       )
-      .map(([cells, between, start, end, quote]) => quote + start + cells.join(between) + end);
+      .map(([cells, between, start, end, sign]) => sign + start + cells.join(between) + end);
+    const quote = fc.constantFrom('', '> ');
     const text = fc
       .array(fc.constantFrom('\\', '|', ' ', '\n', '\t', 'c'), { maxLength: 3 })
       .map((parts) => parts.join(''));
@@ -272,12 +285,17 @@ describe('shown text of any source', () => {
         .text.split('\n')
         .map((shown) => shown.split('\t').length);
     await fc.assert(
-      fc.property(row, text, fc.constantFrom('a', '\\', '|', '[^\\t\\n]+'), (cells, replacement, pattern) => {
-        const quote = cells.startsWith('> ') ? '> ' : '';
-        const table = `${quote}| h | h |\n${quote}|---|---|\n${cells}`;
-        const regex = pattern.length > 1;
-        expect(columns(replaceAll(table, pattern, replacement, regex))).toEqual(columns(table));
-      }),
+      fc.property(
+        quote,
+        row,
+        text,
+        fc.constantFrom('a', '>', '\\', '|', '[^\\t\\n]+'),
+        (mark, cells, replacement, pattern) => {
+          const table = `${mark}| h | h |\n${mark}|---|---|\n${mark}${cells}`;
+          const regex = pattern.length > 1;
+          expect(columns(replaceAll(table, pattern, replacement, regex))).toEqual(columns(table));
+        },
+      ),
       { numRuns: 5000 },
     );
   });

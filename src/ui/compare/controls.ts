@@ -178,6 +178,19 @@ export function controlBar(
   );
 }
 
+/** How much of the end of a long name is never cut off. */
+const NAME_END = 14;
+
+/** A file name whose end stays readable: two compared files often differ only there. */
+function shortenable(name: string): HTMLElement {
+  const letters = Array.from(name);
+  const end = letters.length > NAME_END * 2 ? letters.splice(-NAME_END) : [];
+  return el('span', { className: 'compare-file-label' }, [
+    el('span', { className: 'compare-file-start', text: letters.join('') }),
+    el('span', { text: end.join('') }),
+  ]);
+}
+
 function fileName(
   file: ComparedFile,
   side: CompareSide,
@@ -187,22 +200,25 @@ function fileName(
   const name = comparedName(file);
   const doc = comparedDocument(file);
   const written = writtenAs(file);
-  const about: string[] = [];
+  const about: Node[] = [];
   if (isWorkbook(doc) && doc.sheets.length > 1) {
-    about.push(comparedSheet(file)?.name ?? '');
+    about.push(el('span', { className: 'compare-file-sheet', text: comparedSheet(file)?.name ?? '' }));
   }
   if (written) {
-    about.push(t(`encoding.${written.encoding}`), t(`compare.lineEndings.${written.lineEndings}`));
+    const text = [t(`encoding.${written.encoding}`), t(`compare.lineEndings.${written.lineEndings}`)];
+    about.push(el('span', { className: 'compare-file-about', text: text.join(' · ') }));
   }
+  const open = linkButton({
+    label: name,
+    className: 'compare-file-name',
+    attrs: { id: `compare-file-${side}`, 'data-tooltip': t('compare.openFile', { name }) },
+    onClick: () => actions.openFile(side),
+  });
+  open.querySelector('.button-label')?.replaceChildren(shortenable(name));
   return el('div', { className: `compare-file ${side}` }, [
     kindBadge(side === 'left' ? 'removed' : 'added', palette, t(`compare.${side}`)),
-    linkButton({
-      label: name,
-      className: 'compare-file-name',
-      attrs: { id: `compare-file-${side}`, 'data-tooltip': t('compare.openFile', { name }) },
-      onClick: () => actions.openFile(side),
-    }),
-    el('span', { className: 'compare-file-about', text: about.join(' · ') }),
+    open,
+    ...about,
   ]);
 }
 

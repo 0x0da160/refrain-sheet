@@ -72,7 +72,10 @@ export class WelcomeScreen {
           this.newGroup(),
           this.sampleGroup(),
         ]),
-        el('p', { className: 'welcome-drop', text: t(isCommandAvailable('data.compareDiff') ? 'welcome.dropCompare' : 'welcome.drop') }),
+        el('p', {
+          className: 'welcome-drop',
+          text: t(isCommandAvailable('data.compareDiff') ? 'welcome.dropCompare' : 'welcome.drop'),
+        }),
       ]),
     );
     // The recent files go above the rest, so the screen waits a moment for

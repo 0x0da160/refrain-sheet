@@ -63,13 +63,38 @@ function joinStretches(words: readonly string[], same: Uint8Array): Stretch[] {
   return out;
 }
 
-/** What stands between the common start and the common end of two long texts. */
-function compareEnds(left: string, right: string): { left: Stretch[]; right: Stretch[] } {
+/** How many characters two texts share at their start, and then at their end. */
+function sharedEnds(left: string, right: string): { start: number; end: number } {
   const shorter = Math.min(left.length, right.length);
   let start = 0;
   while (start < shorter && left[start] === right[start]) start++;
   let end = 0;
   while (end < shorter - start && left[left.length - 1 - end] === right[right.length - 1 - end]) end++;
+  return { start, end };
+}
+
+/** Whether `text` would be cut inside one character at `i`. */
+const splitsCharacter = (text: string, i: number): boolean => /^[\udc00-\udfff]/.test(text.slice(i, i + 1));
+
+/**
+ * Two values without most of a long start and end that they share, so that a
+ * place with room for a few words shows where they differ. `kept` characters of
+ * each stay beside the difference.
+ */
+export function aroundDifference(left: string, right: string, kept = 8): { left: string; right: string } {
+  const { start, end } = sharedEnds(left, right);
+  let from = start > kept * 2 ? start - kept : 0;
+  if (splitsCharacter(left, from)) from--;
+  let until = end > kept * 2 ? end - kept : 0;
+  if (splitsCharacter(left, left.length - until)) until--;
+  const cut = (text: string): string =>
+    (from > 0 ? '…' : '') + text.slice(from, text.length - until) + (until > 0 ? '…' : '');
+  return { left: cut(left), right: cut(right) };
+}
+
+/** What stands between the common start and the common end of two long texts. */
+function compareEnds(left: string, right: string): { left: Stretch[]; right: Stretch[] } {
+  const { start, end } = sharedEnds(left, right);
   const cut = (text: string): Stretch[] =>
     [
       { text: text.slice(0, start), same: true },

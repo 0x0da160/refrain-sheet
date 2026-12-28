@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 import { describe, expect, it } from 'vitest';
-import { compareLines, compareWords, linesOf } from '../../../src/core/compare/lines';
+import { aroundDifference, compareLines, compareWords, linesOf } from '../../../src/core/compare/lines';
 
 const kinds = async (left: string, right: string, options = {}): Promise<string[]> =>
   (await compareLines(left, right, options)).steps.map((step) => step.kind);
@@ -51,5 +51,31 @@ describe('compareWords', () => {
     const { left, right } = compareWords(`${long}a${long}`, `${long}b${long}`);
     expect(changed(left)).toEqual(['a']);
     expect(changed(right)).toEqual(['b']);
+  });
+});
+
+describe('aroundDifference', () => {
+  it('cuts a long start and end that two values share', () => {
+    const start = 'a'.repeat(50);
+    const end = 'z'.repeat(50);
+    expect(aroundDifference(`${start}old${end}`, `${start}new one${end}`)).toEqual({
+      left: `…${'a'.repeat(8)}old${'z'.repeat(8)}…`,
+      right: `…${'a'.repeat(8)}new one${'z'.repeat(8)}…`,
+    });
+  });
+
+  it('leaves short values whole', () => {
+    expect(aroundDifference('Order 1001 paid', 'Order 1002 paid')).toEqual({
+      left: 'Order 1001 paid',
+      right: 'Order 1002 paid',
+    });
+  });
+
+  it('never cuts one character in two', () => {
+    const start = `${'x😀'.repeat(20)}y`;
+    expect(aroundDifference(`${start}1`, `${start}2`)).toEqual({
+      left: '…😀x😀x😀y1',
+      right: '…😀x😀x😀y2',
+    });
   });
 });

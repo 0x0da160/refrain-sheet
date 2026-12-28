@@ -84,12 +84,19 @@
 }
 
 .compare-file-name,
-.compare-file-name .button-label {
+.compare-file-name .button-label,
+.compare-file-start {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
+.compare-file-label {
+  display: flex;
+  white-space: pre;
+}
+
+.compare-file-sheet,
 .compare-file-about,
 .compare-file-difference {
   color: var(--fg-muted);
@@ -310,6 +317,16 @@
 .compare-cells {
   position: relative;
   overflow: hidden;
+}
+
+/* More columns to the right: a value cut off at the edge must not read as a shorter one. */
+.compare-table.more .compare-cells::after {
+  content: '';
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: 2.5em;
+  background: linear-gradient(to right, transparent, var(--canvas-outside) 70%);
+  pointer-events: none;
 }
 
 .compare-strip {
@@ -588,15 +605,17 @@
 }
 
 .compare-value {
+  position: relative;
   padding: var(--space-0-5) var(--space-2);
+  padding-inline-start: calc(var(--space-2) + 1.4em);
   border-radius: var(--radius-sm);
   overflow-wrap: anywhere;
   white-space: pre-wrap;
 }
 
 .compare-value::before {
-  display: inline-block;
-  width: 1.4em;
+  position: absolute;
+  inset-inline-start: var(--space-2);
   font-weight: var(--weight-bold);
 }
 

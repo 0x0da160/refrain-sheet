@@ -8,6 +8,7 @@
 import { t } from '../../app/i18n';
 import type { CompareLayout } from '../../app/prefs/compare';
 import type { CompareSide } from '../../app/state/comparisons';
+import { aroundDifference } from '../../core/compare/lines';
 import { isAmount, withInvisibleShown } from '../../core/compare/loose';
 import type { ComparedColumn, Step, TableComparison } from '../../core/compare/tables';
 import { el } from '../dom';
@@ -26,6 +27,9 @@ const SPARE_WIDTH = 480;
 const MAX_CELL_TEXT = 300;
 /** Rows looked at for the width of a column. */
 const ROWS_MEASURED = 600;
+
+/** The room for the arrow between two values in one cell, in em. */
+const ARROW_WIDTH = 3;
 
 /** The width of text in the grid's font, in em: a full-width character is as wide as it is high. */
 function textWidth(text: string): number {
@@ -50,6 +54,8 @@ export class TableView implements CompareBody {
   /** Where each column starts, in em, with the end of the last one. */
   private readonly starts: number[] = [0];
   private readonly digits: number;
+  /** The widest a column gets, in em. */
+  private readonly widest: number;
   private readonly track = el('div', { className: 'compare-track' });
   private readonly layer = el('div', { className: 'compare-layer' });
   private head: HTMLElement | null = null;
@@ -76,6 +82,7 @@ export class TableView implements CompareBody {
       table.right.rows.length + table.right.offset,
     );
     this.digits = Math.max(3, String(longest).length);
+    this.widest = layout === 'one' ? 26 : context.narrow ? 12 : 19;
     for (const width of this.widths()) this.starts.push(this.starts[this.starts.length - 1] + width);
     this.element = scrollRegion(`compare-table ${layout}`, t('compare.result'));
     this.element.style.setProperty('--number-width', `${this.digits * 0.6 + 1}em`);
@@ -92,9 +99,8 @@ export class TableView implements CompareBody {
   }
 
   private widths(): number[] {
-    const { session, narrow } = this.context;
+    const { session } = this.context;
     const both = this.layout === 'one';
-    const most = both ? 26 : narrow ? 12 : 19;
     const widths = this.columns.map((column) => textWidth(columnTitle(column)));
     let measured = 0;
     for (const row of this.rows) {
@@ -102,18 +108,16 @@ export class TableView implements CompareBody {
       if (++measured > ROWS_MEASURED) break;
       const step = session.steps[row];
       this.columns.forEach((column, i) => {
-        const left = textWidth(this.table.value(step, column, 'left'));
-        const right = textWidth(this.table.value(step, column, 'right'));
+        const left = this.table.value(step, column, 'left');
+        const right = this.table.value(step, column, 'right');
         const changed = both && session.difference(this.table, step, column) !== null;
-        widths[i] = Math.max(
-          widths[i],
-          changed ? Math.max(left, 1.5) + Math.max(right, 1.5) + 2.5 : 0,
-          left,
-          right,
-        );
+        const needs = changed
+          ? textWidth(shownValue(left)) + textWidth(shownValue(right)) + ARROW_WIDTH
+          : Math.max(textWidth(left), textWidth(right));
+        widths[i] = Math.max(widths[i], needs);
       });
     }
-    return widths.map((width) => Math.min(most, Math.max(4, width) + 1.4));
+    return widths.map((width) => Math.min(this.widest, Math.max(4, width) + 1.4));
   }
 
   // ----- Drawing -----
@@ -154,11 +158,10 @@ export class TableView implements CompareBody {
         cell.classList.add('absent');
         return cell;
       }
-      const left = oneLine(this.table.value(step, column, 'left'));
-      const right = oneLine(this.table.value(step, column, 'right'));
+      const difference = session.difference(this.table, step, column);
+      const [left, right] = this.cellTexts(step, column, difference !== null);
       const side = pane === 'both' ? (step.right < 0 || column.right < 0 ? 'left' : 'right') : pane;
       const value = side === 'left' ? left : right;
-      const difference = session.difference(this.table, step, column);
       cell.classList.toggle('number', isAmount(value));
       cell.classList.toggle('skipped', column.skipped);
       if (difference) cell.classList.add('different', difference === 'value' ? 'value' : 'style');
@@ -180,6 +183,18 @@ export class TableView implements CompareBody {
       }
       return cell;
     });
+  }
+
+  /** The two values of a cell on one line; of ones too long for it, the part where they differ. */
+  private cellTexts(step: Step, column: ComparedColumn, differ: boolean): [string, string] {
+    const left = this.table.value(step, column, 'left');
+    const right = this.table.value(step, column, 'right');
+    const both = this.layout === 'one';
+    const widths = [textWidth(left), textWidth(right)];
+    const width = both ? widths[0] + widths[1] : Math.max(...widths);
+    if (!differ || width <= this.widest) return [oneLine(left), oneLine(right)];
+    const near = aroundDifference(left, right, both ? 4 : 8);
+    return [oneLine(near.left), oneLine(near.right)];
   }
 
   /** A pane of one row, with the columns in view made by `make`. */
@@ -309,6 +324,8 @@ export class TableView implements CompareBody {
       this.shift = element.scrollLeft;
       this.layer.style.setProperty('--shift', `${-this.shift}px`);
     }
+    const end = this.starts[this.columns.length] * this.em;
+    element.classList.toggle('more', this.shift + this.paneWidth < end - 1);
     this.fitWindow();
     const top = element.scrollTop * ratio;
     // A test page has no height: draw as many rows as a small window shows.

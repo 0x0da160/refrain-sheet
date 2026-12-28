@@ -80,7 +80,7 @@ export class ChunkedList {
     this.paint();
   }
 
-  /** Bring an item into the middle of the view. */
+  /** Bring an item into the middle of the view, or the top of one that is higher than the view. */
   reveal(index: number): void {
     const i = Math.floor(index / CHUNK);
     const chunk = this.chunks[i];
@@ -89,9 +89,12 @@ export class ChunkedList {
     const item = chunk.element.querySelector<HTMLElement>(`[data-index="${index}"]`);
     if (!item) return;
     const { scroller } = this;
+    // The headings above the first chunk stay in view and cover what is under them.
+    const head = this.chunks[0].element.offsetTop;
     // The chunks before it can still be of guessed height: their drawing moves it, so look twice.
     for (let turn = 0; turn < 2; turn++) {
-      scroller.scrollTop = item.offsetTop - (scroller.clientHeight - item.offsetHeight) / 2;
+      const room = scroller.clientHeight - head - item.offsetHeight;
+      scroller.scrollTop = item.offsetTop - head - Math.max(0, room / 2);
       this.paint();
     }
   }

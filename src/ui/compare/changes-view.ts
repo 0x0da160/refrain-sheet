@@ -4,7 +4,7 @@
  * changed value, or at a phone's width a card for each changed row.
  */
 import { t } from '../../app/i18n';
-import type { Step, StepKind, TableComparison } from '../../core/compare/tables';
+import type { ComparedColumn, Step, TableComparison } from '../../core/compare/tables';
 import { disclosure } from '../components/disclosure';
 import { emptyState } from '../components/empty-state';
 import { el } from '../dom';
@@ -13,6 +13,9 @@ import { cellNodes, stepSign } from './cells';
 import { ChunkedList } from './chunked-list';
 import type { ChangedCell } from './session';
 import { changeOf, columnTitle, kindName, placeOf, rowName, shownValue } from './words';
+
+/** How many columns the card of an added or removed row shows before the rest is folded. */
+const OPEN_COLUMNS = 12;
 
 const cell = (className: string, children: Array<Node | string>): HTMLElement =>
   el('div', { className: `compare-item ${className}`, attrs: { role: 'cell' } }, children);
@@ -206,16 +209,24 @@ export class CardsView extends ChangesView {
       (column) => !told.includes(column) && this.table.value(step, column, side) !== '',
     );
     if (rest.length === 0) return [];
-    const values = el(
-      'dl',
-      { className: 'compare-values' },
-      rest.flatMap((column) => [
-        el('dt', { text: columnTitle(column) }),
-        el('dd', { text: shownValue(this.table.value(step, column, side)) }),
-      ]),
-    );
-    const oneSided: StepKind[] = ['added', 'removed'];
-    if (oneSided.includes(step.kind)) return [values];
-    return [disclosure(t('compare.card.others', { n: rest.length }), { children: [values] }).element];
+    const values = (columns: readonly ComparedColumn[]): HTMLElement =>
+      el(
+        'dl',
+        { className: 'compare-values' },
+        columns.flatMap((column) => [
+          el('dt', { text: columnTitle(column) }),
+          el('dd', { text: shownValue(this.table.value(step, column, side)) }),
+        ]),
+      );
+    const oneSided = step.kind === 'added' || step.kind === 'removed';
+    // Folding a single column away would save nothing.
+    const open = !oneSided ? 0 : rest.length > OPEN_COLUMNS + 1 ? OPEN_COLUMNS : rest.length;
+    const folded = rest.slice(open);
+    return [
+      ...(open > 0 ? [values(rest.slice(0, open))] : []),
+      ...(folded.length > 0
+        ? [disclosure(t('compare.card.others', { n: folded.length }), { children: [values(folded)] }).element]
+        : []),
+    ];
   }
 }

@@ -237,6 +237,9 @@ function readsHeader(a: readonly Row[], b: readonly Row[], header: 'auto' | 'yes
   return sameRow(a[0] ?? [], b[0] ?? []) || !(startsWithData(a) && startsWithData(b));
 }
 
+/** The least a key found here must score to match rows by it. */
+const MIN_KEY_SCORE = 0.3;
+
 /** The key to match by: the one the user picked, or the best one found when it fits well enough. */
 function chooseKey(
   match: NonNullable<CompareTablesOptions['match']>,
@@ -244,7 +247,7 @@ function chooseKey(
   found: readonly RowKey[],
 ): Pick<RowKey, 'columns' | 'dropZeros'> | null {
   if (typeof match !== 'object') {
-    return match === 'auto' && (found[0]?.score ?? 0) >= 0.3 ? found[0] : null;
+    return match === 'auto' ? (found[0] ?? null) : null;
   }
   const columns = shared.filter((column) => match.columns.includes(column.id)).slice(0, MAX_KEY_COLUMNS);
   if (columns.length === 0) {
@@ -349,7 +352,7 @@ export async function compareTables(
 
   const aligned = alignColumns(headings(a, hasHeader), headings(b, hasHeader), hasHeader);
   const shared = aligned.filter((column) => column.left >= 0 && column.right >= 0);
-  const found = await findRowKeys(left, right, shared, pace);
+  const found = (await findRowKeys(left, right, shared, pace)).filter((key) => key.score >= MIN_KEY_SCORE);
   const key = chooseKey(match, shared, found);
   const clues = shared.filter((column) => !key?.columns.includes(column) && !skip.has(column.id));
   const matcher = new RowMatcher(left, right, pace);

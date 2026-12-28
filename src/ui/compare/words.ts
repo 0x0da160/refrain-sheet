@@ -2,6 +2,7 @@
 /** What a comparison says in words: the result, one change, and remarks about the files. */
 import { writtenAs } from '../../app/commands/compare/content';
 import { getLocale, t } from '../../app/i18n';
+import { aroundDifference } from '../../core/compare/lines';
 import { numericChange, withSpacesShown } from '../../core/compare/loose';
 import type { ComparedColumn, Step, StepKind, TableComparison } from '../../core/compare/tables';
 import { columnLabel } from '../../core/formula/refs';
@@ -50,20 +51,35 @@ export function placeOf(session: CompareSession, step: Step): string {
   return t(`compare.row.${side}`, { n: number((session.fileRow(step, side) ?? 0) + 1) });
 }
 
-/** The values a row is recognized by. */
+/** The most of a value that is needed to recognize its row. */
+const NAME_LENGTH = 40;
+
+/** The values a row is recognized by, each as one short line. */
 export function rowName(session: CompareSession, table: TableComparison, step: Step): string[] {
   const side = step.right < 0 ? 'left' : 'right';
   return session
     .nameColumns(table)
     .map((column) => table.value(step, column, side))
-    .filter((value) => value !== '');
+    .filter((value) => value !== '')
+    .map((value) => {
+      const letters = Array.from(value.slice(0, NAME_LENGTH * 2).replace(/\s+/g, ' '));
+      return letters.length > NAME_LENGTH ? `${letters.slice(0, NAME_LENGTH).join('')}…` : letters.join('');
+    });
 }
+
+/** Two values with more characters than this are told only where they differ. */
+const LONG_VALUES = 60;
 
 function changedCellText(table: TableComparison, step: Step, { column, difference }: ChangedCell): string {
   const left = table.value(step, column, 'left');
   const right = table.value(step, column, 'right');
   const change = changeOf(left, right);
-  const parts = { column: columnTitle(column), left: shownValue(left), right: shownValue(right) };
+  const near = left.length + right.length > LONG_VALUES ? aroundDifference(left, right) : { left, right };
+  const parts = {
+    column: columnTitle(column),
+    left: shownValue(near.left),
+    right: shownValue(near.right),
+  };
   if (difference !== 'value') return t('compare.cell.style', parts);
   return change === '' ? t('compare.cell', parts) : t('compare.cell.by', { ...parts, change });
 }

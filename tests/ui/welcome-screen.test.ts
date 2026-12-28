@@ -41,7 +41,7 @@ describe('welcome screen (initial screen)', () => {
     expect(buttons[2].textContent).toBe(t('welcome.newCsv'));
     expect(buttons[3].textContent).toBe(t('welcome.newTsv'));
     expect(buttons[4].textContent).toBe(t('welcome.newJsonl'));
-    expect(welcome.element.querySelector('.welcome-drop')!.textContent).toBe(t('welcome.drop'));
+    expect(welcome.element.querySelector('.welcome-drop')!.textContent).toBe(t('welcome.dropCompare'));
     // The offline/network-behavior description moved to Help ▸ About (#520).
     expect(welcome.element.querySelector('.welcome-note')).toBeNull();
   });
@@ -89,13 +89,18 @@ describe('welcome screen (initial screen)', () => {
     const titles = [...welcome.element.querySelectorAll('.welcome-group-title')].map((h) => h.textContent);
     expect(titles).toEqual([t('welcome.openTitle'), t('welcome.newTitle'), t('welcome.trySample')]);
     const open = welcome.element.querySelector('.welcome-open-group')!;
-    // No Google Drive in this build; the JSON-table import is there, then
-    // New here? with the Getting Started guide.
+    // No Google Drive in this build; comparing and the JSON-table import are
+    // there, then New here? with the Getting Started guide.
     expect(
       [...open.querySelectorAll('.welcome-group-items button')].map(
         (b) => b.getAttribute('aria-label') ?? b.textContent,
       ),
-    ).toEqual([t('welcome.open'), t('welcome.importJsonTable'), t('menu.help.jsonTable')]);
+    ).toEqual([
+      t('welcome.open'),
+      t('menu.data.compareDiff'),
+      t('welcome.importJsonTable'),
+      t('menu.help.jsonTable'),
+    ]);
     const kinds = welcome.element.querySelectorAll('.welcome-new-group button');
     expect(kinds).toHaveLength(8);
   });

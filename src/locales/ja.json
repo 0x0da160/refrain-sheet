@@ -3595,7 +3595,7 @@
   "compare.seeAsText": "文章として違いを見る",
   "compare.seeRows": "すべての行を見る",
   "compare.export": "変更をCSVで保存…",
-  "compare.withBom": "BOM 付き",
+  "compare.withBom": "BOM付き",
   "compare.lineEndings.crlf": "CRLF",
   "compare.lineEndings.lf": "LF",
   "compare.lineEndings.cr": "CR",

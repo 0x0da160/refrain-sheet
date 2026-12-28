@@ -79,7 +79,9 @@ export function layAsLooked(cell: HTMLElement, style: ShownStyle, shown: string,
   cell.classList.toggle('has-icon', style.icon !== undefined);
   if (indent) {
     cell.classList.add(cell.style.textAlign === 'right' ? 'indent-end' : 'indent-start');
-    cell.style.setProperty('--cell-indent', `${indent * INDENT_WIDTH}px`);
+    // In a cell narrower than its indent the text starts where the cell ends.
+    const over = box.measurer ? Math.min(0, box.room / box.zoom) : 0;
+    cell.style.setProperty('--cell-indent', `${Math.max(0, indent * INDENT_WIDTH + over)}px`);
   }
   if (rotation !== undefined) {
     turn(cell, style, rotation, shown, box);

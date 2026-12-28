@@ -434,6 +434,14 @@ zoom the grid offers. The wrap and the live
 growth share this one cap; a row the person sized (Format > Row Height…)
 keeps the height they set and never grows by itself.
 
+Whether a sheet wraps is a layered setting: worksheet > file > this browser's
+default (`resolveWrap` in `src/app/state/view-layers.ts`). With none of them a
+worksheet does not wrap, and long text goes on over the blank cells beside it
+([view-formatting-and-panels.md](view-formatting-and-panels.md)). Only a CSV
+table, which has nowhere to keep it, opens with what was last chosen for one. A
+workbook read from `.xlsx` says at its file level that it does not wrap, because
+such a file says so cell by cell.
+
 A cell of a worksheet can say otherwise (`wrap` in its style): it wraps on a
 sheet that does not, and the other way round. Such a cell takes up to 30 lines
 (`MAX_CELL_LINES`), so the rows of an opened spreadsheet file show their text.

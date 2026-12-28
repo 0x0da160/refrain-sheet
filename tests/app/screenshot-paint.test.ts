@@ -87,11 +87,12 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-/** Draw one row of cells 100 px wide; returns the height of the picture. */
+/** Draw one row of cells of one width; returns the height of the picture. */
 async function draw(
   cells: ReadonlyArray<string | readonly [string, CellStyle]>,
   wrap = false,
   rule?: ConditionalFormatRule,
+  width = 100,
 ): Promise<number> {
   const doc = RsfDocument.empty('t.rsf', 1, cells.length);
   cells.forEach((cell, col) => {
@@ -101,7 +102,7 @@ async function draw(
   });
   const range = { top: 0, left: 0, bottom: 0, right: cells.length - 1 };
   if (rule) doc.setConditionalFormatsOn(undefined, [{ ...range, rule }]);
-  const widths = cells.map(() => 100);
+  const widths = cells.map(() => width);
   const blob = await renderStyledRangeToPng(
     document,
     asVisualDisplaySource(doc),
@@ -112,7 +113,7 @@ async function draw(
     wrap,
   );
   expect(blob).not.toBeNull();
-  return canvases.find((canvas) => canvas.width === cells.length * 100)!.height;
+  return canvases.find((canvas) => canvas.width === cells.length * width)!.height;
 }
 
 const drawn = (): string[] => texts.map(({ text }) => text);
@@ -124,6 +125,12 @@ describe('a copied image', () => {
     texts = [];
     await draw(['a longer text', 'x']);
     expect(drawn()).toEqual(['a longe', '…', 'x']);
+  });
+
+  it('leaves less room beside the text in a narrow column, as the sheet does', async () => {
+    await draw(['a', 'b'], false, undefined, 18);
+    expect(drawn()).toEqual(['a', 'b']);
+    expect(texts[0].x).toBe(1);
   });
 
   it('wraps the text of a cell that says so, in a row as tall as it', async () => {
@@ -185,6 +192,18 @@ describe('a copied image', () => {
     ]);
     expect(strokes.find(({ color }) => color === '#aa0000')!.dash).toEqual([8, 3, 3, 3]);
     expect(strokes.filter(({ color }) => color === '#00aa00')).toHaveLength(2);
+  });
+
+  it('joins the lines where they meet, at the corner of a cell that has none of them', async () => {
+    const doc = RsfDocument.empty('t.rsf', 2, 2);
+    const box = { borderTop: '#aa0000', borderLeft: '#aa0000' } as const;
+    doc.setCellStyleOn(undefined, 1, 1, { ...box, borderTopWidth: 'medium', borderLeftWidth: 'thick' });
+    const range = { top: 0, left: 0, bottom: 1, right: 1 };
+    await renderStyledRangeToPng(document, asVisualDisplaySource(doc), range, null, [100, 100], 24, false);
+    expect(rects.filter(({ color }) => color === '#aa0000')).toEqual([
+      { x: 97, w: 103, color: '#aa0000' }, // from the corner on, over the gridline at the end of the line
+      { x: 97, w: 3, color: '#aa0000' }, // the line down, over the gridline it ends at
+    ]);
   });
 
   it('draws the bars and icons of conditional formats, with or without the value', async () => {

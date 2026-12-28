@@ -17,6 +17,7 @@ import {
   type VerticalAlign,
 } from '../../core/workbook/cell/style';
 import { gridlineOver } from '../../core/workbook/cell/fill';
+import type { CellLines } from '../../core/workbook/cell/line-joint';
 import type { LosslessDocument } from '../../core/csv/lossless-document';
 import type { DrawnValue } from '../../core/formula/format-draw';
 import { drawnByCode, shownTextColor } from '../../core/workbook/cell/number-format';
@@ -81,6 +82,9 @@ export function malformedFieldTooltip(doc: LosslessDocument, row: number, col: n
  *
  * `look` is how each cell of the sheet looks, with its tables and its
  * conditional formats (`app/state/shown-look.ts`).
+ *
+ * Returns the lines it drew, which are joined with those of the cells around
+ * it once they are all there (`./line-joints.ts`).
  */
 export function paintCellStyle(
   cell: HTMLElement,
@@ -89,7 +93,7 @@ export function paintCellStyle(
   col: number,
   edges: CellEdges = edgesPast({ top: row, left: col, bottom: row, right: col }),
   look: ShownLook = (r, c) => shownStyle(doc, doc.activeSheet, r, c),
-): void {
+): CellLines {
   const style = look(row, col);
   const value = doc.evaluateCell(row, col);
   paintTextLook(cell, style);
@@ -130,6 +134,7 @@ export function paintCellStyle(
   // A bar or an icon in place of the value says nothing to a screen reader.
   if (style?.hidesValue) cell.setAttribute('aria-label', doc.getDisplayValue(row, col));
   else cell.removeAttribute('aria-label');
+  return sides;
 }
 
 /** Enough of a filler for the widest column; what does not fit is cut. */

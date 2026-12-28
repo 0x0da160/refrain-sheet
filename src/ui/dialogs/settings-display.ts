@@ -53,6 +53,8 @@ export function displaySettings(current: DisplayLevels): {
     for (const lower of order) {
       if (value(lower, key) !== '') return { value: value(lower, key), from: lower };
     }
+    // Wrapping as last used is for CSV tables (`resolveWrap`).
+    if (key === 'wrap' && level !== 'browser') return { value: 'off', from: 'default' };
     return { value: browserFallback(key), from: key === 'zoom' || key === 'wrap' ? 'lastUsed' : 'default' };
   };
   const unsetKey = (level: Level, key: string): string => {

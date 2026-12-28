@@ -7,6 +7,7 @@
 import type { CellVisualStyle } from '../core/screenshot-layout';
 import { type FillGradient, type FillPattern, patternTile } from '../core/workbook/cell/fill';
 import { dashPattern } from '../core/workbook/cell/line-dash';
+import type { LineJoint } from '../core/workbook/cell/line-joint';
 import { ICON_BOX, iconDrawing } from '../core/workbook/conditional/icons';
 import { dotSize, lineWidth, SPARKLINE_INSET } from '../core/workbook/sparkline/picture';
 import { BAR_INSET, type CellBar, FADED } from '../core/workbook/conditional/scale';
@@ -261,6 +262,33 @@ function strokeLine(
     ctx.stroke();
   }
   ctx.restore();
+}
+
+/** What joins lines (`lineJoints`): its right edge is at `right`, its left one `length` px and its width before that, and it goes `height` px down from `y`. */
+export function paintJoint(
+  ctx: CanvasRenderingContext2D,
+  { width, height, color, double }: LineJoint,
+  { right, y, length }: { right: number; y: number; length: number },
+): void {
+  const x = right - width - length;
+  ctx.fillStyle = color;
+  if (double.length === 0) {
+    ctx.fillRect(x, y, width + length, height);
+    return;
+  }
+  // The outer one of the two lines on each side, and what is left of the inner ones.
+  const [down, across] = [double.find((side) => side === 'borderLeft' || side === 'borderRight'), double[0]];
+  const [outerX, innerX] = down === 'borderLeft' ? [x, right - 1] : [right - 1, x];
+  const [outerY, innerY] = across === 'borderTop' ? [y, y + height - 1] : [y + height - 1, y];
+  if (double.length === 2) {
+    ctx.fillRect(x, outerY, width, 1);
+    ctx.fillRect(outerX, y, 1, height);
+    ctx.fillRect(innerX, innerY, 1, 1);
+  } else if (down) {
+    for (const at of [outerX, innerX]) ctx.fillRect(at, y, 1, height);
+  } else {
+    for (const at of [outerY, innerY]) ctx.fillRect(x, at, width + length, 1);
+  }
 }
 
 /**

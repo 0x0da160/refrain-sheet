@@ -99,6 +99,16 @@ describe('cell looks read from an .xlsx file', () => {
     expect(losses).toEqual([]);
   });
 
+  it('says for the whole file that its cells do not wrap, but those that say so', async () => {
+    const wrapped = '<xf applyAlignment="1"><alignment wrapText="1"/></xf>';
+    const { doc } = await readBook({
+      sheets: [{ name: 'S', xml: rowsXml([['<c s="1"><v>1</v></c>', '<c><v>1</v></c>']]) }],
+      styles: `<cellXfs><xf/>${wrapped}</cellXfs>`,
+    });
+    expect([doc.fileWrap, doc.sheets[0].displayWrap]).toEqual([false, undefined]);
+    expect([doc.getStyle(0, 0), doc.getStyle(0, 1)]).toEqual([{ wrap: true }, null]);
+  });
+
   it('reads alignment, and leaves out a placement the app uses anyway', async () => {
     const { styles, losses } = await stylesOf({}, [
       '<xf><alignment horizontal="center" vertical="top"/></xf>',

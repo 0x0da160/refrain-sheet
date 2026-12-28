@@ -46,7 +46,7 @@ describe('grid typography model (stylesheet)', () => {
     expect(css).not.toContain('--grid-cell-line');
     // 3px top/bottom and 6px left/right at 100%, both scaled with the zoom.
     expect(body).toMatch(
-      /padding:\s*calc\(3px \* var\(--sheet-zoom, 1\)\) calc\(6px \* var\(--sheet-zoom, 1\)\)/,
+      /padding:\s*calc\(3px \* var\(--sheet-zoom, 1\)\) calc\(var\(--cell-side, 6px\) \* var\(--sheet-zoom, 1\)\)/,
     );
   });
 

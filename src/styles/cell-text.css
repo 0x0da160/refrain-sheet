@@ -140,6 +140,11 @@
   padding-inline-start: calc((var(--cell-side, 6px) + var(--cell-indent)) * var(--sheet-zoom, 1) + 1.5em);
 }
 
+/* In a narrow column (narrow-columns.ts) the number goes over the icon rather than out of the cell. */
+.vcell.narrow.has-icon {
+  padding-inline: min(1.5em, var(--cell-width) - 1.25em) 0;
+}
+
 /* ----- Text that takes up the width ----- */
 
 .cell-spread-text {

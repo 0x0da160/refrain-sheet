@@ -46,15 +46,15 @@ function setup(document_: RsfDocument | string, opts: SetupOptions = {}) {
   if (opts.sticky) {
     state.setStickyFirstRow(true);
   }
-  if (opts.wrap ?? true) {
-    state.setWrapCells(true);
-  }
   grid.setTextMeasurer(measure);
   const source = typeof document_ === 'string' ? doc(document_) : document_;
   const name = typeof document_ === 'string' ? 't.csv' : document_.name;
   const tab = state.addTab(name, source, null);
   if (opts.colWidths) {
     tab.colWidths = opts.colWidths.slice();
+  }
+  if (opts.wrap ?? true) {
+    state.setWrapCells(true);
   }
   grid.refresh();
   return { state, grid, commands, tab };

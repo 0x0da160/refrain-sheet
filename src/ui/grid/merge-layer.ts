@@ -16,6 +16,7 @@ import { mergesOf } from '../../app/state/merged-cells';
 import type { RowHeightIndex } from '../../core/row-height-index';
 import type { MergedRange } from '../../core/workbook/merged-cells';
 import { el } from '../dom';
+import { setCellWidth } from './narrow-columns';
 import type { GridCore, RenderWindow } from './core';
 
 /** A stretch of a block's rows or columns: where it starts in the block, and its size, in px. */
@@ -134,10 +135,10 @@ export class MergeLayer {
     cols: Part,
   ): HTMLElement {
     const cell = this.core.cells.buildMergedCell(tab, block);
+    setCellWidth(cell, width, this.core.metrics.zoomOf(tab));
     const left = `${this.core.metrics.headW(tab) + this.core.metrics.colOffset(tab, block.left) + cols.offset}px`;
     if (cols.size === width && rows.offset === 0 && rows.size >= height - 1) {
       cell.style.left = left;
-      cell.style.width = `${width}px`;
       return cell;
     }
     const cut = el('div', { className: 'merge-cut' }, [cell]);
@@ -145,7 +146,6 @@ export class MergeLayer {
     cut.style.width = `${cols.size}px`;
     cell.style.left = `${-cols.offset}px`;
     cell.style.top = `${-rows.offset}px`;
-    cell.style.width = `${width}px`;
     cell.style.height = `${height}px`;
     return cut;
   }

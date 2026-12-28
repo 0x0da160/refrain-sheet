@@ -560,7 +560,8 @@ changes only what was changed in it, so cells that differ in the rest keep it.
 
 On a worksheet, text that does not wrap and is longer than its cell **goes on
 over the blank cells beside it**, to the side it is not aligned to
-(`src/core/workbook/cell/text-spill.ts`); a cell with a value, a merged cell or the
+(`src/core/workbook/cell/text-spill.ts`), and past the last column of the
+sheet; a cell with a value, a merged cell or the
 edge of the frozen columns ends it with an ellipsis. A CSV table cuts it at
 the cell's edge as before. A **number is never cut**: one without a format is
 rounded to the room it has, any other becomes `###`, and the tooltip has the
@@ -569,6 +570,27 @@ whole of it (`numberInRoom` in `src/core/workbook/cell/text-fit.ts`).
 A **fill covers the gridlines around it**, so cells filled alike, white ones
 too, show no lines between them (`gridlineOver` in
 `src/core/workbook/cell/fill.ts`); borders are drawn as ever.
+
+A cell is as wide as its **column, however narrow** that is. A box is never
+narrower than its padding, so a cell of a column less than 28px wide keeps less
+room beside its text (`sideInColumn` in `src/core/workbook/cell/text-fit.ts`), one
+less than 40px wide none for a filter button (`setCellWidth` in
+`src/ui/grid/narrow-columns.ts`), and an indent ends with its cell. Everything placed
+by the widths of the columns, such as merged cells and drawings, relies on it.
+
+A cell draws only the **lines** at its bottom and its right (and at its top and
+left in the first row and column), so that two cells never draw the same one.
+Where the lines of four cells meet, neither that nor CSS joins them: the top
+left corner of a box is in a cell with no line at all, and two borders of one
+element share their corner by halves, so a gridline cuts into a thick line it
+meets. `lineJoints` in `src/core/workbook/cell/line-joint.ts` says what to
+draw over such places. On the sheet they are elements over the cells of their
+row (`src/ui/grid/line-joints.ts`), one for as far as a line stays the same,
+and none where a cell draws both lines alike, so a table with lines all round
+its cells has none; in a copied image they are drawn last (`joinLines` in
+`src/app/screenshot-export.ts`). A print needs none, since the borders of its
+tables are collapsed. An image also has the lines over its first row and before
+its first column, which the sheet draws in the cells outside it.
 
 What is shown is worked out once and drawn in three places that have to agree:
 the grid (`src/ui/grid/cell-text.ts` with `src/ui/cell/layout.ts` and

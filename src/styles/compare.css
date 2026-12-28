@@ -149,10 +149,10 @@
   align-items: center;
   justify-content: center;
   min-width: 1.6em;
+  min-height: 1.6em;
   border-radius: var(--radius-xs);
   font-family: var(--font-data);
   font-weight: var(--weight-bold);
-  line-height: 1.6;
 }
 
 .compare-sign.changed {

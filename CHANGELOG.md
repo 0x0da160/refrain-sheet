@@ -53,7 +53,7 @@ really is internal, rather than inventing an entry to satisfy it.
 
 ### Fixed
 
-- Opening more files than the tabs have room for no longer brings up a scroll bar that makes the top bar taller and moves the sheet down. Turn the mouse wheel over the tabs to reach the others; the ends of the row fade where there are more.
+- Opening more files than the tabs have room for no longer brings up a scroll bar that makes the top bar taller and moves the sheet down, and the same goes for the tabs of the sheets at the bottom. Turn the mouse wheel over the tabs to reach the others; the ends of the row fade where there are more.
 
 ## [0.13.4] - 2026-12-26
 

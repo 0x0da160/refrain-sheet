@@ -8,6 +8,7 @@ import { ICON_BY_COMMAND } from './command-icons';
 import { ContextMenu, type ContextMenuEntry } from './context-menu';
 import { el, clearChildren } from './dom';
 import { createIcon } from './icon';
+import { scrollSidewaysByWheel } from './strip-wheel';
 import { setDraggedTabId } from './tab-drag';
 import { iconButton } from './components/button';
 import { tooltipAttrs } from './tooltip';
@@ -31,9 +32,6 @@ const TAB_MENU_ITEMS: TabMenuItem[] = [
   { command: 'tab.moveRight', labelKey: 'menu.view.moveTabRight' },
   { command: 'tab.moveLast', labelKey: 'menu.view.moveTabLast' },
 ];
-
-/** How far the strip moves for one line of a wheel that counts in lines (Firefox): a notch is three. */
-const WHEEL_LINE_PX = 32;
 
 /**
  * Tab strip for open files with protection (lock) and dirty (●) indicators,
@@ -65,31 +63,8 @@ export class TabBar {
     });
     this.element.append(this.liveRegion);
     this.element.addEventListener('dragend', () => this.clearDragState());
-    this.element.addEventListener('wheel', (event) => this.onWheel(event), { passive: false });
+    scrollSidewaysByWheel(this.element);
     this.render();
-  }
-
-  /**
-   * An ordinary mouse wheel moves the strip sideways when there are more tabs
-   * than it holds: it shows no scroll bar (src/styles/tab-bar.css). A trackpad
-   * or a tilting wheel already scrolls sideways by itself, and Ctrl+wheel zooms.
-   */
-  private onWheel(event: WheelEvent): void {
-    const { scrollWidth, clientWidth } = this.element;
-    if (event.ctrlKey || event.metaKey || scrollWidth <= clientWidth) {
-      return;
-    }
-    if (Math.abs(event.deltaY) <= Math.abs(event.deltaX)) {
-      return;
-    }
-    event.preventDefault();
-    const step =
-      event.deltaMode === WheelEvent.DOM_DELTA_LINE
-        ? WHEEL_LINE_PX
-        : event.deltaMode === WheelEvent.DOM_DELTA_PAGE
-          ? clientWidth
-          : 1;
-    this.element.scrollLeft += event.deltaY * step;
   }
 
   /** All that the tabs show of the files. */

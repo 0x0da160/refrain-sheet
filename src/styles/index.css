@@ -24,6 +24,7 @@
 @import './menu-bar.css';
 @import './tab-bar.css';
 @import './sheet-bar.css';
+@import './tab-overflow.css';
 @import './find-bar.css';
 @import './app-toolbar.css';
 @import './formula-bar.css';

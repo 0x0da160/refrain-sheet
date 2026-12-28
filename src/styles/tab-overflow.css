@@ -1,0 +1,77 @@
+/* SPDX-License-Identifier: MIT */
+
+/* ---------- More tabs than fit ----------
+   For the files (tab-bar.css) and for the worksheets under the sheet
+   (sheet-bar.css). A row of tabs scrolls sideways with no scroll bar, which
+   would make the bar taller and resize the sheet: with the wheel
+   (src/ui/strip-wheel.ts), a swipe or the arrow keys, and to a tab that comes
+   to the front. Each end fades while there are more tabs beyond it, so a tab
+   cut off there reads as one that continues. */
+:is(.tab-bar, .sheet-strip) {
+  --tab-fade: var(--space-6);
+  overflow-x: auto;
+  scrollbar-width: none;
+  scroll-padding-inline: var(--tab-fade);
+}
+
+/* Safari before 18.2. */
+@supports not (scrollbar-width: none) {
+  :is(.tab-bar, #app:not(.sheet-tabs-vertical) .sheet-strip)::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+@property --tab-fade-start {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --tab-fade-end {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+
+/* How far the row is scrolled sets the fades, not time: with less motion
+   asked for they stay. Any duration is stretched over the scrolled range;
+   without one the build writes 0s, which jumps to the end. */
+@supports (animation-timeline: scroll()) {
+  :is(.tab-bar, .sheet-strip) {
+    mask-image: linear-gradient(
+      to right,
+      transparent,
+      #000 var(--tab-fade-start),
+      #000 calc(100% - var(--tab-fade-end)),
+      transparent
+    );
+    animation:
+      tab-fade-start var(--duration-fast) linear both,
+      tab-fade-end var(--duration-fast) linear both;
+    animation-timeline: scroll(self inline);
+    animation-range:
+      0 var(--tab-fade),
+      calc(100% - var(--tab-fade)) 100%;
+  }
+}
+
+@keyframes tab-fade-start {
+  to {
+    --tab-fade-start: var(--tab-fade);
+  }
+}
+
+@keyframes tab-fade-end {
+  from {
+    --tab-fade-end: var(--tab-fade);
+  }
+}
+
+/* Without scroll-driven animations only the end fades, always; the padding
+   keeps the last tab clear of it. */
+@supports not (animation-timeline: scroll()) {
+  :is(.tab-bar, .sheet-strip) {
+    padding-inline-end: var(--tab-fade);
+    mask-image: linear-gradient(to left, transparent, #000 var(--tab-fade));
+  }
+}

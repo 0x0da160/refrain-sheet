@@ -41,13 +41,14 @@ resizes, language switches and changes to that column of sheet tabs, and
 docking a side panel re-runs it synchronously. Phones always give the tabs
 their own row at the top.
 
-**More tabs than fit.** The strip scrolls sideways and shows no scroll bar:
-one would make the row taller and push the sheet down as soon as the tabs
-overflowed. An ordinary mouse wheel over the strip moves it, as do a
-trackpad and a swipe, and a tab that comes to the front is scrolled into
-view with a part of the next one. Each end fades while there are more tabs
-beyond it (a scroll-driven animation; a browser without them always fades
-the end).
+**More tabs than fit.** Both strips scroll sideways and show no scroll bar:
+one would make the row taller and resize the sheet as soon as the tabs
+overflowed. An ordinary mouse wheel over the strip moves it
+(`src/ui/strip-wheel.ts`), as do a trackpad and a swipe, and a tab that
+comes to the front is scrolled into view with a part of the next one. Each
+end fades while there are more tabs beyond it (`src/styles/tab-overflow.css`,
+a scroll-driven animation; a browser without them always fades the end).
+Worksheet tabs in a column beside the grid keep the scroll bar of a list.
 
 **In the installed app.** The window's own title bar shows the icon and the
 name of the app, so the logotype is left out there (`display-mode:

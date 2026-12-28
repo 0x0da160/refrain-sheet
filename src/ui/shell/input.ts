@@ -3,6 +3,7 @@
  * Window-level input: native clipboard events, keyboard shortcuts, file drag
  * and drop, and the leave-page confirmation.
  */
+import { isAppWindow } from '../../app/app-window';
 import type { Commands } from '../../app/commands';
 import { t } from '../../app/i18n';
 import { getShiftPasteMode } from '../../app/settings';
@@ -64,9 +65,14 @@ export function installShortcuts(commands: Commands, s: Surfaces): void {
         // text field or the rest of the page — the browser keeps Ctrl+A there).
         inGrid: s.grid.isNavigating(),
         shiftPaste: getShiftPasteMode(),
+        appWindow: isAppWindow(),
       },
     );
     if (!command) {
+      return;
+    }
+    if (command === 'file.closeTab') {
+      closeFileFromKey(event, commands);
       return;
     }
     if (event.cancelable) {
@@ -74,6 +80,38 @@ export function installShortcuts(commands: Commands, s: Surfaces): void {
     }
     void commands.run(command);
   });
+}
+
+/**
+ * Close File from its key. In the installed app's window a Ctrl+W that is not
+ * taken closes the window, so the key is left alone only when no file is open:
+ * a key held down, or pressed while a dialog is up, does nothing.
+ */
+function closeFileFromKey(event: KeyboardEvent, commands: Commands): void {
+  if (!event.repeat && !commands.isEnabled('file.closeTab')) {
+    return;
+  }
+  event.preventDefault();
+  if (event.repeat || isDialogUp()) {
+    return;
+  }
+  // Leaving the field takes what is being typed in it, as pressing the tab's
+  // close button does, so the file is asked about with that change in it.
+  const field = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+  field?.blur();
+  // Taking it can ask something first (a formula typed into a CSV file).
+  if (isDialogUp()) {
+    return;
+  }
+  void commands.run('file.closeTab').then(() => {
+    if (document.activeElement === document.body && field?.isConnected) {
+      field.focus({ preventScroll: true });
+    }
+  });
+}
+
+function isDialogUp(): boolean {
+  return document.querySelector('dialog[open]') !== null;
 }
 
 /** Whole-window file drag & drop with visual feedback. */

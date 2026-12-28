@@ -32,6 +32,7 @@ import {
 } from 'lucide';
 import { driveConfigured } from '../../app/drive/config';
 import { t } from '../../app/i18n';
+import { isAppWindow } from '../../app/app-window';
 import { displayShortcut, displayShortcutKeys, isMacPlatform, SHORTCUT_GROUPS } from '../../app/shortcuts';
 import { APP_VERSION_DISPLAY } from '../../app/version';
 import { FUNCTION_INFOS, type FunctionCategory } from '../../core/formula';
@@ -331,8 +332,8 @@ export function showShortcutsPanel(): Promise<void> {
       for (const group of SHORTCUT_GROUPS) {
         const table = el('table', { className: 'data-table shortcut-table' });
         const rows: HelpEntry[] = [];
-        for (const { keys, descKey } of group.items) {
-          const shown = displayShortcutKeys(keys, mac);
+        for (const { keys, appWindowKeys = [], descKey } of group.items) {
+          const shown = displayShortcutKeys(isAppWindow() ? [...appWindowKeys, ...keys] : keys, mac);
           // One key cap per alternative ("Ctrl+Y / Ctrl+Shift+Z"); no key combination holds a space.
           const caps = shown.split(' / ').flatMap((combo, i) => [...(i > 0 ? [' / '] : []), keyCaps(combo)]);
           const row = el('tr', {}, [el('td', {}, caps), el('td', { text: t(descKey) })]);

@@ -48,4 +48,29 @@ describe('more file tabs than the strip holds', () => {
     expect(scrolledTo).toEqual(['a.csv']);
     expect(bar.element.scrollLeft).toBe(120);
   });
+
+  /** A strip `width` px wide holding 900px of tabs, and what a wheel event on it does. */
+  function wheel(width: number, init: WheelEventInit): { left: number; taken: boolean } {
+    const { bar } = strip();
+    Object.defineProperties(bar.element, {
+      scrollWidth: { value: 900 },
+      clientWidth: { value: width },
+    });
+    const event = new WheelEvent('wheel', { cancelable: true, ...init });
+    bar.element.dispatchEvent(event);
+    return { left: bar.element.scrollLeft, taken: event.defaultPrevented };
+  }
+
+  it('moves sideways with an ordinary mouse wheel', () => {
+    expect(wheel(300, { deltaY: 100 })).toEqual({ left: 100, taken: true });
+    const threeLines = { deltaY: 3, deltaMode: WheelEvent.DOM_DELTA_LINE };
+    expect(wheel(300, threeLines)).toEqual({ left: 96, taken: true });
+  });
+
+  it('leaves a sideways scroll, Ctrl+wheel and a strip that holds every tab to the browser', () => {
+    const untouched = { left: 0, taken: false };
+    expect(wheel(300, { deltaX: 40, deltaY: 5 })).toEqual(untouched);
+    expect(wheel(300, { deltaY: 100, ctrlKey: true })).toEqual(untouched);
+    expect(wheel(900, { deltaY: 100 })).toEqual(untouched);
+  });
 });

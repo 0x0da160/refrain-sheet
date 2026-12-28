@@ -4,6 +4,7 @@ title: Tabs and worksheet strip
 description: The interaction model of the two independent tab strips — drag reorder with a drop indicator, keyboard equivalents, roving tabindex, dirty indicators, and the close-tab flow.
 sources:
   - resource: ../../src/ui/shell/tab-row-fit.ts
+  - resource: ../../src/app/app-window.ts
   - resource: ../../src/app/recent-files.ts
   - resource: ../../tests/ui/shell/tab-row-fit.test.ts
 status: stable
@@ -37,9 +38,25 @@ logotype, or a wider column of sheet tabs on the left under it, before the
 tabs; the menu names and the action search after them), and sets
 `.tabs-in-menu-row` on `#app`; a `ResizeObserver` re-runs it on window
 resizes, language switches and changes to that column of sheet tabs, and
-docking a side panel re-runs it synchronously. More tabs than fit scroll
-under a short fade before the menu names. Phones always give the tabs
+docking a side panel re-runs it synchronously. Phones always give the tabs
 their own row at the top.
+
+**More tabs than fit.** The strip scrolls sideways and shows no scroll bar:
+one would make the row taller and push the sheet down as soon as the tabs
+overflowed. An ordinary mouse wheel over the strip moves it, as do a
+trackpad and a swipe, and a tab that comes to the front is scrolled into
+view with a part of the next one. Each end fades while there are more tabs
+beyond it (a scroll-driven animation; a browser without them always fades
+the end).
+
+**In the installed app.** The window's own title bar shows the icon and the
+name of the app, so the logotype is left out there (`display-mode:
+standalone`) and the tabs start at the left edge; full screen has no title
+bar and shows the logotype. The title is the name alone
+(`installWindowTitle`, `src/app/app-window.ts`): Chrome and Edge write the
+page's title there, which the hosted build words for search results. The
+`application-title` meta tag, made for this, did not change the title as
+the app opened in Chromium 159, so the title itself is set.
 
 ## Document tabs (above the grid)
 
@@ -58,9 +75,13 @@ their own row at the top.
   [../operations/security-threat-model.md](../operations/security-threat-model.md)
   for what the list stores.
 - Unsaved tabs show a `●` dirty indicator.
-- Close a tab with its × button or **File > Close File**; there is no
-  keyboard shortcut, because Ctrl+W and Ctrl+Tab are intentionally left to
-  the browser (switching tabs is done by clicking them in the tab bar).
+- Close a tab with its × button, **File > Close File** or a key: Ctrl+W in
+  the installed app's own window, Alt+W there and in a browser tab. In a tab
+  the browser closes the tab with Ctrl+W before the page sees the key, and no
+  page can change that. With no file open, Ctrl+W closes the app's window; a
+  key held down closes one file only, and nothing happens while a dialog is
+  up (`closeFileFromKey`, `src/ui/shell/input.ts`). Ctrl+Tab is left to the
+  browser (switching tabs is done by clicking them in the tab bar).
 - **Reorder** by dragging a tab (an accent bar shows the drop position),
   or from a tab's right-click context menu (Move File Tab Left / Right / to
   Start / to End). No shortcut is assigned by design: the

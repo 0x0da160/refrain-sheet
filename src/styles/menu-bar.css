@@ -44,6 +44,14 @@
   display: block;
 }
 
+/* The installed app's own window names the app in its title bar. Full screen
+   has no title bar, and is another display mode: the logotype is back there. */
+@media (display-mode: standalone) {
+  .menu-bar .app-logotype {
+    display: none;
+  }
+}
+
 .menu-row {
   display: flex;
   align-items: center;

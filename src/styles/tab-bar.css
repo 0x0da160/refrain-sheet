@@ -4,13 +4,81 @@
 
 /* A tab's own look, and the one in front's, is the design system's (tab.css). */
 
+/* More tabs than fit scroll sideways with no scroll bar, which would make the
+   bar taller and push the sheet down: with the wheel (src/ui/tab-bar.ts), a
+   swipe or the arrow keys, and to a tab that comes to the front. Each end
+   fades while there are more tabs beyond it, so a tab cut off there reads as
+   one that continues. */
 .tab-bar {
+  --tab-fade: var(--space-6);
   display: flex;
   align-items: center;
   gap: var(--space-0-5);
   min-height: var(--bar-h);
   overflow-x: auto;
+  scrollbar-width: none;
+  scroll-padding-inline: var(--tab-fade);
   padding: 0 var(--space-2);
+}
+
+/* Safari before 18.2 has no scrollbar-width. */
+.tab-bar::-webkit-scrollbar {
+  display: none;
+}
+
+@property --tab-fade-start {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --tab-fade-end {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+
+/* How far the strip is scrolled sets the fades, not time: with less motion
+   asked for they stay. Any duration is stretched over the scrolled range;
+   without one the build writes 0s, which jumps to the end. */
+@supports (animation-timeline: scroll()) {
+  .tab-bar {
+    mask-image: linear-gradient(
+      to right,
+      transparent,
+      #000 var(--tab-fade-start),
+      #000 calc(100% - var(--tab-fade-end)),
+      transparent
+    );
+    animation:
+      tab-fade-start var(--duration-fast) linear both,
+      tab-fade-end var(--duration-fast) linear both;
+    animation-timeline: scroll(self inline);
+    animation-range:
+      0 var(--tab-fade),
+      calc(100% - var(--tab-fade)) 100%;
+  }
+}
+
+@keyframes tab-fade-start {
+  to {
+    --tab-fade-start: var(--tab-fade);
+  }
+}
+
+@keyframes tab-fade-end {
+  from {
+    --tab-fade-end: var(--tab-fade);
+  }
+}
+
+/* Without scroll-driven animations only the end fades, always; the padding
+   keeps the last tab clear of it. */
+@supports not (animation-timeline: scroll()) {
+  .tab-bar {
+    padding-inline-end: var(--tab-fade);
+    mask-image: linear-gradient(to left, transparent, #000 var(--tab-fade));
+  }
 }
 
 .tab {
@@ -100,15 +168,10 @@
     grid-column: 5;
   }
 
-  /* More tabs than fit scroll under a short fade before the menu names, so
-     a tab cut off there reads as one that continues, not as one that runs
-     into the menus. The end padding keeps the last tab clear of the fade. */
   #app.tabs-in-menu-row .tab-bar {
     grid-row: 1;
     grid-column: 3;
     min-width: 0;
-    padding-inline-end: var(--space-4);
-    mask-image: linear-gradient(to left, transparent, #000 var(--space-4));
   }
 
   #app.tabs-in-menu-row .app-content {

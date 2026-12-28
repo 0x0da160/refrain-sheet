@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 import { Cloud, HardDrive, Lock, X } from 'lucide';
+import { closeFileShortcut } from '../app/app-window';
 import type { AppState, Tab } from '../app/state';
 import type { CommandId, Commands } from '../app/commands';
 import { getLocale, t } from '../app/i18n';
@@ -31,6 +32,9 @@ const TAB_MENU_ITEMS: TabMenuItem[] = [
   { command: 'tab.moveLast', labelKey: 'menu.view.moveTabLast' },
 ];
 
+/** How far the strip moves for one line of a wheel that counts in lines (Firefox): a notch is three. */
+const WHEEL_LINE_PX = 32;
+
 /**
  * Tab strip for open files with protection (lock) and dirty (●) indicators,
  * close buttons, drag-and-drop reordering (with a drop-position indicator), and a context
@@ -61,7 +65,31 @@ export class TabBar {
     });
     this.element.append(this.liveRegion);
     this.element.addEventListener('dragend', () => this.clearDragState());
+    this.element.addEventListener('wheel', (event) => this.onWheel(event), { passive: false });
     this.render();
+  }
+
+  /**
+   * An ordinary mouse wheel moves the strip sideways when there are more tabs
+   * than it holds: it shows no scroll bar (src/styles/tab-bar.css). A trackpad
+   * or a tilting wheel already scrolls sideways by itself, and Ctrl+wheel zooms.
+   */
+  private onWheel(event: WheelEvent): void {
+    const { scrollWidth, clientWidth } = this.element;
+    if (event.ctrlKey || event.metaKey || scrollWidth <= clientWidth) {
+      return;
+    }
+    if (Math.abs(event.deltaY) <= Math.abs(event.deltaX)) {
+      return;
+    }
+    event.preventDefault();
+    const step =
+      event.deltaMode === WheelEvent.DOM_DELTA_LINE
+        ? WHEEL_LINE_PX
+        : event.deltaMode === WheelEvent.DOM_DELTA_PAGE
+          ? clientWidth
+          : 1;
+    this.element.scrollLeft += event.deltaY * step;
   }
 
   /** All that the tabs show of the files. */
@@ -344,6 +372,7 @@ export class TabBar {
     entries.push('separator', {
       label: t('tab.close'),
       icon: ICON_BY_COMMAND['file.closeTab'],
+      shortcut: closeFileShortcut(),
       onSelect: () => void this.commands.run('file.closeTab'),
     });
     this.contextMenu = ContextMenu.open(entries, x, y, { onClose: () => (this.contextMenu = null) });

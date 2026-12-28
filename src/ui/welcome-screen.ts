@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 import { isCommandAvailable, isMinimalEdition } from '../app/edition';
-import { BookOpen, CircleHelp, Cloud, FolderOpen, TableProperties, type IconNode } from 'lucide';
+import { BookOpen, CircleHelp, Cloud, FolderOpen, GitCompare, TableProperties, type IconNode } from 'lucide';
 import type { CommandId, Commands } from '../app/commands';
 import type { RecentFileChoice } from '../app/ports/ui-port';
 import { formatShortDateTime, t } from '../app/i18n';
@@ -18,7 +18,7 @@ const RECENT_SHOWN = 5;
  * document tab is closed, so the application never sits on an empty tab strip
  * or a blank grid. The recent files first, for someone coming back to one
  * (design system D-67); then two groups of entry points side by side — Open
- * (a file, Google Drive, a JSON table with the "?" that explains it, and
+ * (a file, Google Drive, two files to compare, a JSON table with the "?" that explains it, and
  * under New here? the Getting Started guide) and New (every kind File > New
  * makes) — with a sample of every file format under them, and the drag & drop
  * hint. Under the logotype, one line says what the
@@ -72,7 +72,7 @@ export class WelcomeScreen {
           this.newGroup(),
           this.sampleGroup(),
         ]),
-        el('p', { className: 'welcome-drop', text: t('welcome.drop') }),
+        el('p', { className: 'welcome-drop', text: t(isCommandAvailable('data.compareDiff') ? 'welcome.dropCompare' : 'welcome.drop') }),
       ]),
     );
     // The recent files go above the rest, so the screen waits a moment for
@@ -131,13 +131,18 @@ export class WelcomeScreen {
     return drive ? 'app.subtitleHosted' : 'app.subtitle';
   }
 
-  /** Open: the file picker first, then Google Drive and the JSON-table import where this build has them. */
+  /** Open: the file picker first, then Google Drive, the comparison and the JSON-table import where this build has them. */
   private openGroup(drive: boolean): HTMLElement {
     const items: HTMLElement[] = [
       this.button('primary', 'file.open', 'welcome.open', FolderOpen, 'welcome-open'),
     ];
     if (drive) {
       items.push(this.button('button', 'drive.open', 'welcome.openDrive', Cloud, 'welcome-open'));
+    }
+    if (isCommandAvailable('data.compareDiff')) {
+      items.push(
+        this.button('button', 'data.compareDiff', 'menu.data.compareDiff', GitCompare, 'welcome-open'),
+      );
     }
     if (isCommandAvailable('file.importJsonTable')) {
       // The "?" says which JSON it reads, before a file is chosen.

@@ -38,6 +38,7 @@
 @import './formula-reference-highlight.css';
 @import './sheet-objects.css';
 @import './text-sheet.css';
+@import './compare.css';
 @import './source-code.css';
 @import './markdown-sheet.css';
 @import './markdown-panes.css';

@@ -186,7 +186,7 @@ export class Commands {
       removeDuplicates: new RemoveDuplicatesCommands(state, ui),
       format: new FormatCommands(state, ui),
       sql: new SqlCommands(),
-      compare: new CompareCommands(state, ui, dom, fileIo),
+      compare: new CompareCommands(state, ui, dom, fileIo, () => this.gridActions),
       pivot: new PivotCommands(),
     };
   }
@@ -329,6 +329,11 @@ export class Commands {
   /** Open picked or dropped files. */
   async openFiles(files: OpenedFile[]): Promise<void> {
     return this.parts.fileIo.openFiles(files);
+  }
+
+  /** What the comparison of two files does besides `data.compareDiff`: take dropped files, show and save. */
+  get compare(): CompareCommands {
+    return this.parts.compare;
   }
 
   async openDroppedFiles(fileList: File[], handles: Array<FileSystemFileHandle | null>): Promise<void> {

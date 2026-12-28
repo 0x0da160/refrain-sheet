@@ -5,11 +5,10 @@
  */
 import { isAppWindow } from '../../app/app-window';
 import type { Commands } from '../../app/commands';
-import { t } from '../../app/i18n';
 import { getShiftPasteMode } from '../../app/settings';
 import { resolveShortcut } from '../../app/shortcuts';
 import type { AppState } from '../../app/state';
-import type { DropOverlay } from './layout';
+import type { DropOverlay } from './drop-overlay';
 import type { Surfaces } from './surfaces';
 
 /** Ctrl+X / Ctrl+C / Ctrl+V via the native cut/copy/paste events, while the grid or an object over it has the keyboard. */
@@ -114,41 +113,52 @@ function isDialogUp(): boolean {
   return document.querySelector('dialog[open]') !== null;
 }
 
-/** Whole-window file drag & drop with visual feedback. */
-export function installFileDrop(commands: Commands, drop: DropOverlay): void {
+/** How many files are dragged, or null when the browser does not tell yet. */
+function draggedCount({ items }: DataTransfer): number | null {
+  return Array.from(items).filter((item) => item.kind === 'file').length || null;
+}
+
+/** Whole-window file drag & drop: open the files, or compare two. */
+export function installFileDrop(state: AppState, commands: Commands, drop: DropOverlay): void {
   let dragDepth = 0;
-  const setOverlay = (active: boolean): void => {
-    drop.overlay.classList.toggle('active', active);
-    if (active) {
-      drop.message.textContent = t('drop.hint');
-    }
+  const track = (event: DragEvent, transfer: DataTransfer): void => {
+    event.preventDefault();
+    drop.show(draggedCount(transfer), state.activeTab?.name ?? null);
+    drop.at(event.clientX, event.clientY);
   };
   window.addEventListener('dragenter', (event) => {
     if (event.dataTransfer?.types.includes('Files')) {
-      event.preventDefault();
       dragDepth += 1;
-      setOverlay(true);
+      track(event, event.dataTransfer);
     }
   });
   window.addEventListener('dragover', (event) => {
     if (event.dataTransfer?.types.includes('Files')) {
-      event.preventDefault();
+      track(event, event.dataTransfer);
       event.dataTransfer.dropEffect = 'copy';
     }
   });
   window.addEventListener('dragleave', () => {
     dragDepth = Math.max(0, dragDepth - 1);
     if (dragDepth === 0) {
-      setOverlay(false);
+      drop.hide();
     }
   });
   window.addEventListener('drop', (event) => {
     event.preventDefault();
     dragDepth = 0;
-    setOverlay(false);
+    const choice = drop.at(event.clientX, event.clientY);
+    drop.hide();
     const { files, handles } = droppedFiles(event);
     if (files.length === 0) return;
-    void Promise.all(handles).then((resolved) => commands.openDroppedFiles(files, resolved));
+    void Promise.all(handles).then((resolved) => {
+      if (choice === 'compareWith' && files.length === 1) {
+        return commands.compare.compareWithActive(files[0], resolved[0]);
+      }
+      return choice === 'compare'
+        ? commands.compare.compareDropped(files, resolved)
+        : commands.openDroppedFiles(files, resolved);
+    });
   });
 }
 

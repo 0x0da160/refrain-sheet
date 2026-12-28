@@ -14,6 +14,7 @@ import { getMarkdownThemeId } from '../../app/markdown-theme';
 import { isSheetFontId, sheetFontCss } from '../../app/sheet-font';
 import { isCsv, isWorkbook } from '../../core/editor-document';
 import { validateDocument } from '../../core/csv/validation';
+import { CompareView } from '../compare';
 import { CommentsPanel } from '../comments-panel';
 import { ValidationCheckPanel } from '../validation-check-panel';
 import { CharCheckPanel } from '../char-check-panel';
@@ -82,6 +83,8 @@ export interface Surfaces {
   notesBanner: NotesBanner;
   routineBanner: RoutineBanner;
   typeColorsBanner: TypeColorsBanner;
+  /** In place of the sheet while a comparison of two files is in front. */
+  compareView: CompareView;
   statusBar: StatusBar;
   /** Show the grid or the active worksheet's source view, and refresh the source views. */
   refreshSourceSheetViews: () => void;
@@ -224,6 +227,7 @@ export function createSurfaces(
     welcome,
     formulaBar,
     ...createBanners(state, commands),
+    compareView: new CompareView(state, commands),
     statusBar,
     refreshSourceSheetViews,
     applySourceSheetDisplay,

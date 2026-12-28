@@ -57,7 +57,8 @@ export function sharedWays(left: ComparedFile, right: ComparedFile): CompareAs[]
   return waysToCompare(left).filter((way) => other.includes(way));
 }
 
-const lineBreaksIn = (text: string): number => (text.includes('\n') || text.includes('\r') ? (text.match(/\r\n|\r|\n/g)?.length ?? 0) : 0);
+const lineBreaksIn = (text: string): number =>
+  text.includes('\n') || text.includes('\r') ? (text.match(/\r\n|\r|\n/g)?.length ?? 0) : 0;
 
 /** Every how many rows a long read asks for a rest. */
 const REST_ROWS = 256;

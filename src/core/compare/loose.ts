@@ -120,6 +120,9 @@ function amount(value: string): number {
   return PLAIN_NUMBER.test(text) && !/^[-+]?0\d/.test(text) ? Number(text.replaceAll(',', '')) : Number.NaN;
 }
 
+/** Whether `value` is a number to count with: not a date, nor a code such as 0123. */
+export const isAmount = (value: string): boolean => !Number.isNaN(amount(value));
+
 /** How much `right` is above `left` when both are numbers and differ, or null. */
 export function numericChange(left: string, right: string): number | null {
   const change = Number((amount(right) - amount(left)).toPrecision(12));

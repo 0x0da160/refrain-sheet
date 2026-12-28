@@ -3,13 +3,9 @@
 import { el } from '../dom';
 import type { LoadingOverlay } from '../loading-overlay';
 import type { Toasts } from '../toasts';
+import { DropOverlay } from './drop-overlay';
 import type { Surfaces } from './surfaces';
 import { installShellLayout } from './tab-row-fit';
-
-export interface DropOverlay {
-  overlay: HTMLElement;
-  message: HTMLElement;
-}
 
 export function mountLayout(
   app: HTMLElement,
@@ -40,6 +36,7 @@ export function mountLayout(
     s.typeColorsBanner.element,
     s.findBar.strip.element,
     mainRow,
+    s.compareView.element,
   ]);
   const appBody = el('div', { className: 'app-body', attrs: { id: 'app-body' } }, [
     s.tabBar.element,
@@ -51,6 +48,7 @@ export function mountLayout(
     s.charCheckPanel.element,
     s.importCheckPanel.element,
     s.objectsPanel.element,
+    s.compareView.settings.element,
     s.markdownSheetView.panelElement,
     s.jsonSheetView.panelElement,
     s.yamlSheetView.panelElement,
@@ -61,8 +59,7 @@ export function mountLayout(
   // Document tabs share the menu bar's row whenever they fit (#596).
   installShellLayout();
 
-  const message = el('div', { className: 'drop-message' });
-  const overlay = el('div', { className: 'drop-overlay', attrs: { 'aria-hidden': 'true' } }, [message]);
-  document.body.append(overlay, loadingOverlay.element, toasts.element);
-  return { overlay, message };
+  const drop = new DropOverlay();
+  document.body.append(drop.element, loadingOverlay.element, toasts.element);
+  return drop;
 }

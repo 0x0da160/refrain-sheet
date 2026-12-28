@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** Keep every surface in step with application-state events and the UI language. */
-import { getLocale, onLocaleChange, t } from '../../app/i18n';
+import { getLocale, onLocaleChange } from '../../app/i18n';
 import { applyGridLook } from '../../app/grid-look';
 import { getSheetTabsVertical } from '../../app/settings';
 import { sceneOfDocument, showsSheetTabs } from '../../app/scene';
@@ -16,14 +16,16 @@ export function subscribeSurfaces(
   state: AppState,
   s: Surfaces,
   app: HTMLElement,
-  dropMessage: HTMLElement,
 ): (selectionChanged: boolean) => void {
   const refreshAll = (selectionChanged: boolean): void => {
     app.classList.toggle('wrap-cells', state.wrapCells);
     app.classList.toggle('sheet-tabs-vertical', getSheetTabsVertical());
-    // No open document: restore the initial welcome screen and hide every
+    // Nothing open: restore the initial welcome screen and hide every
     // document-specific surface (tab strip, formula bar, find bar, grid).
-    const noTabs = state.tabs.length === 0;
+    // A comparison hides them too, all but the tab strip its own tab is on.
+    const comparing = state.comparisons.active !== null;
+    const noTabs = state.tabs.length === 0 && !comparing;
+    app.classList.toggle('compare-mode', comparing);
     app.classList.toggle('welcome-mode', noTabs);
     applyScene(state, app);
     s.welcome.refresh(noTabs);
@@ -45,6 +47,7 @@ export function subscribeSurfaces(
     s.charCheckPanel.render();
     s.importCheckPanel.render();
     s.objectsPanel.render();
+    s.compareView.refresh();
   };
 
   state.subscribe((event) => {
@@ -136,7 +139,6 @@ export function subscribeSurfaces(
     s.charCheckPanel.refresh();
     s.importCheckPanel.refresh();
     s.objectsPanel.refresh();
-    dropMessage.textContent = t('drop.hint');
   });
   return refreshAll;
 }

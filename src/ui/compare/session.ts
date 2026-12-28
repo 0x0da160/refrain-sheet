@@ -264,8 +264,7 @@ export class CompareSession {
   neighbor(by: 1 | -1): number {
     const stops = this.changeStops();
     if (stops.length === 0) return -1;
-    const next =
-      by > 0 ? stops.find((stop) => stop > this.at) : stops.filter((stop) => stop < this.at).pop();
+    const next = by > 0 ? stops.find((stop) => stop > this.at) : stops.filter((stop) => stop < this.at).pop();
     return next ?? stops[by > 0 ? 0 : stops.length - 1];
   }
 

@@ -11,6 +11,7 @@ import { tableFileBaseName, workbookFileBaseName } from '../../../core/interchan
 import { pickFiles, readFileObject, saveBytesAs, type OpenedFile } from '../../file-access';
 import { t } from '../../i18n';
 import type { CompareFileChoice } from '../../ports/compare-port';
+import type { GridActionsPort } from '../../ports/grid-actions-port';
 import type { UiPort } from '../../ports/ui-port';
 import { getMaxFileSize } from '../../settings';
 import type { AppState, Tab } from '../../state';
@@ -22,6 +23,7 @@ import {
   type Comparison,
 } from '../../state/comparisons';
 import type { FileIoCommands } from '../file-io';
+
 import { sharedWays } from './content';
 import { differenceRows } from './export';
 import { loadToCompare } from './load';
@@ -43,6 +45,8 @@ export class CompareCommands {
     private readonly ui: UiPort,
     private readonly dom: Document,
     private readonly fileIo: FileIoCommands,
+    /** The grid, which shows the row of a change in its file. */
+    private readonly grid: () => GridActionsPort | null,
   ) {}
 
   /** Data > Compare Two Files…: pick an open file or one from the device for each side. */
@@ -65,8 +69,19 @@ export class CompareCommands {
     }
   }
 
-  /** Compare two files dropped on the window, the earlier one on the left. */
+  /**
+   * Compare two files dropped on the window, the earlier one on the left. Not
+   * every browser tells how many there are before the drop, so another number
+   * can come: those are opened, and a single one is told what is missing.
+   */
   async compareDropped(files: File[], handles: Array<FileSystemFileHandle | null>): Promise<void> {
+    if (files.length !== 2) {
+      await this.fileIo.openDroppedFiles(files, handles);
+      if (files.length === 1) {
+        this.ui.notify(t('notify.compareOneFile', { name: files[0].name }), 'info');
+      }
+      return;
+    }
     const [a, b] = await this.read(files, handles);
     const first = a && (await this.resolve({ file: a }));
     const second = first && b && (await this.resolve({ file: b }));
@@ -112,12 +127,9 @@ export class CompareCommands {
     }
     const isTable = tab !== null && (isCsv(tab.doc) || tab.doc.activeSheet.kind === 'grid');
     if (row !== null && isTable) {
-      this.goToCell(row);
+      this.grid()?.goToCell(row, 0);
     }
   }
-
-  /** Moves the grid to a row; set by the shell, which has the grid. */
-  goToCell: (row: number) => void = () => undefined;
 
   /** Save the differences as a CSV file (never the compared files). */
   async exportCsv(comparison: Comparison, result: CompareResult): Promise<void> {

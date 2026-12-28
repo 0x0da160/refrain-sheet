@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   cellDifference,
+  isAmount,
   looksNumeric,
   looseText,
   numericChange,
@@ -62,6 +63,11 @@ describe('reading a value', () => {
   it('knows numbers and dates', () => {
     expect(['12', '-1,200.5', '2026/1/5', ' 7 '].every(looksNumeric)).toBe(true);
     expect(['', 'x', '1,2', '12 yen'].some(looksNumeric)).toBe(false);
+  });
+
+  it('tells amounts from dates and codes', () => {
+    expect(['12', '-1,200.5', '0', '0.5'].every(isAmount)).toBe(true);
+    expect(['', 'x', '2026/1/5', '0123'].some(isAmount)).toBe(false);
   });
 
   it('gives the change between two numbers', () => {

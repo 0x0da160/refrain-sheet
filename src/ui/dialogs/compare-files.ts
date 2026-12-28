@@ -95,7 +95,7 @@ export function chooseFilesToCompare(
         el('p', { className: 'dialog-note', text: t('compareFiles.note') }),
       );
       buttons.append(
-        dialogButton(t('dialog.cancel'), false, false, () => close(null)),
+        dialogButton(t('compareFiles.cancel'), false, false, () => close(null)),
         compare,
       );
       refresh();

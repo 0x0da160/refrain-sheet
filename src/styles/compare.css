@@ -1,0 +1,743 @@
+/* SPDX-License-Identifier: MIT */
+
+/* ---------- Comparison of two files (src/ui/compare/) ----------
+   In place of the sheet: the bar, the two files, what was found, remarks,
+   the comparison itself with the strip that shows where the changes are, and
+   one line about the change in front. On a phone the bar is at the bottom.
+
+   The four colours of a change are set once here. A change is told by its sign
+   too, never by colour alone. The blue and orange pair stays apart for people
+   who do not tell red from green. */
+.compare {
+  --added: var(--state-added);
+  --added-text: var(--state-added-text);
+  --removed: var(--state-removed);
+  --removed-text: var(--state-removed-text);
+  --changed: var(--state-modified);
+  --changed-text: var(--state-modified-text);
+  --moved: var(--state-info);
+  --moved-text: var(--state-info-text);
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.compare[data-palette='blueOrange'] {
+  --added: var(--state-info);
+  --added-text: var(--state-info-text);
+  --removed: var(--state-modified);
+  --removed-text: var(--state-modified-text);
+  --changed: var(--canvas-row-alt-strong);
+  --changed-text: var(--canvas-text);
+  --moved: var(--canvas-row-alt-strong);
+  --moved-text: var(--canvas-text);
+}
+
+/* What belongs to a file is not shown while a comparison is in front. */
+#app.compare-mode
+  :is(.formula-bar, .app-toolbar, .find-panel, .find-strip, .main-row, .sheet-bar, .comments-panel) {
+  display: none;
+}
+
+/* ----- The bars ----- */
+
+.compare-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1-5) var(--space-3);
+  padding: var(--space-1-5) var(--space-3);
+}
+
+.compare-steps {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin-inline-start: auto;
+}
+
+.compare-position {
+  min-width: 5em;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.compare-files {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-3);
+}
+
+.compare-file {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  white-space: nowrap;
+}
+
+.compare-file > .badge {
+  flex: none;
+}
+
+.compare-file-name,
+.compare-file-name .button-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.compare-file-about,
+.compare-file-difference {
+  color: var(--fg-muted);
+  font-size: var(--text-caption);
+}
+
+.compare-found,
+.compare-remarks {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+  padding: var(--space-0-5) var(--space-3);
+}
+
+.compare-found:empty,
+.compare-remarks:empty {
+  display: none;
+}
+
+.compare-kind[aria-pressed='false'] {
+  color: var(--fg-muted);
+  text-decoration: line-through;
+}
+
+.compare-remark {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-3);
+  margin: 0;
+  padding: var(--space-0-5) var(--space-2);
+  border-radius: var(--radius-sm);
+  background: var(--info-subtle);
+  color: var(--fg-default);
+}
+
+.compare-status {
+  flex: none;
+  padding: var(--space-1) var(--space-3);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ----- The sign of a change ----- */
+
+.compare-sign {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.6em;
+  border-radius: var(--radius-xs);
+  font-family: var(--font-data);
+  font-weight: var(--weight-bold);
+  line-height: 1.6;
+}
+
+.compare-sign.changed {
+  background: var(--changed);
+  color: var(--changed-text);
+}
+
+.compare-sign.added {
+  background: var(--added);
+  color: var(--added-text);
+}
+
+.compare-sign.removed {
+  background: var(--removed);
+  color: var(--removed-text);
+}
+
+.compare-sign.moved {
+  background: var(--moved);
+  color: var(--moved-text);
+}
+
+.compare-sign.style {
+  background: var(--canvas-header-bg);
+  color: var(--canvas-header-text);
+}
+
+/* ----- The comparison ----- */
+
+.compare-body {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  border-block: var(--stroke-thin) solid var(--canvas-grid-strong);
+  background: var(--canvas-bg);
+  color: var(--canvas-text);
+}
+
+.compare-view {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  overflow: auto;
+  overflow-anchor: none;
+  overscroll-behavior: contain;
+  font-size: var(--text-caption);
+  --focus-offset: var(--focus-inset);
+}
+
+.compare-table,
+.compare-list {
+  font-family: var(--font-data);
+}
+
+.compare-text {
+  font-family: var(--font-code);
+  font-size: var(--text-body);
+}
+
+.compare-number {
+  padding-inline-end: var(--space-1-5);
+  overflow: hidden;
+  background: var(--canvas-header-bg);
+  color: var(--canvas-header-text);
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+
+.compare-row {
+  display: grid;
+}
+
+.compare-row > .compare-sign {
+  min-width: 0;
+  border-radius: 0;
+}
+
+.compare-row > .compare-sign.same,
+.compare-row.head > * {
+  background: var(--canvas-header-bg);
+  color: var(--canvas-header-text);
+}
+
+.side .compare-row {
+  grid-template-columns: var(--number-width) minmax(0, 1fr) 2em var(--number-width) minmax(0, 1fr);
+}
+
+.one .compare-row {
+  grid-template-columns: var(--number-width) var(--number-width) 2em minmax(0, 1fr);
+}
+
+.flip .compare-row {
+  grid-template-columns: var(--number-width) 2em minmax(0, 1fr);
+}
+
+.compare-row:is(.changed, .added, .removed, .moved) .compare-number {
+  color: var(--canvas-text);
+  font-weight: var(--weight-bold);
+}
+
+.compare-view .compare-row.folded {
+  display: flex;
+  justify-content: center;
+  background: var(--canvas-row-alt-strong);
+}
+
+/* The change in front. */
+.compare-row.at::after,
+.compare-change.at::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border: var(--stroke-medium) solid var(--accent);
+  pointer-events: none;
+}
+
+/* The other file has no such row or column. */
+.void,
+.compare-cell.absent {
+  background: repeating-linear-gradient(135deg, transparent 0 5px, var(--canvas-grid) 5px 6px);
+}
+
+.compare-void-note {
+  padding-inline: var(--space-2);
+  background: var(--canvas-bg);
+  color: var(--canvas-text-muted);
+}
+
+/* ----- Tables: rows placed in a track, moved sideways together ----- */
+
+.compare-track {
+  position: relative;
+}
+
+.compare-layer {
+  position: sticky;
+  left: 0;
+  height: 100%;
+}
+
+.compare-table .compare-row {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: var(--row-height);
+  border-block-end: var(--stroke-thin) solid var(--canvas-grid);
+  line-height: calc(var(--row-height) - 1px);
+}
+
+.compare-table .compare-row.head {
+  position: sticky;
+  top: 0;
+  z-index: var(--z-raised);
+  border-block-end-color: var(--canvas-grid-strong);
+}
+
+.compare-table .compare-row > .compare-sign {
+  line-height: inherit;
+}
+
+.compare-cells {
+  position: relative;
+  overflow: hidden;
+}
+
+.compare-strip {
+  display: flex;
+  width: max-content;
+  height: 100%;
+  transform: translateX(var(--shift));
+}
+
+.compare-cell {
+  flex: none;
+  padding-inline: var(--space-1-5);
+  overflow: hidden;
+  border-inline-end: var(--stroke-thin) solid var(--canvas-grid);
+  text-overflow: ellipsis;
+  white-space: pre;
+}
+
+.compare-cell.number {
+  text-align: end;
+}
+
+.compare-cell.key {
+  font-weight: var(--weight-bold);
+}
+
+.compare-cell.skipped {
+  color: var(--canvas-text-muted);
+}
+
+.head .compare-cell.skipped {
+  text-decoration: line-through;
+}
+
+/* The column the rows are matched by stays in view. */
+.compare-cell.pinned {
+  position: relative;
+  z-index: var(--z-raised);
+  transform: translateX(calc(-1 * var(--shift)));
+  border-inline-end-color: var(--canvas-frozen-divider);
+  background: var(--row-fill, var(--canvas-bg));
+}
+
+.head .compare-cell.pinned {
+  background: var(--canvas-header-bg);
+}
+
+.compare-cell.column-added:not(.absent) {
+  background: color-mix(in srgb, var(--added) 50%, transparent);
+}
+
+.compare-cell.column-removed:not(.absent) {
+  background: color-mix(in srgb, var(--removed) 50%, transparent);
+}
+
+.compare-row.head {
+  --row-fill: var(--canvas-header-bg);
+}
+
+.compare-row.added {
+  --row-fill: var(--added);
+}
+
+.compare-row.removed {
+  --row-fill: var(--removed);
+}
+
+.compare[data-level='row'] .compare-row.changed {
+  --row-fill: var(--changed);
+}
+
+.compare-row :is(.compare-cells, .compare-text-line):not(.void) {
+  background: var(--row-fill, transparent);
+}
+
+.compare:not([data-level='row']) .compare-cell.different.value {
+  background: var(--changed);
+  box-shadow: inset 3px 0 0 var(--changed-text);
+}
+
+/* Another writing of the same value: a line under it, no fill. */
+.compare-cell.different.style {
+  text-decoration: underline dotted;
+  text-underline-offset: 3px;
+}
+
+/* The words that differ. */
+.compare-word {
+  border-radius: var(--radius-xs);
+  color: inherit;
+  font-weight: var(--weight-bold);
+}
+
+.compare-word.left {
+  background: color-mix(in srgb, var(--removed-text) 26%, var(--removed));
+}
+
+.compare-word.right {
+  background: color-mix(in srgb, var(--added-text) 26%, var(--added));
+}
+
+.compare-cell :is(del, ins) {
+  padding: 1px 3px;
+  border-radius: var(--radius-xs);
+  text-decoration: none;
+}
+
+.compare-cell del {
+  background: var(--removed);
+  color: var(--removed-text);
+  text-decoration: line-through;
+}
+
+.compare-cell ins {
+  background: var(--added);
+  color: var(--added-text);
+  font-weight: var(--weight-bold);
+}
+
+.compare-arrow {
+  padding-inline: var(--space-1);
+  color: var(--canvas-text-muted);
+}
+
+.compare .one .compare-cell.different.value {
+  background: transparent;
+  box-shadow: none;
+}
+
+/* ----- Text: long lines wrap ----- */
+
+.compare-text .compare-row {
+  position: relative;
+  line-height: 1.7;
+}
+
+.compare-text .compare-row > .compare-sign {
+  align-items: flex-start;
+  line-height: inherit;
+}
+
+.compare-text-line {
+  padding-inline: var(--space-2);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.compare-text .compare-row.changed .compare-text-line.left {
+  background: color-mix(in srgb, var(--removed) 60%, transparent);
+}
+
+.compare-text .compare-row.changed .compare-text-line.right {
+  background: color-mix(in srgb, var(--added) 60%, transparent);
+}
+
+/* ----- The list of changes ----- */
+
+.compare-line {
+  position: relative;
+  display: grid;
+  grid-template-columns: 9em 9em minmax(8em, 1fr) minmax(7em, 0.8fr) minmax(8em, 1.4fr) minmax(8em, 1.4fr);
+  border-block-end: var(--stroke-thin) solid var(--canvas-grid);
+  cursor: pointer;
+}
+
+.compare-line.head {
+  position: sticky;
+  top: 0;
+  z-index: var(--z-raised);
+  background: var(--canvas-header-bg);
+  color: var(--canvas-header-text);
+  cursor: default;
+}
+
+.compare-item {
+  padding: var(--space-1) var(--space-2);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.compare-item.kind {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-1-5);
+}
+
+.compare-item.left:not(:empty) {
+  background: color-mix(in srgb, var(--removed) 45%, transparent);
+}
+
+.compare-item.right:not(:empty) {
+  background: color-mix(in srgb, var(--added) 45%, transparent);
+}
+
+@media (hover: hover) {
+  .compare-line.compare-change:hover {
+    background: var(--canvas-selection);
+  }
+}
+
+.compare-quiet {
+  color: var(--canvas-text-muted);
+}
+
+.compare-delta {
+  margin-inline-start: var(--space-2);
+  color: var(--canvas-text-muted);
+  white-space: nowrap;
+}
+
+/* ----- Cards, at a phone's width ----- */
+
+.compare-cards {
+  background: var(--canvas-outside);
+  padding-inline: var(--space-3);
+}
+
+.compare-card {
+  position: relative;
+  margin-block: var(--space-3);
+  padding: var(--space-3);
+  border-radius: var(--radius-lg);
+  background: var(--canvas-bg);
+  box-shadow: var(--shadow-raise);
+  font-size: var(--text-body);
+}
+
+.compare-card.at::after {
+  border-radius: var(--radius-lg);
+}
+
+.compare-card-title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-2);
+  font-size: var(--text-body);
+}
+
+.compare-card-name {
+  overflow-wrap: anywhere;
+}
+
+.compare-card-more {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-weight: var(--weight-regular);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.compare-card-title .compare-quiet {
+  flex: none;
+  font-size: var(--text-caption);
+  font-weight: var(--weight-regular);
+}
+
+.compare-card-note {
+  margin: 0 0 var(--space-2);
+}
+
+.compare-field {
+  display: grid;
+  grid-template-columns: 6em minmax(0, 1fr);
+  gap: var(--space-1) var(--space-2);
+  padding-block: var(--space-2);
+  border-block-start: var(--stroke-thin) solid var(--canvas-grid);
+}
+
+.compare-field-name {
+  grid-row: span 2;
+  color: var(--canvas-text-muted);
+  font-size: var(--text-caption);
+  overflow-wrap: anywhere;
+}
+
+.compare-value {
+  padding: var(--space-0-5) var(--space-2);
+  border-radius: var(--radius-sm);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.compare-value::before {
+  display: inline-block;
+  width: 1.4em;
+  font-weight: var(--weight-bold);
+}
+
+.compare-value.left {
+  background: var(--removed);
+}
+
+.compare-value.left::before {
+  content: '−';
+}
+
+.compare-value.right {
+  background: var(--added);
+}
+
+.compare-value.right::before {
+  content: '＋';
+}
+
+.compare-values {
+  display: grid;
+  grid-template-columns: 6em minmax(0, 1fr);
+  gap: var(--space-1) var(--space-2);
+  margin: 0;
+}
+
+.compare-values dt {
+  color: var(--canvas-text-muted);
+  font-size: var(--text-caption);
+  overflow-wrap: anywhere;
+}
+
+.compare-values dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+/* ----- No row differs ----- */
+
+.compare-same {
+  padding: var(--space-6);
+  font-size: var(--text-body);
+}
+
+.compare-same-title {
+  margin: 0 0 var(--space-3);
+  font-size: var(--text-title);
+}
+
+/* ----- Where the changes are ----- */
+
+.compare-overview {
+  position: relative;
+  flex: none;
+  width: 16px;
+  border-inline-start: var(--stroke-thin) solid var(--canvas-grid-strong);
+  background: var(--canvas-header-bg);
+  cursor: pointer;
+}
+
+.compare-overview-mark {
+  position: absolute;
+  inset-inline: 3px;
+  height: 4px;
+  border-radius: var(--radius-xs);
+  background: var(--canvas-frozen-divider);
+}
+
+.compare-overview-mark.changed {
+  background: var(--changed-text);
+}
+
+.compare-overview-mark.added {
+  background: var(--added-text);
+}
+
+.compare-overview-mark.removed {
+  background: var(--removed-text);
+}
+
+/* ----- The settings ----- */
+
+.compare-column {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.compare-column .form-check {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.compare-column .dialog-note {
+  flex: none;
+}
+
+/* ----- A phone ----- */
+
+.compare-phone-bar {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  align-items: center;
+  flex: none;
+  padding-block-end: env(safe-area-inset-bottom, 0px);
+}
+
+@media (max-width: 43.75em) {
+  #app.compare-mode :is(.action-bar, .status-bar) {
+    display: none;
+  }
+
+  /* One name above the other: two files often differ only at the end of it. */
+  .compare-files {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0 var(--space-2);
+  }
+
+  .compare-files > .icon-button {
+    grid-area: 1 / 2 / span 2;
+  }
+
+  .compare-file.right {
+    grid-area: 2 / 1;
+  }
+
+  .compare-file-about {
+    display: none;
+  }
+
+  .compare-found {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .compare-found > * {
+    flex: none;
+  }
+}

@@ -1,15 +1,16 @@
 /* SPDX-License-Identifier: MIT */
 
-/* ---------- Drop overlay ---------- */
+/* ---------- Drop overlay (src/ui/shell/drop-overlay.ts) ----------
+   One or two places to drop files on, the first one larger. It covers the
+   window but lets the pointer through, so the drag stays on the page. */
 
 .drop-overlay {
   position: fixed;
   inset: 0;
-  background: color-mix(in srgb, var(--accent) 18%, transparent);
-  border: var(--stroke-thick) dashed var(--accent);
+  background: color-mix(in srgb, var(--bg-shell) 80%, transparent);
   display: none;
-  align-items: center;
-  justify-content: center;
+  gap: var(--space-4);
+  padding: var(--space-6);
   z-index: var(--z-modal);
   pointer-events: none;
 }
@@ -18,11 +19,45 @@
   display: flex;
 }
 
-.drop-overlay .drop-message {
-  background: var(--bg-raised);
+.drop-zone {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  padding: var(--space-4);
+  border: var(--stroke-thick) dashed var(--border-control);
   border-radius: var(--radius-xl);
-  padding: var(--space-4) var(--space-6);
-  font-size: var(--text-title);
+  background: var(--bg-raised);
   color: var(--fg-default);
-  box-shadow: var(--shadow-modal);
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.drop-zone:first-child:not(:only-child) {
+  flex-grow: 2;
+}
+
+.drop-zone.current {
+  border-color: var(--accent);
+  background: var(--accent-subtle);
+  color: var(--accent-subtle-text);
+}
+
+.drop-zone-title {
+  font-size: var(--text-heading);
+  font-weight: var(--weight-bold);
+}
+
+.drop-zone-note {
+  font-size: var(--text-title);
+}
+
+/* Taller than wide: one place above the other. */
+@media (orientation: portrait) {
+  .drop-overlay {
+    flex-direction: column;
+  }
 }

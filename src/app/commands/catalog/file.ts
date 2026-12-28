@@ -105,7 +105,14 @@ export const FILE_COMMANDS = {
     },
     (_, tab) => printAreaOf(tab) !== null,
   ),
-  'file.closeTab': withTab((ctx, tab) => ctx.commands.closeTab(tab)),
+  // Closes what is in front: a file, or a comparison, which has nothing to save.
+  'file.closeTab': {
+    enabled: ({ tab, state }) => tab !== null || state.comparisons.active !== null,
+    run: ({ tab, state, commands }) => {
+      const { active } = state.comparisons;
+      return tab ? commands.closeTab(tab) : active && state.comparisons.close(active.id);
+    },
+  },
   'drive.open': {
     enabled: driveAvailable,
     run: (ctx) => ctx.parts.drive?.open(),

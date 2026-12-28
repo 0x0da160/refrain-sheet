@@ -120,11 +120,64 @@
   /* One more line than the text, so the textarea above always has room for
      the line a keystroke adds before this layer is drawn again. */
   padding-block-end: calc(var(--code-pad-block) + 1lh);
-  padding-inline-start: 0;
+  /* The blocks have the end padding: what is drawn in one is cut at its edge. */
+  padding-inline: 0;
   color: var(--fg-default);
-  counter-reset: code-line;
   pointer-events: none;
   user-select: none;
+}
+
+/* The lines come in blocks (`src/ui/source/line-blocks.ts`). One whose lines
+   cannot wrap ("even") has its height from the strut, and its lines are laid
+   out and painted only near the view. */
+.source-code-block {
+  position: relative;
+}
+
+.source-code-lines {
+  padding-inline-end: var(--code-pad-end);
+}
+
+/* Numbers the lines of a block from where it starts. On an element of its own:
+   lines that are left out keep the counters among them apart. */
+.source-code-lines::before {
+  content: '';
+  display: block;
+  counter-reset: code-line var(--code-from);
+}
+
+/* Of a fixed width, so that no resize lays it out again. */
+.source-code-strut {
+  display: none;
+  inline-size: 0;
+  white-space: pre;
+}
+
+.source-code-block.is-even > .source-code-strut {
+  display: block;
+}
+
+.source-code-block.is-even > .source-code-lines {
+  position: absolute;
+  inset: 0;
+  content-visibility: auto;
+}
+
+/* As much room for text as a line has. Under the last line, where it takes no
+   room itself. */
+.source-code-gauge {
+  position: absolute;
+  inset-inline: var(--code-gutter) var(--code-pad-end);
+  padding-inline-start: var(--space-3);
+  overflow: hidden;
+  visibility: hidden;
+}
+
+.source-code-sample {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-start: 0;
+  white-space: pre;
 }
 
 /* A line: its number in the first column, its text in the second. */
@@ -271,6 +324,16 @@
 
 .text-sheet-nowrap .source-code-line {
   grid-template-columns: var(--code-gutter) max-content;
+}
+
+/* The longest line, which may be far out of view, says how wide the stack is. */
+.text-sheet-nowrap .source-code-block.is-even > .source-code-strut {
+  display: none;
+}
+
+.text-sheet-nowrap .source-code-block.is-even > .source-code-lines {
+  position: static;
+  content-visibility: visible;
 }
 
 /* A text too long to draw: the textarea shows its own text and scrolls by

@@ -5,6 +5,7 @@ description: The offline-by-design guarantee, the Google Drive sync exception's 
 sources:
   - resource: ../../src/app/recent-files.ts
   - resource: ../../src/app/launch-files.ts
+  - resource: ../../src/ui/shell/window-title.ts
 status: stable
 generated:
   by: claude-code/claude-sonnet-5
@@ -287,6 +288,15 @@ per file only its name, its Drive file id, and when it was opened, in
 Google sign-in and the app's per-file `drive.file` access. Clear List
 empties this list too. The offline build has no Drive, so it never
 writes it.
+
+**File names stay out of the browsing history.** The title bar of the
+installed app names the file in front, and a page's title can end up in the
+browser's history, which an account may sync to other devices. Chromium
+copies the title while the page loads, for five seconds after that, and at a
+reload (`HistoryTabHelper` in its source, read 2026-12-28), so
+`src/ui/shell/window-title.ts` names the file only ten seconds after the load
+and takes the name out as the page leaves. Other browsers were not checked,
+so there the title never names a file. A browser tab never does either.
 
 **Opened from `file://`, storage is shared with other local files.**
 Chromium-based browsers give every local HTML file one storage origin

@@ -5,6 +5,7 @@ description: The interaction model of the two independent tab strips — drag re
 sources:
   - resource: ../../src/ui/shell/tab-row-fit.ts
   - resource: ../../src/app/app-window.ts
+  - resource: ../../src/ui/shell/window-title.ts
   - resource: ../../src/app/recent-files.ts
   - resource: ../../tests/ui/shell/tab-row-fit.test.ts
 status: stable
@@ -53,11 +54,21 @@ Worksheet tabs in a column beside the grid keep the scroll bar of a list.
 **In the installed app.** The window's own title bar shows the icon and the
 name of the app, so the logotype is left out there (`display-mode:
 standalone`) and the tabs start at the left edge; full screen has no title
-bar and shows the logotype. The title is the name alone
-(`installWindowTitle`, `src/app/app-window.ts`): Chrome and Edge write the
-page's title there, which the hosted build words for search results. The
-`application-title` meta tag, made for this, did not change the title as
-the app opened in Chromium 159, so the title itself is set.
+bar and shows the logotype. After the name the title says which file is in
+front, where Save writes it, and whether it is protected or has unsaved
+changes, in the order a file tab's hint has them
+(`installWindowTitle`, `src/ui/shell/window-title.ts`):
+`Refrain Sheet — sales.csv — This device — Unsaved changes`. With no file
+open it is the name alone. A browser tab keeps the page's title, which the
+hosted build words for search results.
+
+- The title starts with the app's name because Chromium (159) shows only the
+  name for a title that does not. The `application-title` meta tag, made for
+  this, did not change the title as the app opened, so the title itself is set.
+- The file is left out for the first ten seconds, on a phone, and in browsers
+  other than Chrome and Edge, so that its name stays out of the browsing
+  history: see
+  [the security threat model](../operations/security-threat-model.md).
 
 ## Document tabs (above the grid)
 

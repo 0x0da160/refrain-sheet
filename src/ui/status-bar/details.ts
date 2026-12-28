@@ -41,7 +41,8 @@ export function filteredRows(state: AppState, tab: Tab): { shown: number; total:
   return { shown: total - (state.hiddenRows(tab)?.size ?? 0), total };
 }
 
-function locationText(tab: Tab): string {
+/** Where Save writes the file. */
+export function locationText(tab: Tab): string {
   if (tab.drive) return t('status.location.drive');
   if (tab.handle) return t('status.location.local');
   return t(tab.fileSize !== null ? 'status.location.opened' : 'status.location.none');

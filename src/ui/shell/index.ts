@@ -6,7 +6,6 @@
  * {@link startApp}.
  */
 import { removeAiModelLeftovers } from '../../app/ai-model-cleanup';
-import { installWindowTitle } from '../../app/app-window';
 import { Commands } from '../../app/commands';
 import { fixImportCells } from '../../app/commands/import-fix';
 import { t } from '../../app/i18n';
@@ -30,17 +29,18 @@ import { createSurfaces } from './surfaces';
 import { installUpdateFlow } from './update-flow';
 import { createUiPort } from './ui-port';
 import { undoAction } from './undo-action';
+import { installWindowTitle } from './window-title';
 
 /** True only in the hosted production build (vite.config.ts); see scripts/lib/pwa.mjs. */
 declare const __HOSTED_PWA__: boolean;
 
 export function startApp(): void {
-  installWindowTitle();
   applyInitialPreferences();
   startEngines();
   installTooltips();
 
   const state = new AppState();
+  installWindowTitle(state);
   const dialogs = new Dialogs();
   const toasts = new Toasts();
   // Changes the application makes on the user's behalf (e.g. enabling wrapping

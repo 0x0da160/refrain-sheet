@@ -170,7 +170,10 @@ describes, not in a public issue.
   formulas, formatting, and other structural changes need an `.xlsx` file or
   an explicit conversion to a `.rsf` **spreadsheet document** (see
   [Features](#features)).
-- `.xls` files and password-protected `.xlsx` files cannot be opened.
+- `.xls` files cannot be opened.
+- A password can be typed to open an `.xlsx` file and is kept when it is
+  saved, but not set, changed or removed. Files whose key is with a server
+  (rights management) cannot be opened.
 - The whole file is kept in memory, with a configurable safety limit
   (**512 MiB** by default, adjustable from 16 MiB to 2 GiB in Settings);
   larger files are refused with an explanation.

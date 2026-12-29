@@ -47,6 +47,7 @@ export const XLSX_IMPORT_LOSSES = [
   'background',
   'headerPicture',
   'protection',
+  'password',
   'macro',
 ] as const;
 export type XlsxImportLossKind = (typeof XLSX_IMPORT_LOSSES)[number];

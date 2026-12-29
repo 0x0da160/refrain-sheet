@@ -41,7 +41,6 @@ import { type Book, type BookSheet, readBook, relatedXml } from './read/workbook
 export type XlsxImportError =
   | 'not-a-zip'
   /** An older or encrypted file: both are stored in the container `.xls` files use. */
-  | 'compound-file'
   | 'missing-workbook'
   | 'no-sheets'
   | 'corrupt-entry'
@@ -59,8 +58,6 @@ export type XlsxImportResult =
       places: ObjectPlaces[];
     }
   | { ok: false; error: XlsxImportError };
-
-const COMPOUND_FILE = [0xd0, 0xcf, 0x11, 0xe0];
 
 /** A worksheet read from its parts, before the workbook exists. */
 interface ReadSheet {
@@ -100,7 +97,7 @@ async function readWorkbook(
   const fail = (error: XlsxImportError): XlsxImportResult => ({ ok: false, error });
   const pack = XlsxPackage.open(bytes);
   if (!pack) {
-    return fail(COMPOUND_FILE.every((byte, i) => bytes[i] === byte) ? 'compound-file' : 'not-a-zip');
+    return fail('not-a-zip');
   }
   const losses = new LossLog(XLSX_IMPORT_LOSSES);
   const book = readBook(pack, losses);

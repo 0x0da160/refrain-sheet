@@ -9,6 +9,7 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppState, type Tab } from '../../../src/app/state';
 import { Commands, type UiPort } from '../../../src/app/commands';
+import type { PasswordRefusal } from '../../../src/app/ports/ui-port';
 import { setLocale } from '../../../src/app/i18n';
 import { initCsvEngine } from '../../../src/core/csv/engine';
 import { isWorkbook } from '../../../src/core/editor-document';
@@ -54,16 +55,16 @@ beforeEach(() => {
 
 describe('opening an encrypted .rsf file', () => {
   it('asks for the password before showing anything, and opens with the right one', async () => {
-    const promptRsfPassword = vi
-      .fn<(name: string, retry: boolean) => Promise<string | null>>()
+    const promptFilePassword = vi
+      .fn<(name: string, refused: PasswordRefusal | null) => Promise<string | null>>()
       .mockResolvedValueOnce('not the password')
       .mockResolvedValueOnce(PASSWORD);
-    const ui = spyUi({ promptRsfPassword });
+    const ui = spyUi({ promptFilePassword });
     const { state, commands } = setup(ui);
     await commands.openFiles([openedFile('book.rsf', await encryptedBook())]);
-    expect(promptRsfPassword.mock.calls).toEqual([
-      ['book.rsf', false],
-      ['book.rsf', true],
+    expect(promptFilePassword.mock.calls).toEqual([
+      ['book.rsf', null],
+      ['book.rsf', 'wrongOrDamaged'],
     ]);
     expect(state.tabs).toHaveLength(1);
     const opened = state.activeTab!;
@@ -74,28 +75,28 @@ describe('opening an encrypted .rsf file', () => {
   });
 
   it('opens nothing when the password prompt is cancelled', async () => {
-    const promptRsfPassword = vi.fn(async () => null);
-    const ui = spyUi({ promptRsfPassword });
+    const promptFilePassword = vi.fn(async () => null);
+    const ui = spyUi({ promptFilePassword });
     const { state, commands } = setup(ui);
     await commands.openFiles([openedFile('book.rsf', await encryptedBook())]);
-    expect(promptRsfPassword).toHaveBeenCalledTimes(1);
+    expect(promptFilePassword).toHaveBeenCalledTimes(1);
     expect(state.tabs).toHaveLength(0);
     expect(ui.showMessage).not.toHaveBeenCalled();
   });
 
   it('asks again after each wrong password, and opens nothing once cancelled', async () => {
-    const promptRsfPassword = vi
-      .fn<(name: string, retry: boolean) => Promise<string | null>>()
+    const promptFilePassword = vi
+      .fn<(name: string, refused: PasswordRefusal | null) => Promise<string | null>>()
       .mockResolvedValueOnce('wrong one')
       .mockResolvedValueOnce('wrong two')
       .mockResolvedValueOnce(null);
-    const ui = spyUi({ promptRsfPassword });
+    const ui = spyUi({ promptFilePassword });
     const { state, commands } = setup(ui);
     await commands.openFiles([openedFile('book.rsf', await encryptedBook())]);
-    expect(promptRsfPassword.mock.calls).toEqual([
-      ['book.rsf', false],
-      ['book.rsf', true],
-      ['book.rsf', true],
+    expect(promptFilePassword.mock.calls).toEqual([
+      ['book.rsf', null],
+      ['book.rsf', 'wrongOrDamaged'],
+      ['book.rsf', 'wrongOrDamaged'],
     ]);
     expect(state.tabs).toHaveLength(0);
     expect(ui.showMessage).not.toHaveBeenCalled();
@@ -104,16 +105,16 @@ describe('opening an encrypted .rsf file', () => {
   it('treats a damaged file like a wrong password: it asks again, and opens nothing once cancelled', async () => {
     const damaged = await encryptedBook();
     damaged[damaged.length - 1] ^= 0x01;
-    const promptRsfPassword = vi
-      .fn<(name: string, retry: boolean) => Promise<string | null>>()
+    const promptFilePassword = vi
+      .fn<(name: string, refused: PasswordRefusal | null) => Promise<string | null>>()
       .mockResolvedValueOnce(PASSWORD)
       .mockResolvedValueOnce(null);
-    const ui = spyUi({ promptRsfPassword });
+    const ui = spyUi({ promptFilePassword });
     const { state, commands } = setup(ui);
     await commands.openFiles([openedFile('book.rsf', damaged)]);
-    expect(promptRsfPassword.mock.calls).toEqual([
-      ['book.rsf', false],
-      ['book.rsf', true],
+    expect(promptFilePassword.mock.calls).toEqual([
+      ['book.rsf', null],
+      ['book.rsf', 'wrongOrDamaged'],
     ]);
     expect(state.tabs).toHaveLength(0);
     expect(ui.showMessage).not.toHaveBeenCalled();
@@ -122,13 +123,13 @@ describe('opening an encrypted .rsf file', () => {
   it('saves an opened encrypted file encrypted under the same password, without asking again', async () => {
     const written: Uint8Array[] = [];
     const current = { bytes: await encryptedBook() };
-    const promptRsfPassword = vi.fn(async () => PASSWORD);
-    const ui = spyUi({ promptRsfPassword });
+    const promptFilePassword = vi.fn(async () => PASSWORD);
+    const ui = spyUi({ promptFilePassword });
     const { state, commands } = setup(ui);
     await commands.openFiles([openedFile('book.rsf', current.bytes, fileHandle(current, written))]);
     const tab = state.activeTab!;
     expect(await commands.save(tab, KEEP_SAVE_OPTIONS)).toBe(true);
-    expect(promptRsfPassword).toHaveBeenCalledTimes(1);
+    expect(promptFilePassword).toHaveBeenCalledTimes(1);
     expect(written).toHaveLength(1);
     const saved = written[0];
     expect(isRsfEncryptedContainer(saved)).toBe(true);
@@ -138,11 +139,11 @@ describe('opening an encrypted .rsf file', () => {
   });
 
   it('opens a plain .rsf file without asking for a password', async () => {
-    const promptRsfPassword = vi.fn(async () => null);
-    const ui = spyUi({ promptRsfPassword });
+    const promptFilePassword = vi.fn(async () => null);
+    const ui = spyUi({ promptFilePassword });
     const { state, commands } = setup(ui);
     await commands.openFiles([openedFile('book.rsf', plainBook())]);
-    expect(promptRsfPassword).not.toHaveBeenCalled();
+    expect(promptFilePassword).not.toHaveBeenCalled();
     expect(state.activeTab!.encryption).toBeNull();
     expect(firstCell(state.activeTab!)).toBe(MARKER);
   });

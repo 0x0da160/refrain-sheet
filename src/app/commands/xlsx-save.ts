@@ -46,6 +46,14 @@ export function xlsxMimeType(name: string): string {
     : 'application/octet-stream';
 }
 
+/** The file a save makes. */
+interface MadeXlsx {
+  /** What the next save starts from. */
+  original: XlsxOriginal;
+  /** What is written: `original`, encrypted when the file has a password. */
+  bytes: Uint8Array;
+}
+
 /** A tab's bytes on their way out of the browser. */
 export interface Upload {
   bytes: Uint8Array;
@@ -87,7 +95,7 @@ export class XlsxSaving {
       // Changed while the file was written: the next save writes all of it again.
       return false;
     }
-    link.original = made;
+    link.original = made.original;
     this.core.state.markTabSaved(tab);
     this.core.state.emit('tabs');
     return true;
@@ -103,7 +111,7 @@ export class XlsxSaving {
     tab: Tab,
     link: XlsxLink,
     ready: () => Promise<boolean> = () => Promise.resolve(true),
-  ): Promise<XlsxOriginal | 'rsf' | null> {
+  ): Promise<MadeXlsx | 'rsf' | null> {
     const { doc } = tab;
     if (!isWorkbook(doc)) {
       return null;
@@ -121,18 +129,24 @@ export class XlsxSaving {
       await initCsvEngine(); // reading and writing compressed ZIP entries needs the WASM codec
       return planXlsxEdit(link.original, doc, tab.history.entries, xlsxShown(doc, tab), this.core.toPng);
     });
-    const choice = await this.agree(tab.name, link, edit);
+    const choice = await this.agree(tab, link, edit);
     if (choice !== 'xlsx' || !unchanged()) {
       return choice === 'rsf' ? 'rsf' : null;
     }
     if (!(await ready())) {
       return null;
     }
-    const made = edit && (await busy(() => edit.write()));
-    if (!made) {
-      return (await this.agree(tab.name, link, null)) === 'rsf' ? 'rsf' : null;
+    const original = edit && (await busy(() => edit.write()));
+    if (!original) {
+      return (await this.agree(tab, link, null)) === 'rsf' ? 'rsf' : null;
     }
-    return unchanged() ? made : null;
+    const { encryption } = link;
+    const bytes = encryption ? await busy(() => encryption.seal(original.bytes)) : original.bytes;
+    if (!bytes) {
+      this.core.ui.notify(t('notify.rsfEncryptFailed', { name: tab.name }), 'error');
+      return null;
+    }
+    return unchanged() ? { original, bytes } : null;
   }
 
   /** {@link encode}, for a destination that is not a file on this device. */
@@ -142,24 +156,35 @@ export class XlsxSaving {
       ? {
           bytes: made.bytes,
           mimeType: xlsxMimeType(tab.name),
-          saved: () => (link.original = made),
+          saved: () => (link.original = made.original),
         }
       : made;
   }
 
   /** Where the changes go, asked only when the `.xlsx` file cannot take all of them. */
-  private async agree(name: string, link: XlsxLink, edit: XlsxEdit | null): Promise<'xlsx' | 'rsf' | null> {
+  private async agree({ name }: Tab, link: XlsxLink, edit: XlsxEdit | null): Promise<'xlsx' | 'rsf' | null> {
     const { ui } = this.core;
+    const losesPassword = link.hasPassword;
     if (!edit) {
-      return ui.chooseXlsxSave({ name, reason: 'odd', rows: [] });
+      return ui.chooseXlsxSave({ name, reason: 'odd', rows: [], losesPassword });
     }
     if (!edit.possible) {
-      return ui.chooseXlsxSave({ name, reason: 'moved', rows: movedLossRows(edit.losses) });
+      return ui.chooseXlsxSave({
+        name,
+        reason: 'moved',
+        rows: movedLossRows(edit.losses),
+        losesPassword,
+      });
     }
     if (edit.losses.every(({ kind }) => link.accepted.has(kind))) {
       return 'xlsx';
     }
-    const choice = await ui.chooseXlsxSave({ name, reason: 'part', rows: editLossRows(edit.losses) });
+    const choice = await ui.chooseXlsxSave({
+      name,
+      reason: 'part',
+      rows: editLossRows(edit.losses),
+      losesPassword,
+    });
     if (choice === 'xlsx') {
       for (const { kind } of edit.losses) {
         if (LOOKS.has(kind)) {
@@ -189,7 +214,7 @@ export class XlsxSaving {
   /** Convert to RSF…: what `tab` holds now as a new `.rsf` file in a tab of its own. */
   async copyAsRsf(tab: Tab): Promise<void> {
     const { state, ui } = this.core;
-    if (!(await ui.confirmConvert('command', tab.name))) {
+    if (!(await ui.confirmConvert('command', tab.name, tab.xlsx?.hasPassword))) {
       return;
     }
     const { doc, freeze } = tab;

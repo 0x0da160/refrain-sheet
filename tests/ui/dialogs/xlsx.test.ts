@@ -65,13 +65,14 @@ describe('XLSX dialogs', () => {
 
   it('asks where changes go that the .xlsx file cannot take', async () => {
     const rows = [{ what: 'Comments: not saved', count: 2, where: 'S!B2' }];
-    const question = { name: '<b>.xlsx', reason: 'part', rows } as const;
+    const question = { name: '<b>.xlsx', reason: 'part', rows, losesPassword: false } as const;
     const buttons = (): Array<string | null> =>
       [...dialog().querySelectorAll('.dialog-buttons button')].map((button) => button.textContent);
 
     const part = new Dialogs().chooseXlsxSave(question);
     expect(dialog().querySelector('tbody')?.textContent).toBe('Comments: not saved2S!B2');
     expect(dialog().textContent).toContain('<b>.xlsx');
+    expect(dialog().querySelector('.callout-warning')).toBeNull();
     press(t('dialog.xlsxSave.xlsx'));
     expect(await part).toBe('xlsx');
 
@@ -80,7 +81,8 @@ describe('XLSX dialogs', () => {
     expect(await cancelled).toBeNull();
 
     // Nothing can go into the file: that choice is not offered.
-    const moved = new Dialogs().chooseXlsxSave({ ...question, reason: 'moved' });
+    const moved = new Dialogs().chooseXlsxSave({ ...question, reason: 'moved', losesPassword: true });
+    expect(dialog().querySelector('.callout-warning')?.textContent).toContain('password');
     expect(buttons()).toEqual([t('dialog.xlsxSave.cancel'), t('dialog.xlsxSave.rsf')]);
     press(t('dialog.xlsxSave.rsf'));
     expect(await moved).toBe('rsf');

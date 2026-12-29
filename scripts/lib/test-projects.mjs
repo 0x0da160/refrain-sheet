@@ -27,6 +27,8 @@ export const OWN_PROCESS = {
   'tests/app/commands/change-record.test.ts': 'crypto.subtle',
   'tests/app/commands/rsf-encrypt.test.ts': 'crypto.subtle',
   'tests/app/commands/rsf-encrypted-open.test.ts': 'crypto.subtle',
+  'tests/app/commands/xlsx-drive.test.ts': 'crypto.subtle',
+  'tests/app/commands/xlsx-password.test.ts': 'crypto.subtle',
   'tests/core/csv/change-record-html.test.ts': 'crypto.subtle',
   // They replace `location` with a file:// one.
   'tests/app/saved-csv-checks.test.ts': 'location',

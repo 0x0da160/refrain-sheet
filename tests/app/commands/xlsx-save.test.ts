@@ -269,6 +269,7 @@ describe('changes an .xlsx file cannot take', () => {
       {
         name: 'book.xlsx',
         reason: 'part',
+        losesPassword: false,
         rows: [{ what: t('xlsxEditLoss.folder'), count: 1, where: 'ファイル全体' }],
       },
     ]);
@@ -300,6 +301,7 @@ describe('changes an .xlsx file cannot take', () => {
     expect(questions(ui)[0]).toEqual({
       name: 'book.xlsx',
       reason: 'moved',
+      losesPassword: false,
       rows: [{ what: t('xlsxEditLoss.arrayMoved'), count: 1, where: 'S!A1' }],
     });
     expect(disk.file.bytes).toBe(bytes);

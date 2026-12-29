@@ -28,6 +28,7 @@ import {
   type StyleEdit,
 } from '../edit-collect';
 import { giveContent, type SheetPlan, textCell, type Write } from '../edit-plan';
+import { calculatedFormulas } from '../patch/calculated';
 import { FiledPictures } from '../patch/cell-pictures';
 import { type FeatureEdit, patchFeatures } from '../patch/features';
 import { FormatChanges, WRAPPED } from '../format-change';
@@ -182,6 +183,7 @@ export class EditWriter {
       } else {
         plan.rows = rowVisibility(this.doc, sheet, shown?.hiddenRows ?? null, null);
       }
+      plan.calculated = calculatedFormulas(this.pack, plan.path, this.scopes.on(sheet), cells);
       for (const [row, line] of cells) {
         await this.pause();
         this.planRow(plan, row, line, cells);
@@ -206,7 +208,8 @@ export class EditWriter {
   /**
    * Add the formulas whose names or tables stand for other cells now than in
    * the app: there they were replaced by the cells, which went their own way.
-   * One the app has no result for stays as the file has it.
+   * One the app has no result for stays as the file has it, and so does one
+   * that went along with its table there and in the app.
    */
   private addIndirect(edits: Map<Worksheet, SheetEdit>): void {
     for (const [place, lines] of this.moved?.indirect ?? []) {
@@ -220,10 +223,12 @@ export class EditWriter {
           const isRead = isFormula(input) && parseTranslated(input, scope).ok;
           const isKept = (read: FormulaTranslation): boolean => read.ok && read.src === input;
           const kept =
-            !isRead ||
-            isKept(translatePlain(stored, scope, row, col)) ||
-            isKept(translateFormula(stored, scope, row, col)); // an array formula
-          if (!kept && !cells.get(row)?.has(col)) {
+            isRead &&
+            (isKept(translatePlain(stored, scope, row, col)) ||
+              isKept(translateFormula(stored, scope, row, col))); // an array formula
+          if (kept) {
+            cells.get(row)?.delete(col);
+          } else if (isRead && !cells.get(row)?.has(col)) {
             setCell(cells, row, col, input);
           }
         }
@@ -420,6 +425,7 @@ export class EditWriter {
       now: null,
       stale: [],
       formulas: new StoredFormulas(sheet, this.storedNames.on(sheet.id), true),
+      calculated: new Map(),
       headers: new Map(),
       totals: [],
     };
@@ -495,7 +501,7 @@ export class EditWriter {
     if (pictureOfInput(input) && this.cellPictures.numberOf(value) !== undefined) {
       return () => ({ kind: 'value', value });
     }
-    const stored = plan.formulas.at(row, col, input);
+    const stored = plan.calculated.get(row)?.get(col) ?? plan.formulas.at(row, col, input);
     if (stored === null) {
       return this.resultOnly(sheet, row, col, input, value);
     }

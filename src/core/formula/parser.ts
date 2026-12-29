@@ -621,11 +621,12 @@ class Parser {
     return this.named(token.text);
   }
 
-  /** Whether the token just read is a whole argument that comes after others. */
+  /** Whether the token just read is a whole argument that comes after others, or the first of functions put together. */
   private isArgument(): boolean {
-    const before = this.tokens[this.pos - 2]?.type;
+    const [called, before] = this.tokens.slice(Math.max(0, this.pos - 3), this.pos - 1);
     const after = this.peek()?.type;
-    return before === 'comma' && (after === 'comma' || after === 'rparen');
+    const isFirst = before?.type === 'lparen' && called.type === 'ident' && /^[hv]stack$/i.test(called.text);
+    return (before?.type === 'comma' || isFirst) && (after === 'comma' || after === 'rparen');
   }
 
   /** `LET(name, value, …, result)`, after its opening parenthesis. */

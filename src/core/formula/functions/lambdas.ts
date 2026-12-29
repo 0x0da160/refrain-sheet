@@ -64,7 +64,7 @@ def({
 });
 
 /** One value of a call: an array, or a lambda, cannot be a value among others. */
-function oneOf(result: FnResult): FormulaValue {
+export function oneOf(result: FnResult): FormulaValue {
   const single = gridOrScalar(result);
   return isGrid(single) ? CALC_ERR : single;
 }

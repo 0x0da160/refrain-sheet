@@ -4,6 +4,7 @@ title: Dynamic arrays and spilling
 description: Spill anchors and derived cells, the #SPILL! error, placement order when spills compete, why only the anchor formula is ever saved, and which operators and functions are worked out for each cell of a range.
 sources:
   - resource: ../../src/core/formula/spill.ts
+  - resource: ../../src/core/workbook/spill-growth.ts
 status: stable
 generated:
   by: claude-code/claude-sonnet-5
@@ -17,7 +18,8 @@ and the functions that give cells another shape (`TRANSPOSE`, `VSTACK`,
 `HSTACK`, `TAKE`, `DROP`, `CHOOSEROWS`, `CHOOSECOLS`, `TOCOL`, `TOROW`,
 `WRAPROWS`, `WRAPCOLS`, `EXPAND`) return a whole rectangle of values, and so do
 `MAP`, `BYROW`, `BYCOL`, `SCAN` and `MAKEARRAY` with a `LAMBDA`, and functions of
-matrices and lines (`MMULT`, `MINVERSE`, `LINEST`, `TREND`). `B1#` names all cells
+matrices and lines (`MMULT`, `MINVERSE`, `LINEST`, `TREND`), `GROUPBY`,
+`PIVOTBY` and `REGEXEXTRACT`. `B1#` names all cells
 the array in `B1` fills. `XLOOKUP`, `INDEX`, `CHOOSE`, `IFERROR`
 and `IFNA` can too, when asked for a whole row or column, and so can the
 functions of single values below. See
@@ -32,10 +34,26 @@ the rectangle is filled in automatically with **derived cells**.
 - Derived cells are **not editable**. Editing, pasting into, filling, or
   clearing one is refused with a message naming the anchor to edit instead.
   The formula bar for a derived cell is empty, because it holds no input.
-- If any cell in the rectangle is occupied, or the rectangle would run past
-  the worksheet's last row or column, the anchor shows `#SPILL!` and writes
-  **nothing at all** — never a partial result, all-or-nothing. Clearing the
-  obstruction restores the spill immediately.
+- If any cell in the rectangle is occupied, the anchor shows `#SPILL!` and
+  writes **nothing at all** — never a partial result, all-or-nothing. Clearing
+  the obstruction restores the spill immediately.
+
+## Past the last row or column
+
+A worksheet has only the rows and columns it was given, so an array can be
+larger than what is left of it. When only that edge is in the way, the
+worksheet gets the empty rows and columns the array needs
+(`src/core/workbook/spill-growth.ts`):
+
+- They are a part of the edit that led to the array, on whichever worksheet it
+  is, and go again with its undo. They stay when the array gets shorter.
+- A worksheet grows this way to 1,048,576 rows and 16,384 columns at most, and
+  by at most 5,000,000 cells at once. A larger array shows `#SPILL!`.
+- An array that wants more each time it gets some (`=A:A*2` in `B2` is always
+  one row longer than what is left below it) shows `#SPILL!` and adds nothing.
+- Opening an `.xlsx` file does the same for arrays it keeps no result of, as
+  files made by other programs do. Opening an `.rsf` file never adds anything:
+  it shows what was there when it was saved.
 
 ## Placement when spills compete
 

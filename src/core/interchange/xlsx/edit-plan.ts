@@ -37,6 +37,8 @@ export interface SheetPlan {
   /** Where formulas may come to something else now. */
   stale: Area[];
   formulas: StoredFormulas;
+  /** The formulas of cells that have that of their column in a table, as the table has it. */
+  calculated: CellMap<string>;
   /** The texts of cells that name the columns of new tables, and the totals rows that may hold anything. */
   headers: CellMap<string>;
   totals: readonly Area[];

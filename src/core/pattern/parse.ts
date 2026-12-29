@@ -93,9 +93,9 @@ const CLASS = /\[(?:\\[^]|[^\]\\])*\]/y;
 /** `(?i:…)`, `(?-i:…)`, `(?s-im:…)`: flags for one part. */
 const FLAGS_GROUP = /\(\?([ims]*)(?:-([ims]*))?:/y;
 
-/** Read `source`, or null when it uses syntax this does not know. */
-export function parsePattern(source: string, ignoreCase: boolean): ParsedPattern | null {
-  const reader = new Reader(source, ignoreCase ? 'i' : '');
+/** Read `source`, with the flags `i` and `m` or not, or null when it uses syntax this does not know. */
+export function parsePattern(source: string, flags: string): ParsedPattern | null {
+  const reader = new Reader(source, flags);
   const root = reader.choice();
   return root && reader.done
     ? {

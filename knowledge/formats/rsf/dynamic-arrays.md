@@ -36,8 +36,10 @@ decision:
 
 Applied in row-major order with first claim winning:
 
-1. The rectangle must fit inside the worksheet's existing rows and
-   columns — spilling never grows the grid.
+1. The rectangle must fit inside the worksheet's rows and columns. An edit
+   that leads to a longer one adds them
+   ([Past the last row or column](../../domains/dynamic-arrays-and-spilling.md#past-the-last-row-or-column)),
+   and a file is saved with them, so evaluating one never grows the grid.
 2. Every covered cell other than the anchor must be empty.
 3. No covered cell may already belong to an earlier spill.
 

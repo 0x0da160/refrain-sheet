@@ -22,7 +22,7 @@ function native(source: string, ignoreCase: boolean, text: string): Found[] {
 
 /** The matches `PatternRun` finds, whether or not `RegExp` would be asked for this text. */
 function own(source: string, ignoreCase: boolean, text: string): Found[] {
-  const parsed = parsePattern(source, ignoreCase);
+  const parsed = parsePattern(source, ignoreCase ? 'i' : '');
   const program = parsed && compileProgram(parsed);
   if (!program) {
     throw new Error(`not read: ${source}`);
@@ -160,7 +160,7 @@ describe('PatternRun', () => {
 
 describe('PatternCost', () => {
   const bound = (source: string, length: number): number =>
-    new PatternCost(parsePattern(source, false)!.root).bound(length);
+    new PatternCost(parsePattern(source, '')!.root).bound(length);
 
   it('is never below the steps of trying every way', () => {
     const random = new RandomPatterns(7);
@@ -171,7 +171,7 @@ describe('PatternCost', () => {
       } catch {
         continue;
       }
-      const parsed = parsePattern(source, false)!;
+      const parsed = parsePattern(source, '')!;
       // Without the memo, a run tries every way, as `RegExp` does.
       const program = { ...compileProgram(parsed)!, memoSize: 0 };
       const text = 'ab'.repeat(random.below(8)) + random.pick(['', '!', 'b']);

@@ -7,6 +7,8 @@ sources:
   - resource: ../../src/core/workbook/table/look.ts
   - resource: ../../src/core/workbook/table/patterns.ts
   - resource: ../../src/core/workbook/table/edit.ts
+  - resource: ../../src/core/workbook/table/growth.ts
+  - resource: ../../src/app/state/table-growth.ts
   - resource: ../../src/app/commands/tables.ts
   - resource: ../../src/ui/table-popover.ts
   - resource: ../../src/app/state/shown-look.ts
@@ -86,6 +88,25 @@ they are, and each of the three is one undo step.
 - A copied worksheet has the tables of the one it was copied from. Copying cells
   does not copy a table.
 - Two tables never overlap. A worksheet has at most 1,000.
+
+### Typing below a table
+
+What is typed, pasted or filled into the row below a table's last one makes the
+table that much longer (`src/app/state/table-growth.ts`):
+
+- The new rows take the look of the last one, and the formula of each column
+  that is the same formula all the way down.
+- Ranges that end with the table's last row reach over the new ones: in
+  formulas of every worksheet, names, rules, links, charts, sparklines and the
+  filter over the table. A range with a fixed start and an end of its own row
+  (`=SUM(B$2:B5)`) is a running total and stays.
+- It is an undo step of its own, after the one of the typing. Undoing once
+  keeps the text and takes the row out of the table again.
+- A table does not grow when it has a totals row, when the sheet is locked or
+  sorted, when only a formula is typed, when the row holds something else
+  already, or when what is pasted is wider than the table. Neither does it when
+  more than 20,000 formulas would have to follow.
+- A header typed to the right of a table does not make it wider.
 
 ## In files
 

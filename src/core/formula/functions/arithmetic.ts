@@ -8,7 +8,7 @@ import {
   collectNumbers,
   decimal,
   DIV0_ERR,
-  isReference,
+  holdsValues,
   NUM_ERR,
   numberOf,
   power,
@@ -210,7 +210,7 @@ function multinomial(numbers: readonly number[]): number {
 
 /** `#VALUE!` for a cell with a text, which a divisor or a multiple cannot leave out as a sum can. */
 function notANumber(arg: FnArg): FormulaValue | null {
-  return !arg.isRange() && isReference(arg) && arg.value().type === 'string' ? VALUE_ERR : null;
+  return !arg.isRange() && holdsValues(arg) && arg.value().type === 'string' ? VALUE_ERR : null;
 }
 
 function wholeNumbers(

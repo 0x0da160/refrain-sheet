@@ -12,6 +12,7 @@ import { parsePattern, type ParsedPattern } from './parse';
 import { compileProgram, type Program } from './program';
 import { PatternRun, PatternTooSlow, type PatternMatch } from './run';
 
+export { translatePattern } from './dialect';
 export { PatternTooSlow, type PatternMatch };
 
 /** The steps `RegExp` may take for one text, as a power of two: a few milliseconds. */
@@ -19,7 +20,17 @@ const MAX_NATIVE_STEPS = 20;
 /** Lengths that `RegExp` may match, longest first, are looked for up to this power of two. */
 const MAX_LENGTH_POWER = 30;
 
+interface PatternOptions {
+  ignoreCase?: boolean;
+  /** `^` and `$` are the start and the end of each line. */
+  eachLine?: boolean;
+  /** The steps `RegExp` may take for one text, as a power of two, where there are very many texts. */
+  nativeSteps?: number;
+}
+
 export class SafePattern {
+  /** About how many steps matching has taken, all texts together. */
+  steps = 0;
   private readonly native: RegExp;
   private readonly parsed: ParsedPattern | null;
   /** The length up to which `RegExp` matches a text. */
@@ -27,22 +38,26 @@ export class SafePattern {
   private program: Program | null | undefined;
 
   /** Throws what `RegExp` throws when `source` is not a regular expression. */
-  constructor(source: string, options: { ignoreCase?: boolean } = {}) {
-    const ignoreCase = options.ignoreCase ?? false;
-    this.native = new RegExp(source, ignoreCase ? 'gi' : 'g');
-    this.parsed = parsePattern(source, ignoreCase);
-    this.nativeLength = this.parsed ? longestWithin(new PatternCost(this.parsed.root)) : -1;
+  constructor(source: string, options: PatternOptions = {}) {
+    const flags = `${options.ignoreCase ? 'i' : ''}${options.eachLine ? 'm' : ''}`;
+    this.native = new RegExp(source, `g${flags}`);
+    this.parsed = parsePattern(source, flags);
+    this.nativeLength = this.parsed
+      ? longestWithin(new PatternCost(this.parsed.root), options.nativeSteps ?? MAX_NATIVE_STEPS)
+      : -1;
   }
 
   /**
    * Calls `visit` with every match in `text`, in order, as
-   * `String.prototype.matchAll` finds them. Throws `PatternTooSlow` when they
-   * take too long to find.
+   * `String.prototype.matchAll` finds them, until it returns false. Throws
+   * `PatternTooSlow` when they take too long to find.
    */
-  eachMatch(text: string, visit: (match: PatternMatch) => void): void {
+  eachMatch(text: string, visit: (match: PatternMatch) => unknown): void {
     const find = this.finder(text);
     for (let match = find(0); match;) {
-      visit(match);
+      if (visit(match) === false) {
+        return;
+      }
       const from = match.index + Math.max(1, match[0].length);
       match = from <= text.length ? find(from) : null;
     }
@@ -55,6 +70,7 @@ export class SafePattern {
 
   private finder(text: string): (from: number) => PatternMatch | null {
     const { native } = this;
+    this.steps += text.length + 1;
     if (text.length <= this.nativeLength) {
       return (from) => {
         native.lastIndex = from;
@@ -66,13 +82,20 @@ export class SafePattern {
       throw new PatternTooSlow();
     }
     const run = new PatternRun(this.program, text);
-    return (from) => run.next(from);
+    return (from) => {
+      const before = run.work;
+      try {
+        return run.next(from);
+      } finally {
+        this.steps += run.work - before;
+      }
+    };
   }
 }
 
 /** The longest text whose bound is small enough, or -1. */
-function longestWithin(cost: PatternCost): number {
-  const within = (length: number): boolean => cost.bound(length) <= MAX_NATIVE_STEPS;
+function longestWithin(cost: PatternCost, steps: number): number {
+  const within = (length: number): boolean => cost.bound(length) <= steps;
   let longest = -1;
   for (let step = 2 ** MAX_LENGTH_POWER; step >= 1; step /= 2) {
     if (within(longest + step)) {

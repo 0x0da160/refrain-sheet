@@ -5,7 +5,7 @@
 import { toNumber } from '../text-number';
 import { flattenGrid, type FormulaValue, type ValueGrid } from '../value';
 import type { FnArg } from './contract';
-import { collectNumbers, gridOf, isReference, NA_ERR, VALUE_ERR } from './helpers';
+import { collectNumbers, gridOf, holdsValues, NA_ERR, VALUE_ERR } from './helpers';
 
 export const total = (numbers: readonly number[]): number => numbers.reduce((sum, value) => sum + value, 0);
 export const mean = (numbers: readonly number[]): number => total(numbers) / numbers.length;
@@ -57,7 +57,7 @@ export function allAsNumbers(args: readonly FnArg[]): number[] | FormulaValue {
     if (!read.ok) {
       return read.error;
     }
-    const single = !isReference(arg) && read.grid.rows * read.grid.cols === 1;
+    const single = !holdsValues(arg) && read.grid.rows * read.grid.cols === 1;
     for (const value of flattenGrid(read.grid)) {
       if (value.type === 'error') {
         return value;

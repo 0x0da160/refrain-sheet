@@ -71,6 +71,14 @@ export interface FnArg {
   /** The argument as something to call, when it is a `LAMBDA` or the name of a function; null otherwise. */
   lambda?(): LambdaValue | null;
   /**
+   * {@link lambda} for an argument that can be several, put side by side with
+   * `HSTACK` or `VSTACK`, by rows. Values can stand among them. Null when they
+   * leave a gap.
+   */
+  lambdas?(): ReadonlyArray<ReadonlyArray<LambdaValue | FormulaValue>> | null;
+  /** Whether it is an array, of one value even: what is in one is taken as it is, as in cells. */
+  isArray?(): boolean;
+  /**
    * Which cells of {@link grid}, by their row and column in it, are of the
    * kinds in `leaving` when the argument is a reference; null when none is.
    * Absent on hand-built arguments.
@@ -104,6 +112,8 @@ export type Areas = { ok: true; areas: readonly RefArea[] } | { ok: false; error
 
 /** What `LAMBDA` gives: a calculation to be done with values it is given. */
 export interface LambdaValue {
+  /** The name of a function that is given by its name. */
+  readonly name?: string;
   /** How many values it takes, and how many of these it has to be given. */
   readonly most: number;
   readonly least: number;
@@ -146,6 +156,8 @@ export interface FnContext {
   readonly sheet?: number;
   /** How many random numbers this evaluation has drawn so far; `random.ts` counts them here. */
   draws?: number;
+  /** About how many steps regular expressions have taken in this evaluation; `patterns.ts` counts them here. */
+  patternSteps?: number;
   /**
    * The cell the formula being evaluated is in, read by `ROW()` and
    * `COLUMN()`. Absent where evaluation has no cell (a bare test context).

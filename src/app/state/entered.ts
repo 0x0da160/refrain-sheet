@@ -8,6 +8,7 @@ import type { CellRange } from '../../core/clipboard';
 import { type EditorDocument, isWorkbook } from '../../core/editor-document';
 import { isFormula } from '../../core/formula';
 import { applyCellStylePatch, type CellStyle, type NumberFormat } from '../../core/workbook/cell/style';
+import type { YearPlace } from '../../core/workbook/entered-day';
 import { findValidation } from '../../core/workbook/validation/rule';
 import { isTableHeader } from '../../core/workbook/entered-format';
 import type { DayInYear } from '../../core/workbook/date-years';
@@ -21,6 +22,8 @@ import {
 import type { CellChange, Operation, StyleChange } from '../../core/workbook/history';
 import type { RsfDocument } from '../../core/rsf/document';
 import type { SheetLinks } from '../../core/workbook/sheet/links';
+import { getLocale } from '../i18n';
+import { formatInGrowth, growthOf } from './table-growth';
 import type { Selection } from './types';
 
 /** Changes of cells, with those of their looks. */
@@ -33,27 +36,48 @@ interface EnteredCells {
 const hasCells = (doc: EditorDocument): doc is RsfDocument =>
   isWorkbook(doc) && doc.activeSheet.kind === 'grid';
 
-/** What a cell takes from `text`, or null when that is the text itself. */
+/**
+ * What a cell takes from `text`, or null when that is the text itself. `below`
+ * is the number format it gets from the table that grows with it.
+ */
 function taken(
   doc: RsfDocument,
   row: number,
   col: number,
   text: string,
-  { typed, isNew, year }: { typed: boolean; isNew: boolean; year?: number },
+  { typed, isNew, year, below }: { typed: boolean; isNew: boolean; year?: number; below?: NumberFormat },
 ): EnteredInput | null {
   if (text === '' || isFormula(text)) {
     return null;
   }
-  const own = isNew ? undefined : doc.getStyle(row, col)?.numberFormat;
+  const own = isNew ? undefined : (doc.getStyle(row, col)?.numberFormat ?? below);
   const listed = isNew ? null : choiceAt(doc, row, col, text, typed);
   if (listed) {
     return own ? { input: listed.input } : listed;
   }
-  const entered = enteredInput(text, own, { year: thisYear(), typed, chosen: year });
+  const days = { year: thisYear(), chosen: year, yearPlace: yearPlace() };
+  const entered = enteredInput(text, own, { typed, ...days });
   return entered && (isNew || !isColumnName(doc, row, col)) ? entered : null;
 }
 
 const thisYear = (): number => new Date().getFullYear();
+
+/**
+ * Where the year stands in a day of numbers, for the person at the app: first
+ * in Japanese; in English, where the region of the browser puts it. In a
+ * region that writes the day before the month, `03/04/26` stays text, for it
+ * would be a day of March elsewhere in the app.
+ */
+const yearPlace = (): YearPlace | undefined =>
+  getLocale() === 'ja' ? 'first' : (placeInRegion ??= { is: yearPlaceInRegion() }).is;
+
+/** Found out once: pasting asks for every cell. */
+let placeInRegion: { is: YearPlace | undefined } | undefined;
+
+function yearPlaceInRegion(): YearPlace | undefined {
+  const [{ type }] = new Intl.DateTimeFormat().formatToParts(new Date());
+  return type === 'year' ? 'first' : type === 'month' ? 'last' : undefined;
+}
 
 /** The name of a table's column is a text. */
 const isColumnName = (doc: RsfDocument, row: number, col: number): boolean =>
@@ -119,10 +143,13 @@ export function typedInput(
   if (year === undefined && text === textToEdit(doc, row, col)) {
     return { input: doc.getValue(row, col), look: null };
   }
-  const { input, numberFormat } = taken(doc, row, col, text, { typed: true, isNew: false, year }) ?? {
-    input: text,
-  };
   const before = doc.getStyle(row, col);
+  const entered = [{ row, col, before: doc.getValue(row, col), after: text }];
+  const below = before?.numberFormat
+    ? undefined
+    : formatInGrowth(doc.activeSheet, growthOf(doc, entered), row, col);
+  const read = taken(doc, row, col, text, { typed: true, isNew: false, year, below });
+  const { input = text, numberFormat = below } = read ?? {};
   const after = numberFormat ? applyCellStylePatch(before, { numberFormat, runs: null }) : null;
   return { input, look: after && { before, after } };
 }
@@ -136,11 +163,14 @@ export function pastedCells(doc: RsfDocument, changes: CellChange[], areNew = fa
   if (!hasCells(doc)) {
     return { ...cells, changes };
   }
+  const growth = areNew ? null : growthOf(doc, changes);
   for (const change of changes) {
     const { row, col, before, after } = change;
-    const { input, numberFormat } = taken(doc, row, col, after ?? '', { typed: false, isNew: areNew }) ?? {
-      input: after,
-    };
+    const below = formatInGrowth(doc.activeSheet, growth, row, col);
+    const { input, numberFormat } = taken(doc, row, col, after ?? '', {
+      ...{ typed: false, isNew: areNew },
+      below,
+    }) ?? { input: after };
     if (input !== before) {
       cells.changes.push(input === after ? change : { row, col, before, after: input });
     }
@@ -154,11 +184,11 @@ export function pastedCells(doc: RsfDocument, changes: CellChange[], areNew = fa
 /** The texts in `cells` as the numbers they stand for; what a formula works out stays. */
 export function textsAsNumbers(doc: RsfDocument, cells: readonly Selection[]): EnteredCells {
   const made: EnteredCells = { changes: [], styles: [] };
-  const year = new Date().getFullYear();
+  const [year, place] = [thisYear(), yearPlace()];
   for (const { row, col } of cells) {
     const before = doc.getValue(row, col);
     const look = doc.getStyle(row, col);
-    const number = numberOfText(before, look?.numberFormat, year);
+    const number = numberOfText(before, look?.numberFormat, year, place);
     if (!number) {
       continue;
     }

@@ -5,8 +5,9 @@
  * pasted into a spreadsheet (`core/workbook/entered-input.ts`), and the
  * number formats that go along when cells are copied, filled or moved.
  */
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import type { CellStyle, NumberFormat } from '../../../src/core/workbook/cell/style';
+import { setLocale } from '../../../src/app/i18n';
 import { textToEdit } from '../../../src/app/state/entered';
 import { openRsfSheet } from '../../support/command-sheet';
 import { place } from '../../support/xlsx-edits';
@@ -184,7 +185,7 @@ describe('a day without its year', () => {
     expect([s.shown('B1'), s.shown('C1')]).toEqual([String(YEAR), 'TRUE']);
   });
 
-  it.each(['13/1', '2/30', '24/12', '0/5', '12/24/26', '12/', '13月1日', '12/24 25:99'])(
+  it.each(['13/1', '2/30', '24/12', '0/5', '26/12/24', '12/', '13月1日', '12/24 25:99', '31-Feb', 'Dec 4.5'])(
     '%s is no day, and stays text',
     async (text) => {
       const s = sheet();
@@ -192,6 +193,20 @@ describe('a day without its year', () => {
       expect([s.input('A1'), s.shown('A1'), s.format('A1')]).toEqual([text, text, undefined]);
     },
   );
+
+  it.each([
+    ['4-Dec', '4-Dec', `4-Dec-${YEAR + 1}`],
+    ['4-december', '4-December', `4-December-${YEAR + 1}`],
+    ['4 Dec', '4 Dec', `4 Dec ${YEAR + 1}`],
+    ['Dec 4', 'Dec 4', `Dec 4, ${YEAR + 1}`],
+    ['DECEMBER 4', 'December 4', `December 4, ${YEAR + 1}`],
+  ])('%s has the name of its month', async (text, shown, inNextYear) => {
+    const s = sheet();
+    await s.type('A1', text);
+    expect([s.input('A1'), s.shown('A1')]).toEqual([`${YEAR}/12/4`, shown]);
+    await s.commands.commitCellEdit(s.tab, 1, 0, text, null, YEAR + 1);
+    expect([s.input('A2'), s.shown('A2')]).toEqual([`${YEAR + 1}/12/4`, inNextYear]);
+  });
 
   it('takes the format of a cell of dates, and leaves a cell of numbers alone', async () => {
     const s = sheet();
@@ -211,6 +226,88 @@ describe('a day without its year', () => {
     expect([s.shown('A1'), s.shown('A2'), s.shown('B1')]).toEqual(['2026/12', '2026年12月', 'TRUE']);
     await s.type('A3', '2026-12');
     expect(s.format('A3')).toBeUndefined();
+  });
+});
+
+describe('a day of numbers with its year', () => {
+  afterEach(() => setLocale('en'));
+
+  it.each([
+    ['26/12/29', '2026/12/29', '2026/12/29'],
+    ['26/1/5', '2026/1/5', '2026/1/5'],
+    ['49/01/05', '2049/01/05', '2049/1/5'],
+    ['50/1/5', '1950/1/5', '1950/1/5'],
+    ['２６／１２／２９', '2026/12/29', '2026/12/29'],
+    ['26/12/29 10:30', '2026/12/29 10:30', '2026/12/29 10:30'],
+  ])('%s has the year first in Japanese', async (text, input, shown) => {
+    setLocale('ja');
+    const s = sheet();
+    await s.type('A1', text);
+    expect([s.input('A1'), s.shown('A1')]).toEqual([input, shown]);
+    await s.type('B1', '=YEAR(A1)');
+    expect(s.shown('B1')).toBe(input.slice(0, 4));
+  });
+
+  it.each(['12/29/26', '26/13/1', '26/2/30', '6/12/29', '26-12-29', '26/12/29 25:99', '12/29/2026'])(
+    '%s is no day in Japanese',
+    async (text) => {
+      setLocale('ja');
+      const s = sheet();
+      await s.type('A1', text);
+      expect([s.input('A1'), s.format('A1')]).toEqual([text, undefined]);
+    },
+  );
+
+  it.each([
+    ['12/29/26', '2026/12/29', '12/29/2026'],
+    ['1/5/2026', '2026/1/5', '1/5/2026'],
+    ['01/05/2026', '2026/01/05', '01/05/2026'],
+    ['12/29/26 3:15 PM', '2026/12/29 3:15 PM', '12/29/2026 3:15 PM'],
+  ])('%s has the month first in English', async (text, input, shown) => {
+    const s = sheet();
+    await s.type('A1', text);
+    expect([s.input('A1'), s.shown('A1')]).toEqual([input, shown]);
+  });
+});
+
+describe('fractions', () => {
+  it.each([
+    ['1 1/2', '1.5', '1 1/2'],
+    ['0 3/16', '0.1875', '3/16'],
+    ['-2 1/4', '-2.25', '-2 1/4'],
+    ['0 1/125', '0.008', '1/125'],
+    ['１　１／２', '1.5', '1 1/2'],
+  ])('%s is a number that looks as typed', async (text, input, shown) => {
+    const s = sheet();
+    await s.type('A1', text);
+    expect([s.input('A1'), s.shown('A1').trim()]).toEqual([input, shown]);
+  });
+
+  it('stay in the format of their cell, and text without a whole number or with none to divide by', async () => {
+    const s = sheet();
+    s.look('A1', { numberFormat: PLAIN });
+    await s.type('A1', '1 1/2');
+    expect(s.shown('A1')).toBe('1.50');
+    await s.type('A2', '1 1/0');
+    await s.type('A3', 'x 1/2');
+    expect(['A2', 'A3'].map(s.input)).toEqual(['1 1/0', 'x 1/2']);
+    await s.type('B1', '=VALUE("2 3/4")+"1 1/4"');
+    expect(s.shown('B1')).toBe('4');
+  });
+});
+
+describe('error values', () => {
+  it('are taken as such, and shown so in the editor', async () => {
+    const s = sheet();
+    await s.type('A1', '#N/A');
+    await s.type('A2', '#div/0!');
+    await s.type('A3', '#1');
+    await s.type('B1', '=ISNA(A1)');
+    await s.type('B2', '=IFERROR(A2,"none")');
+    expect(['A1', 'A2', 'A3'].map(s.input)).toEqual(['=#N/A', '=#DIV/0!', '#1']);
+    expect(['A1', 'A2', 'B1', 'B2'].map(s.shown)).toEqual(['#N/A', '#DIV/0!', 'TRUE', 'none']);
+    expect(['A1', 'A2'].map(s.edited)).toEqual(['#N/A', '#DIV/0!']);
+    expect(await s.type('A1', s.edited('A1'))).toBe(false);
   });
 });
 

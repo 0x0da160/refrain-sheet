@@ -25,7 +25,7 @@ import {
 import { columnBinary, columnUnary } from './column-math';
 import { applyBinary, applyLast, applyUnary } from './operators';
 import { rangeToGrid } from './range-grid';
-import { cellAt, isSeveral, overCells } from './spread';
+import { cellAt, isSeveral, overCells, stacked } from './spread';
 import {
   EMPTY_VALUE,
   errorValue,
@@ -460,6 +460,7 @@ function functionAsLambda(name: string, frame: Frame): LambdaValue {
   const args = (values: ReadonlyArray<ValueGrid | FormulaValue>): Argument[] =>
     values.map((value) => knownArg(value, { ctx, frame }));
   return {
+    name,
     most: maxArgs,
     least: minArgs,
     call: (values) => lambdaResult(evalCall(name, args(values), ctx, frame), ctx),
@@ -688,6 +689,26 @@ class Argument implements FnArg {
   lambda(): LambdaValue | null {
     const result = this.resolve();
     return result.kind === 'lambda' ? result.lambda : null;
+  }
+
+  lambdas(): Array<Array<LambdaValue | FormulaValue>> | null {
+    const { node } = this;
+    if (node.kind === 'call' && (node.name === 'HSTACK' || node.name === 'VSTACK')) {
+      return stacked(
+        this.argsOf(node).map((arg) => arg.lambdas()),
+        node.name === 'VSTACK',
+      );
+    }
+    const lambda = this.lambda();
+    if (lambda) {
+      return [[lambda]];
+    }
+    const read = this.grid();
+    return read.ok ? read.grid.cells.map((line) => [...line]) : [[read.error]];
+  }
+
+  isArray(): boolean {
+    return this.resolve().kind === 'grid';
   }
 }
 

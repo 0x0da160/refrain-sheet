@@ -16,13 +16,19 @@ export interface DayInYear {
 /** The years a day can be in, the likeliest first: this one, the next and the last. */
 export const nearbyYears = (year: number): number[] => [year, year + 1, year - 1];
 
-/** `format` with the year in front of the month, or null when it is not one that `12/24` gets. */
+/** The formats a day without a year gets (`entered-day.ts`), and where the year goes in each. */
+const WITH_YEAR: ReadonlyArray<readonly [RegExp, string]> = [
+  [/^mm?\/dd?(?![/d])/, 'yyyy/$&'],
+  [/^mm?月/, 'yyyy年$&'],
+  [/^d([- ])mmmm?(?![-m]| y)/, '$&$1yyyy'],
+  [/^mmmm? d(?!,)/, '$&, yyyy'],
+];
+
+/** `format` with the year too, or null when it is not one that a day without a year gets. */
 export function withYear(format: NumberFormat): NumberFormat | null {
   const { code, dateFormat = '' } = format;
-  const inKanji = /^mm?月/.test(dateFormat);
-  return code === undefined && (inKanji || /^mm?\/d/.test(dateFormat))
-    ? { ...format, dateFormat: `${inKanji ? 'yyyy年' : 'yyyy/'}${dateFormat}` }
-    : null;
+  const found = code === undefined ? WITH_YEAR.find(([short]) => short.test(dateFormat)) : undefined;
+  return found ? { ...format, dateFormat: dateFormat.replace(...found) } : null;
 }
 
 /** The input of a date moved to `year`, written as it was; null when that year has no such day. */

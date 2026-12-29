@@ -5,7 +5,7 @@
  *
  * - A number can have a sign, thousands separators in their places, a
  *   currency sign in front, `%` behind and an exponent, or stand in brackets
- *   for a negative one.
+ *   for a negative one. A fraction can follow a whole number (`1 1/2`).
  * - A date is written year first (`2026-12-24`, `2026/12/24`, `2026/12`,
  *   `2026年12月24日`), in a Japanese era (`令和8年12月24日`, `R8.12.24`), or
  *   with the English name of its month (`24-Dec-2026`, `Dec 24, 2026`).
@@ -28,6 +28,8 @@ const NUMBER = /^([-+]?)[¥$€£]?([-+]?)(\d{1,3}(?:,\d{3})+|\d+)?(\.\d*)?(e[-+
 /** The usual way, which needs no closer look. */
 const PLAIN_NUMBER = /^-?\d{1,15}(\.\d{1,15})?$/;
 const IN_BRACKETS = /^\(([^()+-]+)\)$/;
+/** Without a whole number in front it would be a day. */
+const WITH_FRACTION = /^([-+]?)(\d{1,15}) +(\d{1,5})\/(\d{1,5})$/;
 
 const YEAR_FIRST = /^(\d{4})([-/])(\d{1,2})(?:\2(\d{1,2}))?$/;
 const IN_KANJI = /^(\d{4})年(\d{1,2})月(?:(\d{1,2})日)?$/;
@@ -55,6 +57,12 @@ export function numberFromText(text: string): number | null {
     return Number(text);
   }
   const written = plainText(text);
+  const fraction = written.includes('/') ? WITH_FRACTION.exec(written) : null;
+  if (fraction) {
+    const [, sign, whole, above, below] = fraction;
+    const value = Number(whole) + Number(above) / Number(below);
+    return Number.isFinite(value) ? (sign === '-' ? -value : value) : null;
+  }
   const inBrackets = IN_BRACKETS.exec(written);
   const match = NUMBER.exec(inBrackets ? inBrackets[1] : written);
   if (!match) {

@@ -18,9 +18,12 @@ each concept below links out to those instead of repeating them.
   the four reference forms, whole-column/row ranges, cross-sheet references,
   what worksheet lifecycle changes do to references, and `#CYCLE!`.
 - [Formula functions and errors](formula-functions-and-errors.md) — the
-  55-function inventory by group, criteria syntax, lookup semantics,
+  function inventory by group, criteria syntax, lookup semantics,
   Unicode-code-point-safe text functions, dates as numbers, and the full
   error code list.
+- [Functions of patterns, groups and forecasts](patterns-groups-and-forecasts.md) —
+  regular expressions, the tables of `GROUPBY` and `PIVOTBY`, and how
+  `FORECAST.ETS` works out a forecast.
 - [Dynamic arrays and spilling](dynamic-arrays-and-spilling.md) — spill
   anchors and derived cells, `#SPILL!`, placement order, why only the
   anchor is ever saved, and how arithmetic vs. comparisons interact with

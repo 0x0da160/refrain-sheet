@@ -15,6 +15,7 @@
  */
 import { DEFAULT_DISPLAY_LANGUAGE, type DisplayLanguageId } from '../../workbook/display-language';
 import { NEW_DOC_COLS, NEW_DOC_ROWS, RsfDocument } from '../../rsf/document';
+import { growForSpills } from '../../workbook/spill-growth';
 import { yieldToBrowser } from '../../scheduler';
 import { ImageStore } from '../../workbook/sheet/images';
 import { MAX_SHEET_OBJECTS } from '../../workbook/sheet/objects';
@@ -154,6 +155,9 @@ async function readWorkbook(
   addFeatures({ pack, book, doc, styles, losses, pictures }, sheets);
   if (pack.has('xl/vbaProject.bin')) {
     losses.add('macro');
+  }
+  if (sheets.some(({ builder }) => builder.hasUncomputedArrays)) {
+    growForSpills(doc);
   }
   doc.setActiveSheetId(doc.sheets[book.active].id);
   // Its cells say one by one whether they wrap, so none does for a setting of this browser.

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 import { exactText, type FormulaValue } from '../formula';
-import type { SpillAnchor } from '../formula/spill';
+import type { SpillAnchor, SpillEnd } from '../formula/spill';
 import { formatCellValue, readsOtherwise } from './cell/number-format';
 import type { CellStyle } from './cell/style';
 import type { ConditionalLook } from './conditional/engine';
@@ -734,11 +734,10 @@ export class Workbook {
     return this.engine.spillAnchorAt(this.resolveSheet(sheetId), row, col);
   }
 
-  /**
-   * True when a cell holds a *derived* dynamic-array value — part of a spill
-   * but not its anchor. Writing to such a cell is refused by the command
-   * layer; the anchor is what the user edits or clears.
-   */
+  /** The arrays of a worksheet that need more rows or columns than it has, and nothing else. */
+  spillsPastEdge = (sheet: Worksheet): SpillEnd[] => this.engine.spillsPastEdge(sheet);
+
+  /** Whether a cell is filled by a spill without being its anchor: only the anchor can be edited or cleared. */
   isSpillDerivedCell(sheetId: string | undefined, row: number, col: number): boolean {
     return this.engine.isSpillDerivedCell(this.resolveSheet(sheetId), row, col);
   }

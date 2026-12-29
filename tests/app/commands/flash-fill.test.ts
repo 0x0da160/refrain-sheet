@@ -16,7 +16,7 @@ import {
   type FlashFillOp,
 } from '../../../src/core/flash-fill';
 import { RsfDocument } from '../../../src/core/rsf/document';
-import { doc as csvDoc } from '../../support/helpers';
+import { doc as csvDoc, saved, utf8 } from '../../support/helpers';
 import { editingUi, openRsfSheet } from '../../support/command-sheet';
 
 /** Grid-backed source reader over a value matrix. */
@@ -225,23 +225,51 @@ describe('Flash Fill command flow', () => {
     expect(ui.confirmFlashFill).not.toHaveBeenCalled();
   });
 
-  it('CSV documents offer the explicit RSF conversion, then continue into flash fill', async () => {
-    const ui = editingUi({ confirmConvert: vi.fn(async () => true) });
+  it('fills a CSV as it is, and shows what the file holds as the value before', async () => {
+    const ui = editingUi({ confirmFlashFill: vi.fn(async () => true) });
     const state = new AppState();
     const commands = new Commands(state, ui, document);
-    const tab = state.addTab('a.csv', csvDoc('x,y\n1,2\n'), null);
-    state.setSelection(tab, { row: 0, col: 1 }, null);
-    await commands.flashFill(tab);
+    const source = csvDoc('Taro,Yamada,Taro Yamada\r\n"Hanako",Sato,\r\nJiro,Suzuki,\r\n');
+    const tab = state.addTab('a.csv', source, null);
+    state.setSelection(tab, { row: 0, col: 2 }, null);
+    expect(await commands.flashFill(tab)).toBe(true);
+    expect(ui.confirmConvert).not.toHaveBeenCalled();
+    expect(vi.mocked(ui.confirmFlashFill).mock.calls[0][0]).toMatchObject({
+      changeCount: 2,
+      overwriteCount: 0,
+      sample: [
+        { cell: 'C2', before: '', after: 'Hanako Sato' },
+        { cell: 'C3', before: '', after: 'Jiro Suzuki' },
+      ],
+    });
+    expect(saved(source)).toEqual(
+      utf8('Taro,Yamada,Taro Yamada\r\n"Hanako",Sato,Hanako Sato\r\nJiro,Suzuki,Jiro Suzuki\r\n'),
+    );
+    state.undo(tab);
+    expect(source.isDirty).toBe(false);
+  });
+
+  it('offers to convert a CSV whose rows lack the target field, then goes on', async () => {
+    const ui = editingUi({
+      confirmConvert: vi.fn(async () => true),
+      confirmFlashFill: vi.fn(async () => true),
+    });
+    const state = new AppState();
+    const commands = new Commands(state, ui, document);
+    const tab = state.addTab('a.csv', csvDoc('Taro,Yamada,Taro Yamada\nHanako,Sato\n'), null);
+    state.setSelection(tab, { row: 0, col: 2 }, null);
+    expect(await commands.flashFill(tab)).toBe(true);
     expect(ui.confirmConvert).toHaveBeenCalledWith('fill', 'a.csv');
     expect(tab.doc.kind).toBe('rsf');
+    expect(tab.doc.getValue(1, 2)).toBe('Hanako Sato');
   });
 
   it('declining the CSV -> RSF conversion offer leaves the document unchanged', async () => {
     const ui = editingUi({ confirmConvert: vi.fn(async () => false) });
     const state = new AppState();
     const commands = new Commands(state, ui, document);
-    const tab = state.addTab('a.csv', csvDoc('x,y\n1,2\n'), null);
-    state.setSelection(tab, { row: 0, col: 1 }, null);
+    const tab = state.addTab('a.csv', csvDoc('Taro,Yamada,Taro Yamada\nHanako,Sato\n'), null);
+    state.setSelection(tab, { row: 0, col: 2 }, null);
     expect(await commands.flashFill(tab)).toBe(false);
     expect(ui.confirmConvert).toHaveBeenCalledWith('fill', 'a.csv');
     expect(ui.confirmFlashFill).not.toHaveBeenCalled();

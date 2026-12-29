@@ -40,6 +40,8 @@ really is internal, rather than inventing an entry to satisfy it.
 
 ### Added
 
+- Filling works on CSV, TSV and JSON Lines files as they are. Fill Down, dragging the fill handle and Flash Fill write into the cells the file has, and saving changes only those cells. The app asks to convert to a spreadsheet only when the fill holds a formula or goes past the last row or column. The CSV-only edition has Fill Down and Flash Fill too.
+- Dragging the fill handle continues more than numbers. Two or more dates go on by days, months or years (2026-01-31, 2026-02-28, then 2026-03-31), and text that ends in a number counts on (item-08, item-09, then item-10). One cell is still copied, and values that show no clear step, such as times, are repeated as before.
 - Password-protected .xlsx files can be opened: type the password when the app asks. Saving writes your changes into the same file, which keeps its password. The password itself is not stored.
 - When you change cells that a pivot table of an .xlsx file summarizes and save the file, Excel refreshes the pivot table the next time it opens the file. In the app the pivot table still shows the values it had.
 - .xlsx files that count dates from 1904, as files from old versions for the Mac do, are saved into directly. Before, they opened as a new .rsf file.

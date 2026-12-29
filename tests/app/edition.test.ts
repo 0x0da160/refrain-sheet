@@ -157,6 +157,25 @@ describe('the CSV-only minimal edition', () => {
     expect(ui.notify).toHaveBeenCalledWith(expect.stringContaining('regular edition'), 'info');
   });
 
+  it('fills cells of the CSV, and refuses a fill past its last row', async () => {
+    setMinimalEditionForTests(true);
+    const ui = stubUi();
+    const state = new AppState();
+    const commands = new Commands(state, ui, document);
+    const bytes = utf8('1\n2\n\n');
+    await commands.openFiles([{ name: 't.csv', bytes, handle: null, size: bytes.length }]);
+    const tab = state.activeTab!;
+    tab.readOnly = false; // opened files start protected
+    expect(isCommandAvailable('edit.fillDown') && isCommandAvailable('edit.flashFill')).toBe(true);
+    state.setSelection(tab, { row: 0, col: 0 }, { row: 1, col: 0 });
+    await commands.run('edit.fillDown');
+    expect(tab.doc.getValue(1, 0)).toBe('1');
+    const source = { top: 0, left: 0, bottom: 1, right: 0 };
+    expect(await commands.applyFill(tab, source, { ...source, bottom: 9 })).toBe(false);
+    expect(ui.confirmConvert).not.toHaveBeenCalled();
+    expect(ui.notify).toHaveBeenCalledWith(expect.stringContaining('regular edition'), 'info');
+  });
+
   it('opens CSV, TSV and text files, and turns away workbooks and other files', async () => {
     setMinimalEditionForTests(true);
     const ui = stubUi();

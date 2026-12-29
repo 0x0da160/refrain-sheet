@@ -131,7 +131,7 @@ the clipboard.
   "Long-running operations" section) run behind the loading indicator with
   percentage progress.
 
-## The fill handle, Fill Down, and numeric-series AutoFill
+## The fill handle, Fill Down, and AutoFill
 
 The selection's bottom-right corner has a **fill handle**: drag it down or
 right to copy the selected block, tiling its pattern and adjusting relative
@@ -141,22 +141,40 @@ round selection grip instead, and the fill handle is armed for one fill
 from the long-press menu's Fill > Fill by Dragging (see
 [mobile-and-touch.md](mobile-and-touch.md)).
 
-**Numeric series (AutoFill).** A purely vertical or purely horizontal fill
-whose seed lane holds **two or more** numbers forming an arithmetic
-progression continues the series instead of merely repeating it: `1, 2, 3`
-→ `4, 5, 6`; `2, 4` → `6, 8`; `10, 7` → `4, 1`. The step is inferred per
-column (or per row) independently, and continuation values keep the seeds'
-own decimal precision (`0.1, 0.2` → `0.3`, never float noise). The
-documented fallbacks — never a guess:
+**Series (AutoFill).** A purely vertical or purely horizontal fill whose
+seed lane holds **two or more** values that show one step continues the
+series instead of merely repeating it (`src/core/fill-series.ts`). The step
+is inferred per column (or per row) independently, and the new values are
+written as the seeds are:
 
-- a **single** numeric seed copies its value,
+- **Numbers:** `1, 2, 3` → `4, 5, 6`; `10, 7` → `4, 1`, at the seeds' own
+  decimal precision (`0.1, 0.2` → `0.3`, never float noise) and with their
+  leading zeros (`01, 02` → `03`).
+- **Dates** written as `2026-12-08`, `2026/12/8` or `2026年12月8日`: by days,
+  or by months (and so by years) when they fall on the same day of the month
+  or all on the last day of theirs: `2026-01-31, 2026-02-28` → `2026-03-31`.
+  A month too short for the day gets its last day.
+- **Text ending in a number:** `item-08, item-09` → `item-10`. The text
+  before the number has to be the same in every seed.
+
+The documented fallbacks — never a guess:
+
+- a **single** seed copies its value,
 - **formulas** keep relative-reference translation (never series
-  inference), and
-- **non-numeric, mixed, or non-linear** seeds keep the plain copy/tile
-  behavior.
+  inference),
+- **mixed seeds, or steps that differ,** keep the plain copy/tile behavior,
+  as does text whose last digits may not be a count of their own: a time
+  (`10:55`), a short date (`12/30`), a year and month (`2026-11`), a price
+  (`$1,900`), one decimal (`v1.9`), or more digits than a number keeps
+  exactly, and
+- a count goes no lower than 0: cells past it stay as they are.
 
-As with every structural fill, this applies in RSF mode only — a CSV
-document is offered the explicit conversion first.
+**A CSV stays a CSV.** Fill Down, the fill handle and Flash Fill write plain
+values into the fields a CSV already has, as typing or pasting does, so only
+those fields change when it is saved. A fill that holds a formula, or
+reaches past the rows or fields of the file, is offered the explicit
+conversion first; declining it changes nothing. The CSV-only minimal edition
+has the same commands and says it cannot do such a fill.
 
 ## Moving a selected range
 
@@ -209,8 +227,9 @@ code (this determinism is also recorded as an invariant in
 - Applying is **one atomic, undoable operation**. Large blocks are analyzed
   in cooperative time slices with an honest percentage, and the operation
   aborts cleanly — changing nothing — if the document changes meanwhile.
-- Flash Fill is **RSF-only**; on a plain CSV document it explains the
-  required conversion and changes nothing. **Ctrl+E / Cmd+E** runs it, taking
+- A CSV document is filled as it is, unless a row of the block lacks the
+  target field; then the conversion is offered first, as for every fill.
+  **Ctrl+E / Cmd+E** runs it, taking
   precedence over the browser's search-box key (see
   [accessibility.md](accessibility.md)). The command is
   also fully keyboard-accessible through the menu and context menu.

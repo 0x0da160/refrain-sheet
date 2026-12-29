@@ -28,7 +28,7 @@ import {
 import { recordRecentFile } from '../recent-files';
 import { getLocale, t } from '../i18n';
 import type { ConvertReason } from '../commands';
-import { type Upload, xlsxMimeType, XlsxSaving } from './xlsx-save';
+import { type Upload, XlsxSaving } from './xlsx-save';
 import { LARGE_OP_CELLS, pct, warnProtectedAndOfferUnlock, withBusy } from './shared';
 import type { XlsxExportOptions } from '../../core/interchange/xlsx/export';
 import { FileOpening, type RecentDriveOpener } from './file-open';
@@ -176,7 +176,7 @@ export class FileIoCommands {
       return false;
     }
     const written = await this.runSaveStep(tab.name, () =>
-      saveBytes(this.dom, tab.name, encoded.bytes, target.handle, encoded.mimeType),
+      saveBytes(this.dom, tab.name, encoded.bytes, target.handle),
     );
     if (!written.ok) {
       return false;
@@ -379,9 +379,8 @@ export class FileIoCommands {
     if (!target.ok) {
       return false;
     }
-    const type = tab.xlsx ? xlsxMimeType(tab.name) : undefined;
     const written = await this.runSaveStep(tab.name, () =>
-      saveBytes(this.dom, tab.name, bytes, target.handle, type),
+      saveBytes(this.dom, tab.name, bytes, target.handle),
     );
     if (!written.ok) {
       return false;

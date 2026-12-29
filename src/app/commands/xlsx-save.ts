@@ -40,7 +40,7 @@ export function rsfNameOf(name: string): string {
 }
 
 /** The media type of the `.xlsx` file `name`; a file of another extension is only said to be a file. */
-export function xlsxMimeType(name: string): string {
+function xlsxMimeType(name: string): string {
   return /\.xlsx$/i.test(name)
     ? 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
     : 'application/octet-stream';

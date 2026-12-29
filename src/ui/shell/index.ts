@@ -20,6 +20,7 @@ import { LoadingOverlay } from '../loading-overlay';
 import type { ProtectionBanner } from '../banners/protection';
 import { Toasts } from '../toasts';
 import { installTooltips } from '../tooltip';
+import { installTouchFocus } from '../touch-focus';
 import { installClipboardEvents, installFileDrop, installLeaveConfirmation, installShortcuts } from './input';
 import { mountLayout } from './layout';
 import { installProtectedWarning } from './protected-warning';
@@ -38,6 +39,7 @@ export function startApp(): void {
   applyInitialPreferences();
   startEngines();
   installTooltips();
+  installTouchFocus();
 
   const state = new AppState();
   installWindowTitle(state);
@@ -65,6 +67,7 @@ export function startApp(): void {
   installProtectedWarning(state, ui);
 
   const commands = new Commands(state, ui, document);
+  dialogs.run = (id) => void commands.run(id);
   // Answer other browser tabs asking whether a file is already open here.
   installOpenFilesChannel(() => state.tabs.flatMap((tab) => (tab.handle ? [tab.handle] : [])));
   const surfaces = createSurfaces(state, commands, dialogs, toasts);

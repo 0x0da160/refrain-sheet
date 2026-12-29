@@ -152,8 +152,9 @@ gallery) and, with `--compare`, `compare-<label>.html` with each changed image b
 changed pixels in red. Two runs of the same build on the same machine match pixel for pixel; compare
 runs from one machine only, since fonts differ between machines. Every capture is also checked for
 console errors, a page wider than the screen, a dialog or menu past the screen edge, clipped text, a
-raw translation key and a label of the other language; truncated text without a tooltip is listed as
-a note. A state it cannot reach makes it exit 1 and leaves `<name>--failed.png`.
+focus ring its box would cut, a raw translation key and a label of the other language; truncated text
+without a tooltip is listed as a note. A state it cannot reach makes it exit 1 and leaves
+`<name>--failed.png`.
 
 The catalog finds commands in the menus by id (`data-command`) and menus by label key (`data-menu`,
 `data-submenu`), so it keeps working when the menus move. Add a state there when you add a screen.

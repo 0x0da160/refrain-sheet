@@ -54,7 +54,8 @@
   .action-bar {
     display: grid;
     grid-row: 3;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
+    /* Five even columns; on the narrowest phones the last keeps the width of すべての操作. */
+    grid-template-columns: repeat(4, minmax(0, 1fr)) minmax(max-content, 1fr);
     background-color: var(--bg-shell);
   }
 

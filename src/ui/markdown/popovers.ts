@@ -393,7 +393,7 @@ export function chooseMarkdownLink(current: string): Promise<string | null> {
       chosen = '';
       close();
     };
-    const buttons = el('div', { className: 'button-row button-row-end' }, [
+    const buttons = el('div', { className: 'button-row button-row-end button-footer' }, [
       ...(current === '' ? [] : [dialogButton(t('menu.markdown.linkRemove'), false, false, remove)]),
       dialogButton(t('menu.markdown.linkApply'), true, false, apply),
     ]);

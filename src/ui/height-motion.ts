@@ -3,8 +3,8 @@
  * How an open dialog or form popover changes height (design system D-76):
  * when a choice shows more or fewer fields, the window eases to its new
  * height instead of jumping, and a dialog keeps its top edge, so what was
- * just pressed stays under the pointer. A window the user has moved or sized
- * keeps the size they gave it.
+ * just pressed stays under the pointer. A window the user has moved, sized or
+ * maximized keeps the size they gave it.
  */
 import { visualViewportRect } from './popup';
 
@@ -31,7 +31,8 @@ export function easeHeightChanges(surface: HTMLElement, keepTop: boolean): void 
   let height = surface.offsetHeight;
   let top = surface.getBoundingClientRect().top;
   let motion: Animation | null = null;
-  const placedByUser = (): boolean => surface.dataset.dragResized !== undefined;
+  const placedByUser = (): boolean =>
+    surface.dataset.dragResized !== undefined || surface.dataset.maximized !== undefined;
 
   const changed = (): void => {
     if (!surface.isConnected) {

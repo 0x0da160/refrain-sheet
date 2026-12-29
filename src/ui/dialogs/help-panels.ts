@@ -12,25 +12,24 @@ import {
   BookOpen,
   BookText,
   Braces,
+  BrushCleaning,
   CircleHelp,
   CircleX,
   FileSpreadsheet,
-  FolderOpen,
   FunctionSquare,
+  GitCompare,
   History,
   Info,
   Keyboard,
   Lock,
-  PencilLine,
   Save,
-  Search,
   Settings,
   TableProperties,
-  TextCursorInput,
-  Undo2,
   type IconNode,
 } from 'lucide';
+import type { CommandId } from '../../app/commands';
 import { driveConfigured } from '../../app/drive/config';
+import { fileSystemAccessAvailable } from '../../app/file-access';
 import { t } from '../../app/i18n';
 import { isAppWindow } from '../../app/app-window';
 import { displayShortcut, displayShortcutKeys, isMacPlatform, SHORTCUT_GROUPS } from '../../app/shortcuts';
@@ -41,10 +40,19 @@ import { columnLabel } from '../../core/formula/refs';
 import { el } from '../dom';
 import { functionDescription } from '../function-description';
 import { createIcon } from '../icon';
-import { keyCaps, tFormatted, tFormattedParagraph, tFormattedParagraphs } from '../formatted-text';
+import {
+  keyCaps,
+  tFormatted,
+  tFormattedParagraph,
+  tFormattedParagraphs,
+  type FormattedParam,
+} from '../formatted-text';
+import { KIND_ICONS } from '../kind-icons';
 import { formSection } from './form-layout';
 import { externalLink, helpDetails } from './shared';
-import { openSidePanel } from './side-panel';
+import { openSidePanel, sidePanelFillsScreen } from './side-panel';
+import { linkButton, textButton } from '../components/button';
+import { disclosure } from '../components/disclosure';
 import { emptyState } from '../components/empty-state';
 import { searchField } from '../components/search-field';
 
@@ -100,7 +108,7 @@ export function showAboutPanel(): Promise<void> {
           el('p', { text: driveConfigured() ? t('dialog.about.bodyHosted') : t('dialog.about.body') }),
         ]),
         formSection(t('dialog.about.links'), [
-          el('ul', { className: 'about-links' }, [
+          el('ul', { className: 'help-links about-links' }, [
             el('li', {}, [externalLink(t('dialog.about.webApp'), SITE_URL)]),
             el('li', {}, [externalLink(t('dialog.about.releases'), RELEASES_URL)]),
           ]),
@@ -112,25 +120,11 @@ export function showAboutPanel(): Promise<void> {
 }
 
 /**
- * The steps of Getting Started, in order: each a heading and one paragraph
- * (`dialog.gettingStarted.<step>`), led by the icon of the command or button
- * the step is about (D-58).
- */
-const GETTING_STARTED_STEPS: ReadonlyArray<readonly [string, IconNode]> = [
-  ['open', FolderOpen],
-  ['protect', PencilLine],
-  ['type', TextCursorInput],
-  ['save', Save],
-  ['find', Search],
-  ['undo', Undo2],
-];
-
-/**
  * A help topic's heading: its icon on a small tinted tile, then its title
  * (D-61). The icon is the one the topic's command has elsewhere (D-58).
  */
-function helpTopicTitle(icon: IconNode, title: string, className = 'form-section-title'): HTMLElement {
-  return el('h3', { className: `${className} help-topic-title` }, [
+function helpTopicTitle(icon: IconNode, title: string): HTMLElement {
+  return el('h3', { className: 'form-section-title help-topic-title' }, [
     el('span', { className: 'help-topic-icon', attrs: { 'aria-hidden': 'true' } }, [
       createIcon(icon, '', 16),
     ]),
@@ -138,46 +132,114 @@ function helpTopicTitle(icon: IconNode, title: string, className = 'form-section
   ]);
 }
 
+/** Runs a command, as a menu does. */
+type RunCommand = (id: CommandId) => void;
+
 /**
- * Help ▸ Getting Started: the first things to know, in six short steps — open
- * or make a file, start editing a protected one, type and write formulas,
- * save, find a command, undo. The keys are named for this platform.
+ * What Getting Started offers to do, in order: its texts
+ * (`dialog.gettingStarted.<goal>`), and the buttons that begin it. A goal
+ * begins with no file open, so each of its commands works without one.
  */
-export function showGettingStartedPanel(): Promise<void> {
-  return openSidePanel<void>(
+const GOALS: ReadonlyArray<{
+  id: string;
+  icon: IconNode;
+  starts: ReadonlyArray<readonly [command: CommandId, labelKey: string]>;
+}> = [
+  {
+    id: 'csv',
+    icon: KIND_ICONS.csv,
+    starts: [
+      ['file.open', 'welcome.open'],
+      ['help.sampleRegulars', 'welcome.trySample'],
+    ],
+  },
+  {
+    id: 'calc',
+    icon: KIND_ICONS.grid,
+    starts: [
+      ['file.new', 'menu.file.new'],
+      ['help.sampleSales', 'welcome.trySample'],
+    ],
+  },
+  { id: 'compare', icon: GitCompare, starts: [['data.compareDiff', 'menu.data.compareDiff']] },
+  { id: 'clean', icon: BrushCleaning, starts: [['file.open', 'welcome.open']] },
+  {
+    id: 'write',
+    icon: KIND_ICONS.markdown,
+    starts: [
+      ['file.newMarkdown', 'dialog.gettingStarted.newDocument'],
+      ['help.sampleNotes', 'welcome.trySample'],
+    ],
+  },
+];
+
+/** The other help texts, at the end of Getting Started. */
+const MORE_HELP = [
+  ['help.formula', 'menu.help.formula'],
+  ['help.terms', 'menu.help.terms'],
+  ['help.shortcuts', 'menu.help.shortcuts'],
+] as const;
+
+/**
+ * Help ▸ Getting Started: not a manual of the buttons, which name
+ * themselves, but what a person comes to do (D-92). Each goal says the one
+ * thing worth knowing before it and has the button that begins it; then the
+ * places people get stuck, by what they see there; then the other help.
+ */
+export async function showGettingStartedPanel(run: RunCommand): Promise<void> {
+  await openSidePanel<'started' | null>(
     {
       title: t('dialog.gettingStarted.title'),
       icon: BookOpen,
-      fallback: undefined,
+      fallback: null,
       key: 'help.gettingStarted',
     },
-    (body) => {
+    (body, _buttons, closeWith) => {
       body.classList.add('getting-started');
-      const mac = isMacPlatform();
-      // Each key as key caps (formatted-text.ts), placed into the text as it is.
-      const keys = () => ({
-        open: keyCaps(displayShortcut('Ctrl+O', mac)),
-        save: keyCaps(displayShortcut('Ctrl+S', mac)),
-        undo: keyCaps(displayShortcut('Ctrl+Z', mac)),
-        search: keyCaps(displayShortcut('Alt+/', mac)),
-        shortcuts: keyCaps(displayShortcut('Ctrl+/', mac)),
-      });
-      body.append(
-        tFormattedParagraph(
-          driveConfigured() ? 'dialog.gettingStarted.introHosted' : 'dialog.gettingStarted.intro',
-          undefined,
-          'getting-started-intro',
-        ),
-        el(
-          'ol',
-          { className: 'getting-started-steps' },
-          GETTING_STARTED_STEPS.map(([step, icon]) =>
-            el('li', {}, [
-              helpTopicTitle(icon, t(`dialog.gettingStarted.${step}.title`), 'getting-started-step'),
-              tFormattedParagraph(`dialog.gettingStarted.${step}.body`, keys()),
-            ]),
+      const text = (id: string, params?: Record<string, FormattedParam>): HTMLElement =>
+        tFormattedParagraph(`dialog.gettingStarted.${id}`, params);
+      // Beside the sheet it stays, for what comes next. Where it would hide what a button opens, it goes.
+      const start = (command: CommandId): void => {
+        if (sidePanelFillsScreen()) {
+          closeWith('started');
+        }
+        run(command);
+      };
+      const goal = ({ id, icon, starts }: (typeof GOALS)[number]): HTMLElement =>
+        el('section', { className: 'getting-started-goal' }, [
+          helpTopicTitle(icon, t(`dialog.gettingStarted.${id}.title`)),
+          text(`${id}.body`),
+          el(
+            'div',
+            { className: 'getting-started-buttons' },
+            starts.map(([command, labelKey]) =>
+              textButton({ label: t(labelKey), small: true, onClick: () => start(command) }),
+            ),
           ),
-        ),
+        ]);
+      const trouble = (id: string, params?: Record<string, FormattedParam>): HTMLElement =>
+        disclosure(t(`dialog.gettingStarted.${id}.title`), { children: [text(`${id}.body`, params)] })
+          .element;
+      body.append(
+        text(driveConfigured() ? 'introHosted' : 'intro'),
+        el('div', { className: 'form-section' }, GOALS.map(goal)),
+        formSection(t('dialog.gettingStarted.trouble'), [
+          trouble('protected'),
+          trouble('garbled'),
+          // Where the browser writes to the file itself, saving changes it.
+          ...(fileSystemAccessAvailable() ? [] : [trouble('download')]),
+          trouble('unsort'),
+          trouble('find', { search: keyCaps(displayShortcut('Alt+/', isMacPlatform())) }),
+        ]),
+        formSection(t('dialog.gettingStarted.more'), [
+          el(
+            'ul',
+            { className: 'help-links' },
+            MORE_HELP.map(([command, labelKey]) =>
+              el('li', {}, [linkButton({ label: t(labelKey), onClick: () => run(command) })]),
+            ),
+          ),
+        ]),
       );
     },
   );

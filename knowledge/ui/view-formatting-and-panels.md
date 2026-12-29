@@ -916,10 +916,22 @@ instead of separate popup layouts:
   (as shown on this platform) or description hold what is typed, hides a
   group left with none, and says so when nothing matches. Each row's keys
   show as a key cap (`<kbd>`), and the Markdown documents group lists the
-  formatted view's own keys. Getting Started is six numbered steps, a
-  heading over one paragraph each (open or make a file, start editing, type
-  and write formulas, save, find a command, undo), naming the keys for this
-  platform; the book icon at the end of the home screen's first line opens it too.
+  formatted view's own keys. Getting Started is not a tour of the screen
+  but what a person comes to do (design system D-92): five goals (correct a
+  CSV, add up numbers, compare two files, tidy the same CSV every month,
+  write a document), each with the one thing worth knowing here and buttons
+  that start it (`GOALS`), then the questions of someone who is stuck, each
+  folded under the words they would use, and links to the other help panels.
+  A question that cannot come up is left out, such as the one on downloads
+  where the browser saves into the file itself. On a screen the panel fills,
+  a start button closes it first. The home screen's Getting Started button
+  opens it too.
+- **A dialog's size.** The size a dialog opens with is its smallest: dragging
+  its corner only makes it larger (`makeResizable` in
+  `src/ui/drag-resize.ts`). The button in its title bar maximizes it and puts
+  it back where it was, at the size it had (`src/ui/dialog-maximize.ts`,
+  design system D-90). A small dialog, a confirmation or one short input, has
+  no such button. No choice is remembered: the next dialog opens at its own size.
 - **Settings dialog.** File > Settings… (`src/ui/dialogs/app-settings.ts`)
   is one large dialog in four categories, tabs down the left (a row on a
   phone) with a search field above them (`settings-pages.ts`): General

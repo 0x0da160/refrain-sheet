@@ -6,8 +6,7 @@
 // all of it scroll sideways. The check opens it in both languages at the width
 // of a small phone, with text of the usual size and with text a third larger,
 // as a phone's own text size setting makes it. It also confirms that the
-// Getting Started book stays beside the last word of the line under the
-// logotype.
+// Getting Started guide stays on one line with the version under the logotype.
 
 /* The page.evaluate() callback below runs in the browser, not in Node. */
 /* global document */
@@ -39,17 +38,16 @@ export async function checkHomeWidth(browser, url) {
         document.documentElement.style.fontSize = fontSize;
         const screen = document.querySelector('.welcome-screen');
         const guide = document.querySelector('.welcome-guide');
-        const word = document.createRange();
-        word.selectNode(guide.previousSibling);
-        const [book, text] = [guide.getBoundingClientRect(), word.getBoundingClientRect()];
+        const version = document.querySelector('.welcome-version').getBoundingClientRect();
+        const { top, bottom } = guide.getBoundingClientRect();
         return {
           over: screen.scrollWidth - screen.clientWidth,
-          apart: book.top >= text.bottom || book.bottom <= text.top,
+          apart: top >= version.bottom || bottom <= version.top,
         };
       }, size);
       const where = `home-width: ${locale}, ${WIDTH}px wide, ${size} text`;
       if (over > 0) errors.push(`${where}: the home screen scrolls sideways by ${over}px`);
-      if (apart) errors.push(`${where}: the Getting Started book is on a line of its own`);
+      if (apart) errors.push(`${where}: the Getting Started guide is not beside the version`);
     }
     await context.close();
   }

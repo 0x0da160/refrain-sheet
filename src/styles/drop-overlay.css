@@ -48,11 +48,14 @@
 
 .drop-zone-title {
   font-size: var(--text-heading);
+  line-height: var(--leading-heading);
   font-weight: var(--weight-bold);
+  text-wrap: balance;
 }
 
 .drop-zone-note {
   font-size: var(--text-title);
+  line-height: var(--leading-title);
 }
 
 /* Taller than wide: one place above the other. */

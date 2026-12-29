@@ -15,6 +15,24 @@ body {
   margin: 0;
 }
 
+/* The browser's own line height differs between a Latin and a Japanese font,
+   so a name in one stood a pixel off a name in the other in the same row. */
+html {
+  line-height: var(--leading-body);
+}
+
+/* The text of a document grows with its zoom, and so do its lines. */
+:where(
+  .grid-container,
+  .markdown-visual-pane,
+  .markdown-editor-source,
+  .md-table-window,
+  .source-code-scroller,
+  .print-root
+) {
+  line-height: normal;
+}
+
 body {
   font-family: var(--font-ui);
   font-size: var(--text-body);

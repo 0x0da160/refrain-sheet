@@ -16,8 +16,6 @@ import type { NotifyPort } from '../ports/ui-port';
 
 export type ObjectImageFormat = 'png' | 'svg';
 
-const MEDIA_TYPES: Record<ObjectImageFormat, string> = { png: 'image/png', svg: 'image/svg+xml' };
-
 /** Draws objects as a picture (set by the UI). */
 export interface ObjectImagePort {
   /** `objects` (bottom to top) as a PNG or SVG file's bytes, or null when the browser cannot draw it. */
@@ -72,7 +70,7 @@ export async function exportObjectImage(
       ui.notify(t('notify.objectImageFailed'), 'error');
       return false;
     }
-    const outcome = await saveBytes(dom, name, bytes, handle, MEDIA_TYPES[format]);
+    const outcome = await saveBytes(dom, name, bytes, handle);
     ui.notify(
       outcome.mode === 'download'
         ? t('notify.objectImageDownload', { name })

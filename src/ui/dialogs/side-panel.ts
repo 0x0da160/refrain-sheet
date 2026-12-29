@@ -75,8 +75,12 @@ function effectiveSidePanelPosition(): SidePanelPosition {
  */
 function currentSidePanelPlacement(): { position: SidePanelPosition; size: number } {
   const position = effectiveSidePanelPosition();
-  const fill = isPhonePortrait() || sidePanelMaximized;
-  return { position, size: fill ? sidePanelMaximizedExtent(position) : sidePanelSize };
+  return { position, size: sidePanelFillsScreen() ? sidePanelMaximizedExtent(position) : sidePanelSize };
+}
+
+/** Whether the panels leave nothing of the sheet to see: on a phone, or while one is maximized. */
+export function sidePanelFillsScreen(): boolean {
+  return isPhonePortrait() || sidePanelMaximized;
 }
 
 function sidePanelAxis(position: SidePanelPosition): EdgeResizeAxis {

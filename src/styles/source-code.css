@@ -363,6 +363,8 @@
    short the earlier keys shorten first, so the caret's own key stays
    readable; the full path is the crumbs' tooltip. */
 .data-path {
+  --focus-offset: var(--focus-inset);
+
   display: flex;
   flex: 0 1 auto;
   align-items: center;

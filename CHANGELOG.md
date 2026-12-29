@@ -46,6 +46,8 @@ really is internal, rather than inventing an entry to satisfy it.
 - `XLOOKUP` and `XMATCH` can look for a regular expression: set the match mode to 3.
 - A range can leave out the blank rows and columns at its ends: `A1:.C9` those at the end, `A1.:C9` those at the start and `A1.:.C9` both. Formulas of .xlsx files keep this spelling.
 - When a workbook that was opened from an .xlsx file is converted to .rsf or exported, the app says what only the original file keeps: the names of cell styles, replies to comments, the properties of the document, and sheets that are only a chart.
+- Dialogs have a Maximize button at the right of the title bar. It makes the dialog fill the window, and pressing it again puts the dialog back where it was, at the size it had. Small confirmations, which already show all they have, do not have it.
+- The home screen shows the app's version under the logo.
 
 ### Changed
 
@@ -55,6 +57,11 @@ really is internal, rather than inventing an entry to satisfy it.
 - `VDB` with a start inside a period, such as 0.5, counts whole periods from there on, which changes such results slightly.
 - Formulas read more texts as numbers and dates: `$ 1,000` and `24-Dec-26`. Typing `¥ 1,000` into a cell gives an amount, too.
 - A cell with a date format shows `####` for a number that is no date, such as a negative one.
+- Help > Getting Started is written anew. Instead of walking through the buttons, it starts from what you want to do: correct a CSV file, add up numbers, compare two files, tidy the same CSV every month, or write a document. Each has buttons that start it on the spot. Below are answers for when you are stuck, such as "You cannot type in a file you opened" or "The text is garbled", and links to the other help.
+- The home screen no longer has the description under the logo. The book icon that stood at its end is now a button named Getting Started.
+- Dragging the corner of a dialog no longer makes it smaller than it opened, which only hid what it holds.
+- On a phone, the buttons at the bottom of dialogs, panels and small windows fill the width: two stand side by side in equal halves, and three or more are stacked, with the main one at the top. Before, a button that did not fit moved up out of line, as in "Save Changes Before Closing?".
+- On a phone or a tablet, buttons no longer show a focus outline or a hover color after you touch the screen. The outline comes back when you press Tab or an arrow key on a keyboard. The handles that change a column's width show only on the selected columns.
 
 ### Fixed
 
@@ -65,6 +72,9 @@ really is internal, rather than inventing an entry to satisfy it.
 - Formulas of files that were made by other software and never calculated keep the results that are in the file, when the app cannot work them out.
 - Long titles of a chart and its axes go on in a second line instead of ending in "…", and charts use the font that the .xlsx file has for them.
 - Times with the format `h:mm a/p` keep their small letters.
+- On an iPhone or iPad, files other than CSV were saved with `.csv` added to their name, such as `notes.txt.csv`. They now keep the name they have.
+- Small green marks at the corners of the rows in Open Recent on an iPhone, and the same marks in other lists, bars and panels, are gone. They were pieces of a focus outline that was cut off.
+- Many small flaws in the look of the app are gone: file names in Latin and Japanese letters that stood a pixel apart, a faint line under the title of some dialogs, notches in the outline of a selected range, column handles drawn over frozen columns, and names on a phone that broke before their last letter.
 
 ## [0.15.0] - 2026-12-29
 

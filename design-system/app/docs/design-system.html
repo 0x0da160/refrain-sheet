@@ -47,7 +47,7 @@
 <header class="doc-head">
   <div class="wrap">
     <img src="../../foundations/logo/refrain-sheet-logotype-horizontal-reverse.svg" alt="Refrain Sheet" height="36">
-    <p class="eyebrow">APP DESIGN SYSTEM · <!-- gen:version -->v4.2.0 · 2026-12-29<!-- /gen:version --></p>
+    <p class="eyebrow">APP DESIGN SYSTEM · <!-- gen:version -->v4.3.0 · 2026-12-29<!-- /gen:version --></p>
     <h1>表を主役にする、静かな道具</h1>
     <p>書式を保持する CSV・スプレッドシートエディタ Refrain Sheet の、<b>アプリ UI</b> のためのデザインシステムです。
       表計算ソフトに慣れた人が迷わず使える操作感を、独自のモダンな表現で実現します。
@@ -591,6 +591,10 @@
     </tbody>
   </table></div>
   <p>面を分けるものは 1 つだけです：バーは紙の色、パネルは 1 本の線、浮くものは影。線と影を重ねません。</p>
+  <ul>
+    <li><b>ダイアログの大きさ</b>：開いたときの大きさより小さくできません。タイトルバーの右端のボタンで最大化し、元に戻します（D-90）。</li>
+    <li><b>スマホの幅のボタン</b>：幅いっぱいに広げます。2 つなら同じ幅で横に、名前が入らないときと 3 つ以上のときは、主なボタンを上にして縦に積みます（D-89）。</li>
+  </ul>
 
   <h3>表と折りたたみ</h3>
   <div class="cols">
@@ -635,7 +639,8 @@
   </ul>
   <h3>キーボードとフォーカス</h3>
   <ul>
-    <li>全操作がキーボードで行えます。フォーカスリングは消しません。</li>
+    <li>全操作がキーボードで行えます。フォーカスリングは消しません。指で触ったあとだけボタンに出さず、焦点を動かすキーを押すと戻します（D-93）。</li>
+    <li>スクロールする枠の中では、リングの分の余白を取るか、<code>--focus-offset</code> を <code>--focus-inset</code> にします。切れたリングは、四隅に小さな色だけを残します（D-93）。</li>
     <li>グリッドは 1 つのフォーカス対象で、中の移動は矢印キーで行います（roving）。Tab は次の領域へ移ります。</li>
     <li>日本語 IME の変換中は、Enter・Esc・矢印キーを確定やセル移動として扱いません。</li>
     <li>ブラウザが使うキー（タブ・ウィンドウ操作・再読み込み・拡大・印刷・開発者ツール）は奪いません。</li>
@@ -818,7 +823,7 @@ textButton({ label: t('dialog.save'), primary: true });</code></pre>
 
 </main>
 
-<footer><div class="wrap">Refrain Sheet Design System · App · <!-- gen:version -->v4.2.0 · 2026-12-29<!-- /gen:version --> · 色は OKLCH で設計し sRGB で納品 · Web フォント 0 件</div></footer>
+<footer><div class="wrap">Refrain Sheet Design System · App · <!-- gen:version -->v4.3.0 · 2026-12-29<!-- /gen:version --> · 色は OKLCH で設計し sRGB で納品 · Web フォント 0 件</div></footer>
 
 <script src="../../foundations/docs/doc.js"></script>
 </body>

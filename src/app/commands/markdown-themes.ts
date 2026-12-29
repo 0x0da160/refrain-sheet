@@ -64,7 +64,7 @@ export async function exportMarkdownTheme(ctx: CommandContext): Promise<void> {
   const bytes = new TextEncoder().encode(serializeMarkdownTheme(theme));
   try {
     const handle = await requestSaveHandle(name, 'json');
-    const outcome = await saveBytes(ctx.dom, name, bytes, handle, 'application/json');
+    const outcome = await saveBytes(ctx.dom, name, bytes, handle);
     ctx.ui.notify(
       outcome.mode === 'download'
         ? t('notify.markdownTheme.downloaded', { name })

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 import { claimModalFocus, el, focusOnOpen } from '../dom';
+import { maximizeButton } from '../dialog-maximize';
 import { makeDraggable, makeResizable } from '../drag-resize';
 import { easeHeightChanges } from '../height-motion';
 import { isComposingKey } from '../ime';
@@ -114,9 +115,10 @@ let dialogTitleSeq = 0;
 /**
  * Modal dialogs built on the native <dialog> element, which provides the
  * focus trap and Escape handling. All content is added via textContent.
- * The heading doubles as a drag handle and a corner grip makes it resizable
+ * The title bar doubles as a drag handle and a corner grip makes it larger
  * (`makeDraggable`/`makeResizable`); both are pointer-only and leave the
- * dialog centered until the user first grabs one of them. The body is laid
+ * dialog centered until the user first grabs one of them. At the end of the
+ * title bar a button maximizes it (`maximizeButton`). The body is laid
  * out like every side panel's (`.form-layout`, design system D-47/D-48), and
  * buttons go in the footer with the one that commits last, Cancel before
  * it, and any other action marked with {@link atStart} (D-49).
@@ -139,8 +141,13 @@ export function openDialog<T>(
     const body = el('div', { className: 'dialog-body form-layout' });
     const buttons = el('div', { className: 'dialog-buttons' });
     const grip = resizeGrip();
-    dialog.append(heading, body, buttons, grip);
-    makeDraggable(dialog, heading);
+    // A confirmation or one short input shows all it has: larger, it would only be emptier.
+    const titleBar = el('div', { className: 'dialog-title-bar' }, [
+      heading,
+      ...(size === 'sm' ? [] : [maximizeButton(dialog)]),
+    ]);
+    dialog.append(titleBar, body, buttons, grip);
+    makeDraggable(dialog, titleBar);
     makeResizable(dialog, grip);
 
     const restoreFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;

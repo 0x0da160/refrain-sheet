@@ -62,28 +62,13 @@
   display: block;
 }
 
-.welcome-header p {
-  margin: 0;
+/* Under the logotype: the version, and the Getting Started guide. */
+.welcome-about {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
   color: var(--fg-muted);
-  /* Break a Japanese line between phrases, or where the browser cannot tell
-     them apart at its punctuation, not inside a word such as エディタ. */
-  word-break: keep-all;
-  word-break: auto-phrase;
-  /* A phrase wider than the screen still breaks: large text on a phone. */
-  overflow-wrap: anywhere;
-  text-wrap-style: balance;
-}
-
-/* The end of that line: its last word and the Getting Started guide, which is never on a line of its own. */
-.welcome-subtitle-end {
-  white-space: nowrap;
-}
-
-.welcome-guide {
-  margin-block: calc(
-    -1 * var(--space-2)
-  ); /* the button is taller than the text: keep the lines evenly apart */
-  vertical-align: middle;
+  font-size: var(--text-caption);
 }
 
 .welcome-groups {
@@ -118,6 +103,7 @@
 /* Open: full-width buttons, the file picker filled. */
 .welcome-open {
   justify-content: flex-start;
+  text-align: start;
 }
 
 /* A button and the "?" that explains it. */
@@ -176,15 +162,6 @@
      so the drop hint under the home screen is not shown here. */
   .welcome-drop {
     display: none;
-  }
-}
-
-/* Too narrow for a whole Japanese sentence: a browser that knows no phrases
-   breaks the line under the logotype anywhere, and so into even lines. */
-@media (max-width: 22em) {
-  .welcome-header p {
-    word-break: normal;
-    word-break: auto-phrase;
   }
 }
 

@@ -192,10 +192,15 @@
     touch-action: none;
   }
 
-  #app.sheet-tabs-vertical .sheet-bar-resize:hover,
   #app.sheet-tabs-vertical .sheet-bar-resize:focus-visible {
     background: var(--accent);
     outline: none;
+  }
+
+  @media (hover: hover) {
+    #app.sheet-tabs-vertical .sheet-bar-resize:hover {
+      background: var(--accent);
+    }
   }
 
   #app.sheet-tabs-vertical .sheet-tab.has-color {

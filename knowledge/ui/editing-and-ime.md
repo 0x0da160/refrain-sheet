@@ -28,7 +28,10 @@ The **formula bar** above the grid is a second, always-visible edit surface
 for the same selected cell: **Enter** applies the edit and moves down,
 **Alt+Enter** inserts a newline, and **Esc** restores the value the cell had
 when it was selected. In both surfaces **Ctrl+Enter / Cmd+Enter** applies
-the edit and stays on the cell.
+the edit and stays on the cell. Going to another cell applies it too, to the
+cell it was typed for. The grid asks the formula bar to do so before the
+selection moves (`Grid.onCommitOutside`), because the bar then shows the newly
+selected cell and has lost the typed text by the time it loses the focus.
 
 The two surfaces show the same text while either is being typed in. Text
 typed in the formula bar appears in the cell at once, and text typed in the

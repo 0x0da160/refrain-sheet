@@ -537,6 +537,7 @@ function createFormulaBar(state: AppState, commands: Commands, grid: Grid): Form
   );
   grid.addKeyboardEditField(formulaBar.element);
   grid.onEditorTextChange((text) => formulaBar.showEditorText(text));
+  grid.onCommitOutside(() => formulaBar.commitTyped());
   formulaBar.cellEditor = grid;
   return formulaBar;
 }

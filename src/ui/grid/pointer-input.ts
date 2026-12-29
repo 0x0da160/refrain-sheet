@@ -112,7 +112,8 @@ export class PointerInput {
     if (!cell) {
       return;
     }
-    if (this.core.editor && (this.core.editor.row !== cell.row || this.core.editor.col !== cell.col)) {
+    const { editor } = this.core;
+    if (!editor || editor.row !== cell.row || editor.col !== cell.col) {
       this.core.editing.commitEditor();
     }
     if (event.shiftKey && tab.selection) {

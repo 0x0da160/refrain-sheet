@@ -48,7 +48,7 @@ describe('Password prompt for an encrypted .rsf file', () => {
   });
 
   it('names the file, masks the input, and gives no password on Cancel', async () => {
-    const promise = new Dialogs().promptRsfPassword('book.rsf', false);
+    const promise = new Dialogs().promptFilePassword('book.rsf', null);
     expect(dialogEl().textContent).toContain(t('dialog.rsfPassword.message', { name: 'book.rsf' }));
     expect(passwordInput().getAttribute('type')).toBe('password');
     expect(passwordInput().getAttribute('autocomplete')).toBe('current-password');
@@ -57,7 +57,7 @@ describe('Password prompt for an encrypted .rsf file', () => {
   });
 
   it('keeps OK disabled until a password is typed', () => {
-    void new Dialogs().promptRsfPassword('book.rsf', false);
+    void new Dialogs().promptFilePassword('book.rsf', null);
     const ok = button(t('dialog.rsfPassword.ok'));
     expect(ok.disabled).toBe(true);
     type(passwordInput(), 'x');
@@ -67,14 +67,14 @@ describe('Password prompt for an encrypted .rsf file', () => {
   });
 
   it('returns the password exactly as typed, without trimming it', async () => {
-    const promise = new Dialogs().promptRsfPassword('book.rsf', false);
+    const promise = new Dialogs().promptFilePassword('book.rsf', null);
     type(passwordInput(), '  spaced pass phrase  ');
     enter(passwordInput());
     expect(await promise).toBe('  spaced pass phrase  ');
   });
 
   it('ignores Enter during an IME composition, and submits once it ends', async () => {
-    const promise = new Dialogs().promptRsfPassword('book.rsf', false);
+    const promise = new Dialogs().promptFilePassword('book.rsf', null);
     const input = passwordInput();
     input.dispatchEvent(new Event('compositionstart', { bubbles: true }));
     type(input, 'かな');
@@ -91,17 +91,17 @@ describe('Password prompt for an encrypted .rsf file', () => {
   });
 
   it('gives no password on Escape, even with text typed', async () => {
-    const promise = new Dialogs().promptRsfPassword('book.rsf', false);
+    const promise = new Dialogs().promptFilePassword('book.rsf', null);
     type(passwordInput(), 'typed but not confirmed');
     dialogEl().dispatchEvent(new Event('cancel'));
     expect(await promise).toBeNull();
   });
 
   it('says the last password was refused only when asked again', () => {
-    void new Dialogs().promptRsfPassword('book.rsf', false);
-    expect(dialogEl().textContent).not.toContain(t('dialog.rsfPassword.retry'));
+    void new Dialogs().promptFilePassword('book.rsf', null);
+    expect(dialogEl().textContent).not.toContain(t('dialog.rsfPassword.refused.wrongOrDamaged'));
     document.querySelectorAll('dialog').forEach((d) => d.remove());
-    void new Dialogs().promptRsfPassword('book.rsf', true);
-    expect(dialogEl().textContent).toContain(t('dialog.rsfPassword.retry'));
+    void new Dialogs().promptFilePassword('book.rsf', 'wrongOrDamaged');
+    expect(dialogEl().textContent).toContain(t('dialog.rsfPassword.refused.wrongOrDamaged'));
   });
 });

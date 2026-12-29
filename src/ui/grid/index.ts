@@ -195,6 +195,16 @@ export class Grid {
   }
 
   /**
+   * `commit` writes the text being typed in a field outside the grid (the
+   * formula bar) to its cell. The grid calls it before it selects another
+   * cell: that field only loses the focus afterwards, when it already shows
+   * the newly selected cell.
+   */
+  onCommitOutside(commit: () => void): void {
+    this.core.editing.setOutsideCommit(commit);
+  }
+
+  /**
    * Auto-fit a column to the *measured* pixel width of its displayed values
    * (header included) under the active sheet font.
    */

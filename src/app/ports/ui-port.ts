@@ -305,6 +305,9 @@ export interface CellCommentDialogInput {
 /** What the cell-comment dialog resolved to (null = cancelled, nothing changes). */
 export type CellCommentDialogResult = { action: 'apply'; text: string } | { action: 'clear' };
 
+/** Why a password did not open a file. An `.rsf` file does not tell the two apart. */
+export type PasswordRefusal = 'wrong' | 'wrongOrDamaged';
+
 /** Non-blocking notices, simple message/confirm dialogs, and the busy indicator — the feedback every flow uses. */
 export interface NotifyPort {
   confirm(title: string, message: string, okLabel: string, cancelLabel: string): Promise<boolean>;
@@ -363,11 +366,11 @@ export interface FileDialogsPort extends ExportDialogsPort {
    */
   promptDriveName(suggested: string): Promise<string | null>;
   /**
-   * Ask for the password of an encrypted `.rsf` file named `name`. `retry` says
-   * the last password was refused. Resolves to the password as typed (not
-   * trimmed), or null when cancelled.
+   * Ask for the password of the encrypted file named `name`. `refused` says why
+   * the last password did not open it, and is null at first. Resolves to the
+   * password as typed (not trimmed), or null when cancelled.
    */
-  promptRsfPassword(name: string, retry: boolean): Promise<string | null>;
+  promptFilePassword(name: string, refused: PasswordRefusal | null): Promise<string | null>;
   /**
    * Ask for a new password, to encrypt the `.rsf` file named `name`. The
    * password is typed twice and checked before it is accepted. Resolves to the
@@ -398,7 +401,7 @@ export interface FileDialogsPort extends ExportDialogsPort {
    */
   chooseRecentFile(entries: RecentFileChoice[]): Promise<string | 'clear' | null>;
   /** Explain and confirm the explicit CSV -> RSF conversion. */
-  confirmConvert(reason: ConvertReason, name: string): Promise<boolean>;
+  confirmConvert(reason: ConvertReason, name: string, losesPassword?: boolean): Promise<boolean>;
   /** Explain that a spreadsheet document is saved as .rsf (per-tab, once). */
   explainRsfSave(name: string): Promise<boolean>;
   /**

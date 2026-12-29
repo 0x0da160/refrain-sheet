@@ -41,7 +41,7 @@ import type {
   VersionHistoryChoice,
   WorkbookReplaceConfirmInput,
 } from '../../app/commands';
-import type { SparklinesDialogInput, SparklinesDialogResult } from '../../app/ports/ui-port';
+import type { PasswordRefusal, SparklinesDialogInput, SparklinesDialogResult } from '../../app/ports/ui-port';
 import { CircleHelp, Undo2 } from 'lucide';
 import { t, type LocaleId } from '../../app/i18n';
 import type { DelimiterId } from '../../core/csv/byte-csv-parser';
@@ -218,8 +218,8 @@ export class Dialogs {
     return this.fileIo.promptDriveName(suggested);
   }
 
-  promptRsfPassword(name: string, retry: boolean): Promise<string | null> {
-    return this.fileIo.promptRsfPassword(name, retry);
+  promptFilePassword(name: string, refused: PasswordRefusal | null): Promise<string | null> {
+    return this.fileIo.promptFilePassword(name, refused);
   }
 
   promptNewRsfPassword(name: string): Promise<string | null> {
@@ -270,8 +270,8 @@ export class Dialogs {
   }
 
   /** Explain and confirm the explicit CSV -> RSF spreadsheet conversion. See `FileIoDialogs.confirmConvert`. */
-  confirmConvert(reason: ConvertReason, name: string): Promise<boolean> {
-    return this.fileIo.confirmConvert(reason, name);
+  confirmConvert(reason: ConvertReason, name: string, losesPassword?: boolean): Promise<boolean> {
+    return this.fileIo.confirmConvert(reason, name, losesPassword);
   }
 
   /** Explain that spreadsheet documents are saved in the .rsf format. See `FileIoDialogs.explainRsfSave`. */

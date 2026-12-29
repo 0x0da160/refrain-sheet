@@ -16,12 +16,6 @@ const encode = (text: string): Uint8Array => new TextEncoder().encode(text);
 const read = (book: Partial<TestBook>) => readBook({ sheets: [{ name: 'S', xml: ONE }], ...book });
 
 describe('the container', () => {
-  it('names an older or encrypted file as what it is', async () => {
-    const bytes = new Uint8Array(1024);
-    bytes.set([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]);
-    expect(await importBothWays(bytes, 'x.rsf')).toEqual({ ok: false, error: 'compound-file' });
-  });
-
   it('finds its parts whatever their case', async () => {
     const zip = await buildZip([
       { name: 'xl/B.xml', data: encode('b') },

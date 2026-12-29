@@ -170,7 +170,7 @@ describe('encrypting an open .rsf file', () => {
     const written: Uint8Array[] = [];
     const current = { bytes: await encryptedBook() };
     const promptNewRsfPassword = vi.fn(async () => PASSWORD);
-    const ui = spyUi({ promptRsfPassword: vi.fn(async () => PASSWORD), promptNewRsfPassword });
+    const ui = spyUi({ promptFilePassword: vi.fn(async () => PASSWORD), promptNewRsfPassword });
     const { commands } = setup(ui);
     await commands.openFiles([openedFile('book.rsf', current.bytes, fileHandle(current, written))]);
     expect(commands.isEnabled('file.encrypt')).toBe(false);

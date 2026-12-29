@@ -2,23 +2,31 @@
 /** Showing a `.xlsx` file in a new tab, and saying why when it cannot be read. */
 import { initCsvEngine } from '../../core/csv/engine';
 import { editableXlsx, shownAs, type XlsxOriginal } from '../../core/interchange/xlsx/edit';
+import {
+  readEncryptedXlsx,
+  type XlsxEncryption,
+  type XlsxEncryptionError,
+} from '../../core/interchange/xlsx/encrypted/file';
 import { importXlsx, type XlsxImportError } from '../../core/interchange/xlsx/import';
 import type { XlsxLoss } from '../../core/interchange/xlsx/losses';
 import type { RsfDocument } from '../../core/rsf/document';
 import type { OpenedFile } from '../file-access';
 import { getLocale, t } from '../i18n';
 import { sheetFontNamed } from '../sheet-font';
-import type { NotifyPort } from '../ports/ui-port';
+import type { FileDialogsPort, NotifyPort, PasswordRefusal } from '../ports/ui-port';
 import type { Tab } from '../state';
 import type { FileIoCommands } from './file-io';
-import { LARGE_OPEN_BYTES, withBusyIfLarge } from './shared';
+import { LARGE_OPEN_BYTES, withBusy, withBusyIfLarge } from './shared';
 import { xlsxShown } from './xlsx-look';
 import { importLossReport } from './xlsx-report';
 import { rsfNameOf } from './xlsx-save';
 
-const REASONS: Record<XlsxImportError, string> = {
+const REASONS: Record<XlsxImportError | XlsxEncryptionError, string> = {
   'not-a-zip': 'dialog.xlsxInvalid.notAZip',
-  'compound-file': 'dialog.xlsxInvalid.compoundFile',
+  'not-encrypted': 'dialog.xlsxInvalid.olderFormat',
+  unsupported: 'dialog.xlsxInvalid.encryption',
+  'needs-webcrypto': 'dialog.rsfEncrypted.unavailable',
+  damaged: 'dialog.xlsxInvalid.corruptEntry',
   'missing-workbook': 'dialog.xlsxInvalid.missingWorkbook',
   'no-sheets': 'dialog.xlsxInvalid.noSheets',
   'corrupt-entry': 'dialog.xlsxInvalid.corruptEntry',
@@ -31,14 +39,71 @@ interface ReadXlsx {
   losses: XlsxLoss[];
   /** The file as changes can be saved into it, or null when only a new file can be made of it. */
   original: XlsxOriginal | null;
+  /** What encrypts the file again when it is saved; null for a file that is not encrypted. */
+  encryption: XlsxEncryption | null;
+  /** The user typed a password to open the file. */
+  hasPassword: boolean;
 }
+
+type OpeningPort = NotifyPort & Pick<FileDialogsPort, 'promptFilePassword'>;
+
+/**
+ * Excel opens a file with this password without asking for one: some files
+ * whose sheet list is protected are encrypted with it.
+ */
+const PASSWORD_NOT_ASKED_FOR = 'VelvetSweatshop';
+
+/** The workbook `file` is, freed of its password; null when it is not opened (the reason is shown). */
+async function unlocked(
+  ui: OpeningPort,
+  { name, bytes }: Pick<OpenedFile, 'name' | 'bytes'>,
+): Promise<(Pick<ReadXlsx, 'encryption' | 'hasPassword'> & { bytes: Uint8Array }) | null> {
+  const locked = readEncryptedXlsx(bytes);
+  if (!locked) {
+    return { bytes, encryption: null, hasPassword: false };
+  }
+  if (!locked.ok) {
+    await showXlsxInvalid(ui, name, locked.error);
+    return null;
+  }
+  let refused: PasswordRefusal | null = null;
+  let hasPassword = false;
+  let password: string | null = PASSWORD_NOT_ASKED_FOR;
+  while (password !== null) {
+    const typed: string = password;
+    const opened = await withBusy(ui, t('loading.opening', { name }), () => locked.open(typed));
+    if (opened.ok) {
+      return { ...opened, hasPassword };
+    }
+    if (opened.error !== 'wrong-password') {
+      await showXlsxInvalid(ui, name, opened.error);
+      return null;
+    }
+    password = await ui.promptFilePassword(name, refused);
+    refused = 'wrong';
+    hasPassword = true;
+  }
+  return null;
+}
+
+/** Tell the user why `name` could not be opened. */
+const showXlsxInvalid = (ui: OpeningPort, name: string, error: keyof typeof REASONS): Promise<void> =>
+  ui.showMessage(
+    t('dialog.xlsxInvalid.title'),
+    t('dialog.xlsxInvalid.message', { name, reason: t(REASONS[error]) }),
+  );
 
 /** The workbook `file` holds, or null when it cannot be read (the reason is shown). */
 export async function readXlsxFile(
-  ui: NotifyPort,
+  ui: OpeningPort,
   file: Pick<OpenedFile, 'name' | 'bytes'>,
 ): Promise<ReadXlsx | null> {
-  const { name, bytes } = file;
+  const { name } = file;
+  const opened = await unlocked(ui, file);
+  if (!opened) {
+    return null;
+  }
+  const { bytes, encryption, hasPassword } = opened;
   const read = await withBusyIfLarge(
     bytes.length > LARGE_OPEN_BYTES,
     ui,
@@ -52,15 +117,15 @@ export async function readXlsxFile(
     },
   );
   if (!read.ok) {
-    await ui.showMessage(
-      t('dialog.xlsxInvalid.title'),
-      t('dialog.xlsxInvalid.message', { name, reason: t(REASONS[read.error]) }),
-    );
+    await showXlsxInvalid(ui, name, read.error);
     return null;
   }
   const { doc, losses, font, original } = read;
   doc.fileFont = font === null ? undefined : (sheetFontNamed(font) ?? undefined);
-  return { doc, losses, original };
+  if (hasPassword && !original) {
+    losses.push({ kind: 'password', count: 1, sheet: null, cell: null });
+  }
+  return { doc, losses, original, encryption, hasPassword };
 }
 
 /**
@@ -82,7 +147,7 @@ export async function showXlsx(
   if (!read) {
     return null;
   }
-  const { doc, losses, original } = read;
+  const { doc, losses, original, encryption, hasPassword } = read;
   const name = original ? file.name : rsfNameOf(file.name);
   doc.name = name;
   const handle = original ? file.handle : null;
@@ -93,13 +158,14 @@ export async function showXlsx(
     rsfSaveExplained: true, // opened as a spreadsheet file; no explanation needed
     freeze: doc.activeSheet.view.freeze,
     ...(original && {
-      xlsx: { original, accepted: new Set(), zoomed: new Set(), madeHere },
+      xlsx: { original, encryption, hasPassword, accepted: new Set(), zoomed: new Set(), madeHere },
       diskStamp: handle ? (file.stamp ?? null) : null,
       fileSize: madeHere ? null : file.bytes.length,
     }),
   });
   if (!madeHere) {
-    ui.notify(t(original ? 'notify.xlsxOpened' : 'notify.xlsxImported', { name }), 'info');
+    const opened = hasPassword ? 'notify.xlsxOpenedWithPassword' : 'notify.xlsxOpened';
+    ui.notify(t(original ? opened : 'notify.xlsxImported', { name }), 'info');
   }
   await opening.autoFitOnOpen(tab);
   if (tab.xlsx) {

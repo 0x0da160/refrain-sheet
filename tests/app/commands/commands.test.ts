@@ -1107,6 +1107,23 @@ describe('opening and saving Markdown, JSON, YAML, and text files', () => {
     expect(tab.fileSize).toBe(6);
   });
 
+  it('changes only the edited line of a text file with mixed line endings and broken characters', async () => {
+    const { state, commands } = setup();
+    const bytes = (edited: string) =>
+      Uint8Array.from([...utf8(`設定ファイル\r\n${edited}\nc `), 0xe3, 0x81, 13, 10]);
+    const disk = diskHandle('app.txt', bytes('b'));
+    await commands.openFiles([disk.opened()]);
+    const tab = state.activeTab!;
+    expect(tab.textFile).toMatchObject({ lineEnding: 'crlf', mixedLineEndings: true, undecodable: true });
+    state.setReadOnly(tab, false);
+    for (const edited of ['b2', 'b3']) {
+      state.editCell(tab, 0, 0, `設定ファイル\n${edited}\nc \ufffd\n`);
+      expect(await commands.save(tab, KEEP)).toBe(true);
+      expect(Array.from(disk.bytes())).toEqual(Array.from(bytes(edited)));
+    }
+    expect(tab.doc.isDirty).toBe(false);
+  });
+
   it('File > New Markdown / JSON / YAML opens an empty editor that saves as UTF-8 text', async () => {
     const { state, commands } = setup();
     await commands.run('file.newJson');

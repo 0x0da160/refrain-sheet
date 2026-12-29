@@ -20,7 +20,7 @@ import {
   type Utf16Encoding,
 } from '../../../src/core/csv/utf16';
 import { buildCsvExportBytes, DEFAULT_CSV_EXPORT_OPTIONS } from '../../../src/core/interchange/csv-export';
-import { decodeTextFile, encodeTextFile } from '../../../src/core/interchange/text-file';
+import { decodeTextFile, saveTextFile } from '../../../src/core/interchange/text-file';
 import { concat, doc, saved, utf8 } from '../../support/helpers';
 
 const BOTH: readonly Utf16Encoding[] = ['utf-16le', 'utf-16be'];
@@ -198,7 +198,7 @@ describe('UTF-16 elsewhere', () => {
     const bytes = file('メモ\r\n二行目\r\n', 'utf-16be');
     const { text, format } = decodeTextFile(bytes, 'text');
     expect(text).toBe('メモ\n二行目\n');
-    expect(encodeTextFile(text, format)).toBe(bytes);
-    expect(encodeTextFile('メモ\n三行目\n', format)).toEqual(file('メモ\r\n三行目\r\n', 'utf-16be'));
+    expect(saveTextFile(text, format).encode()).toBe(bytes);
+    expect(saveTextFile('メモ\n三行目\n', format).encode()).toEqual(file('メモ\r\n三行目\r\n', 'utf-16be'));
   });
 });

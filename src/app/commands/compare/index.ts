@@ -8,6 +8,7 @@ import { decideOrder, type OrderReason } from '../../../core/compare/file-order'
 import { isCsv, isWorkbook } from '../../../core/editor-document';
 import { DEFAULT_CSV_EXPORT_OPTIONS, encodeCsvExport } from '../../../core/interchange/csv-export';
 import { tableFileBaseName, workbookFileBaseName } from '../../../core/interchange/open-kind';
+import { textFileBaseName } from '../../../core/interchange/text-file';
 import { pickFiles, readFileObject, saveBytesAs, type OpenedFile } from '../../file-access';
 import { t } from '../../i18n';
 import type { CompareFileChoice } from '../../ports/compare-port';
@@ -26,7 +27,7 @@ import type { FileIoCommands } from '../file-io';
 
 import { sharedWays } from './content';
 import { differenceRows } from './export';
-import { loadToCompare } from './load';
+import { loadToCompare, readAsText } from './load';
 import type { CompareResult } from './run';
 
 function fromTab(tab: Tab): ComparedFile {
@@ -98,6 +99,18 @@ export class CompareCommands {
     if (tab && dropped) {
       this.openInOrder(fromTab(tab), dropped);
     }
+  }
+
+  /** Compare a text file as it was last opened or saved with what its tab holds now. */
+  compareWithSaved(tab: Tab): void {
+    if (!tab.textFile) {
+      return;
+    }
+    const { kind, savedBytes: bytes } = tab.textFile;
+    const base = textFileBaseName(tab.name);
+    const name = `${t('compare.savedCopy', { name: base })}${tab.name.slice(base.length)}`;
+    const loaded = readAsText({ name, bytes, handle: null, size: bytes.length }, kind);
+    this.open({ tab: null, loaded, sheetId: loaded.doc.activeSheetId, read: null }, fromTab(tab));
   }
 
   /**

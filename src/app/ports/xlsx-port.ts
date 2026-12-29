@@ -33,4 +33,6 @@ export interface XlsxSaveQuestion {
    */
   reason: 'part' | 'moved' | 'odd';
   rows: LossReport['rows'];
+  /** The file has a password, which an `.rsf` file made of it does not get. */
+  losesPassword: boolean;
 }

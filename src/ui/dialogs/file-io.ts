@@ -3,7 +3,7 @@ import { isCsv } from '../../core/editor-document';
 import type { Tab } from '../../app/state';
 import type { ConvertReason } from '../../app/commands';
 import { formatShortDateTime, t } from '../../app/i18n';
-import type { RecentFileChoice, XlsxExportChoice } from '../../app/ports/ui-port';
+import type { PasswordRefusal, RecentFileChoice, XlsxExportChoice } from '../../app/ports/ui-port';
 import type { DelimiterId } from '../../core/csv/byte-csv-parser';
 import type { CsvExportOptions, CsvLineEnding } from '../../core/interchange/csv-export';
 import { ENCODING_IDS, WRITTEN_ENCODING_IDS, type EncodingId } from '../../core/csv/encoding';
@@ -342,14 +342,20 @@ export class FileIoDialogs {
     );
   }
 
-  /** Explain and confirm the explicit CSV -> RSF spreadsheet conversion. */
-  confirmConvert(reason: ConvertReason, name: string): Promise<boolean> {
+  /**
+   * Explain and confirm the explicit CSV -> RSF spreadsheet conversion.
+   * `losesPassword`: the file has a password, which the new one does not get.
+   */
+  confirmConvert(reason: ConvertReason, name: string, losesPassword = false): Promise<boolean> {
     return openDialog(t('dialog.convert.title'), false, (body, buttons, close) => {
       body.append(tFormattedParagraph(`dialog.convert.${reason}`, { name }));
       // The explicit command opens a new tab (source preserved); the implicit
       // conversions convert the current tab in place.
       const noteKey = reason === 'command' ? 'dialog.convert.commandNote' : 'dialog.convert.note';
       body.append(callout('impact', tFormatted(noteKey)));
+      if (losesPassword) {
+        body.append(callout('warning', tFormatted('dialog.convert.losesPassword')));
+      }
       buttons.append(
         dialogButton(t('dialog.convert.cancel'), false, false, () => close(false)),
         dialogButton(t('dialog.convert.ok'), true, true, () => close(true)),
@@ -358,16 +364,16 @@ export class FileIoDialogs {
   }
 
   /**
-   * Ask for the password of an encrypted `.rsf` file. `retry` adds a line saying
-   * the last password was refused. Enter opens and Escape cancels, both ignored
+   * Ask for the password of an encrypted file. `refused` adds a line saying why
+   * the last password did not open it. Enter opens and Escape cancels, both ignored
    * during an IME composition, and an empty password is refused. The password is
    * returned exactly as typed, never trimmed.
    */
-  promptRsfPassword(name: string, retry: boolean): Promise<string | null> {
+  promptFilePassword(name: string, refused: PasswordRefusal | null): Promise<string | null> {
     return openDialog<string | null>(t('dialog.rsfPassword.title'), null, (body, buttons, close) => {
       body.append(el('p', { text: t('dialog.rsfPassword.message', { name }) }));
-      if (retry) {
-        body.append(el('p', { className: 'dialog-note', text: t('dialog.rsfPassword.retry') }));
+      if (refused) {
+        body.append(el('p', { className: 'dialog-note', text: t(`dialog.rsfPassword.refused.${refused}`) }));
       }
       const input = el('input', {
         className: 'sheet-name-input',

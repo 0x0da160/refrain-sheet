@@ -10,6 +10,7 @@ sources:
   - resource: ../../src/core/interchange/xlsx/import.ts
   - resource: ../../src/core/interchange/xlsx/edit.ts
   - resource: ../../src/core/interchange/xlsx/export.ts
+  - resource: ../../src/core/interchange/xlsx/encrypted/file.ts
   - resource: ../../src/core/interchange/text-file.ts
   - resource: ../../src/app/launch-files.ts
 status: stable
@@ -412,9 +413,40 @@ themes.
   and is never written: one that counts dates from 1904, a signed one, and an
   archive that is damaged, encrypted, or too large for the plain ZIP format.
 
-The tab has no version history and no encryption, which are kept in an `.rsf`
-file. **File > This File > Convert to RSF…** opens what it holds as a new `.rsf`
+The tab has no version history, which is kept in an `.rsf` file, and it cannot be
+given a password. **File > This File > Convert to RSF…** opens what it holds as a new `.rsf`
 tab.
+
+### Password-protected `.xlsx` files
+
+A file with a password to open is a compound file ([MS-CFB]) with the whole
+workbook, itself an `.xlsx` file, encrypted in it ([MS-OFFCRYPTO]). The code is in
+`src/core/interchange/xlsx/encrypted/`, and `src/app/commands/xlsx-open.ts` asks for
+the password. Everything after that is the same as for any other `.xlsx` file: the
+import, the editing and the save work on the workbook inside.
+
+- **Two kinds are read.** The newer one ("agile", from Excel 2010 on) has a random
+  key for the workbook, which the password encrypts, and a signature. The older one
+  ("standard", from Excel 2007 and LibreOffice) makes the key from the password alone
+  and has no signature.
+- **A save keeps the file's own way**: the same key, cipher, number of rounds and
+  other ways to the key (a certificate), with a new salt and signature each time, and
+  the other streams of the compound file as they are. A file of the older kind is
+  saved as one of the newer kind (AES with 256 bits, 100,000 rounds of SHA-512) with
+  the same password, because the older one shows which parts of a workbook repeat.
+- **The password is not kept.** The tab holds the workbook's key in memory while it is
+  open (`XlsxLink.encryption`), as an encrypted `.rsf` tab does.
+- **The hashes are written in TypeScript** (`hash.ts`), since WebCrypto answers each of
+  100,000 rounds through a promise. AES and the signature go through WebCrypto. It
+  has only CBC with padding, so `cipher.ts` adds or takes off a block, and undoes the
+  chaining for the older kind.
+- **One password is tried without asking**, the one Excel tries too: some files with a
+  protected sheet list are encrypted with it. The user is not told of a password then.
+- **An `.rsf` file made of such a file has no password.** The dialogs that lead to one
+  say so.
+
+A wrong password and a damaged file are told apart, unlike in an `.rsf` file, since
+the format has a test of the password of its own.
 
 ## What exports
 

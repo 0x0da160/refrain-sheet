@@ -34,7 +34,9 @@ import { MemoryRecentFilesStore, setRecentFilesStore } from '../../../src/app/re
 import { AppState, type Tab } from '../../../src/app/state';
 import type { UiPort } from '../../../src/app/ports/ui-port';
 import { KEEP_SAVE_OPTIONS } from '../../../src/core/csv/serializer';
+import { readEncryptedXlsx } from '../../../src/core/interchange/xlsx/encrypted/file';
 import { stubUi } from '../../support/stub-ui';
+import { agileFile } from '../../support/encrypted-xlsx';
 import { partsOf } from '../../support/xlsx-edits';
 import { rowsXml, xlsxFile } from '../../support/xlsx-files';
 
@@ -80,6 +82,18 @@ describe('an .xlsx file from Google Drive', () => {
       expect(partsOf(bytes)['xl/worksheets/sheet1.xml']).toContain(`<v>${input}</v>`);
       expect(tab.doc.isDirty).toBe(false);
     }
+  });
+
+  it('keeps its password', async () => {
+    drive.files.set('d1', agileFile(drive.files.get('d1')!, 'pass'));
+    const { state, commands, uploads } = await openFromDrive('book.xlsx', {
+      promptFilePassword: vi.fn(async () => 'pass'),
+    });
+    state.editCell(state.activeTab!, 0, 0, '4');
+    expect(await commands.save(state.activeTab!, KEEP_SAVE_OPTIONS)).toBe(true);
+    const file = readEncryptedXlsx(uploads[0].bytes);
+    const opened = file?.ok ? await file.open('pass') : null;
+    expect(opened?.ok && partsOf(opened.bytes)['xl/worksheets/sheet1.xml']).toContain('<v>4</v>');
   });
 
   it('becomes a new Drive file when the changes go into an .rsf file', async () => {

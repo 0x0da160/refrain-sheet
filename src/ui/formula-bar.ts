@@ -64,6 +64,8 @@ export class FormulaBar implements FormulaRefTarget {
   private readonly cancelButton: HTMLButtonElement;
   /** True between compositionstart and compositionend (IME is composing). */
   private composing = false;
+  /** The edit being written, while it waits for an answer (a CSV file's conversion question). */
+  private writing: { row: number; col: number; value: string } | null = null;
   /** The grid's cell editor, for Apply and Discard (set by the shell). */
   cellEditor: CellEditorControl | null = null;
 
@@ -298,8 +300,32 @@ export class FormulaBar implements FormulaRefTarget {
     if (!tab || !tab.selection) return;
     const { row, col } = tab.selection;
     const { year } = this.autocomplete;
-    if (year !== undefined || this.textarea.value !== textToEdit(tab.doc, row, col)) {
-      void this.commands.commitCellEdit(tab, row, col, this.textarea.value, undefined, year);
+    const { value } = this.textarea;
+    // The question takes the focus, so the field's `blur` asks for the same edit again.
+    const { writing } = this;
+    if (writing && writing.row === row && writing.col === col && writing.value === value) {
+      return;
+    }
+    if (year !== undefined || value !== textToEdit(tab.doc, row, col)) {
+      const edit = { row, col, value };
+      this.writing = edit;
+      void this.commands.commitCellEdit(tab, row, col, value, undefined, year).finally(() => {
+        if (this.writing === edit) {
+          this.writing = null;
+        }
+      });
+    }
+  }
+
+  /**
+   * Commit what is being typed in this bar's own field, if anything. The grid
+   * calls this before it selects another cell (`Grid.onCommitOutside`):
+   * `refresh` then shows that cell's value in the field, so by the time the
+   * field's `blur` comes, the typed text is gone.
+   */
+  commitTyped(): void {
+    if (document.activeElement === this.textarea) {
+      this.commit();
     }
   }
 

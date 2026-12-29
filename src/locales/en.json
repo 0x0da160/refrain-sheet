@@ -3299,7 +3299,7 @@
   "dialog.jsonTable.after.title": "After importing",
   "dialog.jsonTable.after.body": "The table opens as a new RSF spreadsheet. **The original JSON file is not changed**.\nTo turn it back into a JSON file, choose File > Export > Export as JSON…. The values in row 1 become the keys.\nTo edit JSON as text instead of a table, open it with File > Open….",
   "dialog.jsonTable.note.encoding": "Save the JSON file in `UTF-8`. A file in another encoding comes out garbled or cannot be read.",
-  "dialog.jsonTable.note.digits": "The last digits of a number with 16 digits or more can change. Put a value that must stay as it is, such as a member number, in quotes: `\"1234567890123456\"`.",
+  "dialog.jsonTable.note.digits": "A whole number with 16 digits or more, and a value in quotes such as `\"00123\"`, go in as text, with every digit. Text is not part of a calculation. A zero at the end of a decimal is not shown: `1.50` becomes `1.5`.",
   "dialog.jsonlInvalid.title": "Cannot Open as JSONL",
   "dialog.jsonlInvalid.message": "\"{name}\" cannot be shown as a table: {reason}",
   "jsonlProblem.line": "line {line} is not one JSON object.",

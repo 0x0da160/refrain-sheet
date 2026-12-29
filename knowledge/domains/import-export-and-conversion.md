@@ -79,7 +79,14 @@ does, and the app says what a conversion leaves out.
   file containing a top-level array of flat (non-nested) objects — the keys
   in row 1, then one array element per row, columns as the union of every
   object's keys in first-seen order. JSON export reads its field names from
-  row 1, so the keys survive a round trip. A deeply nested value (an object or array as a
+  row 1, so the keys survive a round trip. `JSON.parse` only checks the
+  document: it rounds long numbers and moves keys that are numbers to the
+  front, so the importer reads the keys and values from the text itself. A
+  whole number of 16 digits or more goes in as text (`="…"`), because a cell
+  shows 15; so does a string that a cell would read as a formula or as a
+  number written another way (`"00123"`, `"1e3"`). A plain number in quotes
+  (`"120"`) stays a number, so that a column of quoted prices can be added
+  up. A deeply nested value (an object or array as a
   property value) has no single standard flattening convention, so a
   document shaped that way is rejected with a typed error (`invalid-json`,
   `not-an-array`, `empty-array`, `not-flat-object`) rather than being

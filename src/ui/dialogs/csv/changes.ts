@@ -54,16 +54,8 @@ function effectLines(doc: LosslessDocument, options: SaveOptions): Array<[string
   const from = encodingName(effect.encoding.from, effect.bom.from);
   const to = encodingName(effect.encoding.to, effect.bom.to);
   const endings = lineEndingLabel(doc, false);
-  const deleted: Array<[string, string, EffectState]> =
-    effect.deletedRows > 0
-      ? [
-          [
-            t('csvChanges.deletedRows'),
-            t('csvChanges.deletedRowsValue', { n: count(effect.deletedRows) }),
-            'changed',
-          ],
-        ]
-      : [];
+  const rows = (n: number, key: string): Array<[string, string, EffectState]> =>
+    n > 0 ? [[t(key), t(`${key}Value`, { n: count(n) }), 'changed']] : [];
   return [
     [
       t('csvChanges.editedCells'),
@@ -72,7 +64,8 @@ function effectLines(doc: LosslessDocument, options: SaveOptions): Array<[string
         : t('csvChanges.editedCellsValue', { n: count(effect.editedCells) }),
       effect.editedCells === 0 ? 'kept' : 'changed',
     ],
-    ...deleted,
+    ...rows(effect.deletedRows, 'csvChanges.deletedRows'),
+    ...rows(effect.restoredRows, 'csvChanges.restoredRows'),
     [
       t('status.encoding'),
       from === to ? t('csvChanges.unchanged', { value: from }) : t('csvChanges.changed', { from, to }),
@@ -210,10 +203,12 @@ function exportListRow(doc: LosslessDocument, exportList: () => Promise<string |
       }
     });
   });
-  const hint =
-    doc.deletedRowCount > 0
-      ? `${t('csvChanges.exportHint')} ${t('csvChanges.exportNoDeleted', { n: count(doc.deletedRowCount) })}`
-      : t('csvChanges.exportHint');
+  const notListed = (n: number, key: string): string[] => (n > 0 ? [t(key, { n: count(n) })] : []);
+  const hint = [
+    t('csvChanges.exportHint'),
+    ...notListed(doc.deletedRowCount, 'csvChanges.exportNoDeleted'),
+    ...notListed(doc.restoredRowCount, 'csvChanges.exportNoRestored'),
+  ].join(' ');
   return [
     el('div', { className: 'button-row' }, [button]),
     el('p', { className: 'dialog-note', text: hint }),
@@ -223,16 +218,19 @@ function exportListRow(doc: LosslessDocument, exportList: () => Promise<string |
 
 /**
  * Save and Make Change Record… under the list: closes it with the choice,
- * or, for a change too large for a record, says so with the button off.
+ * or, for a change a record cannot hold, says so with the button off.
  */
 function recordRow(doc: LosslessDocument, choose: () => void): HTMLElement[] {
   const tooMany = tooManyChangesForRecord(doc);
   const button = textButton({ label: t('csvChanges.record') });
-  button.disabled = tooMany;
+  const hasRestored = doc.restoredRowCount > 0;
+  button.disabled = tooMany || hasRestored;
   button.addEventListener('click', choose);
-  const hint = tooMany
-    ? t('csvChanges.recordTooMany', { n: count(CHANGE_RECORD_MAX_CHANGES) })
-    : t('csvChanges.recordHint');
+  const hint = hasRestored
+    ? t('csvChanges.recordRestoredRows')
+    : tooMany
+      ? t('csvChanges.recordTooMany', { n: count(CHANGE_RECORD_MAX_CHANGES) })
+      : t('csvChanges.recordHint');
   return [
     el('div', { className: 'button-row' }, [button]),
     el('p', { className: 'dialog-note', text: hint }),

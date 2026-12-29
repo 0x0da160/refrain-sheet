@@ -21,7 +21,12 @@ import type { ProtectionBanner } from '../banners/protection';
 import { chooseTable } from '../table-popover';
 import type { ToastAction, Toasts } from '../toasts';
 import { chooseLink } from '../link-popover';
-import { chooseMarkdownBlockKind, chooseMarkdownLineSpacing, chooseMarkdownLink } from '../markdown/popovers';
+import {
+  chooseMarkdownBlockKind,
+  chooseMarkdownLineSpacing,
+  chooseMarkdownLink,
+  chooseMarkdownTableEdit,
+} from '../markdown/popovers';
 
 export interface UiPortParts {
   dialogs: Dialogs;
@@ -144,6 +149,7 @@ export function createUiPort({
     chooseMarkdownBlockKind: (current) => chooseMarkdownBlockKind(current),
     chooseMarkdownLineSpacing: (current) => chooseMarkdownLineSpacing(current),
     chooseMarkdownLink: (current) => chooseMarkdownLink(current),
+    chooseMarkdownTableEdit: (place) => chooseMarkdownTableEdit(place),
     setBusy: (label, progress) => {
       // An operation is starting: a context menu built against the pre-operation
       // state must not survive into it.

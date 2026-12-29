@@ -4,8 +4,7 @@ import { t } from '../../i18n';
 import { mergeBlocked, mergeCells, unmergeBlocked, unmergeCells } from '../merged-cells';
 import { promptRowHeight } from '../row-height';
 import type { AppState, Tab } from '../../state';
-import { sceneOfDocument } from '../../scene';
-import { markdownMark } from './markdown';
+import { cellsOrMarkdown, markdownMark } from './markdown';
 import { hasCellSelection, hasSelection, sceneOf, type CommandContext, type CommandSpec } from './types';
 
 /**
@@ -61,23 +60,15 @@ function onCells(
  * Markdown sheet's formatted view (the same Format menu item and toolbar
  * button in both).
  */
-function cellsOrMarkdown(mark: 'strong' | 'em', cells: CommandSpec): CommandSpec {
-  const markdown = markdownMark(mark);
-  const pick = (ctx: CommandContext): CommandSpec =>
-    sceneOfDocument(ctx.tab?.doc) === 'markdown' ? markdown : cells;
-  return {
-    enabled: (ctx) => pick(ctx).enabled?.(ctx) ?? true,
-    disabledReason: (ctx) => pick(ctx).disabledReason?.(ctx) ?? null,
-    run: (ctx) => pick(ctx).run(ctx),
-  };
-}
+const mark = (kind: 'strong' | 'em', cells: CommandSpec): CommandSpec =>
+  cellsOrMarkdown(cells, markdownMark(kind));
 
 export const FORMAT_COMMANDS = {
-  'format.bold': cellsOrMarkdown(
+  'format.bold': mark(
     'strong',
     workbookFormatting(({ tab, commands }) => tab && commands.toggleBold(tab)),
   ),
-  'format.italic': cellsOrMarkdown(
+  'format.italic': mark(
     'em',
     workbookFormatting(({ tab, commands }) => tab && commands.toggleItalic(tab)),
   ),

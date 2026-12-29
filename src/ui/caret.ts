@@ -52,3 +52,15 @@ export function caretAtStart(element: HTMLElement, caret: Range): boolean {
   before.setEnd(caret.startContainer, caret.startOffset);
   return before.toString() === '' && before.cloneContents().querySelector('br') === null;
 }
+
+/** Put `text` in place of what `range` selects, with the caret after it. */
+export function insertText(range: Range, text: string): void {
+  range.deleteContents();
+  const node = document.createTextNode(text);
+  range.insertNode(node);
+  range.setStartAfter(node);
+  range.collapse(true);
+  const selection = document.getSelection();
+  selection?.removeAllRanges();
+  selection?.addRange(range);
+}

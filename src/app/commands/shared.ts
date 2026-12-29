@@ -2,7 +2,7 @@
 import type { LosslessDocument } from '../../core/csv/lossless-document';
 import { isCsv, isWorkbook } from '../../core/editor-document';
 import type { RsfDocument } from '../../core/rsf/document';
-import type { Operation } from '../../core/workbook/history';
+import type { CellChange, Operation } from '../../core/workbook/history';
 import type { AppState, Tab } from '../state';
 import type { NotifyPort } from '../ports/ui-port';
 
@@ -107,6 +107,40 @@ export async function offerEditAccess(ui: NotifyPort, state: AppState, tab: Tab)
     return warnProtectedAndOfferUnlock(ui, state, tab, 'sheet');
   }
   return true;
+}
+
+/**
+ * Whether every row of a CSV that `range` touches already has the cells it
+ * covers. Only then can they be written without converting the file: a CSV
+ * takes new values into the fields it has, never new fields or rows.
+ */
+export function fitsInCsv(
+  doc: LosslessDocument,
+  range: { top: number; bottom: number; right: number },
+): boolean {
+  if (range.bottom >= doc.rowCount) {
+    return false;
+  }
+  for (let row = range.top; row <= range.bottom; row++) {
+    if (range.right >= doc.fieldCount(row)) {
+      return false;
+    }
+  }
+  return true;
+}
+
+/**
+ * The change that makes a CSV cell read `value`. Null stands for what the
+ * file itself holds there, on both sides, so writing the original value back
+ * removes the edit and the cell saves byte for byte.
+ */
+export function csvCellChange(doc: LosslessDocument, row: number, col: number, value: string): CellChange {
+  return {
+    row,
+    col,
+    before: doc.isEdited(row, col) ? doc.getValue(row, col) : null,
+    after: value === doc.getOriginalValue(row, col) ? null : value,
+  };
 }
 
 /**

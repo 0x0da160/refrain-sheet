@@ -7,6 +7,7 @@ import { type CellValidation, findValidation } from '../../core/workbook/validat
 import type { SheetFilter } from '../../core/workbook/filter';
 import { History, type CellChange, type HistoryEntry, type Operation } from '../../core/workbook/history';
 import type { RsfDocument } from '../../core/rsf/document';
+import type { SavedTable } from '../../core/csv/saved-document';
 import type { SheetSort } from '../../core/workbook/sort';
 import type { FreezePanes, Worksheet } from '../../core/workbook/worksheet';
 import { getWrapCells } from '../settings';
@@ -16,6 +17,7 @@ import { StructuralOpsState } from './structural-ops';
 import { resolveWrap, resolveZoom } from './view-layers';
 import { EditingState } from './editing';
 import type { FormulaRefTarget, Selection, SelectionKind, StateEventType, Tab } from './types';
+import { goOnAfterSave, markWorkbookSaved, replaceDocument } from './after-save';
 import { ComparisonsState } from './comparisons';
 import { SheetFoldersState } from './sheet-folders';
 import { ObjectSelection } from './object-selection';
@@ -455,18 +457,19 @@ export class AppState {
     return this.structuralOps.convertToRsfNewTab(tab, prebuilt);
   }
 
-  /**
-   * After a successful save, the saved byte sequence becomes the new
-   * baseline document and the history is cleared. A save keeps a CSV table's
-   * sort and filter (`keepView`) and says what it rewrote (`saved`).
-   */
-  setBaseline(tab: Tab, doc: EditorDocument, keepView = false, saved: Tab['savedEdits'] = null): void {
-    this.structuralOps.setBaseline(tab, doc, keepView, saved);
+  /** Show `doc` in the tab instead of its document, as one just opened: without a history. */
+  setBaseline(tab: Tab, doc: EditorDocument): void {
+    replaceDocument(this, tab, doc);
   }
 
-  /** Mark an RSF tab saved (its in-memory document is the baseline). */
+  /** The tab's CSV-kind table was saved: go on with `next`, saying what the save rewrote (`rewrote`). */
+  tableSaved(tab: Tab, next: SavedTable, rewrote: Tab['savedEdits']): void {
+    goOnAfterSave(this, tab, next, rewrote);
+  }
+
+  /** Mark an RSF tab saved. */
   markTabSaved(tab: Tab): void {
-    this.structuralOps.markTabSaved(tab);
+    markWorkbookSaved(this, tab);
   }
 
   /**

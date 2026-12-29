@@ -467,7 +467,8 @@ function followHistory(
     const isMove = moveStep(entry) !== null;
     const deletes = !isMove && entry.ops.some((op) => isAxisOperation(op) && op.action === 'delete');
     const since = places.length;
-    const placed = steps.size > 0 || entry.ops.some(({ type }) => type === 'sheets');
+    // Undoing a change of places gives formulas back that the change alone may not lead to.
+    const placed = !entry.undone && (steps.size > 0 || entry.ops.some(({ type }) => type === 'sheets'));
     for (const op of entry.ops) {
       if (op.type === 'sheets') {
         const change = op.op;
@@ -496,7 +497,7 @@ function followHistory(
           const length = sheet.lengthOf(op.type);
           places.push({ kind: 'axis', sheetId, sheet: names.get(sheetId)!, axis: op.type, step, length });
         }
-      } else if (!isMove || op.type === 'filter') {
+      } else if (!isMove || op.type === 'filter' || (entry.undone && !isLook(op))) {
         // A move carries the looks, comments and rules along on its own.
         sheet.note(op, since, placed, deletes);
       }
@@ -504,6 +505,8 @@ function followHistory(
   }
   return places;
 }
+
+const isLook = ({ type }: Operation): boolean => type === 'styles' || type === 'comments';
 
 /** Whether the folders are the same, with the same worksheets in them. */
 const foldersEqual = (a: SheetOrganization, b: SheetOrganization): boolean =>

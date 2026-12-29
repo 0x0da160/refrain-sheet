@@ -10,7 +10,7 @@
  * Rows with no value are left out, and so are columns with neither a key nor
  * a value: a new spreadsheet has many of both.
  */
-import { nestedJson } from '../csv/jsonl';
+import { nestedJson, readRecords } from '../csv/jsonl';
 import { cellToJsonValue, sanitizeFieldNames } from './json-export';
 
 /** The JSON for one cell's text. */
@@ -48,4 +48,13 @@ export function jsonlToJson(jsonl: Uint8Array): Uint8Array {
     .map((line) => line.trim())
     .filter((line) => line !== '');
   return new TextEncoder().encode(lines.length === 0 ? '[]' : `[\n  ${lines.join(',\n  ')}\n]`);
+}
+
+/** The other way round: the objects of a JSON array as they are, each on a line. `json` must read as a table. */
+export function jsonToJsonl(json: Uint8Array): Uint8Array {
+  const read = readRecords(json, 'json');
+  if (!read.ok) {
+    throw new Error(`the JSON file does not read as a table (${read.problem.kind})`);
+  }
+  return read.table.asLines();
 }

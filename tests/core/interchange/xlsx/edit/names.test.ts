@@ -148,6 +148,32 @@ describe('defined names saved into the file they came from', () => {
     expect(back.shown('C1')).toBe('#NAME?');
   });
 
+  it('are added, changed and deleted back when that is undone after they were saved', async () => {
+    const book = await open();
+    const file = await book.type({ A9: 'x' }).save();
+    const { state, tab, doc } = book;
+    const steps: Array<() => unknown> = [
+      () => add(book, 'Largest', '=MAX(Amounts)'),
+      () => change(book, 'Amounts', { name: 'Totals', formula: '=Data!$A$1:$A$2' }),
+      () => remove(book, 'Rate'),
+      () => state.insertRows(tab, 1, 2),
+      () => state.duplicateSheet(tab, doc.sheets[1].id, 'Copy'),
+    ];
+    for (const step of steps) {
+      step();
+      expect((await book.save()).part(BOOK)).not.toBe(file.part(BOOK));
+      state.undo(tab);
+      const after = await book.save();
+      const back = await after.back();
+      const list = back.doc.names.list.map(({ name, formula }) => `${name}${formula}`).sort();
+      expect(list).toEqual(['Amounts=Data!$A$1:$A$3', 'Own=Other!$A$1', 'Rate=2']);
+      expect([back.input('B1'), back.shown('C1')]).toEqual(['=SUM(Amounts)', '12']);
+    }
+    state.redo(tab);
+    const { doc: last } = await (await book.save()).back();
+    expect(last.names.list.map(({ formula }) => formula)).toContain('=Copy!$A$1');
+  });
+
   it('go with their worksheet, and a copy has its own', async () => {
     const book = await open();
     const { state, tab, doc } = book;

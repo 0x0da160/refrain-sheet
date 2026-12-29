@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** The dialogs of the Format menu, and what they take and give back. */
 import type { MarkdownBlockKind } from '../../core/markdown/block-kinds';
+import type { MarkdownTableEdit, MarkdownTablePlace } from '../../core/markdown/table-edit';
 import type { MarkdownLineSpacing } from '../../core/markdown/theme';
 import type { BorderPreset } from '../../core/workbook/border-presets';
 import type {
@@ -129,4 +130,9 @@ export interface FormatDialogsPort {
    * when it is a link already. An empty string takes the link off; null: closed.
    */
   chooseMarkdownLink(current: string): Promise<string | null>;
+  /**
+   * Format > Markdown > Table Rows & Columns…: what to do beside the caret's
+   * cell, `place`, in a small list where what cannot be done is greyed. Null: closed.
+   */
+  chooseMarkdownTableEdit(place: MarkdownTablePlace): Promise<MarkdownTableEdit | null>;
 }

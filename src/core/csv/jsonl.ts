@@ -1,397 +1,48 @@
 // SPDX-License-Identifier: MIT
 /**
- * JSON Lines files (`.jsonl`, `.ndjson`: one JSON object on each line) as a
- * table, and back.
+ * JSON Lines files (`.jsonl`, `.ndjson`: one JSON object on each line), and
+ * JSON files that hold one array of objects, as a table, and back.
  *
- * The rest of the app edits a table as CSV (`LosslessDocument`), so a JSONL
+ * The rest of the app edits a table as CSV (`LosslessDocument`), so such a
  * file is read into *table bytes*: a CSV made here, whose first row holds the
  * keys (in the order the file first uses them) and whose other rows hold one
- * line each. The file itself is kept as it is. A save goes back to the lines
- * of the edited rows only and replaces the edited values where they stand, so
- * every other byte of the file is kept: key order, spacing, number notation,
- * escapes, blank lines and line endings.
+ * *record* each: a line, or an object of the array. The file itself is kept
+ * as it is. A save goes back to the records of the edited rows only and
+ * replaces the edited values where they stand, so every other byte of the
+ * file is kept: key order, spacing, indentation, number notation, escapes,
+ * blank lines and line endings.
  *
  * What a cell shows: a string's text; a number, `true`, `false`, an object or
- * an array exactly as the file writes it; nothing for `null`, and nothing for
- * a key the line does not have. When a line has a key twice, the last one
- * counts, as in `JSON.parse`.
+ * an array exactly as the file writes it, except that one written over
+ * several lines shows on one; nothing for `null`, and nothing for a key the
+ * record does not have. When a record has a key twice, the last one counts,
+ * as in `JSON.parse`.
  *
  * What an edit writes keeps the value's type while the new text still fits
  * it (see {@link JsonlTable.typeChanges}). `null` and missing values take the
  * type the rest of the column has, and are text when that says nothing.
  */
 import { MAX_IMPORTED_CELLS } from '../interchange/import-limits';
+import {
+  BACKSLASH,
+  BOOLEAN,
+  ByteWriter,
+  COMMA,
+  CR,
+  isSpace,
+  LF,
+  NESTED,
+  NULL,
+  NUMBER,
+  OPEN_BRACE,
+  OPEN_BRACKET,
+  RecordScanner,
+  STRING,
+  unicodeEscape,
+} from './json-bytes';
 import { decodeBytes, decodesCleanly, encodeText, hasUtf8Bom, UTF8_BOM } from './encoding';
 
-/** The types of value, as bits, so a column can hold a set of them. `null` has none. */
-const STRING = 1;
-const NUMBER = 2;
-const BOOLEAN = 4;
-/** An object or an array. */
-const NESTED = 8;
-const NULL = 0;
-const INVALID = -1;
-
-/** Objects and arrays inside one another deeper than this are not read. */
-const MAX_DEPTH = 500;
-
-const TAB = 0x09;
-const LF = 0x0a;
-const CR = 0x0d;
-const SPACE = 0x20;
-const QUOTE = 0x22;
-const COMMA = 0x2c;
-const MINUS = 0x2d;
-const DOT = 0x2e;
-const ZERO = 0x30;
-const NINE = 0x39;
-const COLON = 0x3a;
-const OPEN_BRACKET = 0x5b;
-const BACKSLASH = 0x5c;
-const CLOSE_BRACKET = 0x5d;
-const OPEN_BRACE = 0x7b;
-const CLOSE_BRACE = 0x7d;
-
-const TRUE = encodeText('true', 'utf-8');
-const FALSE = encodeText('false', 'utf-8');
-const NULL_WORD = encodeText('null', 'utf-8');
-
-/** The bytes the one-letter escapes stand for (`\u` is apart). */
-const ESCAPES = new Map([
-  [QUOTE, QUOTE],
-  [BACKSLASH, BACKSLASH],
-  [0x2f, 0x2f],
-  [0x62, 0x08],
-  [0x66, 0x0c],
-  [0x6e, LF],
-  [0x72, CR],
-  [0x74, TAB],
-]);
-
-const isDigit = (byte: number): boolean => byte >= ZERO && byte <= NINE;
-
-function hexValue(byte: number): number {
-  if (isDigit(byte)) return byte - ZERO;
-  const lower = byte | 0x20;
-  return lower >= 0x61 && lower <= 0x66 ? lower - 0x57 : -1;
-}
-
-/** The code unit of `\uXXXX`, whose four digits start at `at`, or -1. */
-function unicodeEscape(bytes: Uint8Array, at: number, end: number): number {
-  if (at + 4 > end) return -1;
-  let unit = 0;
-  for (let i = at; i < at + 4; i++) {
-    const digit = hexValue(bytes[i]);
-    if (digit < 0) return -1;
-    unit = unit * 16 + digit;
-  }
-  return unit;
-}
-
-/**
- * Reads one line's object. It accepts exactly what `JSON.parse` does (RFC
- * 8259), apart from {@link MAX_DEPTH}, and records where each member stands,
- * which `JSON.parse` cannot say. The member arrays are reused line after line.
- */
-class LineScanner {
-  /** Members on the line last read. */
-  count = 0;
-  /** Each key and value: the first byte and the one after the last, quotes included. */
-  readonly keyStart: number[] = [];
-  readonly keyEnd: number[] = [];
-  readonly valueStart: number[] = [];
-  readonly valueEnd: number[] = [];
-  readonly valueType: number[] = [];
-  private pos = 0;
-
-  constructor(private readonly bytes: Uint8Array) {}
-
-  /** Read `bytes[start..end)` as one object and nothing else; false when it is not. */
-  read(start: number, end: number): boolean {
-    this.count = 0;
-    this.pos = start;
-    this.skipSpace(end);
-    if (this.pos >= end || this.bytes[this.pos] !== OPEN_BRACE) return false;
-    this.pos += 1;
-    if (!this.members(end)) return false;
-    this.skipSpace(end);
-    return this.pos === end;
-  }
-
-  /** The type of the value that is all of `bytes`, blanks around it aside, or {@link INVALID}. */
-  only(): number {
-    const end = this.bytes.length;
-    this.pos = 0;
-    this.skipSpace(end);
-    const type = this.value(end, 1);
-    this.skipSpace(end);
-    return this.pos === end ? type : INVALID;
-  }
-
-  private skipSpace(end: number): void {
-    const { bytes } = this;
-    while (this.pos < end) {
-      const byte = bytes[this.pos];
-      if (byte !== SPACE && byte !== TAB && byte !== CR && byte !== LF) return;
-      this.pos += 1;
-    }
-  }
-
-  /** The members after `{`, to the closing brace. */
-  private members(end: number): boolean {
-    this.skipSpace(end);
-    if (this.pos < end && this.bytes[this.pos] === CLOSE_BRACE) {
-      this.pos += 1;
-      return true;
-    }
-    for (;;) {
-      this.skipSpace(end);
-      const i = this.count;
-      this.keyStart[i] = this.pos;
-      if (!this.string(end)) return false;
-      this.keyEnd[i] = this.pos;
-      if (!this.byte(COLON, end)) return false;
-      this.skipSpace(end);
-      this.valueStart[i] = this.pos;
-      const type = this.value(end, 1);
-      if (type === INVALID) return false;
-      this.valueEnd[i] = this.pos;
-      this.valueType[i] = type;
-      this.count = i + 1;
-      this.skipSpace(end);
-      const next = this.pos < end ? this.bytes[this.pos] : 0;
-      this.pos += 1;
-      if (next === CLOSE_BRACE) return true;
-      if (next !== COMMA) return false;
-    }
-  }
-
-  /** Pass blanks and then `expected`. */
-  private byte(expected: number, end: number): boolean {
-    this.skipSpace(end);
-    if (this.pos >= end || this.bytes[this.pos] !== expected) return false;
-    this.pos += 1;
-    return true;
-  }
-
-  private value(end: number, depth: number): number {
-    if (this.pos >= end || depth > MAX_DEPTH) return INVALID;
-    switch (this.bytes[this.pos]) {
-      case QUOTE:
-        return this.string(end) ? STRING : INVALID;
-      case OPEN_BRACE:
-        return this.nested(end, depth, CLOSE_BRACE) ? NESTED : INVALID;
-      case OPEN_BRACKET:
-        return this.nested(end, depth, CLOSE_BRACKET) ? NESTED : INVALID;
-      case 0x74:
-        return this.word(TRUE, end) ? BOOLEAN : INVALID;
-      case 0x66:
-        return this.word(FALSE, end) ? BOOLEAN : INVALID;
-      case 0x6e:
-        return this.word(NULL_WORD, end) ? NULL : INVALID;
-      default:
-        return this.number(end) ? NUMBER : INVALID;
-    }
-  }
-
-  /** An object or an array, to its `close`. */
-  private nested(end: number, depth: number, close: number): boolean {
-    this.pos += 1;
-    this.skipSpace(end);
-    if (this.pos < end && this.bytes[this.pos] === close) {
-      this.pos += 1;
-      return true;
-    }
-    for (;;) {
-      this.skipSpace(end);
-      if (close === CLOSE_BRACE) {
-        if (!this.string(end) || !this.byte(COLON, end)) return false;
-        this.skipSpace(end);
-      }
-      if (this.value(end, depth + 1) === INVALID) return false;
-      this.skipSpace(end);
-      const next = this.pos < end ? this.bytes[this.pos] : 0;
-      this.pos += 1;
-      if (next === close) return true;
-      if (next !== COMMA) return false;
-    }
-  }
-
-  private word(word: Uint8Array, end: number): boolean {
-    if (this.pos + word.length > end || word.some((byte, i) => this.bytes[this.pos + i] !== byte)) {
-      return false;
-    }
-    this.pos += word.length;
-    return true;
-  }
-
-  private string(end: number): boolean {
-    const { bytes } = this;
-    let at = this.pos;
-    if (at >= end || bytes[at] !== QUOTE) return false;
-    at += 1;
-    while (at < end) {
-      const byte = bytes[at];
-      if (byte === QUOTE) {
-        this.pos = at + 1;
-        return true;
-      }
-      if (byte < SPACE) return false;
-      if (byte !== BACKSLASH) {
-        at += 1;
-      } else if (at + 1 < end && ESCAPES.has(bytes[at + 1])) {
-        at += 2;
-      } else if (at + 1 < end && bytes[at + 1] === 0x75 && unicodeEscape(bytes, at + 2, end) >= 0) {
-        at += 6;
-      } else {
-        return false;
-      }
-    }
-    return false;
-  }
-
-  private number(end: number): boolean {
-    const { bytes } = this;
-    let at = this.pos;
-    const digits = (): boolean => {
-      const from = at;
-      while (at < end && isDigit(bytes[at])) at += 1;
-      return at > from;
-    };
-    if (bytes[at] === MINUS) at += 1;
-    if (at < end && bytes[at] === ZERO) {
-      at += 1;
-    } else if (!digits()) {
-      return false;
-    }
-    if (at < end && bytes[at] === DOT) {
-      at += 1;
-      if (!digits()) return false;
-    }
-    if (at < end && (bytes[at] | 0x20) === 0x65) {
-      at += 1;
-      if (at < end && (bytes[at] === MINUS || bytes[at] === 0x2b)) at += 1;
-      if (!digits()) return false;
-    }
-    this.pos = at;
-    return true;
-  }
-}
-
-/** Bytes written one after another into a buffer that grows. */
-class ByteWriter {
-  private out: Uint8Array;
-  private length = 0;
-
-  constructor(capacity: number) {
-    this.out = new Uint8Array(capacity);
-  }
-
-  /** Make room for `extra` more bytes. */
-  private reserve(extra: number): void {
-    if (this.length + extra > this.out.length) {
-      const grown = new Uint8Array(Math.max(this.length + extra, Math.ceil(this.out.length * 1.5)));
-      grown.set(this.out.subarray(0, this.length));
-      this.out = grown;
-    }
-  }
-
-  byte(byte: number): void {
-    this.reserve(1);
-    this.out[this.length++] = byte;
-  }
-
-  raw(bytes: Uint8Array, start: number, end: number): void {
-    this.reserve(end - start);
-    // A short run is quicker to copy byte by byte than through a view.
-    if (end - start < 64) {
-      for (let i = start; i < end; i++) this.out[this.length++] = bytes[i];
-    } else {
-      this.out.set(bytes.subarray(start, end), this.length);
-      this.length += end - start;
-    }
-  }
-
-  /** `bytes[start..end)` as one quoted CSV field. */
-  quoted(bytes: Uint8Array, start: number, end: number): void {
-    this.reserve(2 * (end - start) + 2);
-    const { out } = this;
-    let n = this.length;
-    out[n++] = QUOTE;
-    for (let i = start; i < end; i++) {
-      const byte = bytes[i];
-      out[n++] = byte;
-      if (byte === QUOTE) out[n++] = QUOTE;
-    }
-    out[n++] = QUOTE;
-    this.length = n;
-  }
-
-  /** The text of the JSON string at `bytes[start..end)`, quotes included there, as one quoted CSV field. */
-  jsonString(bytes: Uint8Array, start: number, end: number): void {
-    // No escape makes more bytes than it takes: `\"` gives a doubled quote.
-    this.reserve(end - start);
-    const { out } = this;
-    let n = this.length;
-    out[n++] = QUOTE;
-    let i = start + 1;
-    while (i < end - 1) {
-      const byte = bytes[i];
-      if (byte !== BACKSLASH) {
-        out[n++] = byte;
-        i += 1;
-        continue;
-      }
-      const simple = ESCAPES.get(bytes[i + 1]);
-      if (simple !== undefined) {
-        out[n++] = simple;
-        if (simple === QUOTE) out[n++] = QUOTE;
-        i += 2;
-        continue;
-      }
-      let code = unicodeEscape(bytes, i + 2, end);
-      i += 6;
-      if (code >= 0xd800 && code < 0xe000) {
-        const low =
-          code < 0xdc00 && bytes[i] === BACKSLASH && bytes[i + 1] === 0x75
-            ? unicodeEscape(bytes, i + 2, end)
-            : -1;
-        if (low >= 0xdc00 && low < 0xe000) {
-          code = 0x10000 + ((code - 0xd800) << 10) + (low - 0xdc00);
-          i += 6;
-        } else {
-          code = 0xfffd; // half of a surrogate pair stands for no character
-        }
-      }
-      if (code === QUOTE) {
-        out[n++] = QUOTE;
-        out[n++] = QUOTE;
-      } else if (code < 0x80) {
-        out[n++] = code;
-      } else if (code < 0x800) {
-        out[n++] = 0xc0 | (code >> 6);
-        out[n++] = 0x80 | (code & 0x3f);
-      } else if (code < 0x10000) {
-        out[n++] = 0xe0 | (code >> 12);
-        out[n++] = 0x80 | ((code >> 6) & 0x3f);
-        out[n++] = 0x80 | (code & 0x3f);
-      } else {
-        out[n++] = 0xf0 | (code >> 18);
-        out[n++] = 0x80 | ((code >> 12) & 0x3f);
-        out[n++] = 0x80 | ((code >> 6) & 0x3f);
-        out[n++] = 0x80 | (code & 0x3f);
-      }
-    }
-    out[n++] = QUOTE;
-    this.length = n;
-  }
-
-  take(): Uint8Array {
-    return this.out.slice(0, this.length);
-  }
-}
-
-/** The columns of a file: its keys, where one is found quickly for the next line. */
+/** The columns of a file: its keys, where one is found quickly for the next record. */
 class Columns {
   readonly keys: string[];
   /** The types of value each column holds, as bits. */
@@ -400,7 +51,7 @@ class Columns {
   /** Where a column's key first stands in the file, as written there; -1 while it has not come up. */
   private readonly rawStart: number[];
   private readonly rawEnd: number[];
-  /** The column of the member at each place on the lines read so far: lines tend to repeat one order. */
+  /** The column of the member at each place in the records read so far: records tend to repeat one order. */
   private readonly atPlace: number[] = [];
 
   constructor(
@@ -414,10 +65,10 @@ class Columns {
     this.rawEnd = known.map(() => -1);
   }
 
-  /** The column of the member at `place` on the line last read by `line`, new when its key is. */
-  of(line: LineScanner, place: number): number {
-    const start = line.keyStart[place];
-    const end = line.keyEnd[place];
+  /** The column of the member at `place` in the record last read by `scanner`, new when its key is. */
+  of(scanner: RecordScanner, place: number): number {
+    const start = scanner.keyStart[place];
+    const end = scanner.keyEnd[place];
     const guess = this.atPlace[place];
     if (guess !== undefined && this.sameKey(guess, start, end)) {
       return guess;
@@ -450,33 +101,84 @@ class Columns {
   }
 }
 
-/** Where the lines that hold an object stand: per line its start, its end, and the end of its line ending. */
-const LINE_STRIDE = 3;
+/** Where the records stand: per record its start, its end, and the end of its line ending (its own end in an array). */
+const RECORD_STRIDE = 3;
+
+/** Collects where the records of a file stand while it is read, and the columns they make. */
+class RecordList {
+  readonly columns: Columns;
+  private spans = new Uint32Array(1024 * RECORD_STRIDE);
+  private count = 0;
+
+  constructor(
+    private readonly scanner: RecordScanner,
+    bytes: Uint8Array,
+    known: readonly string[],
+  ) {
+    this.columns = new Columns(bytes, known);
+  }
+
+  /** Add the record the scanner has just read; false when the table has too many cells for it. */
+  add(start: number, end: number, termEnd: number): boolean {
+    const { columns, scanner, count } = this;
+    for (let i = 0; i < scanner.count; i++) {
+      columns.types[columns.of(scanner, i)] |= scanner.valueType[i];
+    }
+    if ((count + 2) * columns.keys.length > MAX_IMPORTED_CELLS) {
+      return false;
+    }
+    if ((count + 1) * RECORD_STRIDE > this.spans.length) {
+      const grown = new Uint32Array(this.spans.length * 2);
+      grown.set(this.spans);
+      this.spans = grown;
+    }
+    this.spans.set([start, end, termEnd], count * RECORD_STRIDE);
+    this.count += 1;
+    return true;
+  }
+
+  take(): Uint32Array {
+    return this.spans.slice(0, this.count * RECORD_STRIDE);
+  }
+}
 
 /** An edited cell, by the record (row of the table as opened) it is in. */
 export interface JsonlEdit {
   record: number;
   col: number;
   value: string;
+  /** The JSON to write for it instead of `value`, as it stands; empty to leave the key out of the record. */
+  bytes?: Uint8Array;
 }
 
 /** Why a file does not open as a table. `line` counts from 1. */
-export type JsonlProblem = { kind: 'encoding' | 'empty' | 'tooLarge' } | { kind: 'line'; line: number };
+export type JsonlProblem =
+  | { kind: 'encoding' | 'empty' | 'tooLarge' | 'notArray' }
+  | { kind: 'line' | 'notObject' | 'syntax'; line: number };
 
-/** Read a JSONL file. `known` names columns to have first, in that order, whether or not the file still uses them. */
-export function readJsonl(
+export type JsonlRead = { ok: true; table: JsonlTable } | { ok: false; problem: JsonlProblem };
+
+/**
+ * Read a file of JSON records: lines of their own, or the objects of one
+ * array. `known` names columns to have first, in that order, whether or not
+ * the file still uses them.
+ */
+export function readRecords(
   bytes: Uint8Array,
+  format: JsonlTable['format'],
   known: readonly string[] = [],
-): { ok: true; table: JsonlTable } | { ok: false; problem: JsonlProblem } {
+): JsonlRead {
   if (!decodesCleanly(bytes, 'utf-8')) {
     return { ok: false, problem: { kind: 'encoding' } };
   }
-  const scanner = new LineScanner(bytes);
-  const columns = new Columns(bytes, known);
+  return format === 'json' ? readJsonArray(bytes, known) : readJsonl(bytes, known);
+}
+
+function readJsonl(bytes: Uint8Array, known: readonly string[]): JsonlRead {
+  const scanner = new RecordScanner(bytes);
+  const records = new RecordList(scanner, bytes, known);
   const lineEndings = { crlf: 0, lf: 0, cr: 0 };
-  let lines = new Uint32Array(1024 * LINE_STRIDE);
-  let count = 0;
-  let start = hasUtf8Bom(bytes) ? UTF8_BOM.length : 0;
+  let start = contentStart(bytes);
   for (let number = 1; start < bytes.length; number++) {
     const lf = bytes.indexOf(LF, start);
     const termEnd = lf < 0 ? bytes.length : lf + 1;
@@ -486,75 +188,108 @@ export function readJsonl(
       if (!scanner.read(start, end)) {
         return { ok: false, problem: { kind: 'line', line: number } };
       }
-      for (let i = 0; i < scanner.count; i++) {
-        columns.types[columns.of(scanner, i)] |= scanner.valueType[i];
-      }
-      if ((count + 2) * columns.keys.length > MAX_IMPORTED_CELLS) {
+      if (!records.add(start, end, termEnd)) {
         return { ok: false, problem: { kind: 'tooLarge' } };
       }
       if (lf >= 0) lineEndings[crlf ? 'crlf' : 'lf'] += 1;
-      if ((count + 1) * LINE_STRIDE > lines.length) {
-        const grown = new Uint32Array(lines.length * 2);
-        grown.set(lines);
-        lines = grown;
-      }
-      lines.set([start, end, termEnd], count * LINE_STRIDE);
-      count += 1;
     }
     start = termEnd;
   }
-  // A file whose lines are all `{}` has no column to show either.
-  if (columns.keys.length === 0) {
-    return { ok: false, problem: { kind: 'empty' } };
+  return tableOf(bytes, 'jsonl', records, lineEndings);
+}
+
+function readJsonArray(bytes: Uint8Array, known: readonly string[]): JsonlRead {
+  const scanner = new RecordScanner(bytes);
+  const records = new RecordList(scanner, bytes, known);
+  let tooLarge = false;
+  const problem = scanner.array(contentStart(bytes), (start, end) => {
+    tooLarge = !records.add(start, end, end);
+    return !tooLarge;
+  });
+  if (tooLarge) {
+    return { ok: false, problem: { kind: 'tooLarge' } };
   }
-  return {
-    ok: true,
-    table: new JsonlTable(bytes, lines.slice(0, count * LINE_STRIDE), columns, lineEndings),
-  };
+  if (problem !== null) {
+    const { kind, at } = problem;
+    return { ok: false, problem: kind === 'notArray' ? { kind } : { kind, line: lineAt(bytes, at) } };
+  }
+  return tableOf(bytes, 'json', records, countLineEndings(bytes));
+}
+
+function tableOf(
+  bytes: Uint8Array,
+  format: JsonlTable['format'],
+  records: RecordList,
+  lineEndings: JsonlTable['lineEndings'],
+): JsonlRead {
+  // A file whose records are all `{}` has no column to show either.
+  return records.columns.keys.length === 0
+    ? { ok: false, problem: { kind: 'empty' } }
+    : { ok: true, table: new JsonlTable(bytes, format, records.take(), records.columns, lineEndings) };
+}
+
+const contentStart = (bytes: Uint8Array): number => (hasUtf8Bom(bytes) ? UTF8_BOM.length : 0);
+
+/** The line, counted from 1, that the byte at `at` is on. */
+function lineAt(bytes: Uint8Array, at: number): number {
+  let line = 1;
+  for (let lf = bytes.indexOf(LF); lf >= 0 && lf < at; lf = bytes.indexOf(LF, lf + 1)) line += 1;
+  return line;
+}
+
+function countLineEndings(bytes: Uint8Array): JsonlTable['lineEndings'] {
+  const found = { crlf: 0, lf: 0, cr: 0 };
+  for (let lf = bytes.indexOf(LF); lf >= 0; lf = bytes.indexOf(LF, lf + 1)) {
+    found[lf > 0 && bytes[lf - 1] === CR ? 'crlf' : 'lf'] += 1;
+  }
+  return found;
 }
 
 function isBlank(bytes: Uint8Array, start: number, end: number): boolean {
   for (let i = start; i < end; i++) {
-    if (bytes[i] !== SPACE && bytes[i] !== TAB && bytes[i] !== CR) return false;
+    if (!isSpace(bytes[i])) return false;
   }
   return true;
 }
 
-/** A JSONL file read as a table; {@link readJsonl} makes it. */
+/** A JSONL file, or a JSON array, read as a table; {@link readRecords} makes it. */
 export class JsonlTable {
   readonly keys: readonly string[];
-  /** The table as CSV: a row of keys, then a row for each line that holds an object. */
+  /** The table as CSV: a row of keys, then a row for each record. */
   readonly tableBytes: Uint8Array;
   readonly hasFinalNewline: boolean;
-  private readonly scanner: LineScanner;
+  private readonly scanner: RecordScanner;
   private escapesNonAsciiCache: boolean | null = null;
 
   constructor(
     private readonly bytes: Uint8Array,
-    private readonly lines: Uint32Array,
+    /** Whether the records are lines of their own or the objects of one array. */
+    readonly format: 'jsonl' | 'json',
+    private readonly records: Uint32Array,
     private readonly columns: Columns,
-    /** How many of the table's lines end in each way. */
+    /** How many of the records' lines, or of all lines of a JSON array's file, end in each way. */
     readonly lineEndings: { crlf: number; lf: number; cr: number },
   ) {
     this.keys = columns.keys;
-    this.scanner = new LineScanner(bytes);
+    this.scanner = new RecordScanner(bytes);
     this.hasFinalNewline = bytes.length > 0 && bytes[bytes.length - 1] === LF;
     this.tableBytes = this.buildTable();
   }
 
   private buildTable(): Uint8Array {
-    const { bytes, lines, scanner, columns } = this;
+    const { bytes, records, scanner, columns } = this;
     const out = new ByteWriter(bytes.length + 1024);
+    const nested = new ByteWriter(256);
     this.keys.forEach((key, i) => {
       if (i > 0) out.byte(COMMA);
       const text = encodeText(key, 'utf-8');
       out.quoted(text, 0, text.length);
     });
     out.byte(LF);
-    // The member that holds each column's value on the line at hand, or -1.
+    // The member that holds each column's value in the record at hand, or -1.
     const memberOf = new Int32Array(this.keys.length);
-    for (let at = 0; at < lines.length; at += LINE_STRIDE) {
-      scanner.read(lines[at], lines[at + 1]);
+    for (let at = 0; at < records.length; at += RECORD_STRIDE) {
+      scanner.read(records[at], records[at + 1]);
       memberOf.fill(-1);
       for (let i = 0; i < scanner.count; i++) {
         memberOf[columns.of(scanner, i)] = i;
@@ -568,6 +303,10 @@ export class JsonlTable {
         const type = scanner.valueType[member];
         if (type === STRING) {
           out.jsonString(bytes, start, end);
+        } else if (type === NESTED && this.format === 'json') {
+          nested.oneLine(bytes, start, end);
+          const text = nested.take();
+          out.quoted(text, 0, text.length);
         } else if (type === NESTED) {
           out.quoted(bytes, start, end);
         } else if (type !== NULL) {
@@ -589,7 +328,7 @@ export class JsonlTable {
     const out: JsonlEdit[] = [];
     for (const [record, changes] of byRecord(edits)) {
       const members = this.readRecord(record);
-      for (const edit of changes) {
+      for (const edit of changes.filter(({ bytes }) => bytes === undefined)) {
         const type = this.typeOf(members.get(edit.col));
         if (type !== STRING && type !== NULL && edit.value !== '' && encodeAs(edit.value, type) === null) {
           out.push(edit);
@@ -599,46 +338,101 @@ export class JsonlTable {
     return out;
   }
 
+  /** The file's records as JSON Lines, each on one line. */
+  asLines(): Uint8Array {
+    const { bytes, records } = this;
+    const out = new ByteWriter(bytes.length + 1024);
+    for (let at = 0; at < records.length; at += RECORD_STRIDE) {
+      out.oneLine(bytes, records[at], records[at + 1]);
+      out.byte(LF);
+    }
+    return out.take();
+  }
+
   /**
-   * The file with `edits` written into their lines and the `deleted` records'
-   * lines left out; every other byte is the file's own. Null when an edited
-   * line would not read back, which is a bug: nothing may be written then.
+   * The file with `edits` written into their records and the `deleted`
+   * records left out; every other byte is the file's own. Null when an edited
+   * record, or an array without its deleted ones, would not read back, which
+   * is a bug: nothing may be written then.
    */
   save(edits: readonly JsonlEdit[], deleted: Uint32Array): Uint8Array | null {
-    const { bytes, lines } = this;
+    const { bytes, records } = this;
     const out = new ByteWriter(bytes.length + 1024);
     const changed = byRecord(edits);
     for (const record of deleted) changed.set(record, []);
+    const lastKept = this.lastKept(deleted);
     let from = 0;
     for (const record of [...changed.keys()].sort((a, b) => a - b)) {
-      const at = (record - 1) * LINE_STRIDE;
       const changes = changed.get(record)!;
-      out.raw(bytes, from, lines[at]);
       if (changes.length === 0) {
-        from = lines[at + 2];
+        const [start, end] = this.cut(record, lastKept);
+        out.raw(bytes, from, Math.max(from, start));
+        from = end;
         continue;
       }
-      const line = this.rewriteLine(record, changes);
-      if (!new LineScanner(line).read(0, line.length)) {
+      const at = (record - 1) * RECORD_STRIDE;
+      out.raw(bytes, from, records[at]);
+      const text = this.rewriteRecord(record, changes);
+      if (!new RecordScanner(text).read(0, text.length)) {
         return null;
       }
-      out.raw(line, 0, line.length);
-      from = lines[at + 1];
+      out.raw(text, 0, text.length);
+      from = records[at + 1];
     }
     out.raw(bytes, from, bytes.length);
     const saved = out.take();
+    const total = records.length / RECORD_STRIDE;
+    if (this.format === 'json') {
+      return deleted.length === 0 || countObjects(saved) === total - deleted.length ? saved : null;
+    }
     // A file that ended without a line ending still does when its last line is gone.
-    const lastGone = deleted.length > 0 && deleted[deleted.length - 1] === lines.length / LINE_STRIDE;
+    const lastGone = lastKept < total;
     if (lastGone && !this.hasFinalNewline && saved[saved.length - 1] === LF) {
       return saved.slice(0, saved[saved.length - 2] === CR ? -2 : -1);
     }
     return saved;
   }
 
-  /** Read a record's line; the member that holds each column's value. */
+  /** The last record that stays when `deleted` (ascending) go, or 0 when none does. */
+  private lastKept(deleted: Uint32Array): number {
+    let last = this.records.length / RECORD_STRIDE;
+    for (let i = deleted.length - 1; i >= 0 && deleted[i] === last; i--) last -= 1;
+    return last;
+  }
+
+  /**
+   * The bytes that go with a deleted record: its line, or in an array the
+   * object with the comma and the spacing up to the next one. After the last
+   * object that stays, everything up to the last object's end goes, so no
+   * comma is left before the closing bracket.
+   */
+  private cut(record: number, lastKept: number): [start: number, end: number] {
+    const { bytes, records } = this;
+    const at = (record - 1) * RECORD_STRIDE;
+    if (this.format === 'jsonl') {
+      return [records[at], records[at + 2]];
+    }
+    if (record < lastKept) {
+      return [records[at], records[at + RECORD_STRIDE]];
+    }
+    const start =
+      lastKept > 0 ? records[(lastKept - 1) * RECORD_STRIDE + 1] : bytes.indexOf(OPEN_BRACKET) + 1;
+    return [start, records[records.length - 1]];
+  }
+
+  /** The JSON of a cell's value as the file writes it; empty when the record does not have the key. */
+  valueBytes(record: number, col: number): Uint8Array {
+    const member = this.readRecord(record).get(col);
+    const { valueStart, valueEnd } = this.scanner;
+    return member === undefined
+      ? new Uint8Array(0)
+      : this.bytes.subarray(valueStart[member], valueEnd[member]);
+  }
+
+  /** Read a record; the member that holds each column's value. */
   private readRecord(record: number): Map<number, number> {
-    const at = (record - 1) * LINE_STRIDE;
-    this.scanner.read(this.lines[at], this.lines[at + 1]);
+    const at = (record - 1) * RECORD_STRIDE;
+    this.scanner.read(this.records[at], this.records[at + 1]);
     const members = new Map<number, number>();
     for (let i = 0; i < this.scanner.count; i++) {
       members.set(this.columns.of(this.scanner, i), i);
@@ -650,41 +444,64 @@ export class JsonlTable {
     return member === undefined ? NULL : this.scanner.valueType[member];
   }
 
-  /** A record's line with `changes` (at least one) in place. */
-  private rewriteLine(record: number, changes: readonly JsonlEdit[]): Uint8Array {
-    const { bytes, lines, scanner } = this;
+  /** A record's text with `changes` (at least one) in place. */
+  private rewriteRecord(record: number, changes: readonly JsonlEdit[]): Uint8Array {
+    const { bytes, records, scanner } = this;
     const members = this.readRecord(record);
-    const at = (record - 1) * LINE_STRIDE;
+    const at = (record - 1) * RECORD_STRIDE;
+    const open = bytes.indexOf(OPEN_BRACE, records[at]) + 1;
     const replaced: Array<{ start: number; end: number; text: string }> = [];
     const added: string[] = [];
+    const gone = new Set<number>();
     const { count, keyStart, keyEnd, valueStart, valueEnd } = scanner;
-    // A new member is spaced as the line's first ones are.
+    // A new member is spaced as the record's first ones are.
     const slice = (start: number, end: number): string => decodeBytes(bytes.subarray(start, end), 'utf-8');
     const colon = count > 0 ? slice(keyEnd[0], valueStart[0]) : ':';
-    const comma = count > 1 ? slice(valueEnd[0], keyStart[1]) : colon.endsWith(' ') ? ', ' : ',';
-    for (const { col, value } of changes) {
+    const indent = count > 0 ? slice(open, keyStart[0]) : '';
+    const comma =
+      count > 1
+        ? slice(valueEnd[0], keyStart[1])
+        : `,${indent.includes('\n') ? indent : colon.endsWith(' ') ? ' ' : ''}`;
+    for (const { col, value, bytes: json } of changes) {
       const member = members.get(col);
-      const text = this.encodeValue(value, this.typeOf(member), this.columns.types[col]);
+      if (json?.length === 0) {
+        if (member !== undefined) gone.add(member);
+        continue;
+      }
+      const text = json
+        ? decodeBytes(json, 'utf-8')
+        : this.encodeValue(value, this.typeOf(member), this.columns.types[col]);
       if (member !== undefined) {
         replaced.push({ start: valueStart[member], end: valueEnd[member], text });
       } else {
         added.push(`${this.encodeString(this.keys[col])}${colon}${text}`);
       }
     }
+    // A member goes with the comma before it, or with the one after it while none stays before it.
+    let stays = 0;
+    for (let i = 0; i < count; i++) {
+      if (!gone.has(i)) {
+        stays += 1;
+      } else if (stays > 0) {
+        replaced.push({ start: valueEnd[i - 1], end: valueEnd[i], text: '' });
+      } else {
+        replaced.push({ start: keyStart[i], end: i + 1 < count ? keyStart[i + 1] : valueEnd[i], text: '' });
+      }
+    }
     if (added.length > 0) {
-      const after = count > 0 ? valueEnd[count - 1] : bytes.indexOf(OPEN_BRACE, lines[at]) + 1;
-      replaced.push({ start: after, end: after, text: (count > 0 ? comma : '') + added.join(comma) });
+      const after = count > 0 ? valueEnd[count - 1] : open;
+      replaced.push({ start: after, end: after, text: (stays > 0 ? comma : '') + added.join(comma) });
     }
     replaced.sort((a, b) => a.start - b.start || a.end - b.end);
-    const out = new ByteWriter(lines[at + 1] - lines[at] + 64);
-    let from = lines[at];
+    const out = new ByteWriter(records[at + 1] - records[at] + 64);
+    let from = records[at];
     for (const { start, end, text } of replaced) {
       out.raw(bytes, from, start);
       const encoded = encodeText(text, 'utf-8');
       out.raw(encoded, 0, encoded.length);
       from = end;
     }
-    out.raw(bytes, from, lines[at + 1]);
+    out.raw(bytes, from, records[at + 1]);
     return out.take();
   }
 
@@ -727,6 +544,16 @@ export class JsonlTable {
   }
 }
 
+/** How many objects the array that is all of `bytes` holds, or -1 when it is none. */
+function countObjects(bytes: Uint8Array): number {
+  let count = 0;
+  const problem = new RecordScanner(bytes).array(contentStart(bytes), () => {
+    count += 1;
+    return true;
+  });
+  return problem === null ? count : -1;
+}
+
 function byRecord(edits: readonly JsonlEdit[]): Map<number, JsonlEdit[]> {
   const out = new Map<number, JsonlEdit[]>();
   for (const edit of edits) {
@@ -752,7 +579,7 @@ function encodeAs(text: string, type: number): string | null {
     return word === 'true' || word === 'false' ? word : null;
   }
   const bytes = encodeText(trimmed, 'utf-8');
-  if (new LineScanner(bytes).only() !== type) {
+  if (new RecordScanner(bytes).only() !== type) {
     return null;
   }
   // Line breaks between the parts of an object typed over several lines; none can be inside a string.

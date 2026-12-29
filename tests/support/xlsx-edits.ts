@@ -87,7 +87,7 @@ export class OpenXlsx {
 
   private plan(): ReturnType<typeof planXlsxEdit> {
     const { original, doc, tab } = this;
-    return planXlsxEdit(original, doc, tab.history.entries, xlsxShown(doc, tab), this.toPng);
+    return planXlsxEdit(original, doc, tab.history.changesSinceSave, xlsxShown(doc, tab), this.toPng);
   }
 
   /** What saving would lose, as `kind: count at place`; `blocked` first when nothing can be written. */

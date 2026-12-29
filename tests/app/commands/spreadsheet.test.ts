@@ -6,7 +6,7 @@ import { Commands, type UiPort } from '../../../src/app/commands';
 import { ClipboardController } from '../../../src/app/clipboard-controller';
 import type { RsfDocument } from '../../../src/core/rsf/document';
 import { serializeDocument } from '../../../src/core/csv/serializer';
-import { asCsv, doc, utf8 } from '../../support/helpers';
+import { asCsv, doc, saved, utf8 } from '../../support/helpers';
 import { stubUi as sharedStubUi, PLAIN_CSV_EXPORT } from '../../support/stub-ui';
 
 function stubUi(overrides: Partial<UiPort> = {}): UiPort {
@@ -952,24 +952,47 @@ describe('fill down and fill handle', () => {
     expect(tab.doc.getValue(2, 1)).toBe('0');
   });
 
-  it('requires explicit RSF conversion before filling a plain CSV', async () => {
-    const ui = stubUi();
-    const { state, commands, tab } = setup('1,2\n3,4\n', ui);
+  it('fills plain values into a CSV without converting it', async () => {
+    const { state, commands, ui, tab } = setup('"1",2\n3,4\n5\n');
+    state.setSelection(tab, { row: 0, col: 0 }, { row: 2, col: 0 });
+    expect(await commands.fillDown(tab)).toBe(true);
+    expect(ui.confirmConvert).not.toHaveBeenCalled();
+    expect(saved(asCsv(tab.doc))).toEqual(utf8('"1",2\n1,4\n1\n'));
+    state.undo(tab);
+    expect(tab.doc.isDirty).toBe(false);
+  });
+
+  it('a CSV fill that writes back what the file holds leaves no edit behind', async () => {
+    const { state, commands, tab } = setup('1\n1\n');
+    await commands.commitCellEdit(tab, 1, 0, '9');
     state.setSelection(tab, { row: 0, col: 0 }, { row: 1, col: 0 });
-    const applied = await commands.fillDown(tab);
+    expect(await commands.fillDown(tab)).toBe(true);
+    expect(tab.doc.isDirty).toBe(false);
+    state.undo(tab);
+    expect(tab.doc.getValue(1, 0)).toBe('9');
+  });
+
+  it.each([
+    ['a formula', '=B1,2\n3,4\n', { row: 1, col: 0 }],
+    ['a row without the field', '1,2\n3\n', { row: 1, col: 1 }],
+  ])('offers to convert a CSV before filling with %s', async (_what, csv, to) => {
+    const { state, commands, ui, tab } = setup(csv);
+    state.setSelection(tab, { row: 0, col: to.col }, to);
+    expect(await commands.fillDown(tab)).toBe(true);
     expect(ui.confirmConvert).toHaveBeenCalledWith('fill', 'data.csv');
-    expect(applied).toBe(true);
     expect(tab.doc.kind).toBe('rsf');
-    expect(tab.doc.getValue(1, 0)).toBe('1'); // the top cell filled down
+    expect(tab.doc.getValue(1, to.col)).toBe(to.col === 0 ? '=B2' : '2');
   });
 
   it('declining conversion leaves the CSV untouched', async () => {
     const ui = stubUi({ confirmConvert: vi.fn(async () => false) });
-    const { state, commands, tab } = setup('1\n2\n', ui);
-    state.setSelection(tab, { row: 0, col: 0 }, { row: 1, col: 0 });
-    expect(await commands.fillDown(tab)).toBe(false);
+    const { commands, tab } = setup('1\n2\n', ui);
+    // The handle dragged past the last row: a CSV cannot grow a row.
+    const source = { top: 0, bottom: 1, left: 0, right: 0 };
+    expect(await commands.applyFill(tab, source, { ...source, bottom: 4 })).toBe(false);
+    expect(ui.confirmConvert).toHaveBeenCalledWith('fill', 'data.csv');
     expect(tab.doc.kind).toBe('csv');
-    expect(tab.doc.getValue(1, 0)).toBe('2');
+    expect(tab.doc.isDirty).toBe(false);
   });
 
   it('does nothing when only one row is selected', async () => {

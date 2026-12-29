@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: MIT
 /**
  * What the command layer asks of the active Markdown sheet's editor: Format
- * > Markdown, Insert > Link… and Table, and the Markdown toolbar run through
- * it. The UI implements it (`ui/shell/surfaces.ts` hands over the Markdown
+ * > Markdown, Insert > Link… and Table, Insert > Rows & Columns in a table,
+ * and the Markdown toolbar run through it. The UI implements it (`ui/shell/surfaces.ts` hands over the Markdown
  * sheet view), so the app layer never imports the view.
  */
 import type { MarkdownBlockKind } from '../../core/markdown/block-kinds';
+import type { MarkdownTableEdit, MarkdownTablePlace } from '../../core/markdown/table-edit';
 import type { MarkdownThemeSettings } from '../../core/markdown/theme';
 
 /** The marks on a run of text: bold, italic, code. */
@@ -30,8 +31,12 @@ export interface MarkdownEditorPort {
   beginLink(): string | null;
   /** Link the remembered selection to `href` ('' takes the link off); null only puts the selection back. */
   endLink(href: string | null): void;
-  /** A new table after the caret's block: a header row of empty cells showing `placeholders`, then `rows` empty rows. */
-  insertTable(placeholders: readonly string[], rows: number): void;
+  /** A new table after the caret's block: a header row of `columns` empty cells, then `rows` empty rows. */
+  insertTable(columns: number, rows: number): void;
+  /** Which cell of its table the caret is in, and the size of that table; null when it is in no table. */
+  tablePlace(): MarkdownTablePlace | null;
+  /** Add a row or column beside the caret's cell, or delete the cell's row or column: one step for Undo. */
+  editTable(edit: MarkdownTableEdit): void;
   /** Whether the preview panel is open (beside the Markdown text only). */
   previewShown(): boolean;
   setPreviewShown(shown: boolean): void;

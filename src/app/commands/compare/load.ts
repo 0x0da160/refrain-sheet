@@ -17,7 +17,7 @@ import type { LoadedFile } from '../../state/comparisons';
 import { defaultSheetName } from '../../state/defaults';
 import type { FileIoCommands } from '../file-io';
 import { kindOfName } from '../file-open';
-import { loadJsonl } from '../jsonl-open';
+import { loadRecords } from '../jsonl-open';
 import { LARGE_OPEN_BYTES, withBusyIfLarge, XLSX_EXTENSION } from '../shared';
 import { readXlsxFile } from '../xlsx-open';
 
@@ -27,7 +27,7 @@ function isBinary(bytes: Uint8Array): boolean {
 }
 
 /** What to read `file` as: by its name, then by its content, and as plain text when neither says. */
-function kindOf(file: OpenedFile): OpenAsKind | 'xlsx' {
+function kindOf(file: OpenedFile): Exclude<OpenAsKind, 'jsonTable'> | 'xlsx' {
   if (file.name.toLowerCase().endsWith(XLSX_EXTENSION)) {
     return 'xlsx';
   }
@@ -70,7 +70,7 @@ export async function loadToCompare(core: FileIoCommands, file: OpenedFile): Pro
     );
   }
   if (kind === 'jsonl') {
-    const read = await loadJsonl(core.ui, file);
+    const read = await loadRecords(core.ui, file, 'jsonl');
     return read.ok ? holding(read.doc) : asText(file, 'text');
   }
   return asText(file, kind);

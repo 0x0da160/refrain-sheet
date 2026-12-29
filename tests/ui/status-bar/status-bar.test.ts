@@ -20,8 +20,9 @@ import { customizeStatusBar } from '../../../src/ui/dialogs/status-bar-customize
 import { StatusBar } from '../../../src/ui/status-bar';
 import { formatFileSize } from '../../../src/ui/status-bar/format';
 import { LosslessDocument } from '../../../src/core/csv/lossless-document';
+import { savedDocument } from '../../../src/core/csv/saved-document';
 import { RsfDocument } from '../../../src/core/rsf/document';
-import { doc, utf8 } from '../../support/helpers';
+import { asCsv, doc, saved, utf8 } from '../../support/helpers';
 
 beforeEach(() => {
   document.body.textContent = '';
@@ -298,7 +299,7 @@ describe('StatusBar items, zoom, full screen and protection', () => {
 
   it('says JSONL, with no delimiter, engine or save options to show', () => {
     const { state, statusBar } = withCommands();
-    const read = LosslessDocument.fromJsonl(utf8('{"a":1}\n{"a":2}'));
+    const read = LosslessDocument.fromRecords(utf8('{"a":1}\n{"a":2}'), 'jsonl');
     if (!read.ok) throw new Error(read.problem.kind);
     state.addTab('log.jsonl', read.doc, null);
     setStatusItemPlace('engine', 'bar');
@@ -367,6 +368,17 @@ describe('StatusBar items, zoom, full screen and protection', () => {
     state.editCell(tab, 0, 1, '9');
     statusBar.render();
     expect(chip().textContent).toBe('1 edited cells, 1 deleted rows');
+    expect(statusBar.element.textContent).toContain(t('status.unsaved'));
+    // Undo past a save: the row is one the file does not have, the cell one it has another value for.
+    const edited = asCsv(tab.doc);
+    state.tableSaved(tab, savedDocument(edited, saved(edited)), null);
+    statusBar.render();
+    expect(statusBar.element.querySelector('button.status-edits')).toBeNull();
+    expect(statusBar.element.textContent).not.toContain(t('status.unsaved'));
+    state.undo(tab);
+    state.undo(tab);
+    statusBar.render();
+    expect(chip().textContent).toBe('1 edited cells, 1 rows brought back');
     expect(statusBar.element.textContent).toContain(t('status.unsaved'));
     setStatusItemPlace('edits', 'details');
   });

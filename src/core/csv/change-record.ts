@@ -145,7 +145,7 @@ export async function describeCsvFile(
     encoding: doc.encoding,
     bom: doc.bomLength > 0,
     lineEndings: lineEndingsOf(doc),
-    rows: doc.recordCount,
+    rows: doc.fileRowCount,
   };
 }
 
@@ -172,9 +172,11 @@ export function changeRecordChanges(
       ? { row, col, heading: doc.getValue(0, col), before, after: value }
       : { row, col, before, after: value };
   });
-  const deletedRows = Array.from(doc.deletedRecords(), (row): ChangeRecordDeletedRow =>
-    options.values ? { row, values: doc.originalRecordValues(row) } : { row },
-  );
+  const deletedRows = doc
+    .listDeletedRows()
+    .map(({ row, record }): ChangeRecordDeletedRow =>
+      options.values ? { row, values: doc.originalRecordValues(record) } : { row },
+    );
   return { cells, deletedRows };
 }
 

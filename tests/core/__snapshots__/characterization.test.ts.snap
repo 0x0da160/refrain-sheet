@@ -168,6 +168,7 @@ exports[`core export surface > keeps every core module exporting the same names 
     "startsWithBom",
   ],
   "fill-series": [
+    "inferFillSeries",
     "inferLinearSeries",
     "seriesValueAt",
   ],
@@ -448,6 +449,7 @@ exports[`core export surface > keeps every core module exporting the same names 
   ],
   "serializer": [
     "KEEP_SAVE_OPTIONS",
+    "QUOTED_EMPTY",
     "ReadBackError",
     "serializeDocument",
   ],

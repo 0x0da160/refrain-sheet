@@ -9,7 +9,7 @@ import type { ToastAction } from '../toasts';
 /**
  * A button that undoes `tab`'s latest change, the one the toast is about, or does what `instead` says. It
  * applies until something else is done: another edit, an undo by other means,
- * a save (which clears the history), or another file in front.
+ * or another file in front. A save leaves it, as Undo reaches past one.
  */
 export function undoAction(
   state: AppState,

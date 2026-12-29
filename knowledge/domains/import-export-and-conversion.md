@@ -40,6 +40,9 @@ does, and the app says what a conversion leaves out.
   with a line that is not one object opens as text, and a message says which
   line. **File > This File > Reopen as…** reads a `.json` file written this way
   as a table.
+- **A JSON array of objects** opens as text, and **Format > JSON and YAML >
+  Edit as Table** shows the same file as a table that saves back into it; see
+  [JSON arrays as tables](csv-preservation-guarantee.md#json-arrays-as-tables).
 - **Markdown, JSON, YAML, and text files** (`src/core/interchange/text-file.ts`):
   **File > Open** opens a `.md`/`.markdown`, `.json`, `.yaml`/`.yml`, or
   `.txt` file directly in its editor — a workbook with one worksheet of that
@@ -533,7 +536,8 @@ native way to hold more than one worksheet in one file. Cell text becomes
 a JSON number or boolean only for a canonical numeric form or exactly
 `"TRUE"`/`"FALSE"`; every other value round-trips as a JSON string. From a
 JSONL file, the records are its lines as they are, so every value keeps its
-type and notation.
+type and notation. The other way, a JSON array opened as a table exports its
+objects to JSONL as they are, each on one line.
 
 ### JSON Lines
 

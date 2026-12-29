@@ -10,7 +10,7 @@ import type { CommandId } from '../../app/commands';
 import { t } from '../../app/i18n';
 import { SHEET_ZOOM_LEVELS } from '../../app/settings';
 import { SAVED_NOTE_MS } from '../../app/state/saved-edits';
-import { tableFormatOf } from '../../app/table-format';
+import { isJsonFormat, tableFormatOf } from '../../app/table-format';
 import {
   getStatusAggregate,
   getStatusItemOrder,
@@ -322,13 +322,13 @@ export class StatusBar {
     const placed: Placed[] = [];
     const format = tableFormatOf(tab) ?? 'csv';
     this.place('kind', el('span', { className: 'doc-kind', text: t(`status.doc.${format}`) }), placed);
-    this.place('format', csvFormatItem(doc, format === 'jsonl', this.commands), placed);
+    this.place('format', csvFormatItem(doc, isJsonFormat(format), this.commands), placed);
     this.place('size', el('span', { text: formatFileSize(doc.bytes.length) }), placed);
-    if (doc.editCount > 0 || doc.deletedRowCount > 0) {
+    if (doc.isDirty) {
       this.place('edits', editsItem(doc, this.commands), placed);
     }
     this.placeSortFilter(tab, placed);
-    if (format !== 'jsonl') {
+    if (!isJsonFormat(format)) {
       this.place(
         'engine',
         el('span', {

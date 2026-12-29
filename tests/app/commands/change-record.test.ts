@@ -9,12 +9,13 @@
 import { createHash } from 'node:crypto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Commands, type UiPort } from '../../../src/app/commands';
-import { getLocale, setLocale } from '../../../src/app/i18n';
+import { getLocale, setLocale, t } from '../../../src/app/i18n';
 import { AppState } from '../../../src/app/state';
 import type { OpenedFile } from '../../../src/app/file-access';
 import { logStep } from '../../../src/app/csv-step-log';
 import { decodeBytes } from '../../../src/core/csv/encoding';
 import { readChangeRecord, type ChangeRecordOptions } from '../../../src/core/csv/change-record';
+import { KEEP_SAVE_OPTIONS } from '../../../src/core/csv/serializer';
 import type { CsvStep } from '../../../src/core/csv/steps';
 import { enc, utf8 } from '../../support/helpers';
 import { stubUi } from '../../support/stub-ui';
@@ -137,6 +138,30 @@ describe('Save and Make Change Record…', () => {
     expect(record.made).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}[+-]\d{2}:\d{2}$/);
     expect(page.documentElement.lang).toBe('en');
     expect([...page.querySelectorAll('ol li')].map((li) => li.textContent)).toEqual(['Trim Spaces']);
+  });
+
+  it('names deleted rows as the file has them, also after rows above went with an earlier save', async () => {
+    const { fake, ui, state, commands, tab } = await openEdited(utf8('id\n1\n2\n3\n'));
+    state.deleteRows(tab, 1, 1);
+    await commands.save(tab, KEEP_SAVE_OPTIONS);
+    const before = fake.written()!;
+    state.deleteRows(tab, 2, 1);
+    await commands.run('file.reviewChanges');
+    const record = recordJson((await writtenRecord(ui)).page);
+    expect(record.before).toMatchObject({ sha256: sha256(before), rows: 3 });
+    expect(record.after).toMatchObject({ sha256: sha256(fake.written()!), rows: 2 });
+    expect(record.deletedRows).toEqual([{ row: 2, values: ['3'] }]);
+  });
+
+  it('is refused for rows that Undo brought back from before the last save', async () => {
+    const { ui, state, commands, tab } = await openEdited(utf8('id\n1\n2\n'));
+    state.deleteRows(tab, 1, 1);
+    await commands.save(tab, KEEP_SAVE_OPTIONS);
+    state.undo(tab);
+    await commands.run('file.reviewChanges');
+    expect(ui.askChangeRecord).not.toHaveBeenCalled();
+    expect(ui.notify).toHaveBeenLastCalledWith(t('csvChanges.recordRestoredRows'), 'warn');
+    expect(tab.doc.isDirty).toBe(true);
   });
 
   it('records what the file holds after the save, a character reference included', async () => {

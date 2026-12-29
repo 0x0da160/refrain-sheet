@@ -2,7 +2,7 @@
 /**
  * The Markdown sheet's menu items (see ./menus.ts): View > Markdown (the
  * formatted view or the Markdown text, the display theme and its editor, the
- * line spacing), Format > Markdown (the paragraph and code) and Insert >
+ * line spacing), Format > Markdown (the paragraph, code and a table's cells) and Insert >
  * Link… and Table. They run the `markdown.*` commands, which the Markdown
  * toolbar runs too (design system D-52, D-54).
  */
@@ -40,7 +40,7 @@ export function markdownViewItems(checks: MenuChecks): Array<MenuItemDef | 'sepa
   ];
 }
 
-/** Format > Markdown: the kind of the paragraph, and code. */
+/** Format > Markdown: the kind of the paragraph, code, and the rows and columns of a table. */
 export function markdownFormatItems(checks: MenuChecks): Array<MenuItemDef | 'separator'> {
   const state = (): MarkdownState => checks.markdown?.() ?? null;
   return [
@@ -53,6 +53,8 @@ export function markdownFormatItems(checks: MenuChecks): Array<MenuItemDef | 'se
       checked: () => state()?.blockKind === 'bullets',
     },
     { labelKey: 'menu.markdown.code', command: 'markdown.code', checked: () => state()?.code === true },
+    'separator',
+    { labelKey: 'menu.markdown.rowsAndColumns', command: 'markdown.rowsAndColumns' },
   ];
 }
 

@@ -322,6 +322,7 @@ describe('menus by what they act on (design system D-54)', () => {
     expect(commandsIn(submenuOf(format, 'menu.source'))).toEqual([
       'source.format',
       'source.checkSyntax',
+      'source.editAsTable',
       'source.autoFormat',
     ]);
   });

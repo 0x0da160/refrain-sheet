@@ -52,6 +52,7 @@ describe('saveEffect', () => {
     expect(saveEffect(d, KEEP_SAVE_OPTIONS)).toEqual({
       editedCells: 1,
       deletedRows: 0,
+      restoredRows: 0,
       encoding: { from: 'utf-8', to: 'utf-8' },
       bom: { from: true, to: true },
       lineEndingsTo: null,

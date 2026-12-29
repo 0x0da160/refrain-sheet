@@ -225,7 +225,7 @@ export class DriveIoCommands {
       encoded.saved?.();
       if (isCsv(tab.doc) && encoded.reread) {
         const saved = isNew ? null : editsToSave(tab.doc, KEEP_SAVE_OPTIONS);
-        this.state.setBaseline(tab, encoded.reread(), true, saved);
+        this.state.tableSaved(tab, encoded.reread(), saved);
       } else {
         this.state.markTabSaved(tab);
       }

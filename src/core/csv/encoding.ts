@@ -52,6 +52,47 @@ function isValidUtf8(bytes: Uint8Array): boolean {
   }
 }
 
+const SCAN_CHUNK_BYTES = 1 << 20;
+/** Broken characters after which a file that does not look like UTF-8 is not read any further. */
+const ENOUGH_BROKEN = 1000;
+/** What six Japanese characters add up to: with fewer, chance can make another encoding look like UTF-8. */
+const ENOUGH_WHOLE = 12;
+
+/**
+ * True when `bytes`, which are not valid UTF-8, are UTF-8 all the same: a few
+ * characters are broken, cut in half by a tool that counts bytes, among many
+ * whole ones. Text in another encoding has some byte pairs that are UTF-8 by
+ * chance, but at least about as many that are not, and next to no character of
+ * three bytes, so one of those counts twice. A file with only a few such
+ * characters is left to the Japanese encodings when it has no error in one.
+ */
+function isUtf8WithBrokenCharacters(bytes: Uint8Array): boolean {
+  const decoder = new TextDecoder('utf-8');
+  let whole = 0;
+  let broken = 0;
+  const count = (text: string): void => {
+    for (let i = 0; i < text.length; i++) {
+      const code = text.charCodeAt(i);
+      if (code === 0xfffd) {
+        broken += 1;
+      } else if (code >= 0x80) {
+        whole += code >= 0x800 ? 2 : 1;
+      }
+    }
+  };
+  for (let at = 0; at < bytes.length; at += SCAN_CHUNK_BYTES) {
+    count(decoder.decode(bytes.subarray(at, at + SCAN_CHUNK_BYTES), { stream: true }));
+    if (broken >= ENOUGH_BROKEN && broken * 4 > whole) {
+      return false;
+    }
+  }
+  count(decoder.decode());
+  if (broken * 4 > whole) {
+    return false;
+  }
+  return whole >= ENOUGH_WHOLE || !(decodesCleanly(bytes, 'shift_jis') || decodesCleanly(bytes, 'euc-jp'));
+}
+
 /** True for the UTF-32 byte-order marks; the little-endian one starts with UTF-16's. */
 function isUtf32WithBom(bytes: Uint8Array): boolean {
   return [
@@ -62,9 +103,9 @@ function isUtf32WithBom(bytes: Uint8Array): boolean {
 
 /**
  * Detect the likely encoding of a file. A byte-order mark decides first;
- * then UTF-16 without one, by where its NUL bytes are; UTF-8 validity is
- * checked strictly; Japanese legacy encodings are detected heuristically via
- * encoding-japanese.
+ * then UTF-16 without one, by where its NUL bytes are; then UTF-8, also when
+ * a few of its characters are broken; Japanese legacy encodings are detected
+ * heuristically via encoding-japanese.
  * Detection never alters the input bytes.
  */
 export function detectEncoding(bytes: Uint8Array): EncodingDetection {
@@ -83,7 +124,7 @@ export function detectEncoding(bytes: Uint8Array): EncodingDetection {
   if (utf16 !== null) {
     return { encoding: utf16, hasBom: false, uncertain: false, unsupportedCandidate: null };
   }
-  if (isValidUtf8(bytes)) {
+  if (isValidUtf8(bytes) || isUtf8WithBrokenCharacters(bytes)) {
     return { encoding: 'utf-8', hasBom: false, uncertain: false, unsupportedCandidate: null };
   }
   const detected = Encoding.detect(bytes);

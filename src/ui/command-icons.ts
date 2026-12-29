@@ -121,6 +121,7 @@ import {
   Rows3,
   ScanText,
   Scissors,
+  ScrollText,
   Search,
   SendToBack,
   Settings,
@@ -373,6 +374,7 @@ export const ICON_BY_COMMAND: Partial<Record<CommandId, IconNode>> = {
   'help.jsonTable': CircleHelp,
   'help.terms': BookText,
   'help.shortcuts': Keyboard,
+  'help.releaseNotes': ScrollText,
   'help.about': Info,
 };
 

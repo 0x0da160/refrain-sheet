@@ -102,6 +102,7 @@ import {
   showShortcutsPanel,
   showTermsPanel,
 } from './help-panels';
+import { showReleaseNotesPanel } from './release-notes';
 import { RangeRuleDialogs } from './range-rule';
 import { SheetOpsDialogs } from './sheet-ops';
 import { SqlQueryDialogs } from './sql';
@@ -643,7 +644,8 @@ export class Dialogs {
   /** A Help panel other than Formula and Function Help: each its own side panel (`help-panels.ts`). */
   showAbout(section: HelpSection = 'about'): Promise<void> {
     const panels: Record<HelpSection, () => Promise<void>> = {
-      about: showAboutPanel,
+      about: () => showAboutPanel(this.run),
+      releaseNotes: showReleaseNotesPanel,
       shortcuts: showShortcutsPanel,
       gettingStarted: () => showGettingStartedPanel(this.run),
       terms: showTermsPanel,

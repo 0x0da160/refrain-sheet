@@ -60,6 +60,30 @@
   margin-top: var(--space-1);
 }
 
+/* Release Notes: the version, the one in use marked, and the date at the end. */
+.release-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-2);
+}
+
+.release-date {
+  margin-inline-start: auto;
+  color: var(--fg-muted);
+  font-size: var(--text-caption);
+  font-weight: var(--weight-regular);
+}
+
+.release-changes {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.release-notes li {
+  line-height: 1.7;
+}
+
 /* Paragraphs set for reading beside the sheet: more open than a form's notes. */
 :is(.getting-started, .terms-help, .formula-help, .json-table-help) p {
   line-height: 1.7;

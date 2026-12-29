@@ -10,6 +10,7 @@ import { el, clearChildren } from './dom';
 import { barButton, iconButton, linkButton, textButton } from './components/button';
 import { choiceButton } from './components/choice';
 import { fileIcon, KIND_ICONS } from './kind-icons';
+import { VERSION_COMMAND, versionItem } from './version-item';
 
 /** How many recent files the home screen lists; the rest are behind "Show all". */
 const RECENT_SHOWN = 5;
@@ -129,7 +130,9 @@ export class WelcomeScreen {
   /** Under the logotype: the version, and the Getting Started guide; the CSV-only edition has its name there. */
   private about(): HTMLElement {
     return el('div', { className: 'welcome-about' }, [
-      el('span', { className: 'welcome-version', text: APP_VERSION_DISPLAY }),
+      versionItem('welcome-version', [el('span', { text: APP_VERSION_DISPLAY })], () => {
+        void this.commands.run(VERSION_COMMAND);
+      }),
       isCommandAvailable('help.gettingStarted')
         ? barButton({
             label: t('menu.help.gettingStarted'),

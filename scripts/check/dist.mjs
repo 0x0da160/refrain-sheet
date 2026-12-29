@@ -6,8 +6,9 @@
 // (SQLite) engine behind Data > Run SQL Query…:
 //   1. no .wasm file is shipped or referenced — the WASM binaries must be
 //      packed into the JS bundle (scripts/lib/packed-data.mjs),
-//   2. the binaries and the texts packed into the bundle unpack to exactly
-//      their committed sources, and the bundle is ASCII around them,
+//   2. the binaries and the texts packed into the bundle, and the release
+//      notes in their own script, unpack to exactly their committed sources,
+//      and the scripts are ASCII around them,
 //   3. no URL-based WASM fallback survived into the bundle,
 //   4. the CSP matches scripts/lib/csp.mjs byte-for-byte for the build mode, allows
 //      WebAssembly ('wasm-unsafe-eval'), and names no origin beyond what that
@@ -39,12 +40,13 @@
 // a build with Drive sync silently compiled out.
 
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
-import { join, dirname, isAbsolute } from 'node:path';
+import { basename, join, dirname, isAbsolute } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { inflateRawSync } from 'node:zlib';
 import { allowedKeywords, allowedOrigins, assertBuildMode, buildCsp } from '../lib/csp.mjs';
 import { HOSTED_DESCRIPTION, HOSTED_TITLE } from '../lib/hosted-page.mjs';
 import { PACKED, readPackedSource } from '../lib/packed-data.mjs';
+import { releaseNotesData } from '../lib/release-notes.mjs';
 import { APP_HEADERS, HEADERS_FILE, headersFile } from '../lib/site-headers.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -135,6 +137,21 @@ for (const name of Object.keys(PACKED)) {
   } else {
     fail(`nothing in the JS bundle unpacks to packed:${name} (${PACKED[name].sources.join(', ')})`);
   }
+}
+
+// 2a. The release notes are in a script of their own, which the page loads after the
+// app (scripts/lib/release-notes.mjs). The CSV-only edition has none.
+const notesFiles = jsFiles.filter((f) => /^release-notes-[\w-]+\.js$/.test(basename(f)));
+if (basename(dist) === 'dist-minimal') {
+  if (notesFiles.length > 0) {
+    fail('the minimal edition ships release notes, which it has no way to show');
+  } else {
+    ok('minimal edition ships no release notes');
+  }
+} else if (notesFiles.length !== 1 || !unpacked.some((bytes) => bytes.equals(releaseNotesData(root)))) {
+  fail(`${targetDir} has no script whose data unpacks to the release notes in CHANGELOG.md`);
+} else {
+  ok('the release notes unpack to CHANGELOG.md and docs/changelog/');
 }
 
 // What the checks below search for traces: the code, and the texts it no longer shows.
@@ -308,8 +325,9 @@ if (mode === 'offline') {
 
 // 7. Size budget. The JS bundle holds both WASM binaries and every text, so growth is
 // easy to miss; a deliberate increase raises this number in the same pull request.
+// The release notes do not count: they grow with every release and load after the app.
 const MAX_JS_BYTES = 3_900_000;
-const jsBytes = jsFiles.reduce((sum, f) => sum + statSync(f).size, 0);
+const jsBytes = jsFiles.filter((f) => !notesFiles.includes(f)).reduce((sum, f) => sum + statSync(f).size, 0);
 if (jsBytes > MAX_JS_BYTES) {
   fail(
     `JS bundle is ${jsBytes} bytes, over the ${MAX_JS_BYTES}-byte budget — shrink it or raise MAX_JS_BYTES deliberately`,

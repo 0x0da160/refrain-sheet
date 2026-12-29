@@ -18,6 +18,7 @@ import { el } from '../dom';
 import { csvFormatRows, formatFileSize, lineEndingLabel, textLineEndingLabel } from './format';
 import { reviewEditsAction, type DetailAction, type StatusBarCommands } from './items';
 import { linkButton } from '../components/button';
+import { VERSION_COMMAND, versionHint } from '../version-item';
 
 /** A name, its value, and what pressing the value does. */
 type DetailRow = readonly [label: string, value: string, action?: DetailAction];
@@ -137,7 +138,12 @@ export function fileDetails(state: AppState, tab: Tab, caret: CaretPosition | nu
     },
     { title: t('status.detail.format'), rows: formatRows(tab) },
     { title: t('status.detail.contents'), rows: contentRows(state, tab, caret) },
-    { title: null, rows: [[t('status.detail.version'), APP_VERSION_DISPLAY]] },
+    {
+      title: null,
+      rows: [
+        [t('status.detail.version'), APP_VERSION_DISPLAY, { command: VERSION_COMMAND, hint: versionHint() }],
+      ],
+    },
   ];
   return sections.filter(({ rows }) => rows.length > 0);
 }

@@ -79,16 +79,17 @@ export function reviewEditsAction(): DetailAction {
   return { command: 'file.reviewChanges', hint: t('status.edits.review') };
 }
 
-/** The count of edited cells and of deleted rows, each only when there are any. */
+/** The count of edited cells, of deleted rows and of rows Undo brought back, each only when there are any. */
 function editsText(doc: LosslessDocument): string {
-  const cells = doc.editCount;
-  const rows = doc.deletedRowCount;
-  if (rows === 0) {
-    return t('status.edits', { n: cells });
-  }
-  return cells === 0
-    ? t('status.deletedRows', { n: rows })
-    : t('status.editsAndDeletedRows', { n: cells, rows });
+  const counts: Array<[key: string, n: number]> = [
+    ['status.edits', doc.editCount],
+    ['status.deletedRows', doc.deletedRowCount],
+    ['status.restoredRows', doc.restoredRowCount],
+  ];
+  return counts
+    .filter(([, n]) => n > 0)
+    .map(([key, n]) => t(key, { n }))
+    .join(t('status.editsSeparator'));
 }
 
 /**

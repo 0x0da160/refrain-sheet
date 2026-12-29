@@ -448,6 +448,7 @@ exports[`core export surface > keeps every core module exporting the same names 
   ],
   "serializer": [
     "KEEP_SAVE_OPTIONS",
+    "QUOTED_EMPTY",
     "ReadBackError",
     "serializeDocument",
   ],

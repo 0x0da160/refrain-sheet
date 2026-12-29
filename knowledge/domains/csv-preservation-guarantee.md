@@ -5,6 +5,7 @@ description: The Refrain principle, byte-identical unedited saves, minimal-diff 
 sources:
   - resource: ../../src/core/csv/lossless-document.ts
   - resource: ../../src/core/csv/serializer.ts
+  - resource: ../../src/core/csv/saved-document.ts
   - resource: ../../src/core/csv/save-preview.ts
   - resource: ../../src/core/csv/encoding.ts
   - resource: ../../src/core/csv/byte-csv-parser.ts
@@ -117,6 +118,22 @@ headings row, rows a filter hides, rows empty in every chosen column, and
 unedited rows with an undecodable byte in a chosen column (they would all
 read as U+FFFD) are never compared or deleted.
 
+## Undo past a save
+
+Undo reaches past a save
+([undo-redo-and-history.md](undo-redo-and-history.md)), and the guarantee
+goes with it. A value that comes back from before a save comes back with the
+bytes it had in the file then, and a deleted row with all of its bytes and its
+line ending: undoing every change and saving again writes the original file,
+byte for byte. What Save with Options… converted stays converted: the encoding,
+the BOM and the line endings are not part of the history. After a save that
+changed the encoding or the BOM, a value from before it is written anew, as an
+edited one is, since its old bytes would be wrong in the file as it is now.
+
+`tests/app/state/undo-past-save.test.ts` tries random edits, deletions, saves,
+undos and redos, and compares both what is shown and what is written with a
+model that keeps every state.
+
 ## Where exceptions apply
 
 Full byte preservation applies to a normal save with no options changed. It
@@ -151,15 +168,16 @@ does not apply when you explicitly ask for a transformation:
 The guarantee is also shown, not only stated. The status bar's edited-cells
 count (under Details by default, or in the bar; it also counts deleted
 rows) opens a list of every edited cell with its value before and after,
-the number of edited cells and of deleted rows, and what a normal save
+the number of edited cells and of deleted rows, of rows that Undo brought
+back from before the last save, and what a normal save
 keeps: the encoding and BOM, the line endings, and the bytes of every cell
 that was not edited. A position in the list goes
 to that cell, and Save saves from the list. Export List as CSV writes every
 edited cell (not only the first 1,000 the list shows) with its position,
 value before and value after to a new UTF-8 CSV file with a BOM and CRLF
 row ends, whatever the edited file's encoding, so someone else can check
-the changes; the edited file is not touched, and deleted rows are not in
-that file (the list says so). It is `src/app/commands/csv/change-export.ts`.
+the changes; the edited file is not touched, and rows deleted or brought back
+are not in that file (the list says so). It is `src/app/commands/csv/change-export.ts`.
 File > Save with Options…
 shows the same facts for the options chosen there (a new encoding rewrites
 the whole file, a new line ending rewrites the row ends), with the edited

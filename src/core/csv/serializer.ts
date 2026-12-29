@@ -67,7 +67,7 @@ function escapeQuotes(value: string): string {
 }
 
 /** `""`: an empty value written so that its row still reads as a row. */
-const QUOTED_EMPTY = new Uint8Array([0x22, 0x22]);
+export const QUOTED_EMPTY = new Uint8Array([0x22, 0x22]);
 
 /**
  * Whether `row`, a row of one field written as no bytes, must have that
@@ -270,6 +270,9 @@ function fieldText(doc: LosslessDocument, field: FieldNode, row: number, col: nu
  *   preserving quoting, whitespace, delimiters, and record structure.
  * - A UTF-16 file is edited in its table bytes and turned back at the end;
  *   that is one to one, so the same promises hold for it (`utf16.ts`).
+ * - A cell that Undo took back past a save is written with the bytes the
+ *   file had for it before (`LosslessDocument.restoreOriginal`), and a row
+ *   it brought back likewise.
  *
  * A save with deleted rows reparses its own output before returning it and
  * throws if the rows read back differently from the rows that remain (see
@@ -307,7 +310,7 @@ function serializeJsonl(doc: LosslessDocument, jsonl: JsonlTable): SerializeResu
   if (!doc.isDirty) {
     return { ok: true, bytes: doc.bytes, mode: 'identity', ncrReplacements: [] };
   }
-  const bytes = jsonl.save(doc.listRecordEdits(), doc.deletedRecords());
+  const bytes = jsonl.save(doc.listRecordEdits(), doc.leftOutRecords());
   if (bytes === null) {
     throw new ReadBackError();
   }
@@ -388,11 +391,11 @@ function serializePatched(doc: LosslessDocument, options: SaveOptions, allowNcr:
   }
 
   const edits = doc.listEdits();
-  for (const { row, col, value } of edits) {
+  for (const { row, col, value, bytes: own } of edits) {
     const field = doc.getField(row, col);
     if (!field || (rewriteFirst && row === 0 && col === 0)) continue;
     let text = value;
-    const bad = findUnrepresentableChars(text, encoding);
+    const bad = own ? [] : findUnrepresentableChars(text, encoding);
     if (bad.length > 0) {
       if (!allowNcr) {
         unrepresentable.push({ row, col, chars: bad });
@@ -402,7 +405,7 @@ function serializePatched(doc: LosslessDocument, options: SaveOptions, allowNcr:
       text = replaced.text;
       ncrReplacements.push({ row, col, count: replaced.count });
     }
-    const bytes = buildFieldBytes(doc, field, text, encoding);
+    const bytes = own ?? buildFieldBytes(doc, field, text, encoding);
     replacements.push({
       start: field.start,
       end: field.end,
@@ -419,10 +422,10 @@ function serializePatched(doc: LosslessDocument, options: SaveOptions, allowNcr:
   }
 
   if (replacements.length === 0) {
-    return { ok: true, bytes: doc.bytes, mode: 'identity', ncrReplacements };
+    return { ok: true, bytes: doc.sourceBytes, mode: 'identity', ncrReplacements };
   }
   const bytes = applyReplacements(doc.tableBytes, replacements);
-  if (doc.deletedRowCount > 0) {
+  if (doc.leavesRowsOut) {
     const bomBytes =
       options.bom === 'remove' ? 0 : options.bom === 'add' && encoding === 'utf-8' ? 3 : doc.bomLength;
     const written = new Set(edits.map((edit) => edit.row));
@@ -554,7 +557,7 @@ function serializeReencoded(
     out.set(UTF8_BOM, 0);
     out.set(body, UTF8_BOM.length);
   }
-  if (doc.deletedRowCount > 0) {
+  if (doc.leavesRowsOut) {
     const editedRows = new Set(doc.listEdits().map((edit) => edit.row));
     checkSurvivors(doc, out, tableEncoding, wantBom ? UTF8_BOM.length : 0, editedRows, false);
   }

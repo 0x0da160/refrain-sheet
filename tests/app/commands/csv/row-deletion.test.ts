@@ -119,10 +119,13 @@ describe('Delete Rows on a saved CSV file', () => {
     state.redo(tab);
     expect(await commands.save(tab, KEEP_SAVE_OPTIONS)).toBe(true);
     expect(text(disk.written())).toBe('id,name\r\n3,c');
-    // The saved bytes are the new baseline: two rows, nothing to undo.
+    // The tab goes on with the saved file: two rows, and Undo still brings the others back.
     expect(tab.doc.rowCount).toBe(2);
     expect(tab.doc.isDirty).toBe(false);
-    expect(tab.history.canUndo).toBe(false);
+    state.undo(tab);
+    expect(firsts(tab)).toEqual(['id', '1', '2', '3']);
+    expect(await commands.save(tab, KEEP_SAVE_OPTIONS)).toBe(true);
+    expect(text(disk.written())).toBe(text(identity.ok ? identity.bytes : new Uint8Array(0)));
   });
 
   it('asks to start editing a protected file before the confirmation, then deletes the rows', async () => {

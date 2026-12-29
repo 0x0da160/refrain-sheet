@@ -156,8 +156,9 @@ describe('the steps done to a file', () => {
     expect(loggedSteps(tab)).toHaveLength(1);
     await commands.save(tab, KEEP_SAVE_OPTIONS);
     expect(saved()).not.toBeNull();
-    expect(tab.history.canUndo).toBe(false);
     expect(loggedSteps(tab)).toHaveLength(1);
+    state.undo(tab);
+    expect(loggedSteps(tab)).toHaveLength(0);
   });
 
   it('notes nothing when a tool changes nothing', async () => {

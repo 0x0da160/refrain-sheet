@@ -353,7 +353,7 @@ describe('filter command flow', () => {
     const saved = serializeDocument(csv, KEEP_SAVE_OPTIONS, false);
     expect(saved.ok && new TextDecoder().decode(saved.bytes)).toBe(source);
     // Saving keeps the filter on the saved table.
-    state.setBaseline(tab, csvDoc(source), true);
+    state.tableSaved(tab, { doc: csvDoc(source), goesOn: true }, null);
     expect(tab.doc).not.toBe(csv);
     expect(state.isRowHidden(tab, 2)).toBe(true);
     // Clearing shows every row again; a CSV filter is not an undo step.

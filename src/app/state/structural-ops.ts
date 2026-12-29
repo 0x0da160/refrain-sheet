@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-import { isCsv, isWorkbook, type EditorDocument } from '../../core/editor-document';
+import { isCsv, isWorkbook } from '../../core/editor-document';
 import { encodeCsvExport } from '../../core/interchange/csv-export';
 import { tableFileBaseName } from '../../core/interchange/open-kind';
 import { isFormula, shiftFormulaRefs } from '../../core/formula';
@@ -10,6 +10,7 @@ import { RsfDocument, RSF_EXTENSION } from '../../core/rsf/document';
 import type { FreezePanes } from '../../core/workbook/worksheet';
 import type { AppState } from './index';
 import type { WorksheetsState } from './worksheets';
+import { keepSortFilter } from './after-save';
 import type { Selection, Tab } from './types';
 import { defaultSheetName, STICKY_COL_KEY, STICKY_KEY } from './defaults';
 import { getLocale, t } from '../i18n';
@@ -23,8 +24,7 @@ import { planAxisMove } from './axis-move';
 import { broughtFormats, type CopiedCells, formatIn, pastedCells, styleOps } from './entered';
 import { insertedLinks } from './links';
 import { deletionSnapshots, formulaRewrites, type StructuralRewrites } from './structural-rewrites';
-import { filterAfterRowBlocksDeleted, validateFilter, type SheetFilter } from '../../core/workbook/filter';
-import { validateSort } from '../../core/workbook/sort';
+import { filterAfterRowBlocksDeleted, type SheetFilter } from '../../core/workbook/filter';
 
 /**
  * Structural operations on RSF spreadsheet documents — row/column insert and
@@ -546,30 +546,6 @@ export class StructuralOpsState {
   }
 
   /**
-   * After a successful save, the saved byte sequence becomes the new
-   * baseline document and the history is cleared.
-   */
-  setBaseline(tab: Tab, doc: EditorDocument, keepView: boolean, savedEdits: Tab['savedEdits']): void {
-    if (keepView && isCsv(tab.doc) && isCsv(doc)) {
-      keepSortFilter(tab.doc, doc);
-    }
-    tab.doc = doc;
-    tab.savedEdits = savedEdits;
-    tab.history.clear();
-    this.state.clampSelection(tab);
-    this.state.emit('doc');
-  }
-
-  /** Mark an RSF tab saved (its in-memory document is the baseline). */
-  markTabSaved(tab: Tab): void {
-    if (isWorkbook(tab.doc)) {
-      tab.doc.markSaved();
-      tab.history.clear();
-      this.state.emit('doc');
-    }
-  }
-
-  /**
    * Turn wrapping on/off for the active tab. Purely visual: it never changes
    * document content, CSV bytes, or the dirty state. A worksheet remembers the
    * choice (the narrowest level, so it wins) for persistence with the next
@@ -778,21 +754,4 @@ function workbookOfTable(
   if (tab.wrapCells) doc.displayWrap = true;
   doc.name = name;
   return doc;
-}
-
-/**
- * Carry a CSV table's sort and filter over to the document that replaces it
- * (the saved table, or the workbook it was converted to), when they still
- * fit its rows and columns.
- */
-function keepSortFilter(from: LosslessDocument, to: EditorDocument): void {
-  const filter = from.filter && validateFilter(from.filter, to.rowCount, to.columnCount) ? from.filter : null;
-  const sort = from.sort && validateSort(from.sort, to.rowCount, to.columnCount) ? from.sort : null;
-  if (isCsv(to)) {
-    to.filter = filter;
-    to.sort = sort;
-  } else if (isWorkbook(to)) {
-    to.setFilterStateOn(undefined, filter);
-    to.activeSheet.sort = sort;
-  }
 }

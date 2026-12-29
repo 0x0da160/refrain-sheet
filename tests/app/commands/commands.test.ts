@@ -273,7 +273,11 @@ describe('saving', () => {
     expect(ok).toBe(true);
     expect(decodeBytes(fake.written()!, 'utf-8')).toBe('X,b\n');
     expect(tab.doc.isDirty).toBe(false);
-    expect(tab.history.canUndo).toBe(false);
+    // Undo reaches past the save, and the next save writes what it brought back.
+    state.undo(tab);
+    expect(tab.doc.isDirty).toBe(true);
+    expect(await commands.save(tab, KEEP)).toBe(true);
+    expect(decodeBytes(fake.written()!, 'utf-8')).toBe('a,b\n');
   });
 
   describe('the edited cells before saving', () => {

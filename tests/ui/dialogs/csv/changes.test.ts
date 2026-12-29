@@ -11,8 +11,9 @@ import { AppState } from '../../../../src/app/state';
 import { getLocale, setLocale, t } from '../../../../src/app/i18n';
 import { Dialogs } from '../../../../src/ui/dialogs';
 import { shimDialogElement } from '../../../support/dialog-shim';
-import { deleteRows, doc, utf8 } from '../../../support/helpers';
+import { deleteRows, doc, saved, utf8 } from '../../../support/helpers';
 import type { LosslessDocument } from '../../../../src/core/csv/lossless-document';
+import { savedDocument } from '../../../../src/core/csv/saved-document';
 
 function csvTab(csv: string | Uint8Array, edits: Array<[number, number, string]>) {
   const csvDoc = doc(csv);
@@ -82,6 +83,28 @@ describe('edited cells before saving', () => {
     expect(dialog.querySelector('.csv-changes-empty')?.textContent).toBe('(empty)');
     button(dialog, t('dialog.close')).click();
     await expect(choice).resolves.toBeNull();
+  });
+
+  it('says which rows Undo brought back from before the last save, and makes no change record of them', async () => {
+    const state = new AppState();
+    const tab = state.addTab('data.csv', doc('a\n1\n2\n'), null);
+    state.deleteRows(tab, 1, 1);
+    const edited = tab.doc as LosslessDocument;
+    state.tableSaved(tab, savedDocument(edited, saved(edited)), null);
+    state.undo(tab);
+    const choice = new Dialogs().reviewCsvChanges(
+      tab,
+      vi.fn(async () => null),
+    );
+    const dialog = openDialog();
+    expect(effectLines(dialog)[1]).toBe(
+      'Rows brought back: 1, deleted before the last save and now written back where they were',
+    );
+    expect(dialog.textContent).toContain(t('csvChanges.exportNoRestored', { n: '1' }));
+    expect(button(dialog, t('csvChanges.record')).disabled).toBe(true);
+    expect(dialog.textContent).toContain(t('csvChanges.recordRestoredRows'));
+    button(dialog, t('dialog.close')).click();
+    await choice;
   });
 
   it('goes to a cell from its position, or saves', async () => {

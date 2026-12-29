@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { nestedJson, readRecords } from '../../../src/core/csv/jsonl';
 import { LosslessDocument } from '../../../src/core/csv/lossless-document';
 import { saveEffect } from '../../../src/core/csv/save-preview';
+import { savedDocument } from '../../../src/core/csv/saved-document';
 import { KEEP_SAVE_OPTIONS } from '../../../src/core/csv/serializer';
 import { concat, enc, saved, utf8 } from '../../support/helpers';
 
@@ -223,13 +224,14 @@ describe('saving a JSONL file', () => {
   it('reads the saved file with the same columns, even one whose key is gone', () => {
     const doc = open('{"b":1}\n{"a":2,"b":3}\n');
     doc.deleteRecords(Uint32Array.of(1));
-    const again = doc.reread(saved(doc));
+    const again = savedDocument(doc, saved(doc)).doc;
     expect(rowsOf(again)).toEqual([
       ['b', 'a'],
       ['3', '2'],
     ]);
-    again.deleteRecords(Uint32Array.of(1));
-    expect(rowsOf(again.reread(saved(again)))).toEqual([['b', 'a']]);
+    // The deleted line is kept for Undo, so the one that is left is still the second.
+    again.deleteRecords(Uint32Array.of(2));
+    expect(rowsOf(savedDocument(again, saved(again)).doc)).toEqual([['b', 'a']]);
   });
 
   it('gives the saved file the values the table shows, whatever was edited', async () => {
@@ -250,7 +252,7 @@ describe('saving a JSONL file', () => {
             doc.setValue(1 + (row % objects.length), col % doc.columnCount, text);
           }
           const shown = rowsOf(doc);
-          const again = rowsOf(doc.reread(saved(doc)));
+          const again = rowsOf(savedDocument(doc, saved(doc)).doc);
           shown.forEach((cells, r) =>
             cells.forEach((text, c) => {
               const back = again[r][c];

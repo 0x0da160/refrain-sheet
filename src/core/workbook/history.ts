@@ -27,6 +27,8 @@ export interface CellChange {
   col: number;
   before: string | null;
   after: string | null;
+  /** The bytes a CSV file has for `before`, when that is a value Undo brought back from before a save. */
+  beforeBytes?: Uint8Array;
 }
 
 /** One cell's style change inside a history operation (RSF documents only). */
@@ -275,6 +277,15 @@ export interface HistoryEntry {
    * worksheet the user is not looking at.
    */
   sheetId?: string;
+  /**
+   * On a CSV document: how many saves that rewrote cells came before the
+   * entry was made. A `null` value in it means the value the file had then,
+   * which Undo asks for when a save has rewritten the cell since
+   * (`LosslessDocument.restoreOriginal`).
+   */
+  savesBefore?: number;
+  /** This is the undoing of an entry made before the last save (`undone-entry.ts`), not something done. */
+  undone?: true;
 }
 
 /** Convenience constructor for the common single-op cell-change entry. */
@@ -319,18 +330,44 @@ function isEmpty(entry: HistoryEntry): boolean {
   });
 }
 
+/** Steps from before a save are kept until they hold this many changed cells together; then the oldest go. */
+const KEPT_CELLS = 500_000;
+
+/** About how many cells `entry` keeps in memory. */
+function cellsIn({ ops }: HistoryEntry): number {
+  let cells = 0;
+  for (const op of ops) {
+    if (op.type === 'cells' || op.type === 'styles' || op.type === 'comments') {
+      cells += op.changes.length;
+    } else if (op.type === 'rows' || op.type === 'cols') {
+      cells += op.data.reduce((total, line) => total + line.length, 0);
+    } else if (op.type === 'csvRows') {
+      cells += op.records.length;
+    }
+  }
+  return cells;
+}
+
+const swapsDocument = ({ ops }: HistoryEntry): boolean => ops.some(({ type }) => type === 'csvStructure');
+
 /**
  * Undo/redo stacks over document operations. Multi-cell operations such as
  * Replace All, range paste, or a row deletion with its formula-reference
  * rewrites are pushed as a single entry, so one Undo undoes the whole
- * operation atomically.
+ * operation atomically. A save keeps them, so Undo reaches past it.
  */
 export class History {
   private undoStack: HistoryEntry[] = [];
   private redoStack: HistoryEntry[] = [];
   /**
+   * What leads from the file as last saved to the document as it is: each
+   * entry `did` since then, or, for one made before the save and undone since,
+   * what its undoing did.
+   */
+  private sinceSave: Array<{ entry: HistoryEntry; did: HistoryEntry }> = [];
+  /**
    * Entries undone and not redone since. Kept apart from the stacks, so an
-   * entry a save cleared from history still reads as done, while one undone
+   * entry cleared from history still reads as done, while one undone
    * before a new edit dropped it from the redo stack stays undone for good.
    */
   private readonly undone = new WeakSet<HistoryEntry>();
@@ -341,6 +378,7 @@ export class History {
     }
     this.undoStack.push(entry);
     this.redoStack = [];
+    this.sinceSave.push({ entry, did: entry });
   }
 
   get canUndo(): boolean {
@@ -356,23 +394,39 @@ export class History {
     return this.undoStack;
   }
 
+  /** What was done since the last save, in order: the undoing of entries made before it is among them. */
+  get changesSinceSave(): HistoryEntry[] {
+    return this.sinceSave.map(({ did }) => did);
+  }
+
   /** The entry the next Undo would undo, or null. */
   get latest(): HistoryEntry | null {
     return this.undoStack[this.undoStack.length - 1] ?? null;
   }
 
-  /** Whether `entry` was undone and not redone since (a save's clear does not undo anything). */
+  /** Whether `entry` was undone and not redone since (clearing the history does not undo anything). */
   isUndone(entry: HistoryEntry): boolean {
     return this.undone.has(entry);
   }
 
-  undo(): HistoryEntry | null {
+  /**
+   * Take back the latest entry. `undoing` makes what that does to the
+   * document out of an entry made before the last save; it is asked before
+   * anything is changed.
+   */
+  undo(undoing = (entry: HistoryEntry): HistoryEntry => ({ ...entry, undone: true })): HistoryEntry | null {
     const entry = this.undoStack.pop();
     if (!entry) {
       return null;
     }
     this.redoStack.push(entry);
     this.undone.add(entry);
+    const last = this.sinceSave[this.sinceSave.length - 1];
+    if (last?.did === entry) {
+      this.sinceSave.pop();
+    } else {
+      this.sinceSave.push({ entry, did: undoing(entry) });
+    }
     return entry;
   }
 
@@ -383,11 +437,37 @@ export class History {
     }
     this.undoStack.push(entry);
     this.undone.delete(entry);
+    const last = this.sinceSave[this.sinceSave.length - 1];
+    if (last?.entry === entry && last.did !== entry) {
+      this.sinceSave.pop();
+    } else {
+      this.sinceSave.push({ entry, did: entry });
+    }
     return entry;
+  }
+
+  /**
+   * The document was saved. Its entries stay, so Undo reaches past the save,
+   * except for the oldest ones when they hold very much, and for those up to
+   * a change of the rows or columns of a new CSV: that one swaps the whole
+   * document for another, which has nothing to do with the file by now.
+   */
+  saved(): void {
+    this.sinceSave = [];
+    let from = this.undoStack.length;
+    for (let cells = 0; from > 0; from--) {
+      const entry = this.undoStack[from - 1];
+      cells += cellsIn(entry);
+      if (cells > KEPT_CELLS || swapsDocument(entry)) break;
+    }
+    this.undoStack = this.undoStack.slice(from);
+    const swap = this.redoStack.map(swapsDocument).lastIndexOf(true);
+    this.redoStack = this.redoStack.slice(swap + 1);
   }
 
   clear(): void {
     this.undoStack = [];
     this.redoStack = [];
+    this.sinceSave = [];
   }
 }

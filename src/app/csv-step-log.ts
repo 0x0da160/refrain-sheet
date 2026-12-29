@@ -6,8 +6,8 @@
  * file, each tool of Check Import's Fix Cells, and each step of a
  * saved-steps run, in the order they were done. A step leaves the list when
  * its history entry is undone and comes back when it is redone; saving the
- * file, which clears history, keeps the list, so steps can still be saved
- * after the file is.
+ * file keeps the list, also where that clears the history, so steps can
+ * still be saved after the file is.
  *
  * Kept per tab for the session only, never written anywhere.
  */

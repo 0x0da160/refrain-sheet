@@ -34,6 +34,8 @@ export interface SaveEffect {
   editedCells: number;
   /** Rows left out of the file; every other row keeps its bytes. */
   deletedRows: number;
+  /** Rows written back that the file does not have now: Undo brought them back from before the last save. */
+  restoredRows: number;
   encoding: { from: EncodingId; to: EncodingId };
   /** Whether the file starts with a BOM, now and after the save. */
   bom: { from: boolean; to: boolean };
@@ -66,6 +68,7 @@ export function saveEffect(doc: LosslessDocument, options: SaveOptions): SaveEff
   return {
     editedCells: doc.editCount,
     deletedRows: doc.deletedRowCount,
+    restoredRows: doc.restoredRowCount,
     encoding: { from: doc.encoding, to },
     bom: { from: bomFrom, to: bomTo },
     lineEndingsTo: changedLineEnding(doc, options.lineEnding),

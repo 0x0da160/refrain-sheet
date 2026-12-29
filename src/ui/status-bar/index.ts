@@ -324,7 +324,7 @@ export class StatusBar {
     this.place('kind', el('span', { className: 'doc-kind', text: t(`status.doc.${format}`) }), placed);
     this.place('format', csvFormatItem(doc, isJsonFormat(format), this.commands), placed);
     this.place('size', el('span', { text: formatFileSize(doc.bytes.length) }), placed);
-    if (doc.editCount > 0 || doc.deletedRowCount > 0) {
+    if (doc.isDirty) {
       this.place('edits', editsItem(doc, this.commands), placed);
     }
     this.placeSortFilter(tab, placed);

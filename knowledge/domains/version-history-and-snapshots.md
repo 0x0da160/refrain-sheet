@@ -13,11 +13,11 @@ generated:
 # Version history and snapshots
 
 Not to be confused with [Undo/Redo](undo-redo-and-history.md), whose
-history is in-memory only and clears on save: version history is a
-per-file, **on by default** setting that records a **snapshot** of the
+history is in-memory only and ends when the file is closed: version history
+is a per-file, **on by default** setting that records a **snapshot** of the
 file's content on every successful save that changed something, stored
-inside the `.rsf` container itself, so past states survive after save and
-reload.
+inside the `.rsf` container itself, so past states survive closing and
+reopening the file.
 
 A save that changes nothing since the newest snapshot adds none
 (`VersionHistory.record`). Everything the file stores counts as a change:

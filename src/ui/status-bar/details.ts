@@ -78,6 +78,9 @@ function editRows(doc: LosslessDocument): DetailRow[] {
   if (doc.deletedRowCount > 0) {
     rows.push([t('status.detail.deletedRows'), count(doc.deletedRowCount), action]);
   }
+  if (doc.restoredRowCount > 0) {
+    rows.push([t('status.detail.restoredRows'), count(doc.restoredRowCount), action]);
+  }
   return rows;
 }
 

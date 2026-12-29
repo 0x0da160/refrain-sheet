@@ -147,6 +147,8 @@ export interface JsonlEdit {
   record: number;
   col: number;
   value: string;
+  /** The JSON to write for it instead of `value`, as it stands; empty to leave the key out of the record. */
+  bytes?: Uint8Array;
 }
 
 /** Why a file does not open as a table. `line` counts from 1. */
@@ -326,7 +328,7 @@ export class JsonlTable {
     const out: JsonlEdit[] = [];
     for (const [record, changes] of byRecord(edits)) {
       const members = this.readRecord(record);
-      for (const edit of changes) {
+      for (const edit of changes.filter(({ bytes }) => bytes === undefined)) {
         const type = this.typeOf(members.get(edit.col));
         if (type !== STRING && type !== NULL && edit.value !== '' && encodeAs(edit.value, type) === null) {
           out.push(edit);
@@ -418,6 +420,15 @@ export class JsonlTable {
     return [start, records[records.length - 1]];
   }
 
+  /** The JSON of a cell's value as the file writes it; empty when the record does not have the key. */
+  valueBytes(record: number, col: number): Uint8Array {
+    const member = this.readRecord(record).get(col);
+    const { valueStart, valueEnd } = this.scanner;
+    return member === undefined
+      ? new Uint8Array(0)
+      : this.bytes.subarray(valueStart[member], valueEnd[member]);
+  }
+
   /** Read a record; the member that holds each column's value. */
   private readRecord(record: number): Map<number, number> {
     const at = (record - 1) * RECORD_STRIDE;
@@ -441,6 +452,7 @@ export class JsonlTable {
     const open = bytes.indexOf(OPEN_BRACE, records[at]) + 1;
     const replaced: Array<{ start: number; end: number; text: string }> = [];
     const added: string[] = [];
+    const gone = new Set<number>();
     const { count, keyStart, keyEnd, valueStart, valueEnd } = scanner;
     // A new member is spaced as the record's first ones are.
     const slice = (start: number, end: number): string => decodeBytes(bytes.subarray(start, end), 'utf-8');
@@ -450,18 +462,35 @@ export class JsonlTable {
       count > 1
         ? slice(valueEnd[0], keyStart[1])
         : `,${indent.includes('\n') ? indent : colon.endsWith(' ') ? ' ' : ''}`;
-    for (const { col, value } of changes) {
+    for (const { col, value, bytes: json } of changes) {
       const member = members.get(col);
-      const text = this.encodeValue(value, this.typeOf(member), this.columns.types[col]);
+      if (json?.length === 0) {
+        if (member !== undefined) gone.add(member);
+        continue;
+      }
+      const text = json
+        ? decodeBytes(json, 'utf-8')
+        : this.encodeValue(value, this.typeOf(member), this.columns.types[col]);
       if (member !== undefined) {
         replaced.push({ start: valueStart[member], end: valueEnd[member], text });
       } else {
         added.push(`${this.encodeString(this.keys[col])}${colon}${text}`);
       }
     }
+    // A member goes with the comma before it, or with the one after it while none stays before it.
+    let stays = 0;
+    for (let i = 0; i < count; i++) {
+      if (!gone.has(i)) {
+        stays += 1;
+      } else if (stays > 0) {
+        replaced.push({ start: valueEnd[i - 1], end: valueEnd[i], text: '' });
+      } else {
+        replaced.push({ start: keyStart[i], end: i + 1 < count ? keyStart[i + 1] : valueEnd[i], text: '' });
+      }
+    }
     if (added.length > 0) {
       const after = count > 0 ? valueEnd[count - 1] : open;
-      replaced.push({ start: after, end: after, text: (count > 0 ? comma : '') + added.join(comma) });
+      replaced.push({ start: after, end: after, text: (stays > 0 ? comma : '') + added.join(comma) });
     }
     replaced.sort((a, b) => a.start - b.start || a.end - b.end);
     const out = new ByteWriter(records[at + 1] - records[at] + 64);

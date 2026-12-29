@@ -4,7 +4,6 @@ import {
   FLAG_MALFORMED,
   FLAG_QUOTED,
   RECORD_STRIDE,
-  materializeDiagnostics,
   asciiString,
   detectDelimiter,
   unescapeQuotedBytes,
@@ -25,7 +24,10 @@ import {
 } from './encoding';
 import { countLeadingNoteRows } from './leading-notes';
 import { readRecords, type JsonlEdit, type JsonlProblem, type JsonlTable } from './jsonl';
+import { ReplacedFields } from './replaced-fields';
 import { deletedRanges, deletionProblem, type RowDeletionCheck } from './row-deletion';
+import { RowOverlay } from './row-overlay';
+import { TableProblems } from './table-problems';
 import { utf16ToTableBytes } from './utf16';
 import type { SheetFilter } from '../workbook/filter';
 import type { SheetSort } from '../workbook/sort';
@@ -49,6 +51,27 @@ export interface RecordSpan {
   fieldCount: number;
 }
 
+/** An edited cell in the rows that remain. */
+export interface CellEdit {
+  row: number;
+  col: number;
+  value: string;
+  /**
+   * What a save writes for it, when Undo went back past a save: the bytes the
+   * file had for this cell before. Without them a save writes `value`.
+   */
+  bytes?: Uint8Array;
+}
+
+/** What is known of the file while the document holds rows that an earlier save left out of it. */
+interface FileFacts {
+  bytes: Uint8Array;
+  lineEndings: ParsedIndex['lineEndings'];
+  hasFinalNewline: boolean;
+  /** Its rows of notes above the table. */
+  notes: number;
+}
+
 /** Cap on the number of lazily materialized FieldNodes kept in memory. */
 const FIELD_CACHE_LIMIT = 100_000;
 
@@ -57,11 +80,17 @@ const FIELD_CACHE_LIMIT = 100_000;
  * edits are stored as an overlay keyed by cell position, so a document with
  * no edits can always be saved as the exact original byte sequence.
  *
- * Deleted rows are a second overlay: a flag per record of the original
- * parse. Every public row number is a *visible* row — the rows that remain,
+ * Deleted rows are a second overlay (`row-overlay.ts`): a flag per record of
+ * the original parse. Every public row number is a *visible* row — the rows that remain,
  * numbered from 0 — so callers never see a deleted row. Edits are keyed by
  * the original record, so an edit in a deleted row comes back when the row
  * is restored (see knowledge/domains/csv-preservation-guarantee.md).
+ *
+ * A save starts a new document from the file it wrote, which goes on from
+ * the one before so that Undo reaches past the save: it knows what the
+ * rewritten cells held ({@link restoreOriginal}) and keeps the deleted rows,
+ * marked as not being in the file ({@link leaveOut}). `saved-document.ts`
+ * makes it.
  *
  * Structure comes from the byte-level engine (Rust/WASM, with a JS fallback)
  * as flat offset arrays; cell values are decoded lazily so files with
@@ -78,8 +107,8 @@ const FIELD_CACHE_LIMIT = 100_000;
  */
 export class LosslessDocument {
   readonly kind = 'csv' as const;
-  /** The file, exactly as read. */
-  readonly bytes: Uint8Array;
+  /** The bytes the table was read from: {@link bytes}, with the rows an earlier save left out still in place. */
+  readonly sourceBytes: Uint8Array;
   /** What the engine reads: `bytes`, or for a UTF-16 file its UTF-8 form, or for a JSONL file or a JSON array its table. */
   readonly tableBytes: Uint8Array;
   /** The encoding of the file. */
@@ -90,8 +119,6 @@ export class LosslessDocument {
   readonly jsonl: JsonlTable | null;
   readonly hasBom: boolean;
   readonly delimiter: DelimiterId;
-  readonly lineEndings: ParsedIndex['lineEndings'];
-  readonly hasFinalNewline: boolean;
   readonly bomLength: number;
   /** Highest field count over all records of the original parse. */
   private readonly allColumnCount: number;
@@ -109,18 +136,19 @@ export class LosslessDocument {
   private revision = 0;
 
   private readonly index: ParsedIndex;
+  private readonly rows: RowOverlay;
+  private file: FileFacts | null = null;
   private readonly edits = new Map<string, string>();
+  /** The bytes of the edits that have their own (see {@link CellEdit}). */
+  private readonly editBytes = new Map<string, Uint8Array>();
+  /** What each save this document goes on from rewrote, oldest first. */
+  private replaced: readonly ReplacedFields[] = [];
+  /** How many of them were in another encoding, so that their bytes mean nothing in the file as it is now. */
+  private bytesHoldFrom = 0;
   private readonly fieldCache = new Map<number, FieldNode>();
-  private diagnosticsCache: Diagnostic[] | null = null;
-  private diagnosticsByField: Map<string, Diagnostic[]> | null = null;
   private undecodableCache: boolean | null = null;
-  /** One flag per record (original numbering), 1 when deleted; null until a row is deleted. */
-  private deletedFlags: Uint8Array | null = null;
-  private deletedTotal = 0;
-  /** Visible row → record while any row is deleted (rebuilt lazily). */
-  private survivorsCache: Uint32Array | null = null;
   private columnCountCache: number | null = null;
-  private liveDiagnosticsCache: Diagnostic[] | null = null;
+  private problems: TableProblems;
   /**
    * Rows of notes above the table in the original parse (`countLeadingNoteRows`):
    * the field-count check measures rows against the row after them.
@@ -135,7 +163,7 @@ export class LosslessDocument {
   ) {
     const jsonl = 'tableBytes' in source ? source : null;
     const tableBytes = 'tableBytes' in source ? source.tableBytes : source;
-    this.bytes = bytes;
+    this.sourceBytes = bytes;
     this.tableBytes = tableBytes;
     this.jsonl = jsonl;
     this.encoding = interpretation.encoding;
@@ -145,8 +173,7 @@ export class LosslessDocument {
     const engine = getCsvEngine();
     this.engineName = engine.name;
     this.index = engine.parseIndex(tableBytes, this.delimiter, this.tableEncoding === 'utf-8');
-    this.lineEndings = (jsonl ?? this.index).lineEndings;
-    this.hasFinalNewline = (jsonl ?? this.index).hasFinalNewline;
+    this.rows = new RowOverlay(this.index.records.length / RECORD_STRIDE);
     this.bomLength = jsonl ? (this.hasBom ? 3 : 0) : this.index.bomLength;
     let maxFields = 0;
     const records = this.index.records;
@@ -155,6 +182,7 @@ export class LosslessDocument {
     }
     this.allColumnCount = maxFields;
     this.noteRecords = jsonl ? 0 : countLeadingNoteRows(tableBytes, this.index);
+    this.problems = new TableProblems(this.index, this.rows, this.noteRecords);
   }
 
   static fromBytes(bytes: Uint8Array, interpretation?: Partial<DocumentInterpretation>): LosslessDocument {
@@ -189,20 +217,110 @@ export class LosslessDocument {
     return { ok: true, doc: new LosslessDocument(bytes, interpretation, read.table) };
   }
 
+  /** The file, exactly as read or as last saved. */
+  get bytes(): Uint8Array {
+    return this.file?.bytes ?? this.sourceBytes;
+  }
+
+  get lineEndings(): ParsedIndex['lineEndings'] {
+    return (this.file ?? this.jsonl ?? this.index).lineEndings;
+  }
+
+  get hasFinalNewline(): boolean {
+    return (this.file ?? this.jsonl ?? this.index).hasFinalNewline;
+  }
+
+  /** This document with every row back, the ones an earlier save left out too, and the edits made in them. */
+  withEveryRow(): LosslessDocument {
+    const all = new LosslessDocument(this.sourceBytes, this, this.jsonl ?? this.tableBytes);
+    this.edits.forEach((value, key) => all.edits.set(key, value));
+    this.editBytes.forEach((bytes, key) => all.editBytes.set(key, bytes));
+    return all;
+  }
+
   /**
-   * The document a save of this one wrote as `bytes`, in `encoding`: read as
-   * this one was, with the same delimiter, or the same columns in a JSONL file or a JSON array.
+   * Take the rows `records` as not being in the file, which is `file`: they
+   * stay here only for Undo to bring back. For a document a save starts.
    */
-  reread(bytes: Uint8Array, encoding: EncodingId = this.encoding): LosslessDocument {
-    if (this.jsonl === null) {
-      return LosslessDocument.fromBytes(bytes, { encoding, delimiter: this.delimiter });
+  leaveOut(records: Uint32Array, file: LosslessDocument): void {
+    this.rows.delete(records);
+    this.rows.markAbsent();
+    const { bytes, lineEndings, hasFinalNewline, noteRecords: notes } = file;
+    this.file = { bytes, lineEndings, hasFinalNewline, notes };
+    this.problems = new TableProblems(this.index, this.rows, this.rows.recordOfFileRow(notes));
+    this.rowsChanged();
+  }
+
+  /**
+   * Go on from `doc`, whose edits a save wrote into the file this document
+   * is: remember what the cells it rewrote held. `keepsBytes` tells that the
+   * file is still in the encoding it was, so the old bytes still fit it.
+   */
+  goOnFrom(doc: LosslessDocument, keepsBytes: boolean): void {
+    const cells = Array.from(doc.edits.keys(), (key) => {
+      const [record, col] = key.split(',').map(Number);
+      const field = doc.fieldIndexOf(record, col);
+      return { record, col, value: doc.decodeField(field), bytes: doc.originalBytes(record, col) };
+    });
+    // A save that rewrote nothing leaves every value the file had where it was.
+    this.replaced =
+      cells.length === 0 && keepsBytes ? doc.replaced : [...doc.replaced, ReplacedFields.from(cells)];
+    this.bytesHoldFrom = keepsBytes ? doc.bytesHoldFrom : this.replaced.length;
+  }
+
+  /** How many saves that rewrote cells came before: what an undo entry notes for {@link restoreOriginal}. */
+  get savesBefore(): number {
+    return this.replaced.length;
+  }
+
+  /** Edited cells in all rows, deleted ones included. */
+  get overlaySize(): number {
+    return this.edits.size;
+  }
+
+  /** The bytes of a cell in the file: a field of the CSV, or a value of a JSON record (none for a key it has not). */
+  private originalBytes(record: number, col: number): Uint8Array {
+    if (this.jsonl !== null) {
+      return this.jsonl.valueBytes(record, col);
     }
-    const { format, keys } = this.jsonl;
-    const read = LosslessDocument.fromRecords(bytes, format, keys);
-    if (!read.ok) {
-      throw new Error(`the saved ${format} file does not read back (${read.problem.kind})`);
+    const f = this.fieldIndexOf(record, col) * FIELD_STRIDE;
+    return this.tableBytes.subarray(this.index.fields[f], this.index.fields[f + 1]);
+  }
+
+  /**
+   * Set a cell back to what the file held for it when `savesBefore` saves
+   * had been made. That is the file's own value, unless a save since then
+   * rewrote the cell: then the old value is an edit, saved as the very bytes
+   * the file had.
+   */
+  restoreOriginal(row: number, col: number, savesBefore: number): void {
+    const record = this.rows.recordOf(row);
+    for (let i = savesBefore; i < this.replaced.length; i++) {
+      const old = this.replaced[i].get(record, col);
+      if (old !== null) {
+        this.restoreValue(row, col, old.value, old.bytes, i);
+        return;
+      }
     }
-    return read.doc;
+    this.revert(row, col);
+  }
+
+  /** Set a cell to `value`, saved as the `bytes` it had when `savesBefore` saves had been made. */
+  restoreValue(row: number, col: number, value: string, bytes: Uint8Array, savesBefore: number): void {
+    if (savesBefore < this.bytesHoldFrom) {
+      this.setValue(row, col, value);
+      return;
+    }
+    this.revert(row, col);
+    if (!sameBytes(bytes, this.originalBytes(this.rows.recordOf(row), col))) {
+      this.edits.set(this.editKey(row, col), value);
+      this.editBytes.set(this.editKey(row, col), bytes);
+    }
+  }
+
+  /** The bytes a save writes for an edited cell that Undo gave its old ones back; undefined for any other cell. */
+  ownBytes(row: number, col: number): Uint8Array | undefined {
+    return this.editBytes.size === 0 ? undefined : this.editBytes.get(this.editKey(row, col));
   }
 
   /** Reinterpret the same original bytes with a different encoding or delimiter. Edits and deleted rows are not carried over. */
@@ -216,23 +334,28 @@ export class LosslessDocument {
 
   /** Rows that remain: the records of the original parse less the deleted ones. */
   get rowCount(): number {
-    return this.recordCount - this.deletedTotal;
+    return this.rows.rowCount;
   }
 
   /** Records in the original parse, deleted ones included. */
   get recordCount(): number {
-    return this.index.records.length / RECORD_STRIDE;
+    return this.rows.recordCount;
+  }
+
+  /** Rows in the file, as read or as last saved. */
+  get fileRowCount(): number {
+    return this.rows.recordCount - this.rows.absentCount;
   }
 
   /** Highest field count over the rows that remain. */
   get columnCount(): number {
-    if (this.deletedTotal === 0) {
+    if (!this.rows.hidesAny) {
       return this.allColumnCount;
     }
     if (this.columnCountCache === null) {
       const records = this.index.records;
       let max = 0;
-      for (const record of this.survivors()) {
+      for (const record of this.rows.shown()) {
         const count = records[record * RECORD_STRIDE + 5];
         if (count > max) max = count;
       }
@@ -247,19 +370,19 @@ export class LosslessDocument {
    * less one, are notes. 0 when there are none.
    */
   get leadingNoteRows(): number {
-    if (this.deletedFlags === null) {
-      return this.noteRecords;
+    if (this.file !== null && this.rows.restoredCount === 0 && this.rows.deletedCount === 0) {
+      return this.file.notes;
     }
     let rows = 0;
     for (let record = 0; record < this.noteRecords; record++) {
-      if (this.deletedFlags[record] === 0) rows += 1;
+      if (!this.rows.isDeleted(record)) rows += 1;
     }
     return rows;
   }
 
   /** Number of fields in one row (0 for out-of-range rows). */
   fieldCount(row: number): number {
-    const record = this.recordOf(row);
+    const record = this.rows.recordOf(row);
     if (record < 0 || record >= this.recordCount) {
       return 0;
     }
@@ -268,7 +391,7 @@ export class LosslessDocument {
 
   /** Byte spans of one row's record in the table bytes, including its terminator. */
   recordSpan(row: number): RecordSpan | null {
-    const record = this.recordOf(row);
+    const record = this.rows.recordOf(row);
     if (record < 0 || record >= this.recordCount) {
       return null;
     }
@@ -295,81 +418,17 @@ export class LosslessDocument {
    * stand above it (`countLeadingNoteRows`), until the next save reparses.
    */
   get diagnostics(): Diagnostic[] {
-    const all = this.originalDiagnostics();
-    if (this.deletedTotal === 0) {
-      return all;
-    }
-    this.liveDiagnosticsCache ??= all.flatMap((d) => {
-      const row = this.rowOfRecord(d.row - 1);
-      return row < 0 ? [] : [{ ...d, row: row + 1 }];
-    });
-    return this.liveDiagnosticsCache;
+    return this.problems.shown;
   }
 
-  private originalDiagnostics(): Diagnostic[] {
-    if (!this.diagnosticsCache) {
-      const parsed = materializeDiagnostics(this.index);
-      // The engines count every row against row 1. With notes above the
-      // table, row 1 is a note: count the table's rows against its first
-      // row instead, and the notes against nothing. The engines report
-      // field counts after every other diagnostic, so the order holds.
-      this.diagnosticsCache =
-        this.noteRecords === 0
-          ? parsed
-          : [
-              ...parsed.filter((d) => d.type !== 'inconsistent-field-count'),
-              ...this.tableFieldCountDiagnostics(),
-            ];
-    }
-    return this.diagnosticsCache;
-  }
-
-  /** Field-count mismatches against the table's first row, the one after the notes. */
-  private tableFieldCountDiagnostics(): Diagnostic[] {
-    const records = this.index.records;
-    const total = this.recordCount;
-    const first = this.noteRecords;
-    const expected = records[first * RECORD_STRIDE + 5];
-    const out: Diagnostic[] = [];
-    for (let record = first + 1; record < total; record++) {
-      const actual = records[record * RECORD_STRIDE + 5];
-      if (actual !== expected) {
-        out.push({
-          row: record + 1,
-          column: 1,
-          type: 'inconsistent-field-count',
-          expected,
-          actual,
-          reference: first + 1,
-        });
-      }
-    }
-    return out;
-  }
-
-  /** Number of structural diagnostics (without materializing them while no row is deleted and no notes stand above the table). */
+  /** Number of structural diagnostics (cheap while no row is deleted and no notes stand above the table). */
   get diagnosticCount(): number {
-    return this.deletedTotal === 0 && this.noteRecords === 0
-      ? this.index.diagnostics.length / 5
-      : this.diagnostics.length;
+    return this.problems.count;
   }
 
   /** Structural diagnostics attached to one field (row/col are 0-based). */
   getFieldDiagnostics(row: number, col: number): Diagnostic[] {
-    if (!this.diagnosticsByField) {
-      const map = new Map<string, Diagnostic[]>();
-      for (const d of this.originalDiagnostics()) {
-        const key = `${d.row - 1},${d.column - 1}`;
-        const list = map.get(key);
-        if (list) {
-          list.push(d);
-        } else {
-          map.set(key, [d]);
-        }
-      }
-      this.diagnosticsByField = map;
-    }
-    return this.diagnosticsByField.get(`${this.recordOf(row)},${col}`) ?? [];
+    return this.problems.of(this.rows.recordOf(row), col);
   }
 
   /**
@@ -377,7 +436,7 @@ export class LosslessDocument {
    * value is decoded on demand and cached (bounded cache).
    */
   getField(row: number, col: number): FieldNode | null {
-    const fieldIndex = this.fieldIndexOf(this.recordOf(row), col);
+    const fieldIndex = this.fieldIndexOf(this.rows.recordOf(row), col);
     if (fieldIndex < 0) {
       return null;
     }
@@ -440,58 +499,9 @@ export class LosslessDocument {
     return records[base + 4] + col;
   }
 
-  /**
-   * The record (original numbering) shown at visible `row`. While no row is
-   * deleted this is `row` itself, unchecked (callers bound it); otherwise -1
-   * outside the rows.
-   */
-  private recordOf(row: number): number {
-    if (this.deletedTotal === 0) {
-      return row;
-    }
-    return row >= 0 && row < this.rowCount ? this.survivors()[row] : -1;
-  }
-
-  /** The visible row showing `record`, or -1 when it is deleted or out of range. */
-  private rowOfRecord(record: number): number {
-    if (record < 0 || record >= this.recordCount) {
-      return -1;
-    }
-    if (this.deletedTotal === 0) {
-      return record;
-    }
-    if (this.deletedFlags![record] !== 0) {
-      return -1;
-    }
-    const survivors = this.survivors();
-    let lo = 0;
-    let hi = survivors.length - 1;
-    while (lo <= hi) {
-      const mid = (lo + hi) >>> 1;
-      if (survivors[mid] < record) lo = mid + 1;
-      else if (survivors[mid] > record) hi = mid - 1;
-      else return mid;
-    }
-    return -1;
-  }
-
-  /** The records that remain, in order (only while some row is deleted). */
-  private survivors(): Uint32Array {
-    if (!this.survivorsCache) {
-      const flags = this.deletedFlags!;
-      const out = new Uint32Array(this.rowCount);
-      let n = 0;
-      for (let record = 0; record < flags.length; record++) {
-        if (flags[record] === 0) out[n++] = record;
-      }
-      this.survivorsCache = out;
-    }
-    return this.survivorsCache;
-  }
-
   /** The edit-overlay key of a visible cell: its record and column. */
   private editKey(row: number, col: number): string {
-    return `${this.recordOf(row)},${col}`;
+    return `${this.rows.recordOf(row)},${col}`;
   }
 
   /**
@@ -532,7 +542,7 @@ export class LosslessDocument {
   getOriginalValue(row: number, col: number): string {
     // Value-only reads (whole-sheet scans, conversion, rendering) skip the
     // FieldNode and its cache: decoding is cheaper than the bookkeeping.
-    const fieldIndex = this.fieldIndexOf(this.recordOf(row), col);
+    const fieldIndex = this.fieldIndexOf(this.rows.recordOf(row), col);
     if (fieldIndex < 0) {
       return '';
     }
@@ -566,6 +576,7 @@ export class LosslessDocument {
       return;
     }
     const key = this.editKey(row, col);
+    this.editBytes.delete(key);
     if (value === field.value) {
       this.edits.delete(key);
     } else {
@@ -576,12 +587,7 @@ export class LosslessDocument {
 
   revert(row: number, col: number): void {
     this.edits.delete(this.editKey(row, col));
-    this.revision += 1;
-  }
-
-  /** Drop every value edit. Deleted rows stay deleted. */
-  revertAll(): void {
-    this.edits.clear();
+    this.editBytes.delete(this.editKey(row, col));
     this.revision += 1;
   }
 
@@ -592,19 +598,29 @@ export class LosslessDocument {
 
   /** Edited cells in the rows that remain (an edit in a deleted row is kept but not counted). */
   get editCount(): number {
-    if (this.deletedTotal === 0) {
+    if (!this.rows.hidesAny) {
       return this.edits.size;
     }
     let count = 0;
     for (const key of this.edits.keys()) {
-      if (this.deletedFlags![parseInt(key, 10)] === 0) count += 1;
+      if (!this.rows.isDeleted(parseInt(key, 10))) count += 1;
     }
     return count;
   }
 
   /** Rows deleted since the file was opened (or last saved). */
   get deletedRowCount(): number {
-    return this.deletedTotal;
+    return this.rows.deletedCount;
+  }
+
+  /** Rows that Undo brought back and the file as last saved does not have. */
+  get restoredRowCount(): number {
+    return this.rows.restoredCount;
+  }
+
+  /** Whether a save leaves any record of {@link sourceBytes} out. */
+  get leavesRowsOut(): boolean {
+    return this.rows.hidesAny;
   }
 
   /** The values `record` (original numbering, deleted or not) holds in the file as opened, or [] outside the records. */
@@ -621,32 +637,45 @@ export class LosslessDocument {
     );
   }
 
-  /** The deleted records (original numbering), ascending: what `restoreRecords` takes to bring every row back. */
+  /** The records deleted since the last save, ascending: what `restoreRecords` takes to bring them back. */
   deletedRecords(): Uint32Array {
-    const flags = this.deletedFlags;
-    const out = new Uint32Array(this.deletedTotal);
-    if (!flags) {
-      return out;
-    }
-    let n = 0;
-    for (let record = 0; record < flags.length; record++) {
-      if (flags[record] !== 0) out[n++] = record;
-    }
-    return out;
+    return this.rows.deletedRecords();
   }
 
+  /** The rows that Undo brought back and the file does not have: what `deleteRecords` takes to leave them out again. */
+  restoredRecords(): Uint32Array {
+    return this.rows.restoredRecords();
+  }
+
+  /** Every record a save leaves out, ascending. */
+  leftOutRecords(): Uint32Array {
+    return this.rows.leftOut();
+  }
+
+  /** The rows deleted since the last save: each one's row number in the file, and its record. */
+  listDeletedRows(): Array<{ row: number; record: number }> {
+    const records = this.rows.deletedRecords();
+    return this.rows.fileRowsOf(records).map((row, i) => ({ row, record: records[i] }));
+  }
+
+  /** Whether a save would write other bytes than the file has. */
   get isDirty(): boolean {
-    return this.deletedTotal > 0 || this.edits.size > 0;
+    if (this.rows.deletedCount > 0 || this.rows.restoredCount > 0) {
+      return true;
+    }
+    // An edit in a row that an earlier save left out changes nothing in the file.
+    return this.edits.size > 0 && (this.file === null || this.editCount > 0);
   }
 
-  /** All current edits in the rows that remain as [row, col, value] triples, in row/column order. */
-  listEdits(): Array<{ row: number; col: number; value: string }> {
-    const out: Array<{ row: number; col: number; value: string }> = [];
+  /** All current edits in the rows that remain, in row/column order. */
+  listEdits(): CellEdit[] {
+    const out: CellEdit[] = [];
     for (const [key, value] of this.edits) {
       const [record, col] = key.split(',').map(Number);
-      const row = this.rowOfRecord(record);
+      const row = this.rows.rowOf(record);
       if (row >= 0) {
-        out.push({ row, col, value });
+        const bytes = this.editBytes.get(key);
+        out.push(bytes ? { row, col, value, bytes } : { row, col, value });
       }
     }
     out.sort((a, b) => a.row - b.row || a.col - b.col);
@@ -655,13 +684,13 @@ export class LosslessDocument {
 
   /** The edits of {@link listEdits}, by the record (original numbering) each is in. */
   listRecordEdits(): JsonlEdit[] {
-    return this.listEdits().map(({ row, col, value }) => ({ record: this.recordOf(row), col, value }));
+    return this.listEdits().map(({ row, ...edit }) => ({ record: this.rows.recordOf(row), ...edit }));
   }
 
   /** Edited cells of a JSONL file or a JSON array whose new text no longer fits their value's type, so it becomes text. */
   listJsonlTypeChanges(): Array<{ row: number; col: number }> {
     const changes = this.jsonl?.typeChanges(this.listRecordEdits()) ?? [];
-    return changes.map(({ record, col }) => ({ row: this.rowOfRecord(record), col }));
+    return changes.map(({ record, col }) => ({ row: this.rows.rowOf(record), col }));
   }
 
   /** Edited cells whose original bytes contained undecodable sequences. */
@@ -683,19 +712,19 @@ export class LosslessDocument {
       return { ok: false, reason: 'empty' };
     }
     const total = this.recordCount;
-    const combined = this.deletedFlags ? this.deletedFlags.slice() : new Uint8Array(total);
+    const combined = this.rows.deletedFlags?.slice() ?? new Uint8Array(total);
     const picked: number[] = [];
     for (const row of rows) {
       if (!Number.isInteger(row) || row < 0 || row >= this.rowCount) {
         return { ok: false, reason: 'out-of-range' };
       }
-      const record = this.recordOf(row);
+      const record = this.rows.recordOf(row);
       if (combined[record] === 0) {
         combined[record] = 1;
         picked.push(record);
       }
     }
-    if (this.deletedTotal + picked.length >= total) {
+    if (picked.length >= this.rowCount) {
       return { ok: false, reason: 'all-rows' };
     }
     const reason = deletionProblem(this.tableBytes, this.bomLength > 0, combined, (r) =>
@@ -708,75 +737,47 @@ export class LosslessDocument {
     return { ok: true, records: Uint32Array.from(picked) };
   }
 
-  /**
-   * Delete records (original numbering), as `checkRowDeletion` named them.
-   * Throws when a record is out of range or already deleted: history replays
-   * these in order, so a mismatch is a bug, never something to guess at.
-   */
+  /** Delete records (original numbering), as `checkRowDeletion` named them (see `RowOverlay.delete`). */
   deleteRecords(records: Uint32Array): void {
-    const flags = (this.deletedFlags ??= new Uint8Array(this.recordCount));
-    for (const record of records) {
-      if (record >= flags.length || flags[record] !== 0) {
-        throw new Error(`record ${record} cannot be deleted`);
-      }
-    }
-    for (const record of records) {
-      flags[record] = 1;
-    }
-    this.deletedTotal += records.length;
+    this.rows.delete(records);
     this.rowsChanged();
   }
 
   /** Restore deleted records (original numbering); the inverse of {@link deleteRecords}. */
   restoreRecords(records: Uint32Array): void {
-    const flags = this.deletedFlags;
-    for (const record of records) {
-      if (!flags || record >= flags.length || flags[record] === 0) {
-        throw new Error(`record ${record} is not deleted`);
-      }
-    }
-    if (!flags) {
-      return;
-    }
-    for (const record of records) {
-      flags[record] = 0;
-    }
-    this.deletedTotal -= records.length;
-    if (this.deletedTotal === 0) {
-      this.deletedFlags = null;
-    }
+    this.rows.restore(records);
     this.rowsChanged();
   }
 
   private rowsChanged(): void {
-    this.survivorsCache = null;
     this.columnCountCache = null;
-    this.liveDiagnosticsCache = null;
+    this.problems.rowsChanged();
     this.revision += 1;
   }
 
   /** Byte ranges of the deleted records in the table bytes, in file order (see `deletedRanges`). */
   deletedByteRanges(): Array<{ start: number; end: number }> {
-    return deletedRanges(this.deletedFlags, (record) => this.spanOfRecord(record));
+    return deletedRanges(this.rows.deletedFlags, (record) => this.spanOfRecord(record));
   }
 
   /**
    * True when saving drops the line ending of the row that is now last, so
    * a file without a final newline still ends without one: its last record
    * is deleted and had no line ending. Not when the new last row is empty,
-   * because dropping its line ending would drop the row itself.
+   * because dropping its line ending would drop the row itself. When an
+   * earlier save left that record out, the file as it was saved then says.
    */
   get dropsLastLineEnding(): boolean {
-    const flags = this.deletedFlags;
     const total = this.recordCount;
-    if (!flags || flags[total - 1] === 0 || this.rowCount === 0) {
+    const wasKept = this.file?.hasFinalNewline && this.rows.isAbsent(total - 1);
+    if (!this.rows.isDeleted(total - 1) || this.rowCount === 0 || wasKept) {
       return false;
     }
     const removed = this.spanOfRecord(total - 1);
     if (removed.termStart < removed.termEnd) {
       return false;
     }
-    const last = this.spanOfRecord(this.survivors()[this.rowCount - 1]);
+    const last = this.spanOfRecord(this.rows.shown()[this.rowCount - 1]);
     return last.end > last.start && last.termStart < last.termEnd;
   }
 
@@ -790,4 +791,8 @@ export class LosslessDocument {
     this.undecodableCache ??= !decodesCleanly(this.tableBytes, this.tableEncoding);
     return this.undecodableCache;
   }
+}
+
+function sameBytes(a: Uint8Array, b: Uint8Array): boolean {
+  return a.length === b.length && a.every((byte, i) => byte === b[i]);
 }

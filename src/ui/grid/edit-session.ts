@@ -32,12 +32,19 @@ export class EditSession {
   private sinkFrame: number | null = null;
   /** Receives the editor's text on each change, and null when it closes (the formula bar). */
   private textListener: ((text: string | null) => void) | null = null;
+  /** Commits what is being typed outside the grid (the formula bar). */
+  private outsideCommit: (() => void) | null = null;
 
   constructor(private readonly core: GridCore) {}
 
   /** See `Grid.onEditorTextChange`. */
   setTextListener(listener: ((text: string | null) => void) | null): void {
     this.textListener = listener;
+  }
+
+  /** See `Grid.onCommitOutside`. */
+  setOutsideCommit(commit: () => void): void {
+    this.outsideCommit = commit;
   }
 
   /**
@@ -643,10 +650,15 @@ export class EditSession {
     }
   }
 
-  /** Commit the inline editor if open. False when a rule of data validation refuses the value. */
+  /**
+   * Commit the inline editor if open, or else what is being typed in the
+   * formula bar. False when a rule of data validation refuses the inline
+   * editor's value.
+   */
   commitEditor(): boolean {
     const editor = this.core.editor;
     if (!editor) {
+      this.outsideCommit?.();
       return true;
     }
     let isTaken = true;

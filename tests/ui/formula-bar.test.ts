@@ -12,6 +12,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppState } from '../../src/app/state';
 import { Commands } from '../../src/app/commands';
+import { LosslessDocument } from '../../src/core/csv/lossless-document';
 import { RsfDocument } from '../../src/core/rsf/document';
 import { FormulaBar } from '../../src/ui/formula-bar';
 import { Grid } from '../../src/ui/grid';
@@ -72,6 +73,7 @@ function setupGridAndBar(a1: string) {
   const bar = new FormulaBar(state, commands, () => undefined);
   document.body.append(bar.element);
   grid.onEditorTextChange((text) => bar.showEditorText(text));
+  grid.onCommitOutside(() => bar.commitTyped());
   bar.cellEditor = grid;
   state.subscribe((e) => {
     if (e === 'selection') {
@@ -86,7 +88,7 @@ function setupGridAndBar(a1: string) {
   grid.refresh();
   bar.refresh(true);
   const barText = bar.element.querySelector('textarea')!;
-  return { state, grid, bar, tab, barText };
+  return { state, commands, grid, bar, tab, barText };
 }
 
 function typeInCell(input: HTMLTextAreaElement, value: string): void {
@@ -152,6 +154,82 @@ describe("Escape in the formula bar's own field", () => {
     barText.dispatchEvent(key('Escape'));
     expect(tab.doc.getValue(0, 0)).toBe('8');
     expect(barText.value).toBe('8');
+  });
+});
+
+describe("going to another cell while typing in the formula bar's own field", () => {
+  const press = (target: Element, button = 0) =>
+    target.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true, button }));
+  const cell = (grid: Grid, row: number, col: number) =>
+    grid.element.querySelector(`[data-row="${row}"][data-col="${col}"]`)!;
+
+  it('commits the text to the cell it was typed for when another cell is pressed', () => {
+    const { state, grid, tab, barText } = setupGridAndBar('42');
+    state.editCell(tab, 1, 1, 'other');
+    barText.focus();
+    typeInCell(barText, '7');
+    press(cell(grid, 1, 1));
+    expect(tab.doc.getValue(0, 0)).toBe('7');
+    expect(tab.doc.getValue(1, 1)).toBe('other');
+    expect(tab.selection).toMatchObject({ row: 1, col: 1 });
+    expect(barText.value).toBe('other');
+    state.undo(tab);
+    expect(tab.doc.getValue(0, 0)).toBe('42');
+  });
+
+  it('commits the text when a row number or a column letter is pressed', () => {
+    for (const header of ['[data-rowhead="1"]', '[data-colhead="1"]']) {
+      const { grid, tab, barText } = setupGridAndBar('42');
+      barText.focus();
+      typeInCell(barText, '7');
+      press(grid.element.querySelector(header)!);
+      expect(tab.doc.getValue(0, 0)).toBe('7');
+    }
+  });
+
+  it('commits nothing when the text was not changed', () => {
+    const { state, grid, tab, barText } = setupGridAndBar('42');
+    const before = tab.history.canUndo;
+    barText.focus();
+    press(cell(grid, 1, 1));
+    expect(tab.doc.getValue(0, 0)).toBe('42');
+    expect(tab.history.canUndo).toBe(before);
+    state.undo(tab);
+    expect(tab.doc.getValue(0, 0)).toBe('');
+  });
+
+  it('asks once whether to convert a CSV file, though the question takes the focus', async () => {
+    const { state, commands, grid, barText } = setupGridAndBar('');
+    const csv = LosslessDocument.fromBytes(new TextEncoder().encode('a,b\n1,2\n'));
+    const tab = state.addTab('f.csv', csv, null);
+    state.setSelection(tab, { row: 1, col: 1 }, null);
+    const asked = vi.spyOn(commands, 'ensureRsf').mockImplementation(async () => {
+      barText.blur();
+      return null;
+    });
+    barText.focus();
+    typeInCell(barText, '=1+2');
+    press(grid.element.querySelector('[data-rowhead="0"]')!); // a cell would add its reference
+    await vi.waitFor(() => expect(tab.doc.getValue(1, 1)).toBe('=1+2'));
+    expect(asked).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the text for the cell it was typed for when the file is protected', () => {
+    const { state, grid, tab, barText } = setupGridAndBar('42');
+    const asked = vi.fn();
+    state.warnBlocked = asked;
+    state.setReadOnly(tab, true);
+    barText.focus();
+    typeInCell(barText, '7');
+    press(cell(grid, 1, 1));
+    expect(tab.doc.getValue(0, 0)).toBe('42');
+    expect(asked).toHaveBeenCalledTimes(1);
+
+    // Starting to edit makes the change where it was typed.
+    state.setReadOnly(tab, false);
+    (asked.mock.calls[0][2] as () => void)();
+    expect(tab.doc.getValue(0, 0)).toBe('7');
+    expect(tab.doc.getValue(1, 1)).toBe('');
   });
 });
 

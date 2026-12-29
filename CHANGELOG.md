@@ -38,6 +38,11 @@ really is internal, rather than inventing an entry to satisfy it.
 
 ## [Unreleased]
 
+### Fixed
+
+- Text you type in the formula bar is no longer lost when you click another cell, a row number or a column letter without pressing Enter first. It goes into the cell you typed it for, as text typed in the cell itself does. On a protected file, the bar that asks whether to start editing keeps it for that cell.
+- Entering a formula in the formula bar of a CSV file asks once, not twice, whether to convert the file to a spreadsheet.
+
 ## [0.14.0] - 2026-12-28
 
 ### Added

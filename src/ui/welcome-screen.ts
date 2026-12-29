@@ -122,8 +122,9 @@ export class WelcomeScreen {
     if (!isCommandAvailable('help.gettingStarted')) {
       return el('p', { text });
     }
-    // The last word, or in Japanese the last clause, stays with the book when the line breaks.
-    const end = text.search(/[^\s、。]+[。.]?$/u);
+    // The last word stays with the book when the line breaks. In Japanese, which has no
+    // spaces, that is the last kanji and what follows it: short, so that it fits a phone.
+    const end = text.search(/\p{Script=Han}+\p{Script=Hiragana}+。$|[!-~]*$/u);
     return el('p', {}, [
       text.slice(0, end),
       el('span', { className: 'welcome-subtitle-end' }, [

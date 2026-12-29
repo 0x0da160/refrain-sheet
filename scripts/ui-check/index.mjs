@@ -26,7 +26,9 @@
 // seventh runs the code-lines check (scripts/ui-check/code-lines.mjs): the
 // drawn lines of a long JSON document stay under the typed ones. A last page
 // runs the comparison check (scripts/ui-check/comparison.mjs): the two sides of
-// a comparison stay at the same place while it is scrolled.
+// a comparison stay at the same place while it is scrolled. The home-width check
+// (scripts/ui-check/home-width.mjs) opens phone pages of its own: the home
+// screen does not scroll sideways.
 //
 //   npm run build   # dist/ must already exist
 //   npm run ui:check
@@ -43,6 +45,7 @@ import { checkScenes } from './scenes.mjs';
 import { checkOpening } from './opening.mjs';
 import { checkCodeLines } from './code-lines.mjs';
 import { checkComparison } from './comparison.mjs';
+import { checkHomeWidth } from './home-width.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const indexHtml = join(root, 'dist', 'index.html');
@@ -114,6 +117,7 @@ try {
     await comparePage.goto(pathToFileURL(indexHtml).href);
     await comparePage.waitForSelector('.menu-bar', { state: 'attached', timeout: 10_000 });
     errors.push(...(await checkComparison(comparePage)));
+    errors.push(...(await checkHomeWidth(browser, pathToFileURL(indexHtml).href)));
   }
 } finally {
   await browser.close();

@@ -60,6 +60,7 @@ really is internal, rather than inventing an entry to satisfy it.
 
 ### Fixed
 
+- The home screen no longer scrolls sideways on a narrow phone, or on a phone set to larger text. In Japanese, the line under the logo now breaks between phrases to fit.
 - Times and durations in an .xlsx file that counts dates from 1904 no longer show 1,462 days too many.
 - Data > Import JSON as Table… keeps values as the file has them. A whole number with 16 digits or more, such as a long ID, no longer ends in zeros, a code in quotes such as "00123" keeps its zeros in front, text that starts with = is no longer run as a formula, and columns whose names are numbers, such as years, stay where the file has them.
 - Text you type in the formula bar is no longer lost when you click another cell, a row number or a column letter without pressing Enter first. It goes into the cell you typed it for, as text typed in the cell itself does. On a protected file, the bar that asks whether to start editing keeps it for that cell.

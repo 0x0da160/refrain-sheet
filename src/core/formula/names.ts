@@ -31,7 +31,7 @@ export interface DefinedName {
 /** Longest name. */
 export const MAX_NAME_LENGTH = 255;
 
-const NAME = /^[\p{L}_\\][\p{L}\p{M}\p{N}_.?\\\u30FC]*$/u;
+const NAME = /^[\p{L}_\\][\p{L}\p{M}\p{N}_.?\\\u30FB\u30FC\uFF65]*$/u;
 /** What reads as a cell by its numbers: `R1C1`, `R`, `C5`. */
 const BY_NUMBER = /^(?:R\d*C?\d*|C\d*)$/i;
 /** What an `.xlsx` file has for itself: `_xlnm.Print_Area`, `_xlfn.XLOOKUP`. */

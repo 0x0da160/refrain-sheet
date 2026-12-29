@@ -8,6 +8,7 @@
 import { partsToSerial } from '../../../formula/date';
 import { ERROR_CODES, type ErrorCode, type FormulaValue } from '../../../formula/value';
 import { sliceTimer } from '../../../scheduler';
+import type { TextReading } from '../../../formula/text-reading';
 import { FIRST_DAY } from '../days-1904';
 import { type RichPart, readRichString, type RichString } from './strings';
 import { boolAttr, decodeXString, numAttr, readNode, type XmlNode, XmlScanner } from '../xml';
@@ -34,6 +35,8 @@ export interface RawCell {
   value: FormulaValue;
   /** The text's parts, when some have a font of their own. */
   parts: readonly RichPart[] | null;
+  /** How the text is read aloud, when the file says so. */
+  reading: readonly TextReading[] | null;
   formula: RawFormula | null;
   /** The file gives a value (for a formula, its stored result), if only an empty text. */
   hasValue: boolean;
@@ -251,6 +254,7 @@ export function readCell(
     format: format === null ? 0 : Number(format) || 0,
     value: EMPTY,
     parts: null,
+    reading: null,
     formula: null,
     hasValue: false,
     isoDate: false,
@@ -296,6 +300,7 @@ export function readCell(
   if (inline && (type === 's' || type === 'inlineStr')) {
     cell.value = textValueOf(inline.text);
     cell.parts = inline.parts;
+    cell.reading = inline.reading;
     return cell;
   }
   const value = raw === null ? EMPTY : scalarValue(type, raw, date1904);

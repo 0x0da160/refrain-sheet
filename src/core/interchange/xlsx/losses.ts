@@ -52,6 +52,14 @@ export const XLSX_IMPORT_LOSSES = [
 ] as const;
 export type XlsxImportLossKind = (typeof XLSX_IMPORT_LOSSES)[number];
 
+/**
+ * What the app shows in its own way and saving into the file keeps, but
+ * neither an `.rsf` file nor a new `.xlsx` file has: the user is told when the
+ * workbook becomes one of these.
+ */
+export const XLSX_FILE_ONLY = ['chartSheet', 'thread', 'styleName', 'property'] as const;
+export type XlsxFileOnlyKind = (typeof XLSX_FILE_ONLY)[number];
+
 /** Every kind of loss on export, in the order they are listed. */
 export const XLSX_EXPORT_LOSSES = [
   'formula',

@@ -108,7 +108,7 @@
   top: 0;
   left: 0;
   overflow: hidden;
-  font-family: var(--font-ui);
+  font-family: var(--font-sheet, var(--font-ui));
   user-select: none;
 }
 

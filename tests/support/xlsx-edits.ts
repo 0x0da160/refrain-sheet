@@ -62,7 +62,10 @@ export class OpenXlsx {
     }
     const state = new AppState();
     const tab = state.addTab('book.xlsx', doc, null);
-    tab.xlsx = { original, encryption: null, hasPassword: false, accepted: new Set(), zoomed: new Set() };
+    tab.xlsx = {
+      ...{ original, encryption: null, hasPassword: false, notCarried: [] },
+      ...{ accepted: new Set(), zoomed: new Set() },
+    };
     state.setTabFreeze(tab, doc.activeSheet.view.freeze);
     return new OpenXlsx(state, tab, doc, original);
   }

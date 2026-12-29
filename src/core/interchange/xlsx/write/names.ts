@@ -52,7 +52,8 @@ export class StoredNames {
       const found = this.names.find(name, sheetId, sheet);
       return found !== null && this.textOf(found) !== null;
     };
-    return { sheet: this.sheet, isName };
+    const isUndefined: IsName = (name, sheet) => this.names.find(name, sheetId, sheet) === null;
+    return { sheet: this.sheet, isName, isUndefined };
   }
 
   /** What the file says that `name` stands for, or null when it cannot have it. */

@@ -480,7 +480,8 @@ export class FormatCommands {
    * (RSF grid worksheets only), or null when there is none. `runs` from the
    * cell editor replaces the formatted parts (null clears them); left out,
    * they carry over from the old text to the new (`remapRuns`). Runs that
-   * no longer matched the cell's text are dropped.
+   * no longer matched the cell's text are dropped. The reading of the old
+   * text ends with it.
    */
   styleForEdit(
     tab: Tab,
@@ -498,15 +499,17 @@ export class FormatCommands {
     }
     const before = doc.getStyle(row, col);
     const current = doc.getValue(row, col);
-    if (runs === undefined && (!before?.runs || current === value)) {
+    const isRead = before?.reading !== undefined && current !== value;
+    if (runs === undefined && (!before?.runs || current === value) && !isRead) {
       return null;
     }
     const next = runs === undefined ? remapRuns(current, value, runsForText(before?.runs, current)) : runs;
     const nextRuns = next && runsForText(next, value) ? next : null;
-    if (runsEqual(before?.runs, nextRuns ?? undefined)) {
+    if (runsEqual(before?.runs, nextRuns ?? undefined) && !isRead) {
       return null;
     }
-    return { before, after: applyCellStylePatch(before, { runs: nextRuns }) };
+    const after = applyCellStylePatch(before, { runs: nextRuns, ...(isRead && { reading: null }) });
+    return { before, after };
   }
 
   /**

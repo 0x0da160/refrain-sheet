@@ -3,6 +3,7 @@
  * The formula tokenizer: formula source (without the leading `=`) to tokens.
  * Bounded and never throws anything but `FormulaError`.
  */
+import { bareSheetAt, goesOn } from './refs';
 import { ERROR_CODES, type ErrorCode } from './value';
 
 /** Recursion guard; ~5 depth units are consumed per nesting level. */
@@ -17,6 +18,7 @@ export type TokenType =
   | 'lparen'
   | 'rparen'
   | 'comma'
+  /** `:`, or with a dot at the ends of the range that leave out what is blank there (`A1:.C9`). */
   | 'colon'
   /** The braces of an array written out (`{1,2;3,4}`), and the `;` between its rows. */
   | 'lbrace'
@@ -60,7 +62,6 @@ const SINGLE_CHARS: ReadonlyMap<string, TokenType> = new Map([
   ['(', 'lparen'],
   [')', 'rparen'],
   [',', 'comma'],
-  [':', 'colon'],
   ['!', 'bang'],
   ['{', 'lbrace'],
   ['}', 'rbrace'],
@@ -101,10 +102,15 @@ export function tokenize(src: string): Token[] {
 /** The token starting at `i` (whose first character is `ch`). */
 function scanToken(src: string, i: number, ch: string): Token {
   if (isDigit(ch)) {
-    return scanNumber(src, i);
+    const token = scanNumber(src, i);
+    return (goesOn(src, token.end) && scanBareSheet(src, i)) || token;
   }
-  if (ch === '.') {
-    return scanLeadingDotNumber(src, i);
+  if (ch === '.' || ch === ':') {
+    TRIMS.lastIndex = i;
+    const colon = TRIMS.exec(src)?.[0];
+    return colon
+      ? { type: 'colon', start: i, end: i + colon.length, text: colon }
+      : scanLeadingDotNumber(src, i);
   }
   if (ch === '"') {
     const { value, end } = scanQuoted(src, i, '"');
@@ -125,7 +131,8 @@ function scanToken(src: string, i: number, ch: string): Token {
     return { type: single, start: i, end: i + 1, text: ch };
   }
   if (ch === '$' || startsName(src, i)) {
-    return scanIdentifier(src, i, ch);
+    const token = scanIdentifier(src, i, ch);
+    return (src.charCodeAt(token.end) > 127 && scanBareSheet(src, i)) || token;
   }
   if (ch === '#') {
     // Error literals such as #REF! or #DIV/0!.
@@ -146,12 +153,24 @@ function scanToken(src: string, i: number, ch: string): Token {
     const text = two === '<=' || two === '<>' || two === '>=' ? two : ch;
     return { type: 'op', start: i, end: i + text.length, text };
   }
-  throw new FormulaError('#ERROR!');
+  const sheet = scanBareSheet(src, i);
+  if (!sheet) {
+    throw new FormulaError('#ERROR!');
+  }
+  return sheet;
+}
+
+/** The `:` of a range; with a dot at an end, that end goes in to the first cell with something in it. */
+const TRIMS = /\.?:\.?/y;
+
+function scanBareSheet(src: string, i: number): Token | null {
+  const value = bareSheetAt(src, i);
+  return value === null ? null : { type: 'sheetname', start: i, end: i + value.length, text: value, value };
 }
 
 /** Letters of any script start and continue a name (`売上`), and so do digits and dots inside one. */
 const NAME_START = /[\p{L}_\\]/uy;
-const NAME_PART = /(?:[\p{L}\p{M}\p{N}_?\\\u30FC]|\.(?=[\p{L}\p{N}_]))+/uy;
+const NAME_PART = /(?:[\p{L}\p{M}\p{N}_?\\\u30FB\u30FC\uFF65]|\.(?=[\p{L}\p{N}_]))+/uy;
 
 function startsName(src: string, i: number): boolean {
   if (IN_NAME[src.charCodeAt(i)] === InName.letter) {
@@ -201,7 +220,7 @@ function skipExponent(src: string, j: number): number {
 /** `12` or `12.5` (or `12.`), with an optional exponent (`1.5E3`). */
 function scanNumber(src: string, i: number): Token {
   let j = skipDigits(src, i + 1);
-  if (j < src.length && src[j] === '.') {
+  if (src[j] === '.' && src[j + 1] !== ':') {
     j = skipDigits(src, j + 1);
   }
   j = skipExponent(src, j);

@@ -8,7 +8,7 @@ import {
   type XlsxEncryptionError,
 } from '../../core/interchange/xlsx/encrypted/file';
 import { importXlsx, type XlsxImportError } from '../../core/interchange/xlsx/import';
-import type { XlsxLoss } from '../../core/interchange/xlsx/losses';
+import type { XlsxFileOnlyKind, XlsxLoss } from '../../core/interchange/xlsx/losses';
 import type { RsfDocument } from '../../core/rsf/document';
 import type { OpenedFile } from '../file-access';
 import { getLocale, t } from '../i18n';
@@ -37,6 +37,8 @@ interface ReadXlsx {
   doc: RsfDocument;
   /** What the workbook could not take over from the file. */
   losses: XlsxLoss[];
+  /** What only the file itself keeps. */
+  fileOnly: XlsxLoss<XlsxFileOnlyKind>[];
   /** The file as changes can be saved into it, or null when only a new file can be made of it. */
   original: XlsxOriginal | null;
   /** What encrypts the file again when it is saved; null for a file that is not encrypted. */
@@ -120,12 +122,12 @@ export async function readXlsxFile(
     await showXlsxInvalid(ui, name, read.error);
     return null;
   }
-  const { doc, losses, font, original } = read;
+  const { doc, losses, fileOnly, font, original } = read;
   doc.fileFont = font === null ? undefined : (sheetFontNamed(font) ?? undefined);
   if (hasPassword && !original) {
     losses.push({ kind: 'password', count: 1, sheet: null, cell: null });
   }
-  return { doc, losses, original, encryption, hasPassword };
+  return { doc, losses, fileOnly, original, encryption, hasPassword };
 }
 
 /**
@@ -145,7 +147,7 @@ export async function showXlsx(
   if (!read) {
     return null;
   }
-  const { doc, losses, original, encryption, hasPassword } = read;
+  const { doc, losses, fileOnly, original, encryption, hasPassword } = read;
   const name = original ? file.name : rsfNameOf(file.name);
   doc.name = name;
   const handle = original ? file.handle : null;
@@ -156,7 +158,11 @@ export async function showXlsx(
     rsfSaveExplained: true, // opened as a spreadsheet file; no explanation needed
     freeze: doc.activeSheet.view.freeze,
     ...(original && {
-      xlsx: { original, encryption, hasPassword, accepted: new Set(), zoomed: new Set() },
+      xlsx: {
+        ...{ original, encryption, hasPassword },
+        notCarried: [...losses, ...fileOnly],
+        ...{ accepted: new Set(), zoomed: new Set() },
+      },
       diskStamp: handle ? (file.stamp ?? null) : null,
       fileSize: file.bytes.length,
     }),
@@ -167,8 +173,9 @@ export async function showXlsx(
   if (tab.xlsx) {
     tab.xlsx.original = shownAs(tab.xlsx.original, xlsxShown(doc, tab)); // no change of the user's so far
   }
-  if (losses.length > 0) {
-    await ui.showLossReport(importLossReport(file.name, losses, original !== null));
+  const missed = original ? losses : [...losses, ...fileOnly];
+  if (missed.length > 0) {
+    await ui.showLossReport(importLossReport(file.name, missed, original !== null));
   }
   return tab;
 }

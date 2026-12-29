@@ -18,7 +18,7 @@ import type { FileIoCommands } from './file-io';
 import { encodeRsfTabBytes, showRsfInvalid } from './rsf-io';
 import { LARGE_OPEN_BYTES, withBusyIfLarge } from './shared';
 import { xlsxShown } from './xlsx-look';
-import { editLossRows, movedLossRows } from './xlsx-report';
+import { editLossRows, importLossReport, movedLossRows } from './xlsx-report';
 
 /**
  * What only looks other than the user made it: once accepted, it is not asked
@@ -196,11 +196,19 @@ export class XlsxSaving {
     Object.assign(tab, { xlsx: null, handle: null, diskStamp: null, drive: null });
     this.core.state.adoptSavedName(tab, rsfNameOf(name));
     if (await save()) {
+      await this.tellNotCarried(name, xlsx);
       return true;
     }
     Object.assign(tab, { xlsx, handle, diskStamp, drive });
     this.core.state.adoptSavedName(tab, name);
     return false;
+  }
+
+  /** List what the `.xlsx` file `name` has and the `.rsf` file made of it does not. */
+  private async tellNotCarried(name: string, link: XlsxLink | null | undefined): Promise<void> {
+    if (link && link.notCarried.length > 0) {
+      await this.core.ui.showLossReport(importLossReport(name, link.notCarried, false));
+    }
   }
 
   /** Convert to RSF…: what `tab` holds now as a new `.rsf` file in a tab of its own. */
@@ -225,5 +233,6 @@ export class XlsxSaving {
     // The conversion itself says what saving as .rsf means.
     state.addTab(name, copy.doc, null, false, { rsfSaveExplained: true, freeze });
     ui.notify(t('notify.convertedNewTab', { name }), 'info');
+    await this.tellNotCarried(tab.name, tab.xlsx);
   }
 }

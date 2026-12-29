@@ -14,7 +14,7 @@
  */
 import { isFormula } from '../../formula';
 import type { PrintArea } from '../../print-layout';
-import { cellStylesEqual, type CellStyle } from '../../workbook/cell/style';
+import { cellStylesEqual, type CellStyle, withoutParts } from '../../workbook/cell/style';
 import { sameRules } from '../../workbook/rules/area';
 import { filtersEqual } from '../../workbook/filter';
 import type { CommentChange } from './patch/comments';
@@ -621,9 +621,7 @@ function changedStyles(sheet: Worksheet, before: SheetBefore, cells: CellMap<str
   const out: CellMap<StyleEdit> = new Map();
   before.forEachNow(before.styles, (row, col, style) => {
     const after = sheet.getStyle(row, col);
-    // Another text is not made of the same parts, so the looks of the old one's parts end with it.
-    const retyped = after?.runs === undefined && cells.get(row)?.has(col) === true;
-    const known = retyped && style?.runs ? { ...style, runs: undefined } : style;
+    const known = cells.get(row)?.has(col) ? withoutParts(style, after) : style;
     if (!cellStylesEqual(known, after)) {
       setCell(out, row, col, { before: known, after });
     }

@@ -80,7 +80,7 @@ describe('formulas read from a file', () => {
     expect(read('A1*Rate')).toBe("=A1*'Set up'!$B$1");
     expect(read('A1*Tax')).toContain('0.1');
     expect(read('SUM(Sales)')).toContain('$B$2:$B$5');
-    expect(read('A1*Missing')).toBe('unsupported');
+    expect(read('A1*Missing')).toBe('=A1*Missing'); // #NAME? in both, until something is named so
     expect(read('Loop')).toBe('unsupported');
   });
 

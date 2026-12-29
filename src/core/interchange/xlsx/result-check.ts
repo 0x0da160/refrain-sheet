@@ -18,6 +18,7 @@ import type { FormulaRun } from '../../workbook/formula-runs';
 import type { RsfDocument } from '../../rsf/document';
 import type { Worksheet } from '../../workbook/worksheet';
 import { inputOf } from './cell-input';
+import { FIRST_DAY } from './days-1904';
 import type { LossLog } from './losses';
 import type { ArrayBlock, SheetBuilder } from './sheet/build';
 import { asSingle } from './single';
@@ -30,6 +31,10 @@ export interface CheckedSheet {
 export interface CheckOptions {
   /** The stored results may be out of date: only a formula that comes to an error here takes its stored value. */
   stale: boolean;
+  /** With `stale`: a stored `0` is a result like any other, and not what stands for none. */
+  zeros: boolean;
+  /** Days count from 1904 in the file, and from 1900 here, which a formula that shows a day as a number tells. */
+  date1904: boolean;
   /** The file computes circular references step by step, which the app does not. */
   iterative: boolean;
   losses: LossLog;
@@ -77,7 +82,9 @@ class ResultCheck {
   async run(): Promise<void> {
     this.replaceUnreadable();
     if (this.options.stale) {
-      await this.replaceErrors((value) => value.type === 'error');
+      await this.replaceResults(
+        (value, stored) => value.type === 'error' || (this.options.date1904 && isOtherDay(value, stored)),
+      );
     } else {
       this.doc.assumeResults(
         new Map(this.sheets.map(({ sheet, builder }) => [sheet, builder.stored])),
@@ -93,7 +100,7 @@ class ResultCheck {
       await this.checkBlocks();
       if (this.options.iterative) {
         // Circular references the file resolves by iterating; the app shows an error for them.
-        await this.replaceErrors((value) => value.type === 'error' && value.code === '#CYCLE!');
+        await this.replaceResults((value) => value.type === 'error' && value.code === '#CYCLE!');
       }
     }
   }
@@ -113,25 +120,45 @@ class ResultCheck {
     return this.sliceStart <= this.deadline;
   }
 
+  /** The result the file has for a formula, if it is one. */
+  private storedAt(builder: SheetBuilder, row: number, col: number): FormulaValue | undefined {
+    const stored = builder.stored.get(row, col);
+    const isNone =
+      this.options.stale && !this.options.zeros && stored?.type === 'number' && stored.value === 0;
+    return isNone ? undefined : stored;
+  }
+
   // ----- Formulas the app cannot read -----
 
   /**
-   * Formulas the parser refuses, or with a function or a name the app does not
-   * have: the stored value, when there is one. A formula that the application
-   * which wrote the file had nothing for either stays, with the error it has in both.
+   * Formulas the parser refuses, or with a function the app does not have: the
+   * stored value, when there is one. So too with a name that nothing is defined
+   * for, unless there is a result to compare its own with: what it needs the
+   * name for may never be asked for, and the application which wrote the file
+   * may have had nothing for it either.
    */
   private replaceUnreadable(): void {
     for (const { sheet, builder } of this.sheets) {
+      for (const [row, col] of builder.unread) {
+        if (this.options.zeros) {
+          this.options.losses.add('formulaUnsupported', sheet.name, row, col);
+          sheet.setCell(row, col, '0');
+        } else if (sheet.formulas.runAt(row, col)?.template.parsed.ok) {
+          this.options.losses.add('formulaUncomputed', sheet.name, row, col);
+        }
+      }
       const cells: Array<[number, number]> = [];
       for (const run of sheet.formulas.runs().flat()) {
         const { parsed, unknown } = run.template;
         for (let row = run.start; row <= run.end && (!parsed.ok || unknown); row++) {
-          const stored = parsed.ok ? builder.stored.get(row, run.col) : undefined;
-          if (stored?.type !== 'error' || stored.code !== '#NAME?') cells.push([row, run.col]);
+          const stored = parsed.ok ? this.storedAt(builder, row, run.col) : undefined;
+          const isCompared = stored !== undefined && !this.options.stale;
+          const isUnnamed = stored?.type === 'error' && stored.code === '#NAME?';
+          if (!isCompared && !isUnnamed) cells.push([row, run.col]);
         }
       }
       for (const [row, col] of cells) {
-        const stored = builder.stored.get(row, col);
+        const stored = this.storedAt(builder, row, col);
         this.options.losses.add(
           stored === undefined ? 'formulaUncomputed' : 'formulaUnsupported',
           sheet.name,
@@ -156,12 +183,17 @@ class ResultCheck {
       const wrong: Array<[number, number]> = [];
       const several: Array<[number, number]> = [];
       for (const run of sheet.formulas.runs().flat()) {
-        if (!run.template.parsed.ok || run.template.unknown || run.template.volatile) {
+        const { parsed, unknown, volatile } = run.template;
+        if (!parsed.ok || (volatile && !unknown)) {
           continue;
         }
         for (let row = run.start; row <= run.end; row++) {
           if (!stopped && this.due) {
             stopped = !(await this.pause());
+          }
+          if (stopped && unknown) {
+            wrong.push([row, run.col]);
+            continue;
           }
           if (stopped) {
             unchecked += run.end - row + 1;
@@ -267,7 +299,8 @@ class ResultCheck {
   private replaceWrong(): void {
     for (const { sheet, builder } of this.sheets) {
       for (const [row, col] of this.wrong.get(sheet) ?? []) {
-        this.options.losses.add('formulaDifferent', sheet.name, row, col);
+        const isUnread = sheet.formulas.runAt(row, col)?.template.unknown;
+        this.options.losses.add(isUnread ? 'formulaUnsupported' : 'formulaDifferent', sheet.name, row, col);
         this.replace(sheet, builder, row, col);
       }
     }
@@ -323,8 +356,10 @@ class ResultCheck {
     }
   }
 
-  /** Recalculate, and store the file's value where the app comes to an error (`isWrong`) and the file did not. */
-  private async replaceErrors(isWrong: (value: FormulaValue) => boolean): Promise<void> {
+  /** Recalculate, and store the file's value, unless it is an error, where what the app comes to `isWrong`. */
+  private async replaceResults(
+    isWrong: (value: FormulaValue, stored: FormulaValue) => boolean,
+  ): Promise<void> {
     for (const { sheet, builder } of this.sheets) {
       const cells: Array<[number, number]> = [];
       for (const run of sheet.formulas.runs().flat()) {
@@ -332,8 +367,12 @@ class ResultCheck {
           if (this.due && !(await this.pause())) {
             break;
           }
-          const stored = builder.stored.get(row, run.col);
-          if (stored && stored.type !== 'error' && isWrong(this.doc.evaluateInSheet(sheet, row, run.col))) {
+          const stored = this.storedAt(builder, row, run.col);
+          if (
+            stored &&
+            stored.type !== 'error' &&
+            isWrong(this.doc.evaluateInSheet(sheet, row, run.col), stored)
+          ) {
             cells.push([row, run.col]);
           }
         }
@@ -346,6 +385,10 @@ class ResultCheck {
     this.doc.recalculate();
   }
 }
+
+/** Whether the app shows as a number the day the file counts from 1904. */
+const isOtherDay = (value: FormulaValue, stored: FormulaValue): boolean =>
+  value.type === 'number' && stored.type === 'number' && value.value - stored.value === FIRST_DAY;
 
 /** Whether an array has the block's shape and values. */
 function sameBlock(block: ArrayBlock, grid: ValueGrid, first: FormulaValue): boolean {

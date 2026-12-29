@@ -40,7 +40,7 @@ export const isTurned = (before: SheetObject, now: SheetObject): boolean =>
 
 /** Whether more than its place changes. */
 export const isChanged = (before: SheetObject, now: SheetObject): boolean =>
-  differs(before, now, 'name', 'hidden', 'link', 'image', 'crop', 'aspectFree', 'chart') ||
+  differs(before, now, 'name', 'alt', 'hidden', 'link', 'image', 'crop', 'aspectFree', 'chart') ||
   differs(before, now, 'shadow', ...FIGURE, ...FILL, ...LINE, ...HEADS, ...TEXT);
 
 /** The element `xml` of `before` as that of `now`, all but its place; `parts` are those of another picture or link. */
@@ -52,12 +52,13 @@ export function patchElement(
   parts: ObjectParts | null,
 ): string {
   let out = xml;
-  if (differs(before, now, 'name', 'hidden')) {
-    out = mapTags(out, (element, tag) =>
-      element === 'cNvPr'
-        ? withAttr(withAttr(tag, 'name', now.name), 'hidden', now.hidden ? 1 : undefined)
-        : tag,
-    );
+  if (differs(before, now, 'name', 'alt', 'hidden')) {
+    const named = (tag: string): string =>
+      withAttr(withAttr(tag, 'name', now.name), 'hidden', now.hidden ? 1 : undefined);
+    // Older files have its text for those who do not see it as a title.
+    const described = (tag: string): string =>
+      differs(before, now, 'alt') ? withAttr(withAttr(tag, 'descr', now.alt), 'title', undefined) : tag;
+    out = mapTags(out, (element, tag) => (element === 'cNvPr' ? described(named(tag)) : tag));
   }
   if (differs(before, now, 'link')) {
     const click = now.link && parts?.link !== undefined ? clickXml(parts.link, now.link) : null;

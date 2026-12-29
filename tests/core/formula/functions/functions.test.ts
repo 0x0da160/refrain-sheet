@@ -160,7 +160,10 @@ describe('counting and conditional aggregation', () => {
   it('SUMIF sums the matching values, with or without a separate range', () => {
     expect(evaluate('=SUMIF(A1:A5,">10")', data)).toBe('40');
     expect(evaluate('=SUMIF(C1:C5,"x",B1:B5)', data)).toBe('8');
-    expect(evaluate('=SUMIF(C1:C5,"x",B1:B4)', data)).toBe('#VALUE!');
+    // A range of another size stands for one as large as the first, from its first cell on.
+    expect(evaluate('=SUMIF(C1:C5,"x",B1:B4)', data)).toBe('8');
+    expect(evaluate('=SUMIF(C1:C5,"x",B1)', data)).toBe('8');
+    expect(evaluate('=AVERAGEIF(C1:C5,"x",B1:B2)', data)).toBe('2.66666666666667');
   });
 
   it('SUMIFS takes the value range first', () => {

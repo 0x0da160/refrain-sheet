@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: MIT
 /** The workbook's text, each different one stored once (`xl/sharedStrings.xml`). */
 import type { CellStyle } from '../../../workbook/cell/style';
-import type { TextRun } from '../../../workbook/rich-text';
+import { runsForText } from '../../../workbook/rich-text';
+import { kanaFormOf, readingForText, type TextReading } from '../../../formula/text-reading';
+import type { TextParts } from '../sheet/frame';
 import { XmlSink } from './package';
 import { type BaseFont, runProperties } from './styles';
-import { escapeXString, SPREADSHEET_NS, XML_DECLARATION } from '../xml';
+import { attrs, escapeXString, SPREADSHEET_NS, XML_DECLARATION } from '../xml';
 
 /** Spaces at the ends, tabs and line breaks are dropped by a reader unless the text says to keep them. */
 export function textElement(text: string): string {
@@ -12,14 +14,46 @@ export function textElement(text: string): string {
   return `<t${keep}>${escapeXString(text)}</t>`;
 }
 
+export const hasParts = (style: CellStyle): boolean =>
+  style.runs !== undefined || style.reading !== undefined;
+
+/** Those of a cell that holds `text`, or null when its item is the text alone. */
+export function textParts(style: CellStyle | null, text: string): TextParts | null {
+  if (!style || !hasParts(style)) {
+    return null;
+  }
+  const parts = { runs: runsForText(style.runs, text), reading: readingForText(style.reading, text) };
+  return parts.runs || parts.reading ? parts : null;
+}
+
 /**
- * A text whose parts have looks of their own, in a cell of `style`, as the
- * content of its item. `font` is the one of cells that name none.
+ * A text of several parts, in a cell of `style`, as the content of its item.
+ * `font` is the one of cells that name none.
  */
-export function richItem(runs: readonly TextRun[], style: CellStyle | null, font: BaseFont): string {
-  return runs
-    .map((run) => `<r>${runProperties(run, style ?? {}, font)}${textElement(run.text)}</r>`)
-    .join('');
+export function richItem(
+  text: string,
+  { runs, reading }: TextParts,
+  style: CellStyle | null,
+  font: BaseFont,
+): string {
+  const letters = runs
+    ? runs.map((run) => `<r>${runProperties(run, style ?? {}, font)}${textElement(run.text)}</r>`).join('')
+    : textElement(text);
+  return reading ? letters + readingElements(reading) : letters;
+}
+
+/** The names of the forms, as {@link kanaFormOf} finds them; the first is that of a file that names none. */
+const FORM_TYPES = { katakana: null, hiragana: 'Hiragana', half: 'halfwidthKatakana' } as const;
+
+function readingElements(parts: readonly TextReading[]): string {
+  let at = 0;
+  const guides = parts.map(({ text, reading }) => {
+    const from = at;
+    at += text.length;
+    return reading === undefined ? '' : `<rPh sb="${from}" eb="${at}">${textElement(reading)}</rPh>`;
+  });
+  const form = kanaFormOf(parts);
+  return `${guides.join('')}<phoneticPr${attrs({ fontId: 0, type: form ? FORM_TYPES[form] : 'noConversion' })}/>`;
 }
 
 /** The strings part up to the counts of its root element. */
@@ -43,7 +77,7 @@ export class SharedStrings {
     return index;
   }
 
-  /** The index of a text whose parts have looks of their own; `item` is from {@link richItem}. */
+  /** The index of a text of several parts; `item` is from {@link richItem}. */
   richIndex(item: string): number {
     this.uses += 1;
     let index = this.rich.get(item);

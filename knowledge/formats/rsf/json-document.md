@@ -1047,7 +1047,8 @@ percent of its width) and `apart` (per slice, how far it is moved out, 0 to 400 
 radius); `bubbles` has `scale` (1 to 300 percent of the usual size) and `byWidth`
 (`true`: the sizes are widths, not areas); `card` has the colors `fill`, `line` and
 `plot` (behind the marks only), each of which may be `none`, `ink` (the color of the
-texts), and the sizes `text` and `heading` in points (4 to 96). All of them are optional.
+texts), the sizes `text` and `heading` in points (4 to 96), and `font` (the family of all
+its texts). All of them are optional.
 
 `yAxis` and `y2Axis` have the optional keys `min`, `max` and `step` (the lowest
 and highest value, and the distance between two grid lines, above 0; `min` is

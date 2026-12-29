@@ -9,7 +9,6 @@ import { type FormulaValue, literalToValue, numberToText } from '../../../formul
 import { formatCellValue } from '../../../workbook/cell/number-format';
 import type { CellStyle } from '../../../workbook/cell/style';
 import type { DisplayLanguageId } from '../../../workbook/display-language';
-import type { TextRun } from '../../../workbook/rich-text';
 import type { Area } from '../area';
 import { isCanonicalNumber, needsQuoting } from '../cell-input';
 import { formulaAt, type StoredFormula } from '../formula-copies';
@@ -30,6 +29,7 @@ import {
   sheetHead,
   type SheetOutput,
   sheetTail,
+  type TextParts,
   textLines,
   textPoints,
   turnedPoints,
@@ -94,11 +94,11 @@ export class SheetWriter implements SheetOutput {
     col: number,
     text: string,
     style: CellStyle | null,
-    { quoted = needsQuoting(text), runs }: { quoted?: boolean; runs?: readonly TextRun[] | null } = {},
+    { quoted = needsQuoting(text), parts }: { quoted?: boolean; parts?: TextParts | null } = {},
   ): void {
     const s = this.styles.cellIndex({ style, sheet: this.defaults, quoted });
-    const index = runs
-      ? this.strings.richIndex(richItem(runs, style, this.styles.fontOf(this.defaults)))
+    const index = parts
+      ? this.strings.richIndex(richItem(text, parts, style, this.styles.fontOf(this.defaults)))
       : this.strings.plainIndex(text);
     this.fitText(col, text, style);
     if (quoted) {

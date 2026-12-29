@@ -85,9 +85,39 @@ describe('the looks of cells: writing', () => {
       { cells: ['A3'], style: { bold: true } },
     ]);
   });
+
+  it('writes how a text is read aloud only where the parts spell the text', () => {
+    const reading = [{ text: '東京', reading: 'トウキョウ' }, { text: 'タワー' }];
+    const cells: Array<[number, number, string]> = [
+      [0, 0, '東京タワー'],
+      [1, 0, '東京'],
+      [2, 0, '="東京タワー"'],
+    ];
+    expect(looksOf(block(0, 0, 2, 0, { reading }), { cells })).toEqual([
+      { cells: ['A1'], style: { reading } },
+    ]);
+  });
 });
 
 describe('the looks of cells: reading', () => {
+  const readingOf = (reading: unknown) => {
+    const tree = rsfTree(encodeRsfWorkbook(bookOf([], { cells: [[0, 0, '東京']] })));
+    tree.sheets[0].looks = [{ cells: ['A1'], style: { reading } }];
+    const read = decodeRsfWorkbook(rsfFromTree(tree));
+    return read.ok ? read.data.sheets[0].styles?.collect() : read.error;
+  };
+
+  it('gives back how a text is read aloud, and refuses what is none', () => {
+    const reading = [{ text: '東', reading: 'トウ' }, { text: '京' }];
+    expect(readingOf(reading)).toEqual([[0, 0, { reading }]]);
+    expect(readingOf('トウキョウ')).toBe('bad-shape');
+    expect(readingOf(['東'])).toBe('bad-shape');
+    expect(readingOf([{ reading: 'トウ' }])).toBe('bad-shape');
+    expect(readingOf([{ text: '東', reading: 1 }])).toBe('bad-shape');
+    expect(readingOf([{ text: '東', reading: 'ア'.repeat(2_000_000) }])).toBe('too-large');
+    expect(readingOf(Array.from({ length: 10_001 }, () => ({ text: '' })))).toBe('too-large');
+  });
+
   it('gives back every cell its style, for any pattern of cells', () => {
     let seed = 7;
     const next = (n: number): number => {

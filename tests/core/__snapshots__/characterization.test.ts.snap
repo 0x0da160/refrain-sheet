@@ -30,6 +30,7 @@ exports[`core export surface > keeps every core module exporting the same names 
     "formatCellNumber",
     "formatCellText",
     "formatCellValue",
+    "isNoDate",
     "readsOtherwise",
     "redrawnDate",
     "redraws",

@@ -11,6 +11,7 @@ import {
   isPositionLocked,
   keepsAspect,
   MAX_OBJECT_NAME_LENGTH,
+  MAX_OBJECT_TEXT_LENGTH,
   type ObjectCrop,
   type SheetObject,
 } from '../../core/workbook/sheet/objects';
@@ -381,8 +382,19 @@ export class ObjectsPanel {
       }
     });
     name.maxLength = MAX_OBJECT_NAME_LENGTH;
+    const alt = el('textarea', {
+      attrs: { rows: '2', maxlength: String(MAX_OBJECT_TEXT_LENGTH), 'data-focus-key': 'alt' },
+    });
+    alt.value = o.alt ?? '';
+    alt.disabled = editLocked;
+    alt.addEventListener('change', () => {
+      this.update(tab, o, withValue(o, 'alt', alt.value.trim() || undefined), 'history.editObject');
+    });
     const sections = [
-      formSection(null, [formField(t('panel.objects.name'), name)]),
+      formSection(null, [
+        formField(t('panel.objects.name'), name),
+        formField(t('panel.objects.alt'), alt, t('panel.objects.alt.hint')),
+      ]),
       this.placement(tab, o, positionLocked),
     ];
     const doc = tab.doc;

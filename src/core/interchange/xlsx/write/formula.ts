@@ -31,6 +31,7 @@ import {
   partsOf,
 } from '../../../formula';
 import { lookupFunction } from '../../../formula/functions';
+import { isNameText } from '../../../formula/names';
 import { type Token, tokenize } from '../../../formula/tokenizer';
 import { LAST_ROW } from '../area';
 
@@ -119,6 +120,8 @@ export interface FileNames {
   sheet(name: string): string | null;
   /** Whether the file has a defined name; `sheet` is a worksheet written before it. */
   isName: IsName;
+  /** Whether nothing is defined for a name here either: it is an error in every application, and no loss. */
+  isUndefined?: IsName;
 }
 
 export interface FormulaOptions {
@@ -137,7 +140,10 @@ export function storedFormula(
   names: FileNames,
   { mayLink = false, isDefinition = false }: FormulaOptions = {},
 ): string | null {
-  const parsed = parseFormula(src, names.isName);
+  const parsed = parseFormula(
+    src,
+    (name, sheet) => names.isName(name, sheet) || names.isUndefined?.(name, sheet) === true,
+  );
   if (parsed.ok ? !allowed(parsed.ast, 0, names) : !isFormulaSyntax(src)) {
     return null;
   }
@@ -226,6 +232,13 @@ function isCells(ast: AstNode, { isName }: FileNames): boolean {
   );
 }
 
+/** What a range is stored in whose colon has a dot at the ends that leave out blank rows and columns. */
+const TRIMMED: Readonly<Record<string, string>> = {
+  '.:': '_TRO_LEADING',
+  ':.': '_TRO_TRAILING',
+  '.:.': '_TRO_ALL',
+};
+
 /** The tokens of a formula, without its `=`, as they are stored. */
 class FormulaWriter {
   /** What is written for each token from the second on. */
@@ -256,6 +269,12 @@ class FormulaWriter {
     // From the last on, so that what stands inside is there when what is around it is written.
     for (let i = tokens.length - 1; i > 0; i--) {
       const isSingle = tokens[i].type === 'op' && tokens[i].text === '@';
+      const trimmed = tokens[i].type === 'colon' ? TRIMMED[tokens[i].text] : undefined;
+      if (trimmed) {
+        out[i - 1] = ':';
+        out[startOfCells(tokens, i - 1) - 1] = `_xlfn.${trimmed}(${out[startOfCells(tokens, i - 1) - 1]}`;
+        out[endOfCells(tokens, i + 1) - 1] += ')';
+      }
       if (isSingle || tokens[i].type === 'hash') {
         const [from, to] = isSingle ? [i, endOfCells(tokens, i + 1)] : [startOfCells(tokens, i - 1), i];
         const name = isSingle ? 'SINGLE' : 'ANCHORARRAY';
@@ -330,8 +349,10 @@ class FormulaWriter {
     if (this.names.isName(word, sheet)) {
       return word;
     }
-    // Any other word is a name that nothing is defined for.
-    return lookupFunction(name) && this.call(name) !== null ? `_xleta.${name}` : null;
+    if (lookupFunction(name)) {
+      return this.call(name) === null ? null : `_xleta.${name}`;
+    }
+    return this.names.isUndefined?.(word, sheet) && isNameText(word) ? word : null;
   }
 
   private call(name: string): string | null {

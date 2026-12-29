@@ -7,6 +7,7 @@
  */
 import type { CellVisualStyle } from '../core/screenshot-layout';
 import { type WrapMeasure, wrapVisualLines } from '../core/text-wrap';
+import { isNoDate } from '../core/workbook/cell/number-format';
 import type { CellStyle, HorizontalAlign, VerticalAlign } from '../core/workbook/cell/style';
 import { wrapsText } from '../core/workbook/cell/tall-text';
 import {
@@ -14,6 +15,7 @@ import {
   INDENT_WIDTH,
   MAX_CELL_LINES,
   numberInRoom,
+  signsInRoom,
   STACKED_STEP,
   turnedBox,
   typedLines,
@@ -295,6 +297,9 @@ function shownIn(room: number, text: string, style: CellVisualStyle, measure: Wr
   const width = measure(text);
   if (look?.spread === 'fill') {
     return text.repeat(Math.max(1, Math.floor(room / Math.max(1, width))));
+  }
+  if (value.type === 'number' && isNoDate(value.value, look?.numberFormat)) {
+    return signsInRoom(room, measure);
   }
   if (value.type === 'number' && width > room && !look?.shrink) {
     return numberInRoom(value.value, text, room, measure) ?? text;

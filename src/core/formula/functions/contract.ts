@@ -127,6 +127,8 @@ export interface FormulaBook {
   readonly columnCount?: number;
   /** The formula in a cell as it is written, null when it has none. */
   formulaAt?(sheet: string | undefined, row: number, col: number): string | null;
+  /** The text typed in a cell as it is read aloud; empty when a formula gives it, or it is none. */
+  spokenAt?(sheet: string | undefined, row: number, col: number): string;
   /** The names of the worksheets, in order. */
   sheetNames?(): readonly string[];
   /** The cells a defined name stands for, in a formula in `cell`; null when it stands for something else. */

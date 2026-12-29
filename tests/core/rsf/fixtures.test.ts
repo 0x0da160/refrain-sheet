@@ -1794,6 +1794,42 @@ const looked: Array<[number, number, CellStyle]> = [
 ];
 const newCases: FixtureCase[] = [
   {
+    // What is there for listening: how a text is read aloud (`reading`) and what an object shows (`alt`),
+    // and a chart whose text has a font of its own.
+    file: 'spoken-texts.rsf',
+    engine: 'wasm',
+    encodes: true,
+    data: {
+      delimiter: ',',
+      activeSheetId: 's1',
+      sheets: [
+        {
+          ...{ id: 's1', name: '名簿', rowCount: 3, columnCount: 2 },
+          cells: [
+            [0, 0, '東京タワー'],
+            [1, 0, '山'],
+            [1, 1, '10'],
+          ],
+          styles: stylesOf([
+            [0, 0, { bold: true, reading: [{ text: '東京', reading: 'トウキョウ' }, { text: 'タワー' }] }],
+            [1, 0, { runs: [{ text: '山', bold: true }], reading: [{ text: '山', reading: 'やま' }] }],
+          ]),
+          objects: [
+            {
+              ...{ id: 'o1', name: 'Chart 1', alt: '山の高さ。\nいちばん高いのは 10。', kind: 'chart' },
+              ...{ row: 0, col: 0, dx: 0, dy: 0, width: 480, height: 300 },
+              chart: {
+                type: 'bar',
+                source: { sheetId: 's1', top: 1, left: 0, bottom: 1, right: 1 },
+                card: { font: 'Yu Gothic' },
+              },
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
     // What charts and shapes have in place of one color (`fills`, `cardFill`,
     // `plotFill`, `fillPattern`), their shadows, the table of a chart, labels
     // of one series, axes at the other side, and a picture behind the cells.

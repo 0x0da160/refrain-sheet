@@ -7,6 +7,7 @@
  * Every mark carries its value in a tooltip. Text is set with `textContent`
  * only.
  */
+import { fontFamilyCss } from '../../app/cell-fonts';
 import { HEADING_SIZE, shaded, TEXT_SIZE } from '../../core/workbook/chart/looks';
 import {
   chartColor,
@@ -20,7 +21,6 @@ import { legend, legendOf } from './legend';
 import {
   BASELINE,
   type ChartWords,
-  fit,
   type Frame,
   GRID,
   INK,
@@ -30,6 +30,9 @@ import {
   seriesName,
   SURFACE,
   THIN_GRID,
+  titleHeight,
+  titleLines,
+  titleStep,
 } from './parts';
 import { cartesian } from './plot';
 import { radar } from './radar';
@@ -48,6 +51,7 @@ function frame(
   entries: ReturnType<typeof legendOf>,
 ): Frame {
   const svg = svgNode('svg', { class: 'sheet-chart', width: Math.max(w, 1), height: Math.max(h, 1) });
+  if (spec.card?.font) svg.style.fontFamily = fontFamilyCss(spec.card.font);
   const card = { x: 0.5, y: 0.5, width: Math.max(0, w - 1), height: Math.max(0, h - 1) };
   const { fill = SURFACE, line = '#d0d0d0' } = spec.card ?? {};
   const paint = painterOf(svg, z);
@@ -58,9 +62,11 @@ function frame(
   if (spec.title) {
     const size = heading * POINT * z;
     const look = { 'font-weight': 600, fill: INK };
-    svg.append(label(fit(spec.title, f.w, size), w / 2, f.y + size, size, look));
-    f.y += size + 8 * z;
-    f.h -= size + 8 * z;
+    const lines = titleLines(spec.title, f.w, h, size);
+    lines.forEach((line, n) => svg.append(label(line, w / 2, f.y + size + titleStep(n, size), size, look)));
+    const height = titleHeight(lines, size) + 8 * z;
+    f.y += height;
+    f.h -= height;
   }
   legend(f, spec, entries);
   return { ...f, w: Math.max(0, f.w), h: Math.max(0, f.h) };

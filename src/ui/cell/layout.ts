@@ -6,12 +6,15 @@
  */
 import type { FormulaValue } from '../../core/formula/value';
 import { countVisualLines } from '../../core/text-wrap';
+import { isNoDate, shownParts } from '../../core/workbook/cell/number-format';
 import type { CellStyle } from '../../core/workbook/cell/style';
 import { wrapsText } from '../../core/workbook/cell/tall-text';
 import {
   INDENT_WIDTH,
+  largestSize,
   MAX_CELL_LINES,
   numberInRoom,
+  signsInRoom,
   turnedBox,
   typedLines,
 } from '../../core/workbook/cell/text-fit';
@@ -28,6 +31,8 @@ export interface CellBox {
   height: number | null;
   /** The height of a line in the font of the cell, px. */
   line: number;
+  /** The height of its row, with the room around the text, when that is not a usual one; else null. */
+  row?: number | null;
   /** Whether the sheet wraps text. */
   wraps: boolean;
   /** What measures text; null where nothing can (jsdom). */
@@ -150,10 +155,47 @@ function turn(
   }
 }
 
+/** The room over the text of a cell, and under it, px; `.vcell` in grid.css has the same. */
+const ROOM_OVER = 3;
+/** The least height of a line among others, for each px of the font. */
+const TIGHT_LINE = 1.15;
+
+/**
+ * Keep the letters of a cell whole in a row that is not a usual one: a line
+ * is as high as its font asks, and where the row is too low for that, the room
+ * around the text goes first, and then what is between the lines.
+ */
+export function fitLines(cell: HTMLElement, style: CellStyle | null, shown: string, box: CellBox): void {
+  const { row, line, wraps, zoom, room, measurer } = box;
+  if (!row) {
+    return;
+  }
+  const inner = row - 1; // the line under the cell
+  const lines =
+    measurer && wrapsText(style, wraps)
+      ? countVisualLines(shown, measurer.for(style), room, MAX_CELL_LINES)
+      : typedLines(shown).length;
+  const least =
+    lines > 1 && measurer ? largestSize(style, (format) => measurer.size(format)) * TIGHT_LINE : 0;
+  const high = Math.min(line, Math.max(least, inner / lines));
+  const over = Math.max(0, (inner - lines * high) / 2);
+  cell.style.lineHeight = `${high}px`;
+  if (over < ROOM_OVER * zoom) {
+    cell.style.paddingBlock = `${over}px`;
+  }
+}
+
+/** Whether the number in a cell with a date format is no date. */
+function hasNoDate(style: CellStyle | null, value: () => FormulaValue): boolean {
+  const { date, time } = shownParts(style?.numberFormat);
+  const what = date || time ? value() : null;
+  return what?.type === 'number' && isNoDate(what.value, style?.numberFormat);
+}
+
 /**
  * Draw text that is to shrink as small as its cell needs, and a number that
- * does not fit rounded or as `#`s. Returns the whole of a number that shows
- * only a part of, or null.
+ * does not fit, or is not the date it is to show, rounded or as `#`s. Returns
+ * the whole of a number that shows only a part of, or null.
  */
 export function fitText(
   cell: HTMLElement,
@@ -162,7 +204,14 @@ export function fitText(
   value: () => FormulaValue,
   { room, wraps, zoom, measurer }: CellBox,
 ): string | null {
-  if (!measurer || room <= 0 || shown.length * measurer.size(style) <= room) {
+  if (!measurer || room <= 0) {
+    return null;
+  }
+  if (style?.numberFormat && shown !== '' && hasNoDate(style, value)) {
+    gatherText(cell, '').replaceWith(signsInRoom(room, measurer.for(style)));
+    return shown;
+  }
+  if (shown.length * measurer.size(style) <= room) {
     return null;
   }
   const measure = measurer.for(style);

@@ -80,14 +80,45 @@ export interface Criterion {
    * `"<>"`, which an empty text is not).
    */
   readonly kind: 'number' | 'date' | 'boolean' | 'error' | 'wildcard' | 'text' | 'nothing' | 'blank';
-  /** The number or the serial of the date, or 1 and 0 for `TRUE` and `FALSE`; 0 for the others. */
+  /**
+   * The number or the serial of the date, or 1 and 0 for `TRUE` and `FALSE`; 0
+   * for the others. Beside a comparison in order, it is the last number that
+   * still counts as the one written ({@link SameNumbers}).
+   */
   readonly number: number;
+  /** The numbers that are equal to that one. */
+  readonly same: SameNumbers;
   /** Text operand exactly as written after the operator. */
   readonly text: string;
   /** Case-folded operand, for text comparison, without the `~` of a literal `*`, `?` or `~`. */
   readonly folded: string;
   /** Compiled wildcard pattern, or null when the operand holds no wildcard. */
   readonly wildcard: WildcardPattern | null;
+}
+
+/** All numbers from `low` to `high`, which are one to 15 digits. */
+export interface SameNumbers {
+  readonly low: number;
+  readonly high: number;
+}
+
+/**
+ * The numbers that are the same as `value` to 15 digits, as `=` and `<` have
+ * it, too (`sameNumber`). A cell can have more digits than the text of a
+ * criterion made of it, and `COUNTIF(A1:A9,">"&A1)` is not to count `A1`.
+ */
+function sameNumbers(value: number): SameNumbers {
+  if (value === 0 || (Math.abs(value) >= 1e15 && Number.isSafeInteger(value))) {
+    return { low: value, high: value }; // a whole number is the same to its last digit
+  }
+  const written = Math.abs(value).toExponential(14);
+  const decimal = Number(written);
+  const place = Number(written.slice(written.indexOf('e') + 1)) - 14;
+  // Half of the last digit; under a power of ten the numbers have one more. A little less, for the rounding.
+  const half = 0.499 * 10 ** place;
+  const down = decimal - (/^10*\.?0*e/.test(written) ? half / 10 : half);
+  const up = decimal + half;
+  return value > 0 ? { low: down, high: up } : { low: -up, high: -down };
 }
 
 /** Parsing outcome; a criterion longer than the documented cap is refused. */
@@ -121,7 +152,9 @@ export function parseCriterion(value: FormulaValue): CriterionResult {
   const kind =
     number !== null ? 'number' : date !== null ? 'date' : kindOfText(src, op, folded, wildcard !== null);
   const operand = number ?? date ?? (folded === 'true' ? 1 : 0);
-  return { ok: true, criterion: { op, kind, number: operand, text: rest, folded, wildcard } };
+  const same = sameNumbers(operand);
+  const last = op === '<' || op === '>=' ? same.low : op === '>' || op === '<=' ? same.high : operand;
+  return { ok: true, criterion: { op, kind, number: last, same, text: rest, folded, wildcard } };
 }
 
 /** What an operand is that is neither a number nor a date. */
@@ -158,11 +191,12 @@ function equalityMatch(value: FormulaValue, criterion: Criterion): boolean {
     case 'nothing':
       return value.type === 'empty' || text === '';
     case 'number':
-      return value.type === 'number'
-        ? value.value === criterion.number
-        : text !== null && numberFromText(text) === criterion.number;
+      return isSame(
+        value.type === 'number' ? value.value : text === null ? null : numberFromText(text),
+        criterion,
+      );
     case 'date':
-      return numberBeside(value, criterion) === criterion.number;
+      return isSame(numberBeside(value, criterion), criterion);
     case 'boolean':
       return value.type === 'boolean'
         ? Number(value.value) === criterion.number
@@ -175,6 +209,9 @@ function equalityMatch(value: FormulaValue, criterion: Criterion): boolean {
       return text !== null && foldCase(text) === criterion.folded;
   }
 }
+
+const isSame = (number: number | null, { same }: Criterion): boolean =>
+  number !== null && number >= same.low && number <= same.high;
 
 /**
  * The number a cell is in order with a number or a date: its own, and beside a

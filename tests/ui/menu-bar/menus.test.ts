@@ -404,6 +404,7 @@ describe('menus by what they act on (design system D-54)', () => {
       'help.jsonTable',
       'help.terms',
       'help.shortcuts',
+      'help.releaseNotes',
       'help.about',
     ]);
   });

@@ -1196,6 +1196,7 @@ export const STATES = [
   dialog('json-table-help', 'JSON that opens as a table', 'help.jsonTable'),
   dialog('terms-help', 'Terms and how it works', 'help.terms'),
   dialog('shortcuts', 'Keyboard shortcuts', 'help.shortcuts'),
+  dialog('release-notes', 'Release notes', 'help.releaseNotes'),
   dialog('about', 'About', 'help.about'),
   dialog('add-sheet', 'Add a sheet', 'worksheet.add'),
   dialog('rename-sheet', 'Rename the sheet', 'worksheet.rename'),

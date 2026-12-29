@@ -107,7 +107,7 @@ export type CsvChangesChoice =
   { kind: 'save' } | { kind: 'record' } | { kind: 'goTo'; row: number; col: number };
 
 /** The Help menu's side panels other than Formula and Function Help, by the end of their `help.*` command id. */
-export type HelpSection = 'about' | 'shortcuts' | 'gettingStarted' | 'jsonTable' | 'terms';
+export type HelpSection = 'about' | 'shortcuts' | 'gettingStarted' | 'jsonTable' | 'releaseNotes' | 'terms';
 
 /** One row of the File > Open Recent… list (see `chooseRecentFile`). */
 export interface RecentFileChoice {

@@ -301,6 +301,7 @@ const COMMAND_IDS: readonly CommandId[] = [
   'tab.moveRight',
   'tab.moveFirst',
   'tab.moveLast',
+  'help.releaseNotes',
   'help.about',
 ];
 

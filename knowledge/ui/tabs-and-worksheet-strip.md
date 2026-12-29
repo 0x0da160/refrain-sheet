@@ -110,8 +110,8 @@ results.
   page with modified tabs, browsers do not allow custom dialogs, so the
   browser's own standard leave-page confirmation appears instead.
 - Closing the **last** tab returns the app to its home screen: under the
-  logotype, the version and a Getting Started button with a book icon, which
-  opens the guide (design system D-91; the minimal edition, which has no
+  logotype, the version, which opens the release notes (design system D-95),
+  and a Getting Started button with a book icon, which opens the guide (design system D-91; the minimal edition, which has no
   guide, names itself there instead); the recent
   files first, when there are any (design system D-67; the rest waits up to
   300ms for them instead of moving down), then an **Open**

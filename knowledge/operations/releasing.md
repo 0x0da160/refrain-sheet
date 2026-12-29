@@ -1,7 +1,7 @@
 ---
 type: operations-concept
 title: Releasing
-description: How a version is released from the Actions UI or from a checkout, what each path refuses, how an interrupted release resumes, and why a merge never releases by itself.
+description: How a version is released from the Actions UI or from a checkout, what each path refuses, how an interrupted release resumes, what the hosted app shows between releases, and why a merge never releases by itself.
 sources:
   - resource: ../../.github/workflows/manual-release.yml
   - resource: ../../.github/workflows/release.yml
@@ -87,6 +87,22 @@ current one: an older one is never published afterwards, because it would
 replace the newer one on GitHub Pages. If the Release already exists, the run
 reports `already released` and changes nothing. Nothing is ever force-pushed,
 reset, or deleted.
+
+## What the hosted app shows between releases
+
+app.refrain-sheet.com is not built by a release. Cloudflare Pages builds the
+hosted app from every commit on `main`, so a merged change is online at once,
+while the version in `package.json` goes up only with a release. The app says so
+by itself: while `CHANGELOG.md` has entries under `[Unreleased]` at build time,
+the version is followed by a `+` (`v0.15.1+`, `src/app/version.ts`), and Help >
+Release Notes lists those entries first, under that same version. The release
+commit files them under the new number, so the build of that commit shows the
+plain version again. A release's ZIP and Pages site are built from that commit
+and never have the `+`.
+
+Nothing has to be switched by hand. A merge that only changes what no user
+notices has no entry and adds no `+`. The version written into saved `.rsf`
+files is the plain number (`src/core/app-identity.ts`).
 
 ## Why a merge never releases by itself
 

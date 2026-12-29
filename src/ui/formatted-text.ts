@@ -268,6 +268,25 @@ export function formattedParagraph(text: string, className?: string): HTMLParagr
   return p;
 }
 
+/**
+ * Text with its marks (`**…**` and `` `…` ``) drawn and nothing else looked
+ * for: a release note names keys and menus as they were in its version, which
+ * need not be there any more.
+ */
+export function markedText(text: string): DocumentFragment {
+  const fragment = document.createDocumentFragment();
+  for (const part of text.split(/(\*\*[^*]+\*\*|`[^`]+`)/)) {
+    if (part.length > 4 && part.startsWith('**') && part.endsWith('**')) {
+      fragment.append(el('strong', { className: 'fmt-strong' }, [markedText(part.slice(2, -2))]));
+    } else if (part.length > 2 && part.startsWith('`') && part.endsWith('`')) {
+      fragment.append(el('code', { className: 'fmt-code', text: part.slice(1, -1) }));
+    } else if (part !== '') {
+      fragment.append(part);
+    }
+  }
+  return fragment;
+}
+
 const PLACEHOLDER = /\{(\w+)\}/g;
 
 /** A template's run of text with its parameters: template text recognized, values inserted as they are. */

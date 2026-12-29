@@ -80,9 +80,9 @@ body {
   height: var(--visual-viewport-height, 100dvh);
 }
 
-/* Everything except the menu bar and status bar (both direct `#app`
-   children, always at the true viewport top/bottom edges): the book tab
-   strip, `.app-content`, and the worksheet tab strip, stacked vertically. */
+/* Everything under the menu bar and, on a phone, above the action bar: the
+   book tab strip, `.app-content`, and the row with the worksheet tabs and the
+   status bar (foot-row.css), stacked vertically. */
 .app-body {
   display: flex;
   flex-direction: column;

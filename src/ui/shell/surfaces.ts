@@ -155,16 +155,7 @@ export function createSurfaces(
     () => void commands.run('file.toggleProtect'),
     commands,
   );
-  // A Markdown/JSON/YAML/text worksheet shows its editor's line/column in
-  // the status bar instead of a grid size and cell reference.
-  statusBar.editorCaret = () => sourceSheetViews.find((view) => view.active)?.editor.caret() ?? null;
-  for (const view of sourceSheetViews) {
-    view.editor.onCaretChange = (caret) => {
-      if (view.active) {
-        statusBar.updateEditorCaret(caret);
-      }
-    };
-  }
+  showCaretInStatusBar(statusBar, sourceSheetViews);
   // A clicked worksheet tab hands the keyboard straight to the sheet, so
   // typing reaches the selected cell (or the text) without another click. A
   // touch never focuses a text editor here: that would pop the on-screen keyboard.
@@ -290,6 +281,30 @@ function claimKeyboardForNewSource(
     }
   }
   shownSources.set(state, sheet);
+}
+
+/**
+ * A Markdown/JSON/YAML/text worksheet shows its editor's line/column in the
+ * status bar instead of a grid size and cell reference, and JSON and YAML the
+ * caret's place in the structure (D-100).
+ */
+function showCaretInStatusBar(
+  statusBar: StatusBar,
+  sourceSheetViews: ReadonlyArray<MarkdownSheetView | JsonSheetView | YamlSheetView | TextSheetView>,
+): void {
+  const active = () => sourceSheetViews.find((view) => view.active);
+  statusBar.editorCaret = () => active()?.editor.caret() ?? null;
+  statusBar.editorPath = () => {
+    const view = active();
+    return view && 'path' in view ? view.path.element : null;
+  };
+  for (const view of sourceSheetViews) {
+    view.editor.onCaretChange = (caret) => {
+      if (view.active) {
+        statusBar.updateEditorCaret(caret);
+      }
+    };
+  }
 }
 
 /**

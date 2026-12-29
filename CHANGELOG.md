@@ -41,6 +41,23 @@ really is internal, rather than inventing an entry to satisfy it.
 ### Changed
 
 - Every button on the toolbar is an icon alone, on a computer too. The names that stood beside some of them, such as Sort, Filter and Customize Toolbar, took room; a tooltip still gives the name and the shortcut.
+  - ja: パソコンでも、ツールバーのボタンをすべてアイコンだけにしました。並べ替え、フィルター、「ツールバーを変更」などに添えていた名前は、場所を取っていました。名前とショートカットは、これまでどおりツールチップで分かります。
+- The sheet has more room: about two and a half more rows in a laptop's window. The formula bar and the toolbar share one row, with the formula bar on the left. In a narrow window the toolbar has a row of its own, as before.
+  - ja: シートが広くなりました。ノートパソコンのウィンドウで、およそ2行半多く見えます。数式バーとツールバーを1行にまとめ、数式バーを左に置きました。ウィンドウの幅が狭いときは、これまでどおりツールバーが1行を使います。
+- The worksheet tabs and the status bar share one row, except on a phone.
+  - ja: シートのタブとステータスバーを1行にまとめました。スマートフォンでは2行のままです。
+- A file that opened protected has a Start Editing button beside the toolbar instead of a bar above the table. The bar appears only when you try to change something, and Enter and Esc answer it as before.
+  - ja: 保護された状態で開いたファイルでは、表の上の帯の代わりに、ツールバーの横に「編集を始める」ボタンを表示します。帯は、変更しようとしたときだけ出ます。EnterキーとEscキーの働きは変わりません。
+- The toolbar no longer says which kind of file its layout is for. Customize Toolbar does.
+  - ja: どの種類のファイル用の並びかを、ツールバーに表示しなくなりました。「ツールバーを変更」で分かります。
+- When the window is a little too narrow for the file tabs beside the menus, Search Actions becomes an icon first, and the tabs stay in the top row. Press the icon, or Alt+/, to type in it.
+  - ja: ウィンドウの幅が少し足りず、ファイルのタブがメニューの横に入らないときは、先に「操作を検索」がアイコンになり、タブは一番上の行に残ります。アイコンを押すか Alt+/ を押すと、文字を入力できます。
+- The status bar no longer repeats what the file's tab shows: the kind of file and "Unsaved changes" are in its details. Customize Status Bar puts the kind of file back in the bar. "Editing" and "Details" are icons there.
+  - ja: ファイルの種類と「未保存の変更」は、タブを見れば分かるため、ステータスバーに表示しなくなりました。どちらも詳細で確かめられます。ファイルの種類は「ステータスバーを変更」でバーに戻せます。「編集中」と「詳細」はアイコンだけにしました。
+- The column of row numbers is as wide as the numbers need, instead of always having room for a million.
+  - ja: 行番号の列を、番号の桁数に合わせた幅にしました。これまでは、いつも100万行分の幅を取っていました。
+- In JSON and YAML, the line under the text appears only when there is a syntax error. Where the cursor is in the structure is in the status bar, and Open All and Close All are icons in the title bar of the preview.
+  - ja: JSONとYAMLで、テキストの下の行を、文法エラーがあるときだけ表示します。カーソルが構造のどこにあるかはステータスバーに表示し、「すべて開く」と「すべて閉じる」はプレビューのタイトルバーのアイコンにしました。
 
 ## [0.15.1] - 2026-12-29
 

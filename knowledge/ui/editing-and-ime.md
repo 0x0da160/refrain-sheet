@@ -59,19 +59,21 @@ behave identically for formula autocomplete and pointer-entered references
 
 Every opened file starts **protected** (`Tab.readOnly`, design system D-57),
 so it cannot be changed by mistake; a new blank document starts editable.
-While a file is protected, a banner above the table says so ("Opened with
-protection on", or "Protection is on" once the person has turned it on
-again themselves) with a **Start Editing** button that turns protection off
-(`src/ui/banners/protection.ts`). The protection chip in the status bar, the
-lock on the document tab and File > Protect File say the same thing.
+While a file is protected, a **Start Editing** button beside the toolbar turns
+protection off (`src/ui/banners/protection.ts`). "Protected" in the status bar,
+the lock on the document tab and File > Protect File say the same thing. There
+is no banner until an edit is refused (design system D-96).
 
 Nothing about protection is a modal dialog any more:
 
 - **Text typed into a protected cell stays in the cell editor.** Enter (or
-  Tab) keeps the editor open with the text and makes the banner stand out:
-  it takes the warning colours, Start Editing becomes the primary button,
-  and a hint (a polite live region) says "Press Enter to start editing and
-  make this change, or Esc to keep the file protected."
+  Tab) keeps the editor open with the text and shows a banner in the warning
+  colours: "Opened with protection on" (or "Protection is on" once the person
+  has turned it on again themselves), "Press Enter to start editing and make
+  this change, or Esc to keep the file protected", and Start Editing as the
+  primary button. It is an `alert`, read out as it shows. On a desktop it lies
+  over the toolbar, so the sheet does not move under the pointer; on a phone it
+  is a row under the toolbar.
 - **A second Enter, or Start Editing,** turns protection off and commits
   the text, moving as the first key would have (`EditSession.askToStartEditing`).
 - **Esc** discards the text and the file stays protected. **Any other key,

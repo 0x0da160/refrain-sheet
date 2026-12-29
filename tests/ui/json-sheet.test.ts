@@ -60,9 +60,7 @@ describe('JsonSheetView', () => {
   it('has no tool row of its own: its tools are commands on the toolbar', () => {
     const { view } = setup();
     // Only the line under the editor has buttons: Go to Error and Copy path.
-    expect(
-      view.element.querySelector('button:not(.source-problem-goto, .data-path-copy), input, select'),
-    ).toBeNull();
+    expect(view.element.querySelector('button:not(.source-problem-goto), input, select')).toBeNull();
   });
 
   it('opens and closes the preview with the Preview command, and tells the toolbar when × closes it', async () => {
@@ -331,7 +329,9 @@ describe('JsonSheetView', () => {
     textarea.dispatchEvent(new Event('input', { bubbles: true }));
     await new Promise((resolve) => setTimeout(resolve, 200));
     await new Promise((resolve) => requestAnimationFrame(() => resolve(undefined)));
-    expect(bar.classList.contains('has-problem')).toBe(false);
+    // The line is gone, and a screen reader is told that the text is right.
+    expect(bar.classList.contains('visually-hidden')).toBe(true);
+    expect(bar.querySelector('[role="status"]')?.textContent).toBe('No JSON syntax errors');
     expect((bar.querySelector('.source-problem-goto') as HTMLButtonElement).hidden).toBe(true);
   });
 
@@ -350,11 +350,11 @@ describe('JsonSheetView', () => {
     textarea.dispatchEvent(new Event('select'));
   }
 
-  it('shows where the caret is in the structure under the editor, and marks its row in the tree', async () => {
+  it('says where the caret is in the structure, and marks its row in the tree', async () => {
     const { view } = setup();
     const text = '{"owners": [{"name": "Ann"}, {"name": "Bo"}]}';
     const textarea = await typeAndRender(view, text);
-    const path = view.element.querySelector<HTMLElement>('.data-path')!;
+    const path = view.path.element;
 
     moveCaret(textarea, text.indexOf('Bo'));
     expect(path.hidden).toBe(false);
@@ -384,7 +384,7 @@ describe('JsonSheetView', () => {
     const textarea = await typeAndRender(view, text);
     moveCaret(textarea, text.indexOf('Bo'));
 
-    view.element.querySelector<HTMLButtonElement>('.data-path-copy')!.click();
+    view.path.element.querySelector<HTMLButtonElement>('.data-path-copy')!.click();
     await Promise.resolve();
     await Promise.resolve();
     expect(writeText).toHaveBeenCalledWith('owners[1].name');
@@ -443,7 +443,7 @@ describe('JsonSheetView', () => {
       '2 行目, 8 列目: 最後の項目のあとに余分なカンマ（,）があります。カンマを削除してください。',
     );
     expect(view.element.querySelector('.source-code-line.has-problem .code-problem')?.textContent).toBe(',');
-    // The caret's place is not shown while there is an error: the line is only about it.
+    expect(bar.classList.contains('visually-hidden')).toBe(false);
     expect(bar.querySelector('.source-problem-status')?.getAttribute('role')).toBe('status');
   });
 });

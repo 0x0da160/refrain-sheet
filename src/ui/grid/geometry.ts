@@ -30,7 +30,13 @@ export const WRAP_PASS_BUSY_ROWS = 4000;
 export const COL_WIDTH = 104;
 export const MIN_COL_WIDTH = 40;
 export const MAX_COL_WIDTH = 1200;
+/** The row numbers' column on a printed page, and the most it takes on screen: a million rows. */
 export const ROW_HEAD_WIDTH = 64;
+/** Its width for numbers of up to three digits: still a target to press, with the grip beside the number. */
+export const MIN_ROW_HEAD_WIDTH = 40;
+/** The size of a cell's text (`.vgrid-canvas` in grid.css), and the least a phone shows it at (mobile-layout.css). */
+export const CELL_TEXT_SIZE = 12;
+export const PHONE_CELL_TEXT_SIZE = 16;
 export const OVERSCAN_ROWS = 8;
 export const OVERSCAN_COLS = 3;
 /** The room beside the row numbers, or over the column letters, that a level of groups takes: more under a finger. */

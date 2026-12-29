@@ -2,7 +2,7 @@
 import { isCsv, isWorkbook } from '../../core/editor-document';
 import type { LosslessDocument } from '../../core/csv/lossless-document';
 import type { RsfDocument } from '../../core/rsf/document';
-import { Lock, Maximize, Minimize, Minus, PencilLine, Plus, TriangleAlert } from 'lucide';
+import { Info, Lock, Maximize, Minimize, Minus, PencilLine, Plus, TriangleAlert } from 'lucide';
 import type { AppState, Tab } from '../../app/state';
 import { figureReader } from '../../app/state/cell-text';
 import { isOneCell } from '../../app/state/merged-cells';
@@ -52,11 +52,11 @@ export const STATS_DEBOUNCE_MS = 60;
 
 /** The bar's three groups, left to right (design system D-55). */
 interface Groups {
-  /** The file: its kind and format, its warnings, the filter and sort. */
+  /** The file: its format, its warnings, the filter and sort. */
   document: HTMLElement;
   /** The selection: one figure for a range, or a text sheet's caret. */
   selection: HTMLElement;
-  /** Editing: protection, unsaved changes, zoom, Details, full screen. */
+  /** Editing: protection, what a save rewrote, zoom, Details, full screen. */
   edit: HTMLElement;
 }
 
@@ -68,11 +68,12 @@ interface Placed {
 
 /**
  * The status bar: one line in three groups (design system D-55) — the file
- * (kind, format, warnings, filter and sort), the selection (one figure for a
+ * (format, warnings, filter and sort), the selection (one figure for a
  * range, which a click changes, or a text sheet's caret), and editing
- * (protection, unsaved changes, zoom, Details, full screen). What can be
- * pressed is a chip. The bar never wraps: when it is too narrow, items make
- * way, from the right group first, and Details lists them.
+ * (protection, zoom, Details, full screen). What the file's tab says already,
+ * its kind and that it has unsaved changes, is not said again (D-98). What
+ * can be pressed is a chip or an icon. The bar never wraps: when it is too
+ * narrow, items make way, from the right group first, and Details lists them.
  */
 export class StatusBar {
   readonly element: HTMLElement;
@@ -84,6 +85,12 @@ export class StatusBar {
    * show a line/column instead of a figure for the selection.
    */
   editorCaret: (() => CaretPosition | null) | null = null;
+  /**
+   * Where that caret is in the structure of a JSON or YAML text (`DataPathBar`),
+   * or null for another worksheet. The view keeps it up to date; the bar only
+   * gives it a place, before the line and column.
+   */
+  editorPath: (() => HTMLElement | null) | null = null;
   /**
    * The line/column and the line and character counts while an editor
    * worksheet is active, updated in place as the caret moves.
@@ -97,8 +104,8 @@ export class StatusBar {
   private fullscreenNode: HTMLElement | null = null;
   /** The selected cell, when it is set to show in the bar. */
   private cellNodes: HTMLElement[] = [];
-  /** Unsaved changes while there are some, or for a moment what a save rewrote. */
-  private unsavedNode: HTMLElement | null = null;
+  /** For a moment, what a save rewrote. */
+  private savedNode: HTMLElement | null = null;
   private savedTimer: ReturnType<typeof setTimeout> | undefined;
   /** Whether {@link fitSoon} has the bar measured shortly. */
   private fitting = false;
@@ -120,10 +127,19 @@ export class StatusBar {
       }
     });
     document.addEventListener('fullscreenchange', () => this.render());
-    if (typeof ResizeObserver !== 'undefined') {
-      new ResizeObserver(() => this.fit()).observe(this.element);
-    }
     this.render();
+  }
+
+  /**
+   * Fit the bar again whenever `box`, which holds the row the bar shares with
+   * the worksheet tabs (foot-row.css), changes width. The bar's own width
+   * follows what it says, so watching that would have each fit call for the
+   * next.
+   */
+  followWidthOf(box: HTMLElement): void {
+    if (typeof ResizeObserver !== 'undefined') {
+      new ResizeObserver(() => this.fit()).observe(box);
+    }
   }
 
   render(): void {
@@ -131,7 +147,7 @@ export class StatusBar {
     this.statsToken += 1;
     this.editorPosition = null;
     this.editorSize = null;
-    this.unsavedNode = null;
+    this.savedNode = null;
     clearTimeout(this.savedTimer);
     this.yielding = [];
     this.zoomNode = null;
@@ -164,15 +180,16 @@ export class StatusBar {
     this.renderEdit(tab, groups.edit);
     // From the right group first (design system D-55): full screen and zoom,
     // then the selected cell, then the file's items from the right end;
-    // last, a text sheet's line and character counts and the unsaved note,
+    // last, a text sheet's line and character counts and what a save rewrote,
     // which a phone needs the room of.
     this.yielding = [
       ...[this.fullscreenNode, this.zoomNode].filter((node) => node !== null),
       ...this.cellNodes,
       ...placed.reverse(),
-      ...[this.editorSize, this.unsavedNode].filter((node) => node !== null),
+      ...[this.editorSize, this.savedNode].filter((node) => node !== null),
     ];
-    this.element.append(groups.document, groups.selection, groups.edit);
+    const path = this.editorPosition ? (this.editorPath?.() ?? null) : null;
+    this.element.append(groups.document, ...(path ? [path] : []), groups.selection, groups.edit);
     this.fitSoon();
   }
 
@@ -365,19 +382,17 @@ export class StatusBar {
     }
     this.editorPosition.textContent = t('status.editorCaret', { line: caret.line, col: caret.col });
     this.editorSize.textContent = editorSizeText(caret);
+    this.fitSoon();
   }
 
   /**
-   * The editing group: protection, unsaved changes, zoom, Details and full
-   * screen. The zoom and full screen make way first when the bar is too
-   * narrow; Details then offers them.
+   * The editing group: protection, zoom, Details and full screen. The zoom
+   * and full screen make way first when the bar is too narrow; Details then
+   * offers them.
    */
   private renderEdit(tab: Tab, group: HTMLElement): void {
     group.append(this.protection(tab));
-    if (tab.doc.isDirty) {
-      this.unsavedNode = el('span', { className: 'status-unsaved', text: t('status.unsaved') });
-      group.append(this.unsavedNode);
-    } else {
+    if (!tab.doc.isDirty) {
       this.placeSavedEdits(tab, group);
     }
     if (this.commands?.isEnabled('view.zoom.in')) {
@@ -399,7 +414,7 @@ export class StatusBar {
       return;
     }
     const node = savedEditsItem(saved.count);
-    this.unsavedNode = node;
+    this.savedNode = node;
     group.append(node);
     this.savedTimer = setTimeout(() => {
       node.remove();
@@ -408,21 +423,26 @@ export class StatusBar {
   }
 
   /**
-   * The protection chip: "Protected" with a lock, or "Editing" with a
-   * pencil, and a click flips it (File > This File > Protect File,
-   * `file.toggleProtect`, see `AppState.setReadOnly`).
+   * Protection: "Protected" with a lock, or a pencil alone while the file can
+   * be edited, as most of the time it can (D-98). A click flips it (File >
+   * This File > Protect File, `file.toggleProtect`, see `AppState.setReadOnly`).
    */
   private protection(tab: Tab): HTMLElement {
-    const locked = tab.readOnly;
-    return barButton({
-      label: t(locked ? 'status.protected' : 'status.editing'),
-      icon: locked ? Lock : PencilLine,
-      className: `status-chip status-protect ${locked ? 'status-protect-on' : 'status-protect-edit'}`,
-      attrs: {
-        'data-tooltip': `${t(locked ? 'status.protectedTitle' : 'status.editingTitle')} ${t(
-          locked ? 'status.protect.editTitle' : 'status.protect.protectTitle',
-        )}`,
-      },
+    if (tab.readOnly) {
+      return barButton({
+        label: t('status.protected'),
+        icon: Lock,
+        className: 'status-chip status-protect status-protect-on',
+        attrs: { 'data-tooltip': `${t('status.protectedTitle')} ${t('status.protect.editTitle')}` },
+        onClick: this.onToggleProtect,
+      });
+    }
+    return iconButton({
+      label: t('status.editing'),
+      icon: PencilLine,
+      small: true,
+      className: 'status-protect status-protect-edit',
+      tooltip: `${t('status.editing')}\n${t('status.editingTitle')} ${t('status.protect.protectTitle')}`,
       onClick: this.onToggleProtect,
     });
   }
@@ -492,14 +512,16 @@ export class StatusBar {
   }
 
   /**
-   * The Details chip: everything about the file in a table (wherever each
+   * The Details button: everything about the file in a table (wherever each
    * item is set to show), the zoom and full screen when they made way, and a
    * way to change what the bar shows.
    */
   private detailsButton(tab: Tab): HTMLElement {
-    const button = barButton({
+    const button = iconButton({
       label: t('status.details'),
-      className: 'status-chip status-more',
+      icon: Info,
+      small: true,
+      className: 'status-more',
       attrs: { 'aria-haspopup': 'dialog' },
     });
     button.addEventListener('click', () => {

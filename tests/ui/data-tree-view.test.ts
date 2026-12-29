@@ -191,10 +191,9 @@ describe('DataTreeView', () => {
   it('opens and closes every row at once', () => {
     const view = new DataTreeView();
     show(view, '{"a": {"b": {"c": {"d": 1}}}, "e": [[1]]}');
-    const [openAll, closeAll] = Array.from(
-      view.element.querySelectorAll<HTMLButtonElement>('.data-tree-tool'),
-    );
-    expect(openAll.textContent).toBe('Open all');
+    const [openAll, closeAll] = view.tools;
+    expect(openAll.getAttribute('aria-label')).toBe('Open all');
+    expect(closeAll.dataset.tooltip).toBe('Close all');
     openAll.click();
     expect(nodes(view).map((n) => n.getAttribute('aria-expanded'))).toEqual([
       'true',
@@ -209,11 +208,13 @@ describe('DataTreeView', () => {
 
   it('shows the Open all and Close all buttons only when some row can open', () => {
     const view = new DataTreeView();
-    const tools = view.element.querySelector<HTMLElement>('.data-tree-tools')!;
+    const hidden = (): boolean[] => view.tools.map((tool) => tool.hidden === true);
     show(view, '{"a": 1}');
-    expect(tools.hidden).toBe(true);
+    expect(hidden()).toEqual([true, true]);
     show(view, '{"a": [1]}');
-    expect(tools.hidden).toBe(false);
+    expect(hidden()).toEqual([false, false]);
+    view.reset();
+    expect(hidden()).toEqual([true, true]);
   });
 
   it('says when there is nothing yet, and when the text has an error before any tree', () => {

@@ -27,10 +27,12 @@
 @import './sheet-bar.css';
 @import './tab-overflow.css';
 @import './find-bar.css';
+@import './edit-row.css';
 @import './app-toolbar.css';
 @import './formula-bar.css';
 @import './main-row.css';
 @import './status-bar.css';
+@import './foot-row.css';
 @import './welcome-screen.css';
 
 /* The sheet. */

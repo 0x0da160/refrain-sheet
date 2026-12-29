@@ -13,6 +13,7 @@
 //     right-aligned, ellipsis-truncated) stays inside the content box;
 //   - the text position does not move between the normal, selected, edited,
 //     error and editing states, or between an IME composition and its commit;
+//   - the row numbers' column is as wide as the longest number needs;
 //   - logical coordinates, hit testing (elementFromPoint), clicks, and
 //     scrolling all agree.
 //
@@ -26,7 +27,8 @@ import { join } from 'node:path';
 
 const BASE_COL = 104;
 const BASE_ROW = 24;
-const BASE_ROW_HEAD = 64;
+/** The row numbers' column for the four digits of 3,000 rows (src/ui/grid/metrics.ts). */
+const BASE_ROW_HEAD = 13 + 4 * 0.66 * 12;
 const PAD_X = 6;
 const PAD_Y = 3;
 const ZOOM_LEVELS = [50, 75, 90, 100, 110, 125, 150, 200];
@@ -424,6 +426,15 @@ export async function checkGridGeometry(page, { screenshotDir } = {}) {
       );
       if (!hit || hit[0] !== String(far.row) || hit[1] !== String(far.col)) {
         fail(`${at} hit test at the logical center of (${far.row},${far.col}) found ${hit}`);
+      }
+      const cut = await page.evaluate((row) => {
+        const head = document.querySelector(`.vgrid-rows .vrowhead[data-rowhead="${row}"]`);
+        const range = document.createRange();
+        range.selectNodeContents(head);
+        return range.getBoundingClientRect().left < head.getBoundingClientRect().left;
+      }, far.row);
+      if (cut) {
+        fail(`${at} the number of row ${far.row + 1} does not fit in its column`);
       }
     }
     await scrollGridTo(page, 0, 0);

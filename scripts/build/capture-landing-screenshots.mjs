@@ -252,8 +252,8 @@ async function autoFitColumn(page, locale) {
 
 async function editRemarkCell(page) {
   // An existing file opens protected (design system D-55): start editing
-  // from the banner above the table, as the landing page's demo says.
-  await page.locator('.protection-banner .banner-action').click();
+  // with the button beside the toolbar, as the landing page's demo says.
+  await page.locator('.start-editing').click();
 
   await page.locator(REMARK_CELL).dblclick();
   await page.keyboard.type(REMARK.join(''));
@@ -273,7 +273,7 @@ async function capturePhone(browser, locale) {
   const page = await newPage(browser, { locale, theme: 'light', device: PHONE });
   const ledger = PHONE_LEDGER[locale];
   await openCleanFile(page, ledger.name, ledger.bytes);
-  await page.locator('.protection-banner .banner-action').tap();
+  await page.locator('.start-editing').tap();
   // The quantity of the B-2002 row: a column a phone shows, so the one
   // coloured cell is on screen.
   await page.locator('[data-row="2"][data-col="2"]').tap();
@@ -329,7 +329,7 @@ async function cleanUpColumn(page, cell, labelKey) {
 async function captureChangesList(browser) {
   const page = await newPage(browser, { locale: 'ja', theme: 'light', device: DESKTOP });
   await openCleanFile(page, 'kaiin.csv', toShiftJis(MEMBER_LIST_CSV));
-  await page.locator('.protection-banner .banner-action').click();
+  await page.locator('.start-editing').click();
   await cleanUpColumn(page, '[data-row="1"][data-col="0"]', 'menu.data.zeroPad');
   await cleanUpColumn(page, '[data-row="1"][data-col="2"]', 'menu.data.convertWidth');
   // The "Changed N cells" notices would show through the dialog's backdrop.
@@ -373,7 +373,7 @@ async function captureXlsx(browser, locale) {
   const page = await newPage(browser, { locale, theme: 'light', device: DESKTOP });
   const text = appLocale(locale);
   await openCleanFile(page, name, bytes);
-  await page.locator('.protection-banner .banner-action').click();
+  await page.locator('.start-editing').click();
   const cell = (row, col) => page.locator(`[data-row="${row}"][data-col="${col}"]`);
 
   // The sample has its sales in E2:E7, and the names they belong to in column A.
@@ -427,7 +427,7 @@ async function captureReadmeDemo(browser) {
   const frame = async (ms) => frames.push({ png: await page.screenshot(), ms });
 
   await frame(1800);
-  const start = page.locator('.protection-banner .banner-action');
+  const start = page.locator('.start-editing');
   await start.hover();
   await frame(600);
   await start.click();

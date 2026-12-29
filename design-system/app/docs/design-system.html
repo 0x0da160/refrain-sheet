@@ -47,7 +47,7 @@
 <header class="doc-head">
   <div class="wrap">
     <img src="../../foundations/logo/refrain-sheet-logotype-horizontal-reverse.svg" alt="Refrain Sheet" height="36">
-    <p class="eyebrow">APP DESIGN SYSTEM · <!-- gen:version -->v4.4.0 · 2026-12-29<!-- /gen:version --></p>
+    <p class="eyebrow">APP DESIGN SYSTEM · <!-- gen:version -->v4.6.0 · 2026-12-29<!-- /gen:version --></p>
     <h1>表を主役にする、静かな道具</h1>
     <p>書式を保持する CSV・スプレッドシートエディタ Refrain Sheet の、<b>アプリ UI</b> のためのデザインシステムです。
       表計算ソフトに慣れた人が迷わず使える操作感を、独自のモダンな表現で実現します。
@@ -308,8 +308,8 @@
 
 <section id="layout"><div class="wrap">
   <h2>レイアウト</h2>
-  <p>枠は固定し、スクロールする領域はシート 1 つだけにします。上から、メニューバー（幅が広いときは文書タブが同じ行に入る）・
-    数式バー・シート（右に docked パネル）・シートタブ・状態バー。すべてのバーは <code>--bar-h</code> を共有し、
+  <p>枠は固定し、スクロールする領域はシート 1 つだけにします。上から、メニューバー（幅が広いときは文書タブが同じ行に入る）、
+    数式バーとツールバーの行（D-96）、シート（右に docked パネル）、シートタブと状態バーの行（D-97）。すべてのバーは <code>--bar-h</code> を共有し、
     左端の内容位置を揃えます。ツールバー・数式バー・シートタブ・状態バーの出し方は、開いている文書の「場面」で決まります（<a href="#shell">画面の骨格</a>、D-52）。</p>
   <div class="shell-demo">
     <div class="menu-bar demo-bar">
@@ -327,7 +327,7 @@
         <div class="rs-rowhead">3</div><div class="rs-cell">再生紙 A4</div><div class="rs-cell" data-type="number" data-edited>1,200</div><div class="rs-cell" data-type="number">990</div><div class="rs-cell" data-type="number" data-formula>1,188,000</div><div class="rs-cell" data-comment>単価改定</div>
       </div>
     </div>
-    <div class="status-bar demo-bar"><button type="button" class="bar-button">UTF-8・カンマ・CRLF</button><span class="demo-gap"></span><button type="button" class="bar-button">合計 129,600</button><button type="button" class="bar-button">詳細</button></div>
+    <div class="status-bar demo-bar"><button type="button" class="bar-button">UTF-8・カンマ・CRLF</button><span class="demo-gap"></span><button type="button" class="bar-button">合計 129,600</button></div>
   </div>
   <h3>ブレークポイント</h3>
   <div class="doc-scroll"><table class="doc-table">
@@ -374,7 +374,7 @@
       <tr><th>表</th><td>保存・元に戻す・切り取りと貼り付け・太字など・揃え・色・罫線・数値の書式・並べ替え・フィルター</td><td>出す</td><td>形式・選択の集計・編集の状態</td><td>出す</td></tr>
       <tr><th>CSV</th><td>保存・元に戻す・切り取りと貼り付け・並べ替え・フィルター・検索</td><td>出す</td><td>「UTF-8・カンマ・CRLF」の札・選択の集計・編集の状態</td><td>出さない</td></tr>
       <tr><th>Markdown</th><td>保存・元に戻す・段落の種類・太字・斜体・リスト・リンク・表・見たままと Markdown テキストの切り替え・プレビュー</td><td>出さない</td><td>形式・行と文字の数・編集の状態</td><td>1 枚なら出さない</td></tr>
-      <tr><th>データ</th><td>保存・元に戻す・整形・文法を確かめる・プレビュー</td><td>出さない</td><td>形式・文法の状態・編集の状態</td><td>1 枚なら出さない</td></tr>
+      <tr><th>データ</th><td>保存・元に戻す・整形・文法を確かめる・プレビュー</td><td>出さない</td><td>形式・構造の中の場所・行と文字の数・編集の状態</td><td>1 枚なら出さない</td></tr>
       <tr><th>テキスト</th><td>保存・元に戻す・切り取りと貼り付け・検索</td><td>出さない</td><td>形式・行と文字の数・編集の状態</td><td>1 枚なら出さない</td></tr>
       <tr><th>ホーム</th><td>出さない</td><td>出さない</td><td>版だけ</td><td>出さない</td></tr>
     </tbody>
@@ -382,9 +382,12 @@
   <ul>
     <li><b>押せない操作は置かない。</b>その場面で使えない操作はツールバーに置かず、メニューと検索の結果では灰色にして、理由をツールチップに出します。</li>
     <li><b>メニューは対象で 8 つ</b>（ファイル・編集・表示・挿入・書式・データ・シート・ヘルプ）。1 つ 12 項目まで、入れ子は 2 段まで。アプリの設定は「ファイル &gt; 設定」（D-54）。</li>
-    <li><b>操作を検索。</b>メニューバーの右に欄を常に出し、Alt+/（macOS は Option+/）でも開きます。名前・英語名・言い換えで探し、置き場所とショートカットを出します。空のときは最近使った操作を 5 つ。</li>
-    <li><b>状態バーは 1 行。</b>左から文書・選択・編集の状態の 3 つのまとまり。押せる項目は札の形にし、保護中は <code>--warning-subtle</code> と <code>--warning-text</code>、編集中は <code>--success-subtle</code> と <code>--success-text</code> に、鍵とペンの絵と文字を添えます。折り返さず、入らない分は右から「詳細」へ（D-55）。</li>
-    <li><b>開いたファイルの保護は帯で知らせる。</b>表の上に「保護した状態で開いています［編集を始める］」。打った文字は失わず、Enter で帯が目立ち、もう一度 Enter で編集を始めて確定、Esc で取り消し。モーダルは出しません。用語は「保護」に揃えます（D-57）。</li>
+    <li><b>操作を検索。</b>メニューバーの右に欄を常に出し（ファイルタブが入らない幅では、先にアイコンになる。D-99）、Alt+/（macOS は Option+/）でも開きます。名前・英語名・言い換えで探し、置き場所とショートカットを出します。空のときは最近使った操作を 5 つ。</li>
+    <li><b>シートの上は 1 行、下も 1 行。</b>上は左に数式バー、右にツールバー。下は左にシートタブ、右に状態バー。幅が足りないときだけ、ツールバーを上の行に分けます（D-96、D-97）。</li>
+    <li><b>状態バー</b>は、左から文書・選択・編集の状態の 3 つのまとまり。タブで分かること（種類、未保存の変更）は繰り返しません。「保護中」は錠と文字、「編集中」と「詳細」は絵だけ。折り返さず、入らない分は右から「詳細」へ（D-55、D-98）。</li>
+    <li><b>開いたファイルの保護。</b>ツールバーの左に［編集を始める］を置きます。打った文字は失わず、Enter で帯が出て、もう一度 Enter で編集を始めて確定、Esc で取り消し。モーダルは出しません。用語は「保護」に揃えます（D-57、D-96）。</li>
+    <li><b>問題がないことは書かない。</b>JSON と YAML の文法の行は、エラーのときだけ出します（D-100）。</li>
+    <li><b>行番号の列</b>は、最後の行の桁数に合わせます（D-101）。</li>
     <li><b>スマートフォン</b>は下に 5 つの操作（元に戻す・入力・書式・挿入・すべての操作）。「すべての操作」は全画面の一覧で、上に検索、階層は右へ進む形。キーボードの上に入力バー（D-56）。</li>
     <li><b>ツールバーは絵だけ。</b>名前とショートカットはツールチップに出し、読み上げにも名前を付けます（D-94）。</li>
     <li><b>アイコンは同じ操作に同じ絵。</b>ツールバーには必ず付け、メニューでは区切り線で分けたまとまりの中で揃えます。チェックの付く項目には付けません（D-58）。</li>
@@ -824,7 +827,7 @@ textButton({ label: t('dialog.save'), primary: true });</code></pre>
 
 </main>
 
-<footer><div class="wrap">Refrain Sheet Design System · App · <!-- gen:version -->v4.4.0 · 2026-12-29<!-- /gen:version --> · 色は OKLCH で設計し sRGB で納品 · Web フォント 0 件</div></footer>
+<footer><div class="wrap">Refrain Sheet Design System · App · <!-- gen:version -->v4.6.0 · 2026-12-29<!-- /gen:version --> · 色は OKLCH で設計し sRGB で納品 · Web フォント 0 件</div></footer>
 
 <script src="../../foundations/docs/doc.js"></script>
 </body>

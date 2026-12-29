@@ -30,7 +30,10 @@ the menu bar's row whenever at least 240px is left there (#596): the tabs
 come first, right after the logotype, and the menu names and the action
 search sit at the row's right end, where they also sit when the tabs have
 a row of their own, so the menus never move when the tabs come or go.
-Otherwise — a narrow window, a tablet held upright, or a window narrowed by
+Where less is left, the search field gives up its words first and is an icon
+(`.search-as-icon` on `#app`, design system D-99): a press or Alt+/ opens it to
+its full width over the menu names. The logotype and the menu names never get
+smaller. Where that is not enough either — a narrow window, a tablet held upright, or a window narrowed by
 a left/right-docked side panel — the tabs take their own row below the
 menu bar. A tablet held sideways is wide enough to share the row.
 `updateShellLayout` (`src/ui/shell/tab-row-fit.ts`) decides this from `#app`'s
@@ -40,7 +43,8 @@ tabs; the menu names and the action search after them), and sets
 `.tabs-in-menu-row` on `#app`; a `ResizeObserver` re-runs it on window
 resizes, language switches and changes to that column of sheet tabs, and
 docking a side panel re-runs it synchronously. Phones always give the tabs
-their own row at the top.
+their own row at the top. The worksheet tabs share a row with the status bar
+(see [view-formatting-and-panels.md](view-formatting-and-panels.md)).
 
 **More tabs than fit.** Both strips scroll sideways and show no scroll bar:
 one would make the row taller and resize the sheet as soon as the tabs
@@ -193,8 +197,9 @@ tab color and the active marker on the far edge. Up/Down mirror Left/Right
 than the setting, because a window at or below 43.75em (phones) keeps the
 row. A top/bottom-docked side panel insets the column through
 `--dock-inset-top`/`--dock-inset-bottom` on `#app`, and the column adds
-nothing to a bottom dock's offset (`reserveAppEdge` and `sheetBarHeight`
-in `src/ui/dialogs/side-panel.ts`).
+nothing to a bottom dock's offset (`reserveAppEdge` in
+`src/ui/dialogs/side-panel.ts` and `footRowHeight` in
+`src/ui/dialogs/dock-chrome.ts`).
 
 **Sheet folders.** Worksheets can be grouped in folders, nested to any
 depth; a worksheet is in at most one folder. Sheet > Sheet Folders > New Folder…

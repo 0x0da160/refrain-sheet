@@ -16,7 +16,7 @@ import { SHEET_ZOOM_LEVELS } from '../../../src/app/settings';
 import { ColOffsetIndex } from '../../../src/core/col-offset-index';
 import { RowHeightIndex } from '../../../src/core/row-height-index';
 import { serializeDocument } from '../../../src/core/csv/serializer';
-import { COL_WIDTH, Grid, ROW_HEAD_WIDTH, ROW_HEIGHT } from '../../../src/ui/grid';
+import { COL_WIDTH, Grid, ROW_HEIGHT } from '../../../src/ui/grid';
 import { concat, doc, enc, readBundledCss, utf8 } from '../../support/helpers';
 
 const noopUi = new Proxy({} as UiPort, {
@@ -100,7 +100,8 @@ describe.each(SHEET_ZOOM_LEVELS)('grid geometry at %i%% zoom', (level) => {
     grid.element.scrollLeft = 50 * colW;
     grid.refresh();
     const canvas = grid.element.querySelector<HTMLElement>('.vgrid-canvas')!;
-    expect(canvas.style.width).toBe(`${Math.round(ROW_HEAD_WIDTH * z) + cols * colW}px`);
+    const head = parseFloat(grid.element.querySelector<HTMLElement>('.vcorner')!.style.width);
+    expect(canvas.style.width).toBe(`${head + cols * colW}px`);
     expect(canvas.style.height).toBe(`${rowH + rows * rowH}px`);
     // Rendered rows, far down the sheet, sit exactly one pitch apart.
     const tops = [...grid.element.querySelectorAll<HTMLElement>('.vgrid-rows .vgrid-row')].map((r) =>

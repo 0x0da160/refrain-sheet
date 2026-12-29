@@ -140,6 +140,7 @@ describe('menus by what they act on (design system D-54)', () => {
       'file.encrypt',
       'sheet.timezone',
       'sheet.displayLanguage',
+      'file.compareSaved',
       'sheet.versionHistory',
       'sheet.clearVersionHistory',
       'file.setPrintArea',
@@ -404,6 +405,7 @@ describe('menus by what they act on (design system D-54)', () => {
       'help.jsonTable',
       'help.terms',
       'help.shortcuts',
+      'help.releaseNotes',
       'help.about',
     ]);
   });

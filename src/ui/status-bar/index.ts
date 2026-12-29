@@ -33,10 +33,18 @@ import { ContextMenu } from '../context-menu';
 import { LongPress } from '../grid/touch-gestures';
 import { aggregatesFor, aggregateText, allFigures } from './figures';
 import { detailTable, fileDetails, filteredRows } from './details';
-import { editorSizeText, formatFileSize } from './format';
-import { csvFormatItem, editsItem, savedEditsItem, type StatusBarCommands } from './items';
+import { editorSizeText, formatFileSize, textLineEndingLabel } from './format';
+import {
+  csvFormatItem,
+  editsItem,
+  savedEditsItem,
+  undecodableNote,
+  unsavedItem,
+  type StatusBarCommands,
+} from './items';
 import { barButton, iconButton, textButton } from '../components/button';
 import { tooltipAttrs } from '../tooltip';
+import { VERSION_COMMAND, versionItem } from '../version-item';
 
 /**
  * Selections up to this many cells compute their statistics synchronously
@@ -104,6 +112,8 @@ export class StatusBar {
   private fullscreenNode: HTMLElement | null = null;
   /** The selected cell, when it is set to show in the bar. */
   private cellNodes: HTMLElement[] = [];
+  /** The icon that shows a text file's unsaved changes. */
+  private unsavedNode: HTMLElement | null = null;
   /** For a moment, what a save rewrote. */
   private savedNode: HTMLElement | null = null;
   private savedTimer: ReturnType<typeof setTimeout> | undefined;
@@ -147,6 +157,7 @@ export class StatusBar {
     this.statsToken += 1;
     this.editorPosition = null;
     this.editorSize = null;
+    this.unsavedNode = null;
     this.savedNode = null;
     clearTimeout(this.savedTimer);
     this.yielding = [];
@@ -180,13 +191,13 @@ export class StatusBar {
     this.renderEdit(tab, groups.edit);
     // From the right group first (design system D-55): full screen and zoom,
     // then the selected cell, then the file's items from the right end;
-    // last, a text sheet's line and character counts and what a save rewrote,
-    // which a phone needs the room of.
+    // last, a text sheet's line and character counts and its unsaved changes,
+    // and what a save rewrote, which a phone needs the room of.
     this.yielding = [
       ...[this.fullscreenNode, this.zoomNode].filter((node) => node !== null),
       ...this.cellNodes,
       ...placed.reverse(),
-      ...[this.editorSize, this.savedNode].filter((node) => node !== null),
+      ...[this.editorSize, this.unsavedNode, this.savedNode].filter((node) => node !== null),
     ];
     const path = this.editorPosition ? (this.editorPath?.() ?? null) : null;
     this.element.append(groups.document, ...(path ? [path] : []), groups.selection, groups.edit);
@@ -257,12 +268,11 @@ export class StatusBar {
     if (textFile) {
       // Opened from a text file: Save writes back in this encoding and these line endings.
       const encoding = `${t(`encoding.${textFile.encoding}`)}${textFile.encoding === 'utf-8' && textFile.bom ? ` ${t('status.bom.yes')}` : ''}`;
-      const lineEnding = textFile.lineEnding.toUpperCase();
       this.place(
         'format',
         el('span', {
           className: 'status-format',
-          text: t('status.formatText', { encoding, lineEndings: lineEnding }),
+          text: t('status.formatText', { encoding, lineEndings: textLineEndingLabel(textFile) }),
         }),
         placed,
       );
@@ -275,6 +285,9 @@ export class StatusBar {
       // An editor worksheet is a text document, not a grid: no rows ×
       // columns, formulas, filter or figure for a selection.
       const nodes = this.arrange(placed, groups.document);
+      if (textFile?.undecodable) {
+        groups.document.append(undecodableNote());
+      }
       const position = el('span', { className: 'status-editor-position' });
       const size = el('span', { className: 'status-editor-size' });
       const region = el('span', { className: 'status-selection', attrs: { role: 'status' } }, [
@@ -369,7 +382,7 @@ export class StatusBar {
       );
     }
     if (doc.hasUndecodableAnywhere()) {
-      groups.document.append(el('span', { className: 'warn', text: t('status.undecodable') }));
+      groups.document.append(undecodableNote());
     }
     this.appendSelection(tab, groups.selection);
     return nodes;
@@ -392,7 +405,10 @@ export class StatusBar {
    */
   private renderEdit(tab: Tab, group: HTMLElement): void {
     group.append(this.protection(tab));
-    if (!tab.doc.isDirty) {
+    if (tab.doc.isDirty) {
+      this.unsavedNode = unsavedItem(this.commands);
+      group.append(...(this.unsavedNode ? [this.unsavedNode] : []));
+    } else {
       this.placeSavedEdits(tab, group);
     }
     if (this.commands?.isEnabled('view.zoom.in')) {
@@ -449,13 +465,17 @@ export class StatusBar {
 
   /** "Version v1.2.3", or a bare "v1.2.3" on a phone (CSS picks one, #478). */
   private versionNode(): HTMLElement {
-    return el('span', { className: 'status-version' }, [
-      el('span', {
-        className: 'status-version-full',
-        text: t('dialog.about.version', { version: APP_VERSION_DISPLAY }),
-      }),
-      el('span', { className: 'status-version-short', text: APP_VERSION_DISPLAY }),
-    ]);
+    return versionItem(
+      'status-chip status-version',
+      [
+        el('span', {
+          className: 'status-version-full',
+          text: t('dialog.about.version', { version: APP_VERSION_DISPLAY }),
+        }),
+        el('span', { className: 'status-version-short', text: APP_VERSION_DISPLAY }),
+      ],
+      () => void this.commands?.run(VERSION_COMMAND),
+    );
   }
 
   /** − , a list of the zoom levels (and the current one when it is not a level), + . */

@@ -34,7 +34,8 @@ function kindOf(file: OpenedFile): Exclude<OpenAsKind, 'jsonTable'> | 'xlsx' {
   return kindOfName(file.name) ?? sniffContentKind(file.bytes) ?? 'text';
 }
 
-function asText(file: OpenedFile, kind: TextFileKind): LoadedFile {
+/** A text file's document, holding what `file` says as a `kind` text. */
+export function readAsText(file: OpenedFile, kind: TextFileKind): LoadedFile & { doc: RsfDocument } {
   const { text, format } = decodeTextFile(file.bytes, kind);
   const doc = RsfDocument.fromSourceText(file.name, kind, text, defaultSheetName(), getLocale());
   return { doc, file, textFile: format };
@@ -71,7 +72,7 @@ export async function loadToCompare(core: FileIoCommands, file: OpenedFile): Pro
   }
   if (kind === 'jsonl') {
     const read = await loadRecords(core.ui, file, 'jsonl');
-    return read.ok ? holding(read.doc) : asText(file, 'text');
+    return read.ok ? holding(read.doc) : readAsText(file, 'text');
   }
-  return asText(file, kind);
+  return readAsText(file, kind);
 }

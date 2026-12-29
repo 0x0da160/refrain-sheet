@@ -8,6 +8,7 @@ sources:
   - resource: ../../src/ui/dialogs/side-panel.ts
   - resource: ../../src/ui/dialogs/form-layout.ts
   - resource: ../../src/ui/dialogs/help-panels.ts
+  - resource: ../../src/ui/dialogs/release-notes.ts
   - resource: ../../design-system/docs/decisions.md
   - resource: ../../src/app/scene.ts
   - resource: ../../src/app/prefs/toolbar.ts
@@ -834,7 +835,8 @@ groups (design system D-55), left to right:
   `file.toggleProtect`), the spreadsheet zoom (− , the
   View > Spreadsheet Zoom levels, +), **Details** (an ⓘ icon), and Full
   Screen. What the file's tab says already, its kind and unsaved changes, is
-  not repeated here (design system D-98). For five seconds after a CSV save that changed nothing but the
+  not repeated here (design system D-98); a text, Markdown, JSON or YAML file
+  with unsaved changes has an icon that compares it with the saved file. For five seconds after a CSV save that changed nothing but the
   edited cells, the group starts with how many were rewritten,
   while their colour fades in the grid (`src/app/state/saved-edits.ts`,
   design system D-68). A save that also changes the encoding, the BOM, the
@@ -844,16 +846,17 @@ What can be pressed is a chip; what only informs is plain text. The bar
 never wraps: after each render, and whenever the width of the row it is in
 changes (`ResizeObserver`; its own width follows its contents), `StatusBar.fit` lets items make way until the rest
 fits — Full Screen and the zoom first, then the selected cell, then the
-file's items from the right end, then a text sheet's counts and the
-note after a save. The figure, protection, Details and the warnings always stay.
+file's items from the right end, then a text sheet's counts, its icon
+for unsaved changes and the note after a save. The figure, protection, Details and the warnings always stay.
 Details is a popover with a table of names and values (design system D-75,
 `src/ui/status-bar/details.ts`) under the headings File (name, where it is
 saved, kind, size, unsaved changes), Format and Contents, wherever each item is
 set to show; then the version, the zoom and Full Screen when they made way, and
 a link to Customize Status Bar…. An action on a value (reviewing the edited
-cells) is in that value's row. The
-version is otherwise only in Help > About, and alone in the bar when no
-file is open.
+cells, comparing with the saved file) is in that value's row. The
+version is otherwise only on the home screen and in Help > About, and alone in
+the bar when no file is open. Wherever it stands, pressing it opens Help >
+Release Notes (`src/ui/version-item.ts`, design system D-95).
 
 **View > Toolbar & Status Bar > Customize Status Bar…** (also a
 right-click on the bar) places each information item — kind, format,
@@ -916,6 +919,7 @@ instead of separate popup layouts:
   result, lists moved through) is a side panel. Help ▸ Getting Started,
   About, Keyboard Shortcuts, Formula and Function Help, JSON That Opens as
   a Table and Terms and How It Works (`src/ui/dialogs/help-panels.ts`),
+  Release Notes (`src/ui/dialogs/release-notes.ts`),
   Sheet ▸ File Version History (`version-history-panel.ts`) and the settings
   of a [comparison](comparing-two-files.md) are panels. A panel opened with a `key` exists
   once: asking for it again expands the open one. Keyboard Shortcuts has a
@@ -933,6 +937,15 @@ instead of separate popup layouts:
   where the browser saves into the file itself. On a screen the panel fills,
   a start button closes it first. The home screen's Getting Started button
   opens it too.
+- **Release notes.** Help > Release Notes shows `CHANGELOG.md` and the archived
+  series in `docs/changelog/`, each entry in the app's language, or in English
+  where it has no Japanese text. The series in use is open and the older ones
+  are folded, built when they are unfolded. `scripts/lib/release-notes.mjs`
+  reads the files at build time and packs them into a script of their own,
+  which the page loads after the app, so they cost no startup time and work
+  offline. Changes merged since the last release stand first, and the version
+  then ends in a `+` ([releasing.md](../operations/releasing.md)). The minimal
+  edition has none of this.
 - **A dialog's size.** The size a dialog opens with is its smallest: dragging
   its corner only makes it larger (`makeResizable` in
   `src/ui/drag-resize.ts`). The button in its title bar maximizes it and puts

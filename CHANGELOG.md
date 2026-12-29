@@ -12,6 +12,15 @@ user-visible behavior (bug fixes, features, performance, or other changes a
 user would notice). Purely internal changes (CI, tests, refactors, tooling,
 repository-meta issues with no user-visible effect) do not need an entry.
 
+The app shows this file under Help > Release Notes, so write each entry in
+both languages: the English text, and right under it, indented by two spaces,
+`- ja: ` and the same text in Japanese. An entry with points under it has the
+Japanese line before the points, and one for each point. A test
+(`tests/tooling/release-notes.test.ts`) fails while an entry has none. The
+hosted app goes online with every merge, before the version number goes up, so
+it shows the entries under `Unreleased` first, and puts a `+` behind its
+version. Both end with the release, which files the entries under its number.
+
 Releases file those entries automatically: `npm run release` (and therefore
 the manual release workflow, which runs it) moves everything
 under `Unreleased` into a new `## [X.Y.Z] - date` section inside the release
@@ -38,6 +47,17 @@ really is internal, rather than inventing an entry to satisfy it.
 
 ## [Unreleased]
 
+### Added
+
+- Help > Release Notes shows what changed in each version, back to 0.6.2, in the language of the app. Pressing the app's version opens it too: on the home screen, in the status bar, in Details and in Help > About. The CSV-only edition does not have it.
+  - ja: 「ヘルプ > リリースノート」で、バージョンごとの変更を0.6.2までさかのぼって読めます。アプリの言語で表示します。ホーム画面、ステータスバー、「詳細」、「ヘルプ > このアプリについて」のバージョンを押しても開きます。CSV専用版にはありません。
+- The web app gets changes before the next version is released. While it has some, its version is followed by a "+", as in v0.15.1+, and the release notes list them first.
+  - ja: ウェブアプリでは、次のバージョンが出る前の変更も使えます。そのような変更があるときは、バージョンに「v0.15.1+」のように「+」が付き、リリースノートの最初に並びます。
+- **File > This File > Compare with Saved File** shows what you changed in a text, Markdown, JSON or YAML file since it was last opened or saved. An icon in the status bar opens it too, and so does "Unsaved changes" in Details.
+  - ja: **「ファイル > このファイル > 保存済みのファイルと比較」** で、テキスト・Markdown・JSON・YAMLのファイルについて、開いたとき、または最後に保存したときから変えたところを見られます。ステータスバーのアイコンと、「詳細」の「未保存の変更」からも開きます。
+- The status bar says when a text, Markdown, JSON or YAML file has mixed line endings, and when it contains unreadable characters, as it does for a CSV file.
+  - ja: テキスト・Markdown・JSON・YAMLのファイルでも、CSVファイルと同じように、改行コードが混在しているときと、読み取れない文字があるときに、ステータスバーで知らせます。
+
 ### Changed
 
 - Every button on the toolbar is an icon alone, on a computer too. The names that stood beside some of them, such as Sort, Filter and Customize Toolbar, took room; a tooltip still gives the name and the shortcut.
@@ -59,99 +79,173 @@ really is internal, rather than inventing an entry to satisfy it.
 - In JSON and YAML, the line under the text appears only when there is a syntax error. Where the cursor is in the structure is in the status bar, and Open All and Close All are icons in the title bar of the preview.
   - ja: JSONとYAMLで、テキストの下の行を、文法エラーがあるときだけ表示します。カーソルが構造のどこにあるかはステータスバーに表示し、「すべて開く」と「すべて閉じる」はプレビューのタイトルバーのアイコンにしました。
 
+### Fixed
+
+- Saving a text, Markdown, JSON or YAML file changes only the lines you edited. Before, a file with mixed line endings got one kind throughout, and characters that could not be read were written back as `�`. Lines you did not touch now keep their bytes, also when they are moved.
+  - ja: テキスト・Markdown・JSON・YAMLのファイルを保存しても、編集した行だけが変わるようにしました。以前は、改行コードが混在するファイルではすべて同じ改行コードになり、読み取れない文字は `�` として書き込まれていました。これからは、触っていない行は、移動したときも元のバイト列のまま残ります。
+
 ## [0.15.1] - 2026-12-29
 
 ### Added
 
 - The furigana of the text in an .xlsx file is kept when the file becomes an .rsf file or is exported as .xlsx, and `PHONETIC` gives it. Changing the text of a cell ends its furigana, as in other spreadsheets.
+  - ja: .xlsxファイルの文字に付いたふりがなを、.rsfファイルに変換したときも.xlsxとして書き出したときも残します。`PHONETIC` で取り出せます。ほかの表計算アプリと同じく、セルの文字を変えるとふりがなはなくなります。
 - Pictures, shapes and charts have an alternative text: write it in their settings, and a screen reader says it in place of the name. The alternative texts of an .xlsx file are kept and can be changed.
+  - ja: 画像・図形・グラフに代替テキストを付けられます。それぞれの設定で入力すると、スクリーンリーダーが名前の代わりに読み上げます。.xlsxファイルの代替テキストもそのまま残り、変更できます。
 - New functions: `GETPIVOTDATA` gives a value that a pivot table shows, also one of an .xlsx file. `FILTERXML` takes values out of XML text by XPath. `EUROCONVERT` converts between the euro and the currencies it replaced, at the fixed rates. `INFO` gives facts such as the number of worksheets.
+  - ja: 新しい関数を追加しました。`GETPIVOTDATA` は、ピボットテーブルに表示されている値を取り出します（.xlsxファイルのものも使えます）。`FILTERXML` は、XMLの文字列からXPathで値を取り出します。`EUROCONVERT` は、ユーロと、ユーロに切り替わった通貨を固定レートで換算します。`INFO` は、ワークシートの数などの情報を返します。
 - `XLOOKUP` and `XMATCH` can look for a regular expression: set the match mode to 3.
+  - ja: `XLOOKUP` と `XMATCH` で正規表現を使って検索できます。一致モードに3を指定します。
 - A range can leave out the blank rows and columns at its ends: `A1:.C9` those at the end, `A1.:C9` those at the start and `A1.:.C9` both. Formulas of .xlsx files keep this spelling.
+  - ja: 範囲の端にある空の行と列を省けます。`A1:.C9` は末尾側、`A1.:C9` は先頭側、`A1.:.C9` は両側を省きます。.xlsxファイルの数式でも、この書き方を保ちます。
 - When a workbook that was opened from an .xlsx file is converted to .rsf or exported, the app says what only the original file keeps: the names of cell styles, replies to comments, the properties of the document, and sheets that are only a chart.
+  - ja: .xlsxファイルから開いたブックを.rsfに変換したり書き出したりするとき、元のファイルにしか残らないものを知らせます。セルのスタイルの名前、コメントへの返信、文書のプロパティ、グラフだけのシートです。
 - Dialogs have a Maximize button at the right of the title bar. It makes the dialog fill the window, and pressing it again puts the dialog back where it was, at the size it had. Small confirmations, which already show all they have, do not have it.
+  - ja: ダイアログのタイトルバーの右に、最大化ボタンを付けました。押すとダイアログがウィンドウいっぱいに広がり、もう一度押すと元の位置と大きさに戻ります。すべてが見えている小さな確認画面には付きません。
 - The home screen shows the app's version under the logo.
+  - ja: ホーム画面のロゴの下に、アプリのバージョンを表示します。
 
 ### Changed
 
 - `SUMIF` and `AVERAGEIF` add up as many cells as they ask, from the first cell of the last argument on, whatever size that range is written with. Before, ranges of two sizes gave `#VALUE!`.
+  - ja: `SUMIF` と `AVERAGEIF` は、最後の引数の範囲がどの大きさで書かれていても、その先頭のセルから必要な数だけ計算します。これまでは、2つの範囲の大きさが違うと `#VALUE!` になっていました。
 - `COUNTIF`, `SUMIF` and the other functions with conditions take numbers for the same when they are to 15 digits, as `=` does. So `=COUNTIF(A1:A9,0.3)` counts the result of `=0.1+0.2`.
+  - ja: `COUNTIF`、`SUMIF` など条件を取る関数は、`=` と同じく、15桁まで一致する数値を同じ値とみなします。そのため `=COUNTIF(A1:A9,0.3)` は `=0.1+0.2` の結果も数えます。
 - `CHOOSECOLS` and `CHOOSEROWS` take several places in one argument, as in `=CHOOSECOLS(A1:D9,{1,3})`.
+  - ja: `CHOOSECOLS` と `CHOOSEROWS` は、`=CHOOSECOLS(A1:D9,{1,3})` のように、1つの引数で複数の位置を指定できます。
 - `VDB` with a start inside a period, such as 0.5, counts whole periods from there on, which changes such results slightly.
+  - ja: `VDB` の開始が0.5のように期間の途中のとき、そこから1期間ずつ数えます。このため、該当する結果がわずかに変わります。
 - Formulas read more texts as numbers and dates: `$ 1,000` and `24-Dec-26`. Typing `¥ 1,000` into a cell gives an amount, too.
+  - ja: 数式の中で、数値や日付として読める文字列が増えました（`$ 1,000`、`24-Dec-26` など）。セルに `¥ 1,000` と入力したときも金額になります。
 - A cell with a date format shows `####` for a number that is no date, such as a negative one.
+  - ja: 日付の書式のセルで、負の数など日付にできない数値は `####` と表示します。
 - Help > Getting Started is written anew. Instead of walking through the buttons, it starts from what you want to do: correct a CSV file, add up numbers, compare two files, tidy the same CSV every month, or write a document. Each has buttons that start it on the spot. Below are answers for when you are stuck, such as "You cannot type in a file you opened" or "The text is garbled", and links to the other help.
+  - ja: 「ヘルプ > はじめに」を書き直しました。ボタンを順に説明するのではなく、やりたいことから始められます。CSVファイルを直す、数字を集計する、2つのファイルを比べる、毎月届くCSVを整える、文章を書く、のそれぞれに、その場で始めるボタンがあります。その下には、「開いたファイルに入力できない」「文字化けしている」など困ったときの答えと、ほかのヘルプへのリンクがあります。
 - The home screen no longer has the description under the logo. The book icon that stood at its end is now a button named Getting Started.
+  - ja: ホーム画面のロゴの下にあった説明文をなくしました。その末尾にあった本のアイコンは、「はじめに」というボタンになりました。
 - Dragging the corner of a dialog no longer makes it smaller than it opened, which only hid what it holds.
+  - ja: ダイアログの角をドラッグしても、開いたときより小さくはならないようにしました。小さくすると中身が隠れるだけだったためです。
 - On a phone, the buttons at the bottom of dialogs, panels and small windows fill the width: two stand side by side in equal halves, and three or more are stacked, with the main one at the top. Before, a button that did not fit moved up out of line, as in "Save Changes Before Closing?".
+  - ja: スマートフォンでは、ダイアログ・パネル・小さなウィンドウの下のボタンが、幅いっぱいに並びます。2つなら左右に半分ずつ、3つ以上なら縦に並び、主なボタンが一番上に来ます。これまでは、「閉じる前に変更を保存しますか？」のように、入りきらないボタンが上の段にずれていました。
 - On a phone or a tablet, buttons no longer show a focus outline or a hover color after you touch the screen. The outline comes back when you press Tab or an arrow key on a keyboard. The handles that change a column's width show only on the selected columns.
+  - ja: スマートフォンやタブレットで画面に触れたあと、ボタンにフォーカスの枠やマウスを載せたときの色が出なくなりました。キーボードでTabキーか矢印キーを押すと、枠はまた表示されます。列の幅を変えるつまみは、選択した列にだけ表示します。
 
 ### Fixed
 
 - Letters are no longer cut off at the top or the bottom in rows that are lower than usual, as many .xlsx files have them.
+  - ja: 標準より低い行で、文字の上下が切れなくなりました。.xlsxファイルによくある行です。
 - Formulas can use names with a middle dot (`売上・仕入`), and sheet names that other software wrote without quotes (`2024_plan!A1`). Before, such formulas of an .xlsx file showed only their last result.
+  - ja: 数式で、中黒を含む名前（`売上・仕入`）と、ほかのソフトが引用符なしで書いたシート名（`2024_plan!A1`）を使えます。これまでは、.xlsxファイルのこのような数式は最後の計算結果だけが表示されていました。
 - Adding a sheet to some .xlsx files and saving made a file that other applications could not open. This happened when the file still listed a sheet that was no longer in it.
+  - ja: 一部の.xlsxファイルで、シートを追加して保存すると、ほかのアプリで開けないファイルになっていたのを直しました。すでにないシートがファイルの一覧に残っていると起きていました。
 - Some formulas that a file saved by the app had, such as those with a name nobody defined, were `#ERROR!` when it was opened again.
+  - ja: 定義されていない名前を含む数式など、アプリで保存した数式の一部が、開き直すと `#ERROR!` になっていたのを直しました。
 - Formulas of files that were made by other software and never calculated keep the results that are in the file, when the app cannot work them out.
+  - ja: ほかのソフトが作り、一度も計算されていないファイルの数式は、アプリで計算できないとき、ファイルに入っている結果をそのまま表示します。
 - Long titles of a chart and its axes go on in a second line instead of ending in "…", and charts use the font that the .xlsx file has for them.
+  - ja: グラフと軸の長いタイトルは、「…」で省略せず2行目に続けます。グラフの文字には、.xlsxファイルで指定されたフォントを使います。
 - Times with the format `h:mm a/p` keep their small letters.
+  - ja: 書式 `h:mm a/p` の時刻が、小文字のまま表示されます。
 - On an iPhone or iPad, files other than CSV were saved with `.csv` added to their name, such as `notes.txt.csv`. They now keep the name they have.
+  - ja: iPhoneとiPadで、CSV以外のファイルを保存すると `notes.txt.csv` のように名前に `.csv` が付いていたのを直しました。元の名前のまま保存します。
 - Small green marks at the corners of the rows in Open Recent on an iPhone, and the same marks in other lists, bars and panels, are gone. They were pieces of a focus outline that was cut off.
+  - ja: iPhoneの「最近使ったファイル」の行の角などに出ていた、緑の小さな印がなくなりました。ほかの一覧、バー、パネルにもありました。フォーカスの枠が途中で切れて見えていたものです。
 - Many small flaws in the look of the app are gone: file names in Latin and Japanese letters that stood a pixel apart, a faint line under the title of some dialogs, notches in the outline of a selected range, column handles drawn over frozen columns, and names on a phone that broke before their last letter.
+  - ja: 見た目の細かなずれを数多く直しました。英字と日本語のファイル名が1ピクセルずれる、一部のダイアログのタイトルの下に薄い線が出る、選択範囲の枠が欠ける、列のつまみが固定した列の上に描かれる、スマートフォンで名前が最後の1文字の前で折り返す、などです。
 
 ## [0.15.0] - 2026-12-29
 
 ### Added
 
 - While the app starts, the page shows the logo on the app's own background instead of a blank white screen, and the home screen appears around it. When starting takes longer, the four cells of the logo are written one after the other. With reduced motion set on the device, nothing moves.
+  - ja: アプリの起動中、白い画面の代わりに、アプリの背景の上にロゴを表示します。そのまわりにホーム画面が現れます。起動に時間がかかるときは、ロゴの4つのマスが順に書かれていきます。端末で視差効果を減らす設定にしていると、何も動きません。
 - Filling works on CSV, TSV and JSON Lines files as they are. Fill Down, dragging the fill handle and Flash Fill write into the cells the file has, and saving changes only those cells. The app asks to convert to a spreadsheet only when the fill holds a formula or goes past the last row or column. The CSV-only edition has Fill Down and Flash Fill too.
+  - ja: CSV・TSV・JSON Linesのファイルのまま、フィルを使えます。「下方向にフィル」、フィルハンドルのドラッグ、フラッシュフィルはファイルにあるセルに書き込み、保存で変わるのはそのセルだけです。スプレッドシートへの変換を尋ねるのは、数式を入れるときと、最後の行か列を越えるときだけです。CSV専用版でも「下方向にフィル」とフラッシュフィルを使えます。
 - Dragging the fill handle continues more than numbers. Two or more dates go on by days, months or years (2026-01-31, 2026-02-28, then 2026-03-31), and text that ends in a number counts on (item-08, item-09, then item-10). One cell is still copied, and values that show no clear step, such as times, are repeated as before.
+  - ja: フィルハンドルのドラッグで、数値以外も続けられます。2つ以上の日付は日・月・年の単位で続き（2026-01-31、2026-02-28、次は2026-03-31）、数字で終わる文字列は番号が進みます（item-08、item-09、次はitem-10）。1つのセルはこれまでどおりコピーし、時刻のように間隔がはっきりしない値は繰り返します。
 - A JSON file that lists objects can be edited as a table and saved into the same file: open it, then choose Edit as Table on the toolbar or in Format > JSON and YAML. Saving rewrites only the values you changed, and keeps the order of the keys, the indentation and every digit. An object or a list inside a value shows as JSON in its cell. The table can also be exported as JSONL.
+  - ja: オブジェクトを並べたJSONファイルを表として編集し、同じファイルに保存できます。開いてから、ツールバーか「書式 > JSON・YAML」の「表として編集」を選びます。保存では変えた値だけを書き換え、キーの順序、字下げ、数値の桁をそのまま保ちます。値の中のオブジェクトやリストは、セルにJSONとして表示します。表はJSONLとして書き出すこともできます。
 - Undo and Redo go on past a save, in every kind of file. After saving, Undo still takes back what you did before, deleted rows included, and the file shows as having unsaved changes until you save again. In a CSV file, undoing everything and saving gives the original file back byte for byte. Closing the file still ends it.
+  - ja: どの種類のファイルでも、保存をまたいで元に戻す・やり直すを使えます。保存したあとでも、行の削除を含めてその前の操作を戻せます。もう一度保存するまで、未保存の変更があると表示します。CSVファイルでは、すべて元に戻して保存すると、元のファイルとバイト単位で同じになります。履歴は、これまでどおりファイルを閉じると消えます。
 - Rows and columns can be added to a Markdown table and deleted from it in the formatted view: click in a cell and choose Table Rows & Columns on the toolbar or above the table. Insert > Rows & Columns works there too, and Ctrl+Enter adds a row below.
+  - ja: Markdownの表に、見たまま表示で行と列を追加・削除できます。セルをクリックし、ツールバーか表の上の「表の行と列」を選びます。「挿入 > 行と列」も使え、Ctrl+Enter で下に行を追加できます。
 - A table, or any other block, of a Markdown document can be copied from the formatted view: as a table that goes into the cells of a spreadsheet, as Markdown or in Backlog notation. The button is above each block, and Copy Table or Document As… on the toolbar and in Edit > Copy As also copies the whole document. It works in a protected file too. Codes such as 007 are marked as text, so that a spreadsheet keeps their zeros.
+  - ja: Markdownの文書の表などのブロックを、見たまま表示からコピーできます。スプレッドシートのセルに入る表、Markdown、Backlog記法から選びます。ボタンは各ブロックの上にあり、ツールバーと「編集 > 他の形式でコピー」の「表や文書を形式を選んでコピー…」では文書全体もコピーできます。保護されたファイルでも使えます。007のようなコードは、スプレッドシートで先頭の0が残るよう、文字列として扱います。
 - The width of the text in the formatted view of a Markdown document can be changed: drag either edge of the text, or choose Narrow, Standard, Wide or Full Width in View > Markdown > Text Width…. A double-click on the edge goes back to the standard width.
+  - ja: Markdownの文書の見たまま表示で、文章の幅を変えられます。文章の左右の端をドラッグするか、「表示 > Markdown > 表示幅…」で「狭い」「標準」「広い」「画面いっぱい」を選びます。端をダブルクリックすると標準の幅に戻ります。
 - A Markdown table that is wider than the text can be fitted to it, widened and scrolled sideways, or enlarged in a window: choose Table View… above the table, on the toolbar or in View > Markdown.
+  - ja: 文章より幅の広いMarkdownの表を、幅に収めるか、広げて横にスクロールするか、ウィンドウで拡大するかを選べます。表の上、ツールバー、「表示 > Markdown」の「表の見せ方…」を使います。
 - Password-protected .xlsx files can be opened: type the password when the app asks. Saving writes your changes into the same file, which keeps its password. The password itself is not stored.
+  - ja: パスワードで保護された.xlsxファイルを開けます。尋ねられたらパスワードを入力します。保存すると同じファイルに変更を書き込み、パスワードはそのまま残ります。パスワード自体は保存しません。
 - When you change cells that a pivot table of an .xlsx file summarizes and save the file, Excel refreshes the pivot table the next time it opens the file. In the app the pivot table still shows the values it had.
+  - ja: .xlsxファイルのピボットテーブルが集計しているセルを変えて保存すると、次にExcelで開いたときにピボットテーブルが更新されます。このアプリでは、ピボットテーブルに元の値を表示します。
 - .xlsx files that count dates from 1904, as files from old versions for the Mac do, are saved into directly. Before, they opened as a new .rsf file.
+  - ja: 日付を1904年から数える.xlsxファイル（Mac用の古いバージョンなどが作るもの）に、直接保存できます。これまでは、新しい.rsfファイルとして開いていました。
 - Insert > Defined Names… gives cells, a value or a formula a name, and formulas can use it: `=SUM(Sales)*Tax_rate`. Names can be of the whole file or of one sheet. They complete while you type a formula, follow their cells when rows, columns and sheets change, and Go to Cell takes you to them.
+  - ja: 「挿入 > 名前の定義…」で、セル・値・数式に名前を付け、`=SUM(Sales)*Tax_rate` のように数式で使えます。名前はファイル全体か1つのシートに付けられます。数式の入力中に候補に出て、行・列・シートを変えてもセルに付いていき、「セルに移動」でも使えます。
 - Formulas, rules and lists of an .xlsx file keep the names they use. Before, the names were replaced by the cells they stand for. Names you add, change or delete are saved into the .xlsx file.
+  - ja: .xlsxファイルの数式・ルール・リストで使われている名前を、そのまま残します。これまでは、名前を指すセルに置き換えていました。追加・変更・削除した名前は、.xlsxファイルにも保存します。
 - Charts show more of what an .xlsx file has: bars, areas and slices filled with patterns or gradients, a table of the values below the chart, labels that differ from series to series, and value axes that begin with the highest value. Saving keeps these, too.
+  - ja: .xlsxファイルのグラフを、より元に近い形で表示します。模様やグラデーションで塗った棒・面・扇形、グラフの下の値の表、系列ごとに違うラベル、大きい値から始まる軸に対応し、保存しても残ります。
 - In the settings of a chart you can put a table of the values below it, set the labels of one series on its own, move the axes to the right or to the top, and start the values from the highest one.
+  - ja: グラフの設定で、下に値の表を付ける、系列ごとにラベルを決める、軸を右や上に移す、大きい値から並べる、ができます。
 - Shapes and pictures can have a shadow: choose its direction, color, blur and distance in their settings. Shadows in .xlsx files are shown.
+  - ja: 図形と画像に影を付けられます。設定で向き・色・ぼかし・距離を選びます。.xlsxファイルの影も表示します。
 - View > Grid Look > Background Picture… puts a picture behind the cells of a sheet. Background pictures of .xlsx files are shown. As in other spreadsheets, they are not printed.
+  - ja: 「表示 > 表の見た目 > 背景の画像…」で、シートのセルの後ろに画像を置けます。.xlsxファイルの背景画像も表示します。ほかの表計算アプリと同じく、印刷はしません。
 - Typing, pasting or filling right below a table makes the table longer. The new rows take its look and the formulas of its columns, and formulas, charts and the filter over the table reach over them. Undo once to keep the text and leave the table as it was.
+  - ja: テーブルのすぐ下に入力・貼り付け・フィルをすると、テーブルがその行まで広がります。新しい行にはテーブルの見た目と列の数式が付き、テーブルを参照する数式・グラフ・フィルターもその行まで広がります。元に戻すを1回使うと、入力した文字を残してテーブルだけを元の大きさに戻せます。
 - When the result of a formula such as SEQUENCE or FILTER runs past the last row or column, the sheet gets the rows and columns it needs. Before, the cell showed #SPILL!.
+  - ja: SEQUENCEやFILTERなどの数式の結果が最後の行や列を越えるとき、必要な行と列をシートに足します。これまでは、セルに#SPILL!と表示していました。
 - Typing `1 1/2` gives 1.5 shown as a fraction, `12/24` and `4-Dec` give a day of this year, and `26/12/29` gives a day in 2026. Two digits stand for the years 1950 to 2049. Errors such as `#N/A` can be typed too.
+  - ja: `1 1/2` と入力すると1.5になり、分数で表示します。`12/24` と `4-Dec` は今年の日付、`26/12/29` は2026年の日付になります。2桁の年は1950年から2049年とみなします。`#N/A` などのエラー値も入力できます。
 - New functions for text: REGEXTEST, REGEXEXTRACT and REGEXREPLACE find, take out and replace what matches a regular expression.
+  - ja: 文字列の新しい関数を追加しました。REGEXTEST、REGEXEXTRACT、REGEXREPLACEで、正規表現に合う部分を調べる・取り出す・置き換えることができます。
 - New functions that make tables: GROUPBY and PIVOTBY put data into groups and add up each one, with totals, and PERCENTOF gives the share of a whole. The function is given by its name, such as `=GROUPBY(A2:A9,C2:C9,SUM)`, or several as `HSTACK(SUM,COUNT)`.
+  - ja: 表を作る新しい関数を追加しました。GROUPBYとPIVOTBYはデータをまとめて集計し、合計も付けます。PERCENTOFは全体に対する割合を返します。集計の関数は `=GROUPBY(A2:A9,C2:C9,SUM)` のように名前で指定し、`HSTACK(SUM,COUNT)` のように複数も指定できます。
 - New functions that forecast: FORECAST.ETS goes on from past values by their trend and their season, FORECAST.ETS.CONFINT gives the margin, FORECAST.ETS.SEASONALITY the length of the season and FORECAST.ETS.STAT the errors. Results can differ from those of Excel, most of all the margin with a season, because Excel does not publish how it chooses its weights.
+  - ja: 予測の新しい関数を追加しました。FORECAST.ETSは、過去の値の傾向と季節性から先の値を予測します。FORECAST.ETS.CONFINTは誤差の幅、FORECAST.ETS.SEASONALITYは季節の長さ、FORECAST.ETS.STATは誤差の統計を返します。Excelは重みの決め方を公開していないため、結果が異なることがあります。季節性があるときの誤差の幅で、特に違いが出ます。
 
 ### Changed
 
 - The app is about 27% smaller, 3.7 MB instead of 5.1 MB, with everything it had, and starts a little faster. The hosted app, which was already compressed on its way to the browser, downloads about 7 to 10% less.
+  - ja: 機能はそのままで、アプリの大きさを5.1MBから3.7MBへ約27%小さくしました。起動も少し速くなります。ウェブアプリはもともと圧縮して送られているため、ダウンロードの量は約7〜10%減ります。
 - An .rsf file with defined names opens only in this version or a later one. Files without names open in 0.14 as before.
+  - ja: 名前を定義した.rsfファイルは、このバージョン以降でだけ開けます。名前のないファイルは、これまでどおり0.14でも開けます。
 - Insert > Link… and Table for Markdown sheets are now in Insert > Markdown.
+  - ja: Markdownシート用の「挿入 > リンク…」と「表」を、「挿入 > Markdown」に移しました。
 - The samples on the home screen and in Help > Open a Sample are new: the papers of a small café, from its sales, regulars and stock to its meeting notes and the notice on its door. They are made like the files people really work with, refer to each other, and are meant to be fun to read.
+  - ja: ホーム画面と「ヘルプ > 見本を開く」の見本を新しくしました。小さなカフェの売上、常連名簿、在庫から、会議メモ、店先の貼り紙までの書類です。実際に使われるファイルに似せて作り、互いに関係していて、読んでも楽しめます。
 - The Getting Started guide on the home screen is now the book icon at the end of the line under the logo.
+  - ja: ホーム画面の「はじめに」は、ロゴの下の行の末尾にある本のアイコンになりました。
 - When you edit a comment with replies in an .xlsx file, the replies stay replies, with their authors and times. Before, all of it was saved as one note. To add a reply, start a new line with the name of someone who has already commented in the file, such as "Ann: Thanks".
+  - ja: .xlsxファイルで返信の付いたコメントを編集しても、返信は書いた人と時刻が付いた返信のまま残ります。これまでは、全体を1つのメモとして保存していました。返信を足すには、「Ann: ありがとう」のように、そのファイルですでにコメントした人の名前で始まる行を加えます。
 - Wide Markdown tables in the formatted view are easier to read. Each column gets room by how much text it has, so short labels stay on one line and long text is no longer squeezed. A table with too many columns to read scrolls sideways by itself, on a phone too.
+  - ja: 見たまま表示で、幅の広いMarkdownの表が読みやすくなりました。文字の量に応じて列の幅を割り当てるので、短い見出しは1行に収まり、長い文章も窮屈になりません。列が多くて読めない表は、スマートフォンでも表だけが横にスクロールします。
 
 ### Removed
 
 - The XLSX sample. To try an .xlsx file, open the sales sample and export it as XLSX.
+  - ja: XLSXの見本をなくしました。.xlsxファイルを試すには、売上表の見本を開いてXLSXとして書き出してください。
 
 ### Fixed
 
 - With a theme chosen in the settings that is not the one of the device, the page no longer flashes in the other one while the app starts.
+  - ja: 設定で端末と違うテーマを選んでいるとき、起動中に別のテーマの色が一瞬見えることがなくなりました。
 - The home screen no longer scrolls sideways on a narrow phone, or on a phone set to larger text. In Japanese, the line under the logo now breaks between phrases to fit.
+  - ja: 幅の狭いスマートフォンや、文字を大きくしたスマートフォンで、ホーム画面が横にスクロールしなくなりました。日本語では、ロゴの下の文が文節で折り返します。
 - Times and durations in an .xlsx file that counts dates from 1904 no longer show 1,462 days too many.
+  - ja: 日付を1904年から数える.xlsxファイルで、時刻と経過時間に1,462日が余分に足されていたのを直しました。
 - Data > Import JSON as Table… keeps values as the file has them. A whole number with 16 digits or more, such as a long ID, no longer ends in zeros, a code in quotes such as "00123" keeps its zeros in front, text that starts with = is no longer run as a formula, and columns whose names are numbers, such as years, stay where the file has them.
+  - ja: 「データ > JSONを表として読み込む…」で、ファイルにある値をそのまま保ちます。16桁以上の整数（長いIDなど）の末尾が0にならず、"00123"のように引用符で囲まれたコードの先頭の0も残ります。=で始まる文字列を数式として実行することもなく、年のように名前が数字の列もファイルの順に並びます。
 - Text you type in the formula bar is no longer lost when you click another cell, a row number or a column letter without pressing Enter first. It goes into the cell you typed it for, as text typed in the cell itself does. On a protected file, the bar that asks whether to start editing keeps it for that cell.
+  - ja: 数式バーに入力してEnterを押さずに別のセル・行番号・列記号をクリックしても、入力が消えなくなりました。セルに直接入力したときと同じように、入力していたセルに入ります。保護されたファイルでは、編集を始めるか尋ねるバーが、そのセルの入力を預かります。
 - A UTF-8 file in which a few characters are broken, such as one cut in half by another tool, opens as UTF-8. Before, one such character made the whole file open as Shift_JIS, with every Japanese character garbled. Only the broken character now shows as �, and its bytes stay in the file unless its cell is edited.
+  - ja: 数文字だけ壊れたUTF-8のファイル（ほかのツールで文字の途中で切れたものなど）を、UTF-8として開きます。これまでは、1文字壊れているだけで全体をShift_JISとして開き、日本語がすべて文字化けしていました。壊れた文字だけを�と表示し、そのセルを編集しないかぎり元のバイトを保ちます。
 - Entering a formula in the formula bar of a CSV file asks once, not twice, whether to convert the file to a spreadsheet.
+  - ja: CSVファイルの数式バーに数式を入力したとき、スプレッドシートに変換するかを2回ではなく1回だけ尋ねます。
 - A tab-separated file with numbers such as 1,234,567 is no longer split at the commas, and a comma-separated file whose text has many semicolons is no longer split at those. The app now looks for the separator that gives the rows their columns, not the one that is most frequent.
+  - ja: 1,234,567のような数値を含むタブ区切りのファイルを、カンマで分けてしまうことがなくなりました。セミコロンの多い文章を含むカンマ区切りのファイルも同様です。最も多く出てくる記号ではなく、行がきちんと列に分かれる記号を区切り文字とみなします。
 
 ## Older versions
 

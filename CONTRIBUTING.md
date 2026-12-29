@@ -104,8 +104,9 @@ through the single command layer in `src/app/commands/index.ts`.
   [template](.github/pull_request_template.md).
 - A pull request that changes `src/` or `wasm/src/` adds an entry under
   `Unreleased` in [`CHANGELOG.md`](CHANGELOG.md) saying what a user would
-  notice. When nobody would notice (a refactor, a test), put
-  `Changelog: not-needed` in the description instead.
+  notice, in English with a `- ja:` line in Japanese under it: the app shows
+  both under Help > Release Notes. When nobody would notice (a refactor, a
+  test), put `Changelog: not-needed` in the description instead.
 - Text the app shows is in both `src/locales/en.json` and `src/locales/ja.json`,
   with the same keys.
 - A person reviews and merges; nothing merges by itself.
@@ -127,6 +128,10 @@ the new version and date. The file holds only the current minor series; the
 release commit that starts a new one archives the older series, unchanged, in
 [`docs/changelog/`](docs/changelog/) (`npm run changelog:archive` does the same
 by hand).
+
+The hosted app is deployed with every merge, ahead of the version number. While
+`Unreleased` has entries, it shows a `+` behind its version and lists them first
+in the release notes.
 
 Releases are made by the maintainer:
 [knowledge/operations/releasing.md](knowledge/operations/releasing.md).

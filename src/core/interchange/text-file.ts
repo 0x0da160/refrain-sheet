@@ -2,28 +2,42 @@
 /**
  * Plain-text files that open straight into an editor worksheet (Markdown,
  * JSON, YAML, text) and save back to the same file. The file's text becomes
- * the worksheet's single cell with `\n` line breaks; how the bytes were laid
- * out (encoding, BOM, line endings) is remembered so a save writes the same
- * layout back. Text that was not changed is written back byte for byte.
+ * the worksheet's single cell with `\n` line breaks, and its bytes are kept,
+ * so that a save copies every line that was not edited (`text-save.ts`).
  */
 import type { WorksheetKind } from '../workbook/worksheet';
 import { isWorkbook, type EditorDocument } from '../editor-document';
-import { decodeBytes, detectEncoding, encodeText, startsWithBom, type EncodingId } from '../csv/encoding';
+import {
+  decodeBytes,
+  decodesCleanly,
+  detectEncoding,
+  encodeText,
+  findUnrepresentableChars,
+  replaceUnrepresentableChars,
+  startsWithBom,
+  UTF8_BOM,
+  type EncodingId,
+} from '../csv/encoding';
+import { textParts, type TextPart } from './text-save';
 
 /** The worksheet kinds a plain-text file can open as. */
 export type TextFileKind = Exclude<WorksheetKind, 'grid'>;
 
 type LineEnding = 'lf' | 'crlf' | 'cr';
 
-/** How a text file's bytes were laid out, plus the last text read or written. */
+/** The file as of the last open or save: how its bytes are laid out, and what they say. */
 export interface TextFileFormat {
   kind: TextFileKind;
   encoding: EncodingId;
   bom: boolean;
+  /** The line ending most lines have. */
   lineEnding: LineEnding;
-  /** The text (with `\n` line breaks) the file on disk holds, as of the last open or save. */
+  /** Whether other lines end in another way. */
+  mixedLineEndings: boolean;
+  /** Whether some bytes are no character in this encoding; the text shows them as U+FFFD. */
+  undecodable: boolean;
+  /** The file's text, with `\n` line breaks. */
   savedText: string;
-  /** The bytes of that file, written back unchanged while the text is unchanged. */
   savedBytes: Uint8Array;
 }
 
@@ -58,69 +72,90 @@ export function textFileBaseName(name: string): string {
   return name;
 }
 
-function dominantLineEnding(text: string): LineEnding {
-  let crlf = 0;
-  let lf = 0;
-  let cr = 0;
+const LINE_BREAKS: Record<LineEnding, string> = { lf: '\n', crlf: '\r\n', cr: '\r' };
+
+function countLineEndings(text: string): Record<LineEnding, number> {
+  const counts = { lf: 0, crlf: 0, cr: 0 };
   for (let i = 0; i < text.length; i++) {
     const ch = text.charCodeAt(i);
     if (ch === 13) {
       if (text.charCodeAt(i + 1) === 10) {
-        crlf++;
+        counts.crlf++;
         i++;
       } else {
-        cr++;
+        counts.cr++;
       }
     } else if (ch === 10) {
-      lf++;
+      counts.lf++;
     }
   }
-  if (crlf > lf && crlf >= cr) {
-    return 'crlf';
-  }
-  return cr > lf && cr > crlf ? 'cr' : 'lf';
+  return counts;
 }
 
-/**
- * Decode a text file's bytes. The encoding is detected the same way a CSV's
- * is; line breaks of every kind become `\n` for editing.
- */
+/** What `bytes` are as a text file in `encoding`. */
+export function textFileFormat(kind: TextFileKind, encoding: EncodingId, bytes: Uint8Array): TextFileFormat {
+  // Decoding leaves out the BOM.
+  const raw = decodeBytes(bytes, encoding);
+  const { lf, crlf, cr } = countLineEndings(raw);
+  return {
+    kind,
+    encoding,
+    bom: startsWithBom(bytes, encoding),
+    lineEnding: crlf > lf && crlf >= cr ? 'crlf' : cr > lf && cr > crlf ? 'cr' : 'lf',
+    mixedLineEndings: Math.max(lf, crlf, cr) < lf + crlf + cr,
+    undecodable: !decodesCleanly(bytes, encoding),
+    savedText: raw.replace(/\r\n?/g, '\n'),
+    savedBytes: bytes,
+  };
+}
+
+/** Reads a text file. The encoding is detected the same way a CSV's is. */
 export function decodeTextFile(
   bytes: Uint8Array,
   kind: TextFileKind,
 ): { text: string; format: TextFileFormat; detection: ReturnType<typeof detectEncoding> } {
   const detection = detectEncoding(bytes);
-  const bom = startsWithBom(bytes, detection.encoding);
-  // Decoding leaves out the BOM.
-  const raw = decodeBytes(bytes, detection.encoding);
-  const text = raw.replace(/\r\n?/g, '\n');
-  return {
-    text,
-    detection,
-    format: {
-      kind,
-      encoding: detection.encoding,
-      bom,
-      lineEnding: dominantLineEnding(raw),
-      savedText: text,
-      savedBytes: bytes,
-    },
-  };
+  const format = textFileFormat(kind, detection.encoding, bytes);
+  return { text: format.savedText, detection, format };
+}
+
+/** A text ready to be written into its file. */
+export interface TextFileSave {
+  /** Characters of the edited text that the file's encoding cannot hold. */
+  unrepresentable: string[];
+  /** The bytes to write; those characters become numeric character references. */
+  encode(): Uint8Array;
 }
 
 /**
- * Encode editor text back into the file's layout. Unchanged text returns the
- * bytes last read or written, so opening and saving never rewrites a file.
- * Characters the encoding cannot hold must be dealt with before this call
- * (see `findUnrepresentableChars`).
+ * Prepares `text` (with `\n` line breaks) for the file in `format`. Every line
+ * that was not edited keeps its bytes.
  */
-export function encodeTextFile(text: string, format: TextFileFormat): Uint8Array {
+export function saveTextFile(text: string, format: TextFileFormat): TextFileSave {
+  const { savedBytes, encoding } = format;
   if (text === format.savedText) {
-    return format.savedBytes;
+    return { unrepresentable: [], encode: () => savedBytes };
   }
-  const lines =
-    format.lineEnding === 'lf' ? text : text.replace(/\n/g, format.lineEnding === 'crlf' ? '\r\n' : '\r');
-  return encodeText((format.bom ? '\ufeff' : '') + lines, format.encoding);
+  const bom = format.bom ? (encoding === 'utf-8' ? UTF8_BOM.length : 2) : 0;
+  const parts = textParts(text, savedBytes, encoding, bom, LINE_BREAKS[format.lineEnding]);
+  const added = parts.filter((part) => typeof part === 'string').join('');
+  const unrepresentable = findUnrepresentableChars(added, encoding);
+  return { unrepresentable, encode: () => joinParts(parts, encoding, new Set(unrepresentable)) };
+}
+
+function joinParts(parts: TextPart[], encoding: EncodingId, bad: ReadonlySet<string>): Uint8Array {
+  const chunks = parts.map((part) =>
+    typeof part === 'string'
+      ? encodeText(bad.size > 0 ? replaceUnrepresentableChars(part, encoding, bad).text : part, encoding)
+      : part,
+  );
+  const bytes = new Uint8Array(chunks.reduce((sum, chunk) => sum + chunk.length, 0));
+  let at = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, at);
+    at += chunk.length;
+  }
+  return bytes;
 }
 
 /**

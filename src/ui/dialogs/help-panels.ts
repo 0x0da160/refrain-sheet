@@ -28,6 +28,7 @@ import {
   type IconNode,
 } from 'lucide';
 import type { CommandId } from '../../app/commands';
+import { isCommandAvailable } from '../../app/edition';
 import { driveConfigured } from '../../app/drive/config';
 import { fileSystemAccessAvailable } from '../../app/file-access';
 import { t } from '../../app/i18n';
@@ -48,6 +49,7 @@ import {
   type FormattedParam,
 } from '../formatted-text';
 import { KIND_ICONS } from '../kind-icons';
+import { VERSION_COMMAND, versionHint } from '../version-item';
 import { formSection } from './form-layout';
 import { externalLink, helpDetails } from './shared';
 import { openSidePanel, sidePanelFillsScreen } from './side-panel';
@@ -92,18 +94,26 @@ const FUNCTION_CATEGORY_LABEL_KEY: Record<FunctionCategory, string> = {
   compatibility: 'dialog.formulaHelp.category.compatibility',
 };
 
+/** Runs a command, as a menu does. */
+type RunCommand = (id: CommandId) => void;
+
 /** Help ▸ About: what the app is, its version, and where it lives. */
-export function showAboutPanel(): Promise<void> {
+export function showAboutPanel(run: RunCommand): Promise<void> {
   return openSidePanel<void>(
     { title: t('dialog.about.title'), icon: Info, fallback: undefined, key: 'help.about' },
     (body) => {
       body.classList.add('about-panel');
+      const version = t('dialog.about.version', { version: APP_VERSION_DISPLAY });
       body.append(
         formSection(null, [
-          el('p', {
-            className: 'about-version',
-            text: t('dialog.about.version', { version: APP_VERSION_DISPLAY }),
-          }),
+          isCommandAvailable(VERSION_COMMAND)
+            ? linkButton({
+                label: version,
+                className: 'about-version',
+                attrs: { 'data-tooltip': versionHint() },
+                onClick: () => run(VERSION_COMMAND),
+              })
+            : el('p', { className: 'about-version', text: version }),
           el('p', { text: t('dialog.about.tagline') }),
           el('p', { text: driveConfigured() ? t('dialog.about.bodyHosted') : t('dialog.about.body') }),
         ]),
@@ -131,9 +141,6 @@ function helpTopicTitle(icon: IconNode, title: string): HTMLElement {
     el('span', { text: title }),
   ]);
 }
-
-/** Runs a command, as a menu does. */
-type RunCommand = (id: CommandId) => void;
 
 /**
  * What Getting Started offers to do, in order: its texts

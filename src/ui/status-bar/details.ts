@@ -15,9 +15,10 @@ import { isCsv, isWorkbook } from '../../core/editor-document';
 import type { RsfDocument } from '../../core/rsf/document';
 import type { CaretPosition } from '../../core/text-editing';
 import { el } from '../dom';
-import { csvFormatRows, formatFileSize, lineEndingLabel } from './format';
-import { reviewEditsAction, type DetailAction, type StatusBarCommands } from './items';
+import { csvFormatRows, formatFileSize, lineEndingLabel, textLineEndingLabel } from './format';
+import { compareSavedAction, reviewEditsAction, type DetailAction, type StatusBarCommands } from './items';
 import { linkButton } from '../components/button';
+import { VERSION_COMMAND, versionHint } from '../version-item';
 
 /** A name, its value, and what pressing the value does. */
 type DetailRow = readonly [label: string, value: string, action?: DetailAction];
@@ -56,8 +57,8 @@ function kindText(tab: Tab): string {
 function formatRows(tab: Tab): DetailRow[] {
   if (tab.textFile) {
     // Opened from a text file: Save writes back in this encoding and these line endings.
-    const { encoding, bom, lineEnding } = tab.textFile;
-    return csvFormatRows({ encoding, bom, lineEnding: lineEnding.toUpperCase() });
+    const { encoding, bom } = tab.textFile;
+    return csvFormatRows({ encoding, bom, lineEnding: textLineEndingLabel(tab.textFile) });
   }
   if (!isCsv(tab.doc)) {
     return [];
@@ -132,12 +133,19 @@ export function fileDetails(state: AppState, tab: Tab, caret: CaretPosition | nu
         [t('status.detail.location'), locationText(tab)],
         [t('status.detail.kind'), kindText(tab)],
         ...(size === null ? [] : [[t('status.detail.size'), formatFileSize(size)] as const]),
-        ...(doc.isDirty ? [[t('status.detail.changes'), t('status.unsaved')] as const] : []),
+        ...(doc.isDirty
+          ? [[t('status.detail.changes'), t('status.unsaved'), compareSavedAction()] as const]
+          : []),
       ],
     },
     { title: t('status.detail.format'), rows: formatRows(tab) },
     { title: t('status.detail.contents'), rows: contentRows(state, tab, caret) },
-    { title: null, rows: [[t('status.detail.version'), APP_VERSION_DISPLAY]] },
+    {
+      title: null,
+      rows: [
+        [t('status.detail.version'), APP_VERSION_DISPLAY, { command: VERSION_COMMAND, hint: versionHint() }],
+      ],
+    },
   ];
   return sections.filter(({ rows }) => rows.length > 0);
 }

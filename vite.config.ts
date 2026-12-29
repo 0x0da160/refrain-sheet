@@ -8,6 +8,7 @@ import { bootScript } from './scripts/lib/boot-script.mjs';
 import { assertBuildMode, buildCsp } from './scripts/lib/csp.mjs';
 import { applyHostedPageMetadata } from './scripts/lib/hosted-page.mjs';
 import { packedData } from './scripts/lib/packed-data.mjs';
+import { releaseNotesScript, unreleasedCount } from './scripts/lib/release-notes.mjs';
 import {
   APPLE_TOUCH_ICON_NAME,
   buildServiceWorkerSource,
@@ -143,6 +144,9 @@ export default defineConfig(({ command, mode }) => {
       // The hosted build's offline support (src/ui/shell/index.ts): the service
       // worker registration and the update notice. False everywhere else.
       __HOSTED_PWA__: JSON.stringify(hostedPwa),
+      // How many changes this build has that no release has (src/app/version.ts).
+      // Vitest shows the plain version, whatever CHANGELOG.md holds that day.
+      __UNRELEASED_CHANGES__: JSON.stringify(process.env.VITEST ? 0 : unreleasedCount(import.meta.dirname)),
       __DRIVE_CLIENT_ID__: hostedEnv('VITE_GOOGLE_OAUTH_CLIENT_ID'),
       __DRIVE_API_KEY__: hostedEnv('VITE_GOOGLE_DRIVE_API_KEY'),
     },
@@ -165,6 +169,8 @@ export default defineConfig(({ command, mode }) => {
       packedData(import.meta.dirname),
       asciiScript(),
       bootScript(import.meta.dirname),
+      // The CSV-only edition has no release notes to show (src/app/edition.ts).
+      ...(mode === 'minimal' ? [] : [releaseNotesScript(import.meta.dirname)]),
       hostedOfflinePlugin(hostedPwa),
       {
         // The hosted page's search title and description (scripts/lib/hosted-page.mjs).

@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MIT
 import type { NotifyPort, FileDialogsPort } from '../ports/ui-port';
 import { isCsv, isDelimitedFile, isWorkbook } from '../../core/editor-document';
-import { findUnrepresentableChars, replaceUnrepresentableChars } from '../../core/csv/encoding';
 import {
-  encodeTextFile,
+  saveTextFile,
   textFileBaseName,
+  textFileFormat,
   textFileSource,
   type TextFileFormat,
 } from '../../core/interchange/text-file';
@@ -212,7 +212,7 @@ export class FileIoCommands {
 
   /**
    * Save a tab opened from a Markdown, JSON, YAML, or text file back into
-   * that file, in its original encoding, BOM, and line endings. Characters a
+   * that file, copying the bytes of every line that was not edited. Characters a
    * legacy encoding cannot hold are confirmed first, then written as numeric
    * character references, as a CSV save does.
    *
@@ -223,18 +223,11 @@ export class FileIoCommands {
    * the browser has no such dialog is the file downloaded under the tab's name.
    */
   private async saveTextFile(tab: Tab, format: TextFileFormat, text: string): Promise<boolean> {
-    let out = text;
-    const unrepresentable = findUnrepresentableChars(text, format.encoding);
-    if (unrepresentable.length > 0) {
-      const proceed = await this.ui.confirmUnrepresentable(t(`encoding.${format.encoding}`), [
-        { row: 0, col: 0, chars: unrepresentable },
-      ]);
-      if (!proceed) {
-        return false;
-      }
-      out = replaceUnrepresentableChars(text, format.encoding).text;
+    const { unrepresentable, encode } = saveTextFile(text, format);
+    if (unrepresentable.length > 0 && !(await this.confirmTextLoss(format, unrepresentable))) {
+      return false;
     }
-    const bytes = encodeTextFile(out, format);
+    const bytes = encode();
     // A new document has nothing to confirm above (it is UTF-8), so nothing
     // has been awaited yet and the Save dialog opens inside the click or key
     // press that started the save, as the browser requires.
@@ -245,11 +238,15 @@ export class FileIoCommands {
     if (!(await this.writeTabBytes(tab, bytes, acquired.handle))) {
       return false;
     }
-    format.savedText = out;
-    format.savedBytes = bytes;
+    tab.textFile = textFileFormat(format.kind, format.encoding, bytes);
     this.state.markTabSaved(tab);
     this.state.emit('tabs');
     return true;
+  }
+
+  /** Asks before characters the file's encoding cannot hold are written as references. */
+  private confirmTextLoss(format: TextFileFormat, chars: string[]): Promise<boolean> {
+    return this.ui.confirmUnrepresentable(t(`encoding.${format.encoding}`), [{ row: 0, col: 0, chars }]);
   }
 
   /** The kind of file a "save to a different file" picker offers for this tab. */
@@ -416,18 +413,14 @@ export class FileIoCommands {
     }
     const text = tab.textFile ? textFileSource(tab.doc, tab.textFile) : null;
     if (tab.textFile && text !== null) {
-      const encoding = tab.textFile.encoding;
-      const unrepresentable = findUnrepresentableChars(text, encoding);
-      if (
-        unrepresentable.length > 0 &&
-        !(await this.ui.confirmUnrepresentable(t(`encoding.${encoding}`), [
-          { row: 0, col: 0, chars: unrepresentable },
-        ]))
-      ) {
+      const { kind, encoding } = tab.textFile;
+      const { unrepresentable, encode } = saveTextFile(text, tab.textFile);
+      if (unrepresentable.length > 0 && !(await this.confirmTextLoss(tab.textFile, unrepresentable))) {
         return null;
       }
-      const safe = replaceUnrepresentableChars(text, encoding).text;
-      return { bytes: encodeTextFile(safe, tab.textFile), mimeType: 'text/plain' };
+      const bytes = encode();
+      const saved = (): void => void (tab.textFile = textFileFormat(kind, encoding, bytes));
+      return { bytes, mimeType: 'text/plain', saved };
     }
     if (isWorkbook(tab.doc)) {
       const bytes = await encodeRsfTabBytes(this.ui, tab);

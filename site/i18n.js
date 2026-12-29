@@ -138,7 +138,7 @@ export const I18N = {
       '「操作を検索」に名前や別の言い方（「ソート」など）を入れると、メニューのどの操作も見つかります。よく使う作業はキーボードだけでもできます。',
     'feat.f15h': '「はじめに」と見本',
     'feat.f15p':
-      '「ヘルプ > はじめに」で、最初に知っておきたいことを6つの手順で確かめられます。保存のしかたや文字コードは「用語と仕組み」にまとめてあり、対応するファイル形式ごとの見本もあります。',
+      '「ヘルプ > はじめに」で、最初に知っておきたいことを6つの手順で確かめられます。保存のしかたや文字コードは「用語と仕組み」にまとめてあり、喫茶店の売上表や常連名簿など、すぐに試せる見本もあります。',
     'feat.f16h': 'ファイルに合ったツールバー',
     'feat.f16p':
       '表計算・CSV・Markdown・JSONとYAML・テキストのそれぞれで、ツールバーはそこで使える操作から並びます。並びは種類ごとに変えられます。',
@@ -211,9 +211,9 @@ export const I18N = {
     'xlsx.p2':
       '元のファイルにあるピボットテーブルやマクロのように、このアプリで編集できないものもファイルに残ります。マクロは読み込まないので、実行されることはありません。',
     'xlsx.alt':
-      'Refrain Sheetの画面。XLSXの売上表を開き、金額の列にデータバーを、表の下に金額の棒グラフを加えている',
+      'Refrain Sheetの画面。XLSXの売上表を開き、売上の列にデータバーを、表の下に売上の棒グラフを加えている',
     'xlsx.cap':
-      '見本の売上表（XLSX）を開き、データバーと棒グラフを加えたところ。同じ見本は、アプリのホーム画面の「見本で試す」から開けます。',
+      '見本の売上表をXLSXで書き出して開き、データバーと棒グラフを加えたところ。もとの見本は、アプリのホーム画面の「見本で試す」から開けます。',
     'xlsx.f1h': '書式を、ファイルの設定に合わせて表示',
     'xlsx.f1p':
       '数値の表示形式、罫線、セルの結合、テーブルの見た目、折り返しや縦書きなどを表示します。保存するときは変えた書式だけを書き込み、ほかの設定はファイルに残します。',
@@ -846,7 +846,7 @@ export const I18N = {
       'Type a name, or another word for it such as "dark mode", into Search Actions to find any menu command. Common tasks can be done with the keyboard alone.',
     'feat.f15h': 'Getting Started and samples',
     'feat.f15p':
-      'Help > Getting Started walks through the first things to know in six short steps, Terms and How It Works explains saving and encodings in one place, and there is a sample of every file format to try things on.',
+      'Help > Getting Started walks through the first things to know in six short steps, Terms and How It Works explains saving and encodings in one place, and there are samples to try things on, such as the sales and the regulars of a café.',
     'feat.f16h': 'A toolbar for each kind of file',
     'feat.f16p':
       'Spreadsheets, CSV files, Markdown, JSON and YAML, and plain text each get a toolbar that starts with what works there. Rearrange each one to suit you.',
@@ -919,9 +919,9 @@ export const I18N = {
     'xlsx.p2':
       'What the app cannot edit, such as pivot tables and macros already in the file, stays there. Macros are never loaded, so they never run.',
     'xlsx.alt':
-      'Refrain Sheet with an XLSX sales table open: data bars have been added to the Amount column, and a bar chart of the amounts below the table',
+      'Refrain Sheet with an XLSX sales table open: data bars have been added to the Sales column, and a bar chart of the sales below the table',
     'xlsx.cap':
-      'The sample sales table (XLSX) with data bars and a bar chart added. Open the same sample from Try a sample on the home screen of the app.',
+      'The sample sales table, exported as XLSX and opened again, with data bars and a bar chart added. Open the sample itself from Try a sample on the home screen of the app.',
     'xlsx.f1h': 'Formatting shown as the file sets it',
     'xlsx.f1p':
       'Number formats, borders, merged cells, table styles, wrapped and vertical text and more are shown. Saving writes only the formatting you changed and leaves the other settings in the file.',

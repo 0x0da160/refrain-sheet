@@ -4,22 +4,18 @@
  * new active tab; and Help ▸ Open a Sample, a document with something in it
  * for each file format. A part of `FileIoCommands` (`fileIo.creating`).
  */
-import { initCsvEngine } from '../../core/csv/engine';
 import type { DelimiterId } from '../../core/csv/byte-csv-parser';
 import { LosslessDocument } from '../../core/csv/lossless-document';
 import { isValidSheetName } from '../../core/formula';
-import { exportWorkbook } from '../../core/interchange/xlsx/export';
 import { RsfDocument, NEW_DOC_ROWS, NEW_DOC_COLS, RSF_EXTENSION } from '../../core/rsf/document';
-import type { CellStyle } from '../../core/workbook/cell/style';
+import type { CellStyle, NumberFormatKind } from '../../core/workbook/cell/style';
 import type { AppState, Tab } from '../state';
 import { defaultSheetName } from '../state/defaults';
 import { getLocale, t } from '../i18n';
 import type { TableFormat } from '../table-format';
 import type { FileIoCommands } from './file-io';
 import { SAMPLE_FORMATS, sampleRows, sampleText, type SampleKind } from './samples';
-import { CSV_EXTENSION, JSONL_EXTENSION, TSV_EXTENSION, XLSX_EXTENSION } from './shared';
-import { xlsxFont } from './xlsx-look';
-import { showXlsx } from './xlsx-open';
+import { CSV_EXTENSION, JSONL_EXTENSION, TSV_EXTENSION } from './shared';
 
 /** The kinds of document File > New can create besides RSF and CSV. */
 export type NewTextFileKind = 'markdown' | 'json' | 'yaml' | 'text';
@@ -149,11 +145,13 @@ export class NewDocuments {
     switch (format) {
       case 'rsf': {
         const name = `${base}${RSF_EXTENSION}`;
-        // As big as File > New's sheet, so there is room to add to it.
-        return this.state.addTab(name, sampleWorkbook(name, kind, NEW_DOC_ROWS, NEW_DOC_COLS), null);
+        const tab = this.state.addTab(name, salesWorkbook(name), null);
+        await this.core.opening.autoFitOnOpen(tab);
+        // The empty columns stay as wide as in a new sheet.
+        tab.colWidths = tab.colWidths.slice(0, SALES_LOOKS.length);
+        this.state.emit('view');
+        return tab;
       }
-      case 'xlsx':
-        return this.xlsxSample(`${base}${XLSX_EXTENSION}`, kind);
       case 'csv':
       case 'tsv':
       case 'jsonl': {
@@ -162,7 +160,7 @@ export class NewDocuments {
         const tab = this.tableTab(
           `${base}${extension}`,
           format === 'jsonl' ? jsonlTable(bytes) : LosslessDocument.fromBytes(bytes, { delimiter }),
-          kind === 'contacts' ? { wrapCells: true } : {}, // a note of two lines, shown whole
+          kind === 'regulars' ? { wrapCells: true } : {}, // a note of two lines, shown whole
         );
         await this.core.opening.autoFitOnOpen(tab);
         return tab;
@@ -170,26 +168,6 @@ export class NewDocuments {
       default:
         return this.textTab(base, format, sampleText(kind));
     }
-  }
-
-  /**
-   * The workbook sample as an `.xlsx` file: written as one and opened like
-   * one, so that saving it goes the way of every `.xlsx` file.
-   */
-  private async xlsxSample(name: string, kind: SampleKind): Promise<Tab> {
-    await initCsvEngine(); // compressing the file needs the WASM codec
-    const doc = sampleWorkbook(name, kind);
-    styleSales(doc);
-    const made = await exportWorkbook(doc, {
-      font: xlsxFont(doc),
-      values: false,
-      look: () => ({ wrap: false, gridlines: true, font: null }),
-    });
-    const tab = made && (await showXlsx(this.core, { name, bytes: made.bytes, handle: null }, true));
-    if (!tab) {
-      throw new Error('the sample .xlsx file does not read back');
-    }
-    return tab;
   }
 
   /** A new tab editing `text` as a `kind` document named `base` plus its extension, as yet unsaved anywhere. */
@@ -211,31 +189,46 @@ export class NewDocuments {
   }
 }
 
-/** A workbook sample as a document, at least `minRows` by `minCols` cells big. */
-function sampleWorkbook(name: string, kind: SampleKind, minRows = 0, minCols = 0): RsfDocument {
-  const rows = sampleRows(kind);
-  const columns = Math.max(minCols, ...rows.map((row) => row.length));
-  while (rows.length < minRows) {
+/** The sales sample as a workbook as big as File > New's, so there is room to add to it. */
+function salesWorkbook(name: string): RsfDocument {
+  const rows = sampleRows('sales');
+  const used = rows.length;
+  while (rows.length < NEW_DOC_ROWS) {
     rows.push([]);
   }
-  const sheet = t(`sample.${kind}.sheet`);
-  const sheetName = isValidSheetName(sheet) ? sheet : defaultSheetName();
-  return RsfDocument.fromValues(name, ',', rows, columns, sheetName, getLocale());
+  const doc = RsfDocument.fromValues(name, ',', rows, NEW_DOC_COLS, t('sample.sales.sheet'), getLocale());
+  styleSales(doc, used);
+  return doc;
 }
 
-/** The looks of the sales sample (`sample.sales.rows`): headings and total in bold, amounts and shares as such. */
-function styleSales(doc: RsfDocument): void {
+/** What each column of the sales sample holds: a name, an amount of money, a count, a share, or words. */
+const SALES_LOOKS = ['text', 'amount', 'amount', 'count', 'amount', 'amount', 'share', 'text'] as const;
+
+/**
+ * The looks of the sales sample: headings and the total in bold, amounts with
+ * the decimals of the language's currency, shares in percent, and numbers and
+ * their headings on the right. The last three of its `used` rows are the total,
+ * the goal, and how much of it is reached.
+ */
+function styleSales(doc: RsfDocument, used: number): void {
   const sheet = doc.activeSheet;
-  const amount: CellStyle = { numberFormat: { kind: 'number', decimals: 0, thousands: true } };
-  const share: CellStyle = { numberFormat: { kind: 'percent', decimals: 0, thousands: false } };
-  const total = sheet.rowCount - 1;
-  for (const [col, look] of [null, amount, amount, amount, share].entries()) {
-    sheet.setStyle(0, col, { bold: true });
-    for (let row = 1; row < total; row++) {
-      sheet.setStyle(row, col, look);
+  const number = (kind: NumberFormatKind, decimals: number): CellStyle => ({
+    horizontalAlign: 'right',
+    numberFormat: { kind, decimals, thousands: kind === 'number' },
+  });
+  const looks: Record<(typeof SALES_LOOKS)[number], CellStyle | null> = {
+    text: null,
+    amount: number('number', Number(t('sample.sales.decimals'))),
+    count: number('number', 0),
+    share: number('percent', 0),
+  };
+  const total = used - 3;
+  for (const [col, kind] of SALES_LOOKS.entries()) {
+    for (let row = 0; row < used - 1; row++) {
+      sheet.setStyle(row, col, row === 0 || row === total ? { ...looks[kind], bold: true } : looks[kind]);
     }
-    sheet.setStyle(total, col, { ...look, bold: true });
   }
+  sheet.setStyle(used - 1, SALES_LOOKS.indexOf('count') + 1, number('percent', 1));
 }
 
 /** The JSON Lines sample as a table. */

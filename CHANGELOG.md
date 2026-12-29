@@ -43,6 +43,15 @@ really is internal, rather than inventing an entry to satisfy it.
 - Password-protected .xlsx files can be opened: type the password when the app asks. Saving writes your changes into the same file, which keeps its password. The password itself is not stored.
 - When you change cells that a pivot table of an .xlsx file summarizes and save the file, Excel refreshes the pivot table the next time it opens the file. In the app the pivot table still shows the values it had.
 
+### Changed
+
+- The samples on the home screen and in Help > Open a Sample are new: the papers of a small café, from its sales, regulars and stock to its meeting notes and the notice on its door. They are made like the files people really work with, refer to each other, and are meant to be fun to read.
+- The Getting Started guide on the home screen is now the book icon at the end of the line under the logo.
+
+### Removed
+
+- The XLSX sample. To try an .xlsx file, open the sales sample and export it as XLSX.
+
 ### Fixed
 
 - Data > Import JSON as Table… keeps values as the file has them. A whole number with 16 digits or more, such as a long ID, no longer ends in zeros, a code in quotes such as "00123" keeps its zeros in front, text that starts with = is no longer run as a formula, and columns whose names are numbers, such as years, stay where the file has them.

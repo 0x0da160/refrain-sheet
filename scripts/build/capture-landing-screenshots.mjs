@@ -14,8 +14,9 @@
 //     after two Data > Clean Up Values tools (Pad Numbers with Zeros, then
 //     Full-width and Half-width), with its edited-cells list open, in
 //     Japanese;
-//   - site/partials/xlsx.html: the app's own XLSX sample (Help > Open a
-//     Sample) with data bars and a chart added, once per language.
+//   - site/partials/xlsx.html: the app's own sales sample (Help > Open a
+//     Sample) exported as an .xlsx file and opened again, with data bars and
+//     a chart added, once per language.
 // It writes each shot into site/assets/ as a master-resolution .webp plus
 // the smaller responsive srcset variants the partials already reference. Re-run this whenever the UI changes enough
 // that the screenshot looks stale; it always overwrites the same file
@@ -236,9 +237,9 @@ async function runAction(page, locale, labelKey) {
   await page.keyboard.press('Enter');
 }
 
-/** Closes the notices of what was just done. */
+/** Closes the notices of what was just done, the last first: the others keep their places. */
 async function closeNotices(page) {
-  for (const close of await page.locator('.toast-close').all()) await close.click();
+  for (const close of (await page.locator('.toast-close').all()).reverse()) await close.click();
 }
 
 /** Widens the selected cell's column to its text. */
@@ -343,21 +344,40 @@ async function captureChangesList(browser) {
   await page.context().close();
 }
 
+/** The sales sample every visitor can open from the home screen, exported as an .xlsx file. */
+async function salesSampleXlsx(browser, locale) {
+  const page = await newPage(browser, { locale, theme: 'light', device: DESKTOP });
+  await page.locator('button.welcome-sample', { hasText: appLocale(locale)['welcome.sampleSales'] }).click();
+  await page.waitForSelector('[data-row][data-col]');
+  // Without the browser's save dialog, which a script cannot answer, the file is downloaded.
+  await page.evaluate(() => {
+    globalThis.showSaveFilePicker = undefined;
+  });
+  await runAction(page, locale, 'menu.sheet.exportXlsx');
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    page.locator('dialog[open] .dialog-buttons button.primary').click(),
+  ]);
+  const bytes = readFileSync(await download.path());
+  await page.context().close();
+  return { name: `${appLocale(locale)['sample.sales.name']}.xlsx`, bytes };
+}
+
 /**
- * The XLSX chapter's shot: the sample .xlsx file every visitor can open from
- * the home screen, after data bars on its amounts and a chart under them,
- * each set in its own panel as a user would.
+ * The XLSX chapter's shot: the sales sample as an .xlsx file, after data bars
+ * on its sales and a chart under them, each set in its own panel as a user would.
  */
 async function captureXlsx(browser, locale) {
+  const { name, bytes } = await salesSampleXlsx(browser, locale);
   const page = await newPage(browser, { locale, theme: 'light', device: DESKTOP });
   const text = appLocale(locale);
-  await page.locator('button', { hasText: text['welcome.xlsx'] }).first().click();
+  await openCleanFile(page, name, bytes);
+  await page.locator('.protection-banner .banner-action').click();
   const cell = (row, col) => page.locator(`[data-row="${row}"][data-col="${col}"]`);
-  await cell(0, 0).waitFor();
 
-  // The sample has its amounts in D2:D6, and the names they belong to in column A.
-  await cell(1, 3).click();
-  await cell(5, 3).click({ modifiers: ['Shift'] });
+  // The sample has its sales in E2:E7, and the names they belong to in column A.
+  await cell(1, 4).click();
+  await cell(6, 4).click({ modifiers: ['Shift'] });
   await runAction(page, locale, 'menu.format.conditionalFormatting');
   await page.locator('#cf-kind').selectOption('dataBar');
   await page.getByRole('button', { name: text['dialog.conditionalFormat.apply'], exact: true }).click();
@@ -366,12 +386,12 @@ async function captureXlsx(browser, locale) {
   await runAction(page, locale, 'menu.insert.chart');
   const field = (key) => page.locator(`[data-focus-key="${key}"]`);
   for (const [key, value] of [
-    ['chart:range', 'A1:A6,D1:D6'],
-    ['chart:title', await cell(0, 3).innerText()],
+    ['chart:range', 'A1:A7,E1:E7'],
+    ['chart:title', await cell(0, 4).innerText()],
     ['x', '24'],
-    ['y', '192'],
-    ['width', '600'],
-    ['height', '300'],
+    ['y', '264'],
+    ['width', '800'],
+    ['height', '280'],
   ]) {
     // The panel draws itself again after each setting it takes.
     await page.waitForTimeout(300);
@@ -382,7 +402,7 @@ async function captureXlsx(browser, locale) {
   while (await page.locator('.side-panel-close-btn:visible').count())
     await page.locator('.side-panel-close-btn:visible').first().click();
   await closeNotices(page);
-  await cell(1, 3).click();
+  await cell(1, 4).click();
   await page.waitForTimeout(300);
   await writeWebp(`xlsx-editor-${locale}`, await page.screenshot(), DESKTOP_WIDTHS);
   await page.context().close();

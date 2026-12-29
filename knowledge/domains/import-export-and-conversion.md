@@ -57,13 +57,16 @@ does, and the app says what a conversion leaves out.
   of [Export as JSONL](#json-lines), and not before it has a row with values:
   a file without a line could not hold the keys. **Help ▸ Open a
   Sample** (and the home screen's Try a sample) does too, with something in
-  it: one small document for each file format (RSF, XLSX, CSV, TSV, JSONL,
+  it: one small document for each kind File > New makes (RSF, CSV, TSV, JSONL,
   Markdown, JSON, YAML, plain text), written in the display language from the
-  locale text (`sample.*`; `src/app/commands/samples.ts`). The XLSX sample is
-  written as a real `.xlsx` file and read back, so a save goes the way of
-  every `.xlsx` file. An untouched sample closes without asking. The minimal
-  edition has the CSV and TSV samples only. A new file format gets a sample
-  too.
+  locale text (`sample.*`; `src/app/commands/samples.ts`). They are the papers
+  of one made-up café, 喫茶リフレイン (Café Refrain): data as an office keeps
+  it, with the jokes in the names and the remarks, and each paper refers to the
+  others (`tests/app/commands/samples.test.ts` checks that they agree). The
+  English ones are written anew, not translated. There is no XLSX sample; the
+  RSF one can be exported as one. An untouched sample closes without asking.
+  The minimal edition has the CSV and TSV samples only. A new kind of document
+  gets a sample too.
 - **From the operating system** (hosted build, installed from Chromium on a
   computer): the web app manifest lists the app as an opener for `.csv`,
   `.tsv`, `.jsonl`/`.ndjson`, `.rsf`, `.md`/`.markdown`, `.json` and

@@ -109,14 +109,15 @@ results.
 - Closing a modified tab asks **Save / Discard / Cancel**. When leaving the
   page with modified tabs, browsers do not allow custom dialogs, so the
   browser's own standard leave-page confirmation appears instead.
-- Closing the **last** tab returns the app to its home screen: the recent
+- Closing the **last** tab returns the app to its home screen: under the
+  logotype, one line on what the app is, ending in a book icon that opens the
+  Getting Started guide (left out of the minimal edition); the recent
   files first, when there are any (design system D-67; the rest waits up to
   300ms for them instead of moving down), then an **Open**
   group (Open File…, Open from Google Drive… in the hosted build, Import
-  JSON as Table… with a `?` that opens its help, then under **New here?** the
-  Getting Started guide, left out of the minimal edition), a **New** group
+  JSON as Table… with a `?` that opens its help), a **New** group
   (Spreadsheet, CSV, Markdown, JSON, YAML, Plain Text — the same kinds as
-  File > New), **Try a sample** under both (one for each file format, its
+  File > New), **Try a sample** under both (one for each of those kinds, its
   format under its name; CSV and TSV in the minimal edition), and the drop
   hint (`src/ui/welcome-screen.ts`).
 

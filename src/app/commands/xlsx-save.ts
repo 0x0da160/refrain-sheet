@@ -69,21 +69,10 @@ export class XlsxSaving {
 
   /** Save `tab` into its `.xlsx` file, or as an `.rsf` file when the user chooses that. True when it was saved. */
   async save(tab: Tab, link: XlsxLink): Promise<boolean> {
-    const { doc } = tab;
-    let { handle } = tab;
-    // The browser asks whether the file may be changed, or where to put a file
-    // made here, which it allows only shortly after a click or key press:
-    // before the file is written, which may take long.
-    const made = await this.encode(tab, link, async () => {
-      if (handle) {
-        await ensureWritePermission(handle);
-      } else if (link.madeHere) {
-        const picked = await this.core.acquireSaveHandle(tab, 'xlsx');
-        handle = picked.ok ? picked.handle : null;
-        return picked.ok;
-      }
-      return true;
-    });
+    const { doc, handle } = tab;
+    // The browser asks whether the file may be changed, which it allows only
+    // shortly after a click or key press: before the file is written, which may take long.
+    const made = await this.encode(tab, link, () => (handle ? ensureWritePermission(handle) : null));
     if (made === 'rsf') {
       return this.asRsf(tab, () => this.core.saveRsf(tab));
     }
@@ -104,13 +93,12 @@ export class XlsxSaving {
   /**
    * The file with the changes of `tab`, `'rsf'` when the user would rather
    * save everything as an `.rsf` file, or null when the save was cancelled.
-   * `ready` runs once it is settled that the file is written, and false from
-   * it cancels the save.
+   * `ready` runs once it is settled that the file is written.
    */
   async encode(
     tab: Tab,
     link: XlsxLink,
-    ready: () => Promise<boolean> = () => Promise.resolve(true),
+    ready: () => unknown = () => null,
   ): Promise<MadeXlsx | 'rsf' | null> {
     const { doc } = tab;
     if (!isWorkbook(doc)) {
@@ -133,9 +121,7 @@ export class XlsxSaving {
     if (choice !== 'xlsx' || !unchanged()) {
       return choice === 'rsf' ? 'rsf' : null;
     }
-    if (!(await ready())) {
-      return null;
-    }
+    await ready();
     const original = edit && (await busy(() => edit.write()));
     if (!original) {
       return (await this.agree(tab, link, null)) === 'rsf' ? 'rsf' : null;

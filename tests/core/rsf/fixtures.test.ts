@@ -7,11 +7,11 @@
  * committed bytes (tests/fixtures/rsf/), checked two ways:
  *
  *  1. **Decode (the compatibility guarantee).** The committed bytes of every
- *     document version (`v1/`, `v2/`, `v3/`) must still decode to the input they
+ *     document version (`v1/`, `v2/`, …) must still decode to the input they
  *     were written from. A fixture is never rewritten: a file saved by a
  *     release must open in every later release that reads its version.
  *  2. **Encode (output stability).** Encoding the same input must still
- *     reproduce the fixture of the versions this release writes (`v2/`, `v3/`)
+ *     reproduce the fixture of the versions this release writes (`v2/` and later)
  *     byte-for-byte — for the compressed fixtures this also pins the embedded
  *     WASM codec's output (src/generated/). An intentional output change fails
  *     here: keep the old fixture (its decode check stays), mark its `encodes`
@@ -1917,6 +1917,43 @@ const cases: FixtureCase[] = [
       ],
     },
   },
+  // Defined names, which the formulas of an earlier reader would not find.
+  {
+    file: 'v4/names.rsf',
+    engine: 'wasm',
+    encodes: true,
+    data: {
+      delimiter: ',',
+      activeSheetId: 's1',
+      sheets: [
+        {
+          ...{ id: 's1', name: 'Sales', rowCount: 4, columnCount: 3 },
+          cells: [
+            [0, 0, 'Amount'],
+            [1, 0, '100'],
+            [1, 1, '=SUM(Amounts)*(1+Tax)'],
+            [2, 0, '250'],
+            [2, 1, '=Above*2'],
+          ],
+        },
+        {
+          ...{ id: 's2', name: 'Plan', rowCount: 2, columnCount: 2 },
+          cells: [
+            [0, 0, '=Tax'],
+            [1, 0, '=売上計(A1)'],
+          ],
+        },
+      ],
+      names: [
+        { name: 'Amounts', formula: '=Sales!$A$2:$A$3', sheetId: null, comment: 'Without tax' },
+        { name: 'Tax', formula: '=0.1', sheetId: null },
+        { name: 'Tax', formula: '=0.08', sheetId: 's2' },
+        { name: 'Above', formula: '=Sales!A1048576', sheetId: null },
+        { name: '売上計', formula: '=LAMBDA(rate,SUM(Amounts)*rate)', sheetId: null },
+        { name: 'kept_by_others', formula: '=#REF!', sheetId: null, hidden: true },
+      ],
+    },
+  },
 ];
 
 function loadFixture(file: string, encode: () => Uint8Array): Uint8Array {
@@ -1938,7 +1975,7 @@ function withEngine<T>(engine: CsvEngineName, run: () => T): T {
   }
 }
 
-describe('frozen .rsf fixtures (document versions 1 to 3)', () => {
+describe('frozen .rsf fixtures (every document version)', () => {
   beforeAll(async () => {
     // Compressed fixtures need the embedded WASM codec engine.
     await initCsvEngine();

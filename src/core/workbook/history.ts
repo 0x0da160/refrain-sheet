@@ -15,6 +15,7 @@ import type { SheetTables } from './sheet/tables';
 import { pivotLinksEqual, type PivotLink } from '../pivot';
 import type { SheetOrganization } from './sheet/folders';
 import type { SheetObject } from './sheet/objects';
+import type { WorkbookName } from './names';
 import type { Worksheet } from './worksheet';
 
 /**
@@ -262,7 +263,15 @@ export type Operation =
    * Session state only: it is never saved in the file.
    */
   | { type: 'pivot'; sheetId: string; before: PivotLink | null; after: PivotLink | null }
+  /** Swap the workbook's whole list of defined names. */
+  | { type: 'names'; before: readonly WorkbookName[]; after: readonly WorkbookName[] }
   | { type: 'sheets'; op: SheetOperation };
+
+/** Whether `op` is made to the workbook, or to a whole CSV document, and not to one worksheet. */
+export const isWorkbookWide = (
+  op: Operation,
+): op is Extract<Operation, { type: 'sheets' | 'names' | 'csvStructure' | 'csvRows' }> =>
+  op.type === 'sheets' || op.type === 'names' || op.type === 'csvStructure' || op.type === 'csvRows';
 
 export interface HistoryEntry {
   /** i18n key describing the operation (for menus / tooltips). */
@@ -301,7 +310,8 @@ function isEmpty(entry: HistoryEntry): boolean {
       op.type === 'links' ||
       op.type === 'tables' ||
       op.type === 'hiddenLines' ||
-      op.type === 'lineGroups'
+      op.type === 'lineGroups' ||
+      op.type === 'names'
     ) {
       return op.before === op.after;
     }

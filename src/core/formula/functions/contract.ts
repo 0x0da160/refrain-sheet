@@ -119,6 +119,8 @@ export interface FormulaBook {
   formulaAt?(sheet: string | undefined, row: number, col: number): string | null;
   /** The names of the worksheets, in order. */
   sheetNames?(): readonly string[];
+  /** The cells a defined name stands for, in a formula in `cell`; null when it stands for something else. */
+  cellsNamed?(name: string, sheet: string | undefined, cell: FormulaCell | undefined): RefArea | null;
 }
 
 /** The cell a formula is in: 0-based row and column. */

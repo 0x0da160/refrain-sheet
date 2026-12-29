@@ -24,6 +24,7 @@ import type { AppState, Tab } from '../state';
 import { broughtFormats, styleOps } from '../state/entered';
 import { linkOps, linksOutside } from '../state/links';
 import { announceSplit } from '../state/merged-cells';
+import { nameRewrites } from '../state/name-rewrites';
 import { t } from '../i18n';
 import type { ConvertReason } from '../commands';
 import { LARGE_OP_CELLS, pct, withBusy } from './shared';
@@ -271,6 +272,7 @@ export class RangeOpsCommands {
     for (const [otherId, changes] of plan.otherSheetChanges) {
       ops.push({ type: 'cells', changes, sheetId: otherId });
     }
+    ops.push(...nameRewrites(doc, plan.rewriteName));
     const applied = this.state.pushEntry(tab, { label: 'history.moveRange', sheetId, ops });
     if (applied) {
       this.state.setSelection(

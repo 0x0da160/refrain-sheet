@@ -36,6 +36,7 @@ import { ConditionalFormats, type FormatHost } from './conditional/engine';
 import { DeepChains } from './deep-chains';
 import type { DisplayLanguageId } from './display-language';
 import { type CellRect, formulaCellsReading } from './recalc-dependents';
+import type { NameBook } from './names';
 import { leftOutOf, learnFilteredRows } from './shown-rows';
 import { SpillRounds } from './spill-rounds';
 import { timeZoneOffsetMs } from './timezone';
@@ -48,6 +49,8 @@ export interface RecalcHost {
   readonly sheets: readonly Worksheet[];
   /** Resolve a worksheet by display name (case-insensitive), for cross-sheet references. */
   sheetByName(name: string): Worksheet | null;
+  /** The defined names, which formulas and rules use. */
+  readonly names: NameBook;
   /** The workbook's IANA timezone, read by `TODAY()`/`NOW()`. */
   readonly timezone: string;
   /** The workbook's display language, read by `TEXT()`. */
@@ -147,9 +150,15 @@ export class RecalcEngine {
     column: (sheet, col, top, bottom) =>
       this.settledContext(sheet).readColumn?.(undefined, col, top, bottom) ?? null,
     evaluateFormula: (sheet, ast, rows, row, col) =>
-      evaluateAst(ast, this.settledContext(sheet), rows, { row, col }),
+      evaluateAst(this.host.names.inRule(ast, sheet.id, row, col, rows), this.settledContext(sheet), rows, {
+        row,
+        col,
+      }),
     evaluateCells: (sheet, ast, rows, row, col) =>
-      evaluateCells(ast, this.settledContext(sheet), rows, { row, col }),
+      evaluateCells(this.host.names.inRule(ast, sheet.id, row, col, rows), this.settledContext(sheet), rows, {
+        row,
+        col,
+      }),
     display: (sheet, row, col) => this.host.getSheetDisplayValue(sheet.id, row, col),
     today: () => todaySerial(this.nowFor()),
     // Counted apart from the workbook's changes: a recalculation alone can change a result too.
@@ -572,6 +581,8 @@ export class RecalcEngine {
         return isFormula(input) ? input : null;
       },
       sheetNames: () => this.host.sheets.map((one) => one.name),
+      cellsNamed: (name, on, cell) =>
+        this.host.names.cellsOf({ kind: 'named', name, sheet: on }, sheet.id, cell),
     };
     this.evalContexts.set(sheet, ctx);
     return ctx;

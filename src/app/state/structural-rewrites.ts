@@ -12,6 +12,7 @@ import type { RsfDocument } from '../../core/rsf/document';
 import type { Worksheet } from '../../core/workbook/worksheet';
 import { showsSheet } from '../../core/workbook/chart/follow';
 import { shiftLinksForDelete, shiftLinksForInsert, withPlaces } from '../../core/workbook/sheet/links';
+import { nameRewrites } from './name-rewrites';
 import { ruleRewrites } from './rule-rewrites';
 import { objectPlaceRewrites, placeRewrites } from './links';
 
@@ -108,6 +109,7 @@ export function formulaRewrites(
       doc.sheets.filter((sheet) => sheet !== target),
       rewrite,
     ),
+    ...nameRewrites(doc, axisAdjuster(axis, op, index, count, { shouldMapCoords, onlyFixed: axis })),
   );
   return {
     active: { type: 'cells', changes, sheetId: target.id, following: true },

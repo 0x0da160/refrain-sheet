@@ -5,6 +5,7 @@
  * another cell of it, and the other way round.
  */
 import { cellLabel, parseFormula, quoteSheetName, shiftFormulaRefs } from '../../formula';
+import { writtenArea } from '../../formula/areas';
 import type { PrintArea } from '../../print-layout';
 import { placedOn } from '../rules/area';
 import type { SparklineLook, Sparklines } from './rule';
@@ -24,32 +25,7 @@ export interface OneSparkline {
 /** The cells that `formula`, written for the first cell of `own`, names for the one at `row`, `col`; null when it names none. */
 export function sourceCells(own: Sparklines, formula: string, row: number, col: number): SourceCells | null {
   const parsed = parseFormula(shiftFormulaRefs(formula, row - own.top, col - own.left));
-  if (!parsed.ok) {
-    return null;
-  }
-  const { ast } = parsed;
-  switch (ast.kind) {
-    case 'ref':
-      return { sheet: ast.sheet, top: ast.row, left: ast.col, bottom: ast.row, right: ast.col };
-    case 'range':
-      return {
-        sheet: ast.sheet,
-        top: Math.min(ast.from.row, ast.to.row),
-        left: Math.min(ast.from.col, ast.to.col),
-        bottom: Math.max(ast.from.row, ast.to.row),
-        right: Math.max(ast.from.col, ast.to.col),
-      };
-    case 'colrange': {
-      const [left, right] = [Math.min(ast.fromCol, ast.toCol), Math.max(ast.fromCol, ast.toCol)];
-      return { sheet: ast.sheet, top: 0, left, bottom: Infinity, right };
-    }
-    case 'rowrange': {
-      const [top, bottom] = [Math.min(ast.fromRow, ast.toRow), Math.max(ast.fromRow, ast.toRow)];
-      return { sheet: ast.sheet, top, left: 0, bottom, right: Infinity };
-    }
-    default:
-      return null;
-  }
+  return parsed.ok ? writtenArea(parsed.ast) : null;
 }
 
 /** A formula that names cells. */

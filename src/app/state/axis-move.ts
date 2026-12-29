@@ -39,6 +39,7 @@ import {
 import { moveTables, shiftTablesForDelete, shiftTablesForInsert } from '../../core/workbook/sheet/tables';
 import { colWidthsAt } from './col-widths';
 import { rewritesOn, rewrittenFormulas } from './structural-rewrites';
+import { nameRewrites } from './name-rewrites';
 import { ruleRewrites } from './rule-rewrites';
 import { objectPlaceRewrites, type ObjectsOperation, placeRewrites } from './links';
 
@@ -103,6 +104,7 @@ export function planAxisMove(
     ...rewritesOn(elsewhere, rewrite),
     ...placeRewrites(doc, rewrite, sheetId),
     ...ruleRewrites(elsewhere, rewrite),
+    ...nameRewrites(doc, axisMover(axis, from, count, to, { shouldMapCoords, onlyFixed: axis })),
   ];
 
   // The moved span's values as they stand after the formula rewrites, in

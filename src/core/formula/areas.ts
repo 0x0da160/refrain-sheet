@@ -4,11 +4,11 @@
  * reference alone: no cell is read, so `=ROW(A1)` in A1 is not a circular
  * reference.
  */
-import type { CellsNode } from './ast';
+import type { AstNode, CellsNode } from './ast';
 import { boundsFor, type EvalContext } from './eval-context';
 import type { Area, Areas, RefArea } from './functions';
 import { sheetNameKey } from './refs';
-import { errorValue } from './value';
+import { EMPTY_VALUE, errorValue } from './value';
 
 const REF_ERROR = { ok: false, error: errorValue('#REF!') } as const;
 
@@ -80,12 +80,18 @@ export function areasOnSheets(
   return { ok: true, areas };
 }
 
-const sameSheet = (a: RefArea, b: RefArea): boolean =>
-  a.sheet === b.sheet ||
-  (a.sheet !== undefined && b.sheet !== undefined && sheetNameKey(a.sheet) === sheetNameKey(b.sheet));
+/** Whether both are on one worksheet: one without a name is the formula's own. */
+function sameSheet(a: RefArea, b: RefArea, ctx: EvalContext): boolean {
+  if (a.sheet === b.sheet) {
+    return true;
+  }
+  const own = a.sheet === undefined || b.sheet === undefined ? ctx.sheetNames?.()[ctx.sheetIndex ?? 0] : '';
+  const [one, other] = [a.sheet ?? own, b.sheet ?? own];
+  return one !== undefined && other !== undefined && sheetNameKey(one) === sheetNameKey(other);
+}
 
 /** The cells that an area of `a` and one of `b` both have; `#NULL!` when there are none. */
-export function commonAreas(a: Areas, b: Areas): Areas {
+export function commonAreas(a: Areas, b: Areas, ctx: EvalContext): Areas {
   if (!a.ok || !b.ok) {
     return a.ok ? b : a;
   }
@@ -94,7 +100,7 @@ export function commonAreas(a: Areas, b: Areas): Areas {
     for (const other of b.areas) {
       const [top, bottom] = [Math.max(one.top, other.top), Math.min(one.bottom, other.bottom)];
       const [left, right] = [Math.max(one.left, other.left), Math.min(one.right, other.right)];
-      if (sameSheet(one, other) && top <= bottom && left <= right) {
+      if (sameSheet(one, other, ctx) && top <= bottom && left <= right) {
         areas.push({ top, bottom, left, right, sheet: one.sheet });
       }
     }
@@ -103,13 +109,12 @@ export function commonAreas(a: Areas, b: Areas): Areas {
 }
 
 /** The smallest range with all of `a` and `b` in it. */
-export function spanOf(a: Areas, b: Areas): Areas {
+export function spanOf(a: Areas, b: Areas, ctx: EvalContext): Areas {
   if (!a.ok || !b.ok) {
     return a.ok ? b : a;
   }
   const [first, ...others] = [...a.areas, ...b.areas];
-  // An end without a worksheet of its own is on the other one's (`Sheet2!A1:INDEX(…)` has to name it).
-  if (others.some((area) => !sameSheet(first, area))) {
+  if (others.some((area) => !sameSheet(first, area, ctx))) {
     return { ok: false, error: errorValue('#VALUE!') };
   }
   const all = [first, ...others];
@@ -141,4 +146,28 @@ export function withinSheets(at: Areas | null, ctx: EvalContext): Areas | null {
     });
   }
   return { ok: true, areas };
+}
+
+const ENDLESS = { rowCount: Infinity, columnCount: Infinity };
+/** Worksheets of any name whose rows and columns go on. */
+const ANYWHERE: EvalContext = {
+  ...ENDLESS,
+  getCell: () => EMPTY_VALUE,
+  getSheetCell: () => EMPTY_VALUE,
+  getSheetBounds: () => ENDLESS,
+};
+
+/** The cells that `ast` is written as, a whole column to `Infinity`; null when it is something else. */
+export function writtenArea(ast: AstNode): RefArea | null {
+  switch (ast.kind) {
+    case 'ref':
+    case 'range':
+    case 'colrange':
+    case 'rowrange': {
+      const at = areaOf(ast, ANYWHERE, 0);
+      return at.ok ? at.area : null;
+    }
+    default:
+      return null;
+  }
 }

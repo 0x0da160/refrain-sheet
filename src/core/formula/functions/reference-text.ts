@@ -18,9 +18,8 @@ const QUALIFIED = /^(?:'((?:[^']|'')+)'|([^'!]+))!(.*)$/su;
  * null when it names none.
  */
 export function referenceIn(text: string, a1: boolean, cell: FormulaCell | undefined): RefArea | null {
-  const qualified = QUALIFIED.exec(text.trim());
-  const sheet = qualified ? (qualified[1]?.replace(/''/g, "'") ?? qualified[2]) : undefined;
-  const ends = (qualified ? qualified[3] : text.trim()).split(':');
+  const { sheet, rest } = parted(text);
+  const ends = rest.split(':');
   if (ends.length > 2) {
     return null;
   }
@@ -32,6 +31,14 @@ export function referenceIn(text: string, a1: boolean, cell: FormulaCell | undef
   }
   const [rows, cols] = [joined(from.rows, to.rows), joined(from.cols, to.cols)];
   return { top: rows[0], bottom: rows[1], left: cols[0], right: cols[1], sheet };
+}
+
+/** The worksheet written before the cells or the name in `text`, and these. */
+export function parted(text: string): { sheet: string | undefined; rest: string } {
+  const qualified = QUALIFIED.exec(text.trim());
+  return qualified
+    ? { sheet: qualified[1]?.replace(/''/g, "'") ?? qualified[2], rest: qualified[3] }
+    : { sheet: undefined, rest: text.trim() };
 }
 
 const joined = (a: Span, b: Span): Span => [Math.min(a[0], b[0]), Math.max(a[1], b[1])];

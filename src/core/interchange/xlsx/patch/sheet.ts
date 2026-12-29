@@ -13,6 +13,7 @@ import type { FormulaValue } from '../../../formula/value';
 import { sliceTimer } from '../../../scheduler';
 import { type Area, areaLabel, LAST_ROW, readArea } from '../area';
 import type { FormatChange } from '../format-change';
+import { serialFrom1904, serialIn1904 } from '../days-1904';
 import { shiftStoredFormula } from '../formula-shift';
 import { type ElementSpan, opened, prefixed, type Splice, withAttr } from '../raw-xml';
 import { sameValue } from '../result-check';
@@ -70,6 +71,8 @@ export interface SheetPatch {
   resultAt(row: number, col: number): FormulaValue | null;
   /** The `vm` of a cell whose value stands for a picture of the file, or undefined for any other value. */
   pictureNumber(value: FormulaValue): number | undefined;
+  /** Only for a file that counts its days from 1904: whether a format, by its index, shows the day. */
+  readonly showsDay?: (format: number) => boolean;
   /** Told of each cell that gets another value than the file has for it, when someone asks. */
   readonly onValue?: (row: number, col: number) => void;
 }
@@ -538,7 +541,7 @@ class SheetPatcher {
     content: Exclude<CellWrite, { kind: 'refilled' }>,
   ): string {
     const start = `<c${attrs({ r: cellLabel(row, col), s: Number(format) || undefined })}`;
-    const { value } = content;
+    const value = this.inFile(content.value, format);
     const picture = this.patch.pictureNumber(value);
     if (content.kind === 'formula') {
       const block = content.block && areaLabel(content.block);
@@ -616,9 +619,29 @@ class SheetPatcher {
     return text;
   }
 
-  /** What the file stores for the cell; undefined when that is nothing, or a text kept elsewhere. */
-  private storedValue({ type, value, inline }: CellSpan): FormulaValue | undefined {
-    return value && !inline && type !== 's' ? (scalarValue(type, value.text, false) ?? undefined) : undefined;
+  /** What the file stores for the cell, as the app has it; undefined when that is nothing, or a text kept elsewhere. */
+  private storedValue({ type, value, inline, format }: CellSpan): FormulaValue | undefined {
+    const { showsDay } = this.patch;
+    const own =
+      value && !inline && type !== 's' ? scalarValue(type, value.text, showsDay !== undefined) : null;
+    return own?.type === 'number' && showsDay?.(Number(format) || 0)
+      ? { type: 'number', value: serialFrom1904(own.value) }
+      : (own ?? undefined);
+  }
+
+  /** The app's `value` as the file has it in a cell with `format`. */
+  private inFile(value: FormulaValue, format: string | null): FormulaValue {
+    return value.type === 'number' && this.patch.showsDay?.(Number(format) || 0)
+      ? { type: 'number', value: serialIn1904(value.value) }
+      : value;
+  }
+
+  /** The number in a cell that is another one in the file now that its format shows the day, or no longer does. */
+  private recounted(cell: CellSpan, format: string | null): FormulaValue | null {
+    const { showsDay } = this.patch;
+    const isSame = !showsDay || showsDay(Number(cell.format) || 0) === showsDay(Number(format) || 0);
+    const value = isSame ? undefined : this.storedValue(cell);
+    return value?.type === 'number' ? value : null;
   }
 
   private edit(cell: CellSpan, { change, content, retext }: CellEdit): void {
@@ -679,9 +702,11 @@ class SheetPatcher {
     this.retag(cell, format, result);
   }
 
-  /** Give a cell another format, and one with a formula another stored result unless that is null. */
-  private retag(cell: CellSpan, format: string | null, result: FormulaValue | null): void {
+  /** Give a cell another format, and one with a formula `changed` for its stored result unless that is null. */
+  private retag(cell: CellSpan, format: string | null, changed: FormulaValue | null): void {
     const { from, tagTo, formula, value } = cell;
+    const own = changed ?? this.recounted(cell, format);
+    const result = own && this.inFile(own, format);
     if (format === cell.format && !result) {
       return;
     }

@@ -31,11 +31,12 @@ import { isFormula, parseFormula } from '../../../formula';
 import type { Worksheet } from '../../../workbook/worksheet';
 import { type Area, boxAround, clipArea, readAreas } from '../area';
 import { constantOf } from '../cell-reader';
+import { operandFrom1904 } from '../days-1904';
 import type { LossLog } from '../losses';
 import { OperandReader, placedRule } from '../rules/read';
 import { boolAttr, child, childrenOf, decodeXString, descendants, type XmlNode } from '../xml';
 import type { FormulaScope } from './formula';
-import { type RawSheet, serialFrom1904 } from './sheet';
+import type { RawSheet } from './sheet';
 
 /** What a rule is read by. */
 export interface ValidationSource {
@@ -203,8 +204,9 @@ class ValidationReader extends OperandReader {
     if (value?.type !== 'number' || (kind !== 'date' && kind !== 'time')) {
       return own;
     }
-    const isShifted = kind === 'date' && this.source.date1904;
-    return momentOperand(kind, isShifted ? serialFrom1904(value.value) : value.value);
+    return kind === 'date' && this.source.date1904
+      ? operandFrom1904(value.value)
+      : momentOperand(kind, value.value);
   }
 
   /** The values of a list, written out in the rule, or the cells or the formula they come from. */

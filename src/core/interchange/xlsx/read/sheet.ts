@@ -5,9 +5,10 @@
  * row and column settings, and every other element as a tree for the module
  * that understands it.
  */
-import { MAX_SERIAL, partsToSerial } from '../../../formula/date';
+import { partsToSerial } from '../../../formula/date';
 import { ERROR_CODES, type ErrorCode, type FormulaValue } from '../../../formula/value';
 import { sliceTimer } from '../../../scheduler';
+import { FIRST_DAY } from '../days-1904';
 import { type RichPart, readRichString, type RichString } from './strings';
 import { boolAttr, decodeXString, numAttr, readNode, type XmlNode, XmlScanner } from '../xml';
 
@@ -339,9 +340,6 @@ export function scalarValue(type: string, raw: string, date1904: boolean): Formu
   }
 }
 
-/** Days between the two date systems a workbook can count in. */
-const DAYS_1904 = 1462;
-
 const ISO_DATE = /^(\d{4})-(\d\d)-(\d\d)(?:T(.*))?$/;
 const ISO_TIME = /^(\d\d):(\d\d)(?::(\d\d(?:\.\d+)?))?Z?$/;
 
@@ -357,7 +355,7 @@ function isoSerial(text: string, date1904: boolean): number | null {
     return null;
   }
   const fraction = (Number(time[1]) * 3600 + Number(time[2]) * 60 + Number(time[3] ?? 0)) / 86_400;
-  return day + fraction - (date && date1904 ? DAYS_1904 : 0);
+  return day + fraction - (date && date1904 ? FIRST_DAY : 0);
 }
 
 function readFormula(scan: XmlScanner): RawFormula {
@@ -373,13 +371,4 @@ function readFormula(scan: XmlScanner): RawFormula {
     formula.text = decodeXString(scan.text()).trim();
   }
   return formula;
-}
-
-/**
- * A stored date serial in the app's date system. A workbook that counts from
- * 1904 is 1,462 days behind; the caller applies this to date cells only.
- */
-export function serialFrom1904(value: number): number {
-  const shifted = value + DAYS_1904;
-  return shifted <= MAX_SERIAL ? shifted : value;
 }

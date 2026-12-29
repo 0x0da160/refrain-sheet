@@ -31,7 +31,6 @@ import {
   type Comparison,
   COMPARISONS,
   type Operand,
-  operandOf,
   takesTwo,
   textOperand,
 } from '../../../workbook/rules/operand';
@@ -51,6 +50,8 @@ import { isOwnCell, readContentFormula, readTextFormula } from './formulas';
 export interface FormatSource {
   scope: FormulaScope;
   styles: StyleSheet;
+  /** Only for a file that counts its days from 1904: whether the numbers in the cells of a range stand for days. */
+  daysIn?: (area: Area) => boolean;
 }
 
 export interface ReadFormat {
@@ -187,7 +188,7 @@ class FormatReader extends OperandReader {
     box: Area,
     private readonly source: FormatSource,
   ) {
-    super(box, source.scope);
+    super(box, source.scope, source.daysIn?.(box));
   }
 
   rule(node: XmlNode, details: XmlNode | undefined): ConditionalFormatRule | null {
@@ -325,7 +326,7 @@ class FormatReader extends OperandReader {
     }
     const { sheet, row, col } = node.left;
     const constant = constantOf(node.right);
-    const operand = constant?.type === 'number' ? operandOf(constant) : null;
+    const operand = constant?.type === 'number' ? this.ofCells(constant) : null;
     return sheet === undefined && row === this.box.top && col === this.box.left && operand !== null
       ? { sign: node.op, operand }
       : null;
@@ -377,7 +378,8 @@ class FormatReader extends OperandReader {
       return type === undefined ? null : { type };
     }
     // The settings of later versions have it as an element, but some programs write an attribute there, too.
-    const value = this.operand(node.attrs.val ?? child(node, 'f')?.text ?? node.attrs.value);
+    const text = node.attrs.val ?? child(node, 'f')?.text ?? node.attrs.value;
+    const value = this.operand(text, type === 'percent' || type === 'percentile');
     return value === null ? null : { type: type === 'formula' && !isFormula(value) ? 'number' : type, value };
   }
 

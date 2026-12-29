@@ -145,7 +145,7 @@ async function readWorkbook(
     addMerges(loaded, losses);
     loaded.builder.decorate(loaded.sheet);
   }
-  addFilters(doc, losses, sheets);
+  addFilters(doc, losses, sheets, book.date1904);
   await checkResults(doc, sheets, { stale: book.staleResults, iterative: book.iterative, losses });
   addFeatures({ pack, book, doc, styles, losses, pictures }, sheets);
   if (pack.has('xl/vbaProject.bin')) {

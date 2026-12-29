@@ -2,10 +2,11 @@
 /**
  * Changes to the comments of a worksheet in its `.xlsx` file: a text replaced
  * in its note, and a note taken out or added with the box it shows in. The
- * others keep their authors, fonts and boxes. The app shows a thread of
- * comments as one text, so a thread that was edited becomes a note.
+ * others keep their authors, fonts and boxes. A thread of comments that was
+ * edited stays one (`threads.ts`), and its note says the same as it.
  */
 import { cellLabel } from '../../../formula';
+import { normalizeCommentText } from '../../../workbook/cell/comment';
 import {
   commentElement,
   commentShape,
@@ -16,12 +17,14 @@ import {
   type SheetComment,
 } from '../write/comments';
 import { hasShapes, withoutNotes } from '../move/drawing';
-import { attrOf, innerText, mapElements, onTag } from '../move/xml';
+import { attrOf, innerText, mapElements, onTag, withText } from '../move/xml';
 import type { PackagePatch } from './package';
-import { prefixed, prefixOf, putTogether, relatedElement, takeApart, withAttr } from '../raw-xml';
+import { pieceOf, prefixed, prefixOf, putTogether, relatedElement, takeApart, withAttr } from '../raw-xml';
 import { textElement } from '../write/shared-strings';
 import type { SheetTail } from '../sheet/tail';
+import { authorNames } from '../read/comments';
 import { readRichString } from '../read/strings';
+import { type EditedThread, type EditedThreads, editThreads } from './threads';
 import { XmlScanner } from '../xml';
 
 const COMMENTS_TYPE = 'application/vnd.openxmlformats-officedocument.spreadsheetml.comments+xml';
@@ -42,12 +45,12 @@ export interface CommentsContext {
   font: string;
 }
 
-/** Make `changes` to the comments of a worksheet; `threaded` is told of the threads that become notes. */
+/** Make `changes` to the comments of a worksheet; `noThread` is told of the threads that become notes. */
 export function patchComments(
   tail: SheetTail,
   changes: readonly CommentChange[],
   { patch, path, root, sheet, font }: CommentsContext,
-  threaded: (row: number, col: number) => void,
+  noThread: (row: number, col: number) => void,
 ): void {
   const pack = patch.view();
   const byRef = new Map(changes.map((change) => [cellLabel(change.row, change.col), change]));
@@ -55,29 +58,25 @@ export function patchComments(
     patch.unrelate(path, new Set(pack.rels(path).flatMap(({ id, target }) => (target === part ? [id] : []))));
 
   const threads = pack.partOfType(path, 'threadedcomment');
-  const inThreads = new Set<string>();
+  let edited: EditedThreads = { xml: '', kept: new Map(), gone: new Set(), left: 0 };
   if (threads) {
-    let left = 0;
-    const thread = (xml: string): string | null => {
-      const ref = attrOf(xml, 'ref')?.toUpperCase() ?? '';
-      const change = byRef.get(ref);
-      if (!change) {
-        left += 1;
-        return xml;
-      }
-      if (change.text !== null && !inThreads.has(ref)) threaded(change.row, change.col);
-      inThreads.add(ref);
-      return null;
-    };
-    patch.edit(threads, (xml) => mapElements(xml, new Map([['threadedComment', thread]])));
-    if (left === 0) unrelate(threads);
+    const texts = new Map([...byRef].map(([ref, { text }]) => [ref, text]));
+    patch.edit(threads, (xml) => {
+      edited = editThreads(xml, texts, authorNames(pack), normalizeCommentText);
+      return edited.xml;
+    });
+    edited.gone.forEach((ref) => {
+      const { text, row, col } = byRef.get(ref)!;
+      if (text !== null) noThread(row, col);
+    });
+    if (edited.left === 0) unrelate(threads);
   }
 
   const notes = pack.partOfType(path, 'comments');
-  let added = changes.flatMap(({ text, ...cell }) => (text === null ? [] : [{ ...cell, text }]));
+  let added = addedOf(byRef, edited);
   if (notes) {
     patch.edit(notes, (xml) => {
-      const now = changedNotes(xml, byRef, inThreads, font);
+      const now = changedNotes(xml, byRef, edited, font);
       added = now.added;
       return now.xml;
     });
@@ -103,11 +102,14 @@ export function patchComments(
   }
 }
 
-/** The part `xml` with its notes changed, and the comments among `changes` it had no note for. */
+/**
+ * The part `xml` with its notes changed, and the comments among `changes` it
+ * had no note for. The note of a thread names it, and repeats what it says.
+ */
 function changedNotes(
   xml: string,
   changes: ReadonlyMap<string, CommentChange>,
-  inThreads: ReadonlySet<string>,
+  threads: EditedThreads,
   font: string,
 ): { xml: string; added: SheetComment[] } {
   const missing = new Map(changes);
@@ -131,34 +133,58 @@ function changedNotes(
       if (text === null) {
         return [];
       }
-      const isThread = inThreads.has(ref);
+      const thread = threads.kept.get(ref);
+      if (thread) {
+        return [{ ...child, xml: noteOfThread(child.xml, thread) }];
+      }
+      const wasThread = threads.gone.has(ref);
       return [
         {
           ...child,
-          xml: isThread ? noteOf({ ...cell, text }, prefixOf(tag)) : withNoteText(child.xml, text),
+          xml: wasThread ? noteOf({ ...cell, text }, prefixOf(tag)) : withNoteText(child.xml, text),
         },
       ];
     });
-    const added = addedOf(missing).map((comment) => ({
+    const added = addedOf(missing, threads).map((comment) => ({
       name: 'comment',
       xml: noteOf(comment, prefixOf(tag)),
     }));
     return putTogether({ tag, children: [...now, ...added] });
   };
   const listed = mapElements(xml, new Map([['commentList', list]]));
+  const named = [...threads.kept.values()].filter(({ before, after }) => before !== null && before !== after);
+  const ids = new Map(named.map(({ before, after }) => [`tc=${before}`, `tc=${after}`]));
   const author = (own: string): string => {
     const { tag, children } = takeApart(own);
+    const now = children.map((child) => {
+      const id = ids.get(innerText(child.xml));
+      return id === undefined ? child : { ...child, xml: withText(child.xml, id) };
+    });
     const none = { name: 'author', xml: prefixed('<author></author>', prefixOf(tag)) };
-    return putTogether({ tag, children: [...children, none] });
+    return putTogether({ tag, children: made && blank === authors.length ? [...now, none] : now });
   };
+  const isSame = ids.size === 0 && !(made && blank === authors.length);
   return {
-    xml: made && blank === authors.length ? mapElements(listed, new Map([['authors', author]])) : listed,
-    added: addedOf(missing),
+    xml: isSame ? listed : mapElements(listed, new Map([['authors', author]])),
+    added: addedOf(missing, threads),
   };
 }
 
-const addedOf = (changes: ReadonlyMap<string, CommentChange>): SheetComment[] =>
-  [...changes.values()].flatMap(({ text, ...cell }) => (text === null ? [] : [{ ...cell, text }]));
+/** The comments among `changes` that are to have a note; a thread that never had one does without. */
+const addedOf = (changes: ReadonlyMap<string, CommentChange>, { kept }: EditedThreads): SheetComment[] =>
+  [...changes].flatMap(([ref, { text, ...cell }]) =>
+    text === null || kept.has(ref) ? [] : [{ ...cell, text }],
+  );
+
+const GUID = /^\{[\w-]+\}$/;
+
+function noteOfThread(xml: string, { before, after, noteText }: EditedThread): string {
+  const own = pieceOf(xml, 'text');
+  const now = withNoteText(xml, noteText(own === null ? '' : textOf(own)));
+  return before !== null && GUID.test(before)
+    ? onTag(now, (tag) => tag.replaceAll(before, () => after))
+    : now;
+}
 
 function authorsIn(xml: string): string[] {
   let names: string[] = [];

@@ -27,18 +27,12 @@ import type { Worksheet } from '../../../workbook/worksheet';
 import { MAX_IMPORTED_CELLS } from '../../import-limits';
 import { type Area, cellCount, LAST_ROW, readArea } from '../area';
 import { inputOf, needsQuoting } from '../cell-input';
+import { serialFrom1904, showsDay } from '../days-1904';
 import { FormulaReader } from '../formula-fill';
 import type { FormulaScope, FormulaTranslation } from '../read/formula';
 import type { LossLog } from '../losses';
 import { buttonsBefore, OutlineReader } from '../outline';
-import {
-  type RawCell,
-  type RawFormula,
-  type RawRow,
-  type RawSheet,
-  serialFrom1904,
-  type SheetHandler,
-} from '../read/sheet';
+import type { RawCell, RawFormula, RawRow, RawSheet, SheetHandler } from '../read/sheet';
 import {
   type ColumnSetting,
   usualWidthOf,
@@ -234,7 +228,7 @@ export class SheetBuilder implements SheetHandler {
   literal(row: number, col: number, formatIndex: number, input: string, value: number | null): void {
     const format = this.book.styles.formats[formatIndex] ?? this.book.styles.plain;
     const isText = value === null;
-    if (this.blocks.length > 0 || (this.book.date1904 && !isText && format.number.isDate)) {
+    if (this.blocks.length > 0 || (this.book.date1904 && !isText && showsDay(format.number.format))) {
       this.cell({
         ...BLANK_CELL,
         row,
@@ -267,7 +261,7 @@ export class SheetBuilder implements SheetHandler {
     const { row, col } = cell;
     const format = this.book.styles.formats[cell.format] ?? this.book.styles.plain;
     const block = cell.formula ? undefined : this.blockAt(row, col);
-    if (this.book.date1904 && cell.value.type === 'number' && format.number.isDate) {
+    if (this.book.date1904 && cell.value.type === 'number' && showsDay(format.number.format)) {
       cell.value = { type: 'number', value: serialFrom1904(cell.value.value) };
     }
     if (cell.valueMetadata > 0 && cell.value.type === 'error') {

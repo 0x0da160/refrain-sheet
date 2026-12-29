@@ -668,31 +668,6 @@ describe('comments saved into an .xlsx file', () => {
     await sameAgain(book, file);
   });
 
-  it('makes a note of a thread that is changed, and says so', async () => {
-    const thread = (ref: string, id: number, value: string, more = ''): string =>
-      `<threadedComment ref="${ref}" dT="2026-01-01T00:00:00.00" personId="{P}" id="{${id}}"${more}><text>${value}</text></threadedComment>`;
-    const threads = (inner: string): string => `<ThreadedComments xmlns="urn:t">${inner}</ThreadedComments>`;
-    const kept = thread('B3', 3, 'stay');
-    const book = await withNotes(
-      note('A2', plain('[Threaded comment] ask')) + note('B3', plain('[Threaded comment] stay')),
-      box(1025, 1, 0) + box(1026, 2, 1),
-      threads(thread('A2', 1, 'ask') + thread('A2', 2, 'answer', ' parentId="{1}"') + kept),
-    );
-    expect(book.doc.getComment(1, 0)).toContain('answer');
-    comment(book, 'A2', 'settled');
-    expect(await book.losses()).toEqual(['threadedComment: 1 at S!A2']);
-    const file = await book.save();
-    expect(file.part(THREADS)).toBe(threads(kept));
-    expect(file.part(COMMENTS)).toContain('settled');
-    expect(file.part(COMMENTS)).not.toContain('ask');
-    await sameAgain(book, file);
-
-    comment(book, 'B3', null);
-    const none = await saved(book);
-    expect(none.part(RELS)).not.toContain('threadedComment1');
-    await sameAgain(book, none);
-  });
-
   it('follows the cells that moved in the same session', async () => {
     const book = await withNotes(
       note('A2', plain('one')) + note('B3', plain('two')),

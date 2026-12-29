@@ -16,6 +16,7 @@ import type { Worksheet } from '../../../workbook/worksheet';
 import { type Area, cellCount, clipArea, LAST_ROW, readArea } from '../area';
 import { readPageSetup } from '../sheet/page-setup';
 import { readOperand, StoredCells } from '../cell-reader';
+import { chartFrom1904 } from '../chart/days-1904';
 import { readChart } from '../chart/read';
 import { sheetColor } from '../color';
 import type { ReadComment } from './comments';
@@ -25,6 +26,7 @@ import { tellLeftOut } from './left-out';
 import { readLinks } from './links';
 import { withPagePictures } from './page-pictures';
 import { MAX_FORM_ROWS, openAreas, openCells } from './open-cells';
+import { daysOn } from '../days-1904';
 import type { LossLog } from '../losses';
 import type { XlsxPackage } from '../package';
 import { readConditionalFormats } from '../conditional/read';
@@ -133,11 +135,16 @@ const storedCells = (doc: RsfDocument, sheets: readonly LoadedSheet[]): StoredCe
   new StoredCells(doc, new Map(sheets.map(({ sheet, builder }) => [sheet, builder.stored])));
 
 /** Add every worksheet's filter and hidden rows, which formulas can count by. */
-export function addFilters(doc: RsfDocument, losses: LossLog, sheets: readonly LoadedSheet[]): void {
+export function addFilters(
+  doc: RsfDocument,
+  losses: LossLog,
+  sheets: readonly LoadedSheet[],
+  date1904: boolean,
+): void {
   const cells = storedCells(doc, sheets);
   const budget = new ScanBudget();
   for (const loaded of sheets) {
-    addFilter(losses, loaded, cells, budget);
+    addFilter(losses, loaded, cells, budget, date1904);
   }
   // Reading them may have computed formulas that are still to be settled.
   doc.recalculate();
@@ -162,7 +169,10 @@ export function addFeatures(ctx: FeatureContext, sheets: readonly LoadedSheet[])
       }
     }
     const rules = { sheet, scope: source.scope, losses: ctx.losses };
-    sheet.conditionalFormats = readConditionalFormats(parts, { ...rules, styles: ctx.styles });
+    sheet.conditionalFormats = readConditionalFormats(parts, {
+      ...{ ...rules, styles: ctx.styles },
+      daysIn: ctx.book.date1904 ? daysOn(sheet) : undefined,
+    });
     sheet.validations = readValidations(parts, { ...rules, date1904: ctx.book.date1904 });
     sheet.sparklines = readSparklines(parts, { ...rules, palette: ctx.styles.palette });
     addTables(sheet, loaded.tables, ctx.losses);
@@ -213,11 +223,12 @@ function addFilter(
   { sheet, builder, tables }: LoadedSheet,
   cells: StoredCells,
   budget: ScanBudget,
+  date1904: boolean,
 ): void {
   const node =
     builder.parts.get('autoFilter')?.[0] ?? tables.find(({ filter }) => filter !== undefined)?.filter;
   const hidden = builder.hiddenRows(sheet);
-  const { filter, hides } = readFilter(node, { sheet, cells, hidden, losses, budget });
+  const { filter, hides } = readFilter(node, { sheet, cells, hidden, losses, budget, date1904 });
   sheet.filter = filter;
   if (filter) {
     setFilteredRows(filter, new Set(hides));
@@ -265,7 +276,7 @@ function buildObjects(
     if (known !== undefined) {
       return known;
     }
-    const chart = readChart(pack.xml(part), {
+    const chart = readChart(pack.xml(part, ctx.book.date1904 ? chartFrom1904 : undefined), {
       cells,
       scope: source.scope,
       palette: ctx.styles.palette,

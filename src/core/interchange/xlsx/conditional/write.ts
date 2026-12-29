@@ -158,7 +158,7 @@ class FormatWriter extends OperandWriter {
     private readonly looks: FormatTarget,
     private readonly newId: () => string,
   ) {
-    super(looks);
+    super(looks, looks.daysIn?.(cf));
   }
 
   written(): WrittenFormat {
@@ -262,7 +262,7 @@ class FormatWriter extends OperandWriter {
     values: readonly [Operand, Operand],
     formulas: readonly [string, string],
   ): string {
-    const constants = values.map((value) => operandValue(value));
+    const constants = values.map((value) => (isFormula(value) ? operandValue(value) : this.valueOf(value)));
     const [a, b] = constants.map((value) => (value.type === 'number' ? value.value : NaN));
     // Which of two formulas is the lower one can change.
     const [low, high] = Number.isNaN(a - b)
@@ -274,8 +274,8 @@ class FormatWriter extends OperandWriter {
   // ----- Values and formulas -----
 
   /** The value of a limit. The app works it out once, for the first cell, so that is the one it stays fixed to. */
-  private limitValue({ value = '' }: Limit): string {
-    return this.operand(isFormula(value) ? fixed(value) : value);
+  private limitValue({ type, value = '' }: Limit): string {
+    return this.operand(isFormula(value) ? fixed(value) : value, type === 'percent' || type === 'percentile');
   }
 
   /** The limits in the worksheet's own list; an end that takes in 0 is only known to the later one. */

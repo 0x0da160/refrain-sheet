@@ -17,6 +17,7 @@ import {
 import type { Worksheet } from '../../../workbook/worksheet';
 import { readArea } from '../area';
 import type { StoredCells } from '../cell-reader';
+import { daysOn, serialFrom1904 } from '../days-1904';
 import type { LossLog } from '../losses';
 import type { ScanBudget } from '../scan-budget';
 import { boolAttr, child, childrenOf, numAttr, type XmlNode } from '../xml';
@@ -28,6 +29,8 @@ export interface FilterContext {
   hidden: ReadonlySet<number>;
   losses: LossLog;
   budget: ScanBudget;
+  /** The file counts its days from 1904. */
+  date1904: boolean;
 }
 
 /** A worksheet's filter, null when there is no range to filter, and the rows it hides. */
@@ -120,7 +123,8 @@ function readColumn(node: XmlNode, col: number, range: Range, ctx: FilterContext
   }
   const custom = child(node, 'customFilters');
   if (custom) {
-    const conditions = childrenOf(custom, 'customFilter').map((c) => customCondition(c));
+    const isOfDays = ctx.date1904 && daysOn(ctx.sheet)({ ...range, left: col, right: col });
+    const conditions = childrenOf(custom, 'customFilter').map((c) => customCondition(c, isOfDays));
     return conditions.length > 0 && conditions.every((c) => c !== null)
       ? { col, join: boolAttr(custom.attrs.and) ? 'and' : 'or', conditions, values: null, fold: true }
       : null;
@@ -177,7 +181,7 @@ const NUMBER_OPS = {
   lessThanOrEqual: 'numLessEq',
 } as const;
 
-function customCondition(node: XmlNode): FilterCondition | null {
+function customCondition(node: XmlNode, isOfDays: boolean): FilterCondition | null {
   const op = (node.attrs.operator ?? 'equal') as keyof typeof NUMBER_OPS;
   const value = node.attrs.val ?? '';
   if (value.trim() === '') {
@@ -187,7 +191,8 @@ function customCondition(node: XmlNode): FilterCondition | null {
   }
   const number = Number(value);
   if (Number.isFinite(number)) {
-    return NUMBER_OPS[op] ? { kind: 'number', op: NUMBER_OPS[op], value: number } : null;
+    const own = isOfDays ? serialFrom1904(number) : number;
+    return NUMBER_OPS[op] ? { kind: 'number', op: NUMBER_OPS[op], value: own } : null;
   }
   if (op !== 'equal' && op !== 'notEqual') {
     return null; // text compared by order

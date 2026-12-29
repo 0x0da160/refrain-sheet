@@ -145,14 +145,17 @@ export class XlsxPackage {
     return this.entries.get(path.toLowerCase()) ?? null;
   }
 
-  /** A part as a tree, or null when it is missing, is not XML, or is past what one package may hold. */
-  xml(path: string): XmlNode | null {
+  /**
+   * A part as a tree, or null when it is missing, is not XML, or is past what
+   * one package may hold. `change` is made to its text first.
+   */
+  xml(path: string, change?: (text: string) => string): XmlNode | null {
     const text = this.treeText > MAX_TREE_TEXT ? null : this.text(path);
     if (text === null) {
       return null;
     }
     this.treeText += text.length;
-    return parseXml(text);
+    return parseXml(change ? change(text) : text);
   }
 
   /** The relationships of the part at `path` (`''`: of the package itself). */

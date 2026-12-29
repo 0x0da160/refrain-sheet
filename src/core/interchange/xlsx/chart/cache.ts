@@ -10,6 +10,7 @@ import type { RsfDocument } from '../../../rsf/document';
 import type { Worksheet } from '../../../workbook/worksheet';
 import { type Area, cellCount, readArea } from '../area';
 import { readOperand } from '../cell-reader';
+import { changedIn1904 } from './days-1904';
 import type { FormulaScope } from '../read/formula';
 import { attrOf, innerText, mapElements, onTag, withText } from '../move/xml';
 import type { XlsxPackage } from '../package';
@@ -118,12 +119,15 @@ export interface ChangedCells {
   isShownAnew(sheet: Worksheet): boolean;
   /** The result of a formula; null when the file keeps its own. */
   resultAt(sheet: Worksheet, row: number, col: number): FormulaValue | null;
+  /** The file counts its days from 1904. */
+  readonly date1904: boolean;
 }
 
 /** Give the charts on `sheets`, by their parts, the values their cells have now. */
 export function refreshCharts(patch: PackagePatch, sheets: readonly string[], cells: ChangedCells): void {
   for (const chart of chartsOf(patch.view(), sheets)) {
-    patch.edit(chart, (xml) => mapRefs(xml, (...stored) => refreshed(...stored, cells)));
+    const now = (xml: string): string => mapRefs(xml, (...stored) => refreshed(...stored, cells));
+    patch.edit(chart, cells.date1904 ? (xml) => changedIn1904(xml, now) : now);
   }
 }
 

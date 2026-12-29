@@ -81,7 +81,8 @@ function readThreads(
   }
 }
 
-function authorNames(pack: XlsxPackage): Map<string, string> {
+/** The names of the people who wrote threaded comments, by their ids. */
+export function authorNames(pack: XlsxPackage): Map<string, string> {
   const names = new Map<string, string>();
   const main = pack.partOfType('', 'officedocument') ?? 'xl/workbook.xml';
   for (const part of pack.partsOfType(main, 'person')) {

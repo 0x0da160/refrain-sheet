@@ -129,7 +129,9 @@ describe('welcome screen (initial screen)', () => {
     const { ui, state, welcome } = setup();
     const line = welcome.element.querySelector('.welcome-header p')!;
     const guide = line.querySelector<HTMLButtonElement>('button.welcome-guide')!;
-    expect(line.lastElementChild!.lastChild).toBe(guide);
+    // Beside the last word only: a longer end would not fit a phone.
+    expect([...line.lastElementChild!.childNodes]).toEqual([expect.any(Text), guide]);
+    expect(guide.previousSibling!.textContent).toBe('device.');
     expect(guide.getAttribute('aria-label')).toBe(t('menu.help.gettingStarted'));
     expect(guide.dataset.tooltip).toBe(t('menu.help.gettingStarted'));
     guide.click();

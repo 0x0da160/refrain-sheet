@@ -47,7 +47,9 @@ does, and the app says what a conversion leaves out.
 - **Markdown, JSON, YAML, and text files** (`src/core/interchange/text-file.ts`):
   **File > Open** opens a `.md`/`.markdown`, `.json`, `.yaml`/`.yml`, or
   `.txt` file directly in its editor — a workbook with one worksheet of that
-  kind. The tab keeps the file's handle, encoding and bytes, so Save writes
+  kind. Code, settings and log files (`.sql`, `.py`, `.ini`, `.log` and the
+  others in `src/core/source/code-language.ts`) open in the text editor too,
+  coloured by the language their name tells. The tab keeps the file's handle, encoding and bytes, so Save writes
   the text back into the same file and changes only what was edited
   (`src/core/interchange/text-save.ts`): the lines are matched with the
   file's, and one that is still there is copied as bytes, with its own line

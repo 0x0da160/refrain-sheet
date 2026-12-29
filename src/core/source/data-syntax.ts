@@ -19,9 +19,24 @@
 /** The languages the editor colours. */
 export type DataLanguage = 'json' | 'yaml';
 
-/** What a token is; the editor gives each kind a colour (design system: `--syntax-*`). */
+/**
+ * What a token is; the editor gives each kind a colour (design system:
+ * `--syntax-*`). The last three are only in code (`code-syntax.ts`).
+ */
 type DataTokenKind =
-  'key' | 'string' | 'number' | 'literal' | 'punct' | 'comment' | 'anchor' | 'tag' | 'marker' | 'plain';
+  | 'key'
+  | 'string'
+  | 'number'
+  | 'literal'
+  | 'punct'
+  | 'comment'
+  | 'anchor'
+  | 'tag'
+  | 'marker'
+  | 'plain'
+  | 'keyword'
+  | 'variable'
+  | 'alert';
 
 /** One token: a kind and its span in its line (`from` inclusive, `to` exclusive). */
 export interface DataToken {

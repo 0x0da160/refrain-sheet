@@ -18,6 +18,7 @@ import {
   UTF8_BOM,
   type EncodingId,
 } from '../csv/encoding';
+import { CODE_EXTENSIONS } from '../source/code-language';
 import { textParts, type TextPart } from './text-save';
 
 /** The worksheet kinds a plain-text file can open as. */
@@ -48,6 +49,7 @@ const EXTENSION_KINDS: ReadonlyArray<readonly [string, TextFileKind]> = [
   ['.yaml', 'yaml'],
   ['.yml', 'yaml'],
   ['.txt', 'text'],
+  ...CODE_EXTENSIONS.map((extension) => [extension, 'text'] as const),
 ];
 
 /** The editor a file with this name opens in, or null when it is not a plain-text file. */

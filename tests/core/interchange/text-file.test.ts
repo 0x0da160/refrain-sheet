@@ -21,6 +21,8 @@ describe('textFileKindOf', () => {
     expect(textFileKindOf('ci.yaml')).toBe('yaml');
     expect(textFileKindOf('ci.YML')).toBe('yaml');
     expect(textFileKindOf('memo.txt')).toBe('text');
+    expect(textFileKindOf('query.sql')).toBe('text');
+    expect(textFileKindOf('APP.LOG')).toBe('text');
     expect(textFileKindOf('table.csv')).toBeNull();
     expect(textFileKindOf('book.rsf')).toBeNull();
   });
@@ -28,6 +30,7 @@ describe('textFileKindOf', () => {
   it('strips the extension for the base name', () => {
     expect(textFileBaseName('notes.md')).toBe('notes');
     expect(textFileBaseName('ci.YML')).toBe('ci');
+    expect(textFileBaseName('query.sql')).toBe('query');
     expect(textFileBaseName('table.csv')).toBe('table.csv');
   });
 });

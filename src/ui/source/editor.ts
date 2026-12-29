@@ -14,7 +14,7 @@ import {
 import { el } from '../dom';
 import { markedText, type TextRange } from '../find/marks';
 import type { FindSurface } from '../find/occurrences';
-import { SourceCodeLayer } from './code-layer';
+import { SourceCodeLayer, type SourceLanguage } from './code-layer';
 
 /**
  * Past this many matches only the current one is painted: an overlay with
@@ -43,12 +43,12 @@ export interface SourceEditorOptions {
    */
   readonly indentUnit: string;
   /**
-   * The language of a code editor (JSON, YAML): its text is drawn coloured,
-   * with line numbers, by a layer under the textarea (`SourceCodeLayer`), and
-   * Enter indents by the language's structure (`newlineForData`). Unset for
-   * the Markdown and plain-text worksheets.
+   * Set for a code editor: its text is drawn with line numbers and colours by
+   * a layer under the textarea (`SourceCodeLayer`). JSON and YAML are given
+   * here, and Enter indents by their structure (`newlineForData`); null is a
+   * text whose language `setValue` tells. Unset for Markdown.
    */
-  readonly language?: DataLanguage;
+  readonly language?: DataLanguage | null;
 }
 
 /**
@@ -104,7 +104,7 @@ export class SourceEditor implements FindSurface {
       },
     }) as HTMLTextAreaElement;
     this.marks.hidden = true;
-    if (options.language) {
+    if (options.language !== undefined) {
       this.code = new SourceCodeLayer(options.language);
       this.textarea.classList.add('source-code-input');
       this.stack = el('div', { className: 'source-code-stack' }, [
@@ -144,9 +144,22 @@ export class SourceEditor implements FindSurface {
     return caretPosition(this.textarea.value, this.textarea.selectionStart);
   }
 
-  /** Replace the whole text (loading another worksheet), resetting the caret to the start. */
-  setValue(value: string): void {
+  /** Colour the text shown by `language` (its file got another name). */
+  setLanguage(language: SourceLanguage): void {
+    if (this.code?.setLanguage(language)) {
+      this.drawCode();
+    }
+  }
+
+  /**
+   * Replace the whole text (loading another worksheet), resetting the caret to
+   * the start. `language` colours it, when it may be another than before.
+   */
+  setValue(value: string, language?: SourceLanguage): void {
     this.clearMarks();
+    if (language !== undefined) {
+      this.code?.setLanguage(language);
+    }
     this.textarea.value = value;
     this.textarea.setSelectionRange(0, 0);
     this.drawCode();

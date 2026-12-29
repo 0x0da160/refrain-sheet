@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: MIT */
 
-/* ---------- The JSON and YAML worksheets' code editor (`src/ui/source/editor.ts`
+/* ---------- The JSON, YAML and text worksheets' code editor (`src/ui/source/editor.ts`
    with a language, `src/ui/source/code-layer.ts`) ----------
    One scrolling box holds a stack of three: the find highlights at the
    bottom, the drawn text (colours, line numbers, the caret's line, the
@@ -302,6 +302,11 @@
 .syn-marker {
   color: var(--syntax-punct);
   font-weight: var(--weight-bold);
+}
+
+/* An error's level in a log. */
+.syn-alert {
+  color: var(--danger-text);
 }
 
 /* Wrap off (Alt+Z): the stack is as wide as its longest line, so the

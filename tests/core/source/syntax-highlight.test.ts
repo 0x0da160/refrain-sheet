@@ -76,6 +76,47 @@ describe('tokenizeCode', () => {
     ]);
   });
 
+  it('knows the languages of the text editor, by their names and extensions', () => {
+    expect(tokenizeCode('SELECT 1', 'sql')).toEqual([
+      { type: 'keyword', text: 'SELECT' },
+      { type: 'text', text: ' ' },
+      { type: 'number', text: '1' },
+    ]);
+    expect(tokenizeCode('[a]\nb = c', 'ini')).toEqual([
+      { type: 'keyword', text: '[a]' },
+      { type: 'text', text: '\n' },
+      { type: 'keyword', text: 'b' },
+      { type: 'text', text: ' = c' },
+    ]);
+    expect(tokenizeCode('$x', 'ps1')).toEqual([{ type: 'text', text: '$x' }]);
+    expect(tokenizeCode("Dim a ' b", 'vb')[2]).toEqual({ type: 'comment', text: "' b" });
+  });
+
+  it('keeps every character, whatever the language', () => {
+    const code = 'a "b\n\'c\n\n<d e="f">\n# g\n;h = `i\n/* j';
+    for (const lang of [
+      'js',
+      'py',
+      'sh',
+      'sql',
+      'ps1',
+      'bat',
+      'vba',
+      'ini',
+      'toml',
+      'html',
+      'css',
+      'log',
+      'yaml',
+    ]) {
+      expect(
+        tokenizeCode(code, lang)
+          .map((token) => token.text)
+          .join(''),
+      ).toBe(code);
+    }
+  });
+
   it('never renders untrusted code as anything other than token text (no HTML interpretation)', () => {
     const tokens = tokenizeCode('const s = "<script>alert(1)</script>";', 'js');
     const joined = tokens.map((token) => token.text).join('');

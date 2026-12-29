@@ -65,7 +65,6 @@ really is internal, rather than inventing an entry to satisfy it.
 - The samples on the home screen and in Help > Open a Sample are new: the papers of a small café, from its sales, regulars and stock to its meeting notes and the notice on its door. They are made like the files people really work with, refer to each other, and are meant to be fun to read.
 - The Getting Started guide on the home screen is now the book icon at the end of the line under the logo.
 - When you edit a comment with replies in an .xlsx file, the replies stay replies, with their authors and times. Before, all of it was saved as one note. To add a reply, start a new line with the name of someone who has already commented in the file, such as "Ann: Thanks".
-
 - Wide Markdown tables in the formatted view are easier to read. Each column gets room by how much text it has, so short labels stay on one line and long text is no longer squeezed. A table with too many columns to read scrolls sideways by itself, on a phone too.
 
 ### Removed

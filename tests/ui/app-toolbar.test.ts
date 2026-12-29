@@ -408,13 +408,14 @@ describe('toolbar: what each scene starts with', () => {
     expect(named()).toEqual(['markdown.link', 'markdown.table', 'markdown.formatted', 'markdown.source']);
     state.addJsonSheet(state.addTab('d.rsf', RsfDocument.empty('d.rsf', 1, 1), null), 'Data');
     toolbar.render();
-    expect(named()).toEqual(['source.format', 'source.checkSyntax']);
+    expect(named()).toEqual(['source.format', 'source.checkSyntax', 'source.editAsTable']);
   });
 
-  it('gives JSON and YAML their own tools: Format Document, Check Syntax and the preview', () => {
+  it('gives JSON and YAML their own tools: Format Document, Check Syntax, Edit as Table and the preview', () => {
     expect(defaultToolbarItems('data').slice(3)).toEqual([
       'source.format',
       'source.checkSyntax',
+      'source.editAsTable',
       'view.preview',
     ]);
   });

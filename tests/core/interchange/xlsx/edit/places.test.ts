@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import { setSheetsHidden } from '../../../../../src/app/state/hidden-lines';
 import { formatValue } from '../../../../../src/core/formula';
-import { OpenXlsx, type SavedXlsx } from '../../../../support/xlsx-edits';
+import { OpenXlsx, SavedXlsx } from '../../../../support/xlsx-edits';
 import {
   rowsXml,
   type TestBook,
@@ -132,6 +132,20 @@ describe('rows and columns saved into an .xlsx file', () => {
     book.state.undo(book.tab);
     book.state.undo(book.tab);
     expect((await saved(book)).bytes).toBe(before);
+  });
+
+  it('takes a deletion back after it was saved, with what had followed it', async () => {
+    const rules =
+      '<conditionalFormatting sqref="B1:B3"><cfRule type="expression" priority="1"><formula>B1&gt;2</formula></cfRule></conditionalFormatting>';
+    const book = await openSheet(`${xml}${rules}`);
+    const first = new SavedXlsx(book.original.bytes, book.original.bytes);
+    // The last row of the sum and of the rule goes with the row deleted.
+    const deleted = await saved(book, (book) => deleteRows(book, 0));
+    expect(deleted.cells()).toContain('<f>SUM(B1:B2)</f>');
+    expect(beside(deleted)).toContain('sqref="B1:B2"');
+    const back = await saved(book, ({ state, tab }) => state.undo(tab));
+    expect(back.cells()).toBe(first.cells());
+    expect(beside(back)).toBe(beside(first));
   });
 
   it('keeps the settings of rows and columns with them', async () => {

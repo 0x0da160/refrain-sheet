@@ -9,6 +9,8 @@
  *   closes the list.
  * - View > Markdown > Line Spacing…: narrow, standard or wide
  *   (`MARKDOWN_LINE_SPACINGS`), in the same kind of list.
+ * - Format > Markdown > Table Rows & Columns…, also a table's own tool: what
+ *   can be added beside the caret's cell, or deleted.
  * - Insert > Link…: the address for the selected text, with Remove Link when
  *   it is a link already. Only an address the formatted view can show as a
  *   link is taken (`isSafeMarkdownUrl`).
@@ -19,11 +21,20 @@
 import { MARKDOWN_BLOCK_KINDS, type MarkdownBlockKind } from '../../core/markdown/block-kinds';
 import { isSafeMarkdownUrl } from '../../core/markdown';
 import { MARKDOWN_LINE_SPACINGS, type MarkdownLineSpacing } from '../../core/markdown/theme';
+import type { CommandId } from '../../app/commands';
+import {
+  canEditTable,
+  type MarkdownTableEdit,
+  type MarkdownTablePlace,
+} from '../../core/markdown/table-edit';
 import { t } from '../../app/i18n';
+import { displayShortcut, isMacPlatform } from '../../app/shortcuts';
 import { openAnchoredPopover, takeInvokerPlacement } from '../anchored-popover';
 import { dialogButton, submitOnEnter } from '../dialogs/shared';
 import { formField } from '../dialogs/form-layout';
 import { el, focusOnOpen } from '../dom';
+import { ICON_BY_COMMAND } from '../command-icons';
+import { createIcon } from '../icon';
 import type { PopupPlacement } from '../popup';
 import { partButton } from '../components/button';
 
@@ -51,6 +62,19 @@ function openMarkdownPopover(
   }).then(() => {
     if (before instanceof HTMLElement && before.isConnected && before !== document.body) {
       before.focus({ preventScroll: true });
+    }
+  });
+}
+
+/** Up and Down move among the `options` of `list` that can be chosen. */
+function moveWithArrows(list: HTMLElement, options: HTMLButtonElement[]): void {
+  list.addEventListener('keydown', (event) => {
+    const usable = options.filter((option) => !option.disabled);
+    const at = usable.indexOf(document.activeElement as HTMLButtonElement);
+    const step = event.key === 'ArrowDown' ? 1 : event.key === 'ArrowUp' ? -1 : 0;
+    if (step !== 0 && at >= 0) {
+      event.preventDefault();
+      usable[(at + step + usable.length) % usable.length].focus();
     }
   });
 }
@@ -87,14 +111,7 @@ function chooseFromList<T>(
         return option;
       });
       const list = el('div', { attrs: { role: 'menu', 'aria-label': label } }, options);
-      list.addEventListener('keydown', (event) => {
-        const at = options.indexOf(document.activeElement as HTMLButtonElement);
-        const step = event.key === 'ArrowDown' ? 1 : event.key === 'ArrowUp' ? -1 : 0;
-        if (step !== 0 && at >= 0) {
-          event.preventDefault();
-          options[(at + step + options.length) % options.length].focus();
-        }
-      });
+      moveWithArrows(list, options);
       root.append(list);
       // The keyboard goes to the current choice (or the first), so Up/Down and Enter work at once.
       queueMicrotask(() =>
@@ -130,6 +147,55 @@ export function chooseMarkdownLineSpacing(current: MarkdownLineSpacing): Promise
     })),
     current,
   );
+}
+
+/** What can be done beside a cell of a table, with the names and icons of the same commands of a sheet. */
+const TABLE_EDITS: ReadonlyArray<{ edit: MarkdownTableEdit; command: CommandId; labelKey: string }> = [
+  { edit: 'rowAbove', command: 'sheet.insertRowAbove', labelKey: 'menu.sheet.insertRowAbove' },
+  { edit: 'rowBelow', command: 'sheet.insertRowBelow', labelKey: 'menu.sheet.insertRowBelow' },
+  { edit: 'deleteRow', command: 'sheet.deleteRows', labelKey: 'menu.sheet.deleteRows' },
+  { edit: 'columnLeft', command: 'sheet.insertColLeft', labelKey: 'menu.sheet.insertColLeft' },
+  { edit: 'columnRight', command: 'sheet.insertColRight', labelKey: 'menu.sheet.insertColRight' },
+  { edit: 'deleteColumn', command: 'sheet.deleteCols', labelKey: 'menu.sheet.deleteCols' },
+];
+
+export function chooseMarkdownTableEdit(place: MarkdownTablePlace): Promise<MarkdownTableEdit | null> {
+  let chosen: MarkdownTableEdit | null = null;
+  const label = t('menu.markdown.rowsAndColumns').replace('…', '');
+  return openMarkdownPopover(
+    label,
+    'markdown-table-popover',
+    (root, close) => {
+      const options = TABLE_EDITS.map(({ edit, command, labelKey }) => {
+        const icon = ICON_BY_COMMAND[command];
+        const option = partButton('menu-item', { attrs: { role: 'menuitem' } }, [
+          el('span', { className: 'check', attrs: { 'aria-hidden': 'true' } }, [
+            ...(icon ? [createIcon(icon, 'item-icon', 14)] : []),
+          ]),
+          el('span', { className: 'label', text: t(labelKey) }),
+          el('span', {
+            className: 'shortcut',
+            text: edit === 'rowBelow' ? displayShortcut('Ctrl+Enter', isMacPlatform()) : '',
+          }),
+        ]);
+        option.disabled = !canEditTable(edit, place);
+        option.addEventListener('click', () => {
+          chosen = edit;
+          close();
+        });
+        return option;
+      });
+      const list = el('div', { attrs: { role: 'menu', 'aria-label': label } }, [
+        ...options.slice(0, 3),
+        el('hr', { className: 'menu-separator' }),
+        ...options.slice(3),
+      ]);
+      moveWithArrows(list, options);
+      root.append(list);
+      queueMicrotask(() => options[0].focus());
+    },
+    'list',
+  ).then(() => chosen);
 }
 
 export function chooseMarkdownLink(current: string): Promise<string | null> {

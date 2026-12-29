@@ -49,7 +49,7 @@ describe('History', () => {
     expect([history.isUndone(a), history.isUndone(b)]).toEqual([false, true]);
     history.redo();
     expect(history.isUndone(b)).toBe(false);
-    // A save clears history without undoing anything.
+    // Reading the file another way clears history without undoing anything.
     history.clear();
     expect(history.latest).toBeNull();
     expect([history.isUndone(a), history.isUndone(b)]).toEqual([false, false]);
@@ -59,6 +59,69 @@ describe('History', () => {
     history.undo();
     history.push(cellsEntry('d', [{ row: 0, col: 0, before: '2', after: '4' }]));
     expect(history.isUndone(c)).toBe(true);
+  });
+
+  it('goes on past a save, and says what leads from the saved file to now', () => {
+    const history = new History();
+    const entry = (label: string) => cellsEntry(label, [{ row: 0, col: 0, before: null, after: label }]);
+    const [a, b, c] = ['a', 'b', 'c'].map(entry);
+    const since = (): string[] =>
+      history.changesSinceSave.map(({ label, undone }) => (undone ? `-${label}` : label));
+    history.push(a);
+    history.push(b);
+    expect(since()).toEqual(['a', 'b']);
+    history.saved();
+    expect(since()).toEqual([]);
+    history.undo();
+    expect(since()).toEqual(['-b']);
+    history.undo();
+    expect(since()).toEqual(['-b', '-a']);
+    // Back to the file, step by step, leaves nothing to follow.
+    history.redo();
+    expect(since()).toEqual(['-b']);
+    history.redo();
+    expect(since()).toEqual([]);
+    history.undo();
+    history.push(c);
+    expect(since()).toEqual(['-b', 'c']);
+    expect(history.canRedo).toBe(false);
+    history.saved();
+    // Redone after a save it was undone before: done, not taken back.
+    history.undo();
+    history.saved();
+    history.redo();
+    expect(since()).toEqual(['c']);
+    history.undo();
+    expect(since()).toEqual([]);
+  });
+
+  it('drops the oldest steps from before a save when they hold very many cells, not the others', () => {
+    const history = new History();
+    const filled = (label: string, cells: number) =>
+      cellsEntry(
+        label,
+        Array.from({ length: cells }, (_, row) => ({ row, col: 0, before: null, after: 'x' })),
+      );
+    history.push(filled('first', 1));
+    history.push(filled('large', 400_000));
+    history.push(filled('larger', 450_000));
+    // Nothing goes while the file is not saved.
+    expect(history.entries).toHaveLength(3);
+    history.saved();
+    expect(history.entries.map(({ label }) => label)).toEqual(['larger']);
+  });
+
+  it('keeps no step from before a save that a change of the rows or columns of a new CSV followed', () => {
+    const { state, tab } = setup();
+    tab.neverSaved = true;
+    state.editCell(tab, 0, 0, 'before');
+    expect(state.insertRows(tab, 1, 1)).toBe(true);
+    state.editCell(tab, 0, 0, 'after');
+    tab.history.saved();
+    expect(tab.history.entries).toHaveLength(1);
+    state.undo(tab);
+    expect(tab.history.canUndo).toBe(false);
+    expect(tab.doc.getValue(0, 0)).toBe('before');
   });
 });
 
@@ -127,7 +190,7 @@ describe('undo/redo through AppState', () => {
     expect(asCsv(tab.doc).editCount).toBe(3);
   });
 
-  it('history is cleared when a saved baseline is set', () => {
+  it('history is cleared when the tab shows another document', () => {
     const { state, tab } = setup();
     state.editCell(tab, 0, 0, 'X');
     state.setBaseline(tab, doc('new,baseline\n'));

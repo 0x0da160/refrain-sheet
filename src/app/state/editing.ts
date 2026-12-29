@@ -13,7 +13,7 @@ import { sameRules } from '../../core/workbook/rules/area';
 import { objectListsEqual } from '../../core/workbook/sheet/objects';
 import { spansEqual } from '../../core/workbook/hidden-lines';
 import { groupsEqual } from '../../core/workbook/line-groups';
-import { mergesEqual, mergeSplitBySort } from '../../core/workbook/merged-cells';
+import { mergesEqual } from '../../core/workbook/merged-cells';
 import { pageSetupsEqual } from '../../core/workbook/page-setup';
 import { printAreasEqual } from '../../core/workbook/print-area';
 import { linksEqual } from '../../core/workbook/sheet/links';
@@ -21,7 +21,9 @@ import { tablesEqual } from '../../core/workbook/sheet/tables';
 import { pivotLinksEqual } from '../../core/pivot';
 import type { CellChange, HistoryEntry, Operation, SheetOperation } from '../../core/workbook/history';
 import type { RsfDocument } from '../../core/rsf/document';
+import { undoneEntry } from '../../core/workbook/undone-entry';
 import type { AppState } from './index';
+import { applySwapOp } from './swap-op';
 import type { StructuralOpsState } from './structural-ops';
 import type { Tab } from './types';
 import type { WorksheetsState } from './worksheets';
@@ -141,7 +143,7 @@ export class EditingState {
       // A committed line break turns wrapping on, in the same history entry.
       const ops: Operation[] = [{ type: 'cells', changes }];
       this.structuralOps.appendAutoWrap(tab, changes, ops);
-      tab.history.push({ label, ops });
+      this.record(tab, { label, ops });
       this.state.emit('doc');
       return true;
     }
@@ -170,9 +172,14 @@ export class EditingState {
     if (this.breaksRule(tab, ops, wasDirty)) {
       return false;
     }
-    tab.history.push({ label, ops, sheetId });
+    this.record(tab, { label, ops, sheetId });
     this.state.emit('doc');
     return true;
+  }
+
+  /** Add an entry, already applied, to the tab's history. */
+  private record(tab: Tab, entry: HistoryEntry): void {
+    tab.history.push(isCsv(tab.doc) ? Object.assign(entry, { savesBefore: tab.doc.savesBefore }) : entry);
   }
 
   /** Apply several cell changes as one atomic, singly-undoable operation. */
@@ -206,7 +213,7 @@ export class EditingState {
     if (this.breaksRule(tab, ops, wasDirty)) {
       return false;
     }
-    tab.history.push({ label, ops, ...(sheetId ? { sheetId } : {}) });
+    this.record(tab, { label, ops, ...(sheetId ? { sheetId } : {}) });
     this.state.emit('doc');
     return true;
   }
@@ -249,7 +256,7 @@ export class EditingState {
     if (this.breaksRule(tab, entry.ops, wasDirty)) {
       return false;
     }
-    tab.history.push(entry);
+    this.record(tab, entry);
     this.state.clampSelection(tab);
     this.state.emit('doc');
     return true;
@@ -288,7 +295,7 @@ export class EditingState {
     if (ops.length === 0) {
       return false;
     }
-    tab.history.push({ label, sheetId, ops });
+    this.record(tab, { label, sheetId, ops });
     this.state.clampSelection(tab);
     this.state.emit('doc');
     return true;
@@ -382,10 +389,11 @@ export class EditingState {
   }
 
   /**
-   * Discard All Edits: back to the file as opened. Every edited value goes
-   * back to the file's, and deleted rows come back, as one undoable step
-   * (with any edits made in them before they were deleted). Restoring rows
-   * renumbers the ones below, so an active filter and sort are cleared, as a
+   * Discard All Edits: back to the file as opened or last saved. Every
+   * edited value goes back to the file's, deleted rows come back and rows
+   * that Undo brought back from before the save go again, as one undoable step
+   * (with any edits made in them before they were deleted). This
+   * renumbers the rows below, so an active filter and sort are cleared, as a
    * row deletion clears a sort.
    */
   revertAll(tab: Tab): boolean {
@@ -395,19 +403,20 @@ export class EditingState {
     }
     const revertEdits = (): CellChange[] =>
       doc.listEdits().map(({ row, col, value }) => ({ row, col, before: value, after: null }));
-    if (doc.deletedRowCount === 0) {
+    if (doc.deletedRowCount === 0 && doc.restoredRowCount === 0) {
       return this.bulkEdit(tab, revertEdits(), 'history.revertAll');
     }
     // A cell in a sorted range cannot be written, as for any edit.
     if (this.guards.refuseSortedWrite(tab, revertEdits())) {
       return false;
     }
-    const filter = doc.filter !== null ? { before: doc.filter, after: null } : undefined;
+    const filter = doc.filter !== null ? { filter: { before: doc.filter, after: null } } : {};
     // The rows come back first, so the values reverted after them include
     // the edits made in rows before they were deleted. Undo runs in reverse.
     return this.pushSteps(tab, 'history.revertAll', undefined, [
       () => [
-        { type: 'csvRows', action: 'restore', records: doc.deletedRecords(), ...(filter ? { filter } : {}) },
+        { type: 'csvRows', action: 'restore', records: doc.deletedRecords(), ...filter },
+        { type: 'csvRows', action: 'delete', records: doc.restoredRecords() },
       ],
       () => {
         const changes = revertEdits();
@@ -417,7 +426,9 @@ export class EditingState {
   }
 
   undo(tab: Tab): HistoryEntry | null {
-    const entry = tab.history.undo();
+    const { doc } = tab;
+    // Saving into an `.xlsx` file follows every change since the last save, undone ones from before it too.
+    const entry = tab.history.undo(tab.xlsx && isWorkbook(doc) ? (own) => undoneEntry(own, doc) : undefined);
     if (!entry) {
       return null;
     }
@@ -475,7 +486,7 @@ export class EditingState {
       } else if (op.type === 'csvRows') {
         this.applyCsvRows(tab, op, direction);
       } else {
-        this.applyOp(tab, op, direction);
+        this.applyOp(tab, op, direction, entry.savesBefore);
       }
     }
     // Undo/redo must show the change where it happened rather than silently
@@ -491,11 +502,12 @@ export class EditingState {
     tab: Tab,
     op: Exclude<Operation, { type: 'pivot' | 'csvRows' }>,
     direction: 'before' | 'after',
+    savesBefore?: number,
   ): void {
     if (op.type === 'cells') {
       const changes = direction === 'after' ? op.changes : [...op.changes].reverse();
       for (const change of changes) {
-        this.applyChange(tab, change, direction, op.sheetId);
+        this.applyChange(tab, change, direction, op.sheetId, savesBefore);
       }
       return;
     }
@@ -689,16 +701,32 @@ export class EditingState {
     }
   }
 
-  private applyChange(tab: Tab, change: CellChange, direction: 'before' | 'after', sheetId?: string): void {
+  private applyChange(
+    tab: Tab,
+    change: CellChange,
+    direction: 'before' | 'after',
+    sheetId?: string,
+    savesBefore?: number,
+  ): void {
     const value = direction === 'before' ? change.before : change.after;
-    if (isCsv(tab.doc)) {
+    const { doc } = tab;
+    if (isCsv(doc)) {
+      const { row, col, beforeBytes } = change;
+      // An entry that is not in the history yet means the file as it is.
+      const saves = savesBefore ?? doc.savesBefore;
+      const own = direction === 'after' ? doc.ownBytes(row, col) : undefined;
+      if (own) {
+        change.beforeBytes = own;
+      }
       if (value === null) {
-        tab.doc.revert(change.row, change.col);
+        doc.restoreOriginal(row, col, saves);
+      } else if (direction === 'before' && beforeBytes) {
+        doc.restoreValue(row, col, value, beforeBytes, saves);
       } else {
-        tab.doc.setValue(change.row, change.col, value);
+        doc.setValue(row, col, value);
       }
     } else {
-      tab.doc.setCellOn(sheetId, change.row, change.col, value ?? '');
+      doc.setCellOn(sheetId, change.row, change.col, value ?? '');
     }
   }
 }
@@ -706,77 +734,3 @@ export class EditingState {
 /** Whether the operation only adds rows or columns past the last ones of the active sheet, moving nothing. */
 const growsAtEnd = (tab: Tab, op: Extract<Operation, { type: 'rows' | 'cols' }>): boolean =>
   op.action === 'insert' && op.index >= (op.type === 'rows' ? tab.doc.rowCount : tab.doc.columnCount);
-
-/**
- * Apply an operation that swaps one of a worksheet's whole saved settings —
- * its filter, data-validation rules, conditional formats, sparklines, objects, print
- * area, merged cells, links, tables or hidden rows and columns — to its `before` or `after` value.
- */
-function applySwapOp(
-  doc: RsfDocument,
-  op: Extract<
-    Operation,
-    {
-      type:
-        | 'filter'
-        | 'validations'
-        | 'conditionalFormats'
-        | 'sparklines'
-        | 'objects'
-        | 'printArea'
-        | 'pageSetup'
-        | 'merges'
-        | 'links'
-        | 'tables'
-        | 'hiddenLines'
-        | 'lineGroups';
-    }
-  >,
-  direction: 'before' | 'after',
-): void {
-  const pick = <T>(swap: { before: T; after: T }): T => (direction === 'after' ? swap.after : swap.before);
-  switch (op.type) {
-    case 'filter':
-      doc.setFilterStateOn(op.sheetId, pick(op));
-      return;
-    case 'validations':
-      doc.setValidationsOn(op.sheetId, pick(op));
-      return;
-    case 'conditionalFormats':
-      doc.setConditionalFormatsOn(op.sheetId, pick(op));
-      return;
-    case 'sparklines':
-      doc.setSparklinesOn(op.sheetId, pick(op));
-      return;
-    case 'objects':
-      doc.setObjectsOn(op.sheetId, pick(op));
-      return;
-    case 'printArea':
-      doc.setPrintAreaOn(op.sheetId, pick(op));
-      return;
-    case 'pageSetup':
-      doc.setPageSetupOn(op.sheetId, pick(op));
-      return;
-    case 'links':
-      doc.setLinksOn(op.sheetId, pick(op));
-      return;
-    case 'tables':
-      doc.setTablesOn(op.sheetId, pick(op));
-      return;
-    case 'hiddenLines':
-      doc.setHiddenLinesOn(op.sheetId, op.axis, pick(op));
-      return;
-    case 'lineGroups':
-      doc.setLineGroupsOn(op.sheetId, op.axis, pick(op));
-      return;
-    case 'merges': {
-      doc.setMergesOn(op.sheetId, pick(op));
-      // A sorted sheet shows its rows in another order, which would take these blocks apart.
-      const sheet = op.sheetId === undefined ? doc.activeSheet : doc.sheetById(op.sheetId);
-      if (sheet?.sort && mergeSplitBySort(sheet.merges, sheet.sort)) {
-        sheet.sort = null;
-      }
-      return;
-    }
-  }
-}

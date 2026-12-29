@@ -65,12 +65,13 @@ const DEFAULT_ITEMS: Record<DocumentScene, readonly CommandId[]> = {
     'markdown.bulletList',
     'markdown.link',
     'markdown.table',
+    'markdown.rowsAndColumns',
     'markdown.formatted',
     'markdown.source',
     'markdown.lineSpacing',
     'view.preview',
   ],
-  data: [...SAVE_AND_UNDO, 'source.format', 'source.checkSyntax', 'view.preview'],
+  data: [...SAVE_AND_UNDO, 'source.format', 'source.checkSyntax', 'source.editAsTable', 'view.preview'],
   text: [...SAVE_AND_UNDO, ...CLIPBOARD, 'search.find'],
 };
 
@@ -83,7 +84,7 @@ const NAMED_ITEMS: Record<DocumentScene, readonly CommandId[]> = {
   table: ['format.numberFormat', 'sheet.sort', 'sheet.filter'],
   csv: ['sheet.sort', 'sheet.filter', 'search.find'],
   markdown: ['markdown.link', 'markdown.table', 'markdown.formatted', 'markdown.source'],
-  data: ['source.format', 'source.checkSyntax'],
+  data: ['source.format', 'source.checkSyntax', 'source.editAsTable'],
   text: ['search.find'],
 };
 

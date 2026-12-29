@@ -111,6 +111,7 @@ function noOpUiPort(): UiPort {
     chooseMarkdownBlockKind: async () => null,
     chooseMarkdownLineSpacing: async () => null,
     chooseMarkdownLink: async () => null,
+    chooseMarkdownTableEdit: async () => null,
     setBusy: () => {},
   };
 }

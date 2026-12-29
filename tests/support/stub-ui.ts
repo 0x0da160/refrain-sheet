@@ -96,6 +96,7 @@ export function stubUi(overrides: Partial<UiPort> = {}): UiPort {
     chooseMarkdownBlockKind: vi.fn(async () => null),
     chooseMarkdownLineSpacing: vi.fn(async () => null),
     chooseMarkdownLink: vi.fn(async () => null),
+    chooseMarkdownTableEdit: vi.fn(async () => null),
     chooseRecentFile: vi.fn(async () => null),
     setBusy: vi.fn(),
     ...overrides,

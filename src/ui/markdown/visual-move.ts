@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: MIT
 /**
- * Moving a block of the formatted editor (`visual.ts`) by holding a
- * finger on it. A finger that rests on a block for `MOVE_HOLD_MS` lifts that
- * block: it follows the finger, the place it would land shows as a line, and it
- * lands where the finger lifts. Before the hold completes, a touch is a tap or a
- * scroll, and the browser handles it as it always has. A mouse or a pen moves a
- * block by its drag grip instead (`block-tools.ts`).
+ * Moving a block of the formatted editor (`visual.ts`): with a mouse or a pen
+ * by its drag grip (`GripDrag`; the grip is one of `block-tools.ts`), and on
+ * touch by holding a finger on it (`HoldToMove`). A finger that rests on a
+ * block for `MOVE_HOLD_MS` lifts that block: it follows the finger, the place
+ * it would land shows as a line, and it lands where the finger lifts. Before the
+ * hold completes, a touch is a tap or a scroll, and the browser handles it as
+ * it always has.
  */
 
 /**
@@ -16,16 +17,77 @@ const MOVE_HOLD_MS = 400;
 /** How far a resting finger may drift before the touch reads as a scroll, not a move. */
 const MOVE_SLOP_PX = 10;
 
-/** What the hold needs from the editor whose blocks it moves. */
-interface HoldHost {
+/** What moving a block needs from the editor whose blocks it moves. */
+interface MoveHost {
   /** The rows of the editor's blocks, in order. */
   rows(): HTMLElement[];
   /** Whether the block at `index` can move: it has source lines, and the editor is not read-only. */
   canMove(index: number): boolean;
   /** Move block `dragged` to just before (`before`) or after block `index`; `focus` puts the caret in it. */
   moveNear(dragged: number, index: number, before: boolean, focus: boolean): void;
-  /** Clear the moving block's class and the drop marks from every row. */
-  endDrag(): void;
+}
+
+/** Clear the moving block's class and the drop marks from every row. */
+function clearMarks(host: MoveHost): void {
+  host.rows().forEach((row) => row.classList.remove('dragging', 'drop-before', 'drop-after'));
+}
+
+/** Dragging the blocks of one editor by their grips. */
+export class GripDrag {
+  /** The row of the block being dragged, or null. */
+  private dragged: HTMLElement | null = null;
+
+  constructor(private readonly host: MoveHost) {}
+
+  /** Let blocks be dropped before or after the one whose row is `row`. */
+  attach(row: HTMLElement): void {
+    row.addEventListener('dragover', (event) => this.over(row, event));
+    row.addEventListener('dragleave', () => row.classList.remove('drop-before', 'drop-after'));
+    row.addEventListener('drop', (event) => this.drop(row, event));
+  }
+
+  /** The grip of the block whose row is `row` is dragged. */
+  start(row: HTMLElement, event: DragEvent): void {
+    if (!this.host.canMove(this.host.rows().indexOf(row))) {
+      event.preventDefault();
+      return;
+    }
+    this.dragged = row;
+    row.classList.add('dragging');
+    event.dataTransfer?.setData('text/plain', '');
+    event.dataTransfer?.setDragImage?.(row, 0, 0);
+    if (event.dataTransfer) {
+      event.dataTransfer.effectAllowed = 'move';
+    }
+    row.addEventListener('dragend', () => this.end(), { once: true });
+  }
+
+  private over(row: HTMLElement, event: DragEvent): void {
+    if (this.dragged === null) {
+      return;
+    }
+    event.preventDefault();
+    const before = event.clientY < row.getBoundingClientRect().top + row.offsetHeight / 2;
+    row.classList.toggle('drop-before', before);
+    row.classList.toggle('drop-after', !before);
+  }
+
+  private drop(row: HTMLElement, event: DragEvent): void {
+    const { dragged, host } = this;
+    if (dragged === null) {
+      return;
+    }
+    event.preventDefault();
+    const before = row.classList.contains('drop-before');
+    this.end();
+    const rows = host.rows();
+    host.moveNear(rows.indexOf(dragged), rows.indexOf(row), before, true);
+  }
+
+  private end(): void {
+    this.dragged = null;
+    clearMarks(this.host);
+  }
 }
 
 /** A finger resting on a row, which moves that row's block once held long enough. */
@@ -39,7 +101,7 @@ interface Hold {
 
 /** The hold-to-move gesture for the blocks of one editor (see the module comment). */
 export class HoldToMove {
-  private readonly host: HoldHost;
+  private readonly host: MoveHost;
   /** A finger resting on a block, which moves that block once held long enough. */
   private hold: Hold | null = null;
   /** The block a held finger is moving (its row and the finger's pointer id), or null. */
@@ -47,7 +109,7 @@ export class HoldToMove {
   /** Set when the current press held long enough to move a block, so the click it would send is dropped. */
   private pressWasHold = false;
 
-  constructor(host: HoldHost) {
+  constructor(host: MoveHost) {
     this.host = host;
   }
 
@@ -179,7 +241,7 @@ export class HoldToMove {
   /** The moved block is put down: its classes go and the pointer is let go. */
   private endMove(moving: { row: HTMLElement; pointerId: number }): void {
     this.moving = null;
-    this.host.endDrag();
+    clearMarks(this.host);
     if (
       typeof moving.row.hasPointerCapture === 'function' &&
       moving.row.hasPointerCapture(moving.pointerId)

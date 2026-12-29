@@ -205,8 +205,8 @@ export class FileIoCommands {
       await this.ui.notifyNcr(encoded.ncrReports);
     }
 
-    // The saved byte sequence becomes the new baseline and history is cleared.
-    this.state.setBaseline(tab, encoded.reread(), true, saved);
+    // The saved bytes are what the document is compared with from here on.
+    this.state.tableSaved(tab, encoded.reread(), saved);
     return true;
   }
 

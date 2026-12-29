@@ -3,7 +3,7 @@
 /** The Markdown sheet's small list popovers (`src/ui/markdown/popovers.ts`): what they offer, mark and return. */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { setLocale } from '../../../src/app/i18n';
-import { chooseMarkdownLineSpacing } from '../../../src/ui/markdown/popovers';
+import { chooseMarkdownLineSpacing, chooseMarkdownTableEdit } from '../../../src/ui/markdown/popovers';
 
 beforeEach(() => setLocale('en'));
 
@@ -39,5 +39,35 @@ describe('Line Spacing…', () => {
     await Promise.resolve();
     document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     expect(await chosen).toBeNull();
+  });
+});
+
+describe('Table Rows & Columns…', () => {
+  const items = (): HTMLButtonElement[] => [
+    ...document.querySelectorAll<HTMLButtonElement>('.markdown-table-popover [role="menuitem"]'),
+  ];
+
+  it('offers what can be done beside the caret’s cell, by the names it has on a sheet of cells', async () => {
+    const chosen = chooseMarkdownTableEdit({ row: 0, column: 0, rows: 1, columns: 2 });
+    await Promise.resolve();
+    expect(items().map((item) => item.querySelector('.label')!.textContent)).toEqual([
+      'Insert Rows Above',
+      'Insert Rows Below',
+      'Delete Rows',
+      'Insert Columns Left',
+      'Insert Columns Right',
+      'Delete Columns',
+    ]);
+    expect(items().map((item) => item.disabled)).toEqual([false, false, true, false, false, false]);
+    // The arrows go past what cannot be done.
+    expect(document.activeElement).toBe(items()[0]);
+    for (const step of [1, 3]) {
+      document.activeElement!.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }),
+      );
+      expect(document.activeElement).toBe(items()[step]);
+    }
+    items()[5].click();
+    expect(await chosen).toBe('deleteColumn');
   });
 });

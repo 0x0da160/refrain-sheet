@@ -13,9 +13,18 @@
 import { holdsEncryptedXlsx } from './xlsx/encrypted/file';
 
 /** Every kind a file can be opened as. An `.xlsx` file is only ever opened as a workbook, so it is not one of these. */
-export const OPEN_AS_KINDS = ['csv', 'jsonl', 'rsf', 'markdown', 'json', 'yaml', 'text'] as const;
+export const OPEN_AS_KINDS = [
+  'csv',
+  'jsonl',
+  'jsonTable',
+  'rsf',
+  'markdown',
+  'json',
+  'yaml',
+  'text',
+] as const;
 
-/** A kind a file can be opened as (see {@link OPEN_AS_KINDS}). */
+/** A kind a file can be opened as (see {@link OPEN_AS_KINDS}); `jsonTable` is a JSON array of objects as a table. */
 export type OpenAsKind = (typeof OPEN_AS_KINDS)[number];
 
 /** True when a file's name says it is JSON Lines. */

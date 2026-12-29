@@ -90,6 +90,10 @@ export async function makeChangeRecord(deps: ChangeRecordDeps, tab: Tab): Promis
   if (!isCsv(doc) || tab.neverSaved || !doc.isDirty) {
     return;
   }
+  if (doc.restoredRowCount > 0) {
+    deps.ui.notify(t('csvChanges.recordRestoredRows'), 'warn');
+    return;
+  }
   if (tooManyChangesForRecord(doc)) {
     deps.ui.notify(
       t('csvChanges.recordTooMany', { n: CHANGE_RECORD_MAX_CHANGES.toLocaleString('en-US') }),

@@ -20,7 +20,7 @@ it.
   Go to Cell; the cell-reference box.
 - [Copy, paste, fill, and Flash Fill](copy-paste-fill-and-flash-fill.md) —
   clipboard formats, pattern-repeat paste tiling, Insert Copied
-  Cells/Rows/Columns, the fill handle and numeric-series AutoFill, moving a
+  Cells/Rows/Columns, the fill handle and AutoFill of series, moving a
   selected range, and Flash Fill's safe-transformation/preview/refusal model.
 - [Menus and the action search](menus-and-action-search.md) — the eight
   menus and their limits, and the Alt+/ search that finds a command by name

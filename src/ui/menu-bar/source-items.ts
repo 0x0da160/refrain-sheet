@@ -11,6 +11,7 @@ export function sourceFormatItems(checks: MenuChecks): Array<MenuItemDef | 'sepa
   return [
     { labelKey: 'menu.source.format', command: 'source.format' },
     { labelKey: 'menu.source.checkSyntax', command: 'source.checkSyntax' },
+    { labelKey: 'menu.source.editAsTable', command: 'source.editAsTable' },
     // The setting has a check, so it is a group of its own (D-58).
     'separator',
     {

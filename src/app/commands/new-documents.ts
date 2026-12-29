@@ -27,7 +27,10 @@ const NEW_TEXT_EXTENSIONS: Record<NewTextFileKind, string> = {
   text: '.txt',
 };
 
-const NEW_TABLES: Record<TableFormat, { extension: string; delimiter: DelimiterId }> = {
+/** The formats a new table can have; a JSON array is only ever opened as one. */
+type NewTableFormat = Exclude<TableFormat, 'json'>;
+
+const NEW_TABLES: Record<NewTableFormat, { extension: string; delimiter: DelimiterId }> = {
   csv: { extension: CSV_EXTENSION, delimiter: ',' },
   tsv: { extension: TSV_EXTENSION, delimiter: '\t' },
   jsonl: { extension: JSONL_EXTENSION, delimiter: ',' },
@@ -37,7 +40,7 @@ export class NewDocuments {
   /** Blank-document counter so each File > New tab gets a distinct default name. */
   private newDocCount = 0;
   /** Blank-document counters for File > New CSV, New TSV and New JSONL, so each tab gets a distinct default name. */
-  private readonly newTableCounts: Record<TableFormat, number> = { csv: 0, tsv: 0, jsonl: 0 };
+  private readonly newTableCounts: Record<NewTableFormat, number> = { csv: 0, tsv: 0, jsonl: 0 };
   /** Blank-document counters for File > New Markdown / JSON / YAML, one per kind. */
   private readonly newTextDocCounts: Partial<Record<NewTextFileKind, number>> = {};
   /** Counters for Help ▸ Open a Sample, one per sample, so each copy gets a distinct name. */
@@ -99,7 +102,7 @@ export class NewDocuments {
     return this.newTable('jsonl');
   }
 
-  private newTable(format: TableFormat): Tab {
+  private newTable(format: NewTableFormat): Tab {
     const count = (this.newTableCounts[format] += 1);
     const { extension, delimiter } = NEW_TABLES[format];
     const name = `${t('untitled.new')}${count > 1 ? `-${count}` : ''}${extension}`;
@@ -233,7 +236,7 @@ function styleSales(doc: RsfDocument, used: number): void {
 
 /** The JSON Lines sample as a table. */
 function jsonlTable(bytes: Uint8Array): LosslessDocument {
-  const read = LosslessDocument.fromJsonl(bytes);
+  const read = LosslessDocument.fromRecords(bytes, 'jsonl');
   if (!read.ok) {
     throw new Error(`the sample JSONL file does not read (${read.problem.kind})`);
   }

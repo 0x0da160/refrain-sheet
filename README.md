@@ -91,8 +91,8 @@ bundle:
 - **Printing.** Paper size, margins, scale, repeated heading rows, page
   breaks, and a header and footer with page numbers, with a preview.
 - **JSON Lines and JSON as tables.** A `.jsonl` or `.ndjson` file opens with
-  one row for each line, and a save rewrites only the values you edited.
-  A JSON file can be imported as a table.
+  one row for each line, and a JSON file that lists objects can be edited as
+  a table too. A save rewrites only the values you edited.
 - **Markdown, JSON, YAML, and text files.** They open directly in their
   editors and save back to the same file. Markdown can be edited as it looks,
   with find and replace in that view, display themes, and a line spacing;

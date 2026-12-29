@@ -157,24 +157,52 @@ const beside = (doc: RsfDocument, other: RsfDocument): unknown[] =>
     return found;
   });
 
+/** Save `book`, opened again it has to show the same; what cannot be saved is taken back first. */
+async function saveAndCompare(book: OpenXlsx): Promise<void> {
+  // So are circular references: which of their cells shows the error depends
+  // on where the calculation starts.
+  let before = shown(book.doc);
+  while (JSON.stringify(before).includes('#CYCLE!') || (await book.losses()).length > 0) {
+    expect(book.state.undo(book.tab)).toBeTruthy();
+    before = shown(book.doc);
+  }
+  const { doc } = await (await book.save()).back();
+  expect(shown(doc)).toEqual(before);
+  expect(beside(doc, book.doc)).toEqual(beside(book.doc, doc));
+}
+
 describe('changes in any order saved into an .xlsx file', () => {
-  it.each(Array.from({ length: 40 }, (_, seed) => seed))('shows the same again (%i)', async (seed) => {
+  const seeds = Array.from({ length: 40 }, (_, seed) => seed);
+
+  it.each(seeds)('shows the same again (%i)', async (seed) => {
     const next = numbers(seed);
     const book = await OpenXlsx.open(await FILE);
     for (let save = 0; save < 2; save++) {
       for (let step = 1; step <= 8; step++) {
         change(book, next, save * 10 + step);
       }
-      // What cannot be saved is taken back, and so are circular references: which
-      // of their cells shows the error depends on where the calculation starts.
-      let before = shown(book.doc);
-      while (JSON.stringify(before).includes('#CYCLE!') || (await book.losses()).length > 0) {
-        expect(book.state.undo(book.tab)).toBeTruthy();
-        before = shown(book.doc);
-      }
-      const { doc } = await (await book.save()).back();
-      expect(shown(doc)).toEqual(before);
-      expect(beside(doc, book.doc)).toEqual(beside(book.doc, doc));
+      await saveAndCompare(book);
     }
+  });
+
+  it.each(seeds)('shows the same when they are undone and redone after the save (%i)', async (seed) => {
+    const next = numbers(seed + 1000);
+    const book = await OpenXlsx.open(await FILE);
+    const { state, tab } = book;
+    const opened = shown(book.doc);
+    for (let step = 1; step <= 8; step++) {
+      change(book, next, step);
+    }
+    await saveAndCompare(book);
+    for (let round = 0; round < 3; round++) {
+      for (let left = 1 + next(6); left > 0; left--) state.undo(tab);
+      if (round > 0) change(book, next, 10 + round);
+      await saveAndCompare(book);
+      for (let left = next(4); left > 0; left--) state.redo(tab);
+      await saveAndCompare(book);
+    }
+    while (state.undo(tab));
+    expect(shown(book.doc)).toEqual(opened);
+    await saveAndCompare(book);
   });
 });

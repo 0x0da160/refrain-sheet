@@ -20,7 +20,7 @@ import { forEachIndexSliced, type SliceOptions } from '../../core/scheduler';
 import { KEEP_SAVE_OPTIONS, type NcrCellReport } from '../../core/csv/serializer';
 import { buildXlsxExport, exportWorkbook, type XlsxExport } from '../../core/interchange/xlsx/export';
 import { buildJsonExport } from '../../core/interchange/json-export';
-import { buildJsonlExport, jsonlToJson } from '../../core/interchange/jsonl-export';
+import { buildJsonlExport, jsonlToJson, jsonToJsonl } from '../../core/interchange/jsonl-export';
 import { tableFileBaseName, workbookFileBaseName } from '../../core/interchange/open-kind';
 import type { Tab } from '../state';
 import { saveBytesAs, type SavePickerKind } from '../file-access';
@@ -230,7 +230,8 @@ export class FileExporting {
    * worksheet. The chosen worksheet's first row supplies the JSON object
    * field names; every following row becomes one record (see
    * `buildJsonExport`). Cells carry only their calculated/display values. A
-   * JSONL file has every value's type already, so its lines are the records.
+   * JSONL file, or a JSON array opened as a table, has every value's type
+   * already, so its own records are written.
    * Nothing in this flow ever mutates the source document or marks it saved.
    */
   exportJson(tab: Tab): Promise<boolean> {
@@ -289,7 +290,9 @@ export class FileExporting {
       if (!file?.ok) {
         return false;
       }
-      build = () => (format === 'json' ? jsonlToJson(file.bytes) : file.bytes);
+      const from = doc.jsonl.format;
+      build = () =>
+        from === format ? file.bytes : from === 'json' ? jsonToJsonl(file.bytes) : jsonlToJson(file.bytes);
     } else {
       const rows = await withBusyIfLarge(large, this.core.ui, label, scanRows);
       if (!rows) {

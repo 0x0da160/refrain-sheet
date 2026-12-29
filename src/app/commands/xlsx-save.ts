@@ -6,7 +6,7 @@
  */
 import { isWorkbook } from '../../core/editor-document';
 import { initCsvEngine } from '../../core/csv/engine';
-import type { LosslessDocument } from '../../core/csv/lossless-document';
+import type { SavedTable } from '../../core/csv/saved-document';
 import { planXlsxEdit, type XlsxEdit, type XlsxOriginal } from '../../core/interchange/xlsx/edit';
 import { workbookFileBaseName } from '../../core/interchange/open-kind';
 import type { XlsxEditLossKind } from '../../core/interchange/xlsx/losses';
@@ -59,7 +59,7 @@ export interface Upload {
   bytes: Uint8Array;
   mimeType: string;
   /** The document the bytes are, for a tab with a table to go on with. */
-  reread?: () => LosslessDocument;
+  reread?: () => SavedTable;
   /** To be called once the bytes have arrived. */
   saved?: () => unknown;
 }
@@ -115,7 +115,13 @@ export class XlsxSaving {
       );
     const edit = await busy(async () => {
       await initCsvEngine(); // reading and writing compressed ZIP entries needs the WASM codec
-      return planXlsxEdit(link.original, doc, tab.history.entries, xlsxShown(doc, tab), this.core.toPng);
+      return planXlsxEdit(
+        link.original,
+        doc,
+        tab.history.changesSinceSave,
+        xlsxShown(doc, tab),
+        this.core.toPng,
+      );
     });
     const choice = await this.agree(tab, link, edit);
     if (choice !== 'xlsx' || !unchanged()) {

@@ -22,7 +22,7 @@ import { linkOps, linksAfterPaste } from '../state/links';
 import { isOneCell } from '../state/merged-cells';
 import { t } from '../i18n';
 import type { ConvertReason } from '../commands';
-import { growOps, LARGE_OP_CELLS, pct, withBusy } from './shared';
+import { csvCellChange, fitsInCsv, growOps, LARGE_OP_CELLS, pct, withBusy } from './shared';
 import { tellAfterPaste } from './cell-hints';
 import { FillCommands } from './fill';
 import { InsertCopiedCommands } from './insert-copied';
@@ -120,14 +120,11 @@ export class PasteFillCommands {
 
     if (isCsv(tab.doc)) {
       const doc = tab.doc;
-      let fits = at.row + height <= doc.rowCount;
-      if (fits) {
-        for (let i = 0; i < height && fits; i++) {
-          if (at.col + width > doc.fieldCount(at.row + i)) {
-            fits = false;
-          }
-        }
-      }
+      const fits = fitsInCsv(doc, {
+        top: at.row,
+        bottom: at.row + height - 1,
+        right: at.col + width - 1,
+      });
       if (!fits || containsFormula) {
         const converted = await this.ensureRsf(tab, !fits ? 'paste' : 'formula');
         if (!converted) {
@@ -208,13 +205,9 @@ export class PasteFillCommands {
       for (let j = 0; j < width; j++) {
         const col = at.col + j;
         const value = matrix[i % srcH][j % srcW];
-        const current = doc.getValue(row, col);
-        if (value === current) {
-          continue;
+        if (value !== doc.getValue(row, col)) {
+          changes.push(csvCellChange(doc, row, col, value));
         }
-        const before = doc.isEdited(row, col) ? current : null;
-        const after = value === doc.getOriginalValue(row, col) ? null : value;
-        changes.push({ row, col, before, after });
       }
       return;
     }

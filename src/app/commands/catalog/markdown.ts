@@ -3,7 +3,9 @@
  * The Markdown sheet's own commands (`markdown.*`): show the formatted view
  * or the Markdown text and choose the display theme and line spacing (View > Markdown),
  * change the kind of a paragraph, make a bulleted list and mark code (Format
- * > Markdown), and add a link or a table (Insert > Link… and Table); and
+ * > Markdown), add a link or a table (Insert > Link… and Table), and add or
+ * delete the rows and columns of a table (also Insert > Rows & Columns,
+ * whose commands act on the cells of the other sheets, see `./sheet.ts`); and
  * edit, export and import display themes (`../markdown-themes.ts`). They act
  * on the active Markdown sheet's editor through `Commands.markdownEditor`
  * (`../../ports/markdown-port.ts`); Bold and Italic are the shared
@@ -12,6 +14,7 @@
  * from these (design system D-52).
  */
 import { isWorkbook } from '../../../core/editor-document';
+import { canEditTable, type MarkdownTableEdit } from '../../../core/markdown/table-edit';
 import { BUILT_IN_MARKDOWN_THEMES, type BuiltInMarkdownTheme } from '../../../core/markdown/theme';
 import {
   chooseMarkdownLineSpacing,
@@ -50,23 +53,32 @@ function markdownEditBlocked(ctx: CommandContext): string | null {
   return markdownEditorOf(ctx)?.formatted() ? null : t('menu.markdown.sourceTooltip');
 }
 
-/** What a command needs of the caret: nothing, a paragraph that has a kind, or text that takes marks and links. */
-type CaretNeed = 'none' | 'block' | 'text';
+/** What a command needs of the caret: nothing, a paragraph that has a kind, text that takes marks and links, or a cell of a table. */
+type CaretNeed = 'none' | 'block' | 'text' | 'table';
 
 function caretBlocked(editor: MarkdownEditorPort | null, need: CaretNeed): string | null {
   if (need === 'block' && editor?.blockKind() === null) {
     return t('menu.markdown.noBlockTooltip');
   }
+  if (need === 'table' && !editor?.tablePlace()) {
+    return t('menu.markdown.noTableTooltip');
+  }
   return need === 'text' && editor?.caretInText() === false ? t('menu.markdown.noTextTooltip') : null;
 }
 
-/** A command that changes the selected text or paragraph of the formatted view. */
+/**
+ * A command that changes the selected text, paragraph or table of the
+ * formatted view; `refused` says why it cannot be done just there.
+ */
 function markdownEdit(
   run: (editor: MarkdownEditorPort, ctx: CommandContext) => unknown,
   need: CaretNeed = 'none',
+  refused: (editor: MarkdownEditorPort) => string | null = () => null,
 ): CommandSpec {
-  const blocked = (ctx: CommandContext): string | null =>
-    markdownEditBlocked(ctx) ?? caretBlocked(markdownEditorOf(ctx), need);
+  const blocked = (ctx: CommandContext): string | null => {
+    const editor = markdownEditorOf(ctx);
+    return markdownEditBlocked(ctx) ?? caretBlocked(editor, need) ?? (editor && refused(editor));
+  };
   return {
     enabled: (ctx) => blocked(ctx) === null,
     disabledReason: blocked,
@@ -83,6 +95,33 @@ function markdownEdit(
 /** A mark (bold, italic, code) toggled on the selected text of the formatted view. */
 export function markdownMark(mark: MarkdownMark): CommandSpec {
   return markdownEdit((editor) => editor.toggleMark(mark), 'text');
+}
+
+/**
+ * A row or column added or deleted: `cells` does it to a sheet of cells; on a
+ * Markdown sheet it is done to the table that the caret is in.
+ */
+export function cellsOrMarkdownTable(edit: MarkdownTableEdit, cells: CommandSpec): CommandSpec {
+  const inTable = markdownEdit(
+    (editor) => editor.editTable(edit),
+    'table',
+    (editor) => {
+      const place = editor.tablePlace();
+      return place && !canEditTable(edit, place) ? t('menu.markdown.lastLineTooltip') : null;
+    },
+  );
+  return cellsOrMarkdown(cells, inTable);
+}
+
+/** A command that does `cells` to a sheet of cells and `markdown` to a Markdown sheet: the same menu item and toolbar button in both. */
+export function cellsOrMarkdown(cells: CommandSpec, markdown: CommandSpec): CommandSpec {
+  const pick = (ctx: CommandContext): CommandSpec =>
+    sceneOfDocument(ctx.tab?.doc) === 'markdown' ? markdown : cells;
+  return {
+    enabled: (ctx) => pick(ctx).enabled?.(ctx) ?? true,
+    disabledReason: (ctx) => pick(ctx).disabledReason?.(ctx) ?? null,
+    run: (ctx) => pick(ctx).run(ctx),
+  };
 }
 
 /** A command about how the Markdown sheet is shown: needs a Markdown sheet, nothing more. */
@@ -128,12 +167,14 @@ export const MARKDOWN_COMMANDS = {
       editor.endLink(await ctx.ui.chooseMarkdownLink(current));
     }
   }, 'text'),
-  'markdown.table': markdownEdit((editor) =>
-    editor.insertTable(
-      [1, 2, 3].map((n) => t('menu.markdown.tableColumn', { n })),
-      2,
-    ),
-  ),
+  'markdown.table': markdownEdit((editor) => editor.insertTable(3, 2)),
+  'markdown.rowsAndColumns': markdownEdit(async (editor, ctx) => {
+    const place = editor.tablePlace();
+    const edit = place && (await ctx.ui.chooseMarkdownTableEdit(place));
+    if (edit) {
+      editor.editTable(edit);
+    }
+  }, 'table'),
   ...THEME_COMMANDS,
   'markdown.lineSpacing': markdownView((_editor, ctx) => chooseMarkdownLineSpacing(ctx)),
   // The editor shows each change in the Markdown sheet, so it needs one; the

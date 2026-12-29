@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MIT
 /**
- * Fill Down, the fill handle's drag-fill (with numeric-series AutoFill), and
+ * Fill Down, the fill handle's drag-fill (with series AutoFill), and
  * Flash Fill — each one atomic, undoable operation over the selection.
  */
 import { type CellRange, rangeToStyleMatrix } from '../../core/clipboard';
-import { inferLinearSeries, seriesValueAt } from '../../core/fill-series';
+import { type FillSeries, inferFillSeries } from '../../core/fill-series';
 import {
   applyFlashFillOp,
   flashFillRow,
@@ -15,11 +15,12 @@ import {
 import { cellLabel, columnLabel, isFormula, shiftFormulaRefs } from '../../core/formula';
 import type { CellChange, HistoryEntry } from '../../core/workbook/history';
 import { forEachIndexSliced } from '../../core/scheduler';
-import type { RsfDocument } from '../../core/rsf/document';
+import type { LosslessDocument } from '../../core/csv/lossless-document';
+import { type EditorDocument, isCsv } from '../../core/editor-document';
 import type { Tab } from '../state';
 import { broughtFormats, formatIn, styleOps } from '../state/entered';
 import { t } from '../i18n';
-import { growOps, LARGE_OP_CELLS, pct, withBusy } from './shared';
+import { csvCellChange, fitsInCsv, growOps, LARGE_OP_CELLS, offerEditAccess, pct, withBusy } from './shared';
 
 import type { PasteFillCommands } from './paste-fill';
 
@@ -103,21 +104,23 @@ export class FillCommands {
    * Fill a source range into a destination range that extends it downward
    * and/or rightward. The source pattern tiles into the destination; relative
    * formula references are adjusted by each cell's offset from its tiled
-   * source cell. Filling is a spreadsheet-only operation, so a plain CSV must
-   * be explicitly converted to RSF first (it modifies multiple cells and may
-   * extend the grid). The whole fill — including any grid growth — is one
-   * atomic, undoable operation. Absolute/mixed `$` reference components stay
-   * fixed while relative components shift (handled by `shiftFormulaRefs`).
+   * source cell. A CSV takes a fill of plain values into the cells it already
+   * has as it is; a formula, or a range past its rows or fields, needs the
+   * explicit conversion to RSF first. The whole fill — including any grid
+   * growth — is one atomic, undoable operation. Absolute/mixed `$` reference
+   * components stay fixed while relative components shift (handled by
+   * `shiftFormulaRefs`).
    *
-   * **Numeric series (AutoFill):** a purely vertical (or purely horizontal)
-   * fill whose seed lane holds **two or more** numeric values forming an
-   * arithmetic progression continues that series in the fill direction
-   * (`1, 2, 3` → `4, 5, 6`; `2, 4` → `6, 8`; `10, 7` → `4, 1`), per column
-   * (or per row) independently, at the seeds' own decimal precision.
-   * Documented fallbacks: a single seed copies its value; formulas always
-   * use reference translation (never series inference); non-numeric, mixed,
-   * or non-linear seeds keep the plain tiling behavior — ambiguity is never
-   * guessed at. Rows hidden by an active filter are never modified (the
+   * **Series (AutoFill):** a purely vertical (or purely horizontal) fill
+   * whose seed lane holds **two or more** numbers, dates or numbered texts
+   * apart by one step continues that series in the fill direction
+   * (`1, 2, 3` → `4, 5, 6`; `item-01, item-02` → `item-03`), per column (or
+   * per row) independently, written as the seeds are
+   * (`core/fill-series.ts`). Documented fallbacks: a single seed copies its
+   * value; formulas always use reference translation (never series
+   * inference); seeds that show no one step keep the plain tiling behavior —
+   * ambiguity is never guessed at — and cells past the end of a series stay
+   * as they are. Rows hidden by an active filter are never modified (the
    * series continues across them so the visible sequence stays consecutive).
    */
   async applyFill(tab: Tab, source: CellRange, dest: CellRange): Promise<boolean> {
@@ -132,19 +135,29 @@ export class FillCommands {
     if (dest.bottom === source.bottom && dest.right === source.right) {
       return false; // nothing to fill
     }
-    const doc = await this.core.ensureRsf(tab, 'fill');
+    const current = tab.doc;
+    const keepsCsv =
+      isCsv(current) &&
+      fitsInCsv(current, dest) &&
+      !readRange(current, source).some((row) => row.some((value) => isFormula(value)));
+    const doc = await this.documentToFill(tab, keepsCsv);
     if (!doc) {
       return false;
     }
 
     const srcValues = readRange(doc, source);
-    const ops = growOps(doc, dest);
     const hidden = this.core.state.hiddenRows(tab);
     const changes = fillChanges(doc, source, dest, srcValues, hidden);
-    const styles = broughtFormats(doc, changes, formatIn(rangeToStyleMatrix(doc, source), dest));
-    ops.push({ type: 'cells', changes }, ...styleOps(styles));
-    const entry: HistoryEntry = { label: 'history.fill', ops };
-    const applied = this.core.state.pushEntry(tab, entry, changes);
+    let applied: boolean;
+    if (isCsv(doc)) {
+      applied = this.core.state.bulkEdit(tab, csvChanges(doc, changes), 'history.fill');
+    } else {
+      const ops = growOps(doc, dest);
+      const styles = broughtFormats(doc, changes, formatIn(rangeToStyleMatrix(doc, source), dest));
+      ops.push({ type: 'cells', changes }, ...styleOps(styles));
+      const entry: HistoryEntry = { label: 'history.fill', ops };
+      applied = this.core.state.pushEntry(tab, entry, changes);
+    }
     if (applied) {
       this.core.state.setSelection(
         tab,
@@ -157,14 +170,27 @@ export class FillCommands {
   }
 
   /**
+   * The document a fill writes to: the CSV itself when it can take the fill
+   * as it is (`keepsCsv`), otherwise a workbook, which a CSV becomes only
+   * once the person agrees to convert it. Null when they decline, or leave a
+   * protected file protected.
+   */
+  private async documentToFill(tab: Tab, keepsCsv: boolean): Promise<EditorDocument | null> {
+    if (!keepsCsv) {
+      return this.core.ensureRsf(tab, 'fill');
+    }
+    const doc = tab.doc;
+    return (await offerEditAccess(this.core.ui, this.core.state, tab)) && tab.doc === doc ? doc : null;
+  }
+
+  /**
    * Flash Fill: infer a deterministic text transformation of nearby source
    * columns from the examples the user already typed into the target column,
    * preview it, and — only after explicit confirmation — apply it as one
-   * atomic, undoable operation. RSF-only: on a plain CSV document the
-   * explicit-conversion dialog explains that structural multi-cell
-   * operations require converting to RSF and offers to do so right there
-   * (`ensureRsf`, reason `'fill'`, same as Fill Down/Fill Range below);
-   * declining leaves the document unchanged. The candidate agreement scan
+   * atomic, undoable operation. A CSV stays a CSV as long as every row to
+   * fill has the target field; otherwise the explicit conversion is offered
+   * first, as in {@link applyFill}, and declining it leaves the document
+   * unchanged. The candidate agreement scan
    * runs in cooperative time slices with honest progress for large blocks;
    * cancellation (preview rejection, tab/document change while yielding, no
    * reliable pattern) always leaves the document untouched. Non-empty target
@@ -176,13 +202,13 @@ export class FillCommands {
     if (!tab.selection) {
       return false;
     }
-    const doc = await this.core.ensureRsf(tab, 'fill');
+    const { row, col: targetCol } = tab.selection;
+    const { top, bottom } = flashFillBlock(tab.doc, row, this.core.state.selectedRange(tab));
+    const keepsCsv = isCsv(tab.doc) && fitsInCsv(tab.doc, { top, bottom, right: targetCol });
+    const doc = await this.documentToFill(tab, keepsCsv);
     if (!doc) {
       return false;
     }
-    const targetCol = tab.selection.col;
-    const block = flashFillBlock(doc, tab.selection.row, this.core.state.selectedRange(tab));
-    const { top, bottom } = block;
     const { examples, firstFill } = leadingExamples(doc, top, bottom, targetCol);
     let sourceCols =
       examples.length > 0 && firstFill <= bottom ? sourceColumns(doc, top, bottom, targetCol) : [];
@@ -250,7 +276,11 @@ export class FillCommands {
     if (!confirmed || tab.doc !== doc) {
       return false; // rejected preview (or replaced document): unchanged
     }
-    const applied = this.core.state.bulkEdit(tab, changes, 'history.flashFill');
+    const applied = this.core.state.bulkEdit(
+      tab,
+      isCsv(doc) ? csvChanges(doc, changes) : changes,
+      'history.flashFill',
+    );
     if (applied) {
       this.core.ui.notify(t('notify.flashFilled', { n: changes.length }), 'info', tab);
     }
@@ -264,7 +294,7 @@ export class FillCommands {
    */
   private async scanFlashFill(
     tab: Tab,
-    doc: RsfDocument,
+    doc: EditorDocument,
     candidates: FlashFillOp[],
     firstFill: number,
     bottom: number,
@@ -326,8 +356,13 @@ export class FillCommands {
   }
 }
 
+/** The changes of a fill as a CSV keeps them, over what the file holds. */
+function csvChanges(doc: LosslessDocument, changes: readonly CellChange[]): CellChange[] {
+  return changes.map(({ row, col, after }) => csvCellChange(doc, row, col, after ?? ''));
+}
+
 /** The values of a rectangle, row-major. */
-function readRange(doc: RsfDocument, range: CellRange): string[][] {
+function readRange(doc: EditorDocument, range: CellRange): string[][] {
   const values: string[][] = [];
   for (let r = range.top; r <= range.bottom; r++) {
     const row: string[] = [];
@@ -340,12 +375,12 @@ function readRange(doc: RsfDocument, range: CellRange): string[][] {
 }
 
 /**
- * The cell changes of a fill: tiled source values, continued numeric series
- * for single-axis fills, and formulas shifted by their offset. Filtered-out
+ * The cell changes of a fill: tiled source values, continued series for
+ * single-axis fills, and formulas shifted by their offset. Filtered-out
  * rows are never modified.
  */
 function fillChanges(
-  doc: RsfDocument,
+  doc: EditorDocument,
   source: CellRange,
   dest: CellRange,
   srcValues: string[][],
@@ -377,7 +412,11 @@ function fillChanges(
       let value = srcValues[si][sj];
       const series = vertical ? colSeries.get(c) : horizontal ? rowSeries.get(r) : null;
       if (series) {
-        value = seriesValueAt(series, vertical ? verticalK : c - source.right);
+        const next = series(vertical ? verticalK : c - source.right);
+        if (next === null) {
+          continue; // the series ends before this cell
+        }
+        value = next;
       } else if (isFormula(value) && (r !== srcRow || c !== srcCol)) {
         value = shiftFormulaRefs(value, r - srcRow, c - srcCol);
       }
@@ -390,10 +429,8 @@ function fillChanges(
   return changes;
 }
 
-type LaneSeries = ReturnType<typeof inferLinearSeries>;
-
 /**
- * Numeric-series inference per lane. Only single-axis fills continue series;
+ * Series inference per lane. Only single-axis fills continue series;
  * a fill extending both down and right always tiles.
  */
 function laneSeries(
@@ -403,22 +440,22 @@ function laneSeries(
 ): {
   vertical: boolean;
   horizontal: boolean;
-  colSeries: Map<number, LaneSeries>;
-  rowSeries: Map<number, LaneSeries>;
+  colSeries: Map<number, FillSeries | null>;
+  rowSeries: Map<number, FillSeries | null>;
 } {
   const srcH = source.bottom - source.top + 1;
   const srcW = source.right - source.left + 1;
   const vertical = dest.right === source.right && dest.bottom > source.bottom;
   const horizontal = dest.bottom === source.bottom && dest.right > source.right;
-  const colSeries = new Map<number, LaneSeries>();
-  const rowSeries = new Map<number, LaneSeries>();
+  const colSeries = new Map<number, FillSeries | null>();
+  const rowSeries = new Map<number, FillSeries | null>();
   if (vertical && srcH >= 2) {
     for (let j = 0; j < srcW; j++) {
-      colSeries.set(source.left + j, inferLinearSeries(srcValues.map((rowVals) => rowVals[j])));
+      colSeries.set(source.left + j, inferFillSeries(srcValues.map((rowVals) => rowVals[j])));
     }
   } else if (horizontal && srcW >= 2) {
     for (let i = 0; i < srcH; i++) {
-      rowSeries.set(source.top + i, inferLinearSeries(srcValues[i]));
+      rowSeries.set(source.top + i, inferFillSeries(srcValues[i]));
     }
   }
   return { vertical, horizontal, colSeries, rowSeries };
@@ -429,7 +466,7 @@ function laneSeries(
  * otherwise the contiguous block of data rows around the selection (bounded).
  */
 function flashFillBlock(
-  doc: RsfDocument,
+  doc: EditorDocument,
   row: number,
   range: CellRange | null,
 ): { top: number; bottom: number } {
@@ -463,7 +500,7 @@ function flashFillBlock(
  * first row does not look like a heading.
  */
 function headerRowSkipped(
-  doc: RsfDocument,
+  doc: EditorDocument,
   examples: readonly FlashFillExample[],
   top: number,
   bottom: number,
@@ -486,7 +523,7 @@ function headerRowSkipped(
 
 /** The leading run of non-empty target cells (the typed examples) and the first row to fill. */
 function leadingExamples(
-  doc: RsfDocument,
+  doc: EditorDocument,
   top: number,
   bottom: number,
   targetCol: number,
@@ -501,7 +538,7 @@ function leadingExamples(
 }
 
 /** Every other column with data in the block: the possible Flash Fill sources. */
-function sourceColumns(doc: RsfDocument, top: number, bottom: number, targetCol: number): number[] {
+function sourceColumns(doc: EditorDocument, top: number, bottom: number, targetCol: number): number[] {
   const sourceCols: number[] = [];
   for (let c = 0; c < doc.columnCount; c++) {
     if (c === targetCol) {

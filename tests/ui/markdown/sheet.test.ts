@@ -429,6 +429,81 @@ describe('Markdown tools as commands (Format > Markdown, Insert, the toolbar)', 
     focus.mockRestore();
   });
 
+  it('adds and deletes the rows and columns of the table with the caret, each a step of its own', async () => {
+    const source = 'Fruit\n\n| Name | Price |\n| --- | ---: |\n| Apple | 120 |\n\nEnd';
+    const { view, state, commands, tab, workbook, notes } = await formattedSheet(source);
+    const text = (): string => workbook.sheetById(notes.id)!.markdownText;
+    const table = (): string => text().split('\n\n')[1];
+    const cell = (row: number, column: number): HTMLElement =>
+      view.element.querySelectorAll('.markdown-visual tr')[row].children[column] as HTMLElement;
+
+    selectIn(view.element.querySelector('.markdown-visual p')!);
+    expect(commands.isEnabled('sheet.insertRowBelow')).toBe(false);
+    expect(commands.disabledReason('sheet.insertRowBelow')).toBe('Click in a cell of a table first.');
+
+    // What was typed just before stays when the new row is undone.
+    selectIn(cell(1, 0));
+    cell(1, 0).textContent = 'Pear';
+    cell(1, 0).dispatchEvent(new Event('input', { bubbles: true }));
+    await commands.run('sheet.insertRowBelow');
+    expect(table()).toBe('| Name | Price |\n| --- | ---: |\n| Pear | 120 |\n|  |  |');
+    // The caret went along into the new row, so this adds to its right.
+    await commands.run('sheet.insertColRight');
+    expect(table()).toBe('| Name |  | Price |\n| --- | --- | ---: |\n| Pear |  | 120 |\n|  |  |  |');
+    expect(cell(0, 1).dataset.placeholder).toBe('Column 2');
+    expect(text().startsWith('Fruit\n\n') && text().endsWith('\n\nEnd')).toBe(true);
+    await commands.run('sheet.deleteCols');
+    await commands.run('sheet.deleteRows');
+    expect(table()).toBe('| Name | Price |\n| --- | ---: |\n| Pear | 120 |');
+
+    for (let i = 0; i < 4; i++) state.undo(tab);
+    expect(table()).toBe('| Name | Price |\n| --- | ---: |\n| Pear | 120 |');
+    state.undo(tab);
+    expect(text()).toBe(source);
+  });
+
+  it('keeps the only row and the only column of a table, and says how to delete it all', async () => {
+    const { view, commands } = await formattedSheet('| Name |\n| --- |');
+    selectIn(view.element.querySelector('.markdown-visual th')!);
+    for (const command of ['sheet.deleteRows', 'sheet.deleteCols'] as const) {
+      expect(commands.isEnabled(command)).toBe(false);
+      expect(commands.disabledReason(command)).toMatch(/at least one row and one column/);
+    }
+    expect(commands.isEnabled('sheet.insertRowBelow')).toBe(true);
+  });
+
+  it('opens the list for rows and columns from the tools of a table, about its last cell without a caret', async () => {
+    const chooseMarkdownTableEdit = vi.fn(async () => 'rowBelow' as const);
+    const { view, workbook, notes } = await formattedSheet(
+      'Fruit\n\n| Name | Price |\n| --- | --- |\n| Apple | 120 |',
+      { chooseMarkdownTableEdit },
+    );
+    const tools = [...view.element.querySelectorAll<HTMLElement>('.markdown-block-table')];
+    expect(tools).toHaveLength(1);
+    expect(tools[0].getAttribute('aria-label')).toBe('Table Rows & Columns…');
+    tools[0].click();
+    expect(chooseMarkdownTableEdit).toHaveBeenCalledWith({ row: 1, column: 1, rows: 2, columns: 2 });
+    await vi.waitFor(() =>
+      expect(workbook.sheetById(notes.id)!.markdownText).toMatch(/\| Apple \| 120 \|\n\| {2}\| {2}\|$/),
+    );
+  });
+
+  it('adds a row below with Ctrl+Enter in a table, and none with Enter', async () => {
+    const { view, workbook, notes } = await formattedSheet('| Name |\n| --- |\n| Apple |\n| Pear |');
+    const press = (ctrlKey: boolean): void => {
+      const cell = view.element.querySelector<HTMLElement>('.markdown-visual td')!;
+      selectIn(cell);
+      cell.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'Enter', ctrlKey, bubbles: true, cancelable: true }),
+      );
+    };
+    press(false);
+    view.flushCommit();
+    expect(workbook.sheetById(notes.id)!.markdownText).toBe('| Name |\n| --- |\n| Apple |\n| Pear |');
+    press(true);
+    expect(workbook.sheetById(notes.id)!.markdownText).toBe('| Name |\n| --- |\n| Apple |\n|  |\n| Pear |');
+  });
+
   it('says why the editing tools are off: in the Markdown text, and on a locked sheet', async () => {
     const { view, state, commands, tab, notes } = await formattedSheet('Draft');
     selectIn(view.element.querySelector('.markdown-visual p')!);

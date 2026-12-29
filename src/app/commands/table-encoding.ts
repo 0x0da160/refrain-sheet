@@ -5,6 +5,7 @@
  * to Google Drive both go through here, and so give the same bytes.
  */
 import { LosslessDocument } from '../../core/csv/lossless-document';
+import { savedDocument, type SavedTable } from '../../core/csv/saved-document';
 import {
   serializeDocument,
   ReadBackError,
@@ -26,7 +27,7 @@ interface EncodedTable {
   /** Cells written with numeric character references. */
   ncrReports: NcrCellReport[];
   /** The document the written file is, for the tab to go on with. */
-  reread: () => LosslessDocument;
+  reread: () => SavedTable;
 }
 
 /**
@@ -55,7 +56,7 @@ export function encodeTable(
     bytes,
     mimeType,
     ncrReports,
-    reread: () => doc.reread(bytes, encoding),
+    reread: () => savedDocument(doc, bytes, options),
   });
   if (result.ok) {
     const file = encoded(result.bytes, result.ncrReplacements);
@@ -90,12 +91,12 @@ function encodeNewJsonl(
     ui.notify(t('notify.jsonlNoRows', { name: tab.name }), 'warn');
     return null;
   }
-  const reread = (): LosslessDocument => {
-    const read = LosslessDocument.fromJsonl(bytes, keys);
+  const reread = (): SavedTable => {
+    const read = LosslessDocument.fromRecords(bytes, 'jsonl', keys);
     if (!read.ok) {
       throw new Error(`the new JSONL file does not read back (${read.problem.kind})`);
     }
-    return read.doc;
+    return { doc: read.doc, goesOn: false };
   };
   return { bytes, mimeType, ncrReports: [], reread };
 }

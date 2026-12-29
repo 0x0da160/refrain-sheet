@@ -51,8 +51,10 @@ data, formulas, calculations, or document semantics.
 The resolved theme is applied by setting one `data-theme` attribute
 (`"light"`, `"dark"`, or `"hybrid"` when a Hybrid choice resolves dark) plus
 the matching `color-scheme` on the document root, before first paint, so
-there is no flash of the wrong theme (`src/app/theme.ts` resolves the choice
-and applies it; System and Hybrid both resolve via `prefers-color-scheme`,
+there is no flash of the wrong theme: `src/boot.ts`, a small script of its own
+that `scripts/lib/boot-script.mjs` puts at the start of the page, runs before
+anything is drawn, long before the app's script is read (`src/app/theme.ts`
+resolves the choice and applies it; System and Hybrid both resolve via `prefers-color-scheme`,
 and a Hybrid choice on a light system is simply light). The root also
 carries `data-theme-choice` with the raw choice.
 
@@ -158,6 +160,20 @@ immediate. A surface can be pressed while it appears
 (`scripts/ui-check/opening.mjs` checks that). With `prefers-reduced-motion`
 it fades and does not change size. In the grid nothing moves but the colour of
 the cells a CSV save rewrote, which fades over 600ms.
+
+## The launch screen
+
+Until the app has drawn itself, the page shows its own paper and the logotype
+instead of nothing (design system D-88). The markup is in `index.html`, so it
+is there from the first frame; `src/styles/launch.css` puts the logotype about
+where the home screen has it, and `endLaunch` in `src/ui/launch.ts` moves it the
+rest of the way while the paper fades. When starting takes longer than 0.6
+seconds, the four cells of the mark are written one after the other; only their
+opacity changes, so the compositor goes on with it while the script runs. The
+launch screen takes no pointer events and has no shortest time, so it never
+holds the app back, and with `prefers-reduced-motion` it only fades.
+`scripts/ui-check/launch.mjs` holds the app's script back and checks what is on
+screen meanwhile.
 
 ## Spacing, radius, and size tokens
 

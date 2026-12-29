@@ -19,14 +19,15 @@ import initWasm, {
   ZipBlocks,
   ZipPacker,
 } from '../../generated/refrain_csv_core';
-import { WASM_BASE64 } from '../../generated/wasm-payload';
 import { readSimpleZstdFrame, writeRawZstdFrame } from '../rsf/zstd-frame';
+import { unpack } from '../unpack';
+import * as packedCore from 'packed:csv-core';
 
 /**
  * The performance-critical byte-level CSV operations (parsing, structural
  * validation, row indexing, serialization planning) are
  * implemented in Rust and compiled to WebAssembly. The WASM binary is
- * embedded in the bundle as Base64 and instantiated locally — it is never
+ * packed into the bundle and instantiated locally — it is never
  * fetched from the filesystem, a server, or a CDN, so the app keeps working
  * when dist/index.html is opened directly via file://.
  *
@@ -403,16 +404,6 @@ const wasmEngine: CsvEngine = {
   },
 };
 
-/** Decode the embedded Base64 WASM binary locally (no fetch, no network). */
-export function decodeEmbeddedWasm(base64: string = WASM_BASE64): Uint8Array {
-  const binary = atob(base64);
-  const bytes = new Uint8Array(binary.length);
-  for (let i = 0; i < binary.length; i++) {
-    bytes[i] = binary.charCodeAt(i);
-  }
-  return bytes;
-}
-
 let activeEngine: CsvEngine = jsEngine;
 let initPromise: Promise<CsvEngineName> | null = null;
 
@@ -425,7 +416,7 @@ let initPromise: Promise<CsvEngineName> | null = null;
 export function initCsvEngine(): Promise<CsvEngineName> {
   initPromise ??= (async () => {
     try {
-      await initWasm({ module_or_path: decodeEmbeddedWasm() });
+      await initWasm({ module_or_path: await unpack(packedCore) });
       activeEngine = wasmEngine;
     } catch (err) {
       console.warn('refrain-csv-core: WASM engine unavailable, using the JS fallback engine.', err);

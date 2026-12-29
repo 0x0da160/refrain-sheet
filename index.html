@@ -12,9 +12,8 @@
          padding on #app (src/styles/base.css) keeps the bars clear of them.
          Those insets are 0 everywhere else, so desktop is unchanged. -->
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <!-- Both schemes, so the browser draws its defaults for the theme the
-         person may have chosen before the script runs; theme.ts sets the
-         resolved scheme on the root once it does. -->
+    <!-- Both schemes, so the browser draws its defaults for the system's theme
+         until src/boot.ts, the first script, sets the person's own on the root. -->
     <meta name="color-scheme" content="light dark" />
     <!-- Brand accent green from the Refrain Sheet Design System v1.0.0
          (design-system/foundations/icons/site.webmanifest theme_color). Purely a
@@ -31,6 +30,33 @@
     <script type="module" src="./src/main.ts"></script>
   </head>
   <body>
+    <!-- What the page shows until the app has drawn itself: the app's own paper
+         and the logotype, which then moves to its place on the home screen
+         (src/ui/launch.ts, src/styles/launch.css; design system D-88). The one of
+         the other theme is hidden. -->
+    <div id="launch" class="launch" aria-hidden="true">
+      <div class="launch-paper"></div>
+      <div class="launch-mark">
+        <img
+          class="launch-logotype"
+          src="./design-system/foundations/logo/refrain-sheet-logotype-horizontal.svg"
+          alt=""
+          width="210"
+          height="44"
+        />
+        <img
+          class="launch-logotype launch-logotype-dark"
+          src="./design-system/foundations/logo/refrain-sheet-logotype-horizontal-reverse.svg"
+          alt=""
+          width="210"
+          height="44"
+        />
+        <span class="launch-cell"></span>
+        <span class="launch-cell"></span>
+        <span class="launch-cell"></span>
+        <span class="launch-cell"></span>
+      </div>
+    </div>
     <div id="app"></div>
     <noscript>Refrain Sheet requires JavaScript. It runs fully offline; no data leaves this page.</noscript>
   </body>

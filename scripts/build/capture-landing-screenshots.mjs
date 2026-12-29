@@ -207,6 +207,7 @@ async function newPage(browser, { locale, theme, device }) {
   /* eslint-enable no-undef */
   await page.goto(pathToFileURL(indexHtml).href);
   await page.waitForSelector('.menu-bar', { state: 'attached' });
+  await page.waitForSelector('#launch', { state: 'detached' });
   return page;
 }
 

@@ -30,7 +30,9 @@
 // (scripts/ui-check/home-width.mjs) opens phone pages of its own: the home
 // screen does not scroll sideways. So does the Markdown tables check
 // (scripts/ui-check/markdown-tables.mjs), for a desktop, a tablet and a phone:
-// the columns of a wide table stay readable, and one can be copied.
+// the columns of a wide table stay readable, and one can be copied. And so does
+// the launch check (scripts/ui-check/launch.mjs), with the app's script held back:
+// the page is never blank, and the app can be used as soon as it is drawn.
 //
 //   npm run build   # dist/ must already exist
 //   npm run ui:check
@@ -49,6 +51,7 @@ import { checkCodeLines } from './code-lines.mjs';
 import { checkComparison } from './comparison.mjs';
 import { checkHomeWidth } from './home-width.mjs';
 import { checkMarkdownTables } from './markdown-tables.mjs';
+import { checkLaunch } from './launch.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const indexHtml = join(root, 'dist', 'index.html');
@@ -122,6 +125,7 @@ try {
     errors.push(...(await checkComparison(comparePage)));
     errors.push(...(await checkHomeWidth(browser, pathToFileURL(indexHtml).href)));
     errors.push(...(await checkMarkdownTables(browser, pathToFileURL(indexHtml).href)));
+    errors.push(...(await checkLaunch(browser, pathToFileURL(indexHtml).href)));
   }
 } finally {
   await browser.close();

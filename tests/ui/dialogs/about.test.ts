@@ -11,20 +11,21 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getLocale, setLocale, t } from '../../../src/app/i18n';
 import { shimDialogElement } from '../../support/dialog-shim';
 
-beforeEach(() => {
+beforeEach(async () => {
   setLocale('en');
   shimDialogElement();
+  // The modules a test imports from here on are new ones, with no texts yet.
+  vi.resetModules();
+  await (await import('../../../src/app/i18n')).loadCatalogs();
 });
 
 afterEach(() => {
   setLocale(getLocale());
   document.querySelectorAll('dialog, .side-panel').forEach((d) => d.remove());
-  vi.resetModules();
 });
 
 describe('About panel: offline build', () => {
   it('keeps the unconditional offline / no-data-leaves-the-page claim', async () => {
-    vi.resetModules();
     const { Dialogs } = await import('../../../src/ui/dialogs');
     void new Dialogs().showAbout();
     const dialog = document.querySelector('.side-panel')!;
@@ -36,7 +37,6 @@ describe('About panel: offline build', () => {
 
 describe('About panel: hosted build (Drive sync configured)', () => {
   it('describes optional Google Drive sync instead of an unconditional offline claim', async () => {
-    vi.resetModules();
     vi.doMock('../../../src/app/drive/config', async (importOriginal) => {
       const actual = await importOriginal<typeof import('../../../src/app/drive/config')>();
       return { ...actual, driveConfigured: () => true };

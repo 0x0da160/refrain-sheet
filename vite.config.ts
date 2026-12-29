@@ -3,8 +3,11 @@ import { copyFileSync, mkdirSync, readdirSync, readFileSync, statSync, writeFile
 import { join, resolve } from 'node:path';
 import type { Plugin } from 'vite';
 import { defineConfig } from 'vitest/config';
+import { asciiScript } from './scripts/lib/ascii-script.mjs';
+import { bootScript } from './scripts/lib/boot-script.mjs';
 import { assertBuildMode, buildCsp } from './scripts/lib/csp.mjs';
 import { applyHostedPageMetadata } from './scripts/lib/hosted-page.mjs';
+import { packedData } from './scripts/lib/packed-data.mjs';
 import {
   APPLE_TOUCH_ICON_NAME,
   buildServiceWorkerSource,
@@ -159,6 +162,9 @@ export default defineConfig(({ command, mode }) => {
       },
     },
     plugins: [
+      packedData(import.meta.dirname),
+      asciiScript(),
+      bootScript(import.meta.dirname),
       hostedOfflinePlugin(hostedPwa),
       {
         // The hosted page's search title and description (scripts/lib/hosted-page.mjs).
@@ -205,6 +211,7 @@ export default defineConfig(({ command, mode }) => {
     ],
     test: {
       environment: 'node',
+      setupFiles: ['tests/support/load-catalogs.ts'],
       // Which test files run in which pool, and why (scripts/lib/test-projects.mjs).
       projects: testProjects(import.meta.dirname),
       // `npm run test:coverage`. The thresholds are a floor, not a target: a

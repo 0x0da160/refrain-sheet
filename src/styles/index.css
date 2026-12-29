@@ -19,8 +19,9 @@
 @import './sheet-fonts.css';
 @import '../../design-system/app/css/components.css';
 
-/* The window. */
+/* The window, and what stands in for it until the app is drawn. */
 @import './base.css';
+@import './launch.css';
 @import './menu-bar.css';
 @import './tab-bar.css';
 @import './sheet-bar.css';

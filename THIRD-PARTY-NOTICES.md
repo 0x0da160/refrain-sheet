@@ -48,9 +48,9 @@ SOFTWARE.
 - Source: https://github.com/sql-js/sql.js
 - Purpose: the execution engine behind **Data > Run SQL Query…**
   (`src/core/sql/engine.ts`) — SQLite compiled to WebAssembly. The compiled
-  `sql-wasm.wasm` binary is Base64-embedded into the build output at build
+  `sql-wasm.wasm` binary is embedded, compressed, into the build output at build
   time (`scripts/build/embed-sqljs.mjs` → `src/generated/sqljs-wasm-payload.ts`) and
-  instantiated locally from those decoded bytes only (sql.js's `wasmBinary`
+  instantiated locally from those unpacked bytes only (sql.js's `wasmBinary`
   option); `locateFile()` is never set, so no `.wasm` asset is fetched over
   the network and `file://` usage keeps working. No network access is
   involved.
@@ -143,7 +143,7 @@ THIS SOFTWARE.
 
 ## WebAssembly core (Rust crates)
 
-The embedded `refrain_csv_core` WebAssembly binary (bundled as Base64 in the
+The embedded `refrain_csv_core` WebAssembly binary (bundled, compressed, in the
 build output) statically links the following pure-Rust crates. Exact versions
 are pinned in [`wasm/Cargo.lock`](wasm/Cargo.lock). All are permissively
 licensed and build for `wasm32-unknown-unknown` with no C/C++ toolchain.

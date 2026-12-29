@@ -5,8 +5,9 @@
 // binaries — the Rust performance core (refrain_csv_core) and the sql.js
 // (SQLite) engine behind Data > Run SQL Query…:
 //   1. no .wasm file is shipped or referenced — the WASM binaries must be
-//      embedded in the JS bundle as Base64,
-//   2. each embedded payload and its local instantiation path are present,
+//      packed into the JS bundle (scripts/lib/packed-data.mjs),
+//   2. the binaries and the texts packed into the bundle unpack to exactly
+//      their committed sources, and the bundle is ASCII around them,
 //   3. no URL-based WASM fallback survived into the bundle,
 //   4. the CSP matches scripts/lib/csp.mjs byte-for-byte for the build mode, allows
 //      WebAssembly ('wasm-unsafe-eval'), and names no origin beyond what that
@@ -20,7 +21,8 @@
 //   9. the service worker and manifest belong to the hosted build alone,
 //  10. only the hosted page carries the search title and description,
 //  11. only the hosted build carries response headers, those of
-//      scripts/lib/site-headers.mjs.
+//      scripts/lib/site-headers.mjs,
+//  12. the theme script runs before anything is drawn (scripts/lib/boot-script.mjs).
 //
 // Usage:
 //   node scripts/check/dist.mjs [--dir <path>] [--mode offline|hosted]
@@ -39,8 +41,10 @@
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, dirname, isAbsolute } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { inflateRawSync } from 'node:zlib';
 import { allowedKeywords, allowedOrigins, assertBuildMode, buildCsp } from '../lib/csp.mjs';
 import { HOSTED_DESCRIPTION, HOSTED_TITLE } from '../lib/hosted-page.mjs';
+import { PACKED, readPackedSource } from '../lib/packed-data.mjs';
 import { APP_HEADERS, HEADERS_FILE, headersFile } from '../lib/site-headers.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -108,29 +112,43 @@ if (wasmFiles.length > 0) {
   ok(`no separate .wasm asset in ${targetDir}`);
 }
 
-// Checks 2 and 3 below are about the two embedded WASM binaries, both bundled
-// into the main application bundle (vite.config.ts): the Rust/WASM core and
-// the sql.js (SQLite) engine.
+// Checks 2 and 3 below are about what is packed into the main application
+// bundle: the Rust/WASM core, the sql.js (SQLite) engine and the texts.
 const jsFiles = files.filter((f) => f.endsWith('.js'));
 if (jsFiles.length === 0) {
   fail('no JS bundle found in dist/');
 }
 const bundle = jsFiles.map((f) => readFileSync(f, 'utf8')).join('\n');
 
-// 2. Each embedded Base64 payload must be present in the bundle.
-function checkEmbeddedPayload(label, payloadPath, base64Marker) {
-  const payload = readFileSync(join(root, ...payloadPath), 'utf8');
-  const base64 = new RegExp(`${base64Marker}\\s*=\\s*\\n?\\s*'([^']+)'`).exec(payload)?.[1];
-  if (!base64) {
-    fail(`could not read the Base64 payload from ${payloadPath.join('/')}`);
-  } else if (!bundle.includes(base64.slice(0, 512)) || !bundle.includes(base64.slice(-512))) {
-    fail(`the embedded ${label} Base64 payload is missing from the JS bundle`);
+// 2. What was packed into the bundle must unpack to its source, byte for byte.
+const unpacked = [...bundle.matchAll(/[A-Za-z0-9+/]{10000,}={0,2}/g)].flatMap(([base64]) => {
+  try {
+    return [inflateRawSync(Buffer.from(base64, 'base64'))];
+  } catch {
+    return [];
+  }
+});
+for (const name of Object.keys(PACKED)) {
+  const source = readPackedSource(root, name);
+  if (unpacked.some((bytes) => bytes.equals(source))) {
+    ok(`packed:${name} in the bundle unpacks to its source (${source.length} bytes)`);
   } else {
-    ok(`embedded ${label} payload present in the bundle (${base64.length} Base64 chars)`);
+    fail(`nothing in the JS bundle unpacks to packed:${name} (${PACKED[name].sources.join(', ')})`);
   }
 }
-checkEmbeddedPayload('WASM', ['src', 'generated', 'wasm-payload.ts'], 'WASM_BASE64');
-checkEmbeddedPayload('sql.js WASM', ['src', 'generated', 'sqljs-wasm-payload.ts'], 'SQLJS_WASM_BASE64');
+
+// What the checks below search for traces: the code, and the texts it no longer shows.
+const shippedText = `${bundle}\n${readPackedSource(root, 'catalogs').toString('utf8')}`;
+
+// 2b. One character past ASCII doubles the memory the whole script takes
+// (scripts/lib/ascii-script.mjs).
+// eslint-disable-next-line no-control-regex -- the range is ASCII itself
+const pastAscii = /[^\x00-\x7f]/.exec(bundle);
+if (pastAscii) {
+  fail(`the JS bundle is not ASCII: ${JSON.stringify(bundle.slice(pastAscii.index, pastAscii.index + 40))}`);
+} else {
+  ok('the JS bundle is ASCII');
+}
 
 // 3. No URL-based .wasm reference may survive in the bundle, for the Rust
 // core's own generated glue code (unlike sql.js below, wasm-bindgen's
@@ -249,7 +267,7 @@ if (mode === 'offline') {
 // injected only in the hosted build (vite.config.ts), so finding one here
 // would mean the offline release ZIP had shipped a credential and a live code
 // path with it. This is the mechanical form of that guarantee — see #416.
-const credential = /[A-Za-z0-9-_.]+\.apps\.googleusercontent\.com/.exec(bundle)?.[0];
+const credential = /[A-Za-z0-9-_.]+\.apps\.googleusercontent\.com/.exec(shippedText)?.[0];
 if (mode === 'offline') {
   if (credential) {
     fail('the offline bundle contains a Google OAuth client id — it must only ever reach the hosted build');
@@ -276,7 +294,9 @@ if (mode === 'offline') {
 // no Google endpoint may appear in it at all — defence in depth behind the
 // connect-src 'none' CSP above.
 if (mode === 'offline') {
-  const endpoints = [...new Set(bundle.match(/\b(?:[a-z0-9-]+\.)*(?:googleapis\.com|google\.com)\b/g) ?? [])];
+  const endpoints = [
+    ...new Set(shippedText.match(/\b(?:[a-z0-9-]+\.)*(?:googleapis\.com|google\.com)\b/g) ?? []),
+  ];
   if (endpoints.length > 0) {
     fail(
       `the offline bundle references Google endpoint(s): ${endpoints.join(', ')} — the Drive client must be compiled out`,
@@ -286,9 +306,9 @@ if (mode === 'offline') {
   }
 }
 
-// 7. Size budget. The JS bundle embeds both WASM payloads, so growth is easy
-// to miss; a deliberate increase raises this number in the same pull request.
-const MAX_JS_BYTES = 5_200_000;
+// 7. Size budget. The JS bundle holds both WASM binaries and every text, so growth is
+// easy to miss; a deliberate increase raises this number in the same pull request.
+const MAX_JS_BYTES = 3_800_000;
 const jsBytes = jsFiles.reduce((sum, f) => sum + statSync(f).size, 0);
 if (jsBytes > MAX_JS_BYTES) {
   fail(
@@ -309,7 +329,7 @@ if (aiRuntimeFiles.length > 0) {
 }
 if (mode === 'offline') {
   const aiTraces = [
-    ...new Set(bundle.match(/huggingface\.co|\bhf\.co\b|wllama|webllm|web-llm|MLCEngine/gi) ?? []),
+    ...new Set(shippedText.match(/huggingface\.co|\bhf\.co\b|wllama|webllm|web-llm|MLCEngine/gi) ?? []),
   ];
   if (aiTraces.length > 0) {
     fail(`the offline bundle contains the AI assistant (${aiTraces.join(', ')})`);
@@ -459,6 +479,15 @@ if (mode === 'offline') {
   fail(`${HEADERS_FILE} is not the one scripts/lib/site-headers.mjs defines`);
 } else {
   ok(`${HEADERS_FILE} holds the response headers of scripts/lib/site-headers.mjs`);
+}
+
+// 12. The first frame has the theme the person chose only if the script that sets
+//     it is the page's first and holds the page back until it has run.
+const firstScript = /<script\b[^>]*>/.exec(indexHtml)?.[0] ?? '';
+if (!/^<script src="\.?\/assets\/boot-[\w-]+\.js">$/.test(firstScript)) {
+  fail(`index.html does not start with the theme script: ${firstScript || '(no script)'}`);
+} else {
+  ok('index.html sets the theme before the first frame');
 }
 
 if (failures > 0) {

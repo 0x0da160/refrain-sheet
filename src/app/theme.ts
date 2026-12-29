@@ -94,16 +94,26 @@ export function onResolvedThemeChange(fn: (resolved: 'light' | 'dark') => void):
   };
 }
 
-function applyResolved(): void {
-  const resolved = resolveTheme(currentChoice);
+/**
+ * Put `choice` on the document root, and return what it resolves to. That is
+ * all src/boot.ts needs, before anything is drawn: {@link applyTheme}, which
+ * the app calls once it runs, also follows later changes of the system's theme.
+ */
+export function markRoot(choice: ThemeChoice): 'light' | 'dark' {
+  const resolved = resolveTheme(choice);
   const root = globalThis.document?.documentElement;
   if (root) {
     // A dark hybrid is its own design-system theme: dark shell, light canvas.
-    root.setAttribute('data-theme', currentChoice === 'hybrid' && resolved === 'dark' ? 'hybrid' : resolved);
-    root.setAttribute('data-theme-choice', currentChoice);
+    root.setAttribute('data-theme', choice === 'hybrid' && resolved === 'dark' ? 'hybrid' : resolved);
+    root.setAttribute('data-theme-choice', choice);
     // Hint native form controls / scrollbars to match, alongside the CSS tokens.
     root.style.setProperty('color-scheme', resolved);
   }
+  return resolved;
+}
+
+function applyResolved(): void {
+  const resolved = markRoot(currentChoice);
   if (resolved !== lastNotified) {
     lastNotified = resolved;
     for (const fn of resolvedListeners) {

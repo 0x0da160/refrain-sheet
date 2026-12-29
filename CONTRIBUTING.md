@@ -74,7 +74,7 @@ src/
   styles/     hand-written CSS, one file per UI module, loaded in order by
               styles/index.css
   locales/    en.json, ja.json (identical key sets)
-  generated/  generated: embedded WASM (Base64) + wasm-bindgen glue
+  generated/  generated: embedded WASM (Base64; packed by the build) + wasm-bindgen glue
 wasm/         Rust crate compiled to WebAssembly (CSV core, compression,
               stats/search primitives); toolchain pinned by rust-toolchain.toml
 tests/        core/, app/, ui/ (each test stands where the module it tests

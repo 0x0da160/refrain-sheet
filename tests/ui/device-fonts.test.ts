@@ -15,8 +15,10 @@ function deviceWith(installed: string[]): void {
   } as unknown as null);
 }
 
-beforeEach(() => {
+beforeEach(async () => {
   vi.resetModules();
+  // The modules a test imports now are new ones, with no texts yet.
+  await (await import('../../src/app/i18n')).loadCatalogs();
   setLocale('en');
 });
 

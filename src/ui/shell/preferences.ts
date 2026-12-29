@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT
 /**
- * Everything applied before the first paint: the UI language, the persisted
+ * Everything applied before the app is drawn: the UI language, the persisted
  * display preferences (sheet font, theme, grid look), storage hygiene,
- * icons and viewport workarounds, and the background start of the
- * embedded WASM engines.
+ * icons and viewport workarounds; and the start of the embedded WASM
+ * engines once it is.
  */
 import { applyGridLook } from '../../app/grid-look';
 import { getLocale, initLocale } from '../../app/i18n';
@@ -54,17 +54,24 @@ export function applyInitialPreferences(): void {
 }
 
 /**
- * Start instantiating the embedded WASM engines in the background (decoded
- * locally from Base64 — never fetched). The UI builds and paints without
- * waiting; every code path that needs an engine awaits the same idempotent
- * promise.
+ * Start instantiating the embedded WASM engines (unpacked locally — never
+ * fetched) in the background, after the frame that shows the app: unpacking and
+ * compiling them first would only hold that frame back. Every code path that
+ * needs an engine awaits the same idempotent promise.
  *
  * - The CSV core falls back to the identical JS engine if WASM is unavailable,
  *   and is still used for the first opened file.
- * - sql.js (SQLite/WASM) behind Data > Run SQL Query… is normally ready by
- *   the time a user opens the dialog (see src/app/commands/sql.ts).
+ * - sql.js (SQLite/WASM) behind Data > Run SQL Query… waits for an idle moment,
+ *   and is normally ready by the time a user opens the dialog (see
+ *   src/app/commands/sql.ts).
  */
 export function startEngines(): void {
-  void initCsvEngine();
-  void initSqlEngine();
+  requestAnimationFrame(() => {
+    setTimeout(() => {
+      void initCsvEngine();
+      // Safari has no requestIdleCallback.
+      const whenIdle = globalThis.requestIdleCallback ?? setTimeout;
+      whenIdle(() => void initSqlEngine());
+    });
+  });
 }

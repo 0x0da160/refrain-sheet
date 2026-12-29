@@ -15,6 +15,7 @@ import { Dialogs } from '../dialogs';
 import type { FindBar } from '../find/bar';
 import type { Grid } from '../grid';
 import type { ImportCheckPanel } from '../import-check-panel';
+import { endLaunch } from '../launch';
 import { LoadingOverlay } from '../loading-overlay';
 import type { ProtectionBanner } from '../banners/protection';
 import { Toasts } from '../toasts';
@@ -92,6 +93,7 @@ export function startApp(): void {
   }
 
   refreshAll(true);
+  void endLaunch(surfaces.welcome);
   // Files opened from the operating system into the installed hosted app
   // (double-click, Open With). Taken once the app is drawn, so they open as
   // tabs over the home screen. The offline file:// build compiles this out.

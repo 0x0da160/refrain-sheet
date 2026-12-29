@@ -38,6 +38,10 @@ really is internal, rather than inventing an entry to satisfy it.
 
 ## [Unreleased]
 
+### Fixed
+
+- A UTF-8 file in which a few characters are broken, such as one cut in half by another tool, opens as UTF-8. Before, one such character made the whole file open as Shift_JIS, with every Japanese character garbled. Only the broken character now shows as �, and its bytes stay in the file unless its cell is edited.
+
 ## [0.14.0] - 2026-12-28
 
 ### Added

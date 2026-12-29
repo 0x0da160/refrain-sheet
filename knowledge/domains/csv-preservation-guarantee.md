@@ -189,10 +189,14 @@ or its lack of one; a file newly written in UTF-16 (Save with Options, Export
 as CSV) gets one, and is little-endian.
 
 Encoding is detected automatically: a BOM first, then UTF-16 without a BOM (by
-where its zero bytes are), then strict UTF-8 validation (`TextDecoder`
-with `fatal: true`) plus Japanese-encoding heuristics via the locally bundled
-`encoding-japanese` library. When detection is uncertain, CP932 is presented
-as the candidate. **File > This File > Reopen with Encoding…** changes the encoding or
+where its zero bytes are), then UTF-8, then Japanese-encoding heuristics via
+the locally bundled `encoding-japanese` library. When detection is uncertain,
+CP932 is presented as the candidate. A file is UTF-8 when all of it is valid
+(`TextDecoder` with `fatal: true`), and also when only a few of its characters
+are broken, such as one cut in half by a tool that counts bytes: read as
+CP932, every character of that file would be wrong, and an edit would write
+CP932 into it. A file with fewer than about six Japanese characters that has
+no error in a Japanese encoding is left to that encoding. **File > This File > Reopen with Encoding…** changes the encoding or
 delimiter interpretation at any time; reinterpreting never alters the
 original bytes. Undecodable bytes display as replacement characters (�) but
 are preserved on save unless their field is edited.

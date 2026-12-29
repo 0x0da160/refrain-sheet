@@ -115,6 +115,20 @@ describe('threads of comments saved into an .xlsx file', () => {
     );
   });
 
+  it('takes a change and a deletion back after they were saved', async () => {
+    const book = await three();
+    comment(book, 'A1', 'Ann: Is it 3?\nBob: No\nAnn: Good');
+    await saved(book);
+    book.state.undo(book.tab);
+    const file = await saved(book);
+    expect(file.part(THREADS)).toContain('>Yes\nit is</text>');
+    comment(book, 'A2', null);
+    expect((await saved(book)).part(THREADS)).not.toContain('Stay');
+    book.state.undo(book.tab);
+    await saved(book);
+    expect(book.doc.getComment(1, 0)).toBe('Bob: the 2nd: Stay');
+  });
+
   it('adds a line that starts with a known name as a reply, and any other one to the message it is in', async () => {
     const book = await three();
     comment(book, 'A1', 'Ann: Is it 3?\nBob: Yes\nit is\nAnn: Good\nNote: bye\nBob: the 2nd: Me too');

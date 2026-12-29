@@ -38,6 +38,8 @@ really is internal, rather than inventing an entry to satisfy it.
 
 ## [Unreleased]
 
+## [0.15.0] - 2026-12-29
+
 ### Added
 
 - While the app starts, the page shows the logo on the app's own background instead of a blank white screen, and the home screen appears around it. When starting takes longer, the four cells of the logo are written one after the other. With reduced motion set on the device, nothing moves.
@@ -90,22 +92,10 @@ really is internal, rather than inventing an entry to satisfy it.
 - Entering a formula in the formula bar of a CSV file asks once, not twice, whether to convert the file to a spreadsheet.
 - A tab-separated file with numbers such as 1,234,567 is no longer split at the commas, and a comma-separated file whose text has many semicolons is no longer split at those. The app now looks for the separator that gives the rows their columns, not the one that is most frequent.
 
-## [0.14.0] - 2026-12-28
-
-### Added
-
-- Drop two files on the window to compare them. The comparison opens in a tab of its own, with the earlier file on the left, and changes neither file. Both sides scroll together, and Alt+↓ and Alt+↑ go to the next and the previous change. CSV, TSV, JSONL, .xlsx and .rsf files are compared as tables; Markdown, JSON, YAML and text files as text. CSV, TSV and JSONL files can be compared either way.
-- A comparison can be shown side by side, as one table with both values in a cell, as a list of the changes, or one file over the other. Unchanged rows can be folded away. On a phone each changed row is a card with only its changed columns.
-- Rows are matched by a column that names them, such as a code or a name, so a table that was sorted again or got new rows still lines up. You can pick the columns yourself. Differences only in how a value is written, such as 1,200 and 1200 or a date style, are shown apart from real changes, while missing zeros in front (007 and 7) always count.
-- While one file is dragged over an open one, it can be dropped to be compared with it.
-
-### Changed
-
-- Data > Compare Two Files… (before: Compare / Diff…) opens this comparison in place of the panel. It also takes files that are not open, works without an open file, and is on the home screen. The changes can still be saved as a CSV file.
-
 ## Older versions
 
 Earlier series are archived, unchanged, one file per minor version:
+[0.14.x](docs/changelog/0.14.md) ·
 [0.13.x](docs/changelog/0.13.md) ·
 [0.12.x](docs/changelog/0.12.md) ·
 [0.11.x](docs/changelog/0.11.md) ·

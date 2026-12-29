@@ -23,6 +23,7 @@ import type { FormulaScope } from './formula';
 import { isPictureOther } from './left-out';
 import { goalOf } from './links';
 import { boolAttr, child, childrenOf, descend, numAttr, percentAttr, type XmlNode } from '../xml';
+import { readShadow } from '../shadow';
 import { EMU, pictureLine, readShape } from './shape';
 
 /** An object before its worksheet exists: a chart still names its part. */
@@ -355,8 +356,10 @@ function readPicture(node: XmlNode, box: Box, ctx: DrawingContext): Omit<ReadObj
     const cut = { top: side(crop?.t), right: side(crop?.r), bottom: side(crop?.b), left: side(crop?.l) };
     const cropped =
       Object.values(cut).some((v) => v > 0) && cut.top + cut.bottom < 100 && cut.left + cut.right < 100;
-    if (isPictureOther(node)) ctx.losses.add('pictureDetail', ctx.sheet, box.row, box.col);
-    const object = { ...common(node, 'image', box, ctx.geometry), ...pictureLine(node, ctx.palette) };
+    const { look, isExact } = readShadow(child(node, 'spPr'), ctx.palette);
+    if (isPictureOther(node, !isExact)) ctx.losses.add('pictureDetail', ctx.sheet, box.row, box.col);
+    const line = pictureLine(node, ctx.palette);
+    const object = { ...common(node, 'image', box, ctx.geometry), ...line, ...look };
     return { object: { ...object, ...(cropped ? { crop: cut } : {}) }, picture };
   }
   return lost();

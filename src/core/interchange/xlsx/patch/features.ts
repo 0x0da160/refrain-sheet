@@ -26,7 +26,7 @@ import { patchObjects, type PictureParts } from './object-list';
 import type { ObjectEdit, ObjectPlaces } from './drawing';
 import type { SheetSizes } from '../write/drawing';
 import type { PackagePatch } from './package';
-import { prefixed, prefixOf, withAttr } from '../raw-xml';
+import { prefixed, prefixOf, relatedElement, withAttr } from '../raw-xml';
 import { patchSparklines } from '../sparkline/patch';
 import { patchConditionalFormats, withPriorities } from '../conditional/patch';
 import { patchValidations } from './validations';
@@ -64,6 +64,8 @@ export interface FeatureEdit {
   links?: true;
   tables?: TablesEdit;
   lock?: true;
+  /** The picture behind the cells is another one, or gone. */
+  background?: true;
 }
 
 export interface FeatureContext {
@@ -206,6 +208,9 @@ export async function patchFeatures(edit: FeatureEdit, ctx: FeatureContext): Pro
         loseLink: ({ row, col }) => lose('hyperlink', row, col),
       })
     : null;
+  if (edit.background && !(await patchBackground(ctx, tail, root))) {
+    lose('background');
+  }
   const fitted = edit.pageSetup && isFittedNow(edit.pageSetup.before, sheet.pageSetup);
   return { tail: { from: tail.from, text: tail.text() }, filter, names, merged, places, tables, fitted };
 }
@@ -235,6 +240,31 @@ function patchPrint(edit: FeatureEdit, ctx: FeatureContext, tail: SheetTail, pre
 
 const isFittedNow = (before: PageSetup | null, now: PageSetup | null): boolean | undefined =>
   !before?.fit === !now?.fit ? undefined : now?.fit !== undefined;
+
+/** Have the worksheet show its picture behind the cells, or none; false when that cannot be written. */
+async function patchBackground(
+  { patch, sheet, inFile: { path }, pictures }: FeatureContext,
+  tail: SheetTail,
+  root: string,
+): Promise<boolean> {
+  const { background } = sheet;
+  const files = background === undefined ? null : await pictures.partsOf(background, patch);
+  if (background !== undefined && !files) {
+    return false;
+  }
+  const [known] = tail.all('picture');
+  const id = files && patch.relate(path, files.bitmap, 'image');
+  tail.set(
+    'picture',
+    id === null ? [] : [relatedElement(root, 'picture', id, patch.namespaces.relationships)],
+  );
+  const old = known === undefined ? null : attrOf(known, 'id');
+  // An embedded file may show the same picture.
+  if (old !== null && !tail.text().includes(`"${old}"`)) {
+    patch.unrelate(path, new Set([old]));
+  }
+  return true;
+}
 
 /** Lock the worksheet or unlock it, which is not done when that takes a password. */
 function patchLock(tail: SheetTail, prefix: string, locked: boolean, lost: () => void): void {

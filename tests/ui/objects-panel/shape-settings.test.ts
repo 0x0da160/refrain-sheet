@@ -203,3 +203,46 @@ describe('the settings of a line', () => {
     expect(document.body.textContent).toContain(t('panel.objects.lineShape'));
   });
 });
+
+describe('the shadow of a shape', () => {
+  const USUAL = { color: '#000000', clear: 60, blur: 6, distance: 4, angle: 45 };
+
+  it('comes with its settings, falls where that is set, and goes', async () => {
+    const { set, field, object, state, tab } = open({});
+    expect(field('shadow')!.value).toBe('none');
+    expect(field('shadow:blur')).toBeNull();
+    await set('shadow', '45');
+    expect(object().shadow).toEqual(USUAL);
+    await set('shadow:distance', '10');
+    await set('shadow', '180');
+    expect(object().shadow).toEqual({ ...USUAL, distance: 10, angle: 180 });
+    await set('shadow', 'none');
+    expect(object()).not.toHaveProperty('shadow');
+    state.undo(tab);
+    expect(object().shadow).toMatchObject({ angle: 180 });
+  });
+
+  it('is around the shape, without a distance', async () => {
+    const { set, field, object } = open({ shadow: { ...USUAL, turns: true } });
+    await set('shadow', 'around');
+    expect(object().shadow).toEqual({ ...USUAL, distance: 0, turns: true });
+    expect(field('shadow')!.value).toBe('around');
+    expect(field('shadow:distance')).toBeNull();
+    await set('shadow', '90');
+    expect(object().shadow).toEqual({ ...USUAL, angle: 90, turns: true });
+  });
+
+  it('stays within what it may be, and shows a direction without a name', async () => {
+    const { set, field, object } = open({ shadow: { ...USUAL, angle: 30 } });
+    expect(field('shadow')!.selectedOptions[0].textContent).toContain('30');
+    await set('shadow:blur', '900');
+    await set('shadow:clear', '-5');
+    expect(object().shadow).toEqual({ ...USUAL, angle: 30, blur: 133, clear: 0 });
+  });
+
+  it('is there for a picture', async () => {
+    const { set, object } = open({ kind: 'image', image: 'p1' });
+    await set('shadow', '90');
+    expect(object().shadow).toEqual({ ...USUAL, angle: 90 });
+  });
+});

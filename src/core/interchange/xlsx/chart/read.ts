@@ -9,6 +9,7 @@
 import type { LowerAxis } from '../../../workbook/chart/axes';
 import { shaded } from '../../../workbook/chart/looks';
 import { linesFor } from '../../../workbook/chart/lines';
+import type { DrawnFill } from '../../../workbook/shape/fills';
 import {
   CHART_STACKS,
   chartColor,
@@ -19,6 +20,8 @@ import {
   colorsCategories,
   hasPlaces,
   hasSides,
+  hasTable,
+  isBar,
   isFilled,
   isLined,
   isMixed,
@@ -34,6 +37,7 @@ import {
 } from '../../../workbook/sheet/charts';
 import { cellCount } from '../area';
 import { drawingColor, type Palette } from '../color';
+import { readDrawnFill } from '../drawn-fill';
 import { boolAttr, child, childrenOf, numAttr, type XmlNode } from '../xml';
 import { readErrors, type ReadingExtras, readLinks, readTrends } from './extras';
 import { axisNumber, inOrder, namesAxis, PLOTS, readPlots, valueAxes } from './layout';
@@ -44,15 +48,19 @@ import {
   readBars,
   readBubbles,
   readCard,
+  readCardFills,
   readPoints,
   readSlices,
+  readTable,
   readUnlisted,
   some,
 } from './looks';
 import {
   type ChartNumbers,
+  crossesElsewhere,
   isBackwards,
   isHidden,
+  isOpposite,
   partsOf,
   readLabels,
   readNames,
@@ -122,8 +130,7 @@ export function readChart(
     plots.length === nodes.length &&
     isTogether &&
     nodes.every(({ name }) => PLOTS[name]?.[1]) &&
-    !child(area, 'dTable') &&
-    !known.some(hasPattern) &&
+    !known.some(hasPicture) &&
     plots.every((own) => own.axis < 2 && own.stacked === (own.type === type ? stacked : undefined)) &&
     // Data the chart keeps for itself no longer follows the cells it came from.
     (block !== null || series.every((s) => s.isFollowed));
@@ -183,16 +190,18 @@ function fillsOf(
       usualClearness(spec, plot.type) > 0 && fillOf(child(node, 'spPr'), palette) !== 'none',
   );
   const clear = seen && clearOf(child(seen.node, 'spPr'));
+  const fills = drawnFills(isVaried, series, colors.length, palette);
   return {
     ...(colors.some((color, i) => color !== chartColor(spec, i)) ? { colors } : {}),
+    ...(fills.length > 0 ? { fills } : {}),
     ...(unpainted.length > 0 ? { unpainted } : {}),
     ...(seen && clear !== undefined && clear !== usualClearness(spec, seen.plot.type) ? { clear } : {}),
   };
 }
 
-/** Whether a series is filled with a pattern or a run of colors, of which the app shows one. */
-const hasPattern = ({ node }: { node: XmlNode }): boolean =>
-  ['gradFill', 'pattFill', 'blipFill'].some((name) => child(child(node, 'spPr'), name) !== undefined);
+/** Whether a series is filled with a picture. */
+const hasPicture = ({ node }: { node: XmlNode }): boolean =>
+  child(child(node, 'spPr'), 'blipFill') !== undefined;
 
 /** How a chart with the plots `plots` and `count` categories looks, which shows a title or not. */
 function looksOf(
@@ -203,6 +212,7 @@ function looksOf(
   { palette, isLater }: ChartContext,
 ): Partial<ChartSpec> {
   const chart = child(root, 'chart');
+  const area = child(chart, 'plotArea')!;
   const [{ node, stacked }] = plots;
   const own = childrenOf(node, 'ser');
   const isBars = type === 'bar' || type === 'horizontalBar';
@@ -220,7 +230,9 @@ function looksOf(
       bars: readBars(bars?.node, bars?.type === type ? stacked : undefined),
       slices: isRound(type) ? readSlices(node, own[0], type, count, child(chart, 'view3D')) : undefined,
       bubbles: type === 'bubble' ? readBubbles(node) : undefined,
-      card: readCard(root, child(chart, 'plotArea')!, isTitled, palette),
+      card: readCard(root, area, isTitled, palette),
+      ...readCardFills(root, area, palette),
+      table: hasTable({ type, table: {} }) ? readTable(area, isLater) : undefined,
     }) ?? {}
   );
 }
@@ -374,17 +386,20 @@ function numbersOf(
   }));
   const labels = readLabels(series, type, reading.language);
   if (isRound(type)) {
-    return labels;
+    return { own: labels, exact: true };
   }
   const [first, second] = [0, 1].map((n) => {
     const hasShares =
       stacked === 'percent' && shown.some(({ plot }) => plot.axis === n && plot.type === type);
-    return readValueAxis(axes[n], n > 0, hasShares, reading);
+    const { reverse, ...axis } = readValueAxis(axes[n], n > 0, hasShares, reading);
+    return reverse && type !== 'radar' ? { ...axis, reverse } : axis;
   });
   const isPlaced = hasPlaces(type);
   const { format, ...lower }: LowerAxis = isPlaced
     ? readValueAxis(names, false, false, reading)
     : readNames(names, reading);
+  // The way the lower axis runs is that of the chart.
+  delete lower.reverse;
   const { lines, ...others } = lower;
   // A radar chart always has lines from its middle.
   const xAxis: LowerAxis = lines && type !== 'radar' ? lower : others;
@@ -393,18 +408,22 @@ function numbersOf(
     format ||
     (format === null &&
       (isPlaced || shown.some(({ node, plot }) => formatIn(numbersFor(node, plot.type), ctx))));
+  const side = (axis: XmlNode | undefined, crossed: XmlNode | undefined): { opposite?: true } =>
+    type !== 'radar' && axis && !isHidden(axis, ctx.isLater) && isOpposite(axis, crossed)
+      ? { opposite: true }
+      : {};
   const set = <T extends object>(key: keyof ChartNumbers, own: T): ChartNumbers =>
     Object.keys(own).length > 0 ? { [key]: own } : {};
   return {
     own: {
-      ...labels.own,
-      ...set('xAxis', isOwn ? { ...xAxis, format } : xAxis),
-      ...set('yAxis', first),
+      ...labels,
+      ...set('xAxis', { ...xAxis, ...(isOwn ? { format } : {}), ...side(names, axes[0]) }),
+      ...set('yAxis', { ...first, ...(axes.length > 1 ? {} : side(axes[0], names)) }),
       ...(hasSides(type) ? set('y2Axis', second) : {}),
     },
     exact:
-      labels.exact &&
-      !axes.slice(0, 2).some(isBackwards) &&
+      !(type === 'radar' && axes.slice(0, 1).some(isBackwards)) &&
+      !(crossesElsewhere(names) && shown.some(({ plot }) => isBar(plot.type) || plot.type === 'area')) &&
       !shown.some(({ plot }) => plot.lower && plot.lower !== names && !isHidden(plot.lower, ctx.isLater)),
   };
 }
@@ -480,6 +499,26 @@ function accents(palette: Palette, count: number): (index: number) => string {
     const by = ((Math.floor(index / 6) + 1) / (cycles + 1)) * 1.4 - 0.7;
     return Math.abs(by) < 1e-9 ? own : shaded(own, by);
   };
+}
+
+/** What the `count` series, or categories where `isVaried`, have in place of one color, up to the last one that has some. */
+function drawnFills(
+  isVaried: boolean,
+  series: ReadonlyArray<{ node: XmlNode }>,
+  count: number,
+  palette: Palette,
+): Array<DrawnFill | null> {
+  const fillIn = (node: XmlNode | undefined): DrawnFill | null => readDrawnFill(child(node, 'spPr'), palette);
+  const points = new Map(
+    childrenOf(series[0]?.node, 'dPt')
+      .filter((point) => isVaried && fillOf(child(point, 'spPr'), palette) !== null)
+      .map((point) => [numAttr(child(point, 'idx')?.attrs.val), point]),
+  );
+  const all = Array.from({ length: count }, (_, i) =>
+    fillIn(isVaried ? (points.get(i) ?? series[0]?.node) : series[i]?.node),
+  );
+  while (all.length > 0 && all[all.length - 1] === null) all.pop();
+  return all;
 }
 
 /** The numbers of the series, or of the categories where `isVaried`, that have neither a color nor a line around them. */

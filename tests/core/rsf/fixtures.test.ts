@@ -1794,6 +1794,77 @@ const looked: Array<[number, number, CellStyle]> = [
 ];
 const newCases: FixtureCase[] = [
   {
+    // What charts and shapes have in place of one color (`fills`, `cardFill`,
+    // `plotFill`, `fillPattern`), their shadows, the table of a chart, labels
+    // of one series, axes at the other side, and a picture behind the cells.
+    file: 'drawn-looks.rsf',
+    engine: 'wasm',
+    encodes: true,
+    data: {
+      delimiter: ',',
+      activeSheetId: 's1',
+      sheets: [
+        {
+          ...{ id: 's1', name: 'Looks', rowCount: 4, columnCount: 3 },
+          cells: [
+            [0, 1, 'East'],
+            [0, 2, 'West'],
+            [1, 0, 'Jan'],
+            [1, 1, '10'],
+            [1, 2, '20'],
+          ],
+          background: 'p1',
+          objects: [
+            {
+              ...{ id: 'o1', name: 'Chart 1', kind: 'chart', row: 0, col: 0 },
+              ...{ dx: 0, dy: 0, width: 480, height: 300 },
+              chart: {
+                type: 'bar',
+                source: { sheetId: 's1', top: 0, left: 0, bottom: 1, right: 2 },
+                colors: ['#2e75b6', '#ff0000'],
+                fills: [
+                  { pattern: 'wdUpDiag', back: '#ffffff' },
+                  {
+                    angle: 90,
+                    stops: [
+                      { at: 0, color: '#ff0000' },
+                      { at: 1, color: '#0000ff' },
+                    ],
+                  },
+                ],
+                points: [
+                  [{ at: 0, color: '#c55a11', fill: { pattern: 'pct50', back: '#ffff00' }, label: 'Peak' }],
+                ],
+                dataLabels: true,
+                labels: { parts: ['value'], own: [null, { parts: ['series'], place: 'center' }] },
+                xAxis: { opposite: true },
+                yAxis: { reverse: true, opposite: true },
+                card: { fill: '#ffeedd', plot: '#ff0000' },
+                cardFill: { pattern: 'dotGrid', back: '#ffffff' },
+                plotFill: {
+                  center: { x: 0.5, y: 0.5 },
+                  stops: [
+                    { at: 0, color: '#ffffff' },
+                    { at: 1, color: '#ff0000' },
+                  ],
+                },
+                table: { rows: true, columns: true, outline: true, keys: true },
+              },
+            },
+            {
+              ...{ id: 'o2', name: 'Shape 1', kind: 'rect', row: 2, col: 1 },
+              ...{ dx: 4, dy: 0, width: 80, height: 40 },
+              fill: '#2e75b6',
+              fillPattern: { pattern: 'weave', back: '#ffffff' },
+              shadow: { color: '#000000', clear: 60, blur: 5.33, distance: 4, angle: 45, turns: true },
+            },
+          ],
+        },
+      ],
+      images: [{ id: 'p1', type: 'image/png', bytes: FIXTURE_PNG }],
+    },
+  },
+  {
     // Groups of rows and columns (`rowGroups`, `columnGroups`), one inside
     // another. The folded ones are among the hidden rows and columns too.
     file: 'line-groups.rsf',

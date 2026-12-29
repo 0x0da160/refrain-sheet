@@ -695,7 +695,8 @@ export class EditingState {
         doc.moveSheet(op.sheetId, forward ? op.to : op.from);
         return;
       case 'tabColor':
-        doc.setTabColor(op.sheetId, forward ? op.after : op.before);
+      case 'background':
+        doc.setSheetLook(op.sheetId, op.action, forward ? op.after : op.before);
         return;
       case 'visibility':
         this.worksheetsState.applyVisibility(tab, doc, op.sheetId, forward ? op.after : op.before);

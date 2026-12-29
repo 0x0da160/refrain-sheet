@@ -5,6 +5,7 @@ import {
   type ChartData,
   type ChartSpec,
   clearness,
+  fillOf,
   isFilled,
   paintOf,
   pointColor,
@@ -77,7 +78,7 @@ export function radar(spec: ChartSpec, data: ChartData, f: Frame, words: ChartWo
       svg.append(
         svgNode('path', {
           d: closed(known),
-          fill: paintOf(spec, data.series.length, si),
+          fill: f.paint(paintOf(spec, data.series.length, si), fillOf(spec, si)),
           'fill-opacity': opacity,
         }),
       );

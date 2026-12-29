@@ -12,6 +12,7 @@ import {
   type ChartSpec,
   type ChartType,
   colorsCategories,
+  fillOf,
   hasLines,
   hasPlaces,
   isDeep,
@@ -63,12 +64,13 @@ import {
   legendPlace,
   legendXml,
   rotationXml,
-  solid,
   spaceXml,
+  tableXml,
   textsXml,
   titleXml,
   val,
 } from './write';
+import { solidXml as solid } from '../drawn-fill';
 import { attrOf, mapElements } from '../move/xml';
 import { FILLS, Fitting, SHAPE_ORDER } from '../patch/fitting';
 import {
@@ -142,8 +144,10 @@ export function patchChart(
     return null;
   }
   const patched = mapElements(xml, new Map([['chart', (known) => patcher.patch(known)]]));
-  return patcher.differs('card') ? patcher.card(patched) : patched;
+  return patcher.differs('card', 'cardFill') ? patcher.card(patched) : patched;
 }
+
+const isSame = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b);
 
 /** The root of a chart part. */
 const SPACE_ORDER = [
@@ -258,16 +262,17 @@ class ChartPatcher {
   }
 
   differs(...keys: ReadonlyArray<keyof ChartSpec>): boolean {
-    return keys.some((key) => JSON.stringify(this.before[key]) !== JSON.stringify(this.now[key]));
+    return keys.some((key) => !isSame(this.before[key], this.now[key]));
   }
 
   patch(chart: string): string {
     const { now, isOtherType } = this;
     const settled = within(chart, 'plotArea', (own) => {
       let area = isOtherType ? this.otherPlots(own) : this.samePlots();
-      if (this.before.card?.plot !== now.card?.plot) {
+      if (this.before.card?.plot !== now.card?.plot || this.differs('plotFill')) {
         area = this.renewed(area, AREA_ORDER, ['spPr'], childOf(this.fresh, 'plotArea'));
       }
+      area = this.made(area, AREA_ORDER, 'dTable', tableXml);
       if (isOtherType || this.differs('xTitle')) {
         area = this.axisTitle(area, null, now.xTitle);
       }
@@ -300,14 +305,8 @@ class ChartPatcher {
   /** The chart part `xml` with what is behind the chart, and the looks of its texts, as they are now. */
   card(xml: string): string {
     const { before, now, fitting } = this;
-    const [was, is] = [before, now].map((spec) => takeApart(spaceXml(spec)).children);
     const laid = ['spPr', 'txPr'].reduce(
-      (known, name) =>
-        onChild(known, SPACE_ORDER, name, (own) => {
-          const [old, next] = [was, is].map((all) => all.find((child) => child.name === name)?.xml ?? null);
-          const looks = merged(own, old, next, fitting);
-          return looks === null ? null : { name, xml: looks };
-        }),
+      (known, name) => this.made(known, SPACE_ORDER, name, (spec) => pieceOf(spaceXml(spec), name)),
       xml,
     );
     return withTexts(laid, before.card, now.card, fitting);
@@ -315,15 +314,24 @@ class ChartPatcher {
 
   /** The plot `xml` of `type` with what is between its lines now. */
   private linked(xml: string, type: ChartType): string {
-    const [was, is] = [this.before, this.now].map((spec) => linksXml(spec, type));
-    return Object.keys(is).reduce(
-      (known, name) =>
-        onChild(known, PLOT_ORDER, name, (own) => {
-          const links = merged(own, was[name], is[name], this.fitting);
-          return links === null ? null : { name, xml: links };
-        }),
+    return Object.keys(linksXml(this.now, type)).reduce(
+      (known, name) => this.made(known, PLOT_ORDER, name, (spec) => linksXml(spec, type)[name]),
       xml,
     );
+  }
+
+  /** The element `xml` with its child `name` as far other than before as `written` (nothing: none) is. */
+  private made(
+    xml: string,
+    order: readonly string[],
+    name: string,
+    written: (spec: ChartSpec) => string | null,
+  ): string {
+    const [was, is] = [this.before, this.now].map((spec) => written(spec) || null);
+    return onChild(xml, order, name, (own) => {
+      const next = merged(own, was, is, this.fitting);
+      return next === null ? null : { name, xml: next };
+    });
   }
 
   /** The element `xml` with its children called `names` as `fresh` has them, which is written anew. */
@@ -462,7 +470,7 @@ class ChartPatcher {
       .children.filter(isDrawn)
       .map(({ name, xml }) => ({ name, xml: this.fitting.fit(xml) }));
     const place = children.findIndex(isDrawn);
-    const others = children.filter((own) => !isDrawn(own) && own.name !== 'dTable');
+    const others = children.filter((own) => !isDrawn(own));
     return putTogether({ tag, children: [...others.slice(0, place), ...made, ...others.slice(place)] });
   }
 
@@ -528,7 +536,9 @@ class ChartPatcher {
     const { fitting, now } = this;
     const own = props ?? fitting.fit('<c:spPr/>');
     const paint = paintOf(now, this.series.length, i);
-    const filled = onChild(own, SHAPE_ORDER, FILLS, () => fitting.child(fillXml(now, i, paint)));
+    const filled = onChild(own, SHAPE_ORDER, FILLS, () =>
+      fitting.child(fillXml(now, i, paint, fillOf(now, i))),
+    );
     const none = '<a:ln><a:noFill/></a:ln>';
     return {
       name: 'spPr',
@@ -540,7 +550,8 @@ class ChartPatcher {
   private colors(xml: string, i: number, plot: string): string {
     const { before, now, fitting } = this;
     const isNew = (index: number): boolean =>
-      paintOf(before, this.count, index) !== paintOf(now, this.series.length, index);
+      paintOf(before, this.count, index) !== paintOf(now, this.series.length, index) ||
+      !isSame(fillOf(before, index), fillOf(now, index));
     const [wasVaried, isVaried] = this.varied;
     if (wasVaried !== isVaried) {
       const renewed = this.renewed(xml, SERIES_ORDER, ['dPt'], this.series[i]);
@@ -590,11 +601,11 @@ class ChartPatcher {
 
   /** Whether the values of the series number `i` have other colors, or labels, of their own now. */
   private hasOtherPoints(i: number, key: 'color' | 'label'): boolean {
-    const said = ({ points }: ChartSpec): string =>
-      JSON.stringify(
-        (points?.[i] ?? []).flatMap(({ at, [key]: own }) => (own === undefined ? [] : [[at, own]])),
+    const said = ({ points }: ChartSpec): unknown[] =>
+      (points?.[i] ?? []).flatMap(({ at, fill, [key]: own }) =>
+        own === undefined ? [] : [[at, own, key === 'color' && fill]],
       );
-    return said(this.before) !== said(this.now);
+    return !isSame(said(this.before), said(this.now));
   }
 
   /** The series `xml`, number `i` of the chart, with the trend lines, errors and points of other colors it has now. */
@@ -608,7 +619,10 @@ class ChartPatcher {
     if (this.varied.some(Boolean) || !this.hasOtherPoints(i, 'color')) {
       return renewed;
     }
-    const colorAt = (spec: ChartSpec, at: number): string | undefined => pointOf(spec, i, at)?.color;
+    const colorAt = (spec: ChartSpec, at: number): string => {
+      const { color, fill } = pointOf(spec, i, at) ?? {};
+      return JSON.stringify([color, fill]);
+    };
     const all = [before, now].flatMap(({ points }) => (points?.[i] ?? []).map(({ at }) => at));
     const others = new Set(all.filter((at) => colorAt(before, at) !== colorAt(now, at)));
     const { tag, children } = takeApart(renewed);

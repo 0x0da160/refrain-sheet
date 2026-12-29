@@ -6,7 +6,9 @@ import type { TrendKind } from '../../core/workbook/chart/analysis';
 import { type LabelPart, shareFormat } from '../../core/workbook/chart/axes';
 import type { LabelPlace } from '../../core/workbook/chart/looks';
 import type { DisplayLanguageId } from '../../core/workbook/display-language';
-import { type ChartData, type ChartSpec, hasPlaces } from '../../core/workbook/sheet/charts';
+import type { DrawnFill } from '../../core/workbook/shape/fills';
+import { type ChartData, type ChartSpec, hasPlaces, labelLookOf } from '../../core/workbook/sheet/charts';
+import { fillPaint } from '../fill-svg';
 import { svgNode } from '../svg';
 
 export const SURFACE = '#ffffff';
@@ -29,9 +31,33 @@ export interface ChartWords {
   language?: DisplayLanguageId;
 }
 
+/** What something is painted with: its color, or `fill` in place of it. */
+export type Painter = (color: string, fill: DrawnFill | undefined) => string;
+
+/** The paints of the picture `svg`, each of which is in it once. */
+export function painterOf(svg: SVGElement, z: number): Painter {
+  const known = new Map<string, string>();
+  let defs: SVGElement | undefined;
+  return (color, fill) => {
+    if (!fill || color === 'none') {
+      return color;
+    }
+    const key = JSON.stringify([color, fill]);
+    let paint = known.get(key);
+    if (paint === undefined) {
+      const own = fillPaint(fill, color, z);
+      if (!defs) svg.append((defs = svgNode('defs')));
+      defs.append(own.node);
+      known.set(key, (paint = own.paint));
+    }
+    return paint;
+  };
+}
+
 /** The chart's picture, and the area left in it after the title and legend. */
 export interface Frame {
   svg: SVGElement;
+  paint: Painter;
   z: number;
   /** How high its texts are, on the screen. */
   text: number;
@@ -156,17 +182,16 @@ export function labelTexts(
   parts: readonly LabelPart[],
   words: ChartWords,
 ): string[] {
-  const { labels } = spec;
+  const { format: own } = labelLookOf(spec, si);
   const { values, format } = data.series[si];
   const texts: Record<LabelPart, () => string> = {
     series: () => seriesName(data, si, words),
-    category: () => placeName(spec, data, si, i, words, labels?.format),
-    value: () =>
-      formatNumber(values[i] ?? 0, labels?.format === undefined ? format : labels.format, words).trim(),
+    category: () => placeName(spec, data, si, i, words, own),
+    value: () => formatNumber(values[i] ?? 0, own === undefined ? format : own, words).trim(),
     percent: () =>
-      labels?.format === undefined && !parts.includes('value')
+      own === undefined && !parts.includes('value')
         ? formatShare(share)
-        : formatNumber(share, shareFormat(parts, labels?.format), words),
+        : formatNumber(share, shareFormat(parts, own), words),
   };
   return parts.map((part) => texts[part]());
 }

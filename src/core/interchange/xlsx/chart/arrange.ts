@@ -11,11 +11,13 @@ import type { Plot, PlotArea } from './plots';
 import {
   barDirection,
   crossBetween,
+  crossesAtEnd,
   directionOf,
   GRID_LINES,
   grouping,
   MINOR_LINES,
   namesFormat,
+  namesPlace,
   overlapXml,
   unitXml,
   val,
@@ -57,6 +59,9 @@ export const AXIS_ORDER = [
 const SCALING_ORDER = ['logBase', 'orientation', 'max', 'min', 'extLst'];
 /** The side of an axis when what stood lies, or the other way round. */
 const TURNED: Readonly<Record<string, string>> = { b: 'l', l: 'b', t: 'r', r: 't' };
+
+/** Where the numbers of an axis are when they do not go with it, at the other end. */
+const OTHER_END: Readonly<Record<string, string>> = { low: 'high', high: 'low' };
 
 /** A chart and how many series it has. */
 interface Counted {
@@ -150,10 +155,14 @@ function axisOf(xml: string, n: number | null, change: Change): string {
       ),
     }));
   }
-  if (change.isReversed && isValues) {
-    // It crosses the other axis at the other end now, which is where it was.
+  const atEnd = [before, now].map(({ spec, count }) => crossesAtEnd(spec, count));
+  if (isValues && (n === 0 ? atEnd[0] !== atEnd[1] : change.isReversed)) {
+    // When the other axis runs the other way, crossing it at its other end is what leaves this one where it was.
     axis = onChild(axis, AXIS_ORDER, ['crosses', 'crossesAt'], (own) =>
       fitting.child(val('crosses', own !== null && attrOf(own, 'val') === 'max' ? 'autoZero' : 'max')),
+    );
+    axis = within(axis, 'tickLblPos', (own) =>
+      onTag(own, (tag) => withAttr(tag, 'val', OTHER_END[attrOf(own, 'val') ?? ''] ?? attrOf(own, 'val')!)),
     );
   }
   if (n === null || n < 0) {
@@ -182,7 +191,15 @@ function namesOf(xml: string, { before, now, fitting, language }: Change): strin
   }
   const [hadDates, isOfDates] = [before, now].map(({ spec }) => hasDates(spec));
   if (hadDates !== isOfDates) axis = dated(axis, isOfDates);
-  return shown(axis, was, is, 'low', fitting);
+  return atSide(shown(axis, was, is, namesPlace(now.spec), fitting), before.spec, now.spec, fitting);
+}
+
+/** The lower axis `xml` with what is along it at the side it is now, whichever way the values run. */
+function atSide(xml: string, before: ChartSpec, now: ChartSpec, fitting: Fitting): string {
+  const place = namesPlace(now);
+  return namesPlace(before) === place || now.xAxis?.hidden
+    ? xml
+    : onChild(xml, AXIS_ORDER, 'tickLblPos', () => fitting.child(val('tickLblPos', place)));
 }
 
 /** What only an axis of days has, and what only one of names. */
@@ -208,7 +225,7 @@ function placesOf(xml: string, isFirst: boolean, { before, now, fitting }: Chang
     isFirst ? xAxis : { min: xAxis.min, max: xAxis.max },
   );
   const axis = limited(xml, was, is, fitting);
-  return isFirst ? ruled(axis, was, is, fitting) : axis;
+  return isFirst ? atSide(ruled(axis, was, is, fitting), before.spec, now.spec, fitting) : axis;
 }
 
 /** The axis `xml` with or without what stands along it, at `place`. */
@@ -242,6 +259,14 @@ function limited(xml: string, was: ChartAxis, is: ChartAxis, fitting: Fitting): 
         'min',
         was.min,
         is.min,
+      ),
+    }));
+  }
+  if (was.reverse !== is.reverse) {
+    axis = onChild(axis, AXIS_ORDER, 'scaling', (own) => ({
+      name: 'scaling',
+      xml: onChild(own ?? fitting.fit('<c:scaling/>'), SCALING_ORDER, 'orientation', () =>
+        fitting.child(val('orientation', is.reverse ? 'maxMin' : 'minMax')),
       ),
     }));
   }

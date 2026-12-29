@@ -60,6 +60,7 @@ import { AutoFitter } from './auto-fitter';
 import { Navigator } from './navigation';
 import { LinkBar } from './link-bar';
 import { RuleMarks } from './rule-marks';
+import { SheetPicture } from './sheet-picture';
 import { ObjectLayer } from './objects/layer';
 import { partButton } from '../components/button';
 
@@ -126,6 +127,7 @@ export class GridCore {
   readonly objects: ObjectLayer;
   readonly linkBar: LinkBar;
   readonly ruleMarks: RuleMarks;
+  readonly picture = new SheetPicture(this);
 
   readonly element: HTMLElement;
   readonly canvas: HTMLElement;
@@ -561,5 +563,6 @@ export class GridCore {
     this.offKeyboardOpenChange();
     this.offKeyboardResize();
     this.refIndicator.remove();
+    this.picture.dispose();
   }
 }

@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 /** What the chart settings in the objects panel are made of (`index.ts`). */
 import { t } from '../../../app/i18n';
+import { formatCellNumber } from '../../../core/workbook/cell/number-format';
+import type { NumberFormat } from '../../../core/workbook/cell/style';
 import type { DisplayLanguageId } from '../../../core/workbook/display-language';
 import {
   type ChartData,
@@ -10,8 +12,10 @@ import {
   MAX_CHART_SERIES,
 } from '../../../core/workbook/sheet/charts';
 import { colorField } from '../../color-picker';
+import { textButton } from '../../components/button';
 import { disclosure } from '../../components/disclosure';
 import { formCheck, formField, formFieldWithStatus } from '../../dialogs/form-layout';
+import { chooseNumberFormat } from '../../dialogs/number-format';
 import { el } from '../../dom';
 
 interface ChartSheet {
@@ -169,6 +173,30 @@ export function numberField(
   });
 }
 
+/** A number format, which shows an example of itself and opens the choice of another one. */
+export function formatField(
+  ctx: ChartPanelContext,
+  key: string,
+  format: NumberFormat | null | undefined,
+  sample: number,
+  apply: (format: NumberFormat | undefined) => void,
+): HTMLElement {
+  const text =
+    format === undefined
+      ? t('panel.objects.chart.format.cells')
+      : format === null
+        ? t('panel.objects.chart.format.none')
+        : formatCellNumber(sample, format, ctx.language).trim();
+  const button = textButton({ label: text, attrs: { 'data-focus-key': `chart:${key}` } });
+  button.disabled = ctx.disabled;
+  button.addEventListener('click', () => {
+    void chooseNumberFormat(format ?? null, sample, { sample, language: ctx.language }).then((result) => {
+      if (result) apply(result.action === 'apply' ? result.format : undefined);
+    });
+  });
+  return formField(t('panel.objects.chart.format'), button);
+}
+
 /** A field for a color, or for none where that has a name. */
 export function paintField(
   ctx: ChartPanelContext,
@@ -246,4 +274,14 @@ export function someOf<T extends string | number>(
     ...(isInFold ? [] : [el('p', { className: 'form-field-label', text: note })]),
     el('div', { className: 'form-choices form-choices-inline' }, boxes),
   ]);
+}
+
+/** Fill `all` with `fields`, which get a function that does so again, such as when another thing is chosen there. */
+export function redrawn(all: HTMLElement, fields: (redraw: () => void) => HTMLElement[]): void {
+  const redraw = (): void => {
+    const key = (document.activeElement as HTMLElement | null)?.dataset.focusKey;
+    all.replaceChildren(...fields(redraw));
+    if (key) all.querySelector<HTMLElement>(`[data-focus-key="${key}"]`)?.focus();
+  };
+  redraw();
 }

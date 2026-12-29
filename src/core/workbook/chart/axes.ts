@@ -23,6 +23,10 @@ export interface ChartAxis {
   format?: NumberFormat | null;
   /** Neither its numbers nor its names are shown. */
   hidden?: true;
+  /** An axis of values that begins with the highest one. */
+  reverse?: true;
+  /** Its numbers or names are at the other side of the chart: at the right, or on top. */
+  opposite?: true;
   /** Without the lines across the chart. */
   noLines?: true;
   /** Thinner lines between these. */
@@ -34,7 +38,7 @@ export interface ChartAxis {
 }
 
 /** The axis of the categories, whose numbers and dates may have a format of their own. */
-export interface ChartNames extends Pick<ChartAxis, 'format' | 'hidden'> {
+export interface ChartNames extends Pick<ChartAxis, 'format' | 'hidden' | 'opposite'> {
   /** The categories are days, each at its place in time. */
   dates?: true;
   /** Lines between the categories. */
@@ -47,15 +51,21 @@ export type LowerAxis = ChartAxis & ChartNames;
 export const LABEL_PARTS = ['series', 'category', 'value', 'percent'] as const;
 export type LabelPart = (typeof LABEL_PARTS)[number];
 
-export interface ChartLabels {
-  /** The numbers of the series that have labels, in order; left out: all. */
-  series?: number[];
+/** What the labels of a series say, and how. */
+export interface LabelLook {
   /** What the labels say; left out: the value, or in round charts its share. */
   parts?: LabelPart[];
   /** How the numbers in them are written, like {@link ChartAxis.format}. */
   format?: NumberFormat | null;
   /** Where they are; left out: as each type of chart has them. */
   place?: LabelPlace;
+}
+
+export interface ChartLabels extends LabelLook {
+  /** The numbers of the series that have labels, in order; left out: all. */
+  series?: number[];
+  /** Per series, what it has in place of all of the look of the others; null: nothing. */
+  own?: Array<LabelLook | null>;
 }
 
 /** Where labels at the values of series of `type` can be, the usual place first; those of others have one place only. */
@@ -122,7 +132,8 @@ export const axisValid = (axis: LowerAxis): boolean =>
   (axis.min === undefined || axis.max === undefined || axis.min < axis.max) &&
   (axis.step === undefined || axis.step > 0) &&
   formatValid(axis.format) &&
-  [axis.hidden, axis.noLines, axis.minorLines, axis.dates, axis.lines].every(isFlag) &&
+  [axis.hidden, axis.reverse, axis.opposite].every(isFlag) &&
+  [axis.noLines, axis.minorLines, axis.dates, axis.lines].every(isFlag) &&
   optional(axis.log, within(2, MAX_LOG_BASE)) &&
   optional(axis.unit, (unit) => isNumber(unit) && unit > 1);
 
@@ -131,11 +142,22 @@ export const isRising = (list: readonly number[], end: number): boolean =>
   Array.isArray(list) &&
   list.every((n, i) => Number.isInteger(n) && n < end && n > (i === 0 ? -1 : list[i - 1]));
 
-export const labelsValid = ({ series, parts, format, place }: ChartLabels, count: number): boolean =>
+const lookValid = ({ parts, format, place }: LabelLook): boolean =>
   optional(place, (own) => LABEL_PLACES.includes(own)) &&
-  (series === undefined || (isRising(series, count) && series.length > 0)) &&
   (parts === undefined ||
     (Array.isArray(parts) &&
       parts.length > 0 &&
       JSON.stringify(parts) === JSON.stringify(LABEL_PARTS.filter((part) => parts.includes(part))))) &&
   formatValid(format);
+
+export const labelsValid = (labels: ChartLabels, count: number): boolean =>
+  isObject(labels) &&
+  lookValid(labels) &&
+  optional(labels.series, (series) => isRising(series, count) && series.length > 0) &&
+  optional(
+    labels.own,
+    (own) =>
+      Array.isArray(own) &&
+      own.length <= count &&
+      own.every((look) => look === null || (isObject(look) && lookValid(look))),
+  );

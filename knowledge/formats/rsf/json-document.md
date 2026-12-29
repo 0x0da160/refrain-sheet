@@ -91,6 +91,7 @@ worksheet, are the same. Anything else is `bad-shape`.
 | `kind`               | string           | `grid` (default), `markdown`, `json`, `yaml`, or `text`.                                 |
 | `locked`             | boolean          | Protected against editing. Left out when `false`.                                        |
 | `tabColor`           | string           | The tab's color, `#rrggbb` (written lowercase). Left out when none; else `bad-shape`.    |
+| `background`         | string           | Grid only: the picture behind the cells, an id in `images`. Left out when none.          |
 | `folder`             | string           | The id of the folder (in `folders`) the worksheet is in. Left out at the top level.      |
 | `rows`               | integer          | Grid only: row count, 1–2,000,000.                                                       |
 | `cols`               | integer          | Grid only: column count, 1–16,384 (and `rows × cols` at most 20,000,000).                |
@@ -828,6 +829,8 @@ a row height or column width changes.
 | `outline`                  | array  | Rectangle only, instead of `shape`: a figure drawn freely (below).                      |
 | `fill`, `stroke`           | string | `#rrggbb` (lowercase) or `none`. Left out: the kind's default, for an image no border.  |
 | `fillGradient`             | object | Instead of the one color of `fill`, spelled as in a cell style.                         |
+| `fillPattern`              | object | Instead of the one color of `fill`: a pattern in that color (below).                    |
+| `shadow`                   | object | The shadow of a shape or a picture (below).                                             |
 | `strokeWidth`              | number | Line width in pixels at 100%, 0.25–20.                                                  |
 | `dash`                     | string | Of the line: `dash`, `dot` or `dashDot`. Left out: no gaps.                             |
 | `startHead`, `endHead`     | string | Arrow only: `triangle`, `open`, `stealth`, `diamond` or `oval`; also `none` at the end. |
@@ -853,6 +856,17 @@ a row height or column width changes.
 | `chart`                    | object | Chart only, required: the chart's type, cells and settings (Charts, below).             |
 | `control`                  | object | Rectangle only: it is a part of a form (below).                                         |
 | `group`                    | string | The group it belongs to: 1–32 of `A-Z a-z 0-9 _ -`, shared by every member.             |
+
+`fillPattern` is `{ "pattern", "back" }`: the name of a pattern in
+`src/core/workbook/shape/fills.ts` (those of drawing files, such as `pct20`,
+`wdUpDiag` or `lgCheck`) and the color behind it, `#rrggbb` (lowercase). It is not
+set beside `fillGradient`.
+
+`shadow` has `color` (`#rrggbb`, lowercase), `clear` (how much shows through, 0 to 100
+percent), `blur` (how far its edge fades, 0 to 133 pixels at 100%), `distance` (0 to 267
+pixels at 100%) and `angle` (where it falls, in degrees clockwise from the right, 0 to
+below 360). With the optional `turns` (`true`) it turns with the object. An object of the
+kind `chart` has none.
 
 `shape` has the names drawing files have for the figures. A `rect` can be one of
 those in `src/core/workbook/shape/` (`roundRect`, `rightArrow`, `cloud`,
@@ -921,6 +935,7 @@ as they change: one rectangular range, or ranges for each series.
 | `secondAxis`   | array  | The numbers of the series, from 0 and rising, that go by a second value axis at the right.                    |
 | `y2Title`      | string | The title of that axis.                                                                                       |
 | `colors`       | array  | `#rrggbb` (lowercase) per series (pie, doughnut: per slice), in order; the rest: defaults.                    |
+| `fills`        | array  | What those have in place of one color, in the same order, or `null` (below).                                  |
 | `dataLabels`   | `true` | Each value is shown next to its bar, point or slice.                                                          |
 | `lines`        | array  | Per series, how its line looks, or `null` for a plain one (below).                                            |
 | `shownOnly`    | `true` | The cells in hidden rows and columns are left out (below).                                                    |
@@ -937,6 +952,9 @@ as they change: one rectangular range, or ranges for each series.
 | `slices`       | object | Where slices begin, how far they are apart, and the hole (below).                                             |
 | `bubbles`      | object | How large the bubbles are (below).                                                                            |
 | `card`         | object | What is behind and around the chart, and its texts (below).                                                   |
+| `cardFill`     | object | What the whole card has in place of the color `fill` of `card` (below).                                       |
+| `plotFill`     | object | The same for `plot` of `card`.                                                                                |
+| `table`        | object | The values are in a table below the plot (below).                                                             |
 | `varied`       | `true` | Each bar of the only series has a color of its own (`colors` per category).                                   |
 | `unpainted`    | array  | The numbers of the series (or slices) that keep their place but are not filled.                               |
 | `filled`       | `true` | The lines of a `radar` are filled.                                                                            |
@@ -1010,8 +1028,17 @@ lines to the lowest), `drop` (`true`: a line from the highest value to the axis)
 that is higher and `down` when it is not).
 
 An entry of `points` is an array of objects with `at` (the number of the value, from 0) and one or both of `color` and `label` (`true` or `false`: whether it has one,
-whatever `dataLabels` says; a string: what the label says). The slices of round charts
-have their colors in `colors`.
+whatever `dataLabels` says; a string: what the label says). Beside `color` there can be
+a `fill`. The slices of round charts have their colors in `colors`.
+
+An entry of `fills`, the `fill` of a point, `cardFill` and `plotFill` are a pattern
+spelled as the `fillPattern` of an object, in the color that the thing has otherwise, or a
+gradient spelled as in a cell style. A reader without these keys shows that color.
+
+`table` has the optional keys `rows` and `columns` (`true`: lines between them),
+`outline` (`true`: a line around it) and `keys` (`true`: the color of each series
+beside its name); `{}` is a table without any. It says something only where a chart has
+an axis of categories.
 
 `bars` has `gap` (what is free between two categories, 0 to 500) and `overlap` (how
 much two bars lie on each other, -100 to 100), both in percent of the width of a bar;
@@ -1034,7 +1061,10 @@ its place in time; in `data`, these are in `dates`, an array of serial numbers a
 `null`, and their format in `dateFormat`) and `lines` (`true`: lines between the
 categories). Axes of numbers can have `minorLines` (`true`: thinner lines between
 the others), `log` (each line is this many times the one before, 2 to 1,000) and
-`unit` (numbers are written as so many of this one, above 1).
+`unit` (numbers are written as so many of this one, above 1). The axes of values can have
+`reverse` (`true`: the lowest value is where the highest is otherwise), and `opposite` (`true`:
+its numbers or names are on top of the plot or right of it; not of `y2Axis`, and left out of
+account in `yAxis` while that is there). Which way the lower axis runs says `reverse` of the chart.
 
 `labels` has the optional keys `series` (the numbers of the series that are
 labeled, from 0 and rising; left out: all), `parts` (one or more of `series`,
@@ -1044,7 +1074,9 @@ or doughnut has; left out: `percent` in these, `value` in others), `format` and
 `place` (`center`, `insideEnd`, `insideBase` or `outsideEnd` of a bar; `above`,
 `below`, `left`, `right` or `center` of a point; `fit`, `outsideEnd`, `insideEnd` or
 `center` for a pie, where `fit` puts a label beside a slice that has no room for it).
-A place that a chart does not have counts as left out.
+A place that a chart does not have counts as left out. `own` is an array with an object for
+each series that has labels of its own way, or `null`: its `parts`, `format` and `place`
+stand in place of all three of the others.
 
 An entry of `lines` has the optional keys `marker` (`circle`, `square`, `diamond`,
 `triangle`, `x`, `plus`, `star`, `dash`, `dot` or `none`; left out: `circle`),
@@ -1084,8 +1116,8 @@ release that reads `objects`.
 ### Images
 
 The top-level `images` holds each picture once, however many image objects, cells
-(`=PICTURE("<id>","<text>")`) and headers or footers (`pageSetup.pictures`) on any
-worksheet show it: `{ "<id>": { "type", "data" } }`.
+(`=PICTURE("<id>","<text>")`), headers or footers (`pageSetup.pictures`) and
+`background`s of any worksheet show it: `{ "<id>": { "type", "data" } }`.
 
 | Key    | Type   | Meaning                                                                               |
 | ------ | ------ | ------------------------------------------------------------------------------------- |

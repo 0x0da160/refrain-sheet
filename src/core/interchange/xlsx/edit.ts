@@ -90,6 +90,7 @@ const baseOf = (
     rows: sheet.rowCount,
     cols: sheet.columnCount,
     locked: sheet.locked,
+    background: sheet.background,
     shown: shown[doc.sheets.indexOf(sheet)],
     hiddenRows: sheet.hiddenRows,
     hiddenCols: sheet.hiddenCols,

@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT
 /** The bubbles of a bubble chart (`plot.ts`), the larger ones behind the others. */
-import { clearness, labelPlaceOf, pointColor } from '../../core/workbook/sheet/charts';
+import { clearness, labelPlaceOf } from '../../core/workbook/sheet/charts';
 import type { Plot } from './axes';
 import { besideMark, titled } from './parts';
-import { type Drawing, labelOf, placeOf, tip } from './values';
+import { type Drawing, labelOf, placeOf, pointPaint, tip } from './values';
 import { svgNode } from '../svg';
 
 /** How wide the largest bubble is at the usual size, as a part of the shorter side of the chart. */
@@ -28,7 +28,7 @@ export function bubbleSizes({ spec, data, f, marks }: Drawing): { radius(si: num
 }
 
 export function bubbles(drawing: Drawing, plot: Plot): void {
-  const { spec, data, marks, f, labels } = drawing;
+  const { spec, marks, f, labels } = drawing;
   const { radius } = bubbleSizes(drawing);
   const all = marks.flatMap((own, si) =>
     own.flatMap((mark, i) => {
@@ -46,7 +46,7 @@ export function bubbles(drawing: Drawing, plot: Plot): void {
   };
   for (const { mark, si, i, r } of all.sort((a, b) => b.r - a.r)) {
     const [cx, cy] = plot.at(si, placeOf(drawing, si, i), mark.to);
-    const fill = pointColor(spec, data.series.length, si, i);
+    const fill = pointPaint(drawing, si, i);
     lined.append(titled(svgNode('circle', { cx, cy, r, fill, ...look }), tip(drawing, si, i, mark)));
     const text = labelOf(drawing, si, i);
     if (text !== '') {

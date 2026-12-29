@@ -11,6 +11,7 @@ import {
   type ChartCard,
   type ChartPoint,
   type ChartSlices,
+  type ChartTable,
   MAX_APART,
   MAX_BAR_GAP,
   MAX_BUBBLE_SCALE,
@@ -23,6 +24,7 @@ import {
   MAX_CHART_TEXT,
 } from '../../../workbook/sheet/charts';
 import { drawingColor, type Palette } from '../color';
+import { readDrawnFill } from '../drawn-fill';
 import { child, childrenOf, descend, descendants, numAttr, type XmlNode } from '../xml';
 import { isSet } from './lines';
 import { readTexts } from './texts';
@@ -72,6 +74,37 @@ export function readCard(
     plot: plot === null || plot === 'none' || plot === (fill ?? '#ffffff') ? undefined : plot,
     ...readTexts(root, isTitled, palette),
   });
+}
+
+/** What the whole card of a chart and the part behind its marks are filled with, where that is not one color. */
+export function readCardFills(
+  root: XmlNode,
+  area: XmlNode,
+  palette: Palette,
+): Pick<ChartSpec, 'cardFill' | 'plotFill'> {
+  const [cardFill, plotFill] = [root, area].map((node) => readDrawnFill(child(node, 'spPr'), palette));
+  return { cardFill: cardFill ?? undefined, plotFill: plotFill ?? undefined };
+}
+
+/** What a table of the values has besides these: the keys of the legend, and lines. */
+export const TABLE_FLAGS: Readonly<Record<keyof ChartTable, string>> = {
+  rows: 'showHorzBorder',
+  columns: 'showVertBorder',
+  outline: 'showOutline',
+  keys: 'showKeys',
+};
+
+/** The table of the values in the plot area `area`. */
+export function readTable(area: XmlNode, isLater: boolean): ChartTable | undefined {
+  const table = child(area, 'dTable');
+  return (
+    table &&
+    Object.fromEntries(
+      Object.entries(TABLE_FLAGS).flatMap(([key, name]) =>
+        isSet(table, name, isLater) ? [[key, true]] : [],
+      ),
+    )
+  );
 }
 
 /** The distances that the app gives the bars it writes, which are the usual ones here too. */
@@ -183,7 +216,8 @@ export function readPoints(
     // Marks that are lines have the color of these.
     const paints = [props, marker, child(marker, 'ln'), line].map((own) => fillOf(own, palette));
     const color = paints.find((own) => own !== null && own !== 'none');
-    if (color) add(numberAt(point, 'idx'), { color });
+    const fill = color === paints[0] ? readDrawnFill(props, palette) : null;
+    if (color) add(numberAt(point, 'idx'), { color, ...(fill ? { fill } : {}) });
   }
   const labels = childrenOf(child(node, 'dLbls'), 'dLbl');
   const stored = labels.length > 0 ? descendants(child(node, 'extLst'), 'dlblRangeCache')[0] : undefined;

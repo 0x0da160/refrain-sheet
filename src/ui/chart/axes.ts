@@ -12,6 +12,7 @@ import { type ChartAxis, WHOLE_SHARES } from '../../core/workbook/chart/axes';
 import { dayAfter, unitAt } from '../../core/workbook/chart/dates';
 import {
   hasExtras,
+  hasOppositeValues,
   hasPlaces,
   hasShares,
   isBar,
@@ -32,10 +33,12 @@ import {
   type Frame,
   GRID,
   label,
+  SURFACE,
   THIN_GRID,
   widthOf,
 } from './parts';
 import { axisLines, endsOf, linesBetween, partsIn, powerLines } from './scale';
+import { besideTable, drawTable, heightOf, roomOfTable, type TableRoom } from './table';
 import { type Drawing, inBands, labelOf, placeOf } from './values';
 import { svgNode } from '../svg';
 
@@ -246,47 +249,87 @@ interface Room {
   other: AxisScale | null;
   lower: AxisScale | null;
   names: Names;
-  /** Where the names of categories at the left begin. */
-  from: number;
+  /** The table of the values, and how far below the plot it is. */
+  table: TableRoom | null;
+  under: number;
+  sides: Sides;
   /** How far the wall behind bodies is moved to the right and up. */
   back: Plot['back'];
   area: PlotArea;
 }
 
+/** The titles of the axes: beside the plot, at its other side, and below it or above. */
+interface Titles {
+  sideTitle: string | undefined;
+  endTitle: string | undefined;
+  lowTitle: string | undefined;
+}
+
+function titlesOf({ spec, words }: Drawing): Titles {
+  const xTitle = titleOf(spec.xTitle, hasPlaces(spec.type) ? spec.xAxis : {}, words);
+  const yTitle = titleOf(spec.yTitle, spec.yAxis, words);
+  const endTitle = titleOf(spec.y2Title, spec.y2Axis, words);
+  return spec.type === 'horizontalBar'
+    ? { sideTitle: xTitle, lowTitle: yTitle, endTitle }
+    : { sideTitle: yTitle, lowTitle: xTitle, endTitle };
+}
+
+/** From where to where the plot is, across: what stands along the axes is beside it. */
+function acrossOf(
+  drawing: Drawing,
+  { own, other, lower }: Pick<Room, 'own' | 'other' | 'lower'>,
+  { sideTitle, endTitle }: Titles,
+  isRight: boolean,
+  depth: number,
+): Pick<PlotArea, 'left' | 'width'> {
+  const { spec, data, f } = drawing;
+  const { z, text: size } = f;
+  const lies = spec.type === 'horizontalBar';
+  const roomFor = (title: string | undefined): number => (title ? size + 6 * z : 0);
+  // From the outside in: the title, then the names or the numbers.
+  const names = lies && !spec.xAxis?.hidden ? data.categories.map((name) => widthOf(name, size)) : [0];
+  const along = roomFor(sideTitle) + (lies ? Math.min(Math.max(0, ...names), f.w * 0.35) : own.width) + 6 * z;
+  // The last value under the axis needs room for its half, as does the first one.
+  const last = (lies ? own.width : (lower?.width ?? 0)) / 2;
+  const free = other ? other.width + 6 * z + roomFor(endTitle) : last;
+  const table = besideTable(drawing);
+  const left = f.x + (isRight ? Math.max(last, table) : Math.max(along, roomFor(sideTitle) + table));
+  return { left, width: Math.max(1, f.x + f.w - left - (isRight ? along : free) - depth) };
+}
+
 /** The room for the plot; the titles of the axes are written around it. */
 function roomOf(drawing: Drawing, second: readonly number[]): Room {
-  const { spec, data, f, bands, words } = drawing;
+  const { spec, data, f, bands } = drawing;
   const { z, text: size } = f;
   const lies = spec.type === 'horizontalBar';
   const own = scaleOf(drawing, false, size);
   const other = second.length > 0 ? scaleOf(drawing, true, size) : null;
   const lower = hasPlaces(spec.type) ? placesScale(drawing, size) : null;
   const isNameless = spec.xAxis?.hidden === true;
-  const nameW = isNameless || lower ? 0 : Math.max(0, ...data.categories.map((name) => widthOf(name, size)));
-  // From the outside in: a title at the left and one below, then what stands along the axes.
-  const xTitle = titleOf(spec.xTitle, lower ? spec.xAxis : {}, words);
-  const yTitle = titleOf(spec.yTitle, spec.yAxis, words);
-  const [leftTitle, lowTitle] = lies ? [xTitle, yTitle] : [yTitle, xTitle];
-  const rightTitle = other ? titleOf(spec.y2Title, spec.y2Axis, words) : undefined;
-  const titleH = size + 6 * z;
-  const from = f.x + (leftTitle ? titleH : 0);
-  const left = from + (lies ? Math.min(nameW, f.w * 0.35) : own.width) + 6 * z;
+  const opposite = [spec.xAxis?.opposite === true, hasOppositeValues(spec, data.series.length)];
+  const [isRight, isAbove] = lies ? opposite : opposite.reverse();
   const depth = isDeep(spec, data.series.length) ? Math.min(14 * z, f.w / 12) : 0;
-  // The last value under the axis needs room for its half.
-  const last = (lies ? own.width : (lower?.width ?? 0)) / 2;
-  const beside = (other ? other.width + 6 * z + (rightTitle ? titleH : 0) : last) + depth;
-  const width = Math.max(1, f.x + f.w - left - beside);
+  const titles = titlesOf(drawing);
+  const { left, width } = acrossOf(drawing, { own, other, lower }, titles, isRight, depth);
+  const table = roomOfTable(drawing, width / (lies ? Math.max(1, data.categories.length) : bands.count));
   const names =
-    lies || lower || isNameless || bands.days
+    lies || lower || isNameless || bands.days || table
       ? { isTurned: false, every: 1, height: 0 }
       : namesBelow(data.categories, width / bands.count, size, z, f.h * 0.4);
-  const isLowEmpty = lies ? own.width === 0 : isNameless;
-  const bottom =
-    f.y + f.h - (lowTitle ? titleH : 0) - (isLowEmpty ? 2 * z : Math.max(titleH, names.height + 8 * z));
-  const top = f.y + size / 2 + depth * 0.6;
-  axisTitles(f, [leftTitle, rightTitle, lowTitle], { left, width, bottom }, size);
-  const area = { left, top, width, height: Math.max(1, bottom - top) };
-  return { own, other, lower, names, from, back: [depth, -depth * 0.6], area };
+  const titleH = size + 6 * z;
+  const isLowEmpty = lies ? own.width === 0 : isNameless || table !== null;
+  const low = isLowEmpty ? 2 * z : Math.max(titleH, names.height + 8 * z);
+  const lowTitleH = titles.lowTitle ? titleH : 0;
+  const under = isAbove ? 2 * z : low;
+  const bottom = f.y + f.h - (isAbove ? 0 : lowTitleH) - (table ? heightOf(table) : 0) - under;
+  const top = f.y + (isAbove ? lowTitleH + Math.max(low, size / 2) : size / 2) + depth * 0.6;
+  const height = Math.max(1, bottom - top);
+  const area = { left, top, width, height };
+  const back = [depth, -depth * 0.6] as const;
+  const room = (isRight ? f.x + f.w - left - width : left - f.x) - (titles.sideTitle ? titleH : 0);
+  const sides = { left, right: left + width, top, bottom: top + height, room, back, isRight, isAbove };
+  axisTitles(f, { ...titles, endTitle: other ? titles.endTitle : undefined }, sides, size);
+  return { own, other, lower, names, table, under, sides, back, area };
 }
 
 /** The value axes with their gridlines, the names of the categories, and the titles of all. */
@@ -296,23 +339,24 @@ export function axes(drawing: Drawing): Plot {
   const size = f.text;
   const lies = spec.type === 'horizontalBar';
   const second = seriesOn(spec, data.series.length, true);
-  const { own, other, lower, names, from: outer, back, area } = roomOf(drawing, second);
+  const { own, other, lower, names, table, under, sides, back, area } = roomOf(drawing, second);
   const { left, top, width, height } = area;
   const bottom = top + height;
   const count = bands.count;
   const band = (lies ? height : width) / count;
-  const place = (scale: AxisScale): Scale => ({
-    ...scale,
-    along: (v) => (lies ? left + scale.along(v, width) : bottom - scale.along(v, height)),
-  });
-  const [first, next] = [place(own), other && place(other)];
-  if (spec.card?.plot && spec.card.plot !== 'none') {
-    svg.append(svgNode('rect', { x: left, y: top, width, height, fill: spec.card.plot }));
-  }
+  const length = lies ? width : height;
+  const place = (scale: AxisScale, isSecond: boolean): Scale => {
+    const isTurned = valueAxisOf(spec, isSecond).reverse === true;
+    const along = (v: number): number =>
+      isTurned ? length - scale.along(v, length) : scale.along(v, length);
+    return { ...scale, along: (v) => (lies ? left + along(v) : bottom - along(v)) };
+  };
+  const [first, next] = [place(own, false), other && place(other, true)];
+  const behind = f.paint(spec.card?.plot ?? (spec.plotFill ? SURFACE : 'none'), spec.plotFill);
+  if (behind !== 'none') svg.append(svgNode('rect', { x: left, y: top, width, height, fill: behind }));
   const places = lower && across(lower, left, width, spec.reverse === true);
-  if (places)
-    gridlines(f, places, { lies: true, isPlain: spec.xAxis?.noLines === true, back, ...area }, size);
-  gridlines(f, first, { lies, isPlain: spec.yAxis?.noLines === true, back, ...area }, size);
+  if (places) gridlines(f, places, { lies: true, isPlain: spec.xAxis?.noLines === true }, sides, size);
+  gridlines(f, first, { lies, isPlain: spec.yAxis?.noLines === true }, sides, size);
   if (next) numbersBeside(f, next, left + width, size);
   const scale = (si: number): Scale => (next && second.includes(si) ? next : first);
   const at: Plot['at'] = (si, from, v) => {
@@ -332,33 +376,36 @@ export function axes(drawing: Drawing): Plot {
   const cut = (): SVGElement => cutTo(f, area);
   const plot: Plot = { lies, band, size, back, at, within, shows, cut, lined: () => (isCut ? cut() : svg) };
   if (!places) {
-    const side = { x: outer, left, right: left + width, top, bottom };
-    const isNameless = spec.xAxis?.hidden === true;
+    const isNameless = spec.xAxis?.hidden === true || (table !== null && !lies);
+    if (table) drawTable(drawing, table, { left, top: lies ? bottom + under : bottom, width });
     if (bands.days) {
-      dayNames(drawing, plot, side, isNameless);
+      dayNames(drawing, plot, sides, isNameless);
     } else {
-      if (spec.xAxis?.lines) categoryLines(drawing, plot, side);
-      if (!isNameless) categoryNames(drawing, plot, side, names);
+      if (spec.xAxis?.lines) categoryLines(drawing, plot, sides);
+      if (!isNameless) categoryNames(drawing, plot, sides, names);
     }
   }
   return plot;
 }
 
-/** The titles at the left, at the right and below, around a plot that ends at `bottom`. */
+/** The titles of the axes around the plot: beside it, at the end where a second axis is, and below or on top. */
 function axisTitles(
   { svg, z, x: from, y, w, h }: Frame,
-  [leftTitle, rightTitle, lowTitle]: ReadonlyArray<string | undefined>,
-  { left, width, bottom }: Record<'left' | 'width' | 'bottom', number>,
+  { sideTitle, endTitle, lowTitle }: Titles,
+  { left, right, top, bottom, isRight, isAbove }: Sides,
   size: number,
 ): void {
+  const start = isAbove ? top : y;
   const turned = (text: string, x: number): void => {
-    const middle = y + (bottom - y) / 2;
+    const middle = (start + bottom) / 2;
     const look = { transform: `rotate(-90 ${x} ${middle})` };
-    svg.append(label(fit(text, bottom - y, size), x, middle, size, look));
+    svg.append(label(fit(text, bottom - start, size), x, middle, size, look));
   };
-  if (leftTitle) turned(leftTitle, from + size);
-  if (rightTitle) turned(rightTitle, from + w - 3 * z);
-  if (lowTitle) svg.append(label(fit(lowTitle, w, size), left + width / 2, y + h, size));
+  const end = from + w - 3 * z;
+  if (sideTitle) turned(sideTitle, isRight ? end : from + size);
+  if (endTitle) turned(endTitle, end);
+  if (lowTitle)
+    svg.append(label(fit(lowTitle, w, size), (left + right) / 2, isAbove ? y + size : y + h, size));
 }
 
 /** The numbers of the second value axis, right of `x`, where the plot ends. */
@@ -393,27 +440,17 @@ type PlotArea = Record<'left' | 'top' | 'width' | 'height', number>;
 function gridlines(
   { svg, z }: Frame,
   { from, to, lines, between, named, along }: Scale,
-  {
-    lies,
-    isPlain,
-    back: [over, up],
-    left,
-    top,
-    width,
-    height,
-  }: { lies: boolean; isPlain: boolean; back: Plot['back'] } & PlotArea,
+  { lies, isPlain }: { lies: boolean; isPlain: boolean },
+  { left, right, top, bottom, back: [over, up], isRight, isAbove }: Sides,
   size: number,
 ): void {
-  const bottom = top + height;
   const base = Math.min(to, Math.max(from, 0));
   const draw = (v: number, stroke: string): void => {
     const at = along(v);
     const points = lies
       ? [`${at},${bottom}`, `${at + over},${bottom + up}`, `${at + over},${top + up}`]
-      : [`${left},${at}`, `${left + over},${at + up}`, `${left + width + over},${at + up}`];
-    const ends = lies
-      ? { x1: at, x2: at, y1: top, y2: bottom }
-      : { x1: left, x2: left + width, y1: at, y2: at };
+      : [`${left},${at}`, `${left + over},${at + up}`, `${right + over},${at + up}`];
+    const ends = lies ? { x1: at, x2: at, y1: top, y2: bottom } : { x1: left, x2: right, y1: at, y2: at };
     svg.append(
       over === 0
         ? svgNode('line', { ...ends, stroke, 'stroke-width': 1 })
@@ -438,14 +475,35 @@ function gridlines(
     const at = along(v);
     svg.append(
       lies
-        ? label(texts[i], at, bottom + size + 4 * z, size)
-        : label(texts[i], left - 6 * z, at + size * 0.35, size, { 'text-anchor': 'end' }),
+        ? label(texts[i], at, isAbove ? top + up - 6 * z : bottom + size + 4 * z, size)
+        : besidePlot(texts[i], at, { left, right, back: [over, up], isRight }, z, size),
     );
   });
 }
 
-/** The sides of the plot, and where the room for the names of bars that lie begins. */
-type Sides = Record<'x' | 'left' | 'right' | 'top' | 'bottom', number>;
+/** The sides of the plot, how much room what stands beside it has, and at which sides the axes are. */
+interface Sides extends Record<'left' | 'right' | 'top' | 'bottom' | 'room', number>, Pick<Plot, 'back'> {
+  isRight: boolean;
+  isAbove: boolean;
+}
+
+/** The number or name `text` of an axis beside the plot, at the height `y`. */
+const besidePlot = (
+  text: string,
+  y: number,
+  { left, right, back: [over], isRight }: Pick<Sides, 'left' | 'right' | 'back' | 'isRight'>,
+  z: number,
+  size: number,
+): SVGElement =>
+  label(text, isRight ? right + over + 6 * z : left - 6 * z, y + size * 0.35, size, {
+    'text-anchor': isRight ? 'start' : 'end',
+  });
+
+/** The name `text` below the plot or on top of it, around `x`: one at its end does not go past it. */
+const belowPlot = (text: string, x: number, sides: Sides, z: number, size: number): SVGElement =>
+  label(text, x, sides.isAbove ? sides.top + sides.back[1] - 6 * z : sides.bottom + size + 4 * z, size, {
+    'text-anchor': x <= sides.left + 1 ? 'start' : x >= sides.right - 1 ? 'end' : 'middle',
+  });
 
 /** A line across the plot at `place`, counted in bands. */
 function lineAt(
@@ -471,14 +529,15 @@ function categoryLines(drawing: Drawing, plot: Plot, sides: Sides): void {
   }
 }
 
-/** The names of the categories below the plot, or left of bars that lie. */
+/** The names of the categories below the plot, or left of bars that lie, or at the other sides. */
 function categoryNames(
   drawing: Drawing,
   { lies, band, size, at }: Plot,
-  { x: from, left, right, bottom }: Sides,
+  sides: Sides,
   { isTurned, every: ofTurned, height }: Names,
 ): void {
-  const { svg, z } = drawing.f;
+  const { svg, z, x: from, w } = drawing.f;
+  const { top, bottom, room, isAbove } = sides;
   const every = lies ? Math.max(1, Math.ceil((size * 1.4) / band)) : ofTurned;
   drawing.data.categories.forEach((name, i) => {
     if (i % every !== 0) {
@@ -486,22 +545,17 @@ function categoryNames(
     }
     const [x, y] = at(0, placeOf(drawing, 0, i), 0);
     if (lies) {
-      const text = fit(name, left - 6 * z - from, size);
-      svg.append(label(text, left - 6 * z, y + size * 0.35, size, { 'text-anchor': 'end' }));
+      svg.append(besidePlot(fit(name, room - 6 * z, size), y, sides, z, size));
     } else if (isTurned) {
-      const [ex, ey] = [x + size * 0.3, bottom + size * 0.9];
-      const look = { 'text-anchor': 'end', transform: `rotate(-45 ${ex} ${ey})` };
-      // Nor may the first ones go past the left side.
-      const room = Math.min(height / Math.SQRT1_2, (ex - drawing.f.x) / Math.SQRT1_2 + size);
-      svg.append(label(fit(name, room, size), ex, ey, size, look));
+      // They end below their bands, or begin on top of them.
+      const [ex, ey] = isAbove ? [x, top + sides.back[1] - 4 * z] : [x + size * 0.3, bottom + size * 0.9];
+      const look = { 'text-anchor': isAbove ? 'start' : 'end', transform: `rotate(-45 ${ex} ${ey})` };
+      // Nor may the outer ones go past the side of the chart.
+      const beside = isAbove ? from + w - ex : ex - from;
+      const own = Math.min(height / Math.SQRT1_2, beside / Math.SQRT1_2 + size);
+      svg.append(label(fit(name, own, size), ex, ey, size, look));
     } else {
-      // The names at the ends of an area do not go past them.
-      const anchor = x <= left + 1 ? 'start' : x >= right - 1 ? 'end' : 'middle';
-      svg.append(
-        label(fit(name, Math.max(band, size) - 4 * z, size), x, bottom + size + 4 * z, size, {
-          'text-anchor': anchor,
-        }),
-      );
+      svg.append(belowPlot(fit(name, Math.max(band, size) - 4 * z, size), x, sides, z, size));
     }
   });
 }
@@ -532,18 +586,8 @@ function dayNames(drawing: Drawing, plot: Plot, sides: Sides, isNameless: boolea
     const [x, y] = at(0, place, 0);
     f.svg.append(
       lies
-        ? label(
-            fit(nameOf(n), sides.left - 6 * z - sides.x, size),
-            sides.left - 6 * z,
-            y + size * 0.35,
-            size,
-            {
-              'text-anchor': 'end',
-            },
-          )
-        : label(nameOf(n), x, sides.bottom + size + 4 * z, size, {
-            'text-anchor': x <= sides.left + 1 ? 'start' : x >= sides.right - 1 ? 'end' : 'middle',
-          }),
+        ? besidePlot(fit(nameOf(n), sides.room - 6 * z, size), y, sides, z, size)
+        : belowPlot(nameOf(n), x, sides, z, size),
     );
   }
 }
@@ -568,6 +612,12 @@ function roomForLabels(drawing: Drawing, si: number, size: number): [low: number
     type === 'horizontalBar'
       ? Math.max(0, ...texts.map(([, text]) => widthOf(text, size))) + 6 * z
       : size + 2 * z;
-  const isBelow = isBar(type) ? texts.some(([v]) => v < 0) : place === 'below';
-  return [isBelow ? room : 0, !isBar(type) && place !== 'above' ? 0 : room];
+  if (isBar(type)) {
+    return [texts.some(([v]) => v < 0) ? room : 0, room];
+  }
+  // Below a line is where its values are lower, unless these run the other way.
+  const isTurned = valueAxisOf(spec, seriesOn(spec, marks.length, true).includes(si)).reverse === true;
+  return (['below', 'above'] as const).map((own) =>
+    place === (isTurned ? { below: 'above', above: 'below' }[own] : own) ? room : 0,
+  ) as [number, number];
 }

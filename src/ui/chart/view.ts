@@ -26,6 +26,7 @@ import {
   INK,
   INK_SOFT,
   label,
+  painterOf,
   seriesName,
   SURFACE,
   THIN_GRID,
@@ -49,10 +50,11 @@ function frame(
   const svg = svgNode('svg', { class: 'sheet-chart', width: Math.max(w, 1), height: Math.max(h, 1) });
   const card = { x: 0.5, y: 0.5, width: Math.max(0, w - 1), height: Math.max(0, h - 1) };
   const { fill = SURFACE, line = '#d0d0d0' } = spec.card ?? {};
-  svg.append(svgNode('rect', { ...card, rx: 4 * z, fill, stroke: line }));
+  const paint = painterOf(svg, z);
+  svg.append(svgNode('rect', { ...card, rx: 4 * z, fill: paint(fill, spec.cardFill), stroke: line }));
   const pad = 10 * z;
   const { text = TEXT_SIZE, heading = HEADING_SIZE } = spec.card ?? {};
-  const f: Frame = { svg, z, text: text * POINT * z, x: pad, y: pad, w: w - 2 * pad, h: h - 2 * pad };
+  const f: Frame = { svg, paint, z, text: text * POINT * z, x: pad, y: pad, w: w - 2 * pad, h: h - 2 * pad };
   if (spec.title) {
     const size = heading * POINT * z;
     const look = { 'font-weight': 600, fill: INK };
@@ -118,7 +120,9 @@ function withoutHidden(
     ...without(spec, 'varied'),
     // The labels of series that are all hidden are not those of the others.
     ...(labelled?.length === 0 ? { dataLabels: undefined } : {}),
-    ...(labelled ? { labels: { ...labels, series: labelled } } : {}),
+    ...(labels
+      ? { labels: { ...labels, ...(labelled ? { series: labelled } : {}), own: kept(labels.own) } }
+      : {}),
     ...(secondAxis ? { secondAxis: placed(secondAxis) } : {}),
     ...(unpainted && !isRound(spec.type) ? { unpainted: placed(unpainted) } : {}),
     ...(unlisted && !isRound(spec.type)
@@ -129,7 +133,7 @@ function withoutHidden(
     points: kept(spec.points),
     trends: kept(spec.trends),
     errors: kept(spec.errors),
-    ...(isRound(spec.type) ? {} : { colors: shown.map((i) => chartColor(spec, i)) }),
+    ...(isRound(spec.type) ? {} : { colors: shown.map((i) => chartColor(spec, i)), fills: kept(spec.fills) }),
   };
   const series = shown.map((i) => ({ ...data.series[i], name: seriesName(data, i, words) }));
   return { spec: own, data: { ...data, series } };

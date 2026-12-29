@@ -174,9 +174,8 @@ failure aborting the whole import).
 
 **What the app does not show is said when the file is opened**
 (`src/core/interchange/xlsx/read/left-out.ts`): controls that are a picture another
-application drew (ActiveX), embedded files, pictures behind the cells, worksheets from
-right to left or with their formulas shown, and sheets that may not be added or
-renamed. None of it is read, and saving into the file keeps it.
+application drew (ActiveX), embedded files, worksheets from right to left or with
+their formulas shown, and sheets that may not be added or renamed. None of it is read, and saving into the file keeps it.
 
 **A picture placed in a cell** is the formula `=PICTURE("<id>","<text>")` in the app
 (`src/core/formula/picture-value.ts`,
@@ -272,7 +271,7 @@ themes.
     (`src/core/interchange/xlsx/patch/object-list.ts`): the import notes where
     each object is in the drawing part, and the element there is changed in
     place (`src/core/interchange/xlsx/patch/drawing.ts` for what is where,
-    `src/core/interchange/xlsx/patch/object.ts` for one object), so shadows,
+    `src/core/interchange/xlsx/patch/object.ts` for one object), so glows,
     gradients, and fonts stay. A group is taken apart and made again only when
     other objects are in it. Something that stands in for what the app cannot
     read can be moved, but its content is not changed.
@@ -284,8 +283,15 @@ themes.
     (`src/core/interchange/xlsx/read/page-pictures.ts`) are shapes of a part of their
     own, one for each place that has the code `&G`. The page setup keeps them
     (`src/core/workbook/page-pictures.ts`).
-  - A picture has the border the file gives it. Another form than a rectangle, another
-    color, and a shadow are not drawn, and are listed (`pictureDetail`).
+  - A picture has the border the file gives it. Another form than a rectangle and
+    another color are not drawn, and are listed (`pictureDetail`).
+  - The shadow of a shape or a picture (`src/core/interchange/xlsx/shadow.ts`) is the
+    one around it (`outerShdw`). One that is larger than the object or slanted is shown
+    without that, and the other effects, such as a glow, are not shown. Both are
+    listed, and stay in the file when the shadow changes.
+  - The picture behind the cells is a relationship of the worksheet
+    (`patchBackground` in `src/core/interchange/xlsx/patch/features.ts`). It is not
+    printed and not in copied images, as in other spreadsheets.
   - A sheet that is only a chart is a worksheet without gridlines in the app, with
     the chart on it (`src/core/interchange/xlsx/patch/chart-sheet.ts`). It stays a
     chart sheet in the file, with the changes to its chart, its name, its place and
@@ -295,7 +301,7 @@ themes.
     (`src/core/workbook/shape/`), and one drawn freely keeps its paths as shares of
     its box (`src/core/interchange/xlsx/read/free-form.ts`). Figures, gradients,
     dashes and heads the app has only something near for are shown as that and
-    listed (`shapeDetail`), as are shadows, solid bodies and warped letters. They
+    listed (`shapeDetail`), as are solid bodies and warped letters. They
     stay in the file, until the setting they belong to changes.
   - The text of a shape (`src/core/interchange/xlsx/patch/shape-text.ts`): each
     character that stays keeps the properties it has in the file, also those the app
@@ -320,6 +326,19 @@ themes.
     of the cells stays linked, until a format is set. The looks of a line
     (`src/core/interchange/xlsx/chart/lines.ts`) are changes to its outline and
     marks, which keep what the app does not have, such as arrows and shadows.
+  - What a mark, a chart or a shape has in place of one color
+    (`src/core/interchange/xlsx/drawn-fill.ts`) is a pattern of the format's drawings
+    (`src/core/workbook/shape/fills.ts`), which are other ones than those of cells, or a
+    gradient. A picture in a mark is not shown, and is listed.
+  - The labels of the first series that has any are those of the chart in the app. A
+    series with others has these as its own (`labels.own`).
+  - The format says where an axis is by where it crosses the other one. When that one
+    runs backwards, an axis that crosses it at zero is at the far side. In the app an
+    axis is where `opposite` says, whichever way the other runs, so the import and the
+    save turn one into the other (`isOpposite`, `crossesAtEnd` and `namesPlace` in
+    `src/core/interchange/xlsx/chart/`). Bars of a chart whose categories cross the
+    values elsewhere than at zero begin there in the format. In the app they begin at
+    zero, which is listed.
   - What a chart leaves unsaid depends on the release that wrote the file: a line
     without `c:smooth` is a curve, one without `c:marker` has marks, an axis
     without `c:delete` is not shown and `c:plotVisOnly` holds, except in a file of

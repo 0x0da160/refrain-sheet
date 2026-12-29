@@ -535,23 +535,28 @@ export class WorksheetsState {
   }
 
   /**
-   * Set (a lowercase `#rrggbb`) or clear (`undefined`) a worksheet's tab
-   * color as one undoable operation. Purely presentational: no cell, formula,
-   * or other worksheet changes, so it is allowed on a locked worksheet too,
-   * like renaming it.
+   * Set or clear (`undefined`) a worksheet's tab color (a lowercase
+   * `#rrggbb`), or the picture behind its cells (its id), as one undoable
+   * operation. Purely presentational: no cell, formula, or other worksheet
+   * changes, so it is allowed on a locked worksheet too, like renaming it.
    */
-  setSheetTabColor(tab: Tab, sheetId: string, color: string | undefined): boolean {
+  setSheetLook(
+    tab: Tab,
+    sheetId: string,
+    look: 'tabColor' | 'background',
+    value: string | undefined,
+  ): boolean {
     const doc = tab.doc;
     if (!isWorkbook(doc)) {
       return false;
     }
     const sheet = doc.sheetById(sheetId);
-    if (!sheet || sheet.tabColor === color) {
+    if (!sheet || sheet[look] === value) {
       return false;
     }
     const applied = this.state.pushEntry(tab, {
-      label: 'history.tabColor',
-      ops: [{ type: 'sheets', op: { action: 'tabColor', sheetId, before: sheet.tabColor, after: color } }],
+      label: `history.${look}`,
+      ops: [{ type: 'sheets', op: { action: look, sheetId, before: sheet[look], after: value } }],
     });
     if (applied) {
       this.state.emit('sheets');

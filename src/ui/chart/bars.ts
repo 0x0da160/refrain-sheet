@@ -9,6 +9,7 @@ import {
   type ChartSpec,
   isBar,
   isDeep,
+  labelLookOf,
   labelPlaceOf,
   overlapOf,
   pointColor,
@@ -18,7 +19,7 @@ import {
 } from '../../core/workbook/sheet/charts';
 import type { Plot } from './axes';
 import { label, onMark, titled, widthOf } from './parts';
-import { type Drawing, labelOf, type Mark, placeOf, tip } from './values';
+import { type Drawing, labelOf, type Mark, placeOf, pointPaint, tip } from './values';
 import { svgNode } from '../svg';
 
 /** Bars next to those of other lanes in one band. */
@@ -136,7 +137,9 @@ function endsIn(all: readonly Bar[]): (bar: Bar) => boolean {
 }
 
 /** A bar as a flat shape. */
-function flat({ spec, data, f: { z } }: Drawing, { lies }: Plot, bar: Bar, isEnd: boolean): SVGElement {
+function flat(drawing: Drawing, { lies }: Plot, bar: Bar, isEnd: boolean): SVGElement {
+  const { spec, f } = drawing;
+  const { z } = f;
   const { si, i, mark, from, to, thick } = bar;
   const [along, across] = lies ? [0, 1] : [1, 0];
   const [start, end] = [from[along], to[along]];
@@ -144,7 +147,7 @@ function flat({ spec, data, f: { z } }: Drawing, { lies }: Plot, bar: Bar, isEnd
   const parted = mark.from === 0 || spec.bars ? 0 : Math.min(2 * z, Math.abs(end - start) / 2);
   const base = start + (end < start ? -parted : parted);
   const d = barPath(lies, to[across] - thick / 2, thick, base, end, isEnd && !spec.bars ? 4 * z : 0);
-  return svgNode('path', { d, fill: pointColor(spec, data.series.length, si, i) });
+  return svgNode('path', { d, fill: pointPaint(drawing, si, i) });
 }
 
 /**
@@ -163,7 +166,8 @@ function barPath(lies: boolean, side: number, thick: number, base: number, end: 
 }
 
 /** A bar as a body: its front, its upper side and the one at the right. */
-function body({ spec, data }: Drawing, { lies, back }: Plot, { si, i, from, to, thick }: Bar): SVGElement {
+function body(drawing: Drawing, { lies, back }: Plot, { si, i, from, to, thick }: Bar): SVGElement {
+  const { spec, data } = drawing;
   const [w, h] = lies ? [0, thick / 2] : [thick / 2, 0];
   const [x1, x2] = [Math.min(from[0], to[0]) - w, Math.max(from[0], to[0]) + w];
   const [y1, y2] = [Math.min(from[1], to[1]) - h, Math.max(from[1], to[1]) + h];
@@ -176,7 +180,7 @@ function body({ spec, data }: Drawing, { lies, back }: Plot, { si, i, from, to, 
     return own;
   }
   own.append(
-    face(color, [x1, y1], [x2, y1], [x2, y2], [x1, y2]),
+    face(pointPaint(drawing, si, i), [x1, y1], [x2, y1], [x2, y2], [x1, y2]),
     face(shaded(color, 0.25), [x1, y1], [x1 + dx, y1 + dy], [x2 + dx, y1 + dy], [x2, y1]),
     face(shaded(color, -0.25), [x2, y1], [x2 + dx, y1 + dy], [x2 + dx, y2 + dy], [x2, y2]),
   );
@@ -191,7 +195,11 @@ function barLabel({ spec, f: { z } }: Drawing, { lies, size }: Plot, bar: Bar, t
   const way =
     to[along] === from[along] ? (mark.value! < 0 !== lies ? 1 : -1) : Math.sign(to[along] - from[along]);
   const room = lies ? widthOf(text, size) : size;
-  if (place === 'center' && !spec.labels?.place && Math.abs(to[along] - from[along]) < room + 2 * z) {
+  if (
+    place === 'center' &&
+    !labelLookOf(spec, si).place &&
+    Math.abs(to[along] - from[along]) < room + 2 * z
+  ) {
     return [];
   }
   const beside = room / 2 + 4 * z;

@@ -7,8 +7,8 @@ import type { RsfWorksheetData } from './codec';
 
 /**
  * The pictures of the worksheets: those in their cells, and then of each its
- * objects' and its pages', in the order they are first shown. An object or a
- * place on the page whose picture is missing (never expected) is left out of
+ * objects' and its pages' and the one behind the cells, in the order they are first shown. An object or a
+ * place whose picture is missing (never expected) is left out of
  * `entries`, the worksheets as they are written, rather than written as a
  * reference the reader would reject.
  */
@@ -34,6 +34,9 @@ export function shownImages(
     if (kept && kept.length !== pictures?.length) {
       entry.pageSetup = { ...entry.pageSetup, pictures: kept };
     }
+    if (!isHere({ image: entry.background })) {
+      delete entry.background;
+    }
   }
   return images.entries(shown);
 }
@@ -45,9 +48,10 @@ export function renameImages(entry: RsfWorksheetData, renamed: Map<string, strin
   }
   const named = <T extends { image?: string }>(own: T): T =>
     own.image !== undefined && renamed.has(own.image) ? { ...own, image: renamed.get(own.image) } : own;
-  const { objects, pageSetup } = entry;
+  const { objects, pageSetup, background } = entry;
   return {
     ...entry,
+    ...(background !== undefined && { background: named({ image: background }).image }),
     ...(objects && { objects: objects.map(named) }),
     ...(pageSetup?.pictures && { pageSetup: { ...pageSetup, pictures: pageSetup.pictures.map(named) } }),
   };

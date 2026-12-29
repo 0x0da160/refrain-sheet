@@ -19,6 +19,7 @@ import {
   type ChartSpec,
   type ChartType,
   colorsCategories,
+  fillOf,
   hasDates,
   hasExtras,
   hasLegend,
@@ -28,7 +29,10 @@ import {
   hasShares,
   isRound,
   isSource,
+  hasOppositeValues,
+  hasTable,
   labelAt,
+  labelLookOf,
   labelPartsIn,
   labelPartsOf,
   labelPlaceOf,
@@ -45,13 +49,16 @@ import {
 import type { ChartAxis, LabelPart } from '../../../workbook/chart/axes';
 import { dateUnitOf } from '../../../workbook/chart/dates';
 import { lineOf } from '../../../workbook/chart/lines';
+import type { ChartTable } from '../../../workbook/chart/looks';
+import type { DrawnFill } from '../../../workbook/shape/fills';
 import type { NumberFormat } from '../../../workbook/cell/style';
 import type { DisplayLanguageId } from '../../../workbook/display-language';
 import { cellCount } from '../area';
+import { drawnFillXml, solidXml as solid } from '../drawn-fill';
 import { takeApart } from '../raw-xml';
 import { errorsXml, linksXml, trendsXml } from './extras';
 import { lineXml, smoothXml } from './lines';
-import { USUAL_GAP, USUAL_HOLE } from './looks';
+import { TABLE_FLAGS, USUAL_GAP, USUAL_HOLE } from './looks';
 import { axisFormat, codeOf, impliedPlace, LABEL_FLAGS, labelFormat, PLACES, UNIT_NAMES } from './numbers';
 import { GROUPINGS, LEGEND_PLACES } from './read';
 import { POINT_PARTS, SIZES } from './layout';
@@ -94,9 +101,6 @@ interface Chart {
 export const val = (name: string, value: string | number | boolean): string =>
   tag(`c:${name}`, { val: value === false ? '0' : value });
 
-export const solid = (color: string): string =>
-  `<a:solidFill>${tag('a:srgbClr', { val: color.slice(1).toUpperCase() })}</a:solidFill>`;
-
 /**
  * The chart part, or null when the chart has no data to show.
  * `sheetName` gives a worksheet's name in the file, by its id. One that is
@@ -126,13 +130,12 @@ export function chartXml<S extends ChartSheet>(
   });
   const names = legendCount(spec, data.series.length, data.categories.length);
   const legend = hasLegend(spec, names) ? legendXml(spec) : '';
-  const behind = spec.card?.plot;
   return (
     `<c:chartSpace xmlns:c="${CHART_NS}" xmlns:a="${DRAWING_NS}"><c:roundedCorners val="0"/><c:chart>` +
     (spec.title ? titleXml(spec.title, headingSize(spec)) : '') +
     val('autoTitleDeleted', !spec.title) +
     (isDeep(spec, data.series.length) ? viewXml(spec) : '') +
-    `<c:plotArea><c:layout/>${plot}${behind ? `<c:spPr>${paintXml(behind)}</c:spPr>` : ''}</c:plotArea>${legend}` +
+    `<c:plotArea><c:layout/>${plot}${tableXml(spec)}${plotLook(spec)}</c:plotArea>${legend}` +
     `${val('plotVisOnly', spec.shownOnly === true)}${val('dispBlanksAs', spec.blanks ?? 'gap')}</c:chart>` +
     takeApart(spaceXml(spec))
       .children.map(({ xml }) => xml)
@@ -141,12 +144,26 @@ export function chartXml<S extends ChartSheet>(
   );
 }
 
+/** What is behind the marks. */
+function plotLook({ card, plotFill }: ChartSpec): string {
+  const own = paintXml(card?.plot, plotFill);
+  return own === '' ? '' : `<c:spPr>${own}</c:spPr>`;
+}
+
+/** The values as a table below the plot. */
+export const tableXml = (spec: ChartSpec): string =>
+  spec.table && hasTable(spec)
+    ? `<c:dTable>${Object.entries(TABLE_FLAGS)
+        .map(([key, name]) => val(name, spec.table![key as keyof ChartTable] === true))
+        .join('')}</c:dTable>`
+    : '';
+
 /** The looks of a whole chart, in an element that has nothing else: its card, and all of its texts. */
 export function spaceXml(spec: ChartSpec): string {
   const { fill, line, ink } = spec.card ?? {};
   const card =
-    fill || line
-      ? `<c:spPr>${paintXml(fill)}${line ? `<a:ln w="9525">${paintXml(line)}</a:ln>` : ''}</c:spPr>`
+    fill || spec.cardFill || line
+      ? `<c:spPr>${paintXml(fill, spec.cardFill)}${line ? `<a:ln w="9525">${paintXml(line)}</a:ln>` : ''}</c:spPr>`
       : '';
   return `<c:chartSpace>${card}${textsXml(textSize(spec), ink)}</c:chartSpace>`;
 }
@@ -156,9 +173,9 @@ export const textsXml = (size: number, ink?: string): string =>
   `<c:txPr><a:bodyPr/><a:lstStyle/><a:p><a:pPr><a:defRPr sz="${size}">${ink ? solid(ink) : ''}</a:defRPr>` +
   '</a:pPr><a:endParaRPr/></a:p></c:txPr>';
 
-/** What something is filled with: a color, nothing, or as usual when that is left out. */
-const paintXml = (color: string | undefined): string =>
-  color === undefined ? '' : color === 'none' ? '<a:noFill/>' : solid(color);
+/** What something is filled with: a color, or `fill` in place of it, nothing, or as usual when both are left out. */
+const paintXml = (color: string | undefined, fill?: DrawnFill): string =>
+  color === undefined && fill === undefined ? '' : drawnFillXml(color ?? '#ffffff', fill);
 
 /** How far a pie with depth is turned. */
 export const rotationXml = ({ slices }: ChartSpec): string => val('rotY', Math.round(slices?.start ?? 0));
@@ -349,18 +366,14 @@ function keptPlaces({ series }: ChartSpec, data: ChartData, i: number): string[]
 
 const hasNames = ({ categories }: ChartSeries): boolean => categories !== undefined;
 
-/** What the series number `i` is filled with, or a value of it, in `color` (`none`: nothing). */
-export function fillXml(spec: ChartSpec, i: number, color: string): string {
-  const clear = clearness(spec, seriesType(spec, i));
-  return color === 'none' || clear === 0
-    ? paintXml(color)
-    : `<a:solidFill><a:srgbClr val="${color.slice(1).toUpperCase()}">${tag('a:alpha', { val: Math.round((100 - clear) * 1000) })}</a:srgbClr></a:solidFill>`;
-}
+/** What the series number `i` is filled with, or a value of it: `color` (`none`: nothing), or `fill` in place of it. */
+export const fillXml = (spec: ChartSpec, i: number, color: string, fill?: DrawnFill): string =>
+  drawnFillXml(color, fill, clearness(spec, seriesType(spec, i)));
 
 /** The colors of the series number `i`, or those of its slices, one for each category. */
 function seriesLook(spec: ChartSpec, i: number, { series, categories }: ChartData): string {
   const color = solid(chartColor(spec, i));
-  const fill = fillXml(spec, i, paintOf(spec, series.length, i));
+  const fill = fillXml(spec, i, paintOf(spec, series.length, i), fillOf(spec, i));
   const type = seriesType(spec, i);
   if (colorsCategories(spec, series.length)) {
     // The colors of slices that are not there now are for those that come with more cells.
@@ -390,17 +403,17 @@ function sliceXml(spec: ChartSpec, n: number): string {
   return (
     `<c:dPt>${val('idx', n)}${isRound(spec.type) ? '' : val('invertIfNegative', false)}${val('bubble3D', false)}` +
     `${apart > 0 ? val('explosion', Math.round(apart)) : ''}` +
-    `<c:spPr>${isPainted ? solid(chartColor(spec, n)) : '<a:noFill/>'}${line}</c:spPr></c:dPt>`
+    `<c:spPr>${drawnFillXml(isPainted ? chartColor(spec, n) : 'none', fillOf(spec, n))}${line}</c:spPr></c:dPt>`
   );
 }
 
 /** The values of the series number `i` that have a color of their own. */
 const pointsXml = (spec: ChartSpec, i: number): string =>
   (spec.points?.[i] ?? [])
-    .flatMap(({ at, color }) => (color === undefined ? [] : [pointXml(spec, i, at, color)]))
+    .flatMap(({ at, color, fill }) => (color === undefined ? [] : [pointXml(spec, i, at, color, fill)]))
     .join('');
 
-function pointXml(spec: ChartSpec, i: number, at: number, color: string): string {
+function pointXml(spec: ChartSpec, i: number, at: number, color: string, fill?: DrawnFill): string {
   const type = seriesType(spec, i);
   if (type === 'line' || type === 'scatter' || (type === 'radar' && !isFilled(spec))) {
     // A value without a mark has its part of the line in its color.
@@ -409,7 +422,7 @@ function pointXml(spec: ChartSpec, i: number, at: number, color: string): string
     return `<c:dPt>${val('idx', at)}${marker}${val('bubble3D', false)}${look.marker === 'none' ? line : ''}</c:dPt>`;
   }
   const inverted = type === 'area' || type === 'radar' ? '' : val('invertIfNegative', false);
-  return `<c:dPt>${val('idx', at)}${inverted}${val('bubble3D', false)}<c:spPr>${fillXml(spec, i, color)}</c:spPr></c:dPt>`;
+  return `<c:dPt>${val('idx', at)}${inverted}${val('bubble3D', false)}<c:spPr>${fillXml(spec, i, color, fill)}</c:spPr></c:dPt>`;
 }
 
 const LABEL_NAMES = [
@@ -436,7 +449,7 @@ function labelXml(
   const at = place && !isImplied && !(isBody && type !== 'pie') ? val('dLblPos', PLACES[place]) : '';
   const shown = parts.map((part) => LABEL_FLAGS[part]);
   return (
-    (parts.length > 0 ? labelFormat(spec, parts, language) : '') +
+    (parts.length > 0 ? labelFormat(labelLookOf(spec, i), parts, language) : '') +
     at +
     LABEL_NAMES.map((name) => val(name, shown.includes(name))).join('')
   );
@@ -455,7 +468,7 @@ export function labelsXml(spec: ChartSpec, count: number, i: number, language: D
       typeof said === 'string'
         ? `<c:tx><c:rich><a:bodyPr/><a:lstStyle/><a:p><a:r><a:t>${escapeXml(said)}</a:t></a:r></a:p></c:rich></c:tx>`
         : '';
-    const shown = typeof said === 'string' ? labelPartsIn(spec) : said;
+    const shown = typeof said === 'string' ? labelPartsIn(spec, i) : said;
     return [
       `<c:dLbl>${val('idx', at)}` +
         `${label === false ? val('delete', true) : text + labelXml(spec, i, shown, isBody, language)}</c:dLbl>`,
@@ -626,6 +639,14 @@ export function unitXml({ unit }: ChartAxis = {}): string {
   return `<c:dispUnits>${name ? val('builtInUnit', name) : val('custUnit', unit)}<c:dispUnitsLbl/></c:dispUnits>`;
 }
 
+/** Whether the values stand where the categories end, which is at the left or below when these run backwards. */
+export const crossesAtEnd = (spec: ChartSpec, count: number): boolean =>
+  (directionOf(spec) === 'maxMin') !== hasOppositeValues(spec, count);
+
+/** Where along the values the lower axis has its names, which is below the plot unless they are to be on top. */
+export const namesPlace = ({ xAxis, yAxis }: ChartSpec): 'low' | 'high' =>
+  (yAxis?.reverse === true) === (xAxis?.opposite === true) ? 'low' : 'high';
+
 /** The axes of the chart, or its second ones, whose categories are not shown again. */
 function axisPair({ spec, data, cells, language }: Chart, isSecond: boolean): string {
   const { categories, values } = AXES[isSecond ? 1 : 0];
@@ -640,16 +661,16 @@ function axisPair({ spec, data, cells, language }: Chart, isSecond: boolean): st
   const end = (other: number, labels: string, crosses: string): string =>
     `${val('majorTickMark', 'none')}${val('minorTickMark', 'none')}` +
     `${val('tickLblPos', labels)}${line}${val('crossAx', other)}${val('crosses', crosses)}`;
-  // The values stand at the left or below, which is where the categories end when they run backwards. The
-  // second ones are at the other side.
-  const crosses = (directionOf(spec) === 'minMax') !== isSecond ? 'autoZero' : 'max';
+  // The second values are at the other side.
+  const crosses = crossesAtEnd(spec, count) === isSecond ? 'autoZero' : 'max';
   const valueAxis = (): string =>
-    `<c:valAx>${start(values, scalingXml('minMax', own), hidden === true, lies ? 'b' : isSecond ? 'r' : 'l')}` +
+    `<c:valAx>${start(values, scalingXml(own.reverse ? 'maxMin' : 'minMax', own), hidden === true, lies ? 'b' : isSecond ? 'r' : 'l')}` +
     (isSecond ? '' : linesXml(own)) +
     title(isSecond ? spec.y2Title : spec.yTitle) +
     `${valueFormat(spec, count, isSecond, language, data)}${end(categories, 'nextTo', crosses)}` +
     `${crossBetween(spec, count)}${stepXml(own)}${unitXml(own)}</c:valAx>`;
   const isNameless = isSecond || spec.xAxis?.hidden === true;
+  const below = namesPlace(spec);
   const numbers = cells.flatMap(({ stored }) => (Array.isArray(stored) ? [] : [stored]));
   const linked = numbers[0]?.format ?? data.series[0]?.xFormat;
   if (hasPlaces(spec.type)) {
@@ -658,7 +679,7 @@ function axisPair({ spec, data, cells, language }: Chart, isSecond: boolean): st
       `<c:valAx>${start(categories, scalingXml(directionOf(spec), spec.xAxis), isNameless, 'b')}` +
       (isSecond ? '' : linesXml(spec.xAxis)) +
       title(isSecond ? undefined : spec.xTitle) +
-      `${namesFormat(spec, language, linked)}${end(values, 'low', 'autoZero')}` +
+      `${namesFormat(spec, language, linked)}${end(values, below, 'autoZero')}` +
       `${crossBetween(spec, count)}${stepXml(spec.xAxis)}${unitXml(spec.xAxis)}</c:valAx>${valueAxis()}`
     );
   }
@@ -668,7 +689,7 @@ function axisPair({ spec, data, cells, language }: Chart, isSecond: boolean): st
     `<c:${name}>${start(categories, val('orientation', directionOf(spec)), isNameless, lies ? 'l' : 'b')}` +
     (hasLines && !isSecond ? GRID_LINES : '') +
     title(isSecond ? undefined : spec.xTitle) +
-    `${namesFormat(spec, language, linked)}${end(values, 'low', 'autoZero')}` +
+    `${namesFormat(spec, language, linked)}${end(values, below, 'autoZero')}` +
     `${val('auto', false)}${name === 'catAx' ? val('lblAlgn', 'ctr') : ''}${val('lblOffset', 100)}` +
     `${name === 'dateAx' ? val('baseTimeUnit', dateUnitOf(data.dates ?? [])) : ''}</c:${name}>${valueAxis()}`
   );

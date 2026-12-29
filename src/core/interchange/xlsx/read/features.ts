@@ -20,7 +20,7 @@ import { chartFrom1904 } from '../chart/days-1904';
 import { readChart } from '../chart/read';
 import { sheetColor } from '../color';
 import type { ReadComment } from './comments';
-import type { ReadObject } from './drawing';
+import { pictureOf, type ReadObject } from './drawing';
 import { readFilter } from './filter';
 import { tellLeftOut } from './left-out';
 import { readLinks } from './links';
@@ -181,12 +181,29 @@ export function addFeatures(ctx: FeatureContext, sheets: readonly LoadedSheet[])
     const page = { parts, titles, palette: ctx.styles.palette, isChart: source.isChart };
     const setup = readPageSetup(page, sheet.rowCount, sheet.columnCount);
     sheet.pageSetup = withPagePictures(setup, parts, { ...ctx, path: source.path, sheet: sheet.name });
+    sheet.background = source.isChart ? undefined : backgroundOf(ctx, loaded, pictures);
     sheet.objects = buildObjects(ctx, loaded, cells, pictures);
     addLinks(ctx, loaded);
     const pivots = ctx.pack.rels(source.path).filter(({ type }) => type === 'pivottable').length;
     ctx.losses.add('pivotTable', sheet.name, -1, -1, pivots);
-    tellLeftOut(ctx.losses, parts, sheet.name);
+    tellLeftOut(ctx.losses, parts, sheet);
   }
+}
+
+/** The picture behind the worksheet's cells, put among the workbook's; undefined when it has none the app can show. */
+function backgroundOf(
+  { pack, doc, pictures }: FeatureContext,
+  { source, builder }: LoadedSheet,
+  used: Map<SheetImage, string>,
+): string | undefined {
+  const part = pack.partOf(source.path, builder.parts.get('picture')?.[0]?.attrs.id);
+  const picture = part === null ? null : pictureOf(part, { pack, pictures });
+  if (!picture || doc.images.size >= MAX_FILE_IMAGES) {
+    return undefined;
+  }
+  const id = used.get(picture) ?? doc.images.add(picture);
+  used.set(picture, id);
+  return id;
 }
 
 function applyView(sheet: Worksheet, views: XmlNode | undefined): void {

@@ -9,6 +9,8 @@ import {
   hasShares,
   isBar,
   labelAt,
+  pointColor,
+  pointFill,
   reachesEdges,
   seriesOn,
   seriesType,
@@ -148,6 +150,12 @@ export const inBands = ({ spec, data, bands: { count } }: Drawing, n: number): n
 export function labelOf({ spec, data, words }: Drawing, si: number, i: number): string {
   const own = labelAt(spec, si, i);
   return typeof own === 'string' ? own : labelTexts(spec, data, si, i, 0, own, words).join(' ');
+}
+
+/** What the mark of the value `i` of the series `si` is filled with. */
+export function pointPaint({ spec, data, f }: Drawing, si: number, i: number): string {
+  const count = data.series.length;
+  return f.paint(pointColor(spec, count, si, i), pointFill(spec, count, si, i));
 }
 
 /** What the mark of the value `i` of the series `si` says when it is pointed at. */

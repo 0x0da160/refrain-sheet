@@ -31,6 +31,7 @@ import {
   paintField,
   select,
   seriesNames,
+  withOne,
   withSetting,
 } from './fields';
 
@@ -57,7 +58,8 @@ function colorFields(ctx: ChartPanelContext): HTMLElement[] {
         ...(spec.unpainted ?? []).filter((own) => own !== i),
         ...(color === 'none' ? [i] : []),
       ].sort((a, b) => a - b);
-      const next = withSetting(spec, 'unpainted', unpainted.length > 0 ? unpainted : undefined);
+      const plain = withSetting(spec, 'fills', withOne(spec.fills, i, null));
+      const next = withSetting(plain, 'unpainted', unpainted.length > 0 ? unpainted : undefined);
       if (color === 'none') {
         ctx.apply(next);
         return;

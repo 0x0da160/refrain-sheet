@@ -3295,7 +3295,7 @@
   "dialog.jsonTable.after.title": "読み込んだあと",
   "dialog.jsonTable.after.body": "新しいRSFスプレッドシートとして開きます。**元のJSONファイルは変更しません**。\nJSONファイルに戻すには「ファイル > 書き出し > JSONとして書き出す…」を選びます。1行目の値がキーになります。\n表にせず、JSONのテキストのまま編集するときは「ファイル > 開く…」で開きます。",
   "dialog.jsonTable.note.encoding": "JSONファイルの文字コードは `UTF-8` にします。ほかの文字コードのファイルは、文字化けするか、読み込めません。",
-  "dialog.jsonTable.note.digits": "16桁以上の数値は、下の桁が変わることがあります。会員番号のようにそのまま残す値は、`\"1234567890123456\"` のように引用符で囲みます。",
+  "dialog.jsonTable.note.digits": "16桁以上の整数と、`\"00123\"` のように引用符で囲んだ番号は、すべての桁を残して、文字列として入ります。文字列は計算に入りません。小数の末尾の0は表示されません。`1.50` は `1.5` になります。",
   "dialog.jsonlInvalid.title": "JSONLとして開けません",
   "dialog.jsonlInvalid.message": "「{name}」を表として表示できません: {reason}",
   "jsonlProblem.line": "{line}行目が、1つのJSONオブジェクトになっていません。",

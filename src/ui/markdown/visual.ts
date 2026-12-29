@@ -25,7 +25,7 @@
  * The parts around the editor are in their own modules: reading a block back
  * from the page and the block kinds (`visual-blocks.ts`), the bold,
  * italic and code marks on a selection (`visual-marks.ts`) and the link
- * (`visual-link.ts`), moving a
+ * (`text-link.ts`), moving a
  * block by its grip or a held finger (`visual-move.ts`), a checklist
  * item's box (`visual-tasks.ts`), the cells of a table (`table-cells.ts`),
  * and Find's matches (`formatted-find.ts`).
@@ -56,7 +56,7 @@ import { blockKind, convertBlock, HEADING_LEVEL, markdownOf, readBlock, splitAtC
 import type { MarkdownBlockKind } from '../../core/markdown/block-kinds';
 import type { MarkdownPickedBlock } from '../../app/ports/markdown-port';
 import { markAround, markedThroughout, textOffset, toggleMarkOver, type InlineMark } from './visual-marks';
-import { LinkTool } from './visual-link';
+import { LinkTool } from './text-link';
 import { FormattedFind } from './formatted-find';
 import { GripDrag, HoldToMove } from './visual-move';
 import { cellOfTable, nameEmptyHeadings, placeInTable } from './table-cells';

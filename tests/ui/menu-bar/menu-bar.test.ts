@@ -106,6 +106,7 @@ describe('menu-bar submenus', () => {
       t('menu.edit.copyAsBacklogNoHeader'),
       t('menu.edit.copyAsBacklogHeaderRow'),
       t('menu.edit.copyAsBacklogHeaderCol'),
+      t('menu.markdown.copyAs'),
     ]);
     expect(submenus()[0].contains(document.activeElement)).toBe(true);
 

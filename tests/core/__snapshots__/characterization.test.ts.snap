@@ -84,6 +84,7 @@ exports[`core export surface > keeps every core module exporting the same names 
     "rangeToTextTable",
     "rangeToTsv",
     "rangeToValueMatrix",
+    "tsvCell",
   ],
   "col-offset-index": [
     "ColOffsetIndex",

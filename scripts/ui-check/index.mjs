@@ -28,7 +28,9 @@
 // runs the comparison check (scripts/ui-check/comparison.mjs): the two sides of
 // a comparison stay at the same place while it is scrolled. The home-width check
 // (scripts/ui-check/home-width.mjs) opens phone pages of its own: the home
-// screen does not scroll sideways.
+// screen does not scroll sideways. So does the Markdown tables check
+// (scripts/ui-check/markdown-tables.mjs), for a desktop, a tablet and a phone:
+// the columns of a wide table stay readable, and one can be copied.
 //
 //   npm run build   # dist/ must already exist
 //   npm run ui:check
@@ -46,6 +48,7 @@ import { checkOpening } from './opening.mjs';
 import { checkCodeLines } from './code-lines.mjs';
 import { checkComparison } from './comparison.mjs';
 import { checkHomeWidth } from './home-width.mjs';
+import { checkMarkdownTables } from './markdown-tables.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const indexHtml = join(root, 'dist', 'index.html');
@@ -118,6 +121,7 @@ try {
     await comparePage.waitForSelector('.menu-bar', { state: 'attached', timeout: 10_000 });
     errors.push(...(await checkComparison(comparePage)));
     errors.push(...(await checkHomeWidth(browser, pathToFileURL(indexHtml).href)));
+    errors.push(...(await checkMarkdownTables(browser, pathToFileURL(indexHtml).href)));
   }
 } finally {
   await browser.close();

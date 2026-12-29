@@ -45,6 +45,9 @@ really is internal, rather than inventing an entry to satisfy it.
 - A JSON file that lists objects can be edited as a table and saved into the same file: open it, then choose Edit as Table on the toolbar or in Format > JSON and YAML. Saving rewrites only the values you changed, and keeps the order of the keys, the indentation and every digit. An object or a list inside a value shows as JSON in its cell. The table can also be exported as JSONL.
 - Undo and Redo go on past a save, in every kind of file. After saving, Undo still takes back what you did before, deleted rows included, and the file shows as having unsaved changes until you save again. In a CSV file, undoing everything and saving gives the original file back byte for byte. Closing the file still ends it.
 - Rows and columns can be added to a Markdown table and deleted from it in the formatted view: click in a cell and choose Table Rows & Columns on the toolbar or above the table. Insert > Rows & Columns works there too, and Ctrl+Enter adds a row below.
+- A table, or any other block, of a Markdown document can be copied from the formatted view: as a table that goes into the cells of a spreadsheet, as Markdown or in Backlog notation. The button is above each block, and Copy Table or Document As… on the toolbar and in Edit > Copy As also copies the whole document. It works in a protected file too. Codes such as 007 are marked as text, so that a spreadsheet keeps their zeros.
+- The width of the text in the formatted view of a Markdown document can be changed: drag either edge of the text, or choose Narrow, Standard, Wide or Full Width in View > Markdown > Text Width…. A double-click on the edge goes back to the standard width.
+- A Markdown table that is wider than the text can be fitted to it, widened and scrolled sideways, or enlarged in a window: choose Table View… above the table, on the toolbar or in View > Markdown.
 - Password-protected .xlsx files can be opened: type the password when the app asks. Saving writes your changes into the same file, which keeps its password. The password itself is not stored.
 - When you change cells that a pivot table of an .xlsx file summarizes and save the file, Excel refreshes the pivot table the next time it opens the file. In the app the pivot table still shows the values it had.
 - .xlsx files that count dates from 1904, as files from old versions for the Mac do, are saved into directly. Before, they opened as a new .rsf file.
@@ -58,6 +61,8 @@ really is internal, rather than inventing an entry to satisfy it.
 - The samples on the home screen and in Help > Open a Sample are new: the papers of a small café, from its sales, regulars and stock to its meeting notes and the notice on its door. They are made like the files people really work with, refer to each other, and are meant to be fun to read.
 - The Getting Started guide on the home screen is now the book icon at the end of the line under the logo.
 - When you edit a comment with replies in an .xlsx file, the replies stay replies, with their authors and times. Before, all of it was saved as one note. To add a reply, start a new line with the name of someone who has already commented in the file, such as "Ann: Thanks".
+
+- Wide Markdown tables in the formatted view are easier to read. Each column gets room by how much text it has, so short labels stay on one line and long text is no longer squeezed. A table with too many columns to read scrolls sideways by itself, on a phone too.
 
 ### Removed
 

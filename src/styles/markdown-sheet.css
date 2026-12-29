@@ -119,7 +119,7 @@
   /* Formatted editing never scrolls sideways on a phone. A long line of code
      wraps inside its block, and a long word (a URL, inline code, a table cell)
      breaks where it must; a table with too many columns to read scrolls in a
-     frame of its own (markdown-widths.css). A worksheet with wrap turned off (Alt+Z) keeps its
+     frame of its own (document-widths.css). A worksheet with wrap turned off (Alt+Z) keeps its
      sideways scrolling: `.text-sheet-nowrap` sets `text-wrap-mode: nowrap` on
      its blocks, which wins over the wrap set here. */
   .markdown-sheet-view .markdown-visual {

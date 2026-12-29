@@ -43,7 +43,7 @@
 @import './markdown-sheet.css';
 @import './markdown-panes.css';
 @import './markdown-themes.css';
-@import './markdown-widths.css';
+@import './document-widths.css';
 
 /* What opens over it or beside it. */
 @import './context-menu.css';

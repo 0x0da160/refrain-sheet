@@ -6,6 +6,9 @@ sources:
   - resource: ../../src/app/clipboard-controller.ts
   - resource: ../../src/app/commands/paste-fill.ts
   - resource: ../../src/app/commands/fill.ts
+  - resource: ../../src/app/commands/markdown-view.ts
+  - resource: ../../src/core/markdown/formatted-copy.ts
+  - resource: ../../src/core/markdown/backlog.ts
 status: stable
 generated:
   by: claude-code/claude-sonnet-5
@@ -69,6 +72,37 @@ system clipboard, leaving hidden rows out:
 The formatters are pure (`rangeToTextTable` in `src/core/clipboard.ts`).
 The table formats are left out of the CSV-only minimal edition, like Copy
 Image.
+
+## Copying from a Markdown document
+
+**Copy Table or Document As…** (`markdown.copyAs`: Edit > Copy As, the
+toolbar, and the copy button above every block of the formatted view) asks in
+a small list what to copy, the picked block or the whole document, and as what
+(`src/app/commands/markdown-view.ts`). The picked block is the one that holds
+the caret or was last pressed, so it works in a protected file, where nothing
+takes the caret. In the Markdown text there is only the document to copy.
+
+- **Formatted**, called Table on a table (`src/core/markdown/formatted-copy.ts`),
+  puts two forms on the clipboard. The plain text is tab-separated, which every
+  spreadsheet reads. The HTML beside it is what a spreadsheet takes when there
+  is one, and a word processor or a mail keeps the marks, links and lists of.
+  Only the HTML can say that a cell is text: codes with zeros in front, numbers
+  with 16 digits or more and text that would be a formula carry
+  `mso-number-format:'\@'` (Excel) and `data-sheets-value` (Google Sheets;
+  LibreOffice reads it too). Other numbers and dates are left for the
+  spreadsheet to read as such. A line break in a cell is marked
+  `mso-data-placement:same-cell`, without which Excel starts a new row at it.
+- **Markdown** is the source lines exactly as they are written.
+- **Backlog Notation** (`src/core/markdown/backlog.ts`) follows Backlog's help
+  page: the first row of a table is its header (`|h`), a line break in a cell
+  is `&br;`, and a `|` becomes `｜`. Text that would be read as notation is
+  escaped, and what the notation has no sign for (code inside a line, a
+  column's alignment, a rule) becomes plain text or is left out.
+
+A document's frontmatter is left out of the formatted and the Backlog copy.
+The clipboard is written by the browser's copy command first and by the async
+Clipboard API where that does nothing (`src/app/clipboard-write.ts`): the
+command works on a page opened from a file and hands the HTML over unchanged.
 
 ## Paste Special
 

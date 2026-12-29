@@ -187,6 +187,35 @@ describe('MarkdownVisualEditor', () => {
       expect(tool(visual, 1, 'delete').getAttribute('aria-label')).toBe('Delete Block');
     });
 
+    it('offers copying on every block but a rule, and the tools of a table on a table', () => {
+      const { visual } = editor('Text\n\n---\n\n| a |\n|---|');
+      const names = (index: number): string[] =>
+        [...blocks(visual)[index].closest('.markdown-visual-row')!.querySelectorAll('button')]
+          .map((button) => button.getAttribute('aria-label') ?? '')
+          .filter((name) => !/Move|Add|Delete/.test(name));
+      expect(names(0)).toEqual(['Copy Block…']);
+      expect(names(1)).toEqual([]);
+      expect(names(2)).toEqual(['Copy Table…', 'Table View…', 'Table Rows & Columns…']);
+    });
+
+    it('picks the block of a pressed tool, as it is now', () => {
+      const { visual } = editor();
+      const onTool = vi.fn();
+      visual.onTool = onTool;
+      type(blocks(visual)[3].querySelector('td')!, '2');
+      tool(visual, 3, 'copy').click();
+      expect(onTool).toHaveBeenCalledWith('markdown.copyAs', tool(visual, 3, 'copy'));
+      const picked = visual.pickedBlock()!;
+      expect(picked.block.type).toBe('table');
+      expect(picked.source).toBe('| a |\n| --- |\n| 2 |');
+      // The empty paragraph at the end has nothing to copy, and a new document has no picked block.
+      blocks(visual)[4].dispatchEvent(new Event('pointerdown', { bubbles: true }));
+      expect(visual.pickedBlock()).toBeNull();
+      tool(visual, 1, 'copy').click();
+      visual.load('Other');
+      expect(visual.pickedBlock()).toBeNull();
+    });
+
     it('moves a block down and up, keeping every other line', () => {
       const { visual, changes } = editor();
       tool(visual, 1, 'down').click();

@@ -9,12 +9,16 @@ import {
   deleteUserMarkdownTheme,
   findMarkdownTheme,
   getMarkdownLineSpacing,
+  getMarkdownTableView,
+  getMarkdownTextWidth,
   getMarkdownTheme,
   getMarkdownThemeId,
   getUserMarkdownThemes,
   listMarkdownThemes,
   MAX_USER_MARKDOWN_THEMES,
   setMarkdownLineSpacing,
+  setMarkdownTableView,
+  setMarkdownTextWidth,
   setMarkdownThemeId,
   updateUserMarkdownTheme,
 } from '../../src/app/markdown-theme';
@@ -22,6 +26,7 @@ import { setLocale } from '../../src/app/i18n';
 import {
   builtInMarkdownTheme,
   MARKDOWN_THEME_FILE_TYPE,
+  MARKDOWN_THEME_RANGES,
   parseMarkdownThemeFile,
   serializeMarkdownTheme,
 } from '../../src/core/markdown/theme';
@@ -29,6 +34,7 @@ import { stubUi } from '../support/stub-ui';
 
 const CHOSEN = 'refrain-csv-html.markdownTheme';
 const OWN = 'refrain-csv-html.markdownThemes';
+const WIDTH = 'refrain-csv-html.markdownTextWidth';
 const SPACING = 'refrain-csv-html.markdownLineSpacing';
 
 beforeEach(() => {
@@ -48,6 +54,27 @@ describe('the chosen Markdown theme', () => {
     expect(localStorage.getItem(CHOSEN)).toBe('docs');
     setMarkdownThemeId('standard');
     expect(localStorage.getItem(CHOSEN)).toBeNull();
+  });
+
+  it('keeps the text width and how tables are shown apart from the theme, their usual ones as no choice', () => {
+    expect([getMarkdownTextWidth(), getMarkdownTableView()]).toEqual(['standard', 'fit']);
+    setMarkdownTextWidth('wide');
+    setMarkdownTableView('scroll');
+    setMarkdownThemeId('docs');
+    expect([getMarkdownTextWidth(), getMarkdownTableView()]).toEqual(['wide', 'scroll']);
+    setMarkdownTextWidth(52.5);
+    expect(getMarkdownTextWidth()).toBe(52.5);
+    setMarkdownThemeId('standard');
+    setMarkdownTextWidth('standard');
+    setMarkdownTableView('fit');
+    expect(localStorage.length).toBe(0);
+  });
+
+  it('reads a stored width it cannot use as the standard one, and one out of range as the nearest', () => {
+    localStorage.setItem(WIDTH, 'huge');
+    expect(getMarkdownTextWidth()).toBe('standard');
+    localStorage.setItem(WIDTH, '9999');
+    expect(getMarkdownTextWidth()).toBe(MARKDOWN_THEME_RANGES.measure.max);
   });
 
   it('keeps the line spacing apart from the theme, and the standard one as no choice', () => {

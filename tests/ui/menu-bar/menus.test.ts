@@ -170,6 +170,7 @@ describe('menus by what they act on (design system D-54)', () => {
       'edit.copyAsBacklog',
       'edit.copyAsBacklogHeaderRow',
       'edit.copyAsBacklogHeaderCol',
+      'markdown.copyAs',
     ]);
     expect(commandsIn(submenuOf(edit, 'menu.edit.pasteSpecial'))).toEqual([
       'edit.pasteValues',

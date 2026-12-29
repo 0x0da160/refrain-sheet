@@ -95,7 +95,8 @@ bundle:
   a table too. A save rewrites only the values you edited.
 - **Markdown, JSON, YAML, and text files.** They open directly in their
   editors and save back to the same file. Markdown can be edited as it looks,
-  with find and replace in that view, display themes, and a line spacing;
+  with find and replace in that view, display themes, and a line spacing and
+  text width of your own, and its tables can be copied into a spreadsheet;
   JSON and YAML have colored keys and values, marked syntax errors, and a
   tree view.
 - **Import and export.** CSV, TSV, JSON, JSON Lines, and XLSX import and

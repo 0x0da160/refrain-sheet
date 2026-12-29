@@ -85,7 +85,8 @@ function tableCellHtml(tag: 'th' | 'td', cell: readonly MarkdownInline[], align:
     ...(asText ? [`mso-number-format:'\\@'`] : []),
   ].join(';');
   const attributes = [
-    ...(style === '' ? [] : [` style="${escapeHtml(style)}"`]),
+    // Fixed words only, with the quotes as Excel writes them.
+    ...(style === '' ? [] : [` style="${style}"`]),
     // 2 is Google Sheets' number for a text value.
     ...(asText ? [` data-sheets-value="${escapeHtml(JSON.stringify({ 1: 2, 2: text }))}"`] : []),
   ].join('');

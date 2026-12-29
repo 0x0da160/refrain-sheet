@@ -518,6 +518,45 @@ export const STATES = [
     act: (app) => app.click('.app-toolbar [data-command="markdown.lineSpacing"]', 'Line Spacing'),
   },
   {
+    id: 'markdown-text-width',
+    group: 'dialogs',
+    title: 'Markdown: Text Width… under its button',
+    doc: 'markdown',
+    sizes: ['desktop', 'laptop', 'tablet'],
+    act: (app) => app.click('.app-toolbar [data-command="markdown.textWidth"]', 'Text Width'),
+  },
+  {
+    id: 'markdown-table-view',
+    group: 'dialogs',
+    title: 'Markdown: Table View… under its button, for the table with the caret',
+    doc: 'markdown',
+    act: async (app) => {
+      await app.click('.markdown-visual td', 'a cell');
+      await app.click('.app-toolbar [data-command="markdown.tableView"]', 'Table View');
+    },
+  },
+  {
+    id: 'markdown-table-window',
+    group: 'dialogs',
+    title: 'Markdown: a table in a window of its own',
+    doc: 'markdown',
+    act: async (app) => {
+      await app.click('.markdown-visual td', 'a cell');
+      await app.click('.markdown-visual-row:focus-within .markdown-block-view', 'Table View');
+      await app.click('.markdown-table-view-popover [role="menuitem"]', 'Enlarge');
+    },
+  },
+  {
+    id: 'markdown-copy-as',
+    group: 'dialogs',
+    title: 'Markdown: Copy Table… under the tool of a table',
+    doc: 'markdown',
+    act: async (app) => {
+      await app.click('.markdown-visual td', 'a cell');
+      await app.click('.markdown-visual-row:focus-within .markdown-block-copy', 'Copy Table');
+    },
+  },
+  {
     id: 'markdown-find',
     group: 'documents',
     title: 'Markdown: Find marks its matches in the formatted view',

@@ -67,7 +67,7 @@ const EXCEPTIONS = [
  */
 const NOT_PARTS = new Set(
   (
-    'app-toolbar find-strip formula-bar menu-bar sheet-bar source-problem-bar status-bar tab-bar ' +
+    'edit-row edit-tools find-strip formula-bar menu-bar sheet-bar source-problem-bar status-bar tab-bar ' +
     'markdown-visual-row ui-icon active current collapsed dragging drop-after drop-before drop-into ' +
     'error has-color is-active number primary selected strong warn'
   ).split(' '),

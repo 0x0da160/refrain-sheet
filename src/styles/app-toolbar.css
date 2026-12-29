@@ -1,9 +1,9 @@
 /* SPDX-License-Identifier: MIT */
 
 /* ---------- Main toolbar (src/ui/app-toolbar.ts) ----------
-   One row of icon buttons above the formula bar; it scrolls sideways on a
-   narrow screen rather than wrapping. The groups are set apart by room, not
-   by a rule. */
+   One row of icon buttons beside the formula bar (edit-row.css); it scrolls
+   sideways on a narrow screen rather than wrapping. The groups are set apart
+   by room, not by a rule. */
 
 .app-toolbar {
   display: flex;
@@ -19,10 +19,6 @@
   color: var(--fg-muted);
   padding: 0 var(--space-2);
   font-size: var(--text-caption);
-}
-
-#app.welcome-mode .app-toolbar {
-  display: none;
 }
 
 /* Touch: a larger tap area around each icon. It is drawn in the toolbar's
@@ -44,31 +40,9 @@
   width: var(--space-1-5);
 }
 
-.app-toolbar-spacer {
-  flex: 1;
-}
-
-/* Which kind of document this arrangement is for (D-52). It is the first
-   thing to go when the bar runs out of room: the box shrinks, and its text
-   wraps onto a second line the box does not show (after the zero-width
-   first item), so it never pushes a button out of reach. */
-.app-toolbar-scene {
-  display: flex;
-  flex: 0 1 auto;
-  flex-wrap: wrap;
-  align-content: flex-start;
-  min-width: 0;
-  height: var(--leading-caption);
-  overflow: hidden;
-  margin-inline: var(--space-2);
-  line-height: var(--leading-caption);
-  white-space: nowrap;
-}
-
-.app-toolbar-scene::before {
-  content: '';
-  width: 0;
-  height: 100%;
+/* Last in the row, a group of its own. */
+.app-toolbar-customize {
+  margin-inline-start: var(--space-1-5);
 }
 
 /* View > Customize Status Bar… (src/ui/dialogs/status-bar-customize.ts):

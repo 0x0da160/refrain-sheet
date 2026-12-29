@@ -10,7 +10,7 @@ import type { AppState } from '../../../src/app/state';
 import type { CellRange } from '../../../src/core/clipboard';
 import { DEFAULT_PRINT_SETTINGS, type PrintSettings } from '../../../src/core/print-layout';
 import { parsePrintArea } from '../../../src/core/workbook/print-area';
-import { COL_WIDTH, Grid, ROW_HEAD_WIDTH, ROW_HEIGHT } from '../../../src/ui/grid';
+import { COL_WIDTH, Grid, MIN_ROW_HEAD_WIDTH, ROW_HEIGHT } from '../../../src/ui/grid';
 import { printTab } from '../../../src/ui/print/view';
 import { openRsfSheet } from '../../support/command-sheet';
 
@@ -60,7 +60,7 @@ describe('merged cells in the grid', () => {
     const [cell] = merged();
     expect(cell.textContent).toBe('Title');
     expect({ ...cell.dataset }).toMatchObject({ row: '2', col: '1', bottom: '3', right: '3' });
-    expect(cell.style.left).toBe(`${ROW_HEAD_WIDTH + COL_WIDTH}px`);
+    expect(cell.style.left).toBe(`${MIN_ROW_HEAD_WIDTH + COL_WIDTH}px`);
     expect(cell.style.width).toBe(`${3 * COL_WIDTH}px`);
     expect(cell.closest<HTMLElement>('.merge-row')!.style.height).toBe(`${2 * ROW_HEIGHT}px`);
     expect(all('.vcell').some((other) => other.textContent === 'covered')).toBe(false);

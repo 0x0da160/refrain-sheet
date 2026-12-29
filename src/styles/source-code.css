@@ -363,10 +363,10 @@
 }
 
 /* ---------- Where the caret is (`ui/data-path-bar.ts`) ----------
-   At the start of the line under the editor: the keys from the top down to
-   the caret's, in the editor's key and number colours. When the line is
-   short the earlier keys shorten first, so the caret's own key stays
-   readable; the full path is the crumbs' tooltip. */
+   In the status bar: the keys from the top down to the caret's, in the
+   editor's key and number colours. When the bar is short the earlier keys
+   shorten first, so the caret's own key stays readable; the full path is the
+   crumbs' tooltip. */
 .data-path {
   --focus-offset: var(--focus-inset);
 
@@ -374,7 +374,7 @@
   flex: 0 1 auto;
   align-items: center;
   gap: var(--space-1);
-  min-width: 4em;
+  min-width: 6em;
 }
 
 .data-path-crumbs {

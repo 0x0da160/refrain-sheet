@@ -165,8 +165,9 @@ describe('StatusBar groups and Details (design system D-55)', () => {
       'status-group status-group-edit',
     ]);
     const documentGroup = statusBar.element.querySelector('.status-group-document')!;
-    // The kind and the format; the size and engine are under Details by default.
-    expect(documentGroup.textContent).toBe('CSVUTF-8 · Comma · LF');
+    // The format; the size and engine are under Details by default, and so is
+    // the kind, which the file's tab says already.
+    expect(documentGroup.textContent).toBe('UTF-8 · Comma · LF');
     expect(statusBar.element.textContent).not.toContain('Engine');
     expect(statusBar.element.textContent).not.toContain('bytes');
     // The version is in Details and About, not in the bar.
@@ -184,6 +185,7 @@ describe('StatusBar groups and Details (design system D-55)', () => {
     );
     const tab = state.addTab('n.csv', doc('1\n2\n'), null);
     state.setSelection(tab, { row: 1, col: 0 }, { row: 0, col: 0 });
+    setStatusItemPlace('engine', 'bar');
     const statusBar = new StatusBar(
       state,
       () => undefined,
@@ -213,7 +215,7 @@ describe('StatusBar groups and Details (design system D-55)', () => {
         await Promise.resolve();
       };
       await rendered();
-      // Kind, format, figure, protection, zoom and Details (jsdom has no full screen).
+      // Format, engine, figure, protection, zoom and Details (jsdom has no full screen).
       expect(shown()).toBe(6);
       expect(madeWay()).toEqual([]);
       width = 260;
@@ -221,8 +223,8 @@ describe('StatusBar groups and Details (design system D-55)', () => {
       expect(madeWay()).toEqual(['status-zoom']);
       width = 160;
       await rendered();
-      // Then the file's items, from the right end: the format before the kind.
-      expect(madeWay()).toEqual(['doc-kind', 'bar-button', 'status-zoom']);
+      // Then the file's items, from the right end: the engine before the format.
+      expect(madeWay()).toEqual(['bar-button', 'engine-tag', 'status-zoom']);
       // The figure, protection and Details stay.
       expect(statusBar.element.querySelector('.status-figure')?.closest('.status-made-way')).toBeNull();
       statusBar.element.querySelector<HTMLButtonElement>('.status-more')!.click();
@@ -234,6 +236,7 @@ describe('StatusBar groups and Details (design system D-55)', () => {
       expect(madeWay()).toEqual([]);
     } finally {
       rects.mockRestore();
+      resetStatusItems();
     }
   });
 
@@ -275,7 +278,9 @@ describe('StatusBar items, zoom, full screen and protection', () => {
     const documentGroup = statusBar.element.querySelector('.status-group-document')!;
     expect(documentGroup.textContent).toMatch(/^Engine: (WASM|JS)$/);
     const more = statusBar.element.querySelector<HTMLButtonElement>('.status-more')!;
-    expect(more.classList.contains('status-chip')).toBe(true);
+    // An icon alone, named for a screen reader and by its tooltip.
+    expect(more.textContent).toBe('');
+    expect(more.getAttribute('aria-label')).toBe(t('status.details'));
     more.click();
     const popover = document.querySelector('.status-details-popover')!;
     // Every file detail in one table, wherever each is set to show: the format in full.
@@ -306,7 +311,7 @@ describe('StatusBar items, zoom, full screen and protection', () => {
     setStatusItemPlace('engine', 'bar');
     statusBar.render();
     const documentGroup = statusBar.element.querySelector('.status-group-document')!;
-    expect([...documentGroup.children].map((item) => item.textContent)).toEqual(['JSONL', 'UTF-8 · LF']);
+    expect([...documentGroup.children].map((item) => item.textContent)).toEqual(['UTF-8 · LF']);
     expect(documentGroup.querySelector('button.status-format')).toBeNull();
     statusBar.element.querySelector<HTMLButtonElement>('.status-more')!.click();
     const names = tableRows(document.querySelector('.status-details-popover')!).map(([name]) => name);
@@ -336,8 +341,19 @@ describe('StatusBar items, zoom, full screen and protection', () => {
 
     state.editCell(tab, 0, 0, `${text}!`);
     statusBar.render();
-    statusBar.element.querySelector<HTMLButtonElement>('button.status-unsaved')!.click();
-    expect(run).toHaveBeenCalledWith('file.compareSaved');
+    const compare = statusBar.element.querySelector<HTMLButtonElement>('button.status-unsaved')!;
+    expect(compare.getAttribute('aria-label')).toBe(t('menu.file.compareSaved'));
+    expect(compare.textContent).toBe('');
+    compare.click();
+    expect(run).toHaveBeenCalledExactlyOnceWith('file.compareSaved');
+
+    // Details offers it too, where it says that there are unsaved changes.
+    statusBar.element.querySelector<HTMLButtonElement>('.status-more')!.click();
+    [...document.querySelectorAll<HTMLButtonElement>('.status-details-popover .status-table-action')]
+      .find((button) => button.textContent === t('status.unsaved'))!
+      .click();
+    expect(run).toHaveBeenCalledTimes(2);
+    expect(run).toHaveBeenLastCalledWith('file.compareSaved');
   });
 
   it('opens Save with Options from the CSV format chip', async () => {
@@ -394,18 +410,17 @@ describe('StatusBar items, zoom, full screen and protection', () => {
     state.editCell(tab, 0, 1, '9');
     statusBar.render();
     expect(chip().textContent).toBe('1 edited cells, 1 deleted rows');
-    expect(statusBar.element.textContent).toContain(t('status.unsaved'));
+    // The dot on the file's tab says so, and Details does.
+    expect(statusBar.element.textContent).not.toContain(t('status.unsaved'));
     // Undo past a save: the row is one the file does not have, the cell one it has another value for.
     const edited = asCsv(tab.doc);
     state.tableSaved(tab, savedDocument(edited, saved(edited)), null);
     statusBar.render();
     expect(statusBar.element.querySelector('button.status-edits')).toBeNull();
-    expect(statusBar.element.textContent).not.toContain(t('status.unsaved'));
     state.undo(tab);
     state.undo(tab);
     statusBar.render();
     expect(chip().textContent).toBe('1 edited cells, 1 rows brought back');
-    expect(statusBar.element.textContent).toContain(t('status.unsaved'));
     setStatusItemPlace('edits', 'details');
   });
 
@@ -426,12 +441,14 @@ describe('StatusBar items, zoom, full screen and protection', () => {
   it('shows the bar items in the order arranged, within their group', () => {
     localStorage.clear();
     const { statusBar } = withCommands();
+    setStatusItemPlace('kind', 'bar');
+    statusBar.render();
     const text = (): string => statusBar.element.querySelector('.status-group-document')!.textContent ?? '';
     expect(text()).toBe('CSVUTF-8 · Comma · LF');
     setStatusItemOrder(['format', ...STATUS_ITEMS.filter((id) => id !== 'format')]);
     statusBar.render();
     expect(text()).toBe('UTF-8 · Comma · LFCSV');
-    setStatusItemOrder(null);
+    resetStatusItems();
   });
 
   it('reads a saved order, ignoring unknown items and placing missing ones by default', () => {
@@ -451,9 +468,8 @@ describe('StatusBar items, zoom, full screen and protection', () => {
 
   it('keeps the places in this browser, ignoring anything unreadable', () => {
     localStorage.clear();
-    // The defaults (design system D-55): the counts, size and engine under Details.
+    // The defaults (design system D-55, D-98): the kind, counts, size and engine under Details.
     expect(STATUS_ITEMS.filter((id) => getStatusItemPlace(id) === 'bar')).toEqual([
-      'kind',
       'format',
       'filter',
       'sort',
@@ -464,14 +480,11 @@ describe('StatusBar items, zoom, full screen and protection', () => {
     expect(getStatusItemPlace('size')).toBe('bar');
     setStatusItemPlace('size', 'details');
     expect(localStorage.getItem('refrain-csv-html.statusItems')).toBeNull();
-    localStorage.setItem(
-      'refrain-csv-html.statusItems',
-      '{"size":"nowhere","kind":"details","encoding":"bar"}',
-    );
+    localStorage.setItem('refrain-csv-html.statusItems', '{"size":"nowhere","kind":"bar","encoding":"bar"}');
     expect(getStatusItemPlace('size')).toBe('details');
-    expect(getStatusItemPlace('kind')).toBe('details');
-    localStorage.setItem('refrain-csv-html.statusItems', 'not json');
     expect(getStatusItemPlace('kind')).toBe('bar');
+    localStorage.setItem('refrain-csv-html.statusItems', 'not json');
+    expect(getStatusItemPlace('kind')).toBe('details');
     resetStatusItems();
     expect(localStorage.getItem('refrain-csv-html.statusItems')).toBeNull();
   });
@@ -520,7 +533,7 @@ describe('StatusBar items, zoom, full screen and protection', () => {
     expect(select.value).toBe('80');
   });
 
-  it('shows protection as one chip that flips between Protected and Editing', () => {
+  it('says a protected file is, and is a pencil alone while the file can be edited', () => {
     const { state, tab, toggle, statusBar } = withCommands();
     state.setReadOnly(tab, true);
     statusBar.render();
@@ -537,7 +550,9 @@ describe('StatusBar items, zoom, full screen and protection', () => {
     statusBar.render();
     const edit = statusBar.element.querySelector<HTMLButtonElement>('.status-protect')!;
     expect(edit.classList.contains('status-protect-edit')).toBe(true);
-    expect(edit.textContent).toBe(t('status.editing'));
+    expect(edit.textContent).toBe('');
+    expect(edit.getAttribute('aria-label')).toBe(t('status.editing'));
+    expect(edit.dataset.tooltip).toContain(t('status.protect.protectTitle'));
     edit.click();
     expect(toggle).toHaveBeenCalledTimes(2);
   });
@@ -584,9 +599,10 @@ describe('View > Customize Status Bar…', () => {
       [...document.querySelectorAll('[data-place="bar"] [data-item]')].map((n) =>
         n.getAttribute('data-item')!,
       );
-    expect(bar().slice(0, 2)).toEqual(['kind', 'format']);
-    document.querySelector<HTMLButtonElement>('[data-item="format"] [data-control="up"]')!.click();
-    expect(bar().slice(0, 2)).toEqual(['format', 'kind']);
-    expect(getStatusItemOrder().slice(0, 2)).toEqual(['format', 'kind']);
+    expect(bar().slice(0, 2)).toEqual(['format', 'filter']);
+    document.querySelector<HTMLButtonElement>('[data-item="filter"] [data-control="up"]')!.click();
+    expect(bar().slice(0, 2)).toEqual(['filter', 'format']);
+    const order = getStatusItemOrder();
+    expect(order.indexOf('filter')).toBeLessThan(order.indexOf('format'));
   });
 });

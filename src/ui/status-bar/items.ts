@@ -5,14 +5,14 @@
  * of edited cells, which lists them before and after. Each is a chip while
  * its command can run, and plain text otherwise.
  */
-import { Check } from 'lucide';
+import { Check, FileDiff } from 'lucide';
 import type { CommandId } from '../../app/commands';
 import { t } from '../../app/i18n';
 import type { LosslessDocument } from '../../core/csv/lossless-document';
 import { el } from '../dom';
 import { createIcon } from '../icon';
 import { csvFormatRows, delimiterKey, lineEndingLabel } from './format';
-import { barButton } from '../components/button';
+import { barButton, iconButton } from '../components/button';
 import { tooltipAttrs } from '../tooltip';
 
 /** What the status bar's own controls (format, zoom, full screen, Details) run. */
@@ -100,10 +100,29 @@ export function editsItem(doc: LosslessDocument, commands: StatusBarCommands | n
   return commandItem(editsText(doc), 'status-edits', reviewEditsAction(), commands);
 }
 
-/** Unsaved changes: for a text file, a chip that shows them beside the saved file. */
-export function unsavedItem(commands: StatusBarCommands | null): HTMLElement {
-  const action: DetailAction = { command: 'file.compareSaved', hint: t('status.unsaved.compare') };
-  return commandItem(t('status.unsaved'), 'status-unsaved', action, commands);
+/** Showing a text file's unsaved changes beside the saved file. */
+export function compareSavedAction(): DetailAction {
+  return { command: 'file.compareSaved', hint: t('status.unsaved.compare') };
+}
+
+/**
+ * An icon that shows a text file's unsaved changes, or null while there are
+ * none to show. The file's tab says that there are some (design system D-98).
+ */
+export function unsavedItem(commands: StatusBarCommands | null): HTMLElement | null {
+  const { command, hint } = compareSavedAction();
+  if (!commands?.isEnabled(command)) {
+    return null;
+  }
+  const label = t('menu.file.compareSaved');
+  return iconButton({
+    label,
+    icon: FileDiff,
+    small: true,
+    className: 'status-unsaved',
+    tooltip: `${label}\n${hint}`,
+    onClick: () => void commands.run(command),
+  });
 }
 
 /** Says that some bytes of the file are no character in its encoding. */

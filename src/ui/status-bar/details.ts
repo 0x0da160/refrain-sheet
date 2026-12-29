@@ -16,7 +16,7 @@ import type { RsfDocument } from '../../core/rsf/document';
 import type { CaretPosition } from '../../core/text-editing';
 import { el } from '../dom';
 import { csvFormatRows, formatFileSize, lineEndingLabel, textLineEndingLabel } from './format';
-import { reviewEditsAction, type DetailAction, type StatusBarCommands } from './items';
+import { compareSavedAction, reviewEditsAction, type DetailAction, type StatusBarCommands } from './items';
 import { linkButton } from '../components/button';
 import { VERSION_COMMAND, versionHint } from '../version-item';
 
@@ -133,7 +133,9 @@ export function fileDetails(state: AppState, tab: Tab, caret: CaretPosition | nu
         [t('status.detail.location'), locationText(tab)],
         [t('status.detail.kind'), kindText(tab)],
         ...(size === null ? [] : [[t('status.detail.size'), formatFileSize(size)] as const]),
-        ...(doc.isDirty ? [[t('status.detail.changes'), t('status.unsaved')] as const] : []),
+        ...(doc.isDirty
+          ? [[t('status.detail.changes'), t('status.unsaved'), compareSavedAction()] as const]
+          : []),
       ],
     },
     { title: t('status.detail.format'), rows: formatRows(tab) },

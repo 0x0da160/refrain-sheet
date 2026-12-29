@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-import { CircleAlert, CircleCheck } from 'lucide';
+import { CircleAlert } from 'lucide';
 import { t } from '../../app/i18n';
 import type { SourceProblem } from '../../core/source/validation';
 import { el } from '../dom';
@@ -7,9 +7,10 @@ import { createIcon } from '../icon';
 import { textButton } from '../components/button';
 
 /**
- * The syntax-check line under a JSON or YAML worksheet's editor: either "no
- * syntax errors" or the first error with its line and column, and a button
- * that puts the caret on it. It re-checks on its own shortly after each
+ * The syntax-check line under a JSON or YAML worksheet's editor: the first
+ * error with its line and column, and a button that puts the caret on it. A
+ * text without an error has no line (design system D-100); only a screen
+ * reader is told that there is none. It re-checks on its own shortly after each
  * edit (a burst of typing is checked once) and at once when the editor loses
  * focus, independent of the preview: the preview render is cancelled when an
  * edit commits, and the check used to ride it, so an error typed just before
@@ -50,7 +51,6 @@ export function problemText(problem: SourceProblem): string {
 
 export class SourceProblemBar {
   readonly element: HTMLElement;
-  private readonly icon: HTMLElement;
   private readonly text: HTMLElement;
   private readonly goTo: HTMLButtonElement;
   private problem: SourceProblem | null = null;
@@ -63,15 +63,16 @@ export class SourceProblemBar {
     private readonly validKey: string,
     private readonly hooks: SourceProblemHooks = {},
   ) {
-    this.icon = el('span', { className: 'source-problem-icon' });
+    const icon = el('span', { className: 'source-problem-icon' }, [
+      createIcon(CircleAlert, 'source-problem-glyph', 14),
+    ]);
     this.text = el('span', { className: 'source-problem-text' });
     this.goTo = textButton({ label: t('sourceCheck.goTo'), small: true, className: 'source-problem-goto' });
     this.goTo.addEventListener('click', () => this.revealProblem());
-    // Only the check's result is a live region: the owning view may put more
-    // on this line (where the caret is), which must not be read out each time
-    // the caret moves.
+    // Out of sight rather than hidden while there is no error: a live region
+    // is only read out when it was there before its words changed.
     this.element = el('div', { className: 'source-problem-bar' }, [
-      el('span', { className: 'source-problem-status', attrs: { role: 'status' } }, [this.icon, this.text]),
+      el('span', { className: 'source-problem-status', attrs: { role: 'status' } }, [icon, this.text]),
       this.goTo,
     ]);
     this.textarea.addEventListener('input', () => this.scheduleCheck());
@@ -103,19 +104,19 @@ export class SourceProblemBar {
     }
     const problem = this.validate(this.textarea.value);
     this.problem = problem;
-    this.hooks.onCheck?.(problem);
     this.element.classList.toggle('has-problem', problem !== null);
+    this.element.classList.toggle('visually-hidden', problem === null);
     this.goTo.hidden = problem === null;
-    this.icon.replaceChildren(createIcon(problem ? CircleAlert : CircleCheck, 'source-problem-glyph', 14));
-    if (!problem) {
+    if (problem) {
+      const where = problemText(problem);
+      this.text.textContent =
+        problem.count > 1 ? `${where} ${t('sourceCheck.moreErrors', { n: problem.count - 1 })}` : where;
+      this.text.dataset.tooltip = this.text.textContent;
+    } else {
       this.text.textContent = t(this.validKey);
       delete this.text.dataset.tooltip;
-      return;
     }
-    const where = problemText(problem);
-    this.text.textContent =
-      problem.count > 1 ? `${where} ${t('sourceCheck.moreErrors', { n: problem.count - 1 })}` : where;
-    this.text.dataset.tooltip = this.text.textContent;
+    this.hooks.onCheck?.(problem);
   }
 
   /** Put the caret on the error and bring it into view (Go to Error, and Check Syntax). */

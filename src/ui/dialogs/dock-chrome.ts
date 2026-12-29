@@ -6,9 +6,17 @@
  * phone, the action bar below (see `src/ui/dialogs/side-panel.ts`).
  */
 
-/** The live height of the status bar (always visible, even in welcome mode). */
-function statusBarHeight(): number {
-  return document.querySelector('.status-bar')?.getBoundingClientRect().height ?? 0;
+/**
+ * The live height of the row under the sheet: the worksheet tabs and the
+ * status bar, beside each other or, on a phone, one over the other. With the
+ * tabs in a column beside the grid (View > Sheet Tabs on the Left) the row
+ * has no box of its own (`foot-row.css`), and only the status bar is under
+ * the sheet.
+ */
+function footRowHeight(): number {
+  const row = document.querySelector('.foot-row');
+  const under = row && getComputedStyle(row).display === 'contents' ? row.querySelector('.status-bar') : row;
+  return under?.getBoundingClientRect().height ?? 0;
 }
 
 /** The live height of the phone's action bar below the status bar (0 where it is hidden: wider than a phone). */
@@ -25,7 +33,7 @@ function actionBarHeight(): number {
 export function bottomChromeInset(): number {
   const app = document.getElementById('app');
   const padding = app ? Number.parseFloat(getComputedStyle(app).paddingBottom) || 0 : 0;
-  return sheetBarHeight() + statusBarHeight() + actionBarHeight() + padding;
+  return footRowHeight() + actionBarHeight() + padding;
 }
 
 /**
@@ -39,16 +47,4 @@ export function bottomChromeInset(): number {
 export function topChromeInset(): number {
   const content = document.getElementById('app-content');
   return content ? Math.max(0, content.getBoundingClientRect().top) : 0;
-}
-
-/** The live height of the worksheet tab strip (0 when hidden, e.g. a plain
- * CSV document, which has no worksheet strip, or the welcome screen). Also 0
- * when the strip stands as a column beside the grid (View > Sheet Tabs on
- * the Left): it then takes no height from the bottom edge. */
-function sheetBarHeight(): number {
-  const bar = document.querySelector<HTMLElement>('.sheet-bar');
-  if (!bar || bar.hidden || getComputedStyle(bar).flexDirection === 'column') {
-    return 0;
-  }
-  return bar.getBoundingClientRect().height;
 }

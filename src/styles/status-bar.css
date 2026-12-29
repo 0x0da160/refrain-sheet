@@ -52,7 +52,7 @@
   padding: 0 var(--space-2);
 }
 
-/* What a save has just rewritten, in the place of "Unsaved changes". */
+/* What a save has just rewritten. */
 .status-bar .status-saved {
   display: inline-flex;
   align-items: center;
@@ -96,9 +96,9 @@
   font-weight: var(--weight-bold);
 }
 
-/* Protection: "Protected" with an amber lock, "Editing" with a pencil. The
-   icon and the word carry it, not the colour alone (design system D-55). A
-   click flips it. */
+/* Protection: "Protected" with an amber lock, or a pencil alone while the
+   file can be edited. The icon carries it, not the colour alone (design
+   system D-55, D-98). A click flips it. */
 .status-bar .status-protect-on > .ui-icon {
   color: var(--warning-text);
 }
@@ -117,18 +117,6 @@
 /* In the bar the extra height reaches into its padding, so the bar keeps its height. */
 .status-bar :is(.icon-button, .status-zoom-select) {
   margin-block: calc(-1 * var(--space-0-5));
-}
-
-/* No sheet tabs (a CSV file): the rule under the sheet goes on the status
-   bar. A phone has the action bar in between (mobile-layout.css). */
-.status-bar {
-  border-top: var(--stroke-thin) solid transparent;
-}
-
-@media (width > 43.75em) {
-  #app.no-sheet-tabs:not(.welcome-mode) .status-bar {
-    border-top-color: var(--border-shell);
-  }
 }
 
 /* Sized by its lines, so at the right end of the bar it flips to the left

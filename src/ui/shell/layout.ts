@@ -20,17 +20,24 @@ export function mountLayout(
     s.yamlSheetView.element,
     s.textSheetView.element,
   ]);
-  // Everything between the two tab strips (formula bar, welcome
-  // screen, the protection and notes banners, the small find bar, the sheet itself) lives in `#app-content`: a top/bottom-docked
-  // side panel reserves space by padding this element rather than
-  // `#app-body`, so it insets below the book tab strip and above the
-  // worksheet tab strip instead of covering either of them (see
-  // `applySidePanelPosition`, `src/ui/dialogs/side-panel.ts`, #399/#541).
-  const appContent = el('div', { className: 'app-content', attrs: { id: 'app-content' } }, [
-    s.toolbar.element,
+  // One row where it fits (src/styles/edit-row.css, design system D-96): the
+  // formula bar, then Start Editing and the toolbar. What the protection
+  // banner asks is shown over the toolbar.
+  const editRow = el('div', { className: 'edit-row' }, [
     s.formulaBar.element,
-    s.welcome.element,
     s.protectionBanner.element,
+    el('div', { className: 'edit-tools' }, [s.protectionBanner.startButton, s.toolbar.element]),
+  ]);
+  // Everything between the two tab strips (the row above, the welcome
+  // screen, the banners, the small find bar, the sheet itself) lives in
+  // `#app-content`: a top/bottom-docked side panel reserves space by padding
+  // this element rather than `#app-body`, so it insets below the book tab
+  // strip and above the worksheet tab strip instead of covering either of
+  // them (see `applySidePanelPosition`, `src/ui/dialogs/side-panel.ts`,
+  // #399/#541).
+  const appContent = el('div', { className: 'app-content', attrs: { id: 'app-content' } }, [
+    editRow,
+    s.welcome.element,
     s.notesBanner.element,
     s.routineBanner.element,
     s.typeColorsBanner.element,
@@ -41,7 +48,8 @@ export function mountLayout(
   const appBody = el('div', { className: 'app-body', attrs: { id: 'app-body' } }, [
     s.tabBar.element,
     appContent,
-    s.sheetBar.element,
+    // One row on a desktop: the worksheet tabs, then the status bar (src/styles/foot-row.css, D-97).
+    el('div', { className: 'foot-row' }, [s.sheetBar.element, s.statusBar.element]),
     s.findBar.element,
     s.commentsPanel.element,
     s.validationCheckPanel.element,
@@ -55,7 +63,8 @@ export function mountLayout(
   ]);
   // The phone hides the menu bar and shows the action bar at the bottom,
   // below the status bar (D-56); desktop-width CSS hides the action bar.
-  app.append(s.menuBar.element, appBody, s.statusBar.element, s.actionBar.element);
+  app.append(s.menuBar.element, appBody, s.actionBar.element);
+  s.statusBar.followWidthOf(app);
   // Document tabs share the menu bar's row whenever they fit (#596).
   installShellLayout();
 

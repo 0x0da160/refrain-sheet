@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 import { isWorkbook } from '../../core/editor-document';
+import { isPhoneWidth } from '../../app/phone-layout';
 import type { AppState, Tab } from '../../app/state';
 import { hiddenSpansOf, unseenCols, unseenRows } from '../../app/state/hidden-lines';
 import { mergesOf } from '../../app/state/merged-cells';
@@ -13,14 +14,24 @@ import type { Worksheet } from '../../core/workbook/worksheet';
 import type { Around } from './range-outline';
 import { drawnGroups } from './group-marks';
 import {
+  CELL_TEXT_SIZE,
   COL_WIDTH,
   GROUP_LANE,
   GROUP_LANE_TOUCH,
+  MIN_ROW_HEAD_WIDTH,
+  PHONE_CELL_TEXT_SIZE,
   ROW_HEAD_WIDTH,
   ROW_HEIGHT,
   WRAP_LINE_HEIGHT,
   WRAP_VERTICAL_PAD,
 } from './geometry';
+
+/** A digit's width against the size of the text, in the widest of the fonts a sheet can have. */
+const DIGIT_EM = 0.66;
+/** A cell's padding on both sides and its line, at 100% zoom. */
+const HEAD_PADDING = 13;
+/** The button on a row number next to hidden rows (`.head-hidden` in grid.css), and a gap. */
+const HIDDEN_MARK_ROOM = 20;
 
 /** Cached column-offset index plus the state it was built from, for invalidation. */
 interface ColOffsetCache {
@@ -306,9 +317,19 @@ export class GridMetrics {
     return levels === 0 ? 0 : levels * this.groupLane(tab);
   }
 
-  /** Zoomed row-header width in px. */
+  /**
+   * Zoomed row-header width in px: what the last row's number needs (design
+   * system D-101), with room beside it for the button of the rows hidden by
+   * hand, and the groups.
+   */
   headW(tab: Tab): number {
-    return Math.round(ROW_HEAD_WIDTH * this.zoomOf(tab)) + this.groupRoom(tab, 'row');
+    const zoom = this.zoomOf(tab);
+    const text = Math.max(CELL_TEXT_SIZE * zoom, isPhoneWidth() ? PHONE_CELL_TEXT_SIZE : 0);
+    const digits = String(tab.doc.rowCount).length;
+    const numbers = Math.max(MIN_ROW_HEAD_WIDTH * zoom, HEAD_PADDING * zoom + digits * DIGIT_EM * text);
+    const widest = ROW_HEAD_WIDTH * (text / CELL_TEXT_SIZE);
+    const hiddenMark = hiddenSpansOf(tab, 'row').length > 0 ? HIDDEN_MARK_ROOM : 0;
+    return Math.round(Math.min(numbers, widest)) + hiddenMark + this.groupRoom(tab, 'row');
   }
 
   /** Height of the column header in px: a single line, and the groups over it. */

@@ -14,13 +14,6 @@
   line-height: 1.5;
 }
 
-.data-tree-tools {
-  display: flex;
-  justify-content: flex-end;
-  gap: var(--space-1);
-  padding-block: var(--space-1);
-}
-
 /* The tree in the text's fixed-pitch face; the note above it in the UI's. */
 .data-tree-body {
   font-family: var(--font-code);

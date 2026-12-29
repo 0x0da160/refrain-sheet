@@ -86,7 +86,9 @@ click. `tests/ui/context-menu.test.ts` holds this.
 
 ## The action search
 
-A field after the menu names, always shown on a desktop, finds a command by
+A field after the menu names, always shown on a desktop (as an icon where the
+document tabs need its room, see
+[tabs-and-worksheet-strip.md](tabs-and-worksheet-strip.md)), finds a command by
 name, for a person who knows what they want but not where it lives. It is
 `src/ui/menu-bar/action-search.ts` (`ActionSearch`), owned by `MenuBar` and
 kept outside the `menubar` role: the field is a `combobox` whose results are

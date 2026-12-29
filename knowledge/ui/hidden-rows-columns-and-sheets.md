@@ -32,7 +32,9 @@ something is hidden, and what is hidden is still part of the file**:
 - Row numbers and column letters keep counting, and a double line with a small
   button marks where some are missing (`hidden-marks.ts`). The button names
   them and shows them again. It is on the header after them, or on the last one
-  when they end the sheet.
+  when they end the sheet. The row numbers' column, otherwise as wide as the last
+  row's number needs (`GridMetrics.headW`, design system D-101), has room for the
+  button only while rows are hidden.
 - Formulas read hidden cells, and a selection that spans them includes them:
   copying, pasting, clearing and formatting reach them. This is where they
   differ from the rows a filter hides, which are left out of all of that

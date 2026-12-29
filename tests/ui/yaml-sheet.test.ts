@@ -70,9 +70,7 @@ describe('YamlSheetView', () => {
 
   it('opens and closes the preview with the Preview command; × closes it too', async () => {
     const { view, commands } = setup();
-    expect(
-      view.element.querySelector('button:not(.source-problem-goto, .data-path-copy), input, select'),
-    ).toBeNull();
+    expect(view.element.querySelector('button:not(.source-problem-goto), input, select')).toBeNull();
 
     await commands.run('view.preview');
     expect(view.panelElement.hidden).toBe(true);

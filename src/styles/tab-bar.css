@@ -46,11 +46,12 @@
    not the tabs share their row (on their own row, the menu names still sit
    at the right end). `updateShellLayout` (src/ui/shell/tab-row-fit.ts) sets
    `.tabs-in-menu-row` on `#app` only while at least 240px is left beside
-   the logotype, the menu names and the action search — a narrow window,
+   the logotype, the menu names and the action search, which is an icon where
+   its field would leave less (menu-bar.css) — a narrow window,
    such as a tablet held upright, or one narrowed by a left/right-docked
    side panel, keeps the tabs on their own row. `#app` becomes a grid and
    `.app-body` steps aside (`display: contents`) so its children — the tab
-   strip, `#app-content`, the worksheet strip — are placed directly. The
+   strip, `#app-content`, the row under the sheet — are placed directly. The
    menu bar spans the first row and lays out its own parts on `#app`'s
    columns (a subgrid), keeping its background and bottom rule across the
    row; the tab strip is placed over its empty middle column, and the rest
@@ -72,7 +73,7 @@
        sheet-bar.css), 3 the document tabs, 4 the menu names, 5 the action
        search. */
     grid-template-columns: auto auto minmax(0, 1fr) auto auto;
-    grid-template-rows: auto minmax(0, 1fr) auto auto;
+    grid-template-rows: auto minmax(0, 1fr) auto;
   }
 
   #app.tabs-in-menu-row .app-body {
@@ -110,13 +111,8 @@
     grid-column: 1 / -1;
   }
 
-  #app.tabs-in-menu-row .sheet-bar {
+  #app.tabs-in-menu-row .foot-row {
     grid-row: 3;
-    grid-column: 1 / -1;
-  }
-
-  #app.tabs-in-menu-row .status-bar {
-    grid-row: 4;
     grid-column: 1 / -1;
   }
 }

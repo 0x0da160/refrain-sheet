@@ -35,8 +35,7 @@
 }
 
 /* What belongs to a file is not shown while a comparison is in front. */
-#app.compare-mode
-  :is(.formula-bar, .app-toolbar, .find-panel, .find-strip, .main-row, .sheet-bar, .comments-panel) {
+#app.compare-mode :is(.find-panel, .find-strip, .main-row, .sheet-bar, .comments-panel) {
   display: none;
 }
 

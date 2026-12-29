@@ -1,11 +1,10 @@
 // SPDX-License-Identifier: MIT
 // @vitest-environment jsdom
 /**
- * The protection banner above the table and the first keystroke into a
- * protected file (design system D-57): an opened file starts protected, the
- * banner says so and offers Start Editing, and an edit refused because the
- * file is protected never opens a dialog. The banner stands out instead,
- * Enter (or the button) starts editing and makes the edit, and Esc or
+ * Start Editing and the first keystroke into a protected file (design system
+ * D-57, D-96): an opened file starts protected, a button beside the toolbar
+ * starts editing, and an edit refused because the file is protected never
+ * opens a dialog. A banner over the toolbar asks instead: Enter (or the button) starts editing and makes the edit, and Esc or
  * anything else keeps the file protected. Text typed into a protected cell
  * stays in the cell editor until the person decides.
  */
@@ -56,7 +55,7 @@ function setupBanner() {
     }
   });
   const banner = new ProtectionBanner(state, turnOff);
-  document.body.append(banner.element);
+  document.body.append(banner.element, banner.startButton);
   state.subscribe(() => banner.render());
   installBanner(banner);
   const tab = state.addTab('sales.csv', doc('a,b\n1,2\n'), null, true);
@@ -81,7 +80,7 @@ function setupGrid() {
   installProtectedWarning(state, ui);
   Object.defineProperty(grid.element, 'clientHeight', { value: 400, configurable: true });
   Object.defineProperty(grid.element, 'clientWidth', { value: 800, configurable: true });
-  document.body.append(banner.element, grid.element);
+  document.body.append(banner.element, banner.startButton, grid.element);
   installBanner(banner);
   // As the shell refreshes them (`subscribeSurfaces`): another document, or
   // a change to the tab's protection, closes the cell editor.
@@ -126,39 +125,52 @@ afterEach(() => {
   cleanups = [];
 });
 
-describe('the protection banner', () => {
-  it('shows above a protected file and says it opened protected', () => {
+describe('the protection banner and the Start Editing button', () => {
+  it('offers Start Editing for a protected file, without a banner', () => {
     const { banner } = setupBanner();
-    expect(banner.element.hidden).toBe(false);
-    expect(banner.element.textContent).toContain(t('protection.opened'));
-    expect(banner.element.querySelector('button')!.textContent).toBe(t('protection.startEditing'));
-    expect(banner.element.classList.contains('banner-attention')).toBe(false);
+    expect(banner.element.hidden).toBe(true);
+    expect(banner.startButton.hidden).toBe(false);
+    expect(banner.startButton.textContent).toBe(t('protection.startEditing'));
+    expect(banner.startButton.dataset.tooltip).toBe(t('protection.startEditingTitle'));
   });
 
-  it('hides once protection is off, and says protection is on when the person turns it on again', () => {
+  it('takes the button away once protection is off, and for no file', () => {
     const { state, banner, tab } = setupBanner();
     state.setReadOnly(tab, false);
-    expect(banner.element.hidden).toBe(true);
+    expect(banner.startButton.hidden).toBe(true);
     state.setReadOnly(tab, true);
-    expect(banner.element.hidden).toBe(false);
+    expect(banner.startButton.hidden).toBe(false);
+    state.closeTab(tab.id);
+    expect(banner.startButton.hidden).toBe(true);
+  });
+
+  it('says the file opened protected, or that protection is on when the person turned it on again', () => {
+    const { state, banner, tab } = setupBanner();
+    void banner.request(tab);
+    expect(banner.element.textContent).toContain(t('protection.opened'));
+    state.setReadOnly(tab, false);
+    state.setReadOnly(tab, true);
+    void banner.request(tab);
     expect(banner.element.textContent).toContain(t('protection.on'));
     expect(banner.element.textContent).not.toContain(t('protection.opened'));
   });
 
   it('turns protection off when Start Editing is pressed with nothing waiting', () => {
     const { banner, tab, turnOff } = setupBanner();
-    banner.element.querySelector('button')!.click();
+    banner.startButton.click();
     expect(turnOff).toHaveBeenCalledTimes(1);
     expect(tab.readOnly).toBe(false);
-    expect(banner.element.hidden).toBe(true);
+    expect(banner.startButton.hidden).toBe(true);
   });
 
-  it('stands out for a refused edit, and Enter starts editing', async () => {
+  it('asks about a refused edit, and Enter starts editing', async () => {
     const { banner, tab } = setupBanner();
     const answer = banner.request(tab);
-    expect(banner.element.classList.contains('banner-attention')).toBe(true);
+    expect(banner.element.hidden).toBe(false);
+    // Read out as it shows.
+    expect(banner.element.getAttribute('role')).toBe('alert');
     expect(banner.element.querySelector('button')!.classList.contains('primary')).toBe(true);
-    expect(banner.element.querySelector('[role="status"]')!.textContent).toBe(t('protection.hint'));
+    expect(banner.element.querySelector('.banner-hint')!.textContent).toBe(t('protection.hint'));
 
     const enter = key(document.body, 'Enter');
     expect(enter.defaultPrevented).toBe(true);
@@ -173,8 +185,7 @@ describe('the protection banner', () => {
     expect(escape.defaultPrevented).toBe(false);
     expect(await answer).toBe(false);
     expect(tab.readOnly).toBe(true);
-    expect(banner.element.classList.contains('banner-attention')).toBe(false);
-    expect(banner.element.querySelector('[role="status"]')!.textContent).toBe('');
+    expect(banner.element.hidden).toBe(true);
   });
 
   it('keeps the file protected when the person does something else', async () => {
@@ -198,10 +209,12 @@ describe('the protection banner', () => {
     expect(await answer).toBe(false);
   });
 
-  it('starts editing when the button is pressed while an edit waits', async () => {
+  // A phone shows the toolbar, with its own button, over the banner.
+  it.each(['banner', 'toolbar'])('starts editing from the %s while an edit waits', async (where) => {
     const { banner, tab, turnOff } = setupBanner();
     const answer = banner.request(tab);
-    const button = banner.element.querySelector('button')!;
+    const button = where === 'banner' ? banner.element.querySelector('button')! : banner.startButton;
+    button.dispatchEvent(new Event('pointerdown', { bubbles: true }));
     const down = new MouseEvent('mousedown', { bubbles: true, cancelable: true });
     button.dispatchEvent(down);
     // The cell editor keeps the keyboard: it makes the edit itself.
@@ -235,9 +248,11 @@ describe('the protection banner', () => {
   });
 
   it('follows the display language', () => {
-    const { banner } = setupBanner();
+    const { banner, tab } = setupBanner();
+    void banner.request(tab);
     setLocale('ja');
     banner.render();
+    expect(banner.startButton.textContent).toBe('編集を始める');
     expect(banner.element.textContent).toContain('保護した状態で開いています');
     expect(banner.element.querySelector('button')!.textContent).toBe('編集を始める');
   });
@@ -294,7 +309,8 @@ describe('typing into a protected cell', () => {
     expect(tab.readOnly).toBe(true);
     expect(tab.doc.getValue(1, 0)).toBe('1');
     expect(banner.waiting).toBe(false);
-    expect(banner.element.hidden).toBe(false);
+    expect(banner.element.hidden).toBe(true);
+    expect(banner.startButton.hidden).toBe(false);
   });
 
   it('asks again after the person types more, and commits what the editor holds then', async () => {

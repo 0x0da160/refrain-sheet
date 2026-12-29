@@ -86,14 +86,13 @@ describe('the moment after a save', () => {
     expect(note()).toBeUndefined();
   });
 
-  it('gives way to "Unsaved changes" as soon as something is edited again', async () => {
+  it('goes as soon as something is edited again', async () => {
     const { state, commands, tab, note } = setup();
     state.editCell(tab, 0, 0, 'A');
     await commands.save(tab, KEEP_SAVE_OPTIONS);
     expect(note()).toBeDefined();
     state.editCell(tab, 1, 0, 'C');
     expect(note()).toBeUndefined();
-    expect(document.querySelector('.status-unsaved')).not.toBeNull();
   });
 
   it('says nothing about a new CSV, which has no file to keep, or a save that changed nothing', async () => {

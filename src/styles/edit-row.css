@@ -1,0 +1,73 @@
+/* SPDX-License-Identifier: MIT */
+
+/* ---------- The row over the sheet (src/ui/shell/layout.ts, D-96) ----------
+   The formula bar on the left, then Start Editing (while the file is
+   protected) and the toolbar. The formula bar takes all the room the buttons
+   leave; where that would be less than a cell's name and a short formula, the
+   toolbar has a row of its own above it. A document without cells has no
+   formula bar, and the toolbar starts the row.
+
+   Start Editing goes as it is pressed. What takes its place is the text of
+   the formula bar, or nothing, and no tool moves under the pointer: a second
+   click, of someone who double-clicks, would run it. */
+.edit-row {
+  position: relative;
+  display: flex;
+  flex: none;
+  /* The first line, the formula bar's, is the lower one, and an item's end is its top. */
+  flex-wrap: wrap-reverse;
+}
+
+.edit-row > .formula-bar {
+  /* Next to all of the free room: the toolbar takes some only on a line of its own. */
+  flex: 1000 1 22rem;
+  min-width: 0;
+}
+
+/* The two are a row of their own on a phone alone (mobile-layout.css). */
+.edit-tools {
+  display: contents;
+}
+
+.edit-tools > .app-toolbar {
+  flex: 1 1 auto;
+  align-self: flex-end;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.edit-tools > .start-editing {
+  align-self: flex-end;
+  margin: calc((var(--bar-h) - var(--control-h)) / 2) var(--space-1);
+}
+
+.formula-bar[hidden] ~ .edit-tools > .start-editing {
+  order: 1;
+  margin-inline-end: var(--space-2);
+}
+
+#app:is(.welcome-mode, .compare-mode) .edit-row {
+  display: none;
+}
+
+/* What a refused edit asks lies over the toolbar: the sheet stays where it
+   is, under the pointer that may be answering, and the text being typed
+   stays in sight. */
+@media (width > 43.75em) {
+  .protection-banner {
+    position: absolute;
+    inset-block-start: 0;
+    inset-inline-end: 0;
+    max-width: 100%;
+    z-index: 1;
+  }
+
+  .formula-bar[hidden] + .protection-banner {
+    inset-inline-start: 0;
+  }
+
+  /* Out of sight and out of the pointer's reach, but it keeps the keyboard. */
+  .protection-banner:not([hidden]) + .edit-tools > * {
+    clip-path: inset(50%);
+  }
+}

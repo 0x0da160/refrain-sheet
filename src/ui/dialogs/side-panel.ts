@@ -571,13 +571,15 @@ export interface SidePanelChromeOptions {
   /** The title-bar icon, shown before the title like every other panel's. */
   icon: IconNode;
   title: string;
+  /** Icon buttons for what the panel shows, before the two every panel has. */
+  tools?: readonly HTMLElement[];
   /** Accessible name of the header's close (×) button. */
   closeLabel: string;
   onClose: () => void;
 }
 
 export interface SidePanelChrome {
-  /** The `.side-panel-title` bar: icon + title, then the panel position and close buttons. */
+  /** The `.side-panel-title` bar: icon + title, then the panel's own tools, its position and close buttons. */
   heading: HTMLElement;
   /** The inner-edge resize handle; append it last. */
   resizeHandle: HTMLElement;
@@ -625,7 +627,11 @@ export function buildSidePanelChrome(panel: HTMLElement, options: SidePanelChrom
   closeButton.addEventListener('click', options.onClose);
   const heading = el('div', { className: 'dialog-title side-panel-title' }, [
     title,
-    el('div', { className: 'side-panel-title-actions' }, [placementButton, closeButton]),
+    el('div', { className: 'side-panel-title-actions' }, [
+      ...(options.tools ?? []),
+      placementButton,
+      closeButton,
+    ]),
   ]);
   return {
     heading,

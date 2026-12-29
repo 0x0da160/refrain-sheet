@@ -51,6 +51,7 @@ const LEFT_OUT = new Set<CommandId>([
   'file.newText',
   'file.importJsonTable',
   'file.reopenAs',
+  'file.compareSaved',
   'file.print',
   'file.setPrintArea',
   'file.clearPrintArea',

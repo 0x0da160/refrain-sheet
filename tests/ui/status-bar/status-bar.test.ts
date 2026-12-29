@@ -20,6 +20,7 @@ import { customizeStatusBar } from '../../../src/ui/dialogs/status-bar-customize
 import { StatusBar } from '../../../src/ui/status-bar';
 import { formatFileSize } from '../../../src/ui/status-bar/format';
 import { LosslessDocument } from '../../../src/core/csv/lossless-document';
+import { decodeTextFile } from '../../../src/core/interchange/text-file';
 import { savedDocument } from '../../../src/core/csv/saved-document';
 import { RsfDocument } from '../../../src/core/rsf/document';
 import { asCsv, doc, saved, utf8 } from '../../support/helpers';
@@ -312,6 +313,31 @@ describe('StatusBar items, zoom, full screen and protection', () => {
     expect(names).toContain('Line endings');
     expect(names).not.toContain('Delimiter');
     expect(names).not.toContain('CSV engine');
+  });
+
+  it('tells what is unusual in a text file, and compares its unsaved changes with the saved file', () => {
+    const { commands, state, statusBar } = withCommands();
+    const run = vi.spyOn(commands, 'run').mockResolvedValue(undefined);
+    const bytes = Uint8Array.from([...utf8('設定ファイル\r\nb\nc '), 0xff]);
+    const { text, format } = decodeTextFile(bytes, 'text');
+    const tab = state.addTab(
+      'app.txt',
+      RsfDocument.fromSourceText('app.txt', 'text', text, 'app', 'en'),
+      null,
+    );
+    tab.textFile = format;
+    tab.fileSize = bytes.length;
+    statusBar.editorCaret = () => ({ line: 1, col: 1, lines: 3, chars: 7 });
+    statusBar.render();
+    const documentGroup = statusBar.element.querySelector('.status-group-document')!;
+    expect(documentGroup.textContent).toContain('UTF-8 · Mixed');
+    expect(documentGroup.querySelector('.warn')?.textContent).toBe(t('status.undecodable'));
+    expect(statusBar.element.querySelector('.status-unsaved')).toBeNull();
+
+    state.editCell(tab, 0, 0, `${text}!`);
+    statusBar.render();
+    statusBar.element.querySelector<HTMLButtonElement>('button.status-unsaved')!.click();
+    expect(run).toHaveBeenCalledWith('file.compareSaved');
   });
 
   it('opens Save with Options from the CSV format chip', async () => {

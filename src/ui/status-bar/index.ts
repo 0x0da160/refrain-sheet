@@ -33,8 +33,15 @@ import { ContextMenu } from '../context-menu';
 import { LongPress } from '../grid/touch-gestures';
 import { aggregatesFor, aggregateText, allFigures } from './figures';
 import { detailTable, fileDetails, filteredRows } from './details';
-import { editorSizeText, formatFileSize } from './format';
-import { csvFormatItem, editsItem, savedEditsItem, type StatusBarCommands } from './items';
+import { editorSizeText, formatFileSize, textLineEndingLabel } from './format';
+import {
+  csvFormatItem,
+  editsItem,
+  savedEditsItem,
+  undecodableNote,
+  unsavedItem,
+  type StatusBarCommands,
+} from './items';
 import { barButton, iconButton, textButton } from '../components/button';
 import { tooltipAttrs } from '../tooltip';
 import { VERSION_COMMAND, versionItem } from '../version-item';
@@ -241,12 +248,11 @@ export class StatusBar {
     if (textFile) {
       // Opened from a text file: Save writes back in this encoding and these line endings.
       const encoding = `${t(`encoding.${textFile.encoding}`)}${textFile.encoding === 'utf-8' && textFile.bom ? ` ${t('status.bom.yes')}` : ''}`;
-      const lineEnding = textFile.lineEnding.toUpperCase();
       this.place(
         'format',
         el('span', {
           className: 'status-format',
-          text: t('status.formatText', { encoding, lineEndings: lineEnding }),
+          text: t('status.formatText', { encoding, lineEndings: textLineEndingLabel(textFile) }),
         }),
         placed,
       );
@@ -259,6 +265,9 @@ export class StatusBar {
       // An editor worksheet is a text document, not a grid: no rows ×
       // columns, formulas, filter or figure for a selection.
       const nodes = this.arrange(placed, groups.document);
+      if (textFile?.undecodable) {
+        groups.document.append(undecodableNote());
+      }
       const position = el('span', { className: 'status-editor-position' });
       const size = el('span', { className: 'status-editor-size' });
       const region = el('span', { className: 'status-selection', attrs: { role: 'status' } }, [
@@ -353,7 +362,7 @@ export class StatusBar {
       );
     }
     if (doc.hasUndecodableAnywhere()) {
-      groups.document.append(el('span', { className: 'warn', text: t('status.undecodable') }));
+      groups.document.append(undecodableNote());
     }
     this.appendSelection(tab, groups.selection);
     return nodes;
@@ -376,7 +385,7 @@ export class StatusBar {
   private renderEdit(tab: Tab, group: HTMLElement): void {
     group.append(this.protection(tab));
     if (tab.doc.isDirty) {
-      this.unsavedNode = el('span', { className: 'status-unsaved', text: t('status.unsaved') });
+      this.unsavedNode = unsavedItem(this.commands);
       group.append(this.unsavedNode);
     } else {
       this.placeSavedEdits(tab, group);

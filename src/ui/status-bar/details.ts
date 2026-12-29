@@ -15,7 +15,7 @@ import { isCsv, isWorkbook } from '../../core/editor-document';
 import type { RsfDocument } from '../../core/rsf/document';
 import type { CaretPosition } from '../../core/text-editing';
 import { el } from '../dom';
-import { csvFormatRows, formatFileSize, lineEndingLabel } from './format';
+import { csvFormatRows, formatFileSize, lineEndingLabel, textLineEndingLabel } from './format';
 import { reviewEditsAction, type DetailAction, type StatusBarCommands } from './items';
 import { linkButton } from '../components/button';
 import { VERSION_COMMAND, versionHint } from '../version-item';
@@ -57,8 +57,8 @@ function kindText(tab: Tab): string {
 function formatRows(tab: Tab): DetailRow[] {
   if (tab.textFile) {
     // Opened from a text file: Save writes back in this encoding and these line endings.
-    const { encoding, bom, lineEnding } = tab.textFile;
-    return csvFormatRows({ encoding, bom, lineEnding: lineEnding.toUpperCase() });
+    const { encoding, bom } = tab.textFile;
+    return csvFormatRows({ encoding, bom, lineEnding: textLineEndingLabel(tab.textFile) });
   }
   if (!isCsv(tab.doc)) {
     return [];

@@ -126,7 +126,13 @@ export function writtenAs(file: ComparedFile): WrittenAs | null {
     return { encoding: doc.encoding, bom: doc.hasBom, lineEndings };
   }
   const format = file.tab ? file.tab.textFile : (file.loaded?.textFile ?? null);
-  return format ? { encoding: format.encoding, bom: format.bom, lineEndings: format.lineEnding } : null;
+  return format
+    ? {
+        encoding: format.encoding,
+        bom: format.bom,
+        lineEndings: format.mixedLineEndings ? 'mixed' : format.lineEnding,
+      }
+    : null;
 }
 
 /** Whether both files hold the same bytes, where that is known (two CSV files as they were opened). */

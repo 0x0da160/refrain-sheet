@@ -53,11 +53,20 @@ really is internal, rather than inventing an entry to satisfy it.
   - ja: 「ヘルプ > リリースノート」で、バージョンごとの変更を0.6.2までさかのぼって読めます。アプリの言語で表示します。ホーム画面、ステータスバー、「詳細」、「ヘルプ > このアプリについて」のバージョンを押しても開きます。CSV専用版にはありません。
 - The web app gets changes before the next version is released. While it has some, its version is followed by a "+", as in v0.15.1+, and the release notes list them first.
   - ja: ウェブアプリでは、次のバージョンが出る前の変更も使えます。そのような変更があるときは、バージョンに「v0.15.1+」のように「+」が付き、リリースノートの最初に並びます。
+- **File > This File > Compare with Saved File** shows what you changed in a text, Markdown, JSON or YAML file since it was last opened or saved. "Unsaved changes" in the status bar opens it too.
+  - ja: **「ファイル > このファイル > 保存済みのファイルと比較」** で、テキスト・Markdown・JSON・YAMLのファイルについて、開いたとき、または最後に保存したときから変えたところを見られます。ステータスバーの「未保存の変更」からも開きます。
+- The status bar says when a text, Markdown, JSON or YAML file has mixed line endings, and when it contains unreadable characters, as it does for a CSV file.
+  - ja: テキスト・Markdown・JSON・YAMLのファイルでも、CSVファイルと同じように、改行コードが混在しているときと、読み取れない文字があるときに、ステータスバーで知らせます。
 
 ### Changed
 
 - Every button on the toolbar is an icon alone, on a computer too. The names that stood beside some of them, such as Sort, Filter and Customize Toolbar, took room; a tooltip still gives the name and the shortcut.
   - ja: パソコンでも、ツールバーのボタンをすべてアイコンだけにしました。並べ替え、フィルター、「ツールバーを変更」などに添えていた名前は、場所を取っていました。名前とショートカットは、これまでどおりツールチップで分かります。
+
+### Fixed
+
+- Saving a text, Markdown, JSON or YAML file changes only the lines you edited. Before, a file with mixed line endings got one kind throughout, and characters that could not be read were written back as `�`. Lines you did not touch now keep their bytes, also when they are moved.
+  - ja: テキスト・Markdown・JSON・YAMLのファイルを保存しても、編集した行だけが変わるようにしました。以前は、改行コードが混在するファイルではすべて同じ改行コードになり、読み取れない文字は `�` として書き込まれていました。これからは、触っていない行は、移動したときも元のバイト列のまま残ります。
 
 ## [0.15.1] - 2026-12-29
 

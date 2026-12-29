@@ -572,8 +572,8 @@ function exportItems(): Array<MenuItemDef | 'separator'> {
 /**
  * This file's own actions and settings (File > This File): reopening it with
  * a different encoding or as another kind, protecting, encrypting and
- * converting it, its timezone and date language, its version history, and
- * its print area.
+ * converting it, its timezone and date language, what changed since it was
+ * saved, its version history, and its print area.
  */
 function documentItems(checks: MenuChecks): Array<MenuItemDef | 'separator'> {
   return [
@@ -594,6 +594,7 @@ function documentItems(checks: MenuChecks): Array<MenuItemDef | 'separator'> {
     { labelKey: 'menu.sheet.timezone', command: 'sheet.timezone' },
     { labelKey: 'menu.sheet.displayLanguage', command: 'sheet.displayLanguage' },
     'separator',
+    { labelKey: 'menu.file.compareSaved', command: 'file.compareSaved' },
     { labelKey: 'menu.sheet.versionHistory', command: 'sheet.versionHistory' },
     { labelKey: 'menu.sheet.clearVersionHistory', command: 'sheet.clearVersionHistory' },
     'separator',

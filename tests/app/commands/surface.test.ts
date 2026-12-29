@@ -31,6 +31,7 @@ const COMMAND_IDS: readonly CommandId[] = [
   'file.save',
   'file.saveOptions',
   'file.reviewChanges',
+  'file.compareSaved',
   'file.print',
   'file.setPrintArea',
   'file.clearPrintArea',

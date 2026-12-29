@@ -252,8 +252,11 @@ export interface NcrReplacement {
  * character reference such as `&#128512;`. Only used when the user explicitly
  * chooses to continue after an unrepresentable-character warning.
  */
-export function replaceUnrepresentableChars(text: string, encoding: EncodingId): NcrReplacement {
-  const bad = new Set(findUnrepresentableChars(text, encoding));
+export function replaceUnrepresentableChars(
+  text: string,
+  encoding: EncodingId,
+  bad: ReadonlySet<string> = new Set(findUnrepresentableChars(text, encoding)),
+): NcrReplacement {
   if (bad.size === 0) {
     return { text, count: 0 };
   }

@@ -161,6 +161,31 @@ describe('Data > Compare Two Files…', () => {
   });
 });
 
+describe('File > This File > Compare with Saved File', () => {
+  it('sets an edited text file beside what was last saved, and needs a change', async () => {
+    const { state, commands, names } = setup();
+    await commands.openDroppedFiles([dropped('notes.md', 'one\r\ntwo\nthree\n')], [null]);
+    const tab = state.activeTab!;
+    state.setReadOnly(tab, false);
+    expect(commands.isEnabled('file.compareSaved')).toBe(false);
+    expect(commands.disabledReason('file.compareSaved')).toBe(t('menu.file.compareSavedTooltip'));
+    state.editCell(tab, 0, 0, 'one\n2\nthree\n');
+    await commands.run('file.compareSaved');
+    expect(names()).toEqual(['notes (saved).md', 'notes.md']);
+    const { left, right } = state.comparisons.active!;
+    expect([readText(left), readText(right)]).toEqual(['one\ntwo\nthree\n', 'one\n2\nthree\n']);
+    expect([writtenAs(left)?.lineEndings, writtenAs(right)?.lineEndings]).toEqual(['mixed', 'mixed']);
+    expect(right.tab).toBe(tab);
+  });
+
+  it('has nothing to compare a new document with', async () => {
+    const { state, commands } = setup();
+    await commands.run('file.newText');
+    state.editCell(state.activeTab!, 0, 0, 'text');
+    expect(commands.isEnabled('file.compareSaved')).toBe(false);
+  });
+});
+
 describe('opening a compared file', () => {
   it('opens one that was only read, once, and compares it no second time', async () => {
     const { state, commands } = setup();

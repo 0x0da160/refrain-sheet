@@ -44,9 +44,14 @@ const SCREENS = [
 /** Fewer characters than this on a line, in a cell with more text than that, is text standing on end. */
 const FEWEST_CHARACTERS = 4;
 
-/** Runs in the page: how each table is laid out, and whether the document scrolls sideways. */
+/**
+ * Runs in the page: how each table is laid out, and whether the document scrolls
+ * sideways. A column is measured in the characters of its own text: without a
+ * Japanese font, as in CI, one is drawn narrower than the size of the font.
+ */
 function readTables() {
   const view = document.querySelector('.markdown-visual');
+  const pen = document.createElement('canvas').getContext('2d');
   return {
     scrollsSideways: view.scrollWidth > view.clientWidth,
     text: Math.round(view.querySelector('h1').getBoundingClientRect().width),
@@ -55,7 +60,9 @@ function readTables() {
       columns: [...frame.querySelectorAll('tbody tr:first-child td')].map((cell) => {
         const style = getComputedStyle(cell);
         const width = cell.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
-        return { characters: width / parseFloat(style.fontSize), length: cell.textContent.length };
+        const { length } = cell.textContent;
+        pen.font = style.font;
+        return { characters: (width * length) / pen.measureText(cell.textContent).width, length };
       }),
     })),
   };

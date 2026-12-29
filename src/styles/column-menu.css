@@ -42,10 +42,12 @@
   transform: translateY(-50%);
 }
 
-.header-filter-button:hover,
-.cell-list-button:hover {
-  color: var(--canvas-header-selected-text);
-  background: var(--canvas-header-selected-bg);
+@media (hover: hover) {
+  .header-filter-button:hover,
+  .cell-list-button:hover {
+    color: var(--canvas-header-selected-text);
+    background: var(--canvas-header-selected-bg);
+  }
 }
 
 .header-filter-button.filtered,
@@ -92,7 +94,14 @@
   font-weight: var(--weight-bold);
 }
 
-/* Apply stays at the right end of its line, whichever line it wraps onto. */
-.column-menu-foot > .primary {
-  margin-inline-start: auto;
+/* In the menu's narrow width each of the filter's own actions has a line, and
+   Reapply and Apply share the last. */
+.column-menu-foot {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+
+.column-menu-foot > .button-row {
+  display: grid;
+  grid-column: 1 / -1;
 }

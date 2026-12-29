@@ -50,9 +50,37 @@ dialog::backdrop {
   overscroll-behavior: contain;
 }
 
-/* Every heading is also the handle the dialog is moved by (makeDraggable,
-   src/ui/drag-resize.ts); user-select/touch-action keep the drag from
-   selecting the title or scrolling the page. */
+/* Filling the window but for a little of the page round it, which says that
+   it is still a dialog (D-90). Important, over the size a dialog's own screen
+   gives it. */
+dialog[data-maximized] {
+  --around: var(--space-2);
+
+  position: fixed;
+  inset: max(var(--around), env(safe-area-inset-top, 0px)) max(var(--around), env(safe-area-inset-right, 0px))
+    max(var(--around), env(safe-area-inset-bottom, 0px)) max(var(--around), env(safe-area-inset-left, 0px));
+  width: auto !important;
+  max-width: none !important;
+  height: auto !important;
+  max-height: none !important;
+  margin: 0;
+}
+
+/* The title bar is also the handle the dialog is moved by (makeDraggable,
+   src/ui/drag-resize.ts); user-select and touch-action, here and on the
+   title, keep the drag from selecting the title or scrolling the page. */
+.dialog-title-bar {
+  display: flex;
+  flex: none;
+  align-items: flex-start;
+  cursor: move;
+  touch-action: none;
+}
+
+dialog[data-maximized] > .dialog-title-bar {
+  cursor: default;
+}
+
 .dialog-title {
   flex: none;
   margin: 0;
@@ -60,14 +88,34 @@ dialog::backdrop {
   font-size: var(--text-title);
   font-weight: var(--weight-title);
   line-height: var(--leading-title);
-  cursor: move;
+  /* No line with a last character or two of its own. */
+  text-wrap: balance;
   user-select: none;
   touch-action: none;
 }
 
+.dialog-title-bar > .dialog-title {
+  flex: 1;
+  min-width: 0;
+}
+
+/* Beside the first line of the title, as far from the edge as from the top. */
+.dialog-maximize {
+  --in-line: calc(var(--space-4) + (var(--leading-title) - var(--control-h-sm)) / 2);
+
+  margin-block-start: var(--in-line);
+  margin-inline-end: var(--in-line);
+}
+
+.dialog-title-bar > .dialog-title:has(+ .dialog-maximize) {
+  padding-inline-end: var(--space-2);
+}
+
 /* A rule under the title or over the buttons, only while text is scrolled
    out of sight there. The rules stay where they are; the two patches of the
-   dialog's surface that hide them move with the text. */
+   dialog's surface that hide them move with the text. A rule lies a
+   pixel inside the edge, well under its patch: at the edge itself, a trace of
+   it showed wherever a dialog stands on half a pixel. */
 .dialog-body {
   --rule: linear-gradient(var(--border-shell), var(--border-shell));
   --patch: linear-gradient(var(--bg-raised), var(--bg-raised));
@@ -76,10 +124,10 @@ dialog::backdrop {
   min-height: 0;
   overflow: auto;
   background:
-    var(--patch) top / 100% 2px no-repeat local,
-    var(--patch) bottom / 100% 2px no-repeat local,
-    var(--rule) top / 100% 1px no-repeat,
-    var(--rule) bottom / 100% 1px no-repeat;
+    var(--patch) top / 100% 3px no-repeat local,
+    var(--patch) bottom / 100% 3px no-repeat local,
+    var(--rule) 0 1px / 100% 1px no-repeat,
+    var(--rule) 0 calc(100% - 1px) / 100% 1px no-repeat;
   padding: var(--inset) var(--dialog-inline);
 }
 
@@ -124,9 +172,17 @@ dialog::backdrop {
   z-index: 1;
 }
 
-:is(.dialog-resize-handle, .side-panel-resize-handle):hover {
-  background-color: var(--accent);
-  opacity: 0.45;
+dialog[data-maximized] > .dialog-resize-handle {
+  display: none;
+}
+
+/* Under the pointer the corner itself is drawn heavier, round as the dialog is. */
+@media (hover: hover) {
+  .dialog-resize-handle:hover {
+    border: solid var(--accent);
+    border-width: 0 2px 2px 0;
+    border-end-end-radius: var(--radius-xl);
+  }
 }
 
 /* A larger hit area for touch without changing what is drawn. */

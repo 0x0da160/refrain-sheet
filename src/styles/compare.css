@@ -270,6 +270,16 @@
   pointer-events: none;
 }
 
+/* Several changes of one row stand in one frame, not in a frame each. */
+.compare-change.at:has(+ .compare-change.at)::after {
+  bottom: calc(-1 * var(--stroke-thin));
+  border-bottom: none;
+}
+
+.compare-change.at + .compare-change.at::after {
+  border-top: none;
+}
+
 /* The other file has no such row or column. */
 .void,
 .compare-cell.absent {
@@ -513,6 +523,11 @@
   gap: var(--space-1-5);
 }
 
+/* The sign is taller than the line it begins: level with its text. */
+.compare-item.kind > .compare-sign {
+  margin-block: -0.1em;
+}
+
 .compare-item.left:not(:empty) {
   background: color-mix(in srgb, var(--removed) 45%, transparent);
 }
@@ -664,6 +679,7 @@
 .compare-same-title {
   margin: 0 0 var(--space-3);
   font-size: var(--text-title);
+  line-height: var(--leading-title);
 }
 
 /* ----- Where the changes are ----- */
@@ -757,6 +773,8 @@
   }
 
   .compare-found > * {
+    --focus-offset: var(--focus-inset);
+
     flex: none;
   }
 }

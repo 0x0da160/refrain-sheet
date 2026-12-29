@@ -118,23 +118,65 @@ describe('Getting Started panel', () => {
     return panels()[0];
   };
 
-  it('opens beside the sheet with its steps in order, a heading over one paragraph each', () => {
+  const button = (panel: HTMLElement, label: string): HTMLButtonElement =>
+    Array.from(panel.querySelectorAll('button')).find((b) => b.textContent === label)!;
+
+  it('opens beside the sheet with what a person comes to do, each with a button that begins it', () => {
     const panel = guide();
     expect(document.querySelector('dialog')).toBeNull();
     expect(titleOf(panel)).toBe(t('dialog.gettingStarted.title'));
-    const steps = Array.from(panel.querySelectorAll('ol.getting-started-steps > li'));
-    expect(steps.map((li) => li.querySelector('h3')?.textContent)).toEqual(
-      ['open', 'protect', 'type', 'save', 'find', 'undo'].map((step) =>
-        t(`dialog.gettingStarted.${step}.title`),
-      ),
+    const goals = Array.from(panel.querySelectorAll('.getting-started-goal'));
+    expect(goals.map((goal) => goal.querySelector('h3')?.textContent)).toEqual(
+      ['csv', 'calc', 'compare', 'clean', 'write'].map((id) => t(`dialog.gettingStarted.${id}.title`)),
     );
-    expect(steps.every((li) => li.querySelectorAll('p').length === 1)).toBe(true);
+    expect(goals.every((goal) => goal.querySelectorAll('p').length === 1)).toBe(true);
+    expect(goals.every((goal) => goal.querySelector('button.button') !== null)).toBe(true);
+  });
+
+  it('runs the command of a button and stays beside the sheet for what comes next', () => {
+    const dialogs = new Dialogs();
+    dialogs.run = vi.fn();
+    void dialogs.showAbout('gettingStarted');
+    button(panels()[0], t('menu.data.compareDiff')).click();
+    expect(dialogs.run).toHaveBeenCalledExactlyOnceWith('data.compareDiff');
+    expect(panels()).toHaveLength(1);
+  });
+
+  it('on a phone, where it covers the sheet, closes before the command opens something', () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({ matches: true, media: query }));
+    try {
+      const dialogs = new Dialogs();
+      const open = vi.fn(() => panels().length);
+      dialogs.run = open;
+      void dialogs.showAbout('gettingStarted');
+      button(panels()[0], t('welcome.open')).click();
+      expect(open).toHaveBeenCalledExactlyOnceWith('file.open');
+      expect(open).toHaveReturnedWith(0);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('answers what people get stuck on, folded, by what they see', () => {
+    const titles = (panel: HTMLElement): Array<string | null> =>
+      Array.from(panel.querySelectorAll('summary'), (summary) => summary.textContent);
+    const trouble = (ids: string[]): string[] => ids.map((id) => t(`dialog.gettingStarted.${id}.title`));
+    const panel = guide();
+    // This browser downloads a file it saves, so the file that was opened stays as it was.
+    expect(titles(panel)).toEqual(trouble(['protected', 'garbled', 'download', 'unsort', 'find']));
+    expect(Array.from(panel.querySelectorAll('details')).some((details) => details.open)).toBe(false);
+    panel.remove();
+
+    vi.stubGlobal('showOpenFilePicker', () => Promise.resolve([]));
+    try {
+      expect(titles(guide())).toEqual(trouble(['protected', 'garbled', 'unsort', 'find']));
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it('names the keys for this platform and leaves no placeholder unfilled', () => {
     const text = guide().textContent ?? '';
-    expect(text).toContain('Ctrl+O');
-    expect(text).toContain('Ctrl+S');
     expect(text).toContain('Ctrl+Z');
     expect(text).toContain('Alt+/');
     expect(text).not.toMatch(/\{\w+\}/);

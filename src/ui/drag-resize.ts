@@ -21,8 +21,17 @@ import { visualViewportRect } from './popup';
  */
 
 const MARGIN = 4;
-const MIN_WIDTH = 220;
-const MIN_HEIGHT = 140;
+
+/**
+ * The size a window had when it was first moved or sized: the one its layout
+ * gave it, so the one its content needs. It can be made larger, never smaller.
+ */
+const ownSize = new WeakMap<HTMLElement, { width: number; height: number }>();
+
+/** A maximized window (`dialog-maximize.ts`) stays where it is. */
+function isMaximized(container: HTMLElement): boolean {
+  return container.dataset.maximized !== undefined;
+}
 
 function capture(handle: HTMLElement, pointerId: number): void {
   if (typeof handle.setPointerCapture === 'function') {
@@ -52,6 +61,9 @@ function clamp(value: number, min: number, max: number): number {
  */
 function freeze(container: HTMLElement): DOMRect {
   const rect = container.getBoundingClientRect();
+  if (!ownSize.has(container)) {
+    ownSize.set(container, { width: rect.width, height: rect.height });
+  }
   container.style.position = 'fixed';
   container.style.margin = '0';
   container.style.inset = 'auto';
@@ -71,7 +83,10 @@ function freeze(container: HTMLElement): DOMRect {
   return rect;
 }
 
-/** Drag `handle` to move `container` (assumed `position: fixed`), clamped to the visual viewport. */
+/**
+ * Drag `handle` to move `container` (assumed `position: fixed`), clamped to
+ * the visual viewport. A button on the handle is pressed, not dragged.
+ */
 export function makeDraggable(container: HTMLElement, handle: HTMLElement): void {
   let pointerId: number | null = null;
   let startX = 0;
@@ -112,7 +127,7 @@ export function makeDraggable(container: HTMLElement, handle: HTMLElement): void
   };
 
   handle.addEventListener('pointerdown', (event) => {
-    if (event.button !== 0) {
+    if (event.button !== 0 || isMaximized(container) || (event.target as Element).closest('button')) {
       return;
     }
     const rect = freeze(container);
@@ -129,7 +144,7 @@ export function makeDraggable(container: HTMLElement, handle: HTMLElement): void
   });
 }
 
-/** Drag `handle` (a corner grip) to resize `container`, clamped to a minimum size and the visual viewport. */
+/** Drag `handle` (a corner grip) to resize `container`, between its own size ({@link ownSize}) and the visual viewport. */
 export function makeResizable(container: HTMLElement, handle: HTMLElement): void {
   let pointerId: number | null = null;
   let startX = 0;
@@ -144,10 +159,13 @@ export function makeResizable(container: HTMLElement, handle: HTMLElement): void
       return;
     }
     const vp = visualViewportRect();
-    const maxWidth = Math.max(MIN_WIDTH, vp.left + vp.width - MARGIN - left);
-    const maxHeight = Math.max(MIN_HEIGHT, vp.top + vp.height - MARGIN - top);
-    const width = clamp(startWidth + (event.clientX - startX), MIN_WIDTH, maxWidth);
-    const height = clamp(startHeight + (event.clientY - startY), MIN_HEIGHT, maxHeight);
+    const min = ownSize.get(container) ?? { width: startWidth, height: startHeight };
+    const width = clamp(startWidth + (event.clientX - startX), min.width, vp.left + vp.width - MARGIN - left);
+    const height = clamp(
+      startHeight + (event.clientY - startY),
+      min.height,
+      vp.top + vp.height - MARGIN - top,
+    );
     container.style.width = `${width}px`;
     container.style.height = `${height}px`;
   };

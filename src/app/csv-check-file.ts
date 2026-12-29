@@ -38,7 +38,7 @@ export async function saveCsvCheckFile(dom: Document, sheet: CsvCheckSheet): Pro
   const bytes = new TextEncoder().encode(serializeCsvCheckSheet(sheet));
   try {
     const handle = await requestSaveHandle(name, 'json');
-    const outcome = await saveBytes(dom, name, bytes, handle, 'application/json');
+    const outcome = await saveBytes(dom, name, bytes, handle);
     const fileName = outcome.handle?.name ?? name;
     return outcome.mode === 'download'
       ? { saved: true, fileName: name, message: t('checkImport.file.downloaded', { name }) }

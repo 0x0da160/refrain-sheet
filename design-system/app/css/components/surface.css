@@ -22,6 +22,22 @@
   background-color: var(--bg-shell);
 }
 
+/* A bar is hardly taller than its controls, and the ones that scroll cut what
+   reaches past them: a control's focus ring lies inside its edge. */
+:is(
+    .menu-bar,
+    .app-toolbar,
+    .tab-bar,
+    .formula-bar,
+    .find-strip,
+    .sheet-bar,
+    .status-bar,
+    .source-problem-bar
+  )
+  :is(.icon-button, .bar-button, .select-bar) {
+  --focus-offset: var(--focus-inset);
+}
+
 /* A list that opens under a field, a menu name or the pointer. */
 .floating-list {
   border: var(--stroke-thin) solid var(--border-float);

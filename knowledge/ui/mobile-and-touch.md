@@ -353,6 +353,22 @@ portrait) and (any-pointer: coarse)`, design system D-56) — there is
 - Toasts sit just above the bars at the bottom, so they cover none of the
   buttons there, and at the top while the on-screen keyboard is open
   (`Toasts.place` in `src/ui/toasts.ts` measures where the sheet ends).
+- **Buttons at the end of a dialog, a panel or a small window** fill its
+  width (design system D-89, `components/button.css`): two share a line in
+  equal halves, or take a line each when a name does not fit in half; three or
+  more are stacked, the one that commits at the top. A new footer uses
+  `.dialog-buttons` or `.button-footer` and gets this by itself.
+- **After a touch, no focus ring on a button** (design system D-93).
+  `installTouchFocus` (`src/ui/touch-focus.ts`) marks the page with
+  `data-touched` until the mouse or a key that moves the focus is used; text
+  fields keep their ring.
+- **A download is named by its bytes, not its type.** Safari on an iPhone or
+  iPad adds the media type's own extension to a file name that ends in another
+  one, so `.txt` sent as `text/csv` was saved as `.txt.csv`. `downloadType` in
+  `src/app/file-access.ts` gives only `.csv`, `.tsv` and `.xlsx` their own type
+  and everything else `application/octet-stream`.
+- **Hover looks are for devices that hover.** A `:hover` rule stands in
+  `@media (hover: hover)`, or its colour stays on what was tapped last.
 - Narrow dialog rows (label + select, the Filter condition row, the Sort
   key row) wrap onto their own lines instead of forcing horizontal dialog
   scroll, and the standalone Markdown editor's fixed side-by-side

@@ -103,8 +103,8 @@ describe('rich text', () => {
   });
 
   it('places a node parameter as it is', () => {
-    const p = host(tFormatted('dialog.gettingStarted.save.body', { save: keyCaps('Ctrl+S') }));
-    expect(texts(p, ':scope > kbd')).toEqual(['Ctrl+S']);
+    const p = host(tFormatted('dialog.gettingStarted.find.body', { search: keyCaps('Alt+/') }));
+    expect(texts(p, ':scope > kbd')).toEqual(['Alt+/']);
   });
 
   it('makes one paragraph per line of the catalog value', () => {

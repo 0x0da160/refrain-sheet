@@ -131,6 +131,14 @@ their keys in `localStorage` are removed at start-up.
 - **What every part shares** is set once, on the elements themselves, in
   `design-system/app/css/components/base.css` (D-80): the focus ring, the
   disabled look, the tint of a press, and `[hidden]`.
+- **A focus ring is never cut** (D-93). Inside a box that scrolls or clips, a
+  control either has room for the ring around it or sets `--focus-offset` to
+  `--focus-inset`, which draws it inside; a cut ring leaves a speck of green at
+  each corner. `npm run ui:catalog` reports `ring-cut`.
+- **One line height for Latin and Japanese.** `html` inherits
+  `--leading-body` to every part (`src/styles/base.css`), because `normal`
+  differs between the two fonts and puts neighbours a pixel apart. Documents
+  and the grid, which have their own type sizes, set theirs back.
 - **Four kinds of button** by where it stands (D-79): `.button` in a dialog,
   a panel or a small window, `.icon-button` for an icon alone, `.bar-button`
   for words on a bar, `.link-button` in running text. `src/ui/components/button.ts`

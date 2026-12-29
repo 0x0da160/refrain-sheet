@@ -82,6 +82,8 @@
    document.body) is placed below it by src/ui/popup.ts, on the menus'
    layer. */
 .action-search {
+  --focus-offset: var(--focus-inset);
+
   flex: none;
   width: 13rem;
   margin-inline-start: var(--space-3);

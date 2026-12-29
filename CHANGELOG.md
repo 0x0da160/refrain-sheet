@@ -38,6 +38,25 @@ really is internal, rather than inventing an entry to satisfy it.
 
 ## [Unreleased]
 
+### Added
+
+- Dialogs have a Maximize button at the right of the title bar. It makes the dialog fill the window, and pressing it again puts the dialog back where it was, at the size it had. Small confirmations, which already show all they have, do not have it.
+- The home screen shows the app's version under the logo.
+
+### Changed
+
+- Help > Getting Started is written anew. Instead of walking through the buttons, it starts from what you want to do: correct a CSV file, add up numbers, compare two files, tidy the same CSV every month, or write a document. Each has buttons that start it on the spot. Below are answers for when you are stuck, such as "You cannot type in a file you opened" or "The text is garbled", and links to the other help.
+- The home screen no longer has the description under the logo. The book icon that stood at its end is now a button named Getting Started.
+- Dragging the corner of a dialog no longer makes it smaller than it opened, which only hid what it holds.
+- On a phone, the buttons at the bottom of dialogs, panels and small windows fill the width: two stand side by side in equal halves, and three or more are stacked, with the main one at the top. Before, a button that did not fit moved up out of line, as in "Save Changes Before Closing?".
+- On a phone or a tablet, buttons no longer show a focus outline or a hover color after you touch the screen. The outline comes back when you press Tab or an arrow key on a keyboard. The handles that change a column's width show only on the selected columns.
+
+### Fixed
+
+- On an iPhone or iPad, files other than CSV were saved with `.csv` added to their name, such as `notes.txt.csv`. They now keep the name they have.
+- Small green marks at the corners of the rows in Open Recent on an iPhone, and the same marks in other lists, bars and panels, are gone. They were pieces of a focus outline that was cut off.
+- Many small flaws in the look of the app are gone: file names in Latin and Japanese letters that stood a pixel apart, a faint line under the title of some dialogs, notches in the outline of a selected range, column handles drawn over frozen columns, and names on a phone that broke before their last letter.
+
 ## [0.15.0] - 2026-12-29
 
 ### Added

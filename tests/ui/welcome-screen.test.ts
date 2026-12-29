@@ -105,14 +105,10 @@ describe('welcome screen (initial screen)', () => {
     expect(kinds).toHaveLength(8);
   });
 
-  it('says under the logotype that a CSV file is not broken and files stay on the device', () => {
+  it('offers Google Drive in the Open group where this build has it', () => {
     const { commands, welcome } = setup();
-    const subtitle = () => welcome.element.querySelector('.welcome-header p')!.textContent;
-    expect(subtitle()).toBe(t('app.subtitle'));
-    // Where Google Drive is offered, the line names it as the only way out, as Getting Started does.
     vi.spyOn(commands, 'driveAvailable').mockReturnValue(true);
     welcome.refresh(true);
-    expect(subtitle()).toBe(t('app.subtitleHosted'));
     expect(welcome.element.querySelector('.welcome-open-group')!.textContent).toContain(
       t('welcome.openDrive'),
     );
@@ -125,15 +121,13 @@ describe('welcome screen (initial screen)', () => {
     expect(state.tabs).toHaveLength(0);
   });
 
-  it('ends the line under the logotype with the Getting Started guide, a book named by its tooltip', () => {
+  it('has only the version and the Getting Started guide under the logotype', () => {
     const { ui, state, welcome } = setup();
-    const line = welcome.element.querySelector('.welcome-header p')!;
-    const guide = line.querySelector<HTMLButtonElement>('button.welcome-guide')!;
-    // Beside the last word only: a longer end would not fit a phone.
-    expect([...line.lastElementChild!.childNodes]).toEqual([expect.any(Text), guide]);
-    expect(guide.previousSibling!.textContent).toBe('device.');
-    expect(guide.getAttribute('aria-label')).toBe(t('menu.help.gettingStarted'));
-    expect(guide.dataset.tooltip).toBe(t('menu.help.gettingStarted'));
+    const header = welcome.element.querySelector('.welcome-header')!;
+    expect(header.textContent).toBe(`${APP_VERSION_DISPLAY}${t('menu.help.gettingStarted')}`);
+    const guide = header.querySelector<HTMLButtonElement>('button.welcome-guide')!;
+    expect(guide.textContent).toBe(t('menu.help.gettingStarted'));
+    expect(guide.querySelector('svg')).not.toBeNull();
     guide.click();
     expect(ui.showAbout).toHaveBeenCalledWith('gettingStarted');
     expect(state.tabs).toHaveLength(0);

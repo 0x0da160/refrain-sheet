@@ -25,6 +25,8 @@
 //   - untranslated    a label of the other language shown (outside the cells and editors)
 //   - keyboard-up     on a touch screen, a field or list has the focus, so the on-screen keyboard
 //                     (or, in Safari, the list) is open; not for a state marked `typing`
+//   - ring-cut        a control whose focus ring would be cut by the box around it, which leaves
+//                     a sliver of the ring at each of the control's corners
 // and, as a note that does not count as a problem:
 //   - truncated       text shortened with an ellipsis and no tooltip that shows it whole
 //
@@ -71,6 +73,7 @@ const PROBLEM_KINDS = [
   'raw-key',
   'untranslated',
   'keyboard-up',
+  'ring-cut',
 ];
 
 let options;
@@ -185,6 +188,48 @@ function inspectPage({ keys, foreign, typing }) {
       problems.push({ kind: 'off-screen', where: describe(el), detail: `${box} on a ${vw}×${vh} screen` });
     }
   }
+  // The ring lies --focus-offset outside its control and is --focus-width wide. One cut by more
+  // than its own width belongs to a control that is scrolled partly out of sight. A separator
+  // that is dragged shows its focus on its grip instead.
+  const probe = document.body.appendChild(document.createElement('div'));
+  probe.style.cssText = 'position: fixed; visibility: hidden';
+  const length = (el, property) => {
+    probe.style.marginLeft = getComputedStyle(el).getPropertyValue(property);
+    return parseFloat(getComputedStyle(probe).marginLeft) || 0;
+  };
+  const ringSeen = new Set();
+  for (const el of document.querySelectorAll(
+    'button:not(:disabled), input:not(:disabled), select:not(:disabled), a[href], summary, [tabindex="0"]',
+  )) {
+    if (!shown(el) || el.closest('[contenteditable], .md-doc, [role="separator"]')) continue;
+    const width = length(el, '--focus-width');
+    const reach = length(el, '--focus-offset') + width;
+    if (reach < 1) continue;
+    const r = el.getBoundingClientRect();
+    for (let box = el.parentElement; box && box !== document.body; box = box.parentElement) {
+      const style = getComputedStyle(box);
+      if (!/hidden|auto|scroll/.test(`${style.overflowX} ${style.overflowY}`)) {
+        if (style.position === 'fixed') break;
+        continue;
+      }
+      const outer = box.getBoundingClientRect();
+      const x = r.left - outer.left - box.clientLeft + box.scrollLeft - reach;
+      const y = r.top - outer.top - box.clientTop + box.scrollTop - reach;
+      const cut = -Math.min(
+        x,
+        y,
+        box.scrollWidth - (x + r.width + 2 * reach),
+        box.scrollHeight - (y + r.height + 2 * reach),
+      );
+      const where = `${describe(el)} in ${describe(box)}`;
+      if (cut >= 1 && cut <= reach + 1 && !ringSeen.has(where)) {
+        ringSeen.add(where);
+        problems.push({ kind: 'ring-cut', where, detail: `${cut.toFixed(1)}px of the focus ring` });
+      }
+      if (cut >= 1 || box.scrollHeight > box.clientHeight || box.scrollWidth > box.clientWidth) break;
+    }
+  }
+  probe.remove();
   // Cells, editors and form fields hold the document's own text, not the app's.
   const skip = (el) =>
     el.closest(

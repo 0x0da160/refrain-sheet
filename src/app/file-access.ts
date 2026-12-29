@@ -200,12 +200,26 @@ export function pickImageFile(doc: Document, maxSize: number): Promise<Uint8Arra
   });
 }
 
-function triggerDownload(doc: Document, name: string, bytes: Uint8Array, type = 'text/csv'): void {
+/**
+ * The media type a download of `name` is given. Safari on an iPhone or iPad
+ * adds a type's own extension to a name that ends in another one (`.txt` sent
+ * as CSV was saved as `.txt.csv`), and may open what it can show itself (text,
+ * a picture, a PDF) over the app instead of saving it. So only the files of
+ * other spreadsheet apps are given their own type, and all else is just a file.
+ */
+function downloadType(name: string): string {
+  if (/\.csv$/i.test(name)) return 'text/csv';
+  if (/\.tsv$/i.test(name)) return 'text/tab-separated-values';
+  if (/\.xlsx$/i.test(name)) return 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+  return 'application/octet-stream';
+}
+
+function triggerDownload(doc: Document, name: string, bytes: Uint8Array): void {
   // Copy into a fresh ArrayBuffer-backed view so the Blob never sees a
   // SharedArrayBuffer-typed buffer.
   const copy = new Uint8Array(bytes.length);
   copy.set(bytes);
-  const blob = new Blob([copy], { type });
+  const blob = new Blob([copy], { type: downloadType(name) });
   const url = URL.createObjectURL(blob);
   const anchor = doc.createElement('a');
   anchor.href = url;
@@ -221,15 +235,13 @@ function triggerDownload(doc: Document, name: string, bytes: Uint8Array, type = 
  * Save bytes back to the original file when a writable handle exists,
  * otherwise (or when writing fails / permission is denied) produce a
  * download. The outcome reports which mode actually happened, so the caller
- * never treats a download as an in-place overwrite. `type` is the media
- * type a download is given (CSV unless said).
+ * never treats a download as an in-place overwrite.
  */
 export async function saveBytes(
   doc: Document,
   name: string,
   bytes: Uint8Array,
   handle: FileSystemFileHandle | null,
-  type?: string,
 ): Promise<SaveOutcome> {
   if (handle && typeof handle.createWritable === 'function') {
     try {
@@ -242,11 +254,11 @@ export async function saveBytes(
         throw err;
       }
       // NotAllowedError, SecurityError, quota problems, etc.: fall back.
-      triggerDownload(doc, name, bytes, type);
+      triggerDownload(doc, name, bytes);
       return { mode: 'download', downloadName: name, fellBack: true };
     }
   }
-  triggerDownload(doc, name, bytes, type);
+  triggerDownload(doc, name, bytes);
   return { mode: 'download', downloadName: name, fellBack: false };
 }
 

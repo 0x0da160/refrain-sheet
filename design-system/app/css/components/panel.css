@@ -118,6 +118,8 @@
 }
 
 .side-panel-title[aria-expanded] {
+  --focus-offset: var(--focus-inset);
+
   padding-inline-start: var(--space-3);
 }
 
@@ -224,6 +226,13 @@
 
 .side-panel[data-side-panel-position='bottom'] .side-panel-resize-handle {
   top: 0;
+}
+
+@media (hover: hover) {
+  .side-panel-resize-handle:hover {
+    background-color: var(--accent);
+    opacity: 0.45;
+  }
 }
 
 @media (pointer: coarse) {

@@ -192,6 +192,8 @@
 
 /* As tall as the status bar's chips, so the line keeps its height. */
 .source-problem-goto {
+  --focus-offset: var(--focus-inset);
+
   min-height: calc(var(--statusbar-h) - 4px);
   font-size: var(--text-caption);
 }

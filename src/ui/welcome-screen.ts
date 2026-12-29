@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: MIT
-import { isCommandAvailable, isMinimalEdition } from '../app/edition';
+import { isCommandAvailable } from '../app/edition';
 import { BookOpen, CircleHelp, Cloud, FolderOpen, GitCompare, TableProperties, type IconNode } from 'lucide';
 import type { CommandId, Commands } from '../app/commands';
 import type { RecentFileChoice } from '../app/ports/ui-port';
 import { formatShortDateTime, t } from '../app/i18n';
+import { APP_VERSION_DISPLAY } from '../app/version';
 import { createAppLogotype } from './app-icon';
 import { el, clearChildren } from './dom';
-import { iconButton, linkButton, textButton } from './components/button';
+import { barButton, iconButton, linkButton, textButton } from './components/button';
 import { choiceButton } from './components/choice';
 import { fileIcon, KIND_ICONS } from './kind-icons';
 
@@ -22,13 +23,12 @@ const RECENT_WAIT_MS = 300;
  * (design system D-67); then two groups of entry points side by side — Open
  * (a file, Google Drive, two files to compare, a JSON table with the "?" that
  * explains it) and New (every kind File > New makes) — with a sample of each
- * of those kinds under them, and the drag & drop hint. Under the logotype, one
- * line says what the app is in the two promises a first-time user needs (a CSV
- * file is not broken, and files stay on the device), and ends with the book
- * that opens the Getting Started guide; the fuller app description lives in
- * Help ▸ About, not here. Application-level preferences live
- * outside the tab lifecycle and are unaffected; the screen simply re-renders
- * in the active locale.
+ * of those kinds under them, and the drag & drop hint. Under the logotype are
+ * the version and the Getting Started guide, and no text that says what the app
+ * is (D-91): someone who comes back every day has read it, and someone new
+ * finds what to do in the guide. Application-level preferences live outside the
+ * tab lifecycle and are unaffected; the screen simply re-renders in the active
+ * locale.
  */
 export class WelcomeScreen {
   readonly element: HTMLElement;
@@ -68,7 +68,7 @@ export class WelcomeScreen {
         // it never shifts layout, and it follows the light/dark theme.
         el('header', { className: 'welcome-header' }, [
           el('h1', {}, [createAppLogotype('welcome-logotype', 44)]),
-          this.subtitle(drive),
+          this.about(),
         ]),
         recent,
         el('div', { className: 'welcome-groups' }, [
@@ -126,39 +126,19 @@ export class WelcomeScreen {
     return isCommandAvailable('drive.open') && this.commands.driveAvailable();
   }
 
-  /** The line under the logotype, with the Getting Started guide behind the book at its end. */
-  private subtitle(drive: boolean): HTMLElement {
-    const text = t(this.subtitleKey(drive));
-    if (!isCommandAvailable('help.gettingStarted')) {
-      return el('p', { text });
-    }
-    // The last word stays with the book when the line breaks. In Japanese, which has no
-    // spaces, that is the last kanji and what follows it: short, so that it fits a phone.
-    const end = text.search(/\p{Script=Han}+\p{Script=Hiragana}+。$|[!-~]*$/u);
-    return el('p', {}, [
-      text.slice(0, end),
-      el('span', { className: 'welcome-subtitle-end' }, [
-        text.slice(end),
-        iconButton({
-          label: t('menu.help.gettingStarted'),
-          icon: BookOpen,
-          small: true,
-          className: 'welcome-guide',
-          onClick: () => void this.commands.run('help.gettingStarted'),
-        }),
-      ]),
+  /** Under the logotype: the version, and the Getting Started guide; the CSV-only edition has its name there. */
+  private about(): HTMLElement {
+    return el('div', { className: 'welcome-about' }, [
+      el('span', { className: 'welcome-version', text: APP_VERSION_DISPLAY }),
+      isCommandAvailable('help.gettingStarted')
+        ? barButton({
+            label: t('menu.help.gettingStarted'),
+            icon: BookOpen,
+            className: 'welcome-guide',
+            onClick: () => void this.commands.run('help.gettingStarted'),
+          })
+        : el('span', { text: t('app.minimalEdition') }),
     ]);
-  }
-
-  /**
-   * What the line under the logotype says. Where Google Drive is offered, it says that
-   * a file leaves the device only through Drive, as Getting Started does.
-   */
-  private subtitleKey(drive: boolean): string {
-    if (isMinimalEdition()) {
-      return 'app.subtitleMinimal';
-    }
-    return drive ? 'app.subtitleHosted' : 'app.subtitle';
   }
 
   /** Open: the file picker first, then Google Drive, the comparison and the JSON-table import where this build has them. */

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MIT
+import type { CommandId } from '../../app/commands';
 import type { Tab } from '../../app/state';
 import type {
   ApplyHandler,
@@ -110,6 +111,8 @@ import { atStart, dialogButton, openDialog } from './shared';
 import type { LocalSettings } from '../../app/settings';
 
 export class Dialogs {
+  /** Runs a command from a button in a help text. The app sets it once its commands exist. */
+  run: (id: CommandId) => void = () => {};
   private readonly appSettings = new AppSettingsDialogs();
   private readonly fileIo = new FileIoDialogs();
   private readonly sheetOps = new SheetOpsDialogs();
@@ -642,7 +645,7 @@ export class Dialogs {
     const panels: Record<HelpSection, () => Promise<void>> = {
       about: showAboutPanel,
       shortcuts: showShortcutsPanel,
-      gettingStarted: showGettingStartedPanel,
+      gettingStarted: () => showGettingStartedPanel(this.run),
       terms: showTermsPanel,
       jsonTable: showJsonTableHelpPanel,
     };

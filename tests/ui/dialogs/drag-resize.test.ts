@@ -12,6 +12,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { FilterDialogInput } from '../../../src/app/commands';
 import { getLocale, setLocale, t } from '../../../src/app/i18n';
 import { Dialogs } from '../../../src/ui/dialogs';
+import { openDialog } from '../../../src/ui/dialogs/shared';
 import { chooseSidePanelPlacement, dockSidePanel, openSidePanelPlacementMenu } from '../../support/helpers';
 import { closeAllContextMenus } from '../../../src/ui/context-menu';
 import { shimDialogElement } from '../../support/dialog-shim';
@@ -141,7 +142,7 @@ describe('dialog/popover drag-to-move and drag-to-resize', () => {
       await promise;
     });
 
-    it('resizes from the corner grip, clamped to a minimum size', async () => {
+    it('is made larger from the corner grip, and never smaller than it opened', async () => {
       const promise = new Dialogs().promptGoToCell('A1', () => null);
       const dialog = document.querySelector('dialog')!;
       const grip = dialog.querySelector<HTMLElement>('.dialog-resize-handle')!;
@@ -156,13 +157,60 @@ describe('dialog/popover drag-to-move and drag-to-resize', () => {
       expect(dialog.style.maxWidth).toBe('none');
       expect(dialog.style.maxHeight).toBe('none');
 
-      // Shrinking past the minimum stops at the floor, not a smaller size.
+      // Smaller than its content needs would only cut the content off.
+      stubRect(dialog, { left: 300, top: 200, width: 450, height: 190 });
       grip.dispatchEvent(pointerEvent('pointerdown', { clientX: 750, clientY: 390 }));
       grip.dispatchEvent(pointerEvent('pointermove', { clientX: -1000, clientY: -1000 }));
       grip.dispatchEvent(pointerEvent('pointerup', { clientX: -1000, clientY: -1000 }));
-      expect(dialog.style.width).toBe('220px');
-      expect(dialog.style.height).toBe('140px');
+      expect(dialog.style.width).toBe('400px');
+      expect(dialog.style.height).toBe('150px');
 
+      dialog.querySelector<HTMLButtonElement>('.dialog-buttons button')!.click();
+      await promise;
+    });
+
+    it('fills the window from the button in its title bar, and goes back to where it was', () => {
+      void openDialog<null>('A form', null, (body) => body.append('text'));
+      const dialog = document.querySelector('dialog')!;
+      const title = dialog.querySelector<HTMLElement>('.dialog-title-bar')!;
+      const button = title.querySelector<HTMLButtonElement>('button.dialog-maximize')!;
+      stubRect(dialog, { left: 300, top: 200, width: 400, height: 150 });
+      title.dispatchEvent(pointerEvent('pointerdown', { clientX: 320, clientY: 210 }));
+      title.dispatchEvent(pointerEvent('pointermove', { clientX: 370, clientY: 260 }));
+      title.dispatchEvent(pointerEvent('pointerup', { clientX: 370, clientY: 260 }));
+      const placed = dialog.style.cssText;
+      expect(button.getAttribute('aria-label')).toBe(t('dialog.maximize'));
+
+      button.click();
+      expect(dialog.dataset.maximized).toBe('true');
+      expect(dialog.style.cssText).toBe('');
+      expect(button.getAttribute('aria-label')).toBe(t('dialog.restoreSize'));
+      // It has nowhere to be dragged to, so the title bar does nothing.
+      title.dispatchEvent(pointerEvent('pointerdown', { clientX: 320, clientY: 210 }));
+      title.dispatchEvent(pointerEvent('pointermove', { clientX: 370, clientY: 260 }));
+      title.dispatchEvent(pointerEvent('pointerup', { clientX: 370, clientY: 260 }));
+      expect(dialog.style.cssText).toBe('');
+
+      button.click();
+      expect(dialog.dataset.maximized).toBeUndefined();
+      expect(dialog.style.cssText).toBe(placed);
+      expect(button.getAttribute('aria-label')).toBe(t('dialog.maximize'));
+    });
+
+    it('does not start a drag from the button in its title bar', () => {
+      void openDialog<null>('A form', null, (body) => body.append('text'));
+      const dialog = document.querySelector('dialog')!;
+      stubRect(dialog, { left: 300, top: 200, width: 400, height: 150 });
+      dialog
+        .querySelector('.dialog-maximize')!
+        .dispatchEvent(pointerEvent('pointerdown', { clientX: 690, clientY: 210 }));
+      expect(dialog.dataset.dragResized).toBeUndefined();
+    });
+
+    it('has no such button on a question, which has nothing to show in a larger window', async () => {
+      const promise = new Dialogs().promptGoToCell('A1', () => null);
+      const dialog = document.querySelector('dialog')!;
+      expect(dialog.querySelector('.dialog-maximize')).toBeNull();
       dialog.querySelector<HTMLButtonElement>('.dialog-buttons button')!.click();
       await promise;
     });

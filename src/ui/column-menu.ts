@@ -189,10 +189,8 @@ function sortSection(
 }
 
 /**
- * "More filter options…" and "Clear filter" (when the column has one) at the
- * left, then Reapply, and Apply last at the right (design system D-49). In a
- * narrow menu Reapply wraps onto the line of Apply rather than a line of its
- * own.
+ * "More filter options…" and "Clear filter" (when the column has one), a line
+ * each, then Reapply, and Apply last at the right (design system D-49).
  */
 function footer(
   input: ColumnMenuInput,

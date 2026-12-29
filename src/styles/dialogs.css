@@ -130,12 +130,6 @@
   list-style: none;
 }
 
-/* File > Open Recent… */
-.recent-files-list {
-  max-height: 50vh;
-  overflow-y: auto;
-}
-
 /* Conditional Formatting: what a rule paints (src/ui/dialogs/conditional-format-rules.ts). */
 .cf-rule-swatch {
   display: flex;
@@ -187,10 +181,4 @@
   display: block;
   width: 18px;
   height: 18px;
-}
-
-/* Move to Folder (src/ui/dialogs/sheet-folders.ts): the whole line is the choice. */
-.folder-picker {
-  max-height: 50vh;
-  overflow-y: auto;
 }

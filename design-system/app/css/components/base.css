@@ -22,8 +22,10 @@ html {
 }
 
 /* The one focus ring. A part inside a box that clips it (an item of a menu,
-   a row of a list) sets --focus-offset to --focus-inset; nothing sets the
-   ring's width or colour again. */
+   a row of a list, a control on a bar) sets --focus-offset to --focus-inset:
+   a ring cut by its box leaves a green sliver at each corner. The screen
+   catalog finds a ring that is cut (`ring-cut`, scripts/ui-check/catalog.mjs).
+   Nothing sets the ring's width or colour again. */
 :root {
   --focus-inset: calc(-1 * var(--focus-width));
 }
@@ -31,6 +33,14 @@ html {
 :focus-visible {
   outline: var(--focus-width) solid var(--focus-ring);
   outline-offset: var(--focus-offset);
+}
+
+/* The ring says where a key would act. After a touch it says nothing, yet a
+   dialog that opens gives its first button the focus and so the ring; it comes
+   back with the first key that moves the focus (src/ui/touch-focus.ts). A
+   field keeps its ring: that is where the text goes. */
+:root[data-touched] :focus-visible:not(input, select, textarea, [contenteditable]) {
+  outline-color: transparent;
 }
 
 :is(button, input, select, textarea):disabled,

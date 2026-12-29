@@ -205,23 +205,33 @@
 
 /* ---------- Values to check (a column's filter, a pivot table's, columns to compare) ----------
    One line each: [checkbox] [value] [how many rows]. */
+:is(.check-list, .check-row) {
+  --check-row-h: var(--control-h-sm);
+}
+
 .check-list {
-  max-height: min(240px, 40vh);
+  /* Half a row more than fits: a cut row says that there is more. */
+  max-height: min(calc(var(--check-row-h) * 9.5), 40vh);
+  /* Room for the boxes' focus rings, which the list and its rows would cut. */
+  margin-inline: calc(-1 * var(--space-1));
   overflow-y: auto;
+  padding-inline: var(--space-1);
 }
 
 .check-row {
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  min-height: var(--control-h-sm);
+  min-height: var(--check-row-h);
+  margin-inline: calc(-1 * var(--space-1));
   overflow: hidden;
+  padding-inline: var(--space-1);
   white-space: nowrap;
 }
 
 @media (pointer: coarse) {
-  .check-row {
-    min-height: var(--control-h);
+  :is(.check-list, .check-row) {
+    --check-row-h: var(--control-h);
   }
 }
 

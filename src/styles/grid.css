@@ -24,6 +24,11 @@
   --focus-offset: 1px;
 }
 
+/* Those along the sheet's own edges have no room round them. */
+.grid-container :is(.vcorner, .group-button, .sheet-grid-add) {
+  --focus-offset: var(--focus-inset);
+}
+
 .grid-container:has(> .grid-empty) {
   background: var(--canvas-bg);
 }
@@ -320,9 +325,11 @@
   touch-action: none;
 }
 
-.row-resize-handle:hover {
-  background: var(--canvas-selection-border);
-  opacity: 0.45;
+@media (hover: hover) {
+  .row-resize-handle:hover {
+    background: var(--canvas-selection-border);
+    opacity: 0.45;
+  }
 }
 
 /* A small corner marker on cells carrying a comment (#235): a CSS triangle
@@ -358,9 +365,11 @@
   touch-action: none;
 }
 
-.col-resize-handle:hover {
-  background: var(--canvas-selection-border);
-  opacity: 0.45;
+@media (hover: hover) {
+  .col-resize-handle:hover {
+    background: var(--canvas-selection-border);
+    opacity: 0.45;
+  }
 }
 
 .fill-handle {
@@ -520,8 +529,9 @@
 /* Touch/pen input reports a "coarse" pointer. The resize/fill/move handles
    above are drag targets that must actually be grabbable by a finger, so
    this enlarges their hit area via an invisible `::before` padded region —
-   the handle's own visual size and position are untouched — and makes the
-   otherwise hover-only resize handle discoverable without a mouse (#290). */
+   the handle's own visual size and position are untouched — and shows the
+   otherwise hover-only resize handle without a mouse (#290), on the header of
+   a selected column: on every column it was a row of green bars. */
 @media (pointer: coarse) {
   .col-resize-handle::before,
   .fill-handle::before,
@@ -538,9 +548,9 @@
     inset: 0 -8px;
   }
 
-  .col-resize-handle {
-    background: var(--canvas-selection-border);
-    opacity: 0.35;
+  .vhead.hdr-sel > .col-resize-handle {
+    background: linear-gradient(var(--canvas-selection-border), var(--canvas-selection-border)) center / 3px
+      calc(100% - 8px) no-repeat;
   }
 }
 
@@ -619,8 +629,8 @@
   background: var(--canvas-header-bg) !important;
   /* The header ground is as dark as the gridlines, so headers are ruled
      with the stronger line. */
-  border-right-color: var(--canvas-grid-strong);
-  border-bottom-color: var(--canvas-grid-strong);
+  --line-right: var(--canvas-grid-strong);
+  --line-bottom: var(--canvas-grid-strong);
   color: var(--canvas-header-text);
   font-weight: var(--weight-regular);
   text-align: center;
@@ -656,6 +666,10 @@
 .vcell.colpin {
   position: sticky;
   z-index: 2;
+}
+
+.vcell.vhead.colpin {
+  z-index: 5;
 }
 
 .vcell.colpin-edge {
@@ -858,11 +872,13 @@
   transform: translate(-50%, -50%);
 }
 
-.head-grip:hover,
-.head-insert:hover {
-  color: var(--canvas-selection-border);
-  border-color: var(--canvas-selection-border);
-  opacity: 1;
+@media (hover: hover) {
+  .head-grip:hover,
+  .head-insert:hover {
+    color: var(--canvas-selection-border);
+    border-color: var(--canvas-selection-border);
+    opacity: 1;
+  }
 }
 
 /* Where rows or columns are hidden (src/ui/grid/hidden-marks.ts): a double
@@ -919,8 +935,10 @@
   cursor: pointer;
 }
 
-.head-hidden:hover {
-  color: var(--canvas-selection-border);
+@media (hover: hover) {
+  .head-hidden:hover {
+    color: var(--canvas-selection-border);
+  }
 }
 
 .vhead > .head-hidden {
@@ -1003,8 +1021,10 @@
   cursor: pointer;
 }
 
-.group-button:hover {
-  color: var(--canvas-selection-border);
+@media (hover: hover) {
+  .group-button:hover {
+    color: var(--canvas-selection-border);
+  }
 }
 
 .vrowhead > .group-button {
@@ -1093,9 +1113,11 @@
   cursor: pointer;
 }
 
-.filter-indicator:hover {
-  color: var(--canvas-selection-border);
-  border-color: var(--canvas-selection-border);
+@media (hover: hover) {
+  .filter-indicator:hover {
+    color: var(--canvas-selection-border);
+    border-color: var(--canvas-selection-border);
+  }
 }
 
 .filter-indicator.active {
@@ -1117,9 +1139,11 @@
   cursor: pointer;
 }
 
-.vcell.vcorner:hover {
-  background: var(--canvas-header-selected-bg) !important;
-  color: var(--canvas-header-selected-text);
+@media (hover: hover) {
+  .vcell.vcorner:hover {
+    background: var(--canvas-header-selected-bg) !important;
+    color: var(--canvas-header-selected-text);
+  }
 }
 
 /* Whole-sheet selection: the corner reads as pressed, distinct from the active
@@ -1395,6 +1419,34 @@
 
 .vcell.range-edge-after {
   border-right-color: var(--canvas-selection-border) !important;
+}
+
+/* Where two borders of different colors meet, the browser cuts the corner in
+   half, so the outline had a grey notch at every row and column. Drawn as one
+   image, the outline's own line has the whole corner. Not where a cell has
+   lines of its own. */
+:root:not([data-no-gridlines]) .vcell:not([style*='border'], .colpin-edge) {
+  &.range-edge-below {
+    border-image: linear-gradient(
+        to bottom,
+        var(--line-right, var(--canvas-grid)) calc(100% - 1px),
+        var(--canvas-selection-border) 0
+      )
+      1;
+  }
+
+  &.range-edge-after {
+    border-image: linear-gradient(
+        to right,
+        var(--line-bottom, var(--canvas-grid)) calc(100% - 1px),
+        var(--canvas-selection-border) 0
+      )
+      1;
+  }
+
+  &.range-edge-below.range-edge-after {
+    border-image: none;
+  }
 }
 
 /* The grid's permanent keyboard target: a visually hidden textarea that keeps

@@ -76,6 +76,8 @@
 }
 
 :is(.all-actions-back, .all-actions-close) {
+  --focus-offset: var(--focus-inset);
+
   min-width: var(--target-touch);
   min-height: var(--target-touch);
 }

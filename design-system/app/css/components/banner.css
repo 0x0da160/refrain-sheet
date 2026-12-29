@@ -50,8 +50,31 @@
 /* A phone has room for the icon, the title and the action's words; the hint is
    still read out. */
 @media (max-width: 43.75em) {
+  .banner {
+    padding-block: var(--space-1);
+  }
+
   .banner .button .ui-icon {
     display: none;
+  }
+
+  /* What it asks takes several lines here: the action stands under them, as wide as the text. */
+  .banner-attention {
+    flex-wrap: wrap;
+    padding-block: var(--space-2);
+  }
+
+  .banner-attention > .banner-icon {
+    align-self: flex-start;
+    margin-block-start: calc((var(--leading-body) - 16px) / 2);
+  }
+
+  .banner-attention > .banner-text {
+    flex-basis: calc(100% - 16px - var(--space-2));
+  }
+
+  .banner-attention > .button {
+    flex: 1;
   }
 
   .banner:not(.banner-attention) .banner-hint {

@@ -467,7 +467,7 @@ export class CsvStepsCommands {
     try {
       // Asked for at once: the save picker needs the click that chose to save.
       const handle = await requestSaveHandle(name, 'json');
-      const outcome = await saveBytes(this.dom, name, bytes, handle, 'application/json');
+      const outcome = await saveBytes(this.dom, name, bytes, handle);
       this.ui.notify(
         outcome.mode === 'download'
           ? t('csvSteps.file.downloaded', { name })

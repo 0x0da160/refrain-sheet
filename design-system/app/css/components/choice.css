@@ -115,6 +115,11 @@
   justify-self: start;
 }
 
+/* In a narrow card a name breaks into even lines, not before its last letter. */
+.choice-name {
+  text-wrap: balance;
+}
+
 /* The name stands out only when a line follows it. */
 .choice-name:not(:last-child) {
   font-weight: var(--weight-bold);

@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppState } from '../../src/app/state';
 import { t } from '../../src/app/i18n';
 import { Commands } from '../../src/app/commands';
-import { fileSystemAccessAvailable, saveBytes } from '../../src/app/file-access';
+import { fileSystemAccessAvailable, saveBytes, saveBytesAs } from '../../src/app/file-access';
 import { FormulaBar } from '../../src/ui/formula-bar';
 import { Grid } from '../../src/ui/grid';
 import { StatusBar } from '../../src/ui/status-bar';
@@ -304,6 +304,36 @@ describe('save fallback based on File System Access availability', () => {
       expect(clicks).toEqual(['file.csv']);
     } finally {
       HTMLAnchorElement.prototype.click = original;
+    }
+  });
+
+  it('a download keeps its name on an iPhone, whatever the file is', async () => {
+    // Safari there adds the extension of the blob's type to a name that ends in another one.
+    const types: string[] = [];
+    URL.createObjectURL = vi.fn((blob: Blob) => {
+      types.push(blob.type);
+      return 'blob:fake';
+    });
+    URL.revokeObjectURL = vi.fn();
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+    try {
+      const file = 'application/octet-stream';
+      const xlsx = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+      const expected: Array<[string, string]> = [
+        ['a.csv', 'text/csv'],
+        ['A.CSV', 'text/csv'],
+        ['a.tsv', 'text/tab-separated-values'],
+        ['a.xlsx', xlsx],
+        ['a.xlsm', file],
+        ...['a.txt', 'a.md', 'a.json', 'a.jsonl', 'a.yaml', 'a.rsf', 'a.html', 'a'].map(
+          (name): [string, string] => [name, file],
+        ),
+      ];
+      for (const [name] of expected) await saveBytes(document, name, utf8('x'), null);
+      await saveBytesAs(document, 'a.txt', utf8('x'), 'text');
+      expect(types).toEqual([...expected.map(([, type]) => type), file]);
+    } finally {
+      click.mockRestore();
     }
   });
 

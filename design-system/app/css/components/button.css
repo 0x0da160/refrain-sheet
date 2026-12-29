@@ -39,16 +39,17 @@
   padding-inline: var(--space-2);
 }
 
+/* A filled button is as large as a white one, whose edge is a line around it. */
 .button.primary {
   background-color: var(--accent);
-  box-shadow: none;
+  box-shadow: 0 0 0 var(--stroke-thin) var(--accent);
   color: var(--accent-contrast);
 }
 
 /* An on/off button with words (a sort direction): pressed in. */
 .button[aria-pressed='true'] {
   background-color: var(--accent-subtle);
-  box-shadow: none;
+  box-shadow: 0 0 0 var(--stroke-thin) var(--accent-subtle);
   color: var(--accent-subtle-text);
 }
 
@@ -125,6 +126,7 @@
 
   .button.primary:not(:disabled):hover {
     background-color: var(--accent-hover);
+    box-shadow: 0 0 0 var(--stroke-thin) var(--accent-hover);
   }
 
   :is(.icon-button, .bar-button):not([aria-pressed='true'], :disabled, [aria-disabled='true']):hover {
@@ -155,18 +157,32 @@
   margin-inline-end: auto;
 }
 
-/* On a phone three of them need two lines: the one apart keeps a line of its
-   own, so the pair that cancels and commits stays side by side. */
+/* On a phone the buttons at the end of a dialog, a panel or a small window
+   fill its width (D-89): two share a line, or take a line each when a name is
+   too long for half of it, and three or more are stacked. Stacked, the one
+   that commits is at the top and Cancel, the first of them, at the bottom. */
 @media (max-width: 43.75em) {
-  :is(.button-row, .dialog-buttons, .dialog-buttons-actions):has(> .button-start ~ .button ~ .button) {
-    &::before {
-      flex-basis: 100%;
-      margin-block-start: calc(var(--button-gap) * -1);
-      content: '';
+  :is(.dialog-buttons:not(:has(> .dialog-buttons-actions)), .dialog-buttons-actions, .button-footer) {
+    flex-wrap: wrap-reverse;
+
+    > .button {
+      flex: 1 1 calc(50% - var(--button-gap));
+      min-width: fit-content;
+      margin-inline: 0;
     }
 
-    > .button-start {
-      order: -1;
+    &:has(> .button:not([hidden]) ~ .button:not([hidden]) ~ .button:not([hidden])) {
+      > .button {
+        flex-basis: 100%;
+      }
+
+      > .button-start {
+        order: 1;
+      }
+
+      > .primary {
+        order: 2;
+      }
     }
   }
 }

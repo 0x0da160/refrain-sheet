@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 import * as fc from 'fast-check';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { detectDelimiterJs, parseCsvIndexJs, type DelimiterId } from '../../../src/core/csv/byte-csv-parser';
+import { parseCsvIndexJs, type DelimiterId } from '../../../src/core/csv/byte-csv-parser';
 import {
   countLiteralJs,
   decodeEmbeddedWasm,
@@ -19,7 +19,7 @@ import { utf8 } from '../../support/helpers';
 /**
  * The embedded-WASM engine: local instantiation from the Base64 payload
  * (never fetched from anywhere) and byte-exact parity with the JS fallback
- * across parsing, validation, sniffing, indexing, and serialization
+ * across parsing, validation, indexing, and serialization
  * planning.
  */
 
@@ -104,13 +104,6 @@ describe('WASM/JS engine parity', () => {
       ),
       { numRuns: 300 },
     );
-  });
-
-  it('sniffs the same delimiter', () => {
-    const samples = ['a,b\n', 'a;b;c\n1;2;3\n', 'a\tb\n', '"a;b",c\n', 'plain', ''];
-    for (const s of samples) {
-      expect(getCsvEngine().sniffDelimiter(utf8(s))).toBe(detectDelimiterJs(utf8(s)));
-    }
   });
 
   it('plans and applies replacements identically', async () => {

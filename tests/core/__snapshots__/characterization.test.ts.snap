@@ -12,7 +12,7 @@ exports[`core export surface > keeps every core module exporting the same names 
     "FLAG_QUOTED",
     "RECORD_STRIDE",
     "asciiString",
-    "detectDelimiterJs",
+    "detectDelimiter",
     "materializeDiagnostics",
     "parseCsvIndexJs",
     "unescapeQuotedBytes",

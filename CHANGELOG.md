@@ -58,6 +58,7 @@ really is internal, rather than inventing an entry to satisfy it.
 - Text you type in the formula bar is no longer lost when you click another cell, a row number or a column letter without pressing Enter first. It goes into the cell you typed it for, as text typed in the cell itself does. On a protected file, the bar that asks whether to start editing keeps it for that cell.
 - A UTF-8 file in which a few characters are broken, such as one cut in half by another tool, opens as UTF-8. Before, one such character made the whole file open as Shift_JIS, with every Japanese character garbled. Only the broken character now shows as �, and its bytes stay in the file unless its cell is edited.
 - Entering a formula in the formula bar of a CSV file asks once, not twice, whether to convert the file to a spreadsheet.
+- A tab-separated file with numbers such as 1,234,567 is no longer split at the commas, and a comma-separated file whose text has many semicolons is no longer split at those. The app now looks for the separator that gives the rows their columns, not the one that is most frequent.
 
 ## [0.14.0] - 2026-12-28
 

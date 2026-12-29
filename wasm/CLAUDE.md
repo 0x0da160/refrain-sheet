@@ -8,7 +8,7 @@ command table does not cover — read this before touching anything here.
 ## What this crate is
 
 `refrain-csv-core` (`wasm/Cargo.toml`): byte-level CSV parsing/validation/
-sniffing/indexing/serialization planning, the cells and shared strings of
+indexing/serialization planning, the cells and shared strings of
 `.xlsx` files in both directions (`xlsx_read.rs`, `xlsx_write.rs`), the
 compressed blocks of a worksheet that a save keeps (`blocks.rs`), plus the
 compression codecs (Zstandard for `.rsf`, DEFLATE for `.xlsx`), compiled to

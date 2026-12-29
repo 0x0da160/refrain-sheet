@@ -201,6 +201,15 @@ delimiter interpretation at any time; reinterpreting never alters the
 original bytes. Undecodable bytes display as replacement characters (�) but
 are preserved on save unless their field is edited.
 
+The delimiter is detected from the first 64 KiB, outside quotes: the comma,
+semicolon or tab that makes the most even columns. The records that agree on
+how many they have count, more so when that number is higher and when the first
+record has it too. When that one is in fewer than four of five records, or
+fewer than two of three of those agree, the most frequent one is taken.
+Counting alone would split a tab-separated file at the commas of `1,234,567`.
+The rule is `detectDelimiter()` in `src/core/csv/byte-csv-parser.ts`; it reads
+too little to gain from the Rust engine.
+
 The status bar shows the current encoding interpretation, delimiter and
 line-ending style as one chip (with the BOM state and a missing final
 newline in its tooltip), and the undecodable-byte warning; its Details

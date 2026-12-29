@@ -151,7 +151,7 @@ menu names (Alt+/) indexes the same menu model; see
 `src/core/csv/engine.ts` is the only module that touches the generated
 bindings, exposing these narrow interfaces:
 
-- `CsvEngine` — parsing, delimiter sniffing, serialization planning/apply,
+- `CsvEngine` — parsing, serialization planning/apply,
   stats reduction, literal counting;
 - `RsfCodec` — Zstandard compression for `.rsf` (Raw blocks under the
   JavaScript fallback), bounded decompression, CRC-32; `inflateRaw` —

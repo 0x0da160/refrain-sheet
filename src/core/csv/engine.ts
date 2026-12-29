@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-import { detectDelimiterJs, parseCsvIndexJs, type DelimiterId, type ParsedIndex } from './byte-csv-parser';
+import { parseCsvIndexJs, type DelimiterId, type ParsedIndex } from './byte-csv-parser';
 import initWasm, {
   applyReplacements as wasmApplyReplacements,
   countLiteral as wasmCountLiteral,
@@ -11,7 +11,6 @@ import initWasm, {
   rsfInflate as wasmInflate,
   rsfUnzstd as wasmUnzstd,
   rsfZstd as wasmZstd,
-  sniffDelimiter as wasmSniffDelimiter,
   statsAggregate as wasmStatsAggregate,
   XlsxSheetReader,
   XlsxSheetWriter,
@@ -25,7 +24,7 @@ import { readSimpleZstdFrame, writeRawZstdFrame } from '../rsf/zstd-frame';
 
 /**
  * The performance-critical byte-level CSV operations (parsing, structural
- * validation, delimiter sniffing, row indexing, serialization planning) are
+ * validation, row indexing, serialization planning) are
  * implemented in Rust and compiled to WebAssembly. The WASM binary is
  * embedded in the bundle as Base64 and instantiated locally — it is never
  * fetched from the filesystem, a server, or a CDN, so the app keeps working
@@ -39,7 +38,6 @@ export type CsvEngineName = 'wasm' | 'js';
 
 export interface CsvEngine {
   readonly name: CsvEngineName;
-  sniffDelimiter(bytes: Uint8Array): DelimiterId;
   parseIndex(bytes: Uint8Array, delimiter: DelimiterId, treatUtf8Bom: boolean): ParsedIndex;
   /**
    * Serialization planning: ordered [kind, a, b] triples describing the
@@ -249,8 +247,6 @@ export function deriveRsfKey(
   return wasmArgon2id(password, salt, memoryKiB, passes, lanes) ?? null;
 }
 
-const DELIMITER_BY_BYTE: Record<number, DelimiterId> = { 0x2c: ',', 0x3b: ';', 0x09: '\t' };
-
 const PLAN_COPY = 0;
 const PLAN_PAYLOAD = 1;
 
@@ -366,7 +362,6 @@ export function countLiteralJs(haystack: Uint8Array, needle: Uint8Array): number
 
 const jsEngine: CsvEngine = {
   name: 'js',
-  sniffDelimiter: detectDelimiterJs,
   parseIndex: parseCsvIndexJs,
   planReplacements: planReplacementsJs,
   applyReplacements(bytes, ranges, payload, payloadLens) {
@@ -378,9 +373,6 @@ const jsEngine: CsvEngine = {
 
 const wasmEngine: CsvEngine = {
   name: 'wasm',
-  sniffDelimiter(bytes) {
-    return DELIMITER_BY_BYTE[wasmSniffDelimiter(bytes)] ?? ',';
-  },
   parseIndex(bytes, delimiter, treatUtf8Bom) {
     const index = wasmParseCsv(bytes, delimiter.charCodeAt(0), treatUtf8Bom);
     try {

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
-//! Byte-level CSV structure parsing, delimiter sniffing, row/field indexing,
-//! and serialization planning.
+//! Byte-level CSV structure parsing, row/field indexing, and serialization
+//! planning.
 //!
 //! This module is a faithful port of the TypeScript byte parser in
 //! `src/core/csv/byte-csv-parser.ts` and must keep identical semantics: it reads
@@ -55,35 +55,6 @@ pub fn has_utf8_bom(bytes: &[u8]) -> bool {
 
 fn is_field_whitespace(byte: u8, delimiter: u8) -> bool {
     byte == SPACE || (byte == TAB && delimiter != TAB)
-}
-
-/// Guess the delimiter by counting candidate bytes outside quoted regions in
-/// the first 64 KiB. Defaults to a comma. Identical to the TS heuristic.
-pub fn sniff_delimiter(bytes: &[u8]) -> u8 {
-    const CANDIDATES: [u8; 3] = [0x2c, 0x3b, TAB]; // ',', ';', '\t'
-    let limit = bytes.len().min(64 * 1024);
-    let mut counts = [0u32; 3];
-    let mut in_quotes = false;
-    let start = if has_utf8_bom(bytes) { 3 } else { 0 };
-    for &b in &bytes[start..limit] {
-        if b == QUOTE {
-            in_quotes = !in_quotes;
-        } else if !in_quotes {
-            match b {
-                0x2c => counts[0] += 1,
-                0x3b => counts[1] += 1,
-                TAB => counts[2] += 1,
-                _ => {}
-            }
-        }
-    }
-    let mut best = 0usize;
-    for d in 1..3 {
-        if counts[d] > counts[best] {
-            best = d;
-        }
-    }
-    CANDIDATES[best]
 }
 
 struct FieldScan {
@@ -596,19 +567,6 @@ mod tests {
         assert_eq!(record_count(&out), 1);
         assert_eq!(out.cr, 1);
         assert!(out.has_final_newline);
-    }
-
-    #[test]
-    fn sniffs_delimiters() {
-        assert_eq!(sniff_delimiter(b"a,b,c\n1,2,3\n"), b',');
-        assert_eq!(sniff_delimiter(b"a;b;c\n1;2;3\n"), b';');
-        assert_eq!(sniff_delimiter(b"a\tb\tc\n"), b'\t');
-        // Quoted delimiters do not count.
-        assert_eq!(sniff_delimiter(b"\"a;b;c;d;e\",x\n1,2\n"), b',');
-        // Ties keep the comma default.
-        assert_eq!(sniff_delimiter(b"plain text"), b',');
-        // BOM is skipped.
-        assert_eq!(sniff_delimiter(b"\xef\xbb\xbfa;b\n"), b';');
     }
 
     #[test]

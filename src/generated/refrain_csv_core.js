@@ -997,18 +997,6 @@ export function rsfZstd(bytes) {
 }
 
 /**
- * Delimiter sniffing over the first 64 KiB (outside quoted regions).
- * @param {Uint8Array | number[]} bytes
- * @returns {number}
- */
-export function sniffDelimiter(bytes) {
-    const ptr0 = passArray8ToWasm0(bytes, wasm.__wbindgen_malloc);
-    const len0 = WASM_VECTOR_LEN;
-    const ret = wasm.sniffDelimiter(ptr0, len0);
-    return ret;
-}
-
-/**
  * Reduce finite numbers to `[sum, min, max]` for selection statistics.
  * @param {Float64Array | number[]} values
  * @returns {Float64Array}

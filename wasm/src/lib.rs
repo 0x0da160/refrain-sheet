@@ -83,12 +83,6 @@ pub fn parse_csv(bytes: &[u8], delimiter: u8, treat_utf8_bom: bool) -> ParseInde
     }
 }
 
-/// Delimiter sniffing over the first 64 KiB (outside quoted regions).
-#[wasm_bindgen(js_name = sniffDelimiter)]
-pub fn sniff_delimiter(bytes: &[u8]) -> u8 {
-    csv::sniff_delimiter(bytes)
-}
-
 /// Serialization planning: ordered `[kind, a, b]` triples describing the
 /// output as verbatim copies of the original bytes plus payload segments.
 /// Rejects (throws a JS error for) mismatched-length or out-of-bounds inputs

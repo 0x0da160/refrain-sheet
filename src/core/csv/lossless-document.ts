@@ -6,6 +6,7 @@ import {
   RECORD_STRIDE,
   materializeDiagnostics,
   asciiString,
+  detectDelimiter,
   unescapeQuotedBytes,
   type DelimiterId,
   type Diagnostic,
@@ -165,7 +166,7 @@ export class LosslessDocument {
       {
         encoding,
         hasBom: interpretation?.hasBom ?? startsWithBom(bytes, encoding),
-        delimiter: interpretation?.delimiter ?? getCsvEngine().sniffDelimiter(tableBytes),
+        delimiter: interpretation?.delimiter ?? detectDelimiter(tableBytes),
       },
       tableBytes,
     );

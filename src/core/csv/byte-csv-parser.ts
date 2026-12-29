@@ -121,30 +121,87 @@ export function unescapeQuotedBytes(bytes: Uint8Array): Uint8Array {
   return out.subarray(0, n);
 }
 
+/** What the records say about one delimiter. */
+interface DelimiterUse {
+  /** All of it, in every record. */
+  total: number;
+  /** Whether most records have it, and most of those the same number of it. */
+  makesColumns: boolean;
+  /**
+   * The records that agree on the number count, more so when the number is
+   * higher and when the first record, often the headings, has it too.
+   */
+  evenness: number;
+}
+
+function delimiterUse(perRecord: readonly number[]): DelimiterUse {
+  const counts = perRecord.filter((count) => count > 0);
+  const recordsWith = new Map<number, number>();
+  for (const count of counts) {
+    recordsWith.set(count, (recordsWith.get(count) ?? 0) + 1);
+  }
+  let alike = 0;
+  let number = 0;
+  for (const [count, records] of recordsWith) {
+    if (records > alike || (records === alike && count > number)) {
+      alike = records;
+      number = count;
+    }
+  }
+  return {
+    total: counts.reduce((sum, count) => sum + count, 0),
+    makesColumns: counts.length * 5 >= perRecord.length * 4 && alike * 3 >= counts.length * 2,
+    evenness: ((alike * number) / (number + 1)) * (perRecord[0] === number ? 1.5 : 1),
+  };
+}
+
 /**
- * Guess the delimiter by counting candidate bytes outside quoted regions in
- * the first part of the file. Defaults to a comma. (JS fallback; the WASM
- * engine implements the identical heuristic.)
+ * Guess the delimiter from the first part of the file, outside quoted regions:
+ * the one that makes the most even columns, so that the commas of `1,234,567`
+ * in a tab-separated file do not win. When that one makes no columns, as in a
+ * file whose rows all differ in length, the most frequent one. Defaults to a
+ * comma.
  */
-export function detectDelimiterJs(bytes: Uint8Array): DelimiterId {
+export function detectDelimiter(bytes: Uint8Array): DelimiterId {
   const limit = Math.min(bytes.length, 64 * 1024);
-  const counts: Record<DelimiterId, number> = { ',': 0, ';': 0, '\t': 0 };
+  // How many of `,`, `;` and tab the records have, for the records that have any.
+  const records: number[][] = [];
+  let counts = [0, 0, 0];
+  const endRecord = (): void => {
+    if (counts.some((count) => count > 0)) {
+      records.push(counts);
+      counts = [0, 0, 0];
+    }
+  };
   let inQuotes = false;
+  let anyEnded = false;
   for (let i = hasUtf8Bom(bytes) ? 3 : 0; i < limit; i++) {
     const b = bytes[i];
     if (b === QUOTE) {
       inQuotes = !inQuotes;
     } else if (!inQuotes) {
-      if (b === 0x2c) counts[','] += 1;
-      else if (b === 0x3b) counts[';'] += 1;
-      else if (b === TAB) counts['\t'] += 1;
+      if (b === 0x2c) counts[0] += 1;
+      else if (b === 0x3b) counts[1] += 1;
+      else if (b === TAB) counts[2] += 1;
+      else if (b === CR || b === LF) {
+        anyEnded = true;
+        endRecord();
+      }
     }
   }
-  let best: DelimiterId = ',';
-  for (const d of [';', '\t'] as DelimiterId[]) {
-    if (counts[d] > counts[best]) best = d;
+  // A record cut off by the limit does not have all of its delimiters.
+  if (limit === bytes.length || !anyEnded) {
+    endRecord();
   }
-  return best;
+  const uses = ([',', ';', '\t'] as const).map((id, d) => ({
+    id,
+    ...delimiterUse(records.map((record) => record[d])),
+  }));
+  const mostFrequent = uses.reduce((best, use) => (use.total > best.total ? use : best));
+  const mostEven = uses.reduce((best, use) =>
+    use.evenness > best.evenness || (use.evenness === best.evenness && use.total > best.total) ? use : best,
+  );
+  return (mostEven.makesColumns ? mostEven : mostFrequent).id;
 }
 
 /** Growable Uint32Array buffer so large files avoid millions of array pushes. */

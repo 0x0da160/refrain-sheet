@@ -274,11 +274,6 @@ export function rsfUnzstd(bytes: Uint8Array | number[], max_len: number): Uint8A
 export function rsfZstd(bytes: Uint8Array | number[]): Uint8Array;
 
 /**
- * Delimiter sniffing over the first 64 KiB (outside quoted regions).
- */
-export function sniffDelimiter(bytes: Uint8Array | number[]): number;
-
-/**
  * Reduce finite numbers to `[sum, min, max]` for selection statistics.
  */
 export function statsAggregate(values: Float64Array | number[]): Float64Array;
@@ -315,7 +310,6 @@ export interface InitOutput {
     readonly rsfUnlz4: (a: number, b: number, c: number) => [number, number];
     readonly rsfUnzstd: (a: number, b: number, c: number) => [number, number];
     readonly rsfZstd: (a: number, b: number) => [number, number];
-    readonly sniffDelimiter: (a: number, b: number) => number;
     readonly statsAggregate: (a: number, b: number) => [number, number];
     readonly xlsxsheetreader_cells: (a: number) => [number, number];
     readonly xlsxsheetreader_new: (a: number, b: number, c: number, d: number, e: number) => number;

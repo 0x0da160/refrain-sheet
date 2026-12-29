@@ -245,7 +245,8 @@ that changes layout without touching desktop-width behavior:
 - **The formula bar moves below the grid**, directly above the worksheet
   strip, instead of above the grid — thumb reach while typing matters more
   on a narrow viewport than the desktop convention of a formula bar above
-  the grid.
+  the grid. The toolbar keeps the row above the grid, with Start Editing at its
+  end while the file is protected.
 - **The input bar above the keyboard** (design system D-56). While the
   grid's editor (or its focused sink, between cells) or the formula bar
   has the on-screen keyboard, the formula bar is the input bar right above
@@ -305,17 +306,19 @@ that changes layout without touching desktop-width behavior:
   `<key>.phone` variants, which `t()` reads at this width
   (`src/app/i18n.ts`; the rule is in `ui-writing-and-wording.md` §3.3).
 - **Bottom rows.** The app shell becomes a one-column grid at this width:
-  the sheet area, then the status bar, then the action bar. The status bar
+  the sheet area, then the status bar, then the action bar. The worksheet
+  strip keeps a row of its own above the status bar, which on a desktop shares
+  one with it: a finger needs the width for the tabs. The status bar
   no longer shares its row with an app icon or a menu toggle. A
   bottom-docked side panel stops above the worksheet strip, the status bar,
   the action bar and the safe-area padding (`bottomChromeInset`,
   `src/ui/dialogs/side-panel.ts`).
 - **A one-line status bar** (#594, design system D-55). The bar never
   wraps on any screen: what does not fit makes way to the **Details**
-  chip's popover (see
+  icon's popover (see
   [view-formatting-and-panels.md](view-formatting-and-panels.md)). On a
-  phone that is usually the file's kind and format, a text sheet's counts
-  and the unsaved note; the selection's figure, protection and Details
+  phone that is usually the file's format, a text sheet's counts
+  and the note after a save; the selection's figure, protection and Details
   stay, and their chips are tall enough to tap. Zoom and Full Screen stay
   in the View menu (a phone zooms with two fingers).
 - **A compact document tab row.** The close button's tap target

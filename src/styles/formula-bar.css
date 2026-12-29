@@ -6,8 +6,8 @@
   display: flex;
   align-items: stretch;
   gap: var(--stroke-thin);
-  padding: 0 var(--space-2) var(--space-1);
-  min-height: calc(var(--bar-h) - 1px);
+  padding: var(--space-0-5) var(--space-2);
+  min-height: var(--bar-h);
 }
 
 /* The cell's name and its contents are one white field. */

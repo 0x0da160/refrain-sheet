@@ -1,0 +1,55 @@
+/* SPDX-License-Identifier: MIT */
+
+/* ---------- The row under the sheet (src/ui/shell/layout.ts, D-97) ----------
+   The worksheet tabs on the left and the status bar on the right, under one
+   rule. The status bar is as wide as what it says, up to a little over half
+   the row (what does not fit makes way, `StatusBar.fit`), and the tabs have
+   the rest. Without worksheet tabs the status bar has the row to itself. On
+   a phone the two are a row each. */
+.foot-row {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+}
+
+@media (width > 43.75em) {
+  .foot-row {
+    flex-direction: row;
+    border-top: var(--stroke-thin) solid var(--border-shell);
+  }
+
+  #app.welcome-mode .foot-row {
+    border-top-color: transparent;
+  }
+
+  .foot-row > .sheet-bar {
+    flex: 1 1 0;
+    min-width: 45%;
+    border-top: none;
+  }
+
+  .foot-row > .status-bar {
+    flex: 0 1 auto;
+    border-top: none;
+  }
+
+  #app:is(.no-sheet-tabs, .welcome-mode, .compare-mode) .foot-row > .status-bar {
+    flex: 1;
+  }
+
+  /* The tabs stand beside the sheet (sheet-bar.css), so the status bar
+     alone is under it. */
+  #app.sheet-tabs-vertical .foot-row {
+    display: contents;
+  }
+
+  #app.sheet-tabs-vertical .foot-row > .status-bar {
+    grid-row: 3;
+    grid-column: 1 / -1;
+    border-top: var(--stroke-thin) solid var(--border-shell);
+  }
+
+  #app.sheet-tabs-vertical.welcome-mode .foot-row > .status-bar {
+    border-top-color: transparent;
+  }
+}

@@ -8,7 +8,8 @@
    takes the bar's own hover colour. */
 :is(
     .menu-bar,
-    .app-toolbar,
+    .edit-row,
+    .edit-tools,
     .tab-bar,
     .formula-bar,
     .find-strip,
@@ -26,9 +27,8 @@
    reaches past them: a control's focus ring lies inside its edge. */
 :is(
     .menu-bar,
-    .app-toolbar,
+    .edit-row,
     .tab-bar,
-    .formula-bar,
     .find-strip,
     .sheet-bar,
     .status-bar,

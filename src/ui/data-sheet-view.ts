@@ -70,8 +70,8 @@ export class DataSheetView implements SourceSheetPort {
   private readonly textarea: HTMLTextAreaElement;
   /** The preview's content: the text's structure as a tree (see `DataTreeView`). */
   private readonly tree = new DataTreeView();
-  /** Where the caret is in the structure, at the start of the line under the editor (see `DataPathBar`). */
-  private readonly path = new DataPathBar();
+  /** Where the caret is in the structure, for the status bar to show (see `DataPathBar`). */
+  readonly path = new DataPathBar();
   /** The trees of the text last read (null when it had an error or was too large), and that text. */
   private roots: readonly DataTreeRoot[] | null = null;
   private rootsText = '';
@@ -103,10 +103,15 @@ export class DataSheetView implements SourceSheetPort {
     this.textarea = this.editor.textarea;
     this.problemBar = new SourceProblemBar(this.textarea, dataFormat.validate, dataFormat.validKey, {
       // The error is marked in the text too: its line number and a wavy line under it.
-      onCheck: (problem) => this.editor.setProblem(problem?.offset ?? null),
+      onCheck: (problem) => {
+        this.editor.setProblem(problem?.offset ?? null);
+        // The line about it has just taken room from the text, maybe where it is being typed.
+        if (problem && document.activeElement === this.textarea) {
+          this.editor.keepCaretInView();
+        }
+      },
       reveal: (offset) => this.editor.revealOffset(offset),
     });
-    this.problemBar.element.prepend(this.path.element);
     this.path.onCopied = (copied) =>
       commands.notify(
         copied === null ? t('dataPath.copyFailed') : t('dataPath.copied', { path: copied }),
@@ -128,6 +133,7 @@ export class DataSheetView implements SourceSheetPort {
       className: 'json-preview-panel',
       title: t(keys.preview),
       closeLabel: t(keys.hidePreview),
+      tools: this.tree.tools,
       content: el('div', { className: 'markdown-editor-preview' }, [this.tooLarge, this.tree.element]),
       onClose: () => {
         this.setPreviewShown(false);
@@ -232,6 +238,7 @@ export class DataSheetView implements SourceSheetPort {
     this.rootsText = text;
     if (large) {
       this.roots = null;
+      this.tree.reset();
       this.path.show(null);
       return;
     }
@@ -241,7 +248,7 @@ export class DataSheetView implements SourceSheetPort {
   }
 
   /**
-   * Show where the caret is: its path under the editor, and its row in the
+   * Show where the caret is: its path in the status bar, and its row in the
    * tree. While the text has changed since it was last read (typing, before
    * the preview catches up) the last place stays; while it has an error,
    * nothing is shown.

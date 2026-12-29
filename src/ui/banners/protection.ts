@@ -1,24 +1,27 @@
 // SPDX-License-Identifier: MIT
 /**
- * The protection banner above the table (design system D-57). Every opened
- * file starts protected (`Tab.readOnly`), so a change by mistake cannot
- * happen; the banner says so and offers Start Editing, which turns
- * protection off.
+ * Start Editing, and what a refused edit asks (design system D-57, D-96).
+ * Every opened file starts protected (`Tab.readOnly`), so a change by mistake
+ * cannot happen. While the file is protected, the row of the toolbar has the
+ * Start Editing button, which turns protection off; there is no banner.
  *
- * It never interrupts. An edit refused because the file is protected makes
- * the banner stand out instead of opening a dialog
- * (`NotifyPort.requestEditing`): Start Editing becomes the default action,
- * so the next Enter (or the button) turns protection off and makes the
- * refused edit, while Esc, any other key, a press elsewhere or another
+ * An edit refused because the file is protected shows the banner instead of
+ * opening a dialog (`NotifyPort.requestEditing`): Start Editing is its default
+ * action, so the next Enter (or the button) turns protection off and makes
+ * the refused edit, while Esc, any other key, a press elsewhere or another
  * document keeps the file protected and drops it. Text typed into a
  * protected cell stays in the cell editor meanwhile (`EditSession`), so
- * nothing typed is lost before the person decides.
+ * nothing typed is lost before the person decides. The banner lies over the
+ * toolbar (`src/styles/edit-row.css`), so the sheet never moves under the
+ * pointer that answers it.
  */
 import { Lock, PencilLine } from 'lucide';
 import { t } from '../../app/i18n';
 import type { AppState, Tab } from '../../app/state';
 import { buildBanner, type Banner } from '../components/banner';
+import { setButtonLabel, textButton } from '../components/button';
 import { tFormatted } from '../formatted-text';
+import { setTooltip } from '../tooltip';
 
 /** A refused edit waiting for the person to start editing or to move on. */
 interface PendingRequest {
@@ -30,7 +33,10 @@ interface PendingRequest {
 const QUIET_KEYS = new Set(['Shift', 'Control', 'Alt', 'Meta', 'CapsLock', 'Fn', 'Dead', 'Unidentified']);
 
 export class ProtectionBanner {
+  /** What a refused edit asks; hidden while none waits. */
   readonly element: HTMLElement;
+  /** Start Editing, in the toolbar's row while the active file is protected. */
+  readonly startButton: HTMLButtonElement;
   private readonly banner: Banner;
   private pending: PendingRequest | null = null;
   /**
@@ -45,22 +51,32 @@ export class ProtectionBanner {
     private readonly turnOff: () => void,
   ) {
     this.banner = buildBanner({
-      className: 'protection-banner',
+      className: 'protection-banner banner-attention',
       icon: Lock,
       actionIcon: PencilLine,
       onAction: () => this.start(),
     });
+    this.banner.action.classList.add('primary');
     this.element = this.banner.element;
-    // Read out when a refused edit fills it.
-    this.banner.hint.setAttribute('role', 'status');
-    // Pressing the button never takes the keyboard from a cell editor that
+    // Read out as a refused edit shows it (a status is read only where it already was).
+    this.element.setAttribute('role', 'alert');
+    this.startButton = textButton({
+      label: '',
+      icon: PencilLine,
+      small: true,
+      className: 'start-editing',
+      onClick: () => this.start(),
+    });
+    // Pressing either button never takes the keyboard from a cell editor that
     // holds the refused text: the editor makes the edit itself once
     // protection is off.
-    this.banner.action.addEventListener('mousedown', (event) => {
-      if (this.pending) {
-        event.preventDefault();
-      }
-    });
+    for (const button of [this.banner.action, this.startButton]) {
+      button.addEventListener('mousedown', (event) => {
+        if (this.pending) {
+          event.preventDefault();
+        }
+      });
+    }
   }
 
   /**
@@ -74,7 +90,7 @@ export class ProtectionBanner {
     target.addEventListener(
       'pointerdown',
       (event) => {
-        if (this.pending && !this.element.contains(event.target as Node | null)) {
+        if (this.pending && !this.answers(event.target)) {
           this.dismiss();
         }
       },
@@ -99,7 +115,12 @@ export class ProtectionBanner {
     return this.pending !== null;
   }
 
-  /** Show the banner for a protected active tab, and drop a request the person has moved away from. */
+  /** Whether `target` is in the banner or the Start Editing button, which answer it. */
+  private answers(target: EventTarget | null): boolean {
+    return [this.element, this.startButton].some((part) => part.contains(target as Node | null));
+  }
+
+  /** Offer Start Editing for a protected active tab, and drop a request the person has moved away from. */
   render(): void {
     const tab = this.state.activeTab;
     if (tab && !tab.readOnly) {
@@ -110,7 +131,10 @@ export class ProtectionBanner {
       this.dismiss();
       return;
     }
-    if (tab === null || !tab.readOnly) {
+    this.startButton.hidden = tab === null || !tab.readOnly;
+    setButtonLabel(this.startButton, t('protection.startEditing'));
+    setTooltip(this.startButton, t('protection.startEditingTitle'));
+    if (tab === null || pending === null) {
       this.banner.show(null);
       return;
     }
@@ -120,12 +144,7 @@ export class ProtectionBanner {
       action: t('protection.startEditing'),
       actionTitle: t('protection.startEditingTitle'),
     });
-    const attention = pending !== null;
-    this.element.classList.toggle('banner-attention', attention);
-    this.banner.action.classList.toggle('primary', attention);
-    if (attention) {
-      this.banner.hint.append(tFormatted('protection.hint'));
-    }
+    this.banner.hint.append(tFormatted('protection.hint'));
   }
 
   /** Start Editing: answer a waiting request, or turn protection off directly. */
@@ -157,7 +176,7 @@ export class ProtectionBanner {
       return;
     }
     // The button answers its own keys (Enter and Space press it).
-    if (this.element.contains(event.target as Node | null)) {
+    if (this.answers(event.target)) {
       return;
     }
     if (event.key === 'Enter' && !event.altKey) {

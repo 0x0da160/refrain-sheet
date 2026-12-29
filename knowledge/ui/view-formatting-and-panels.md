@@ -640,8 +640,13 @@ of dashes and dots print as the nearest line CSS has.
 
 ## The main toolbar
 
-A row of icon buttons above the formula bar (`src/ui/app-toolbar.ts`),
-hidden on the welcome screen. Every button is an icon alone, at every width
+A row of icon buttons over the sheet (`src/ui/app-toolbar.ts`), hidden on the
+welcome screen. It shares one row with the formula bar, which is on the left
+and takes all the width the buttons leave (`src/styles/edit-row.css`, design
+system D-96); where that would be under 22rem, the toolbar has a line of its
+own above it. While a file is protected, **Start Editing** is in the same row,
+left of the toolbar (at the right end in a document without a formula bar), so
+no tool moves when it goes. Every button is an icon alone, at every width
 (design system D-94). Any menu command with an icon can go on it
 (plus Bold/Italic/Underline, Wrap and Full Screen, which the menus show with
 a check mark instead); its tooltip, shortcut and pressed state come from the
@@ -658,9 +663,7 @@ Each **scene** keeps its own list (`src/app/scene.ts`, design system D-52):
 the active worksheet decides it — a spreadsheet sheet (grid paper too), a
 CSV file, Markdown, JSON or YAML (one scene, "data"), plain text, or the
 home screen with no document. The panel edits the scene that was open when
-it opened and says so, and the toolbar's end names the scene ("This layout
-is only for CSV files") beside its Customize Toolbar button; when the bar
-runs out of room that note wraps out of sight before any button moves. A
+it opened and says so. A
 list stored before scenes existed (one key for every document) moves, once,
 to the spreadsheet and CSV scenes, where it was made and used. Each scene
 starts from its own default (`defaultToolbarItems`): Save, Undo and Redo first,
@@ -766,15 +769,17 @@ new line by the structure (`newlineForData`, `src/core/text-editing.ts`).
 Under the hybrid theme the editor follows the dark shell, so the syntax
 colours take the dark palette inside it (`src/styles/source-code.css`).
 
-The line under the editor (`src/ui/source/problem-bar.ts`) looks like the
-status bar: at the start, where the caret is in the structure
-(`src/ui/data-path-bar.ts`, `owners › 0 › name`, with a button that copies
-`owners[0].name`); at the end, the check's result. The common JSON and YAML
+The line under the editor (`src/ui/source/problem-bar.ts`) shows only while
+the check finds an error, with a Go to Error chip (design system D-100); a
+right text needs no line to say so, and only a screen reader is told. As the
+line comes, the editor scrolls so that it does not hide the caret's line. The
+common JSON and YAML
 errors are said in the user's language with how to fix them
 (`sourceCheck.reason.*`, from `detail.reason` in
 `src/core/source/validation.ts`; a missing comma points where the comma
-goes). While there is an error, the line is only about it, with a Go to
-Error chip. Only the result is a live region.
+goes). Where the caret is in the structure (`src/ui/data-path-bar.ts`,
+`owners › 0 › name`, with a button that copies `owners[0].name`) is in the
+status bar, and is not a live region.
 
 Their **Preview shows the text's structure as a tree**, not a second copy of
 the text (`src/ui/data-tree-view.ts`, read by `src/core/source/data-tree.ts`):
@@ -786,7 +791,8 @@ top-level row per document. Choosing a row (a click, or Enter) selects its
 key in the text (a list item's value, or the start of an object or list
 without a key) and, on a phone held upright, closes the full-screen preview
 first. The row the caret is on is marked and scrolled into view, its parents
-opened. Open all and Close all sit above it. The first two levels start
+opened. Open all and Close all are icons in the panel's title bar, there only
+while a row can open. The first two levels start
 open; what the reader opens or closes stays so while they type. Children are
 built only once open, a hundred at a time (Show the next 100), so a long list
 stays quick. While the text has a syntax error, the last tree stays, dimmed,
@@ -802,10 +808,14 @@ the UI checks (`scripts/ui-check/scenes.mjs`).
 
 ## The status bar
 
-The bar under the grid (`src/ui/status-bar/index.ts`) is one line in three
+The bar under the grid (`src/ui/status-bar/index.ts`) shares one row with the
+worksheet tabs, which are on its left and keep at least 45% of it
+(`src/styles/foot-row.css`, design system D-97). Without worksheet tabs, or with
+them in a column on the left, it has the row to itself; on a phone the two are
+separate rows. It is one line in three
 groups (design system D-55), left to right:
 
-- **The file:** its kind and format, warnings, the filter and sort. A CSV
+- **The file:** its format, warnings, the filter and sort. A CSV
   file's encoding, delimiter and line endings are one chip ("UTF-8 · Comma
   · CRLF") that opens File > Save with Options…; a text file's encoding
   and line endings are plain text. Structure problems and unreadable
@@ -818,29 +828,32 @@ groups (design system D-55), left to right:
   popover. A range with no numbers shows the not-blank count. The average
   is rounded to two places more than the values show
   (`src/ui/status-bar/figures.ts`). A Markdown, JSON, YAML or text sheet shows
-  its caret's line and column and its line and character counts instead.
-- **Editing:** the protection chip ("Protected" with a lock on the warning
-  colours, "Editing" with a pencil on the success colours; a click runs
-  `file.toggleProtect`), unsaved changes, the spreadsheet zoom (− , the
-  View > Spreadsheet Zoom levels, +), the **Details** chip, and Full
-  Screen. For five seconds after a CSV save that changed nothing but the
-  edited cells, the place of the unsaved note says how many were rewritten,
+  its caret's line and column and its line and character counts instead, and
+  JSON and YAML the caret's place in the structure before them.
+- **Editing:** protection ("Protected" with a lock in the warning colour, or a
+  pencil alone while the file can be edited; a click runs
+  `file.toggleProtect`), the spreadsheet zoom (− , the
+  View > Spreadsheet Zoom levels, +), **Details** (an ⓘ icon), and Full
+  Screen. What the file's tab says already, its kind and unsaved changes, is
+  not repeated here (design system D-98); a text, Markdown, JSON or YAML file
+  with unsaved changes has an icon that compares it with the saved file. For five seconds after a CSV save that changed nothing but the
+  edited cells, the group starts with how many were rewritten,
   while their colour fades in the grid (`src/app/state/saved-edits.ts`,
   design system D-68). A save that also changes the encoding, the BOM, the
   line endings or the rows says nothing there.
 
 What can be pressed is a chip; what only informs is plain text. The bar
-never wraps: after each render, and whenever its width changes
-(`ResizeObserver`), `StatusBar.fit` lets items make way until the rest
+never wraps: after each render, and whenever the width of the row it is in
+changes (`ResizeObserver`; its own width follows its contents), `StatusBar.fit` lets items make way until the rest
 fits — Full Screen and the zoom first, then the selected cell, then the
-file's items from the right end, then a text sheet's counts and the
-unsaved note. The figure, protection, Details and the warnings always stay.
+file's items from the right end, then a text sheet's counts, its icon
+for unsaved changes and the note after a save. The figure, protection, Details and the warnings always stay.
 Details is a popover with a table of names and values (design system D-75,
 `src/ui/status-bar/details.ts`) under the headings File (name, where it is
 saved, kind, size, unsaved changes), Format and Contents, wherever each item is
 set to show; then the version, the zoom and Full Screen when they made way, and
 a link to Customize Status Bar…. An action on a value (reviewing the edited
-cells) is in that value's row. The
+cells, comparing with the saved file) is in that value's row. The
 version is otherwise only on the home screen and in Help > About, and alone in
 the bar when no file is open. Wherever it stands, pressing it opens Help >
 Release Notes (`src/ui/version-item.ts`, design system D-95).
@@ -852,8 +865,8 @@ engine, the selection's figure, and the selected cell — in the bar, in
 Details, or nowhere, in three lists; an item is dragged by its grip to
 another list or another place in its list (Up/Down and a place list per
 item do the same from the keyboard), and each group shows its items in the
-order listed. Until moved, the kind, format, filter, sort and figure are in
-the bar, the counts, size and engine in Details, and the selected cell
+order listed. Until moved, the format, filter, sort and figure are in
+the bar, the kind, counts, size and engine in Details, and the selected cell
 (which the name box shows) nowhere. The places and the order are stored in
 this browser only (`src/app/prefs/status-bar.ts`); Reset Status Bar
 returns to the defaults. On a phone the zoom and Full Screen stay in the

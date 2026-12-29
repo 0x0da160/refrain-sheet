@@ -3,13 +3,16 @@
 /**
  * The document tabs share the menu bar's row only while they fit between
  * the logotype and the menu names with the action search (#596):
+ * the search is an icon where its field would leave too little (D-99).
  * `updateShellLayout` compares `#app`'s content width — which a
  * left/right-docked side panel narrows through padding — with the menu
  * bar's parts at their natural widths, wherever the row puts them.
  */
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
+  MIN_SEARCH_FIELD_PX,
   MIN_SHARED_TAB_STRIP_PX,
+  SEARCH_AS_ICON_CLASS,
   TABS_IN_MENU_ROW_CLASS,
   updateShellLayout,
 } from '../../../src/ui/shell/tab-row-fit';
@@ -92,25 +95,57 @@ describe('updateShellLayout', () => {
     expect(tooNarrow.classList.contains(TABS_IN_MENU_ROW_CLASS)).toBe(false);
   });
 
-  it('measures the same with the logotype at the start and the menus and search at the end', () => {
-    // As in the shared row: the menu names from 900px and the action search
-    // ending at 1560px are packed at the right end. Natural width: 100px of
-    // logotype, 660px of menus and search and 4px of end padding.
-    const mount = (appWidth: number): HTMLElement => {
+  it('has the action search give up its field before the tabs give up the row', () => {
+    // As in the shared row: the menu names and the action search are packed at
+    // the right end. Natural width: 100px of logotype, 440px of menu names,
+    // 12px and the search (208px, or 28px as an icon), and 4px of end padding.
+    const mount = (appWidth: number): { app: HTMLElement; search: HTMLElement } => {
+      document.body.textContent = '';
       const app = mountShell(appWidth);
       const menuBar = app.querySelector<HTMLElement>('.menu-bar')!;
-      menuBar.querySelector<HTMLElement>('.menu-row')!.getBoundingClientRect = () => rect(900, 1340);
-      child(menuBar, 'action-search', 1352, 1560);
-      return app;
+      const menuRow = menuBar.querySelector<HTMLElement>('.menu-row')!;
+      menuRow.style.marginRight = '12px';
+      menuRow.getBoundingClientRect = () => rect(900, 1340);
+      const search = child(menuBar, 'action-search', 1352, 1560);
+      search.style.minWidth = '28px';
+      search.style.maxWidth = '208px';
+      const input = document.createElement('input');
+      input.setAttribute('aria-label', 'Search actions (Alt+/)');
+      search.append(input);
+      return { app, search };
     };
-    const fits = mount(764 + MIN_SHARED_TAB_STRIP_PX);
-    updateShellLayout();
-    expect(fits.classList.contains(TABS_IN_MENU_ROW_CLASS)).toBe(true);
+    const layout = (app: HTMLElement): boolean[] =>
+      [TABS_IN_MENU_ROW_CLASS, SEARCH_AS_ICON_CLASS].map((name) => app.classList.contains(name));
 
-    document.body.textContent = '';
-    const tooNarrow = mount(764 + MIN_SHARED_TAB_STRIP_PX - 1);
+    const roomy = mount(764 + MIN_SHARED_TAB_STRIP_PX);
     updateShellLayout();
-    expect(tooNarrow.classList.contains(TABS_IN_MENU_ROW_CLASS)).toBe(false);
+    expect(layout(roomy.app)).toEqual([true, false]);
+    expect(roomy.search.dataset.tooltip).toBeUndefined();
+
+    const narrower = mount(764 + MIN_SHARED_TAB_STRIP_PX - 1);
+    updateShellLayout();
+    expect(layout(narrower.app)).toEqual([true, true]);
+    // The icon has no words, so its tooltip names it and its key.
+    expect(narrower.search.dataset.tooltip).toBe('Search actions (Alt+/)');
+
+    const narrowest = mount(584 + MIN_SHARED_TAB_STRIP_PX);
+    updateShellLayout();
+    expect(layout(narrowest.app)).toEqual([true, true]);
+
+    // On a row of its own the menu bar has room for the field again.
+    const tooNarrow = mount(584 + MIN_SHARED_TAB_STRIP_PX - 1);
+    updateShellLayout();
+    expect(layout(tooNarrow.app)).toEqual([false, false]);
+    expect(tooNarrow.search.dataset.tooltip).toBeUndefined();
+
+    // A panel docked in a small window: less than a few words of the field.
+    const room = (width: number): boolean[] => {
+      const { app } = mount(556 + width);
+      updateShellLayout();
+      return layout(app);
+    };
+    expect(room(MIN_SEARCH_FIELD_PX)).toEqual([false, false]);
+    expect(room(MIN_SEARCH_FIELD_PX - 1)).toEqual([false, true]);
   });
 
   it('starts the tabs after a column of sheet tabs wider than the logotype', () => {

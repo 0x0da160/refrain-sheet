@@ -210,20 +210,30 @@ export class SourceEditor implements FindSurface {
    */
   revealOffset(offset: number): void {
     const box = this.scroller;
-    const line = this.layered && this.code ? this.code.lineElement(this.code.lineOf(offset)) : undefined;
-    let top: number;
-    let height: number;
-    if (line) {
-      top = this.code!.lineTop(this.code!.lineOf(offset));
-      height = line.offsetHeight;
-    } else {
-      // The textarea scrolls by itself: estimate from the line number.
-      height = Number.parseFloat(getComputedStyle(this.textarea).lineHeight) || 20;
-      top = (caretPosition(this.textarea.value, offset).line - 1) * height;
-    }
+    const { top, height } = this.lineBox(offset);
     if (top < box.scrollTop || top + height > box.scrollTop + box.clientHeight) {
       box.scrollTop = Math.max(0, top - box.clientHeight / 3);
     }
+  }
+
+  /** Keep the line being typed on in sight after the box got shorter from below. */
+  keepCaretInView(): void {
+    const box = this.scroller;
+    const { top, height } = this.lineBox(this.textarea.selectionStart);
+    if (top < box.scrollTop + box.clientHeight) {
+      box.scrollTop = Math.max(box.scrollTop, top + height - box.clientHeight);
+    }
+  }
+
+  /** Where the line holding `offset` is in the scrolled text. */
+  private lineBox(offset: number): { top: number; height: number } {
+    const line = this.layered && this.code ? this.code.lineElement(this.code.lineOf(offset)) : undefined;
+    if (line) {
+      return { top: this.code!.lineTop(this.code!.lineOf(offset)), height: line.offsetHeight };
+    }
+    // The textarea scrolls by itself: estimate from the line number.
+    const height = Number.parseFloat(getComputedStyle(this.textarea).lineHeight) || 20;
+    return { top: (caretPosition(this.textarea.value, offset).line - 1) * height, height };
   }
 
   /**

@@ -4,14 +4,14 @@
 //
 // The unit tests decide each scene (src/app/scene.ts) and each band one
 // surface at a time; this check opens a document of every kind in the built
-// app and confirms the window agrees: `#app[data-scene]`, the toolbar with the
-// note naming its kind of document, the formula bar only where there are
-// cells, and the worksheet tabs only for a spreadsheet (or a file that holds
-// more than one worksheet). It then narrows the window on the spreadsheet:
-// the note gives way before any button does, and the formula bar is as tall
-// for a cell with a value, whose type it names, as for an empty one.
-
-/* global document */
+// app and confirms the window agrees: `#app[data-scene]`, the toolbar, the
+// formula bar only where there are cells, and the worksheet tabs only for a
+// spreadsheet (or a file that holds more than one worksheet). It then checks
+// the rows on the spreadsheet: the formula bar left of the toolbar, and the
+// worksheet tabs left of the status bar, each in one row (design system D-96,
+// D-97); in a narrow window the toolbar has a row of its own over the formula
+// bar, with its buttons in reach. The formula bar is as tall for a cell with
+// a value, whose type it names, as for an empty one.
 
 import { createDriver, settle } from './app-driver.mjs';
 
@@ -58,29 +58,40 @@ export async function checkScenes(page) {
         errors.push(`${where}: ${name} is ${shown ? 'shown' : 'hidden'} in the ${scene} scene`);
       }
     }
-    if (bands[0] && !(await noteShown(page))) {
-      errors.push(`${where}: the toolbar does not say which kind of document its layout is for`);
-    }
   }
 
-  // Narrow, on the spreadsheet (its toolbar is the longest): the note goes
-  // first, and the buttons stay where they were.
+  // The rows, on the spreadsheet: its toolbar is the longest.
   await page.locator('.tab-bar .tab').first().click();
   await settle(page);
   if ((await page.locator('#app').getAttribute('data-scene')) !== 'table') {
     errors.push('the first document tab did not bring the spreadsheet back');
   }
-  await page.setViewportSize({ width: 760, height: 900 });
-  await settle(page);
-  const before = await page.locator('.app-toolbar [data-command]').last().boundingBox();
-  if (await noteShown(page)) {
-    errors.push('at 760 px wide, the toolbar note still shows where the bar has no room for it');
-  }
-  await page.setViewportSize({ width: 1400, height: 900 });
-  await settle(page);
-  const after = await page.locator('.app-toolbar [data-command]').last().boundingBox();
-  if (before && after && Math.round(before.x) !== Math.round(after.x)) {
-    errors.push(`the toolbar's last button moved from ${before.x} to ${after.x} px when the note came back`);
+  const box = (selector) => page.locator(selector).first().boundingBox();
+  for (const [width, oneRow] of [
+    [1366, true],
+    [760, false],
+  ]) {
+    await page.setViewportSize({ width, height: 900 });
+    await settle(page);
+    const [formula, tools, last, tabs, status] = [
+      await box('.formula-bar'),
+      await box('.app-toolbar'),
+      await box('.app-toolbar-customize'),
+      await box('.sheet-bar'),
+      await box('.status-bar'),
+    ];
+    const beside = (left, right) => left.x + left.width <= right.x + 1 && left.y < right.y + right.height;
+    const above = (upper, lower) => upper.y + upper.height <= lower.y + 1;
+    if (oneRow ? !beside(formula, tools) || above(tools, formula) : !above(tools, formula)) {
+      const expected = oneRow ? 'left of the toolbar, in one row' : 'in a row of its own under the toolbar';
+      errors.push(`at ${width} px wide, the formula bar is not ${expected}`);
+    }
+    if (last.x + last.width > width) {
+      errors.push(`at ${width} px wide, the end of the toolbar is out of the window`);
+    }
+    if (!beside(tabs, status) || above(tabs, status)) {
+      errors.push(`at ${width} px wide, the worksheet tabs and the status bar are not in one row`);
+    }
   }
 
   await app.select(0, 0);
@@ -113,16 +124,4 @@ async function formulaBar(page) {
     height: (await page.locator('.formula-bar').boundingBox())?.height,
     hint: await page.locator('.formula-bar .cell-hint').isVisible(),
   };
-}
-
-/** Whether the toolbar note's text is on the line its box shows (not wrapped away). */
-async function noteShown(page) {
-  return page.evaluate(() => {
-    const box = document.querySelector('.app-toolbar-scene');
-    const text = box?.querySelector('.app-toolbar-scene-text');
-    if (!box || !text || box.clientWidth === 0) return false;
-    const outer = box.getBoundingClientRect();
-    const inner = text.getBoundingClientRect();
-    return inner.top < outer.bottom && inner.right <= outer.right + 1;
-  });
 }

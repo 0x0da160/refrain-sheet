@@ -128,13 +128,10 @@
   text-wrap-mode: nowrap;
 }
 
-/* The JSON/YAML line under the editor (`src/ui/source/problem-bar.ts`), drawn
-   like the status bar: where the caret is in the structure at the start
-   (`.data-path`, source-code.css), and the syntax check at the end — a quiet
-   "no errors" note, or the first error in the danger colours with a Go to
-   Error chip. While there is an error the line is only about it. Shell
-   tokens, like the editor. */
-.source-problem-bar {
+/* The JSON/YAML line under the editor (`src/ui/source/problem-bar.ts`), there
+   only while the text has an error: the first one, in the danger colours,
+   with a Go to Error chip. */
+.source-problem-bar.has-problem {
   flex: none;
   display: flex;
   align-items: center;
@@ -143,19 +140,10 @@
   min-height: var(--statusbar-h);
   padding: var(--space-0-5) var(--space-2);
   border-top: var(--stroke-thin) solid var(--border-shell);
-  color: var(--fg-muted);
-  font-size: var(--text-caption);
-  line-height: var(--leading-caption);
-  white-space: nowrap;
-}
-
-.source-problem-bar.has-problem {
   background-color: var(--danger-subtle);
   color: var(--danger-text);
-}
-
-.source-problem-bar.has-problem .data-path {
-  display: none;
+  font-size: var(--text-caption);
+  line-height: var(--leading-caption);
 }
 
 .source-problem-status {
@@ -166,27 +154,14 @@
   min-width: 0;
 }
 
-/* Beside the caret's place, the "no errors" note sits at the end and is the
-   first to shorten (down to its icon on a phone). */
-.data-path:not([hidden]) ~ .source-problem-status {
-  flex: 1 1 0;
-  justify-content: flex-end;
-}
-
 .source-problem-icon {
   display: inline-flex;
   flex: none;
 }
 
+/* An error is read whole: on a narrow screen it wraps instead of being cut. */
 .source-problem-text {
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-/* An error is read whole: on a narrow screen it wraps instead of being cut. */
-.source-problem-bar.has-problem .source-problem-text {
-  white-space: normal;
   overflow-wrap: anywhere;
 }
 

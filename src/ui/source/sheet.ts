@@ -159,6 +159,8 @@ export interface PreviewPanelOptions {
   className: string;
   title: string;
   closeLabel: string;
+  /** Icon buttons for the preview's title bar. */
+  tools?: readonly HTMLElement[];
   content: HTMLElement;
   /** The header × was pressed. */
   onClose: () => void;
@@ -181,6 +183,7 @@ export function buildPreviewPanel(options: PreviewPanelOptions): HTMLElement {
     icon: Eye,
     title: options.title,
     closeLabel: options.closeLabel,
+    tools: options.tools,
     onClose: options.onClose,
   });
   const body = el('div', { className: 'dialog-body' }, [options.content]);

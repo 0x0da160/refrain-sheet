@@ -13,7 +13,7 @@ import {
   ROW_HEIGHT,
   COL_WIDTH,
   MIN_COL_WIDTH,
-  ROW_HEAD_WIDTH,
+  MIN_ROW_HEAD_WIDTH,
 } from '../../../src/ui/grid';
 import { doc, readBundledCss } from '../../support/helpers';
 import { stubUi, PLAIN_CSV_EXPORT } from '../../support/stub-ui';
@@ -322,7 +322,7 @@ describe('sticky at the selected cell', () => {
     // Plain labels: no pin marker in the headers.
     expect(pinnedHeads.map((h) => h.textContent)).toEqual(['A', 'B']);
     expect(pinnedRows.map((r) => r.querySelector('.vrowhead')!.textContent)).toEqual(['1', '2', '3']);
-    expect(pinnedHeads[1]!.style.left).toBe(`${ROW_HEAD_WIDTH + COL_WIDTH}px`);
+    expect(pinnedHeads[1]!.style.left).toBe(`${MIN_ROW_HEAD_WIDTH + COL_WIDTH}px`);
     expect(grid.element.querySelectorAll('[data-row="5"][data-col="1"]').length).toBe(1);
     expect(cellEl(grid, 5, 1).classList.contains('colpin')).toBe(true);
     // Choosing it again clears the freeze.
@@ -890,7 +890,7 @@ describe('column resizing', () => {
     grid.refresh();
     // A stale cache would keep reporting the 100%-zoom total.
     expect(canvasWidth(grid)).toBeGreaterThan(before);
-    expect(canvasWidth(grid)).toBe(Math.round(ROW_HEAD_WIDTH * 1.5) + Math.round(COL_WIDTH * 1.5) * 3);
+    expect(canvasWidth(grid)).toBe(Math.round(MIN_ROW_HEAD_WIDTH * 1.5) + Math.round(COL_WIDTH * 1.5) * 3);
   });
 });
 

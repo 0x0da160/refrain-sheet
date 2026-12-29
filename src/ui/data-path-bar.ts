@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /**
- * Where the caret is in a JSON or YAML text's structure, shown at the start
- * of the line under the editor: the keys from the top down to the caret's
+ * Where the caret is in a JSON or YAML text's structure, shown in the status
+ * bar beside the line and column: the keys from the top down to the caret's
  * (`owners › 0 › name`), and a button that copies that path as most tools
  * write it (`owners[0].name`, see `formatDataPath`). Keys are set as text.
  */

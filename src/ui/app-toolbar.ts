@@ -5,10 +5,10 @@
  * its name is in its tooltip and its accessible name (D-94). Which commands it holds and
  * in which order is this browser's choice (View > Customize Toolbar…,
  * `src/app/prefs/toolbar.ts`), never the file's, and each scene (the kind of
- * document in front of the user, `app/scene.ts`) has its own; the end of the
- * bar says which. Any menu command with an icon can go on it; its label,
- * shortcut and checked state come from its menu item, so the toolbar never
- * words a command differently from the menus.
+ * document in front of the user, `app/scene.ts`) has its own. Any menu command
+ * with an icon can go on it; its label, shortcut and checked state come from
+ * its menu item, so the toolbar never words a command differently from the
+ * menus.
  */
 import { noteInvoker } from './anchored-popover';
 import { Settings2, type IconNode } from 'lucide';
@@ -81,9 +81,6 @@ export class AppToolbar {
   /** The buttons made so far, reused by every render. */
   private readonly buttonCache = new Map<CommandId, HTMLButtonElement>();
   private readonly dividers: HTMLElement[] = [];
-  private readonly spacer = el('span', { className: 'app-toolbar-spacer' });
-  private readonly sceneText = el('span', { className: 'app-toolbar-scene-text' });
-  private readonly sceneBox = el('span', { className: 'app-toolbar-scene' }, [this.sceneText]);
   private readonly customize = this.createCustomizeButton();
 
   constructor(
@@ -126,7 +123,7 @@ export class AppToolbar {
       lastMenu = command.menuKey;
       nodes.push(this.button(command));
     }
-    nodes.push(this.spacer, this.sceneNote(scene), this.customizeButton());
+    nodes.push(this.customizeButton());
     const current = this.element.children;
     if (nodes.length !== current.length || nodes.some((node, i) => node !== current[i])) {
       this.element.replaceChildren(...nodes);
@@ -190,16 +187,6 @@ export class AppToolbar {
       }
     });
     return button;
-  }
-
-  /**
-   * Which kind of document this arrangement is for. It is the first thing to
-   * go when the bar runs out of room: its text then wraps onto a second line
-   * the bar does not show (app-toolbar.css), and the buttons keep their place.
-   */
-  private sceneNote(scene: DocumentScene): HTMLElement {
-    this.sceneText.textContent = t('toolbar.sceneNote', { scene: sceneName(scene) });
-    return this.sceneBox;
   }
 
   private customizeButton(): HTMLButtonElement {

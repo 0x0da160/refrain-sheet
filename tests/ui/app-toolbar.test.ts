@@ -310,14 +310,11 @@ describe('toolbar: one arrangement per scene', () => {
     expect(csvTab.doc.kind).toBe('csv');
   });
 
-  it('says which kind of document the arrangement is for, and opens it to change', async () => {
-    const { state, toolbar, tab } = setup();
-    const note = () => toolbar.element.querySelector('.app-toolbar-scene')!.textContent;
-    expect(note()).toBe(t('toolbar.sceneNote', { scene: t('toolbar.scene.table') }));
-    state.addMarkdownSheet(tab!, 'Notes');
-    toolbar.render();
-    expect(note()).toBe(t('toolbar.sceneNote', { scene: t('toolbar.scene.markdown') }));
-    const rearrange = toolbar.element.querySelector<HTMLButtonElement>('.app-toolbar-customize')!;
+  it('ends with a button to change the arrangement, and holds no words', () => {
+    const { toolbar } = setup();
+    expect(toolbar.element.textContent).toBe('');
+    const rearrange = toolbar.element.lastElementChild as HTMLButtonElement;
+    expect(rearrange.classList.contains('app-toolbar-customize')).toBe(true);
     expect(rearrange.getAttribute('aria-label')).toBe(t('toolbar.rearrange'));
     expect(rearrange.dataset.tooltip).toBe(t('toolbar.rearrange'));
   });
@@ -425,7 +422,7 @@ describe('toolbar: what each scene starts with', () => {
   });
 
   it('scrolls sideways only under a finger, and still lets the page pinch-zoom', () => {
-    const rule = /\.app-toolbar \{([^}]*)\}/.exec(readBundledCss())?.[1] ?? '';
+    const rule = /\n\.app-toolbar \{([^}]*)\}/.exec(readBundledCss())?.[1] ?? '';
     expect(rule).toMatch(/overflow:\s*auto hidden;/);
     expect(rule).toMatch(/touch-action:\s*pan-x pinch-zoom;/);
   });

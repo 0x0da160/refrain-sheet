@@ -4,9 +4,8 @@
  * bar, behind the bar's Details button, or not at all, and in what order;
  * and which figure the bar shows for a selected range. Kept in this
  * browser's `localStorage` only, never in a file. Items that are warnings or
- * controls (structure problems, unreadable characters, unsaved changes,
- * protection, zoom, Details, full screen) are always in the bar and are not
- * listed.
+ * controls (structure problems, unreadable characters, protection, zoom,
+ * Details, full screen) are always in the bar and are not listed.
  */
 import { safeStorageGet, safeStorageRemove, safeStorageSet } from '../storage';
 
@@ -41,13 +40,13 @@ export type StatusItemPlace = 'bar' | 'details' | 'hidden';
 export const STATUS_ITEM_PLACES: readonly StatusItemPlace[] = ['bar', 'details', 'hidden'];
 
 /**
- * Where each item shows until it is moved (design system D-55): the file's
- * kind and format, the filter and sort, and the selection's figure in the
- * bar; the counts, size and engine behind Details. The selected cell is in
- * the name box already.
+ * Where each item shows until it is moved (design system D-55, D-98): the
+ * file's format, the filter and sort, and the selection's figure in the bar;
+ * the counts, size and engine behind Details, and the file's kind, which its
+ * tab says already. The selected cell is in the name box.
  */
 const DEFAULT_PLACE: Readonly<Record<StatusItemId, StatusItemPlace>> = {
-  kind: 'bar',
+  kind: 'details',
   format: 'bar',
   filter: 'bar',
   sort: 'bar',

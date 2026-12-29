@@ -162,15 +162,14 @@
   :root[data-keyboard-open]
     #app:has(.markdown-visual-row:focus-within)
     #app-content
-    > :not(.main-row, .app-toolbar),
+    > :not(.main-row, .edit-row),
   :root[data-keyboard-open]
     #app:has(.markdown-visual-row:focus-within)
     .main-row
     > :not(.markdown-sheet-view),
   :root[data-keyboard-open]
     #app:has(.markdown-visual-row:focus-within)
-    .app-toolbar
-    > :is(.app-toolbar-spacer, .app-toolbar-scene, .app-toolbar-customize),
+    :is(.start-editing, .app-toolbar-customize),
   :root[data-keyboard-open]
     #app:has(.markdown-visual-row:focus-within)
     .markdown-visual-row:not(:focus-within),
@@ -180,7 +179,7 @@
     display: none;
   }
 
-  :root[data-keyboard-open] #app:has(.markdown-visual-row:focus-within) .app-toolbar {
+  :root[data-keyboard-open] #app:has(.markdown-visual-row:focus-within) .edit-tools {
     order: 1;
     border-top: var(--stroke-thin) solid var(--border-shell);
   }

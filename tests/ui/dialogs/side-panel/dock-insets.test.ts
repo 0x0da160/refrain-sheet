@@ -47,12 +47,13 @@ function stubHeight(el: HTMLElement, height: number, top = 0): void {
 }
 
 /** Mounts the same `#app > (menu bar, #app-body > (tab bar, #app-content,
- * sheet bar), status bar)` shape the app shell builds. */
+ * foot row > (sheet bar, status bar)))` shape the app shell builds. */
 function mountAppShell(): {
   app: HTMLElement;
   appBody: HTMLElement;
   appContent: HTMLElement;
   menuBar: HTMLElement;
+  footRow: HTMLElement;
   statusBar: HTMLElement;
   tabBar: HTMLElement;
   sheetBar: HTMLElement;
@@ -79,10 +80,15 @@ function mountAppShell(): {
   const statusBar = document.createElement('div');
   statusBar.className = 'status-bar';
   stubHeight(statusBar, 24);
-  appBody.append(tabBar, appContent, sheetBar);
-  app.append(menuBar, appBody, statusBar);
+  // One row on a desktop: as tall as the taller of the two.
+  const footRow = document.createElement('div');
+  footRow.className = 'foot-row';
+  stubHeight(footRow, 28);
+  footRow.append(sheetBar, statusBar);
+  appBody.append(tabBar, appContent, footRow);
+  app.append(menuBar, appBody);
   document.body.append(app);
-  return { app, appBody, appContent, menuBar, statusBar, tabBar, sheetBar };
+  return { app, appBody, appContent, menuBar, footRow, statusBar, tabBar, sheetBar };
 }
 
 function dockAt(panel: HTMLElement, position: 'top' | 'right' | 'bottom' | 'left'): void {
@@ -137,13 +143,13 @@ describe('side panel dock insets and app-edge reservation', () => {
     await promise;
   });
 
-  it('insets a bottom-docked panel above the status bar and the worksheet tab strip, reserving space on #app-content only', async () => {
+  it('insets a bottom-docked panel above the row of the worksheet tabs and the status bar, reserving space on #app-content only', async () => {
     const { app, appContent } = mountAppShell();
     const promise = new Dialogs().chooseFilter(filterInput());
     const panel = document.querySelector<HTMLElement>('.side-panel')!;
     dockAt(panel, 'bottom');
 
-    expect(panel.style.bottom).toBe('52px'); // 24px status bar + 28px sheet bar
+    expect(panel.style.bottom).toBe('28px');
     expect(appContent.style.paddingBottom).not.toBe('');
     expect(app.style.paddingBottom).toBe('');
 
@@ -152,7 +158,8 @@ describe('side panel dock insets and app-edge reservation', () => {
   });
 
   it("insets a bottom-docked panel above a phone's action bar and the safe-area padding too (D-56)", async () => {
-    const { app } = mountAppShell();
+    const { app, footRow } = mountAppShell();
+    stubHeight(footRow, 52); // the 28px sheet bar over the 24px status bar
     const actionBar = document.createElement('nav');
     actionBar.className = 'action-bar';
     stubHeight(actionBar, 52);
@@ -162,29 +169,17 @@ describe('side panel dock insets and app-edge reservation', () => {
     const panel = document.querySelector<HTMLElement>('.side-panel')!;
     dockAt(panel, 'bottom');
 
-    expect(panel.style.bottom).toBe('138px'); // 28px sheet bar + 24px status bar + 52px action bar + 34px
-
-    panel.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
-    await promise;
-  });
-
-  it('a hidden worksheet tab strip (e.g. a plain CSV document) contributes no bottom inset', async () => {
-    const { sheetBar } = mountAppShell();
-    sheetBar.hidden = true;
-    const promise = new Dialogs().chooseFilter(filterInput());
-    const panel = document.querySelector<HTMLElement>('.side-panel')!;
-    dockAt(panel, 'bottom');
-
-    expect(panel.style.bottom).toBe('24px'); // status bar only
+    expect(panel.style.bottom).toBe('138px'); // 52px under the sheet + 52px action bar + 34px
 
     panel.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     await promise;
   });
 
   it('a worksheet tab strip standing beside the grid takes no bottom inset and follows the reservation', async () => {
-    const { app, sheetBar } = mountAppShell();
-    // View > Sheet Tabs on the Left: sheet-bar.css stands the strip as a column.
-    sheetBar.style.flexDirection = 'column';
+    const { app, footRow } = mountAppShell();
+    // View > Sheet Tabs on the Left: foot-row.css gives the row no box of its own.
+    footRow.style.display = 'contents';
+    stubHeight(footRow, 0);
     const promise = new Dialogs().chooseFilter(filterInput());
     const panel = document.querySelector<HTMLElement>('.side-panel')!;
     dockAt(panel, 'bottom');

@@ -55,6 +55,7 @@
 .menu-row {
   display: flex;
   align-items: center;
+  margin-inline-end: var(--space-3);
 }
 
 .menu {
@@ -84,9 +85,14 @@
 .action-search {
   --focus-offset: var(--focus-inset);
 
-  flex: none;
+  /* As wide as `max-width`, or `min-width` while it is an icon: the two
+     widths `updateShellLayout` fits the row with (src/ui/shell/tab-row-fit.ts).
+     With the file tabs on a row of their own, it gives up what the menu bar
+     has no room for. */
+  flex: 0 1 auto;
   width: 13rem;
-  margin-inline-start: var(--space-3);
+  min-width: var(--control-h);
+  max-width: 13rem;
   font-size: var(--text-caption);
 }
 
@@ -99,6 +105,36 @@
 /* The key hint makes way for the text being typed. */
 .action-search:focus-within .action-search-key {
   display: none;
+}
+
+/* Where the file tabs need its room (D-99) the field is its icon alone; the
+   whole icon is the text box, so a press or Alt+/ puts the keyboard in it. It
+   then opens to its full width over the menu names, and nothing moves. */
+@media (width > 43.75em) {
+  #app.search-as-icon .action-search:not(:focus-within) {
+    position: relative;
+    justify-content: center;
+    width: var(--control-h);
+    padding: 0;
+
+    > input {
+      position: absolute;
+      inset: 0;
+      opacity: 0;
+      cursor: pointer;
+    }
+
+    > .action-search-key {
+      display: none;
+    }
+  }
+
+  #app.search-as-icon .action-search:focus-within {
+    position: relative;
+    width: 13rem;
+    margin-inline-start: calc(var(--control-h) - 13rem);
+    z-index: 1;
+  }
 }
 
 .action-search-list {

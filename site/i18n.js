@@ -176,7 +176,7 @@ export const I18N = {
       '閉じていない引用符やフィールド数の違いを、行と列の位置つきで一覧にします。自動では直さず、開くかどうかを選べます。',
     'csv.f5h': '開くときは、読み取り専用',
     'csv.f5p':
-      '既存のファイルは保護された状態で開くので、うっかり書き換えません。直すときは、表の上の帯にある「編集を始める」を押します。そのまま入力して Enter キーを押しても、編集を始められます。',
+      '既存のファイルは保護された状態で開くので、うっかり書き換えません。直すときは、上の「編集を始める」を押します。そのまま入力して Enter キーを押しても、編集を始められます。',
     'csv.f6h': '日本語入力とキーボード操作',
     'csv.f6p':
       '変換中の Enter や矢印キーは日本語入力のほうで使われ、確定してからセルに入ります。メニューのどの操作も、Alt+/（Macでは Option+/）で名前から探して、キーボードだけで実行できます。',
@@ -440,7 +440,7 @@ export const I18N = {
     'start.s2h': 'CSVをドラッグ＆ドロップ',
     'start.s2p': '文字コードを確かめて開きます。ファイルはパソコンの外に送られません。',
     'start.s3h': '直して、保存',
-    'start.s3p': '表の上の帯の「編集を始める」を押してから直します。変わるのは、直したところだけです。',
+    'start.s3p': '上の「編集を始める」を押してから直します。変わるのは、直したところだけです。',
     'start.cta1': 'ブラウザで開いてみる',
     'start.cta2': 'オフライン版をダウンロード',
     'start.cta3': 'GitHubでソースコードを見る',
@@ -884,7 +884,7 @@ export const I18N = {
       'Unclosed quotes and field-count mismatches are listed with their rows and columns. Nothing is fixed automatically, and you decide whether to open the file.',
     'csv.f5h': 'Files open read-only',
     'csv.f5p':
-      'Existing files open protected, so nothing changes by accident. To make an edit, press Start Editing in the bar above the table, or just type and press Enter to start editing.',
+      'Existing files open protected, so nothing changes by accident. To make an edit, press Start Editing at the top, or just type and press Enter to start editing.',
     'csv.f6h': 'Japanese input and the keyboard',
     'csv.f6p':
       'While you compose Japanese text, Enter and the arrow keys belong to the input method; the cell only receives the confirmed text. Press Alt+/ (Option+/ on a Mac) to find any menu command by name and run it from the keyboard alone.',
@@ -1149,8 +1149,7 @@ export const I18N = {
     'start.s2h': 'Drag and drop a CSV file',
     'start.s2p': 'The encoding is checked as it opens. Your file never leaves your computer.',
     'start.s3h': 'Edit and save',
-    'start.s3p':
-      'Press Start Editing on the bar above the table, then make your changes. Only what you changed is changed.',
+    'start.s3p': 'Press Start Editing at the top, then make your changes. Only what you changed is changed.',
     'start.cta1': 'Open in your browser',
     'start.cta2': 'Download the offline version',
     'start.cta3': 'View the source on GitHub',

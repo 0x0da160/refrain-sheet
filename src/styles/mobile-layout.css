@@ -9,8 +9,8 @@
    instead, and their tap targets grow for touch.
 
    A phone has no menu bar (design system D-56). `#app` becomes a one-column
-   grid: `.app-body` takes the flexible top row, then the status bar, then
-   the bottom action bar (Undo, Type, Format, Insert, All Actions; see
+   grid: `.app-body`, which ends with the status bar, takes the flexible top
+   row, then the bottom action bar (Undo, Type, Format, Insert, All Actions; see
    action-bar.css), where the thumb reaches when the phone is held in one
    hand. Every command is in All Actions, a whole-screen list whose submenus
    open as pages of their own; nothing opens on top of its parent, which a
@@ -35,7 +35,7 @@
   #app {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: 1fr auto auto;
+    grid-template-rows: minmax(0, 1fr) auto;
   }
 
   .app-body {
@@ -47,13 +47,9 @@
     display: none;
   }
 
-  .status-bar {
-    grid-row: 2;
-  }
-
   .action-bar {
     display: grid;
-    grid-row: 3;
+    grid-row: 2;
     /* Five even columns; on the narrowest phones the last keeps the width of すべての操作. */
     grid-template-columns: repeat(4, minmax(0, 1fr)) minmax(max-content, 1fr);
     background-color: var(--bg-shell);
@@ -62,26 +58,42 @@
   /* On a narrow viewport the formula bar (cell reference + edit field) moves
      from above the grid to below it, directly above the worksheet-tab strip
      (#495) — thumb reach while typing matters more here than the desktop
-     convention of a formula bar above the grid. `.formula-bar` lives inside
-     `.app-content` alongside `.welcome-screen`/`.main-row`
-     (which keep their default `order: 0`), so bumping only its own order
-     moves it after the grid *within that container* — and because
-     `.app-content` is itself immediately followed by `.sheet-bar` in
-     `.app-body`'s own DOM order (#399/#541 — see `src/ui/shell/layout.ts`), the two
-     rows stay adjacent without `.sheet-bar` needing an order of its own.
+     convention of a formula bar above the grid. The row it shares with the
+     toolbar on a desktop (edit-row.css) steps aside, so the toolbar, what a
+     refused edit asks, and the formula bar are rows of `.app-content`
+     alongside `.main-row` (which keeps its default `order: 0`), and bumping
+     only its own order moves the formula bar after the grid *within that
+     container* — and because
+     `.app-content` is itself immediately followed by `.foot-row` in
+     `.app-body`'s own DOM order (#399/#541 — see `src/ui/shell/layout.ts`), the
+     formula bar and the sheet tabs stay adjacent without an order of their own.
      The formula bar, the sheets, the status and the actions are one surface
      under the sheet, with one rule above them. */
-  .formula-bar {
+  .edit-row {
+    display: contents;
+  }
+
+  .edit-tools {
+    display: flex;
+    flex: none;
+    order: -1;
+  }
+
+  .edit-tools > .start-editing {
     order: 1;
-    min-height: var(--bar-h);
+    margin-inline-end: var(--space-2);
+  }
+
+  .edit-row > .formula-bar {
+    flex: none;
+    order: 1;
   }
 
   .main-row {
     border-bottom: var(--stroke-thin) solid var(--border-shell);
   }
 
-  .sheet-bar,
-  .status-bar {
+  .foot-row > .sheet-bar {
     border-top-color: transparent;
   }
 
@@ -92,7 +104,7 @@
      the cell's reference and the text being typed, mirrored from the cell's
      own editor (`FormulaBar.showEditorText`), with Cancel and Apply at its
      end. The file tabs, toolbar, sheet tabs, status bar and action bar give
-     the grid their room until the keyboard closes; the protection banner
+     the grid their room until the keyboard closes; what a refused edit asks
      and the find bar stay. The keyboard covers the home indicator, so the
      safe-area padding below the bar goes too. The grid's focused sink keeps
      this state between cells (Enter moves down with the keyboard still up),
@@ -104,14 +116,14 @@
 
   :root[data-keyboard-open]
     #app:has(.grid-sink:focus, .rich-cell-editor:focus-within, .formula-bar textarea:focus)
-    > :is(.status-bar, .action-bar),
+    > .action-bar,
   :root[data-keyboard-open]
     #app:has(.grid-sink:focus, .rich-cell-editor:focus-within, .formula-bar textarea:focus)
     #app-body
-    > :is(.tab-bar, .sheet-bar),
+    > :is(.tab-bar, .foot-row),
   :root[data-keyboard-open]
     #app:has(.grid-sink:focus, .rich-cell-editor:focus-within, .formula-bar textarea:focus)
-    .app-toolbar {
+    .edit-tools {
     display: none;
   }
 

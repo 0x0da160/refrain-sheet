@@ -21,12 +21,12 @@
  * stays, dimmed, under a note that says so. Keys and values are only ever set
  * as text (`el`).
  */
-import { ChevronRight } from 'lucide';
+import { ChevronRight, ChevronsDownUp, ChevronsUpDown } from 'lucide';
 import { t } from '../app/i18n';
 import type { DataNode, DataPathStep } from '../core/source/data-tree';
 import { el } from './dom';
 import { createIcon } from './icon';
-import { barButton, linkButton } from './components/button';
+import { iconButton, linkButton } from './components/button';
 
 /** How many items of an object or list are built at a time. */
 const PAGE = 100;
@@ -106,10 +106,11 @@ interface RowInfo {
 
 export class DataTreeView {
   readonly element: HTMLElement;
+  /** Open All and Close All, for the preview's title bar; hidden while no row can open. */
+  readonly tools: readonly HTMLButtonElement[];
   /** A row was chosen (a click, or Enter): show where it is written. */
   onReveal: ((target: DataTreeTarget) => void) | null = null;
   private readonly note: HTMLElement;
-  private readonly tools: HTMLElement;
   private readonly body: HTMLElement;
   /** Rows the reader opened (true) or closed (false), by path. */
   private readonly chosen = new Map<string, boolean>();
@@ -126,18 +127,27 @@ export class DataTreeView {
   constructor() {
     this.note = el('p', { className: 'dialog-note data-tree-note' });
     this.note.hidden = true;
-    const openAll = barButton({ label: t('dataTree.openAll'), className: 'data-tree-tool' });
-    openAll.addEventListener('click', () => this.setAllOpen(true));
-    const closeAll = barButton({ label: t('dataTree.closeAll'), className: 'data-tree-tool' });
-    closeAll.addEventListener('click', () => this.setAllOpen(false));
-    this.tools = el('div', { className: 'data-tree-tools' }, [openAll, closeAll]);
-    this.tools.hidden = true;
+    this.tools = [
+      iconButton({
+        label: t('dataTree.openAll'),
+        icon: ChevronsUpDown,
+        small: true,
+        onClick: () => this.setAllOpen(true),
+      }),
+      iconButton({
+        label: t('dataTree.closeAll'),
+        icon: ChevronsDownUp,
+        small: true,
+        onClick: () => this.setAllOpen(false),
+      }),
+    ];
+    this.showTools(false);
     this.body = el('div', {
       className: 'data-tree-body',
       attrs: { role: 'tree', 'aria-label': t('dataTree.label') },
     });
     this.body.addEventListener('keydown', (event) => this.onKeyDown(event));
-    this.element = el('div', { className: 'data-tree' }, [this.note, this.tools, this.body]);
+    this.element = el('div', { className: 'data-tree' }, [this.note, this.body]);
   }
 
   /** Forget the open rows and the tree: another sheet's text is about to show. */
@@ -148,6 +158,13 @@ export class DataTreeView {
     this.focusKey = null;
     this.current = null;
     this.body.replaceChildren();
+    this.showTools(false);
+  }
+
+  private showTools(shown: boolean): void {
+    for (const tool of this.tools) {
+      tool.hidden = !shown;
+    }
   }
 
   /** Show `roots`; null when the text has a syntax error (the last tree stays, dimmed). */
@@ -189,7 +206,7 @@ export class DataTreeView {
       );
     }
     this.body.replaceChildren(...rows);
-    this.tools.hidden = !rows.some((row) => this.rows.get(row)?.children !== null);
+    this.showTools(rows.some((row) => this.rows.get(row)?.children !== null));
     this.placeTabStop();
     this.markCurrent(false);
   }

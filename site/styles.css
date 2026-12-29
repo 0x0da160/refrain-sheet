@@ -1100,7 +1100,7 @@ img {
   margin-inline-start: auto;
   color: var(--fg-muted);
 }
-/* The banner a file opened protected shows above the table (D-55). */
+/* What an edit refused by the protection asks, in the toolbar's place (D-96). */
 .app-banner {
   display: flex;
   align-items: center;
@@ -1108,13 +1108,9 @@ img {
   flex: none;
   min-block-size: var(--bar-h);
   padding: var(--space-0-5) var(--space-2);
-  background-color: var(--info-subtle);
-  border-block-end: var(--stroke-thin) solid var(--border-default);
-  border-inline-start: var(--stroke-thick) solid var(--info);
-}
-.app-banner-attention {
   background-color: var(--warning-subtle);
-  border-inline-start-color: var(--warning);
+  border-block-end: var(--stroke-thin) solid var(--border-default);
+  border-inline-start: var(--stroke-thick) solid var(--warning);
 }
 .app-banner-text {
   display: flex;
@@ -1130,7 +1126,8 @@ img {
   font-size: var(--text-caption);
   white-space: normal;
 }
-.app-banner-start {
+.app-banner-start,
+.app-fx-start {
   display: inline-flex;
   align-items: center;
   gap: var(--space-1);
@@ -1138,6 +1135,11 @@ img {
 }
 .app-banner-start.app-btn-primary {
   box-shadow: none;
+}
+/* Start Editing, beside the formula bar while the file is protected (D-96). */
+.app-fx > .app-fx-start {
+  min-block-size: 0;
+  padding-block: 0;
 }
 .app-fx {
   display: flex;
@@ -1263,14 +1265,23 @@ img {
   outline-offset: calc(var(--stroke-medium) * -1);
 }
 
+/* The worksheet tabs and the status bar are one row (D-97). */
+.app-foot {
+  display: flex;
+  flex: none;
+  background-color: var(--bg-surface);
+  border-block-start: var(--stroke-thin) solid var(--border-default);
+}
+.app-foot > .app-status {
+  flex: 1;
+  block-size: var(--bar-h);
+  border-block-start: 0;
+}
 .app-sheets {
   display: flex;
   align-items: center;
   flex: none;
-  block-size: var(--bar-h);
   padding-inline: var(--space-2);
-  background-color: var(--bg-surface);
-  border-block-start: var(--stroke-thin) solid var(--border-default);
 }
 .app-sheet-tab {
   padding: var(--space-0-5) var(--space-3);
@@ -1291,34 +1302,27 @@ img {
   background-color: var(--bg-surface);
   border-block-start: var(--stroke-thin) solid var(--border-default);
 }
-/* The format chip and Details, as the app draws them. */
+/* The format chip, as the app draws it. */
 .st-chip {
   padding-inline: var(--space-2);
   color: var(--fg-default);
   border: var(--stroke-thin) solid var(--border-default);
   border-radius: var(--radius-full);
 }
-/* The protection chip starts the right-hand group of the bar. */
+/* The protection starts the right-hand group of the bar. */
 .st-end {
   margin-inline-start: auto;
 }
 /* The protection chip, as the app draws it (design system D-55). */
-.st-protected,
-.st-editing {
+.st-protected {
   display: inline-flex;
   align-items: center;
   gap: var(--space-1);
   padding-inline: var(--space-2);
   border-radius: var(--radius-full);
-}
-.st-protected {
   font-weight: var(--weight-bold);
   color: var(--warning-text);
   background-color: var(--warning-subtle);
-}
-.st-editing {
-  color: var(--success-text);
-  background-color: var(--success-subtle);
 }
 
 .app-scrim {
@@ -1407,7 +1411,7 @@ img {
                              the conversion · 4 converted · 5 fill down.
    Without JavaScript (or with reduced motion) each demo rests on its last
    scene. Class names say which scenes show an element: only-s1 … only-s5,
-   the pairs only-s12 / only-s34 / only-s45, only-s234, not-s1, not-s12, and — in the
+   the pairs only-s12 / only-s34 / only-s45, only-s234, not-s1, not-s2, not-s12, and — in the
    spreadsheet demo — only-csv (before the conversion) / only-rsf (after). */
 .demo:not([data-scene='1']) .only-s1,
 .demo:not([data-scene='2']) .only-s2,
@@ -1415,6 +1419,7 @@ img {
 .demo:not([data-scene='4']) .only-s4,
 .demo:not([data-scene='5']) .only-s5,
 .demo[data-scene='1'] .not-s1,
+.demo[data-scene='2'] .not-s2,
 .demo:is([data-scene='3'], [data-scene='4'], [data-scene='5']) .only-s12,
 .demo:is([data-scene='1'], [data-scene='2']) .not-s12,
 .demo:is([data-scene='1'], [data-scene='2'], [data-scene='5']) .only-s34,

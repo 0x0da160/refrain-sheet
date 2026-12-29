@@ -23,6 +23,7 @@ import {
   quoteSheetSpan,
 } from '../../../formula';
 import { lookupFunction } from '../../../formula/functions';
+import { canSpill } from '../../../formula/spill';
 import { FormulaError } from '../../../formula/tokenizer';
 import { LAST_ROW } from '../area';
 import { asSingle } from '../single';
@@ -87,6 +88,8 @@ export type FormulaTranslation =
       copied?: boolean;
       /** It has a defined name in it, or what one stands for. */
       named?: boolean;
+      /** One of them can stand for several cells or values. */
+      several?: boolean;
     }
   | { ok: false; reason: FormulaFailure };
 
@@ -152,7 +155,7 @@ export function translateFormula(
     const translator = new Translator(scope, row, col);
     const formula = `=${translator.run(src, 0)}`;
     return formula.length <= MAX_FORMULA_LENGTH
-      ? { ok: true, src: formula, ...(translator.named ? { named: true } : {}) }
+      ? { ok: true, src: formula, named: translator.named, several: translator.several }
       : { ok: false, reason: 'unsupported' };
   } catch (err) {
     if (err instanceof Untranslatable) {
@@ -183,6 +186,8 @@ class Translator {
   private movesWithCell = false;
   /** Set once a defined name was met. */
   named = false;
+  /** Set once one was met that can stand for several cells or values. */
+  several = false;
   /** The worksheet written before the word that comes next. */
   private on: string | undefined;
 
@@ -340,8 +345,10 @@ class Translator {
     if (OPTIONAL_VARIABLE.test(word)) {
       return `[${word.replace(OPTIONAL_VARIABLE, '')}]`;
     }
-    if (this.scope.kept(word, on)) {
+    const kept = this.scope.kept(word, on);
+    if (kept) {
       this.named = true;
+      this.several ||= canSpill(kept);
       return word;
     }
     if (on !== undefined) {
@@ -351,7 +358,7 @@ class Translator {
     if (table) {
       return this.cellsOf(table, '');
     }
-    this.named = true;
+    this.named = this.several = true;
     return depth === 0 ? this.knownName(word) : this.definedName(word, depth);
   }
 

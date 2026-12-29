@@ -87,7 +87,7 @@ export function translatePlain(
   col: number,
 ): FormulaTranslation {
   const whole = translateFormula(text, scope, row, col);
-  if (!whole.ok) {
+  if (!whole.ok || !(whole.several || whole.src.includes(':'))) {
     return whole;
   }
   return { ...whole, src: withOneCells(whole.src, row, col, whole.named ? scope.kept : undefined) };

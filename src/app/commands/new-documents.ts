@@ -7,6 +7,7 @@
 import type { DelimiterId } from '../../core/csv/byte-csv-parser';
 import { LosslessDocument } from '../../core/csv/lossless-document';
 import { isValidSheetName } from '../../core/formula';
+import { textFileFormat } from '../../core/interchange/text-file';
 import { RsfDocument, NEW_DOC_ROWS, NEW_DOC_COLS, RSF_EXTENSION } from '../../core/rsf/document';
 import type { CellStyle, NumberFormatKind } from '../../core/workbook/cell/style';
 import type { AppState, Tab } from '../state';
@@ -179,14 +180,7 @@ export class NewDocuments {
     const sheetName = isValidSheetName(base) ? base : defaultSheetName();
     const doc = RsfDocument.fromSourceText(name, kind, text, sheetName, getLocale());
     const tab = this.state.addTab(name, doc, null);
-    tab.textFile = {
-      kind,
-      encoding: 'utf-8',
-      bom: false,
-      lineEnding: 'lf',
-      savedText: text,
-      savedBytes: new TextEncoder().encode(text),
-    };
+    tab.textFile = textFileFormat(kind, 'utf-8', new TextEncoder().encode(text));
     this.state.emit('tabs');
     return tab;
   }

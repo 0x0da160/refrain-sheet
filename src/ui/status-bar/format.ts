@@ -6,6 +6,7 @@
  */
 import { t } from '../../app/i18n';
 import type { LosslessDocument } from '../../core/csv/lossless-document';
+import type { TextFileFormat } from '../../core/interchange/text-file';
 import type { CaretPosition } from '../../core/text-editing';
 
 /** "12 lines, 340 characters". */
@@ -36,6 +37,11 @@ export function lineEndingLabel(doc: LosslessDocument, full: boolean): string {
     label += ` (${t('status.noFinalNewline')})`;
   }
   return label;
+}
+
+/** CRLF, LF, CR or Mixed, for a text file. */
+export function textLineEndingLabel(file: TextFileFormat): string {
+  return file.mixedLineEndings ? t('status.lineEndings.mixed') : file.lineEnding.toUpperCase();
 }
 
 /** How a file is written, as far as {@link csvFormatRows} tells: a CSV file has a delimiter too. */

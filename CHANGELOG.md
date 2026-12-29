@@ -38,9 +38,18 @@ really is internal, rather than inventing an entry to satisfy it.
 
 ## [Unreleased]
 
+### Added
+
+- **File > This File > Compare with Saved File** shows what you changed in a text, Markdown, JSON or YAML file since it was last opened or saved. "Unsaved changes" in the status bar opens it too.
+- The status bar says when a text, Markdown, JSON or YAML file has mixed line endings, and when it contains unreadable characters, as it does for a CSV file.
+
 ### Changed
 
 - Every button on the toolbar is an icon alone, on a computer too. The names that stood beside some of them, such as Sort, Filter and Customize Toolbar, took room; a tooltip still gives the name and the shortcut.
+
+### Fixed
+
+- Saving a text, Markdown, JSON or YAML file changes only the lines you edited. Before, a file with mixed line endings got one kind throughout, and characters that could not be read were written back as `�`. Lines you did not touch now keep their bytes, also when they are moved.
 
 ## [0.15.1] - 2026-12-29
 

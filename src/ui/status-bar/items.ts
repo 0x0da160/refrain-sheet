@@ -100,6 +100,17 @@ export function editsItem(doc: LosslessDocument, commands: StatusBarCommands | n
   return commandItem(editsText(doc), 'status-edits', reviewEditsAction(), commands);
 }
 
+/** Unsaved changes: for a text file, a chip that shows them beside the saved file. */
+export function unsavedItem(commands: StatusBarCommands | null): HTMLElement {
+  const action: DetailAction = { command: 'file.compareSaved', hint: t('status.unsaved.compare') };
+  return commandItem(t('status.unsaved'), 'status-unsaved', action, commands);
+}
+
+/** Says that some bytes of the file are no character in its encoding. */
+export function undecodableNote(): HTMLElement {
+  return el('span', { className: 'warn', text: t('status.undecodable') });
+}
+
 /**
  * After a CSV save, how many places of the file it rewrote. It takes the
  * place of "Unsaved changes" for a moment (design system D-68).

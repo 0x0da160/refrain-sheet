@@ -3,13 +3,15 @@ import { describe, expect, it } from 'vitest';
 import { encodeText } from '../../../src/core/csv/encoding';
 import {
   decodeTextFile,
-  encodeTextFile,
+  saveTextFile,
   textFileBaseName,
   textFileKindOf,
+  type TextFileFormat,
 } from '../../../src/core/interchange/text-file';
 
 const utf8 = (s: string) => new TextEncoder().encode(s);
 const text = (b: Uint8Array) => new TextDecoder().decode(b);
+const encodeTextFile = (edited: string, format: TextFileFormat) => saveTextFile(edited, format).encode();
 
 describe('textFileKindOf', () => {
   it('maps each plain-text extension to its editor, case-insensitively', () => {
@@ -30,7 +32,7 @@ describe('textFileKindOf', () => {
   });
 });
 
-describe('decodeTextFile / encodeTextFile', () => {
+describe('decodeTextFile / saveTextFile', () => {
   it('writes unchanged text back byte for byte, even with mixed line endings', () => {
     const bytes = utf8('a\r\nb\nc\r\n');
     const { text: decoded, format } = decodeTextFile(bytes, 'text');

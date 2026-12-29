@@ -86,6 +86,15 @@ export const FILE_COMMANDS = {
     },
     (_, tab) => isCsv(tab.doc) && !tab.neverSaved && tab.doc.isDirty,
   ),
+  // What an edited text file says now beside what it said when it was last
+  // opened or saved. A new document has no saved text to compare with.
+  'file.compareSaved': {
+    ...withTab(
+      (ctx, tab) => ctx.parts.compare.compareWithSaved(tab),
+      (_, tab) => tab.textFile !== null && tab.fileSize !== null && tab.doc.isDirty,
+    ),
+    disabledReason: () => t('menu.file.compareSavedTooltip'),
+  },
   // The panel prints through the browser's own print, which also saves PDFs.
   'file.print': withTab((ctx) => ctx.commands.panelActions?.openPrint()),
   'file.setPrintArea': withTab(

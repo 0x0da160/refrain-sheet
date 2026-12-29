@@ -12,6 +12,7 @@ sources:
   - resource: ../../src/core/interchange/xlsx/export.ts
   - resource: ../../src/core/interchange/xlsx/encrypted/file.ts
   - resource: ../../src/core/interchange/text-file.ts
+  - resource: ../../src/core/interchange/text-save.ts
   - resource: ../../src/app/launch-files.ts
 status: stable
 generated:
@@ -46,9 +47,13 @@ does, and the app says what a conversion leaves out.
 - **Markdown, JSON, YAML, and text files** (`src/core/interchange/text-file.ts`):
   **File > Open** opens a `.md`/`.markdown`, `.json`, `.yaml`/`.yml`, or
   `.txt` file directly in its editor — a workbook with one worksheet of that
-  kind. The tab keeps the file's handle and remembers its encoding, BOM, and
-  dominant line ending, so Save writes the text back into the same file
-  (unchanged text is written back byte for byte). Once the workbook no
+  kind. The tab keeps the file's handle, encoding and bytes, so Save writes
+  the text back into the same file and changes only what was edited
+  (`src/core/interchange/text-save.ts`): the lines are matched with the
+  file's, and one that is still there is copied as bytes, with its own line
+  ending and any bytes that are no character. A new line ends as the line
+  above it. **File > This File > Compare with Saved File** shows the lines that differ
+  from the file as it was last opened or saved. Once the workbook no
   longer fits the file (a second worksheet, or a different kind), Save
   writes a new `.rsf` file instead and leaves the original untouched.
   **File > New TSV, JSONL or Text File** (and the start screen) opens the same editor with

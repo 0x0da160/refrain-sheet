@@ -7,7 +7,9 @@
    text, on a phone too, so the document itself never scrolls sideways. */
 /* A soft edge shows on the side where more of the table is out of sight. The
    two edges stay where they are; the two patches of the page's colour that
-   hide them move with the table (as the rules of a dialog's body do). */
+   hide them move with the table (as the rules of a dialog's body do). The
+   edges stand a pixel inside, since a patch that ends on a fraction of a pixel
+   leaves a thin line of what it covers. */
 .md-table {
   --edge: color-mix(in srgb, var(--md-text) 18%, transparent);
 
@@ -15,10 +17,10 @@
   overflow-x: auto;
   overscroll-behavior-x: contain;
   background:
-    linear-gradient(to right, var(--md-background) 40%, transparent) left / 32px 100% no-repeat local,
-    linear-gradient(to left, var(--md-background) 40%, transparent) right / 32px 100% no-repeat local,
-    linear-gradient(to right, var(--edge), transparent) left / 12px 100% no-repeat,
-    linear-gradient(to left, var(--edge), transparent) right / 12px 100% no-repeat;
+    linear-gradient(to right, var(--md-background) 40%, transparent) left / 36px 100% no-repeat local,
+    linear-gradient(to left, var(--md-background) 40%, transparent) right / 36px 100% no-repeat local,
+    linear-gradient(to right, var(--edge), transparent) left 1px center / 12px calc(100% - 2px) no-repeat,
+    linear-gradient(to left, var(--edge), transparent) right 1px center / 12px calc(100% - 2px) no-repeat;
 }
 
 /* `MOST_ROWS_SCROLLED` in table-layout.ts says why. */

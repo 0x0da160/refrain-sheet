@@ -236,41 +236,58 @@ class Binder {
   /** `formula` as it is in the cell the name is used in. */
   private moved(formula: string): ParseResult {
     const { row, col } = this.place;
-    const line = (at: number): number => {
-      const to = row + (at >= FILE_ROWS / 2 && at < FILE_ROWS ? at - FILE_ROWS : at);
+    const text = shiftedDefinition(formula, row, col, (to) => {
       this.maxShift = Math.min(this.maxShift, (to < 0 ? 0 : MAX_REF_ROW + 1) - to - 1);
-      return to < 0 ? to + FILE_ROWS : to;
-    };
-    const column = (at: number): number => (at + col) % COLUMNS;
-    const cell = (ref: { row: number; col: number; absRow: boolean; absCol: boolean }) => ({
-      row: ref.absRow ? ref.row : line(ref.row),
-      col: ref.absCol ? ref.col : column(ref.col),
     });
-    const within = (rows: number): boolean => rows <= MAX_REF_ROW;
-    const text = refRewriter({
-      mapRef: (ref) => {
-        const to = cell(ref);
-        return within(to.row) ? to : 'REF_ERROR';
-      },
-      mapRange: (from, to) => {
-        const ends = { from: cell(from), to: cell(to) };
-        return within(Math.max(ends.from.row, ends.to.row)) ? ends : 'REF_ERROR';
-      },
-      mapColSpan: (from, to) => ({
-        from: from.abs ? from.index : column(from.index),
-        to: to.abs ? to.index : column(to.index),
-      }),
-      mapRowSpan: (from, to) => {
-        const ends = {
-          from: from.abs ? from.index : line(from.index),
-          to: to.abs ? to.index : line(to.index),
-        };
-        return within(Math.max(ends.from, ends.to)) ? ends : 'REF_ERROR';
-      },
-    })(formula);
     const parsed = parseFormula(text, anyName);
     return parsed.ok && this.shift !== 0 ? { ok: true, ast: raised(parsed.ast, this.shift) } : parsed;
   }
+}
+
+/**
+ * The definition `formula`, which is written for one cell, for the one `rows`
+ * down and `cols` to the right of it, or up and to the left when they are
+ * negative. `reached` is told each row that moved, before one above the first
+ * is counted from the last.
+ */
+export function shiftedDefinition(
+  formula: string,
+  rows: number,
+  cols: number,
+  reached?: (row: number) => void,
+): string {
+  const line = (at: number): number => {
+    const to = rows + (at >= FILE_ROWS / 2 && at < FILE_ROWS ? at - FILE_ROWS : at);
+    reached?.(to);
+    return to < 0 ? to + FILE_ROWS : to;
+  };
+  const column = (at: number): number => (at + cols + COLUMNS) % COLUMNS;
+  const cell = (ref: { row: number; col: number; absRow: boolean; absCol: boolean }) => ({
+    row: ref.absRow ? ref.row : line(ref.row),
+    col: ref.absCol ? ref.col : column(ref.col),
+  });
+  const within = (row: number): boolean => row <= MAX_REF_ROW;
+  return refRewriter({
+    mapRef: (ref) => {
+      const to = cell(ref);
+      return within(to.row) ? to : 'REF_ERROR';
+    },
+    mapRange: (from, to) => {
+      const ends = { from: cell(from), to: cell(to) };
+      return within(Math.max(ends.from.row, ends.to.row)) ? ends : 'REF_ERROR';
+    },
+    mapColSpan: (from, to) => ({
+      from: from.abs ? from.index : column(from.index),
+      to: to.abs ? to.index : column(to.index),
+    }),
+    mapRowSpan: (from, to) => {
+      const ends = {
+        from: from.abs ? from.index : line(from.index),
+        to: to.abs ? to.index : line(to.index),
+      };
+      return within(Math.max(ends.from, ends.to)) ? ends : 'REF_ERROR';
+    },
+  })(formula);
 }
 
 const anyName = (): boolean => true;

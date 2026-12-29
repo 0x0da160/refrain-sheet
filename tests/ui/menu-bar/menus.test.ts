@@ -244,7 +244,7 @@ describe('menus by what they act on (design system D-54)', () => {
     ]);
   });
 
-  it('Insert holds what is added: rows and columns, tables, shapes, pictures, charts, comments, links', () => {
+  it('Insert holds what is added: rows and columns, tables, shapes, pictures, charts, comments, links, names', () => {
     expect(outline(menu('menu.insert'))).toEqual([
       '▸ menu.sheet.rowsAndColumns',
       'insert.table',
@@ -256,6 +256,10 @@ describe('menus by what they act on (design system D-54)', () => {
       'insert.objectList',
       'data.comment',
       '▸ menu.insert.cellLink',
+      'insert.names',
+      '▸ menu.markdown',
+    ]);
+    expect(commandsIn(submenuOf(menu('menu.insert').items, 'menu.markdown'))).toEqual([
       'markdown.link',
       'markdown.table',
     ]);

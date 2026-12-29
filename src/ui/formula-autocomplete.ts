@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 import { t } from '../app/i18n';
-import { callAtCaret, functionCompletions, signatureParameter, type FunctionInfo } from '../core/formula';
+import type { nameChoices } from '../app/state/names';
+import { callAtCaret, functionCompletions, signatureParameter } from '../core/formula';
 import { toggleReferenceAt } from '../core/formula/ref-toggle';
 import { el } from './dom';
 import { functionDescription } from './function-description';
@@ -57,6 +58,15 @@ export function handleListboxKey(event: KeyboardEvent, actions: ListboxKeyAction
   return false;
 }
 
+/** One line of the suggestions. */
+interface Completion {
+  title: string;
+  /** What it does, or what it stands for. */
+  note: string;
+  /** What takes the place of the word. */
+  text: string;
+}
+
 let popupSeq = 0;
 
 /**
@@ -79,7 +89,7 @@ export class FormulaAutocomplete {
   readonly hint: HTMLElement;
   /** `NAME:argIndex` of the hint on show, so a keystroke in the same argument does not rebuild (or re-announce) it. */
   private hintKey = '';
-  private matches: FunctionInfo[] = [];
+  private matches: Completion[] = [];
   private active = 0;
   /** The [start, end) range of the identifier word being completed. */
   private wordSpan: [number, number] | null = null;
@@ -101,6 +111,8 @@ export class FormulaAutocomplete {
     private readonly floating = false,
     /** What the field knows of dates without a year, where cells take them. */
     dates?: YearField,
+    /** The defined names that complete a word, where the workbook has any. */
+    private readonly names?: (word: string) => ReturnType<typeof nameChoices>,
   ) {
     this.years = dates ? new YearChoice(field, dates) : null;
     this.idBase = `ac-${popupSeq++}`;
@@ -175,7 +187,7 @@ export class FormulaAutocomplete {
   update(): void {
     const value = this.field.value;
     const caret = this.field.selectionStart ?? value.length;
-    const { word, matches } = functionCompletions(value, caret);
+    const { word, matches } = this.completions(value, caret);
     if (matches.length === 0) {
       this.hideList();
       this.updateHint();
@@ -188,6 +200,26 @@ export class FormulaAutocomplete {
     this.matches = matches;
     this.active = 0;
     this.render();
+  }
+
+  /** The names of the workbook, then the functions; a function that is typed in full is first. */
+  private completions(text: string, caret: number): { word: string; matches: Completion[] } {
+    const { word, matches } = functionCompletions(text, caret);
+    const functions = matches.map((info) => ({
+      title: info.signature,
+      note: functionDescription(info),
+      text: `${info.name}(`,
+    }));
+    const isFunction = matches[0]?.name === word.toUpperCase();
+    const { isName, names } = this.names?.(word) ?? { isName: false, names: [] };
+    if (isName && !isFunction) {
+      return { word, matches: [] }; // Enter ends the edit
+    }
+    const own = names.map(({ name, meaning }) => ({ title: name, note: meaning, text: name }));
+    return {
+      word,
+      matches: isFunction ? [functions[0], ...own, ...functions.slice(1)] : [...own, ...functions],
+    };
   }
 
   /** Show the signature of the call the caret is in, or hide it outside any call. */
@@ -284,7 +316,7 @@ export class FormulaAutocomplete {
 
   private render(): void {
     this.popup.replaceChildren();
-    this.matches.forEach((info, i) => {
+    this.matches.forEach(({ title, note }, i) => {
       const item = el('li', {
         className: i === this.active ? 'item ac-item is-active' : 'item ac-item',
         attrs: {
@@ -294,8 +326,8 @@ export class FormulaAutocomplete {
         },
       });
       item.append(
-        el('span', { className: 'ac-sig', text: info.signature }),
-        el('span', { className: 'ac-desc', text: functionDescription(info) }),
+        el('span', { className: 'ac-sig', text: title }),
+        el('span', { className: 'ac-desc', text: note }),
       );
       // mousedown (not click) so the field does not blur before insertion.
       item.addEventListener('mousedown', (event) => {
@@ -337,12 +369,12 @@ export class FormulaAutocomplete {
   }
 
   private accept(index: number): void {
-    const info = this.matches[index];
-    if (!info || !this.wordSpan) {
+    const match = this.matches[index];
+    if (!match || !this.wordSpan) {
       return;
     }
     const [start, end] = this.wordSpan;
-    this.field.setRangeText(`${info.name}(`, start, end, 'end');
+    this.field.setRangeText(match.text, start, end, 'end');
     this.hide();
     this.field.focus();
     // The caret is now in the first argument.

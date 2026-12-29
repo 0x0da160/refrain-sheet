@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** Find, replace, and Go to Cell (`search.*`). */
+import { isWorkbook } from '../../../core/editor-document';
 import { cellLabel, columnLabel, parseRef } from '../../../core/formula';
 import { t } from '../../i18n';
 import type { Tab } from '../../state';
@@ -9,14 +10,16 @@ import { hasTab, withTab, type CommandContext, type CommandSpec } from './types'
  * "Go to Cell…": jump the selection straight to any cell reference (e.g.
  * "B12"). Unlike Move Selected Cells, this only moves the selection — it works
  * on CSV tabs too, and nothing is written to the document, so it needs no
- * history entry.
+ * history entry. A workbook also takes the name of cells.
  */
 async function promptAndGoToCell(ctx: CommandContext, tab: Tab): Promise<void> {
   const doc = tab.doc;
   const validate = (text: string): string | null => {
     const at = parseRef(text.trim());
     if (!at) {
-      return t('goToCell.error.invalid');
+      return ctx.parts.names.cellsOf(tab, text)
+        ? null
+        : t(isWorkbook(doc) ? 'goToCell.error.invalidOrName' : 'goToCell.error.invalid');
     }
     if (at.row >= doc.rowCount || at.col >= doc.columnCount) {
       return t('goToCell.error.outOfBounds', {
@@ -32,11 +35,15 @@ async function promptAndGoToCell(ctx: CommandContext, tab: Tab): Promise<void> {
   if (answer === null) {
     return;
   }
-  const at = parseRef(answer.trim());
-  if (!at || validate(answer) !== null || tab.doc !== doc) {
+  if (validate(answer) !== null || tab.doc !== doc) {
     return;
   }
-  ctx.commands.gridActions?.goToCell(at.row, at.col);
+  const at = parseRef(answer.trim());
+  if (at) {
+    ctx.commands.gridActions?.goToCell(at.row, at.col);
+  } else {
+    ctx.parts.names.goTo(tab, answer);
+  }
 }
 
 export const SEARCH_COMMANDS = {

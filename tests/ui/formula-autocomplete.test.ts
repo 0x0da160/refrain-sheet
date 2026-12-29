@@ -125,4 +125,50 @@ describe('FormulaAutocomplete (floating popup)', () => {
     expect(autocomplete.popup.style.left).toBe('');
     expect(autocomplete.popup.style.top).toBe('');
   });
+
+  describe('with the names of the workbook', () => {
+    const known = ['Sales', 'Sales_2026', '単価', 'SUM'];
+    function typed(text: string) {
+      const autocomplete = new FormulaAutocomplete(field, parent, false, undefined, (word) => ({
+        isName: known.some((name) => name.toUpperCase() === word.toUpperCase()),
+        names: known
+          .filter((name) => name.toUpperCase().startsWith(word.toUpperCase()))
+          .map((name) => ({ name, meaning: `=Data!$A$1` })),
+      }));
+      field.value = text;
+      field.selectionStart = text.length;
+      autocomplete.update();
+      const items = [...autocomplete.popup.querySelectorAll('.ac-item')];
+      return {
+        autocomplete,
+        titles: items.map((item) => item.querySelector('.ac-sig')!.textContent!.replace(/\(.*/, '(')),
+        notes: items.map((item) => item.querySelector('.ac-desc')!.textContent),
+      };
+    }
+
+    it('offers them before the functions, with what they stand for', () => {
+      const { titles, notes, autocomplete } = typed('=1+sa');
+      expect(titles).toEqual(['Sales', 'Sales_2026']);
+      expect(notes[0]).toBe('=Data!$A$1');
+      autocomplete.onKeyDown(new KeyboardEvent('keydown', { key: 'Enter' }));
+      expect(field.value).toBe('=1+Sales');
+      expect(typed('=S').titles.slice(0, 5)).toEqual(['Sales', 'Sales_2026', 'SUM', 'SUM(', 'SUMIF(']);
+    });
+
+    it('takes letters of any language', () => {
+      const { titles, autocomplete } = typed('=B2*単');
+      expect(titles).toEqual(['単価']);
+      autocomplete.onKeyDown(new KeyboardEvent('keydown', { key: 'Tab' }));
+      expect(field.value).toBe('=B2*単価');
+    });
+
+    it('leaves Enter to the edit once a name is there in full', () => {
+      expect(typed('=sales').autocomplete.isOpen).toBe(false);
+      expect(typed('=Sales_').titles).toEqual(['Sales_2026']);
+    });
+
+    it('has a function that is there in full before them', () => {
+      expect(typed('=SUM').titles.slice(0, 3)).toEqual(['SUM(', 'SUM', 'SUMIF(']);
+    });
+  });
 });

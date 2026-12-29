@@ -171,11 +171,6 @@
   height: 12px;
 }
 
-.cf-rule-buttons {
-  display: flex;
-  flex: none;
-}
-
 /* One icon of a set and the numbers it stands beside (src/ui/dialogs/conditional-format-scales.ts). */
 .cf-icon-row {
   display: grid;

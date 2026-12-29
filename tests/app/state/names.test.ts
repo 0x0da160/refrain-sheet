@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 import { beforeEach, describe, expect, it } from 'vitest';
 import { AppState } from '../../../src/app/state';
-import { addName, changeName, deleteName } from '../../../src/app/state/names';
+import { addName, changeName, deleteName, nameChoices } from '../../../src/app/state/names';
 import { RsfDocument } from '../../../src/core/rsf/document';
 import type { WorkbookName } from '../../../src/core/workbook/names';
 import type { Tab } from '../../../src/app/state/types';
@@ -197,5 +197,32 @@ describe('defined names the user changes', () => {
     state.insertCols(tab, 3, 1);
     state.editCell(tab, 0, 3, '=Largest+1');
     expect(shown(0, 3)).toBe('3');
+  });
+});
+
+describe('the names that complete a word', () => {
+  it('are those that count on the worksheet, as they read in the cell', () => {
+    const doc = RsfDocument.fromValues('Book.rsf', ',', [['1']], 1, 'Data');
+    const id = doc.activeSheetId;
+    doc.setNames([
+      name('Sales_total', '=Data!$A$1'),
+      name('sales', '=Data!A1'),
+      name('Sales', '=2', id),
+      { ...name('SalesHidden', '=1'), hidden: true },
+      name('Rate', '=0.5'),
+    ]);
+    expect(nameChoices(doc, 'SA', 2, 1)).toEqual({
+      isName: false,
+      names: [
+        { name: 'Sales', meaning: '=2' },
+        { name: 'Sales_total', meaning: '=Data!$A$1' },
+      ],
+    });
+    expect(nameChoices(doc, 'sales', 0, 0).isName).toBe(true);
+    expect(nameChoices(doc, '', 0, 0).names).toEqual([]);
+    const other = doc.createWorksheetFromValues('Other', [['5']], 1);
+    doc.insertSheetAt(1, other);
+    doc.setActiveSheetId(other.id);
+    expect(nameChoices(doc, 'sales', 2, 1).names[0]).toEqual({ name: 'sales', meaning: '=Data!B3' });
   });
 });

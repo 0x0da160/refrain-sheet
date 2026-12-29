@@ -43,9 +43,13 @@ really is internal, rather than inventing an entry to satisfy it.
 - Password-protected .xlsx files can be opened: type the password when the app asks. Saving writes your changes into the same file, which keeps its password. The password itself is not stored.
 - When you change cells that a pivot table of an .xlsx file summarizes and save the file, Excel refreshes the pivot table the next time it opens the file. In the app the pivot table still shows the values it had.
 - .xlsx files that count dates from 1904, as files from old versions for the Mac do, are saved into directly. Before, they opened as a new .rsf file.
+- Insert > Defined Names… gives cells, a value or a formula a name, and formulas can use it: `=SUM(Sales)*Tax_rate`. Names can be of the whole file or of one sheet. They complete while you type a formula, follow their cells when rows, columns and sheets change, and Go to Cell takes you to them.
+- Formulas, rules and lists of an .xlsx file keep the names they use. Before, the names were replaced by the cells they stand for. Names you add, change or delete are saved into the .xlsx file.
 
 ### Changed
 
+- An .rsf file with defined names opens only in this version or a later one. Files without names open in 0.14 as before.
+- Insert > Link… and Table for Markdown sheets are now in Insert > Markdown.
 - The samples on the home screen and in Help > Open a Sample are new: the papers of a small café, from its sales, regulars and stock to its meeting notes and the notice on its door. They are made like the files people really work with, refer to each other, and are meant to be fun to read.
 - The Getting Started guide on the home screen is now the book icon at the end of the line under the logo.
 - When you edit a comment with replies in an .xlsx file, the replies stay replies, with their authors and times. Before, all of it was saved as one note. To add a reply, start a new line with the name of someone who has already commented in the file, such as "Ann: Thanks".

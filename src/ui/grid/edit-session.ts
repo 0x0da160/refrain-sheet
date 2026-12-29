@@ -12,6 +12,7 @@
 import { isWorkbook } from '../../core/editor-document';
 import type { Tab } from '../../app/state';
 import { textToEdit, yearChoices } from '../../app/state/entered';
+import { nameChoices } from '../../app/state/names';
 import { isOneRowTall } from '../../app/state/merged-cells';
 import { shownLook } from '../../app/state/shown-look';
 import { t } from '../../app/i18n';
@@ -267,10 +268,16 @@ export class EditSession {
     }
     // Autocomplete and pointer references, identical to the formula bar. The
     // popup floats (position: fixed) so the narrow cell never clips it.
-    const autocomplete = new FormulaAutocomplete(input, document.body, true, {
-      days: (text) => yearChoices(tab.doc, row, col, text),
-      apply: () => this.finishEditing(true) && this.dismissKeyboard(),
-    });
+    const autocomplete = new FormulaAutocomplete(
+      input,
+      document.body,
+      true,
+      {
+        days: (text) => yearChoices(tab.doc, row, col, text),
+        apply: () => this.finishEditing(true) && this.dismissKeyboard(),
+      },
+      (word) => nameChoices(tab.doc, word, row, col),
+    );
     // Pointer-entered references rewrite the field without an input event, so
     // the highlight refresh hooks the reference writer directly.
     const updateRefs = () =>

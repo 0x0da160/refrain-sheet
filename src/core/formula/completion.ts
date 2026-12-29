@@ -4,6 +4,7 @@
  * complete a word, and the argument the caret is in.
  */
 import { FUNCTION_INFOS, type FunctionInfo } from './functions';
+import { MAX_NAME_LENGTH } from './names';
 import { MAX_FORMULA_LENGTH } from './value';
 
 /**
@@ -38,11 +39,28 @@ export const COMMON_FUNCTIONS: readonly string[] = [
 ];
 const COMMON_RANK = new Map(COMMON_FUNCTIONS.map((name, rank) => [name, rank]));
 
+/** The letters of names, of functions and of those the user defined, at the end of a text. */
+const WORD = /[\p{L}\p{M}\p{N}_.\\?]+$/u;
+
 /**
- * Autocomplete matches for a formula being edited: the function names whose
- * start matches the identifier word immediately before the caret. Returns an
- * empty list unless the text is a formula (`=…`) and the caret sits at the end
- * of a bare identifier word (not a cell reference, not after `(`/a digit).
+ * The word to complete: the one that ends at the caret of a formula (`=…`).
+ * Empty where none is: after a digit, a bracket or a `$`, or in a cell
+ * reference or an opened call.
+ */
+function wordAt(text: string, caret: number): string {
+  if (!text.startsWith('=') || caret < 1 || caret > text.length) {
+    return '';
+  }
+  // Longer than any name, so that a long formula is not searched to its start.
+  const word = WORD.exec(text.slice(Math.max(1, caret - MAX_NAME_LENGTH - 1), caret))?.[0] ?? '';
+  // A number, or a bare dot, which is a decimal point. `$` stands before the letters of a cell.
+  const isNone = /^[\p{N}.?]/u.test(word) || text[caret - word.length - 1] === '$';
+  return isNone || /[0-9(]/.test(text[caret] ?? '') ? '' : word;
+}
+
+/**
+ * Autocomplete matches for a formula being edited: the word before the caret
+ * (`wordAt`), and the functions whose names start with it.
  *
  * The word typed in full comes first, then the {@link COMMON_FUNCTIONS} in
  * their order, then the rest by name, and the older names of functions last.
@@ -52,30 +70,9 @@ const COMMON_RANK = new Map(COMMON_FUNCTIONS.map((name, rank) => [name, rank]));
  * so do digits (`LOG10`), although such a word also reads as a cell.
  */
 export function functionCompletions(text: string, caret: number): { word: string; matches: FunctionInfo[] } {
-  const empty = { word: '', matches: [] as FunctionInfo[] };
-  if (!text.startsWith('=') || caret < 1 || caret > text.length) {
-    return empty;
-  }
-  // The identifier word ending at the caret.
-  let start = caret;
-  while (start > 0 && /[A-Za-z0-9.]/.test(text[start - 1])) {
-    start -= 1;
-  }
-  if (start === caret || /[0-9]/.test(text[start])) {
-    return empty; // no word before the caret, or a number
-  }
-  // A word is only a function prefix when it is not part of a cell reference
-  // (letters immediately followed by digits, e.g. A1, or preceded by a `$`
-  // absolute marker).
-  if (start > 0 && text[start - 1] === '$') {
-    return empty;
-  }
-  if (caret < text.length && /[0-9(]/.test(text[caret])) {
-    return empty; // already a cell ref (A1) or an opened call
-  }
-  const word = text.slice(start, caret);
-  if (word.startsWith('.')) {
-    return empty; // a bare dot is a decimal point, not a function prefix
+  const word = wordAt(text, caret);
+  if (word === '') {
+    return { word, matches: [] };
   }
   const upper = word.toUpperCase();
   const rank = (f: FunctionInfo): number =>

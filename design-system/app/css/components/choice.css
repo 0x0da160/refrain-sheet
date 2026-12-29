@@ -126,6 +126,11 @@
   line-height: var(--leading-caption);
 }
 
+.choice-buttons {
+  display: flex;
+  flex: none;
+}
+
 .choice-list {
   display: grid;
   gap: var(--space-1);

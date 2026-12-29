@@ -56,7 +56,7 @@ export function markdownFormatItems(checks: MenuChecks): Array<MenuItemDef | 'se
   ];
 }
 
-/** Insert > Link… and Table, for a Markdown sheet. */
+/** Insert > Markdown: Link… and Table. */
 export function markdownInsertItems(): MenuItemDef[] {
   return [
     { labelKey: 'menu.markdown.link', command: 'markdown.link' },

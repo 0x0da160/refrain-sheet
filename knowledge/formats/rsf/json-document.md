@@ -25,7 +25,8 @@ After the container is unwrapped (see [overview.md](overview.md)), a `.rsf`
 file is one UTF-8 JSON document (no BOM). This page is its full
 specification for document **version 2**, and says where version 1, which readers
 still read, differs: only in how the cells look ([Looks](#looks)) are kept. The
-reference implementation is `src/core/rsf/codec.ts`.
+reference implementation is `src/core/rsf/codec.ts`. Files with something that
+came later have version 3 or 4 ([compatibility.md](compatibility.md)).
 
 ## Layout
 
@@ -38,24 +39,48 @@ the same content is the same document.
 
 ## Workbook (top level)
 
-| Key                | Type             | Required | Meaning                                                                                          |
-| ------------------ | ---------------- | -------- | ------------------------------------------------------------------------------------------------ |
-| `format`           | string           | yes      | Always `"refrain-sheet"`. Anything else is `bad-shape`.                                          |
-| `version`          | integer          | yes      | The document version: `2`; `3` with GIF or BMP pictures; `1` in older files; else `bad-version`. |
-| `app`              | object           | no       | `{ "name", "version" }` of the application that last saved the file.                             |
-| `id`               | string           | no       | Stable workbook identifier, kept across saves.                                                   |
-| `created`          | ISO 8601 string  | no       | When the workbook was created. Unparseable values are ignored.                                   |
-| `updated`          | ISO 8601 string  | no       | When it was last saved. Unparseable values are ignored.                                          |
-| `delimiter`        | string           | no       | `","` (default), `";"`, or `"\t"`: the default for CSV export.                                   |
-| `timezone`         | string           | no       | IANA zone for `TODAY()`/`NOW()`. Left out for UTC; an unknown zone falls back to UTC.            |
-| `language`         | string           | no       | `"ja"` for `TEXT()` weekday names. Left out for English; an unknown value falls back.            |
-| `activeSheet`      | string           | no       | The id of the worksheet to show on open; the first one when missing or unknown.                  |
-| `autoFormatSource` | boolean          | no       | Whether the JSON/YAML editors reformat their source on commit. Left out when `false`.            |
-| `view`             | object           | no       | File-level display settings (below). Left out when the file specifies none.                      |
-| `folders`          | array of objects | no       | Sheet folders (below), at most 256. Left out when the file has none.                             |
-| `sheets`           | array of objects | yes      | 1–256 worksheets, in tab order (see below).                                                      |
-| `images`           | object           | no       | The pictures the file shows (below), keyed by id. Left out when it has none.                     |
-| `history`          | object           | no       | Version history (see below). Left out when history is on with no snapshots and no limit.         |
+| Key                | Type             | Required | Meaning                                                                                                                  |
+| ------------------ | ---------------- | -------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `format`           | string           | yes      | Always `"refrain-sheet"`. Anything else is `bad-shape`.                                                                  |
+| `version`          | integer          | yes      | The document version: `2`; `3` with GIF or BMP pictures; `4` with defined names; `1` in older files; else `bad-version`. |
+| `app`              | object           | no       | `{ "name", "version" }` of the application that last saved the file.                                                     |
+| `id`               | string           | no       | Stable workbook identifier, kept across saves.                                                                           |
+| `created`          | ISO 8601 string  | no       | When the workbook was created. Unparseable values are ignored.                                                           |
+| `updated`          | ISO 8601 string  | no       | When it was last saved. Unparseable values are ignored.                                                                  |
+| `delimiter`        | string           | no       | `","` (default), `";"`, or `"\t"`: the default for CSV export.                                                           |
+| `timezone`         | string           | no       | IANA zone for `TODAY()`/`NOW()`. Left out for UTC; an unknown zone falls back to UTC.                                    |
+| `language`         | string           | no       | `"ja"` for `TEXT()` weekday names. Left out for English; an unknown value falls back.                                    |
+| `activeSheet`      | string           | no       | The id of the worksheet to show on open; the first one when missing or unknown.                                          |
+| `autoFormatSource` | boolean          | no       | Whether the JSON/YAML editors reformat their source on commit. Left out when `false`.                                    |
+| `view`             | object           | no       | File-level display settings (below). Left out when the file specifies none.                                              |
+| `folders`          | array of objects | no       | Sheet folders (below), at most 256. Left out when the file has none.                                                     |
+| `names`            | array of objects | no       | Defined names (below), at most 20,000. Left out when the file has none.                                                  |
+| `sheets`           | array of objects | yes      | 1–256 worksheets, in tab order (see below).                                                                              |
+| `images`           | object           | no       | The pictures the file shows (below), keyed by id. Left out when it has none.                                             |
+| `history`          | object           | no       | Version history (see below). Left out when history is on with no snapshots and no limit.                                 |
+
+## Defined names
+
+`names` lists the names formulas use for cells, values and calculations
+(`src/core/rsf/names.ts`). A file that has any is version 4.
+
+```json
+"names": [
+  { "name": "Sales", "formula": "=Data!$B$2:$B$90", "comment": "Yen, before tax" },
+  { "name": "Rate", "formula": "=0.1", "sheet": "s2" }
+]
+```
+
+| Key       | Type    | Meaning                                                                                                                                    |
+| --------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `name`    | string  | At most 255 characters: letters, digits, `_`, `.`, `?` and `\`, starting with a letter, `_` or `\`, and nothing that reads as a cell.      |
+| `formula` | string  | What it stands for, with its `=`. What is not fixed with `$` counts from the cell the name is used in, and is written as it reads in `A1`. |
+| `sheet`   | string  | The `id` of the worksheet whose own name it is. Left out for a name of the whole file.                                                     |
+| `comment` | string  | A note, at most 255 characters. Left out when none.                                                                                        |
+| `hidden`  | boolean | `true` for a name that is not listed, as other applications keep some for themselves. Left out otherwise.                                  |
+
+Upper and lower case are the same in a name, and no two of the file, or of one
+worksheet, are the same. Anything else is `bad-shape`.
 
 ## Worksheet
 

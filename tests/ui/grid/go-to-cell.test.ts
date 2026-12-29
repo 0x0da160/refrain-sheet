@@ -6,6 +6,7 @@
  * mutation (see #236).
  */
 import { describe, expect, it, vi } from 'vitest';
+import { t } from '../../../src/app/i18n';
 import { AppState } from '../../../src/app/state';
 import { Commands, type UiPort } from '../../../src/app/commands';
 import { RsfDocument } from '../../../src/core/rsf/document';
@@ -82,5 +83,29 @@ describe('Go to Cell', () => {
     expect(validate!('not a ref')).not.toBeNull();
     expect(validate!('Z100')).not.toBeNull();
     expect(validate!('B2')).toBeNull();
+  });
+
+  it('takes the name of cells in a workbook, on another worksheet too', async () => {
+    let validate!: (text: string) => string | null;
+    const prompt = vi.fn(async (_: string, own: (text: string) => string | null) => {
+      validate = own;
+      return ' prices ';
+    });
+    const { state, commands } = gridSetup(stubUi({ promptGoToCell: prompt }));
+    const rsf = RsfDocument.empty('book', 5, 3, 'Sheet1');
+    rsf.insertSheetAt(1, rsf.createWorksheetFromValues('Data', [['1'], ['2'], ['3']], 1));
+    rsf.setNames([
+      { name: 'Prices', formula: '=Data!$A$2:$A$3', sheetId: null },
+      { name: 'Rate', formula: '=0.5', sheetId: null },
+    ]);
+    const tab = state.addTab('book.rsf', rsf, null);
+    state.setSelection(tab, { row: 0, col: 0 }, null);
+    await commands.run('search.goToCell');
+    expect(rsf.activeSheet.name).toBe('Data');
+    expect(state.selectedRange(tab)).toEqual({ top: 1, left: 0, bottom: 2, right: 0 });
+    expect([validate('Prices'), validate('A1')]).toEqual([null, null]);
+    // A name of no cells, and none at all.
+    expect(validate('Rate')).toBe(t('goToCell.error.invalidOrName'));
+    expect(validate('Other')).toBe(t('goToCell.error.invalidOrName'));
   });
 });

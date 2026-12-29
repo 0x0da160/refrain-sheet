@@ -4,7 +4,10 @@
  * each time as one undoable step. What becomes of them when places move is in
  * `name-rewrites.ts`.
  */
+import { type EditorDocument, isWorkbook } from '../../core/editor-document';
+import { markedDefinition } from '../../core/formula/definition';
 import { withNameChanged } from '../../core/formula/name-change';
+import { nameKey, shiftedDefinition } from '../../core/formula/names';
 import type { Operation } from '../../core/workbook/history';
 import type { WorkbookName } from '../../core/workbook/names';
 import type { RsfDocument } from '../../core/rsf/document';
@@ -74,4 +77,59 @@ export function changeName(
       ...ruleRewrites(doc.sheets, onSheet),
     ],
   });
+}
+
+/** How many formulas in cells use `own`. */
+export function formulasWith(doc: RsfDocument, own: WorkbookName): number {
+  let count = 0;
+  for (const { id, formulas } of doc.sheets) {
+    const isIt = (name: string, sheet: string | undefined): boolean =>
+      doc.names.find(name, id, sheet) === own;
+    for (const { template, start, end } of formulas.runs().flat()) {
+      if (template.names && withNameChanged(template.src, isIt, '') !== template.src) {
+        count += end - start + 1;
+      }
+    }
+  }
+  return count;
+}
+
+/** A name that completes a word of a formula, and what it stands for there. */
+export interface NameChoice {
+  name: string;
+  meaning: string;
+}
+
+/** Most names that are offered for a word: the more is typed, the fewer there are. */
+const MOST_CHOICES = 20;
+
+/**
+ * The names that complete `word` in the formula of a cell. `isName` when the
+ * word is one already, even if longer ones start with it.
+ */
+export function nameChoices(
+  doc: EditorDocument,
+  word: string,
+  row: number,
+  col: number,
+): { isName: boolean; names: NameChoice[] } {
+  if (!isWorkbook(doc) || word === '' || doc.names.list.length === 0) {
+    return { isName: false, names: [] };
+  }
+  const { activeSheetId } = doc;
+  const start = nameKey(word);
+  const found = doc.names.list.filter(
+    (own) =>
+      !own.hidden && nameKey(own.name).startsWith(start) && doc.names.find(own.name, activeSheetId) === own,
+  );
+  return {
+    isName: found.some(({ name }) => nameKey(name) === start),
+    names: found
+      .sort((a, b) => a.name.localeCompare(b.name))
+      .slice(0, MOST_CHOICES)
+      .map(({ name, formula }) => ({
+        name,
+        meaning: markedDefinition(shiftedDefinition(formula, row, col)),
+      })),
+  };
 }

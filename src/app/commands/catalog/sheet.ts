@@ -4,6 +4,7 @@
  * sort, recalculation and per-workbook settings, version history, export.
  */
 import { isCsv, workbookOf } from '../../../core/editor-document';
+import type { MarkdownTableEdit } from '../../../core/markdown/table-edit';
 import type { RsfDocument } from '../../../core/rsf/document';
 import { formatDateTime, t } from '../../i18n';
 import type { Tab } from '../../state';
@@ -31,20 +32,25 @@ import {
 } from '../hidden';
 import { isGridSurface } from '../shared';
 import type { SheetOpId } from '../worksheets';
+import { cellsOrMarkdownTable } from './markdown';
 import { hasCellSelection, sceneOf, withTab, type CommandContext, type CommandSpec } from './types';
 
 /**
  * Row insert/delete is meaningless while a whole-column selection is active
  * (there is no well-defined row to insert/delete around), and column
- * insert/delete while a whole-row selection is.
+ * insert/delete while a whole-row selection is. On a Markdown sheet they do
+ * `inMarkdown` to the table with the caret.
  */
-function sheetOp(id: SheetOpId, axis: 'row' | 'col'): CommandSpec {
-  return withTab(
-    (ctx, tab) => ctx.parts.worksheets.runSheetOp(tab, id),
-    (_, tab) =>
-      tab.selection !== null &&
-      tab.selectionKind !== (axis === 'row' ? 'col' : 'row') &&
-      sceneOf(tab) !== 'text',
+function sheetOp(id: SheetOpId, axis: 'row' | 'col', inMarkdown: MarkdownTableEdit): CommandSpec {
+  return cellsOrMarkdownTable(
+    inMarkdown,
+    withTab(
+      (ctx, tab) => ctx.parts.worksheets.runSheetOp(tab, id),
+      (_, tab) =>
+        tab.selection !== null &&
+        tab.selectionKind !== (axis === 'row' ? 'col' : 'row') &&
+        sceneOf(tab) !== 'text',
+    ),
   );
 }
 
@@ -198,12 +204,12 @@ export const SHEET_COMMANDS = {
     (ctx, tab) => ctx.parts.fileIo.convertCommand(tab),
     (_, tab) => isCsv(tab.doc) || !!tab.xlsx,
   ),
-  'sheet.insertRowAbove': sheetOp('sheet.insertRowAbove', 'row'),
-  'sheet.insertRowBelow': sheetOp('sheet.insertRowBelow', 'row'),
-  'sheet.deleteRows': sheetOp('sheet.deleteRows', 'row'),
-  'sheet.insertColLeft': sheetOp('sheet.insertColLeft', 'col'),
-  'sheet.insertColRight': sheetOp('sheet.insertColRight', 'col'),
-  'sheet.deleteCols': sheetOp('sheet.deleteCols', 'col'),
+  'sheet.insertRowAbove': sheetOp('sheet.insertRowAbove', 'row', 'rowAbove'),
+  'sheet.insertRowBelow': sheetOp('sheet.insertRowBelow', 'row', 'rowBelow'),
+  'sheet.deleteRows': sheetOp('sheet.deleteRows', 'row', 'deleteRow'),
+  'sheet.insertColLeft': sheetOp('sheet.insertColLeft', 'col', 'columnLeft'),
+  'sheet.insertColRight': sheetOp('sheet.insertColRight', 'col', 'columnRight'),
+  'sheet.deleteCols': sheetOp('sheet.deleteCols', 'col', 'deleteColumn'),
   // A CSV file only, in both editions: the rows go as Delete Rows deletes them.
   'sheet.removeDuplicateRows': {
     ...withTab(

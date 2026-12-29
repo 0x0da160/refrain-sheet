@@ -18,12 +18,15 @@
  * it by the grip, or move it up or down, add a paragraph below it, or
  * delete it (also Alt+Shift+Up/Down to move the block holding the caret).
  * A move swaps whole source blocks (`moveMarkdownBlock`) and reloads.
+ * A table has one more tool, for its rows and columns: they are added
+ * beside the caret's cell, or deleted, and the table is written anew (`editTable`).
  *
  * The parts around the editor are in their own modules: reading a block back
  * from the page and the block kinds (`visual-blocks.ts`), the bold,
- * italic and code marks on a selection (`visual-marks.ts`), the
- * finger held on a block to move it (`visual-move.ts`), a checklist
- * item's box (`visual-tasks.ts`), and Find's matches (`formatted-find.ts`).
+ * italic and code marks on a selection (`visual-marks.ts`), moving a
+ * block by its grip or a held finger (`visual-move.ts`), a checklist
+ * item's box (`visual-tasks.ts`), the cells of a table (`table-cells.ts`),
+ * and Find's matches (`formatted-find.ts`).
  *
  * Content is only ever rendered through `el()`/`textContent`
  * (`render.ts`), and paste and drop insert plain text, so nothing
@@ -32,9 +35,16 @@
 import { parseMarkdownRanges, type MarkdownBlock } from '../../core/markdown';
 import { frontmatterOf } from '../../core/markdown/frontmatter';
 import { blockToMarkdown } from '../../core/markdown/serialize';
+import {
+  canEditTable,
+  editTable,
+  emptyTable,
+  type MarkdownTableEdit,
+  type MarkdownTablePlace,
+} from '../../core/markdown/table-edit';
 import { t } from '../../app/i18n';
 import { el } from '../dom';
-import { caretAtStart, placeCaret, selectionRange } from '../caret';
+import { caretAtStart, insertText, placeCaret, selectionRange } from '../caret';
 import { onKeyboardOpenChange } from '../popup';
 import { renderMarkdownBlock, renderMarkdownFrontmatter, setTaskBoxEnabled } from './render';
 import { moveMarkdownBlock } from '../../core/markdown/blocks';
@@ -52,7 +62,8 @@ import {
   type InlineMark,
 } from './visual-marks';
 import { FormattedFind } from './formatted-find';
-import { HoldToMove } from './visual-move';
+import { GripDrag, HoldToMove } from './visual-move';
+import { cellOfTable, nameEmptyHeadings, placeInTable } from './table-cells';
 import { taskKey, tidyTaskItem } from './visual-tasks';
 
 /**
@@ -84,6 +95,10 @@ export class MarkdownVisualEditor {
   onFocusBlock: ((block: MarkdownBlock | null) => void) | null = null;
   /** Called with the marks the selection is entirely in, as it changes inside the editor (for the toolbar buttons' pressed state). */
   onInlineState: ((state: Record<InlineMark, boolean>) => void) | null = null;
+  /** Called before and after an edit that is a step of its own for Undo, apart from the typing around it. */
+  onStep: (() => void) | null = null;
+  /** Called when a table's own tool, `button`, is pressed: the caret is in that table. */
+  onTableTool: ((button: HTMLElement) => void) | null = null;
   /** Find's matches in the document as it is shown. */
   readonly find: FormattedFind;
   private readonly onSelectionChange = (): void => {
@@ -94,18 +109,20 @@ export class MarkdownVisualEditor {
   private lines: string[] = [''];
   private blocks: VisualBlock[] = [];
   private focused = -1;
+  /** The table cell that the caret was last in, or null when it was elsewhere. */
+  private cell: Element | null = null;
   private readOnly = false;
   /** The selection Insert > Link… is for, kept while the address is typed elsewhere. */
   private linkTarget: { index: number; range: Range } | null = null;
-  /** The block being dragged by its grip, or null. */
-  private dragFrom: number | null = null;
-  /** The hold-to-move gesture on touch: a finger resting on a block moves it (`visual-move.ts`). */
-  private readonly holdToMove = new HoldToMove({
-    rows: () => this.blocks.map((b) => b.row),
-    canMove: (index) => !this.readOnly && this.sourceIndex(index) >= 0,
-    moveNear: (dragged, index, before, focus) => this.moveNear(dragged, index, before, focus),
-    endDrag: () => this.endDrag(),
-  });
+  /** Moving a block, by its grip or by a finger resting on it (`visual-move.ts`). */
+  private readonly moving = {
+    rows: (): HTMLElement[] => this.blocks.map((b) => b.row),
+    canMove: (index: number): boolean => !this.readOnly && this.sourceIndex(index) >= 0,
+    moveNear: (dragged: number, index: number, before: boolean, focus: boolean): void =>
+      this.moveNear(dragged, index, before, focus),
+  };
+  private readonly gripDrag = new GripDrag(this.moving);
+  private readonly holdToMove = new HoldToMove(this.moving);
   /** When the last composition ended (`performance.now()`); see `CONFIRMING_ENTER_MS`. */
   private compositionEndedAt = Number.NEGATIVE_INFINITY;
 
@@ -136,6 +153,7 @@ export class MarkdownVisualEditor {
     this.element.addEventListener('drop', (event) => event.preventDefault());
     this.element.addEventListener('focusin', (event) => {
       this.focused = this.indexOf(event.target);
+      this.cell = event.target instanceof Element ? event.target.closest('th, td') : null;
       this.onFocusBlock?.(this.focused >= 0 ? readBlock(this.blocks[this.focused].element) : null);
       document.addEventListener('selectionchange', this.onSelectionChange);
       this.updateInlineState();
@@ -343,20 +361,15 @@ export class MarkdownVisualEditor {
 
   /**
    * Put a new table after the block the caret is in (or at the end): a
-   * header row of empty cells that show `placeholders` (Column 1, …) until
-   * typed in, and `rows` empty rows. The caret goes into its first header
-   * cell, and Tab moves from cell to cell.
+   * header row of `columns` empty cells that show their names (Column 1, …)
+   * until typed in, and `rows` empty rows. The caret goes into its first
+   * header cell, and Tab moves from cell to cell.
    */
-  insertTable(placeholders: readonly string[], rows: number): void {
+  insertTable(columns: number, rows: number): void {
     if (this.readOnly) {
       return;
     }
-    const table: MarkdownBlock = {
-      type: 'table',
-      align: placeholders.map(() => null),
-      header: placeholders.map(() => []),
-      rows: Array.from({ length: rows }, () => placeholders.map(() => [])),
-    };
+    const table = emptyTable(columns, rows);
     // After the caret's block; with no caret, or with the caret in the empty
     // paragraph at the end (just after Enter), in front of that paragraph, so
     // the caret goes into the table and the paragraph still takes later text.
@@ -379,9 +392,41 @@ export class MarkdownVisualEditor {
     } else {
       this.show(index, table, 0);
     }
-    this.blocks[index].element.querySelectorAll<HTMLElement>('th').forEach((cell, i) => {
-      cell.dataset.placeholder = placeholders[i] ?? '';
-    });
+    nameEmptyHeadings(this.blocks[index].element);
+  }
+
+  /** Which cell of which size of table the caret was last in; null when it was in none. */
+  tablePlace(): MarkdownTablePlace | null {
+    const block = this.blocks[this.focused] as VisualBlock | undefined;
+    return block?.element.tagName === 'TABLE' ? placeInTable(block.element, this.cell) : null;
+  }
+
+  /** Add a row or column beside the caret's cell, or delete its row or column; the caret goes along. */
+  editTable(edit: MarkdownTableEdit): void {
+    const place = this.tablePlace();
+    if (this.readOnly || !place || !canEditTable(edit, place)) {
+      return;
+    }
+    this.onStep?.();
+    const index = this.focused;
+    const block = readBlock(this.blocks[index].element);
+    if (block.type === 'table') {
+      const { table, at } = editTable(block, edit, place);
+      this.replace(index, blockToMarkdown(table));
+      this.show(index, table, 0, at);
+      nameEmptyHeadings(this.blocks[index].element);
+    }
+    this.onStep?.();
+  }
+
+  /** A table's own tool was pressed. It is about the caret's cell: the last one when the caret is elsewhere. */
+  private tableTool(index: number, button: HTMLElement): void {
+    if (this.focused !== index || !this.tablePlace()) {
+      this.focused = index;
+      this.cell = cellOfTable(this.blocks[index].element) ?? null;
+      (this.cell as HTMLElement | null)?.focus();
+    }
+    this.onTableTool?.(button);
   }
 
   /** A block with its row, tools and drop handling. */
@@ -392,13 +437,12 @@ export class MarkdownVisualEditor {
     row.append(
       ...buildBlockTools(
         (action) => this.act(at(), action),
-        (event) => this.startDrag(at(), row, event),
+        (event) => this.gripDrag.start(row, event),
+        block.type === 'table' ? (button) => this.tableTool(at(), button) : null,
       ),
       element,
     );
-    row.addEventListener('dragover', (event) => this.dragOver(row, event));
-    row.addEventListener('dragleave', () => row.classList.remove('drop-before', 'drop-after'));
-    row.addEventListener('drop', (event) => this.dropOn(at(), row, event));
+    this.gripDrag.attach(row);
     // A finger held on a block moves it; a tap is left to the browser.
     this.holdToMove.attach(row);
     return { block, start, end, element, row };
@@ -491,44 +535,8 @@ export class MarkdownVisualEditor {
     this.blocks[index + 1].element.dataset.placeholder = t('dialog.markdownEditor.newParagraph');
   }
 
-  private startDrag(index: number, row: HTMLElement, event: DragEvent): void {
-    if (this.readOnly || this.sourceIndex(index) < 0) {
-      event.preventDefault();
-      return;
-    }
-    this.dragFrom = index;
-    row.classList.add('dragging');
-    event.dataTransfer?.setData('text/plain', '');
-    event.dataTransfer?.setDragImage?.(row, 0, 0);
-    if (event.dataTransfer) {
-      event.dataTransfer.effectAllowed = 'move';
-    }
-    row.addEventListener('dragend', () => this.endDrag(), { once: true });
-  }
-
-  private dragOver(row: HTMLElement, event: DragEvent): void {
-    if (this.dragFrom === null) {
-      return;
-    }
-    event.preventDefault();
-    const before = event.clientY < row.getBoundingClientRect().top + row.offsetHeight / 2;
-    row.classList.toggle('drop-before', before);
-    row.classList.toggle('drop-after', !before);
-  }
-
-  private dropOn(index: number, row: HTMLElement, event: DragEvent): void {
-    const dragged = this.dragFrom;
-    if (dragged === null) {
-      return;
-    }
-    event.preventDefault();
-    const before = row.classList.contains('drop-before');
-    this.endDrag();
-    this.moveNear(dragged, index, before);
-  }
-
   /** Move block `dragged` (its index in `blocks`) to just before or after block `index`. */
-  private moveNear(dragged: number, index: number, before: boolean, focus = true): void {
+  private moveNear(dragged: number, index: number, before: boolean, focus: boolean): void {
     const from = this.sourceIndex(dragged);
     if (from < 0) {
       return;
@@ -537,13 +545,6 @@ export class MarkdownVisualEditor {
     const edge = before ? index : index + 1;
     const slot = this.blocks.slice(0, edge).filter((b) => b.start !== b.end).length;
     this.moveTo(from, slot > from ? slot - 1 : slot, focus);
-  }
-
-  private endDrag(): void {
-    this.dragFrom = null;
-    this.element
-      .querySelectorAll('.markdown-visual-row')
-      .forEach((row) => row.classList.remove('dragging', 'drop-before', 'drop-after'));
   }
 
   private render(block: MarkdownBlock): HTMLElement {
@@ -614,16 +615,25 @@ export class MarkdownVisualEditor {
     this.replace(index, markdownOf(readBlock(this.blocks[index].element)));
   }
 
-  /** Show `block` as block `index` and put the caret `offset` characters into it. */
-  private show(index: number, block: MarkdownBlock, offset: number): void {
+  /** Show `block` as block `index` and put the caret `offset` characters into it, or into the cell `at` of a table. */
+  private show(
+    index: number,
+    block: MarkdownBlock,
+    offset: number,
+    at?: { row: number; column: number },
+  ): void {
     const target = this.blocks[index];
     const fresh = this.render(block);
     target.element.replaceWith(fresh);
     target.element = fresh;
     target.block = block;
-    const editable =
-      fresh.contentEditable === 'true' ? fresh : fresh.querySelector<HTMLElement>('[contenteditable="true"]');
+    const editable = at
+      ? cellOfTable(fresh, at)
+      : fresh.contentEditable === 'true'
+        ? fresh
+        : fresh.querySelector<HTMLElement>('[contenteditable="true"]');
     if (editable) {
+      this.cell = editable.closest('th, td');
       editable.focus();
       placeCaret(editable, offset);
     }
@@ -687,6 +697,9 @@ export class MarkdownVisualEditor {
     } else if (taskKey(event, element)) {
       event.preventDefault();
       this.blockEdited(index);
+    } else if (event.key === 'Enter' && (event.ctrlKey || event.metaKey) && element.tagName === 'TABLE') {
+      event.preventDefault();
+      this.editTable('rowBelow');
     } else if (event.key === 'Enter' && !event.shiftKey) {
       if (this.takeConfirmingEnter()) {
         // The Enter that confirmed a conversion ends it; it must not also start a new paragraph.
@@ -714,7 +727,7 @@ export class MarkdownVisualEditor {
     const tag = element.tagName;
     if (tag === 'PRE') {
       event.preventDefault();
-      this.insertText(range, '\n');
+      insertText(range, '\n');
       this.blockEdited(index);
     } else if (tag === 'TABLE') {
       event.preventDefault();
@@ -779,18 +792,7 @@ export class MarkdownVisualEditor {
     if (index < 0 || !range || this.readOnly) {
       return;
     }
-    this.insertText(range, event.clipboardData?.getData('text/plain') ?? '');
+    insertText(range, event.clipboardData?.getData('text/plain') ?? '');
     this.blockEdited(index);
-  }
-
-  private insertText(range: Range, text: string): void {
-    range.deleteContents();
-    const node = document.createTextNode(text);
-    range.insertNode(node);
-    range.setStartAfter(node);
-    range.collapse(true);
-    const selection = document.getSelection();
-    selection?.removeAllRanges();
-    selection?.addRange(range);
   }
 }

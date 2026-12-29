@@ -323,8 +323,8 @@ function createActionBar(
 /**
  * Format > Markdown and the Markdown toolbar act on the Markdown sheet's
  * editor; the toolbar is drawn again when what its buttons show changes (the
- * caret's paragraph, the marks under the selection, the view), once a frame
- * at most and only on a change, so typing does not rebuild it per key.
+ * caret's paragraph or table, the marks under the selection, the view), once a
+ * frame at most and only on a change, so typing does not rebuild it per key.
  */
 function wireMarkdownTools(commands: Commands, view: MarkdownSheetView, toolbar: AppToolbar): void {
   commands.markdownEditor = view;
@@ -338,11 +338,13 @@ function wireMarkdownTools(commands: Commands, view: MarkdownSheetView, toolbar:
     requestAnimationFrame(() => {
       pending = false;
       const marks = (['strong', 'em', 'code'] as const).map((mark) => view.markActive(mark));
+      const place = view.tablePlace();
       const now = [
         view.formatted(),
         view.blockKind(),
         view.caretInText(),
         view.previewShown(),
+        place && [place.rows, place.columns],
         ...marks,
       ].join();
       if (now !== shown && view.active) {

@@ -65,6 +65,7 @@ const DEFAULT_ITEMS: Record<DocumentScene, readonly CommandId[]> = {
     'markdown.bulletList',
     'markdown.link',
     'markdown.table',
+    'markdown.rowsAndColumns',
     'markdown.formatted',
     'markdown.source',
     'markdown.lineSpacing',

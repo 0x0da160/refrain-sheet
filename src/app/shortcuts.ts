@@ -441,6 +441,7 @@ export const SHORTCUT_GROUPS: readonly ShortcutGroup[] = [
       { keys: ['Shift+Enter'], descKey: 'shortcut.markdownLineBreak' },
       { keys: ['Alt+Shift+Up', 'Alt+Shift+Down'], descKey: 'shortcut.markdownMoveBlock' },
       { keys: ['Ctrl+Enter'], descKey: 'shortcut.markdownTask' },
+      { keys: ['Ctrl+Enter'], descKey: 'shortcut.markdownRowBelow' },
     ],
   },
 ];

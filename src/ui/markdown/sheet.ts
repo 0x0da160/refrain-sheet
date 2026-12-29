@@ -7,6 +7,8 @@ import { getMarkdownLineSpacing, getMarkdownTheme } from '../../app/markdown-the
 import type { MarkdownThemeSettings } from '../../core/markdown/theme';
 import type { MarkdownEditorPort, MarkdownMark } from '../../app/ports/markdown-port';
 import type { MarkdownBlockKind } from '../../core/markdown/block-kinds';
+import type { MarkdownTableEdit, MarkdownTablePlace } from '../../core/markdown/table-edit';
+import { noteInvoker } from '../anchored-popover';
 import { openMarkdownThemeEditor } from '../dialogs/markdown-theme-editor';
 import { setDockedPanelShown } from '../dialogs/side-panel';
 import { el } from '../dom';
@@ -132,6 +134,12 @@ export class MarkdownSheetView implements MarkdownEditorPort, SourceFindView {
       this.renderPreview();
       this.sync.scheduleCommit();
     };
+    // Rows and columns come and go as one step for Undo, apart from what was typed just before and after.
+    this.visual.onStep = () => this.sync.flushCommit();
+    this.visual.onTableTool = (button) => {
+      noteInvoker({ kind: 'below', rect: button.getBoundingClientRect() });
+      void this.commands.run('markdown.rowsAndColumns');
+    };
     // Paragraph Type… and Bulleted List follow the block the caret is in.
     this.visual.onFocusBlock = () => this.onToolsChange?.();
     this.visual.element.addEventListener('focusout', (event) => {
@@ -196,8 +204,16 @@ export class MarkdownSheetView implements MarkdownEditorPort, SourceFindView {
     this.visual.endLink(href);
   }
 
-  insertTable(placeholders: readonly string[], rows: number): void {
-    this.visual.insertTable(placeholders, rows);
+  insertTable(columns: number, rows: number): void {
+    this.visual.insertTable(columns, rows);
+  }
+
+  tablePlace(): MarkdownTablePlace | null {
+    return this.mode === 'visual' ? this.visual.tablePlace() : null;
+  }
+
+  editTable(edit: MarkdownTableEdit): void {
+    this.visual.editTable(edit);
   }
 
   /** Whether the preview panel is open: beside the Markdown text only. */

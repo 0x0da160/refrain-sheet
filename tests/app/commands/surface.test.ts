@@ -276,6 +276,7 @@ const COMMAND_IDS: readonly CommandId[] = [
   'markdown.code',
   'markdown.link',
   'markdown.table',
+  'markdown.rowsAndColumns',
   'markdown.theme.standard',
   'markdown.theme.compact',
   'markdown.theme.docs',

@@ -643,7 +643,8 @@ updated), so a popover anchored under it stays put while the bar updates.
 A **Markdown sheet has no tool row of its own**: its tools are commands
 (`src/app/commands/catalog/markdown.ts`), on the toolbar in one row (Save,
 Undo, Redo, Paragraph Type…, Bold, Italic, Bulleted List, Link…, Table,
-Formatted, Markdown Text, Preview), in Format > Markdown (with Code) and
+Table Rows & Columns…, Formatted, Markdown Text, Line Spacing…, Preview), in
+Format > Markdown (with Code) and
 View > Markdown (with the display themes and their editor, see
 [theming-and-visual-system.md](theming-and-visual-system.md)), and in
 Insert > Link… and Table. Bold and Italic are the
@@ -660,6 +661,23 @@ under their button (`src/ui/markdown/popovers.ts`, D-53); a link made
 inside bold or italic text goes outside it, because Markdown keeps a link's
 text plain. On a phone with the keyboard up, the toolbar sits above the
 keyboard while a block is typed in (`markdown-sheet.css`).
+
+**A table's rows and columns** are added and deleted in the formatted view
+beside the cell with the caret, which goes along into what is new
+(`src/core/markdown/table-edit.ts`). Table Rows & Columns… opens the six
+choices as a small list under its toolbar button; the tools above a table have
+the same button, which takes the last cell when the caret is in no cell of
+that table. Insert > Rows & Columns and the action search offer the six
+themselves: they are the commands of a sheet of cells, which act on the table
+on a Markdown sheet, as Bold and Italic do on its text
+(`cellsOrMarkdownTable`). Ctrl+Enter (Cmd+Enter) adds a row below; Enter alone
+does nothing, so that no row is added by accident. The first row is always
+the heading row: a row added above it becomes the heading row, and when it is
+deleted the next one does. The last row and the last column stay, since a table
+needs one of each; Delete Block takes the whole table. Each change is one step
+for Undo, apart from the typing before and after it. Like any other edit in a
+table there, it writes the lines of that table anew (one space around each
+cell, `---` with the colons of its alignment), and no other line.
 
 **Checklists** (GFM task items, `- [ ] a` and `- [x] b`) are list items
 with a box (`MarkdownBlock`'s `tasks`, `src/core/markdown/index.ts`), shown

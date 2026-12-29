@@ -105,7 +105,6 @@ exports[`core export surface > keeps every core module exporting the same names 
   "csv-engine": [
     "countLiteralJs",
     "crc32Next",
-    "decodeEmbeddedWasm",
     "deflateRaw",
     "deriveRsfKey",
     "getCsvEngine",

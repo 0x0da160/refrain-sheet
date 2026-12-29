@@ -265,8 +265,9 @@ server and no such file.
 
 ### Runtime is offline by construction
 
-The built `dist/` embeds the WebAssembly core as Base64 (never fetched)
-and ships a CSP with `connect-src 'none'`. `npm run check:dist` fails the
+The built `dist/` embeds the WebAssembly binaries and the texts in its script
+(compressed, never fetched; only data is, never code, so the CSP needs no
+`unsafe-eval` for it) and ships a CSP with `connect-src 'none'`. `npm run check:dist` fails the
 build if a `.wasm` asset, a network fetch to a real `http:`/`https:`
 origin, or a module `<script>` (which would break `file://`) sneaks in.
 This is a security property, not just a convenience: there is no runtime

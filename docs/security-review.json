@@ -218,7 +218,7 @@
       "id": "application",
       "tier": 2,
       "look": "Commands and state: protection and locks enforced for every path, clipboard, what is stored in the browser.",
-      "paths": ["src/app/", "src/main.ts"],
+      "paths": ["src/app/", "src/main.ts", "src/boot.ts"],
       "last": {
         "commit": "70db198727ea3071d8e9f196c2d4d73c8af6934a",
         "date": "2026-12-22",

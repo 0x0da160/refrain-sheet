@@ -1,0 +1,148 @@
+/* SPDX-License-Identifier: MIT */
+
+/* ----- Launch screen (D-88) -----
+   Stands in for the app from the first frame until it is drawn (index.html,
+   src/ui/launch.ts). It has the paper of the app and the logotype of the home
+   screen, at the size it has there and about where it is, so the app appears
+   around what is already on screen. It never holds the app back: it takes no
+   pointer, and all of its motion runs while the app can already be used. */
+
+.launch {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-overlay);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  pointer-events: none;
+}
+
+.launch-paper {
+  position: absolute;
+  inset: 0;
+  background: var(--bg-page);
+}
+
+/* The home screen (src/styles/welcome-screen.css) stands in the middle of the
+   window, 30rem high within a few pixels, or at the top of a low window. What
+   is left to the exact place (recent files push it up) the mark moves. */
+.launch-mark {
+  --launch-top: max(calc(var(--bar-h) + var(--space-10)), calc(50vh - 15rem));
+
+  position: relative;
+  margin-top: var(--launch-top);
+  animation: surface-fade var(--duration-base) var(--ease-out);
+}
+
+@supports (height: 1dvh) {
+  .launch-mark {
+    --launch-top: max(calc(var(--bar-h) + var(--space-10)), calc(50dvh - 15rem));
+  }
+}
+
+@media (max-width: 43.75em) {
+  .launch-mark {
+    --launch-top: calc(env(safe-area-inset-top, 0px) + var(--space-6));
+  }
+}
+
+.launch-logotype {
+  display: block;
+}
+
+:root:is([data-theme='dark'], [data-theme='hybrid']) .launch-logotype:not(.launch-logotype-dark),
+:root:not([data-theme='dark'], [data-theme='hybrid']) .launch-logotype-dark {
+  display: none;
+}
+
+/* A start that takes long enough to wonder about: the four cells of the mark
+   are written one after the other, over and over. Only their opacity changes,
+   which goes on while the script holds the page. The cells are where the
+   artwork has them, in parts of its 573.37 by 120. */
+.launch-cell {
+  position: absolute;
+  width: 6.14%;
+  height: 29.3%;
+  background: var(--brand-green);
+  opacity: 0;
+  animation: launch-write calc(6 * var(--duration-slow)) var(--ease-in-out) infinite;
+}
+
+.launch-cell:nth-of-type(1),
+.launch-cell:nth-of-type(4) {
+  left: 4.33%;
+}
+
+.launch-cell:nth-of-type(2),
+.launch-cell:nth-of-type(3) {
+  left: 10.46%;
+}
+
+.launch-cell:nth-of-type(1),
+.launch-cell:nth-of-type(2) {
+  top: 20.7%;
+}
+
+.launch-cell:nth-of-type(3),
+.launch-cell:nth-of-type(4) {
+  top: 50%;
+}
+
+.launch-cell:nth-of-type(1) {
+  animation-delay: calc(2 * var(--duration-slow));
+}
+
+.launch-cell:nth-of-type(2) {
+  animation-delay: calc(2.5 * var(--duration-slow));
+}
+
+.launch-cell:nth-of-type(3) {
+  animation-delay: calc(3 * var(--duration-slow));
+}
+
+.launch-cell:nth-of-type(4) {
+  animation-delay: calc(3.5 * var(--duration-slow));
+}
+
+@keyframes launch-write {
+  0%,
+  35%,
+  100% {
+    opacity: 0;
+  }
+
+  12% {
+    opacity: 0.8;
+  }
+}
+
+/* Without JavaScript nothing comes after it: index.html says so on its paper. */
+noscript {
+  position: fixed;
+  top: 50%;
+  right: var(--space-4);
+  left: var(--space-4);
+  z-index: var(--z-overlay);
+  text-align: center;
+}
+
+/* The app is drawn under it. */
+.launch[data-ending] .launch-paper {
+  opacity: 0;
+  transition: opacity var(--duration-base) var(--ease-out);
+}
+
+.launch[data-ending] .launch-cell {
+  animation: none;
+}
+
+.launch[data-ending='home'] .launch-mark {
+  transform: translate(var(--launch-x), var(--launch-y));
+  transition: transform var(--duration-slow) var(--ease-out);
+}
+
+/* No home screen to go to, or less motion asked for: the mark goes with the paper. */
+.launch[data-ending='away'] .launch-mark {
+  opacity: 0;
+  transition: opacity var(--duration-base) var(--ease-out);
+}

@@ -40,6 +40,7 @@ really is internal, rather than inventing an entry to satisfy it.
 
 ### Added
 
+- While the app starts, the page shows the logo on the app's own background instead of a blank white screen, and the home screen appears around it. When starting takes longer, the four cells of the logo are written one after the other. With reduced motion set on the device, nothing moves.
 - Filling works on CSV, TSV and JSON Lines files as they are. Fill Down, dragging the fill handle and Flash Fill write into the cells the file has, and saving changes only those cells. The app asks to convert to a spreadsheet only when the fill holds a formula or goes past the last row or column. The CSV-only edition has Fill Down and Flash Fill too.
 - Dragging the fill handle continues more than numbers. Two or more dates go on by days, months or years (2026-01-31, 2026-02-28, then 2026-03-31), and text that ends in a number counts on (item-08, item-09, then item-10). One cell is still copied, and values that show no clear step, such as times, are repeated as before.
 - A JSON file that lists objects can be edited as a table and saved into the same file: open it, then choose Edit as Table on the toolbar or in Format > JSON and YAML. Saving rewrites only the values you changed, and keeps the order of the keys, the indentation and every digit. An object or a list inside a value shows as JSON in its cell. The table can also be exported as JSONL.
@@ -66,6 +67,7 @@ really is internal, rather than inventing an entry to satisfy it.
 
 ### Changed
 
+- The app is about 27% smaller, 3.7 MB instead of 5.1 MB, with everything it had, and starts a little faster. The hosted app, which was already compressed on its way to the browser, downloads about 7 to 10% less.
 - An .rsf file with defined names opens only in this version or a later one. Files without names open in 0.14 as before.
 - Insert > Link… and Table for Markdown sheets are now in Insert > Markdown.
 - The samples on the home screen and in Help > Open a Sample are new: the papers of a small café, from its sales, regulars and stock to its meeting notes and the notice on its door. They are made like the files people really work with, refer to each other, and are meant to be fun to read.
@@ -79,6 +81,7 @@ really is internal, rather than inventing an entry to satisfy it.
 
 ### Fixed
 
+- With a theme chosen in the settings that is not the one of the device, the page no longer flashes in the other one while the app starts.
 - The home screen no longer scrolls sideways on a narrow phone, or on a phone set to larger text. In Japanese, the line under the logo now breaks between phrases to fit.
 - Times and durations in an .xlsx file that counts dates from 1904 no longer show 1,462 days too many.
 - Data > Import JSON as Table… keeps values as the file has them. A whole number with 16 digits or more, such as a long ID, no longer ends in zeros, a code in quotes such as "00123" keeps its zeros in front, text that starts with = is no longer run as a formula, and columns whose names are numbers, such as years, stay where the file has them.

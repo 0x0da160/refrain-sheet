@@ -4,7 +4,6 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { parseCsvIndexJs, type DelimiterId } from '../../../src/core/csv/byte-csv-parser';
 import {
   countLiteralJs,
-  decodeEmbeddedWasm,
   getCsvEngine,
   initCsvEngine,
   planReplacementsJs,
@@ -13,11 +12,13 @@ import {
 } from '../../../src/core/csv/engine';
 import { LosslessDocument } from '../../../src/core/csv/lossless-document';
 import { serializeDocument } from '../../../src/core/csv/serializer';
-import { WASM_BASE64, WASM_BYTE_LENGTH } from '../../../src/generated/wasm-payload';
+import { unpack } from '../../../src/core/unpack';
+import { WASM_BYTE_LENGTH } from '../../../src/generated/wasm-payload';
+import * as packedCore from 'packed:csv-core';
 import { utf8 } from '../../support/helpers';
 
 /**
- * The embedded-WASM engine: local instantiation from the Base64 payload
+ * The embedded-WASM engine: local instantiation from the packed payload
  * (never fetched from anywhere) and byte-exact parity with the JS fallback
  * across parsing, validation, indexing, and serialization
  * planning.
@@ -41,8 +42,8 @@ afterAll(() => {
 });
 
 describe('embedded WASM payload', () => {
-  it('decodes locally to the exact binary with the WebAssembly magic number', () => {
-    const bytes = decodeEmbeddedWasm(WASM_BASE64);
+  it('unpacks locally to the exact binary with the WebAssembly magic number', async () => {
+    const bytes = await unpack(packedCore);
     expect(bytes.length).toBe(WASM_BYTE_LENGTH);
     expect(Array.from(bytes.subarray(0, 4))).toEqual([0x00, 0x61, 0x73, 0x6d]);
   });

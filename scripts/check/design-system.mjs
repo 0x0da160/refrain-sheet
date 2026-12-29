@@ -55,6 +55,7 @@ const EXCEPTIONS = [
     'the column letters of grid paper, whose columns are narrower than two 12px letters',
   ],
   ['grid.css', 'animation', 'edited-fade 600ms', 'follows SAVED_FADE_MS in src/app/state/saved-edits.ts'],
+  ['launch.css', 'background', '--brand-green', 'the ground of the mark, the same green in every theme'],
   ['welcome-screen.css', 'animation', 'welcome-wait 300ms', 'a longest wait, not a movement'],
   ['loading-overlay.css', 'animation', '0.3s both', 'a delay before the overlay shows, not a movement'],
   ['loading-overlay.css', 'animation-duration', '0.01s', 'no movement at all, for reduced motion'],

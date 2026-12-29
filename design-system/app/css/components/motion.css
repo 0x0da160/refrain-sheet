@@ -3,8 +3,9 @@
 /* ---------- Motion (D-64) ----------
    Colours answer the pointer over 120ms; a surface opened with the pointer
    appears over 140ms (src/ui/opening-motion.ts sets data-opening), and an
-   open dialog eases to a new height (src/ui/height-motion.ts). Nothing
-   else moves: not a cell, not scrolling, not what the keyboard opens. */
+   open dialog eases to a new height (src/ui/height-motion.ts). The logotype
+   settles into the home screen once, at the start (D-88, src/styles/launch.css).
+   Nothing else moves: not a cell, not scrolling, not what the keyboard opens. */
 
 /* Every control. Zero specificity, so a component that moves something else
    as well writes its own list. */

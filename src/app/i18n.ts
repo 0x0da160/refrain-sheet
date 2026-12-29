@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
-import en from '../locales/en.json';
-import ja from '../locales/ja.json';
+import * as packedCatalogs from 'packed:catalogs';
+import { unpack } from '../core/unpack';
 import { isPhoneWidth } from './phone-layout';
 import { safeStorageGet, safeStorageSet } from './storage';
 
@@ -9,7 +9,20 @@ export type LocaleId = 'en' | 'ja';
 /** Every language the app is shown in. */
 export const LOCALES: readonly LocaleId[] = ['en', 'ja'];
 
-export const CATALOGS: Record<LocaleId, Record<string, string>> = { en, ja };
+/** The texts of each language (`src/locales/`), empty until {@link loadCatalogs} is done. */
+export const CATALOGS: Record<LocaleId, Record<string, string>> = { en: {}, ja: {} };
+
+/** Unpacks the texts. `src/main.ts` waits for it before anything reads one. */
+export async function loadCatalogs(): Promise<void> {
+  const bytes = await unpack(packedCatalogs);
+  // The keys, then the texts of each language in the order of LOCALES (scripts/lib/packed-data.mjs).
+  const [keys, ...texts] = JSON.parse(new TextDecoder().decode(bytes)) as string[][];
+  LOCALES.forEach((locale, language) => {
+    keys.forEach((key, i) => {
+      CATALOGS[locale][key] = texts[language][i];
+    });
+  });
+}
 
 const STORAGE_KEY = 'refrain-csv-html.locale';
 

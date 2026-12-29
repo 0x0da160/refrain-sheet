@@ -12,8 +12,8 @@ indexing/serialization planning, the cells and shared strings of
 `.xlsx` files in both directions (`xlsx_read.rs`, `xlsx_write.rs`), the
 compressed blocks of a worksheet that a save keeps (`blocks.rs`), plus the
 compression codecs (Zstandard for `.rsf`, DEFLATE for `.xlsx`), compiled to
-`wasm32-unknown-unknown` and embedded into the app as
-Base64 (never fetched at runtime — see
+`wasm32-unknown-unknown` and embedded into the app's
+script (never fetched at runtime — see
 [`knowledge/operations/security-threat-model.md`](../knowledge/operations/security-threat-model.md)).
 The codec implementations and their container framing are documented in
 [`knowledge/formats/rsf/index.md`](../knowledge/formats/rsf/index.md); this
@@ -58,7 +58,7 @@ in-app way to recover. Before changing anything under `wasm/src/`:
   its comment and re-verifying the reason still holds.
 - **Rebuilding the embedded artifact is a separate, explicit step:**
   `npm run build:wasm` (`scripts/build/wasm.mjs`) runs `wasm-pack build` then `scripts/build/embed-wasm.mjs`
-  to re-embed the Base64 payload into the JS bundle. A `wasm/src/` change
+  to write the Base64 payload that the build packs into the JS bundle. A `wasm/src/` change
   that isn't followed by `build:wasm` has no effect on the running app —
   `npm run build` alone does not rebuild it.
 - **The build is reproducible, and CI checks it.** With the toolchain pinned

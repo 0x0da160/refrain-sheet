@@ -9,6 +9,8 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
   "entry": [
+    // Bundled on its own into the page's head by scripts/lib/boot-script.mjs.
+    "src/boot.ts",
     // The landing site is a separate, plain-JS static site (see
     // eslint.config.js's comment on site/) built by
     // scripts/build/landing.mjs. Its template.html loads main.js and
@@ -40,6 +42,10 @@
     // design-system/, dist/, dist-hosted/, and landing/ (the build output
     // directory, not site/) need no entry here: none of them match
     // the "project" globs above, so Knip already never looks inside them.
+  ],
+  "ignoreDependencies": [
+    // Not a package: the `packed:` modules that scripts/lib/packed-data.mjs makes.
+    "packed",
   ],
   "ignoreBinaries": [
     // A system tool, not an npm package: scripts/release/code-stats.mjs (and

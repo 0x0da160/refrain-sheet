@@ -10,3 +10,10 @@ declare module 'fs' {
   export function readdirSync(path: string | URL): string[];
   export function mkdirSync(path: string | URL, options: { recursive: true }): void;
 }
+declare module 'zlib' {
+  export const constants: { Z_FIXED: number; Z_HUFFMAN_ONLY: number; Z_RLE: number };
+  export function deflateRawSync(
+    data: Uint8Array,
+    options?: { level?: number; strategy?: number; windowBits?: number; memLevel?: number },
+  ): Uint8Array;
+}

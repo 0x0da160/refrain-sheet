@@ -194,6 +194,30 @@ A table of 5,000 rows with one formula filled down, all of its results read once
 The steps of a person on one million rows are in
 [million-row-demo.md](million-row-demo.md).
 
+## The size and start of the app, 2026-12
+
+"Before" is main at b8b9e460, "after" the packed data and the launch screen
+([system-overview.md](../architecture/system-overview.md), "Data packed into
+the script"), as offline builds. Machine: 4 vCPU (Intel Xeon, 2.10 GHz), headless
+Chromium, 1280 × 800, a new profile each time, opened from `file://`. The two
+builds took turns, 15 starts each at full speed and 11 slowed down four times;
+the figures are medians, and a start varies by about 10%.
+
+| What                                               |      Before |       After |
+| -------------------------------------------------- | ----------: | ----------: |
+| The script, as a file                              | 5,145,629 B | 3,738,062 B |
+| The same, compressed on the way by a server (gzip) | 1,810,211 B | 1,634,248 B |
+| The same (Brotli, level 5)                         | 1,678,036 B | 1,561,883 B |
+| Until something is on screen                       |      308 ms |      284 ms |
+| Until the home screen is there                     |      300 ms |      273 ms |
+| Until something is on screen, four times slower    |      788 ms |      392 ms |
+| Until the home screen is there, four times slower  |      780 ms |      757 ms |
+| Work of the script until then, at full speed       |       91 ms |       47 ms |
+| Work of the script until then, four times slower   |      361 ms |      194 ms |
+
+What is left of the script is code: about 2.8 MB, which another minifier
+(Terser) and a newer language level each made less than 0.2% smaller.
+
 ## Limits and assumptions
 
 - Documents are held in memory; the open-size limit (configurable in

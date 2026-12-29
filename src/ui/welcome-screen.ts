@@ -12,6 +12,8 @@ import { fileIcon, KIND_ICONS } from './kind-icons';
 
 /** How many recent files the home screen lists; the rest are behind "Show all". */
 const RECENT_SHOWN = 5;
+/** The longest wait for them, as in `.welcome-waiting` (src/styles/welcome-screen.css). */
+const RECENT_WAIT_MS = 300;
 
 /**
  * The home screen: shown on first launch and restored whenever the last
@@ -32,6 +34,8 @@ export class WelcomeScreen {
   readonly element: HTMLElement;
   /** Bumped on every render, so a slow recent-files lookup never fills a newer screen. */
   private renderId = 0;
+  /** Done when the recent files of the last render are in, or there are none to wait for. */
+  private filled: Promise<void> = Promise.resolve();
 
   constructor(private readonly commands: Commands) {
     this.element = el('div', { className: 'welcome-screen' });
@@ -84,10 +88,16 @@ export class WelcomeScreen {
     this.element.classList.toggle('welcome-waiting', waits);
     if (waits) {
       const renderId = this.renderId;
-      void this.fillRecent(recent, renderId).finally(() => {
+      this.filled = this.fillRecent(recent, renderId).finally(() => {
         if (renderId === this.renderId) this.element.classList.remove('welcome-waiting');
       });
     }
+  }
+
+  /** The logotype once nothing on the screen moves any more, or null while the screen is hidden. */
+  async settledLogotype(): Promise<HTMLElement | null> {
+    await Promise.race([this.filled, new Promise((done) => setTimeout(done, RECENT_WAIT_MS))]);
+    return this.element.hidden ? null : this.element.querySelector<HTMLElement>('.welcome-logotype');
   }
 
   /** A group of entry points under its own heading. */

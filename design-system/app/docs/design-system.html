@@ -47,7 +47,7 @@
 <header class="doc-head">
   <div class="wrap">
     <img src="../../foundations/logo/refrain-sheet-logotype-horizontal-reverse.svg" alt="Refrain Sheet" height="36">
-    <p class="eyebrow">APP DESIGN SYSTEM · <!-- gen:version -->v4.1.1 · 2026-12-24<!-- /gen:version --></p>
+    <p class="eyebrow">APP DESIGN SYSTEM · <!-- gen:version -->v4.2.0 · 2026-12-29<!-- /gen:version --></p>
     <h1>表を主役にする、静かな道具</h1>
     <p>書式を保持する CSV・スプレッドシートエディタ Refrain Sheet の、<b>アプリ UI</b> のためのデザインシステムです。
       表計算ソフトに慣れた人が迷わず使える操作感を、独自のモダンな表現で実現します。
@@ -629,6 +629,7 @@
   <ul>
     <li><b>グリッドの移動・選択・スクロールは 0ms。</b>表計算で最も頻繁な操作に遅れを入れません。</li>
     <li>ポインタで開いた面は、押した場所から <code>--duration-open</code>（140ms）で現れます。閉じるときと、キーボードで開いたときは動かしません（D-64）。</li>
+    <li>起動の間は、紙とロゴを最初の 1 コマから出します。アプリはその周りに現れ、消えている途中でも押せます（D-88）。</li>
     <li>アニメーションするのは <code>opacity</code> と <code>transform</code> だけ（レイアウトを動かさない）。</li>
     <li>コピー元の点滅は、動きを減らす設定では止めます。</li>
   </ul>
@@ -817,7 +818,7 @@ textButton({ label: t('dialog.save'), primary: true });</code></pre>
 
 </main>
 
-<footer><div class="wrap">Refrain Sheet Design System · App · <!-- gen:version -->v4.1.1 · 2026-12-24<!-- /gen:version --> · 色は OKLCH で設計し sRGB で納品 · Web フォント 0 件</div></footer>
+<footer><div class="wrap">Refrain Sheet Design System · App · <!-- gen:version -->v4.2.0 · 2026-12-29<!-- /gen:version --> · 色は OKLCH で設計し sRGB で納品 · Web フォント 0 件</div></footer>
 
 <script src="../../foundations/docs/doc.js"></script>
 </body>

@@ -160,20 +160,36 @@ bindings, exposing these narrow interfaces:
   cells and shared strings of an `.xlsx` file, read or written chunk by chunk;
   null under the JavaScript fallback, where TypeScript does the same.
 
-The WASM binary is embedded as Base64 and instantiated locally (no fetch —
-this is what keeps `file://` working). A pure-TypeScript fallback with
+The WASM binary is embedded in the script and instantiated locally (no fetch —
+this is what keeps `file://` working); see "Data packed into the script" below. A pure-TypeScript fallback with
 byte-exact, parity-tested semantics (`tests/core/csv/wasm-engine.test.ts`) is
 used when WebAssembly is unavailable. There are no Web Workers: the engine is
 synchronous, and long scans are time-sliced on the main thread instead (see
 below).
 
+## Data packed into the script
+
+The app is one script, so what is not code travels inside it: the two WASM
+binaries and the texts of both languages. `scripts/lib/packed-data.mjs` packs
+each with DEFLATE when the app is built and gives it to the code as a module
+(`packed:csv-core`, `packed:sqlite`, `packed:catalogs`); the sources in
+`src/generated/` and `src/locales/` stay as they are, and tests import the same
+modules. `unpack` in `src/core/unpack.ts` reads them with the browser's
+`DecompressionStream`, or with `src/core/inflate.ts` where a browser has none.
+Unpacking is asynchronous: `src/main.ts` waits for the texts before it starts
+the app, and the engines are unpacked after the first frame. The code itself is
+not packed, and
+[performance-principles.md](../operations/performance-principles.md)
+("Deliberate non-optimizations") says why. `scripts/check/dist.mjs` unpacks what the build holds and
+compares it with the sources byte for byte.
+
 ## The SQL query engine
 
 `src/core/sql/engine.ts` provides local, read-only SQL analysis (Data > Run
 SQL Query…), executed by [sql.js](https://github.com/sql-js/sql.js) (SQLite
-compiled to WebAssembly), embedded the same way as the Rust core (Base64,
-`scripts/build/embed-sqljs.mjs` → `src/generated/sqljs-wasm-payload.ts`) and
-instantiated from those decoded bytes via sql.js's `wasmBinary` option —
+compiled to WebAssembly), embedded the same way as the Rust core
+(`scripts/build/embed-sqljs.mjs` → `src/generated/sqljs-wasm-payload.ts`) and
+instantiated from those unpacked bytes via sql.js's `wasmBinary` option —
 `locateFile()` is never set, so the `file://` / `connect-src 'none'` offline
 guarantee holds exactly as it does for the Rust core (`scripts/check/dist.mjs`
 asserts both). The engine has no dependency on the DOM or the command layer

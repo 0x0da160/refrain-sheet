@@ -10,6 +10,7 @@ import { areasOf, outside, samePlaces } from '../../../workbook/rules/area';
 import { type CellValidation, validationPlaces } from '../../../workbook/validation/rule';
 import type { Worksheet } from '../../../workbook/worksheet';
 import { type Area, boxAround, overlaps } from '../area';
+import { daysOn } from '../days-1904';
 import { shiftStoredFormula } from '../formula-shift';
 import { attrOf, innerText, listOf, mapElements, mapExtensions, mapList, onTag, withText } from '../move/xml';
 import { prefixed, putTogether, takeApart, withAttr } from '../raw-xml';
@@ -181,7 +182,7 @@ export function patchValidations(
     const left = at === null ? leftOf(areas) : at < 0 ? [] : own[at];
     return left.length === 0 ? null : listOf(left) === listOf(areas) ? xml : withAreas(xml, areas, left);
   });
-  const target = { stored, sheet: sheet.name };
+  const target = { stored, sheet: sheet.name, daysIn: source.date1904 ? daysOn(sheet) : undefined };
   const inFile = ownAreas(before.map(areasInFile));
   before.forEach((rule, at) => {
     const isGone = !places.includes(at) && !known.includes(at) && inFile[at].length > 0;

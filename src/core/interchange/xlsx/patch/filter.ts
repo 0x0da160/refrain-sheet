@@ -9,6 +9,7 @@ import type { ColumnFilter, SheetFilter } from '../../../workbook/filter';
 import type { RsfDocument } from '../../../rsf/document';
 import type { Worksheet } from '../../../workbook/worksheet';
 import { type Area, areaLabel, areasEqual, clipArea, LAST_ROW, overlaps } from '../area';
+import { daysOn, serialIn1904 } from '../days-1904';
 import { filterArea, filterColumn, filteredRows } from '../write/filter';
 import { areaIn, attrOf, mapElements, onTag } from '../move/xml';
 import type { PackagePatch } from './package';
@@ -25,6 +26,8 @@ export interface FilterContext {
   prefix: string;
   doc: RsfDocument;
   sheet: Worksheet;
+  /** The file counts its days from 1904. */
+  date1904: boolean;
 }
 
 /** What another filter asks of the rest of the worksheet. */
@@ -114,7 +117,7 @@ function placeFor(
 export function patchFilter(
   tail: SheetTail,
   before: SheetFilter | null,
-  { patch, path, prefix, doc, sheet }: FilterContext,
+  { patch, path, prefix, doc, sheet, date1904 }: FilterContext,
 ): FilterEffect | null {
   const { filter } = sheet;
   const pack = patch.view();
@@ -127,10 +130,11 @@ export function patchFilter(
   }
   const table = place?.table ?? null;
   const hidden = filteredRows(doc, sheet);
+  const daysIn = date1904 ? daysOn(sheet) : undefined;
   const element =
     filter &&
     place &&
-    filterElement(filter, place, { prefix, known, before, hidden }, (row, col) =>
+    filterElement(filter, place, { prefix, known, before, hidden, daysIn }, (row, col) =>
       doc.getSheetDisplayValue(sheet.id, row, col),
     );
   if (known?.table && known.table !== table) {
@@ -156,7 +160,13 @@ export function patchFilter(
 function filterElement(
   filter: SheetFilter,
   { area, table, isKnown }: Place,
-  file: { prefix: string; known: Known | null; before: SheetFilter | null; hidden: ReadonlySet<number> },
+  file: {
+    prefix: string;
+    known: Known | null;
+    before: SheetFilter | null;
+    hidden: ReadonlySet<number>;
+    daysIn: ((area: Area) => boolean) | undefined;
+  },
   display: (row: number, col: number) => string,
 ): string {
   const prefix = table?.prefix ?? file.prefix;
@@ -170,7 +180,9 @@ function filterElement(
   for (const column of filter.columns) {
     const id = column.col - area.left;
     const kept = isUnchanged(before, filter, column) ? written.get(id) : undefined;
-    columns.set(id, kept ?? prefixed(filterColumn(filter, column, area, display, file.hidden), prefix));
+    const isOfDays = file.daysIn?.({ ...area, left: column.col, right: column.col }) === true;
+    const own = isOfDays ? columnIn1904(column) : column;
+    columns.set(id, kept ?? prefixed(filterColumn(filter, own, area, display, file.hidden), prefix));
   }
   const list = [...columns].sort(([a], [b]) => a - b).map(([, xml]) => ({ name: 'filterColumn', xml }));
   return putTogether({
@@ -185,6 +197,20 @@ const isUnchanged = (before: SheetFilter | null, now: SheetFilter, column: Colum
     before?.left === now.left && before.top === now.top && JSON.stringify(known) === JSON.stringify(column)
   );
 };
+
+/** A column of days with the ones that are compared with as a file has them that counts from 1904. */
+const columnIn1904 = (column: ColumnFilter): ColumnFilter => ({
+  ...column,
+  conditions: column.conditions.map((own) =>
+    own.kind === 'number'
+      ? {
+          ...own,
+          value: serialIn1904(own.value),
+          ...(own.value2 === undefined ? {} : { value2: serialIn1904(own.value2) }),
+        }
+      : own,
+  ),
+});
 
 /** The buttons of a filter that hides nothing, in no order. */
 function withoutCriteria(xml: string | null): string | null {

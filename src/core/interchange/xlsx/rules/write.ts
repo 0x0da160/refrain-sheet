@@ -5,6 +5,7 @@ import type { FormulaValue } from '../../../formula/value';
 import { areasOf, type RangedRule } from '../../../workbook/rules/area';
 import { type Operand, operandValue } from '../../../workbook/rules/operand';
 import { type Area, LAST_ROW } from '../area';
+import { serialIn1904 } from '../days-1904';
 import { MAX_LITERAL_LENGTH } from '../write/formula';
 
 /** The cells a rule is for, those the worksheet does not have yet included. */
@@ -69,6 +70,8 @@ export interface FormulaTarget {
   stored(formula: string): string | null;
   /** The name of the worksheet the rule is on. */
   sheet: string;
+  /** Only for a file that counts its days from 1904: whether the numbers in the cells of a range stand for days. */
+  daysIn?: (area: Area) => boolean;
 }
 
 /** Writes the values and formulas of one rule. */
@@ -76,10 +79,25 @@ export class OperandWriter {
   /** One of them names cells of another worksheet. */
   reaches = false;
 
-  constructor(private readonly target: FormulaTarget) {}
+  constructor(
+    private readonly target: FormulaTarget,
+    /** Whether the values of the rule are days, in a file that counts them from 1904. */
+    private readonly isOfDays = false,
+  ) {}
 
-  operand(operand: Operand): string {
-    return isFormula(operand) ? this.formula(operand) : constant(operandValue(operand));
+  /** `isShare` says that the operand is no value of a cell, but a part of them. */
+  operand(operand: Operand, isShare = false): string {
+    return isFormula(operand)
+      ? this.formula(operand)
+      : constant(isShare ? operandValue(operand) : this.valueOf(operand));
+  }
+
+  /** What `operand`, which is no formula, stands for in the file. */
+  protected valueOf(operand: Operand): FormulaValue {
+    const value = operandValue(operand);
+    return this.isOfDays && value.type === 'number'
+      ? { type: 'number', value: serialIn1904(value.value) }
+      : value;
   }
 
   formula(formula: string): string {

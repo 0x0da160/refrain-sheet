@@ -3247,6 +3247,7 @@
   "xlsxEditLoss.chartSheet": "グラフだけだったシートに、ほかのものを加えたもの: ふつうのワークシートとして保存します",
   "xlsxEditLoss.formula": "ほかのアプリケーションが対応していない数式: 計算結果の値を保存します",
   "xlsxEditLoss.longText": "32,767文字を超える文字列: 途中までを保存します",
+  "xlsxEditLoss.earlyDate": "1904年より前の日付（このファイルは日付を1904年から数えます）: 文字列として保存します",
   "xlsxEditLoss.arrayPart": "配列数式やデータテーブルの中のセル: 保存しません",
   "xlsxEditLoss.tableHeader": "テーブルの見出しや集計のセル: 保存しないか、ほかの列と重ならない見出しに変えて保存します",
   "xlsxEditLoss.pivotTable": "ピボットテーブルのセル: 保存しません",

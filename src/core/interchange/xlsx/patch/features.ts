@@ -17,6 +17,7 @@ import { type FilterEffect, patchFilter } from './filter';
 import type { FormulaScope } from '../read/formula';
 import type { FilteredRows } from '../hidden-change';
 import type { XlsxEditLossKind } from '../losses';
+import { daysOn } from '../days-1904';
 import { storedFormula } from '../write/formula';
 import { patchLinks } from '../write/links';
 import { patchMerges } from '../write/merges';
@@ -72,6 +73,8 @@ export interface FeatureContext {
   /** The worksheet in the file, what its formulas may refer to, and its part's text. */
   inFile: BookSheet;
   scope: FormulaScope;
+  /** The file counts its days from 1904. */
+  date1904: boolean;
   xml: string;
   read: StyleSheet;
   styles: StylePatcher | null;
@@ -104,7 +107,7 @@ export interface FeatureChange {
 
 /** Make `edit` to the parts of `ctx.patch`, all but the worksheet's own and the workbook's. */
 export async function patchFeatures(edit: FeatureEdit, ctx: FeatureContext): Promise<FeatureChange> {
-  const { patch, doc, sheet, inFile, scope, xml, read, styles, lose } = ctx;
+  const { patch, doc, sheet, inFile, scope, xml, read, styles, date1904, lose } = ctx;
   const { path, index, fileName } = inFile;
   const tail = new SheetTail(xml, endOfCells(xml));
   const scan = new XmlScanner(xml);
@@ -128,7 +131,7 @@ export async function patchFeatures(edit: FeatureEdit, ctx: FeatureContext): Pro
       })
     : { headers: [], totals: [] };
   const filter = edit.filter
-    ? patchFilter(tail, edit.filter.before, { patch, path, prefix, doc, sheet })
+    ? patchFilter(tail, edit.filter.before, { patch, path, prefix, doc, sheet, date1904 })
     : null;
   if (edit.filter && !filter) {
     lose('filter', sheet.filter?.top, sheet.filter?.left);
@@ -148,7 +151,7 @@ export async function patchFeatures(edit: FeatureEdit, ctx: FeatureContext): Pro
       sheet,
       {
         ...{ prefix, index, looks: styles, language: doc.displayLanguage },
-        source: { scope, styles: read },
+        source: { scope, styles: read, daysIn: date1904 ? daysOn(sheet) : undefined },
         stored: (formula) => storedFormula(formula, nameInFile),
       },
       lost('conditionalFormat'),
@@ -164,7 +167,7 @@ export async function patchFeatures(edit: FeatureEdit, ctx: FeatureContext): Pro
       tail,
       edit.validations,
       sheet,
-      { prefix, source: { scope }, stored },
+      { prefix, source: { scope, date1904 }, stored },
       lost('validation'),
     );
   }
@@ -197,7 +200,7 @@ export async function patchFeatures(edit: FeatureEdit, ctx: FeatureContext): Pro
     ? await patchObjects(edit.objects, {
         ...{ patch, tail, doc, path, root, shown: ctx.shown, pictures: ctx.pictures },
         geometry: ctx.geometry(filter?.rows ?? null),
-        sheetName: ctx.sheetName,
+        ...{ sheetName: ctx.sheetName, date1904 },
         lose: ({ row, col }) => lose('object', row, col),
         loseLink: ({ row, col }) => lose('hyperlink', row, col),
       })

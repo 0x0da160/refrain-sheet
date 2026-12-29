@@ -111,10 +111,9 @@ const hasFormulas = (doc: RsfDocument): boolean => doc.countWorkbookFormulaCells
 
 /**
  * `bytes` as the file that `read`, just read from it, can be saved back into, or
- * null when only a new file can be made of it: one that counts dates from
- * 1904 (the app does not), one with a digital signature (any change breaks
- * it), and an archive that cannot be changed in parts. `shown` is how each
- * worksheet is shown.
+ * null when only a new file can be made of it: one with a digital signature
+ * (any change breaks it), and an archive that cannot be changed in parts.
+ * `shown` is how each worksheet is shown.
  */
 export function editableXlsx(
   bytes: Uint8Array,
@@ -127,7 +126,6 @@ export function editableXlsx(
     !pack ||
     !book ||
     typeof book === 'string' ||
-    book.date1904 ||
     book.sheets.length !== doc.sheets.length ||
     pack.hasUnder('_xmlsignatures/')
   ) {

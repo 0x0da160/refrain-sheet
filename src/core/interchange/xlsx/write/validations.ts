@@ -68,7 +68,10 @@ export const dataValidation = (
     // Its formulas are the ones for the first of its cells, which can be another one now.
     const own = validationPlaces.onAreas(rule, areas) ?? rule;
     const { required, reaction, error, prompt, hidesList } = own;
-    const { type, operator, formulas, list } = writtenRule(own.rule, new OperandWriter(target));
+    const { type, operator, formulas, list } = writtenRule(
+      own.rule,
+      new OperandWriter(target, own.rule.kind === 'date' && target.daysIn !== undefined),
+    );
     const written = formulas
       .map((formula, n) => `<formula${n + 1}>${escapeXml(formula)}</formula${n + 1}>`)
       .join('');

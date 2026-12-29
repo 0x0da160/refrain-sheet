@@ -507,9 +507,8 @@ describe('files that cannot be saved into', () => {
   };
   const sheets = [{ name: 'S', xml: rowsXml([['<c><v>1</v></c>']]) }];
 
-  it('turns down dates counted from 1904 and a digital signature', async () => {
+  it('turns down a digital signature', async () => {
     expect(await editable({ sheets })).toBe(true);
-    expect(await editable({ sheets, before: '<workbookPr date1904="1"/>' })).toBe(false);
     expect(await editable({ sheets, parts: { '_xmlsignatures/sig1.xml': '<Signature/>' } })).toBe(false);
   });
 

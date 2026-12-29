@@ -103,6 +103,7 @@ export const XLSX_EDIT_LOSSES = [
   // What the changed cells hold
   'formula',
   'longText',
+  'earlyDate',
   'arrayPart',
   'tableHeader',
   'pivotTable',

@@ -226,7 +226,9 @@ describe('an opened .xlsx file', () => {
   });
 
   it('is a new .rsf file when its cells cannot be written into the file', async () => {
-    const { ui, tab, doc } = await open({ book: { ...BOOK, before: '<workbookPr date1904="1"/>' } });
+    const { ui, tab, doc } = await open({
+      book: { ...BOOK, parts: { '_xmlsignatures/sig1.xml': '<Signature/>' } },
+    });
     expect([tab.name, tab.handle, doc.isDirty, tab.xlsx]).toEqual(['book.rsf', null, true, undefined]);
     expect(notices(ui)).toEqual([t('notify.xlsxImported', { name: 'book.rsf' })]);
   });

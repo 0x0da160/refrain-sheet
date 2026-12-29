@@ -9,6 +9,7 @@ import { type ChartSource, type ChartSpec, sourcesOf } from '../../../workbook/s
 import type { SheetImage } from '../../../workbook/sheet/images';
 import type { SheetObject } from '../../../workbook/sheet/objects';
 import type { Worksheet } from '../../../workbook/worksheet';
+import { chartFrom1904, chartIn1904, newChartIn1904 } from '../chart/days-1904';
 import { patchChart } from '../chart/patch';
 import { chartXml } from '../chart/write';
 import { elementsIn, type ObjectEdit, type ObjectPlaces, patchDrawing, type PatchedDrawing } from './drawing';
@@ -37,6 +38,8 @@ export interface ObjectContext {
   pictures: PictureParts;
   /** The name in the file of a worksheet, by its id. */
   sheetName(id: string): string | null;
+  /** The file counts its days from 1904. */
+  date1904: boolean;
   lose(object: SheetObject): void;
   loseLink(object: SheetObject): void;
 }
@@ -88,7 +91,7 @@ async function changedDrawing(
   edit: ObjectEdit,
   ctx: ObjectContext & { lost: Set<SheetObject> },
 ): Promise<PatchedDrawing | null> {
-  const { patch, doc, geometry, shown, sheetName, lost } = ctx;
+  const { patch, doc, geometry, shown, sheetName, date1904, lost } = ctx;
   const { before, now: objects, places, gone } = edit;
   const known = new Map(before.map((object) => [object.id, object]));
   const parts = new Map<SheetObject, ObjectParts | null>();
@@ -110,7 +113,7 @@ async function changedDrawing(
     parts,
     chart: (id, was, now) => {
       const part = isShared(id) ? null : patch.view().partOf(drawing, id);
-      return part !== null && changeChart(part, was, now, { patch, doc, sheetName });
+      return part !== null && changeChart(part, was, now, { patch, doc, sheetName, date1904 });
     },
     lose: (object) => lost.add(object),
   });
@@ -130,19 +133,20 @@ function sharedCharts(src: string): (id: string) => boolean {
   return (id) => again.has(id);
 }
 
-type ChartsContext = Pick<ObjectContext, 'patch' | 'doc' | 'sheetName'>;
+type ChartsContext = Pick<ObjectContext, 'patch' | 'doc' | 'sheetName' | 'date1904'>;
 
 /** Have the chart part `part`, which is `before`, be `now`; false when it cannot. */
 function changeChart(
   part: string,
   before: ChartSpec,
   now: ChartSpec,
-  { patch, doc, sheetName }: ChartsContext,
+  { patch, doc, sheetName, date1904 }: ChartsContext,
 ): boolean {
-  const xml = patch.view().source(part);
-  if (xml === null) {
+  const src = patch.view().source(part);
+  if (src === null) {
     return false;
   }
+  const xml = date1904 ? chartFrom1904(src) : src;
   const patched = (bare: boolean): string | null =>
     patchChart(xml, before, now, {
       fresh: chartXml(doc, now, sheetName, bare),
@@ -158,7 +162,7 @@ function changeChart(
   if (own === null || !isBound(own)) {
     return false;
   }
-  patch.set(part, own);
+  patch.set(part, date1904 ? chartIn1904(own) : own);
   return true;
 }
 
@@ -200,14 +204,15 @@ function linkOf(object: SheetObject, drawing: string, ctx: ObjectContext): Pick<
 async function partsOf(
   object: SheetObject,
   drawing: string,
-  { patch, doc, pictures, sheetName }: ObjectContext,
+  { patch, doc, pictures, sheetName, date1904 }: ObjectContext,
 ): Promise<ObjectParts | null> {
   if (object.kind === 'chart') {
     const xml = object.chart ? chartXml(doc, object.chart, sheetName) : null;
     if (xml === null) {
       return null;
     }
-    const own = XML_DECLARATION + new Fitting('', patch.isStrict).fit(xml);
+    const counted = date1904 ? newChartIn1904(xml) : xml;
+    const own = XML_DECLARATION + new Fitting('', patch.isStrict).fit(counted);
     return {
       chart: patch.add(patch.freePath('xl/charts/chart', '.xml'), own, CHART_TYPE, drawing, 'chart'),
     };

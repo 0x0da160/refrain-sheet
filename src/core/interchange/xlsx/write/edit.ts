@@ -4,10 +4,10 @@
  * worksheet by worksheet, so the user can be told what will not come out as
  * the app shows it, and then written.
  */
-import { EMPTY_VALUE, type FormulaValue, isFormula, literalToValue, parseFormula } from '../../../formula';
+import { EMPTY_VALUE, type FormulaValue, isFormula, parseFormula } from '../../../formula';
 import { pictureOfInput } from '../../../formula/picture-value';
 import { sliceTimer } from '../../../scheduler';
-import { dateTextSerial, readsOtherwise, serialInFile } from '../../../workbook/cell/number-format';
+import { dateTextSerial, readsOtherwise } from '../../../workbook/cell/number-format';
 import { hiddenLines, spanAt } from '../../../workbook/hidden-lines';
 import { runsEqual, runsForText } from '../../../workbook/rich-text';
 import { DEFAULT_ROW_HEIGHT } from '../../../workbook/row-heights';
@@ -18,6 +18,7 @@ import { arrayBlock } from '../array-block';
 import { literalFormulaValue } from '../cell-input';
 import { refreshCharts } from '../chart/cache';
 import { changesResults, formulasReached } from '../changed-results';
+import { showsDay } from '../days-1904';
 import {
   type CellMap,
   cellsEdit,
@@ -48,8 +49,8 @@ import { type DrawPng, followCharts, PictureParts } from '../patch/object-list';
 import { PackagePatch } from '../patch/package';
 import type { Rearranged } from '../rearrange';
 import { heightNeeded } from '../row-fit';
-import { richItem } from './shared-strings';
-import { APP_COL_WIDTH, MAX_CELL_TEXT, points } from '../sheet/frame';
+import { cutText, typedCell } from './typed-cell';
+import { APP_COL_WIDTH, points } from '../sheet/frame';
 import { type ArrayRange, readLayout, type SheetLayout } from '../sheet/layout';
 import { PivotSources } from '../patch/pivot-sources';
 import { type CellEdit, patchSheetPart } from '../patch/sheet';
@@ -349,6 +350,7 @@ export class EditWriter {
       sheet,
       inFile: this.inFile.get(sheet)!,
       scope: this.scopeOf(sheet),
+      date1904: this.book.date1904,
       xml,
       read: this.read,
       styles: edit.conditionalFormats || edit.tables ? this.patchedStyles() : null,
@@ -491,7 +493,7 @@ export class EditWriter {
     if (literal) {
       return () => ({ kind: 'value', value: literal });
     }
-    const value = this.cut(doc.evaluateInSheet(sheet, row, col));
+    const value = cutText(doc.evaluateInSheet(sheet, row, col));
     if (pictureOfInput(input) && this.cellPictures.numberOf(value) !== undefined) {
       return () => ({ kind: 'value', value });
     }
@@ -521,42 +523,20 @@ export class EditWriter {
     return () => ({ kind: 'value', value });
   }
 
-  /** Text as it was typed: a number when the app reads it as one, by the cell's format in the file. */
+  /** What the cell is to hold for `input`, which is no formula. */
   private typed(sheet: Worksheet, row: number, col: number, input: string): Write {
-    const read = literalToValue(input);
-    const value = this.cut(read);
-    if (value !== read) {
-      this.losses.add('longText', sheet.name, row, col);
-    }
-    const style = sheet.getStyle(row, col);
-    const runs = value === read ? runsForText(style?.runs, input) : null;
-    return (format) => {
-      const number = this.numberOf(format);
-      const serial =
-        value.type === 'string' && number?.isDate ? serialInFile(value.value, style?.numberFormat) : null;
-      if (serial !== null) {
-        return { kind: 'value', value: { type: 'number', value: serial } };
-      }
-      const text = number?.isText ? this.cut({ type: 'string', value: input }) : value;
-      const rich =
-        runs && text.type === 'string' && this.styles ? richItem(runs, style, this.styles.font) : undefined;
-      return { kind: 'value', value: text, rich };
-    };
+    const { doc, losses, book } = this;
+    const numberOf = (format: number): ReadNumberFormat | undefined => this.numberOf(format);
+    const ctx = { doc, losses, numberOf, styles: () => this.styles, date1904: book.date1904 };
+    return typedCell(ctx, sheet, row, col, input);
   }
 
   /** The value an array formula gives a cell with no input of its own, blank when none does. */
   private filled(sheet: Worksheet, row: number, col: number): Write {
     const value = this.doc.hasSpills(sheet.id)
-      ? this.cut(this.doc.evaluateInSheet(sheet, row, col))
+      ? cutText(this.doc.evaluateInSheet(sheet, row, col))
       : EMPTY_VALUE;
     return () => ({ kind: 'filled', value });
-  }
-
-  /** `value` no longer than a cell of the format can hold. */
-  private cut(value: FormulaValue): FormulaValue {
-    return value.type === 'string' && value.value.length > MAX_CELL_TEXT
-      ? { type: 'string', value: value.value.slice(0, MAX_CELL_TEXT) }
-      : value;
   }
 
   /** Whether the format allows an array over `block`: not over a table, merged cells, or another array. */
@@ -624,7 +604,7 @@ export class EditWriter {
     if (!sheet.contains(row, col) || !isFormula(sheet.getValue(row, col))) {
       return null;
     }
-    const value = this.cut(this.doc.evaluateInSheet(sheet, row, col));
+    const value = cutText(this.doc.evaluateInSheet(sheet, row, col));
     const isOwn =
       value.type === 'error' &&
       (value.code === '#NAME?' || (value.code in STORED_ERRORS && value.code !== '#CYCLE!'));
@@ -679,6 +659,7 @@ export class EditWriter {
         doc: this.doc,
         path: this.inFile.get(sheet)!.path,
         sheetName: (id) => this.nameInFile(id),
+        date1904: this.book.date1904,
         lose: ({ row, col }) => this.losses.add('object', sheet.name, row, col),
       });
     }
@@ -717,6 +698,7 @@ export class EditWriter {
         resultAt: (row, col) => this.resultAt(sheet, row, col),
         pictureNumber: (value) => this.cellPictures.numberOf(value),
         onValue: pivots.watch(sheet),
+        showsDay: this.book.date1904 ? (format) => showsDay(this.numberOf(format)?.format) : undefined,
       });
       if (!patched) {
         return null;
@@ -774,6 +756,7 @@ export class EditWriter {
         },
         isShownAnew: (sheet) => this.isShownAnew(sheet),
         resultAt: (sheet, row, col) => this.resultAt(sheet, row, col),
+        date1904: this.book.date1904,
       },
     );
   }

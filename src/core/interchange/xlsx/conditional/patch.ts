@@ -181,6 +181,7 @@ export function patchConditionalFormats(
     differential: (style) => looks.differential(style),
     stored,
     sheet: sheet.name,
+    daysIn: ctx.source.daysIn,
   };
   const found = readAs(file.rules, before, sheet, ctx);
   const left = new Set(places);
@@ -287,6 +288,7 @@ function asWritten(
     differential: (style) => differentialFormat(style, language, () => 0),
     stored,
     sheet: sheet.name,
+    daysIn: source.daysIn,
   } satisfies FormatTarget;
   const written = writeFormat(cf, 1, looks, () => formatId(0, 0));
   const node = written && parseXml(written.main || written.later);

@@ -123,7 +123,10 @@ describe('an .xlsx file from Google Drive', () => {
   it('is not written over by a new document made from it, or by the tab from before', async () => {
     drive.files.set(
       'd1',
-      await xlsxFile({ sheets: [{ name: 'S', xml: XML }], before: '<workbookPr date1904="1"/>' }),
+      await xlsxFile({
+        sheets: [{ name: 'S', xml: XML }],
+        parts: { '_xmlsignatures/sig1.xml': '<Signature/>' },
+      }),
     );
     const { state, commands } = await openFromDrive('book.xlsx');
     expect([state.activeTab?.name, state.activeTab?.drive]).toEqual(['book.rsf', null]);

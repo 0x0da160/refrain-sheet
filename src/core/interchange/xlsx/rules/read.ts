@@ -7,12 +7,14 @@
  */
 import { type AstNode, parseFormula, partsOf } from '../../../formula';
 import { lookupFunction } from '../../../formula/functions';
+import type { FormulaValue } from '../../../formula/value';
 import type { RangedRule } from '../../../workbook/rules/area';
 import { type Operand, operandOf } from '../../../workbook/rules/operand';
 import type { RulePlaces } from '../../../workbook/rules/places';
 import type { Worksheet } from '../../../workbook/worksheet';
 import { type Area, boxAround, clipArea } from '../area';
 import { constantOf } from '../cell-reader';
+import { operandFrom1904 } from '../days-1904';
 import { type FormulaScope, translateFormula } from '../read/formula';
 
 export class OperandReader {
@@ -23,6 +25,8 @@ export class OperandReader {
     /** The range around all of the rule's. */
     protected readonly box: Area,
     private readonly scope: FormulaScope,
+    /** Whether the numbers the rule compares its cells with are days as a file counts them that begins in 1904. */
+    protected readonly isOfDays = false,
   ) {}
 
   /** A formula of the file as the app writes it, or null for one that reads another file or cannot be written. */
@@ -38,12 +42,17 @@ export class OperandReader {
     return translated.src;
   }
 
-  /** What a value of a rule stands for: a constant, or a formula. */
-  operand(text: string | undefined): Operand | null {
+  /** What a value of a rule stands for: a constant, or a formula. `isShare` says that it is no value of a cell. */
+  operand(text: string | undefined, isShare = false): Operand | null {
     const src = this.formula(text);
     const parsed = src === null ? null : parseFormula(src);
     const constant = parsed?.ok ? constantOf(parsed.ast) : null;
-    return constant ? operandOf(constant) : src;
+    return constant ? (isShare ? operandOf(constant) : this.ofCells(constant)) : src;
+  }
+
+  /** The operand that stands for a value of the rule's cells. */
+  protected ofCells(value: FormulaValue): Operand | null {
+    return this.isOfDays && value.type === 'number' ? operandFrom1904(value.value) : operandOf(value);
   }
 }
 

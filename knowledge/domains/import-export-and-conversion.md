@@ -233,7 +233,15 @@ themes.
     others leave it, and new ones get a group of their own.
   - Comments (`src/core/interchange/xlsx/patch/comments.ts`): an edited note
     keeps the runs its text still starts with, such as the author's name in
-    bold. An edited thread becomes a note, and is listed.
+    bold.
+  - Threads of comments (`src/core/interchange/xlsx/patch/threads.ts`): the app
+    shows one as its messages, each after its author's name. An edited text is
+    taken apart at the names the file knows, and each message goes back to the one
+    it was, so untouched ones keep their element, and a changed one its author
+    and time. A new line that starts with such a name is a reply; any other
+    line belongs to the message above it. The thread's note, which older
+    versions show, repeats the new text in the file's own words. A text that no
+    longer starts with a name becomes a note, and is listed.
   - The filter (`src/core/interchange/xlsx/patch/filter.ts`) goes to the
     worksheet, or to a table when it covers one, with the rows it hides and the
     name the format reserves for its range.
@@ -337,6 +345,16 @@ themes.
   have, and when rows or columns are hidden or shown, since a chart that leaves
   out hidden cells has no values for them. The import goes by the cells, not by
   the stored values.
+- **Days counted from 1904.** A workbook can count its days from 1904 (`date1904`),
+  as files from old versions for the Mac do. The app counts from 1900, so a day
+  is 1,462 higher here than in the file (`src/core/interchange/xlsx/days-1904.ts`,
+  `src/core/interchange/xlsx/chart/days-1904.ts`): numbers in cells whose format
+  shows the day, and what rules, data validation, filters and chart axes
+  say about days, are moved on the way in and back out. Times of day and lengths of
+  time are the same in both. Giving a number a date format, or taking it away,
+  changes the number in the file, so that both show the same. A formula with a
+  day written as a number in it is not changed and gives another day here. A day
+  before 1904 has no number in such a file: it is saved as text, and listed.
 - **Pivot tables are refreshed later.** The app does not compute the pivot
   tables of the file. When the cells one summarizes have another value, or are
   other cells, its cache gets `refreshOnLoad`, so that the application it belongs
@@ -421,8 +439,8 @@ themes.
   array, a table whose columns come from a query, or a pivot table. The dialog
   names the place, and only offers the `.rsf` file.
 - **A file that cannot be changed this way** opens as a new `.rsf` tab instead,
-  and is never written: one that counts dates from 1904, a signed one, and an
-  archive that is damaged, encrypted, or too large for the plain ZIP format.
+  and is never written: a signed one, and an archive that is damaged,
+  encrypted, or too large for the plain ZIP format.
 
 The tab has no version history, which is kept in an `.rsf` file, and it cannot be
 given a password. **File > This File > Convert to RSF…** opens what it holds as a new `.rsf`

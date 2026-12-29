@@ -5,7 +5,7 @@ import type { FormulaValue } from '../../../formula/value';
 import { areasOf, type RangedRule } from '../../../workbook/rules/area';
 import { type Operand, operandValue } from '../../../workbook/rules/operand';
 import { type Area, LAST_ROW } from '../area';
-import { serialIn1904 } from '../days-1904';
+import { FIRST_DAY } from '../days-1904';
 import { MAX_LITERAL_LENGTH } from '../write/formula';
 
 /** The cells a rule is for, those the worksheet does not have yet included. */
@@ -95,8 +95,9 @@ export class OperandWriter {
   /** What `operand`, which is no formula, stands for in the file. */
   protected valueOf(operand: Operand): FormulaValue {
     const value = operandValue(operand);
+    // Unlike a cell, a rule can name a day before the file's first one.
     return this.isOfDays && value.type === 'number'
-      ? { type: 'number', value: serialIn1904(value.value) }
+      ? { type: 'number', value: value.value - FIRST_DAY }
       : value;
   }
 

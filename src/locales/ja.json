@@ -3253,7 +3253,7 @@
   "xlsxEditLoss.pivotTable": "ピボットテーブルのセル: 保存しません",
   "xlsxEditLoss.outside": "1,048,576行・16,384列を超えるセル: 保存しません",
   "xlsxEditLoss.merged": "セルの結合で隠れるセル: 保存しますが、ほかのアプリケーションでは表示されません",
-  "xlsxEditLoss.threadedComment": "返信できるコメントの変更: 1つのメモに変えて保存します",
+  "xlsxEditLoss.threadedComment": "先頭に書いた人の名前がない、返信できるコメント: 1つのメモに変えて保存します",
   "xlsxEditLoss.style": "文字、色、罫線、表示形式などの書式: 保存しません",
   "xlsxEditLoss.conditionalFormat": "条件付き書式（255文字を超える文字列を探すものなど）: 保存しません",
   "xlsxEditLoss.validation": "データの入力規則（値の一覧が合わせて255文字を超えるものなど）: 保存しません",

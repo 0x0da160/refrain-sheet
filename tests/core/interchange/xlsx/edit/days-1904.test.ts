@@ -169,6 +169,10 @@ describe('what goes by the cells of a file that counts its days from 1904', () =
     expect(await written({})).toEqual([String(OWN + 2), String(OWN + 1)]);
     expect(await written({ operator: 'notEqual', value2: undefined })).toEqual([String(OWN + 2)]);
     expect(await written({ operator: 'notEqual', value1: '=A2', value2: undefined })).toEqual(['A2']);
+    // Earlier than any day the file can have in a cell, and still a day to compare with.
+    expect(await written({ operator: 'greaterThan', value1: '1903-12-30', value2: undefined })).toEqual([
+      '-2',
+    ]);
     expect(await written({ numbersOnly: true, value1: '2026-01-06', value2: '46029' })).toEqual([
       `AND(ISNUMBER(A1),A1&gt;=${OWN + 1},A1&lt;=${OWN + 2})`,
     ]);

@@ -40,7 +40,9 @@ would notice:
 
 - **A user would notice it** (a fix, a feature, a changed default, speed): add an entry under
   `## [Unreleased]`, under the matching `###` heading, in the voice of the entries already
-  there: what the user sees, not file names.
+  there: what the user sees, not file names. Right under the English text, put the same in
+  Japanese as `  - ja: …` (です・ます, with the names the Japanese app uses). The app shows both
+  under Help > Release Notes, and `tests/tooling/release-notes.test.ts` fails without it.
 - **It touches `src/` or `wasm/src/` but a user would notice nothing** (a refactor, a test
   helper, tooling): put `Changelog: not-needed` on a line of its own in the pull request
   description. CI looks for it, ignoring case, anywhere in the title or description.

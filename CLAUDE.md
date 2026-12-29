@@ -118,8 +118,10 @@ Do not invent commands. If a needed command does not exist, stop and say so.
   attribution instructions ask for one. Where a person must be named, write
   their GitHub login or "the maintainer".
 - A PR that changes `src/` or `wasm/src/` must add an entry under
-  `[Unreleased]` in `CHANGELOG.md` describing what a user would notice. CI
-  enforces this (`npm run check:changelog`). When the change is genuinely
+  `[Unreleased]` in `CHANGELOG.md` describing what a user would notice, in
+  English with a `  - ja: …` line in Japanese under it (the app shows both under
+  Help > Release Notes, and a test fails without it). CI enforces the entry
+  (`npm run check:changelog`). When the change is genuinely
   internal — a refactor, a test, CI, or tooling with no user-visible effect —
   put `Changelog: not-needed` in the PR description instead of inventing an
   entry. Do not use the opt-out to skip an entry a user would have wanted.

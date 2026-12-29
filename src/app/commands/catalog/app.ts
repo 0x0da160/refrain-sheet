@@ -200,6 +200,8 @@ export const APP_COMMANDS = {
   // Help ▸ Terms and How It Works: the background dialogs and messages point to.
   'help.terms': { run: (ctx) => ctx.ui.showAbout('terms') },
   'help.shortcuts': { run: (ctx) => ctx.ui.showAbout('shortcuts') },
+  // Help ▸ Release Notes: also what pressing the app's version opens.
+  'help.releaseNotes': { run: (ctx) => ctx.ui.showAbout('releaseNotes') },
   'help.about': { run: (ctx) => ctx.ui.showAbout('about') },
   'tab.moveLeft': moveTab('left'),
   'tab.moveRight': moveTab('right'),

@@ -131,7 +131,7 @@ function main() {
     `this pull request changes application source but not ${CHANGELOG}:\n` +
       touched.map((file) => `  ${file}`).join('\n') +
       `\n\nAdd an entry under [Unreleased] in ${CHANGELOG} describing what a user\n` +
-      'would notice. If this change is purely internal (a refactor, a test, CI,\n' +
+      'would notice, in English with a `- ja:` line under it. If this change is purely internal (a refactor, a test, CI,\n' +
       'or tooling with no user-visible effect), put `Changelog: not-needed` in the\n' +
       'pull request description instead.',
   );

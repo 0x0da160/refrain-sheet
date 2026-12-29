@@ -44,6 +44,7 @@ import {
 } from './items';
 import { barButton, iconButton, textButton } from '../components/button';
 import { tooltipAttrs } from '../tooltip';
+import { VERSION_COMMAND, versionItem } from '../version-item';
 
 /**
  * Selections up to this many cells compute their statistics synchronously
@@ -438,13 +439,17 @@ export class StatusBar {
 
   /** "Version v1.2.3", or a bare "v1.2.3" on a phone (CSS picks one, #478). */
   private versionNode(): HTMLElement {
-    return el('span', { className: 'status-version' }, [
-      el('span', {
-        className: 'status-version-full',
-        text: t('dialog.about.version', { version: APP_VERSION_DISPLAY }),
-      }),
-      el('span', { className: 'status-version-short', text: APP_VERSION_DISPLAY }),
-    ]);
+    return versionItem(
+      'status-chip status-version',
+      [
+        el('span', {
+          className: 'status-version-full',
+          text: t('dialog.about.version', { version: APP_VERSION_DISPLAY }),
+        }),
+        el('span', { className: 'status-version-short', text: APP_VERSION_DISPLAY }),
+      ],
+      () => void this.commands?.run(VERSION_COMMAND),
+    );
   }
 
   /** − , a list of the zoom levels (and the current one when it is not a level), + . */

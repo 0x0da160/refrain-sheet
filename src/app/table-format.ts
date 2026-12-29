@@ -8,12 +8,13 @@ import { isJsonlName } from '../core/interchange/open-kind';
 import type { Tab } from './state';
 
 /** A file format that holds one plain table. */
-export type TableFormat = 'csv' | 'tsv' | 'jsonl';
+export type TableFormat = 'csv' | 'tsv' | 'jsonl' | 'json';
 
 const MIME_TYPES: Record<TableFormat, string> = {
   csv: 'text/csv',
   tsv: 'text/tab-separated-values',
   jsonl: 'application/jsonl',
+  json: 'application/json',
 };
 
 /**
@@ -25,10 +26,18 @@ export function tableFormatOf(tab: Tab): TableFormat | null {
   if (!isCsv(tab.doc)) {
     return null;
   }
-  if (tab.doc.jsonl !== null || (tab.neverSaved && isJsonlName(tab.name))) {
+  if (tab.doc.jsonl !== null) {
+    return tab.doc.jsonl.format;
+  }
+  if (tab.neverSaved && isJsonlName(tab.name)) {
     return 'jsonl';
   }
   return tab.doc.delimiter === '\t' ? 'tsv' : 'csv';
+}
+
+/** Whether a format holds JSON records, which a save writes back into, and so has no delimiter or quoting. */
+export function isJsonFormat(format: TableFormat | null): boolean {
+  return format === 'jsonl' || format === 'json';
 }
 
 /** The media type of `tab`'s file, for a download or an upload; undefined when the tab holds a workbook. */

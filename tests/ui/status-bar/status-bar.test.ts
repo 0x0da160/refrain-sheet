@@ -298,7 +298,7 @@ describe('StatusBar items, zoom, full screen and protection', () => {
 
   it('says JSONL, with no delimiter, engine or save options to show', () => {
     const { state, statusBar } = withCommands();
-    const read = LosslessDocument.fromJsonl(utf8('{"a":1}\n{"a":2}'));
+    const read = LosslessDocument.fromRecords(utf8('{"a":1}\n{"a":2}'), 'jsonl');
     if (!read.ok) throw new Error(read.problem.kind);
     state.addTab('log.jsonl', read.doc, null);
     setStatusItemPlace('engine', 'bar');

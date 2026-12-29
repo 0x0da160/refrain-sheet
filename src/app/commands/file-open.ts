@@ -11,6 +11,7 @@
 import { isMinimalEdition } from '../edition';
 import { isCsv, isDelimitedFile, isWorkbook, type EditorDocument } from '../../core/editor-document';
 import { initCsvEngine } from '../../core/csv/engine';
+import { KEEP_SAVE_OPTIONS } from '../../core/csv/serializer';
 import { detectEncoding, type EncodingDetection } from '../../core/csv/encoding';
 import {
   decodeTextFile,
@@ -53,7 +54,7 @@ import {
   warnProtectedAndOfferUnlock,
   withBusyIfLarge,
 } from './shared';
-import { loadJsonl } from './jsonl-open';
+import { loadRecords } from './jsonl-open';
 import { csvRows, sheetNameBase } from './tab-as-sheet';
 import { showXlsx } from './xlsx-open';
 import { showRsfInvalid, unlockEncryptedRsf, type LoadedRsf } from './rsf-io';
@@ -79,7 +80,7 @@ interface LoadedDocument {
  * The kind a file opens as from its name alone, or null when the name does not
  * say (then its content, or the user, decides; see `FileOpening.choiceFor`).
  */
-export function kindOfName(name: string): OpenAsKind | null {
+export function kindOfName(name: string): Exclude<OpenAsKind, 'jsonTable'> | null {
   const lower = name.toLowerCase();
   if (lower.endsWith(RSF_EXTENSION) || lower.endsWith(RSF_LEGACY_EXTENSION)) {
     return 'rsf';
@@ -318,7 +319,8 @@ export class FileOpening {
         await this.openCsvFile(file);
         return;
       case 'jsonl':
-        await this.openJsonlFile(file);
+      case 'jsonTable':
+        await this.openRecordsFile(file, kind);
         return;
       case 'rsf':
         await this.openRsfFile(file);
@@ -341,14 +343,14 @@ export class FileOpening {
     await this.autoFitOnOpen(tab);
   }
 
-  /** Open a JSON Lines file as a table, or as plain text, saying why, when a line of it cannot be a row. */
-  private async openJsonlFile(file: OpenedFile): Promise<void> {
-    const read = await loadJsonl(this.core.ui, file);
+  /** Open a JSON Lines file or a JSON array as a table, or as text, saying why, when a part of it cannot be a row. */
+  private async openRecordsFile(file: OpenedFile, kind: 'jsonl' | 'jsonTable'): Promise<void> {
+    const read = await loadRecords(this.core.ui, file, kind === 'jsonl' ? 'jsonl' : 'json');
     if (read.ok) {
       await this.openTable(file, read.doc);
       return;
     }
-    await this.openTextFile(file, 'text');
+    await this.openTextFile(file, kind === 'jsonl' ? 'text' : 'json');
     this.core.ui.notify(t('notify.jsonlOpenedAsText', { name: file.name, reason: read.reason }), 'warn');
   }
 
@@ -686,15 +688,57 @@ export class FileOpening {
       return;
     }
     const loaded = await this.loadAs(source, kind);
-    if (!loaded) {
+    if (loaded) {
+      this.replaceDocument(tab, loaded, source);
+    }
+  }
+
+  /**
+   * Format > JSON and YAML > Edit as Table: show the JSON file of a text tab
+   * as a table, in the same tab and over the same file. The table is read
+   * from the file, so text that is not saved yet is saved first, which the
+   * dialog says. Reopen as… brings the text back.
+   */
+  async editJsonAsTable(tab: Tab): Promise<void> {
+    if (tab.readOnly && !(await warnProtectedAndOfferUnlock(this.core.ui, this.core.state, tab, 'book'))) {
       return;
     }
-    // The new document replaces the old one and clears its undo history, as a
-    // reopen with another encoding does. The view (zoom, widths, selection)
-    // stays where it was.
-    this.core.state.setBaseline(tab, loaded.doc);
-    tab.textFile = loaded.textFile;
-    tab.fileSize = isCsv(loaded.doc) ? null : source.bytes.length;
+    if (tab.doc.isDirty) {
+      const save = await this.core.ui.confirm(
+        t('dialog.editJsonAsTable.title'),
+        t('dialog.editJsonAsTable.message', { name: tab.name }),
+        t('dialog.editJsonAsTable.save'),
+        t('dialog.editJsonAsTable.cancel'),
+      );
+      if (!save || !(await this.core.save(tab, KEEP_SAVE_OPTIONS))) {
+        return;
+      }
+    }
+    const source = await this.tabSource(tab);
+    if (source === null) {
+      this.core.ui.notify(t('notify.reopenUnavailable', { name: tab.name }), 'warn');
+      return;
+    }
+    if (await this.refuseTooLarge(source)) {
+      return;
+    }
+    const loaded = await this.loadAs(source, 'jsonTable');
+    if (loaded) {
+      this.replaceDocument(tab, loaded, source);
+      await this.autoFitOnOpen(tab);
+      this.core.ui.notify(t('notify.jsonAsTable', { name: tab.name }), 'info');
+    }
+  }
+
+  /**
+   * Put a document read again from the tab's file in place of the tab's,
+   * which clears its undo history, as a reopen with another encoding does.
+   * The view (zoom, widths, selection) stays where it was.
+   */
+  private replaceDocument(tab: Tab, { doc, textFile }: LoadedDocument, source: OpenedFile): void {
+    this.core.state.setBaseline(tab, doc);
+    tab.textFile = textFile;
+    tab.fileSize = isCsv(doc) ? null : source.bytes.length;
     tab.diskStamp = source.handle ? (source.stamp ?? null) : null;
     this.core.state.emit('doc');
   }
@@ -705,12 +749,14 @@ export class FileOpening {
       const doc = await this.loadCsv(file);
       return doc ? { doc, textFile: null, encryption: null } : null;
     }
-    if (kind === 'jsonl') {
-      const read = await loadJsonl(this.core.ui, file);
+    if (kind === 'jsonl' || kind === 'jsonTable') {
+      const lines = kind === 'jsonl';
+      const read = await loadRecords(this.core.ui, file, lines ? 'jsonl' : 'json');
       if (!read.ok) {
         await this.core.ui.showMessage(
-          t('dialog.jsonlInvalid.title'),
+          t(lines ? 'dialog.jsonlInvalid.title' : 'dialog.jsonArrayInvalid.title'),
           t('dialog.jsonlInvalid.message', { name: file.name, reason: read.reason }),
+          ...(lines ? [] : (['jsonTable'] as const)),
         );
         return null;
       }

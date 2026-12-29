@@ -24,7 +24,7 @@ import {
   type EncodingId,
 } from './encoding';
 import { countLeadingNoteRows } from './leading-notes';
-import { readJsonl, type JsonlEdit, type JsonlProblem, type JsonlTable } from './jsonl';
+import { readRecords, type JsonlEdit, type JsonlProblem, type JsonlTable } from './jsonl';
 import { deletedRanges, deletionProblem, type RowDeletionCheck } from './row-deletion';
 import { utf16ToTableBytes } from './utf16';
 import type { SheetFilter } from '../workbook/filter';
@@ -72,21 +72,21 @@ const FIELD_CACHE_LIMIT = 100_000;
  * Every offset in this class is one into the table bytes; `serializer.ts`
  * edits them and turns the result back into the file's encoding.
  *
- * A JSON Lines file is such a document too: its table bytes are a CSV made
- * from its lines, whose first row holds the keys, and a save goes through
- * {@link jsonl} instead (`jsonl.ts`).
+ * A JSON Lines file, or a JSON array of objects, is such a document too: its
+ * table bytes are a CSV made from its records, whose first row holds the
+ * keys, and a save goes through {@link jsonl} instead (`jsonl.ts`).
  */
 export class LosslessDocument {
   readonly kind = 'csv' as const;
   /** The file, exactly as read. */
   readonly bytes: Uint8Array;
-  /** What the engine reads: `bytes`, or for a UTF-16 file its UTF-8 form, or for a JSONL file its table. */
+  /** What the engine reads: `bytes`, or for a UTF-16 file its UTF-8 form, or for a JSONL file or a JSON array its table. */
   readonly tableBytes: Uint8Array;
   /** The encoding of the file. */
   readonly encoding: EncodingId;
   /** The encoding of {@link tableBytes}: the file's own, or UTF-8 for a UTF-16 file. */
   readonly tableEncoding: EncodingId;
-  /** The lines of a JSON Lines file, which a save writes back into; null for CSV and TSV. */
+  /** The records of a JSON Lines file or a JSON array, which a save writes back into; null for CSV and TSV. */
   readonly jsonl: JsonlTable | null;
   readonly hasBom: boolean;
   readonly delimiter: DelimiterId;
@@ -127,7 +127,7 @@ export class LosslessDocument {
    */
   private readonly noteRecords: number;
 
-  /** `source` holds the table bytes when the caller already has them, or the lines of a JSONL file. */
+  /** `source` holds the table bytes when the caller already has them, or the records of a JSONL file or a JSON array. */
   constructor(
     bytes: Uint8Array,
     interpretation: DocumentInterpretation,
@@ -173,14 +173,15 @@ export class LosslessDocument {
   }
 
   /**
-   * A JSON Lines file as a table (`jsonl.ts`), or why it cannot be one.
+   * A JSON Lines file, or a JSON array of objects, as a table (`jsonl.ts`), or why it cannot be one.
    * `known` names columns to have first whether or not the file has them.
    */
-  static fromJsonl(
+  static fromRecords(
     bytes: Uint8Array,
+    format: JsonlTable['format'],
     known?: readonly string[],
   ): { ok: true; doc: LosslessDocument } | { ok: false; problem: JsonlProblem } {
-    const read = readJsonl(bytes, known);
+    const read = readRecords(bytes, format, known);
     if (!read.ok) {
       return read;
     }
@@ -190,15 +191,16 @@ export class LosslessDocument {
 
   /**
    * The document a save of this one wrote as `bytes`, in `encoding`: read as
-   * this one was, with the same delimiter, or the same columns in a JSONL file.
+   * this one was, with the same delimiter, or the same columns in a JSONL file or a JSON array.
    */
   reread(bytes: Uint8Array, encoding: EncodingId = this.encoding): LosslessDocument {
     if (this.jsonl === null) {
       return LosslessDocument.fromBytes(bytes, { encoding, delimiter: this.delimiter });
     }
-    const read = LosslessDocument.fromJsonl(bytes, this.jsonl.keys);
+    const { format, keys } = this.jsonl;
+    const read = LosslessDocument.fromRecords(bytes, format, keys);
     if (!read.ok) {
-      throw new Error(`the saved JSONL file does not read back (${read.problem.kind})`);
+      throw new Error(`the saved ${format} file does not read back (${read.problem.kind})`);
     }
     return read.doc;
   }
@@ -656,7 +658,7 @@ export class LosslessDocument {
     return this.listEdits().map(({ row, col, value }) => ({ record: this.recordOf(row), col, value }));
   }
 
-  /** Edited cells of a JSONL file whose new text no longer fits their value's type, so it becomes text. */
+  /** Edited cells of a JSONL file or a JSON array whose new text no longer fits their value's type, so it becomes text. */
   listJsonlTypeChanges(): Array<{ row: number; col: number }> {
     const changes = this.jsonl?.typeChanges(this.listRecordEdits()) ?? [];
     return changes.map(({ record, col }) => ({ row: this.rowOfRecord(record), col }));

@@ -117,7 +117,7 @@ export const I18N = {
     'feat.f6p': 'セルにメモを残し、前の版と比べて変わったセルを確かめ、元に戻せます。',
     'feat.f7h': 'JSON・JSONLを表で',
     'feat.f7p':
-      'JSONLファイルは表として開き、直した値だけを書き換えて保存します。JSONファイルも、表として読み込めます。表は、CSV・TSV・JSON・JSONL・XLSXに書き出せます。',
+      'JSONLファイルは表として開き、直した値だけを書き換えて保存します。JSONファイルも、オブジェクトを並べた形なら表のまま編集できます。表は、CSV・TSV・JSON・JSONL・XLSXに書き出せます。',
     'feat.f8h': 'Markdownのメモ',
     'feat.f8p':
       'Markdownやテキストを、ファイルのまま開いて保存できます。Markdownは見たまま編集でき、検索と置換もその表示のままで行えます。チェックリストはクリックで印をつけられます。5つの表示テーマと行間から選べ、書体や色を変えた自分のテーマも作れます。',
@@ -825,7 +825,7 @@ export const I18N = {
     'feat.f6p': 'Leave notes on cells, see which cells changed since an earlier version, and restore it.',
     'feat.f7h': 'JSON and JSONL as tables',
     'feat.f7p':
-      'A JSONL file opens as a table, and saving rewrites only the values you edited. A JSON file can be imported as a table, too. Export a table as CSV, TSV, JSON, JSONL or XLSX.',
+      'A JSONL file opens as a table, and saving rewrites only the values you edited. A JSON file that lists objects can be edited as a table, too. Export a table as CSV, TSV, JSON, JSONL or XLSX.',
     'feat.f8h': 'Markdown notes',
     'feat.f8p':
       'Open and save Markdown and plain-text files as they are. Edit Markdown as it looks, find and replace in that same view, and tick checklist items with a click. Pick one of five display themes and a line spacing, or make a theme of your own with the typeface and colors you like.',

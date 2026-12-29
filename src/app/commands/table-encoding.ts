@@ -91,7 +91,7 @@ function encodeNewJsonl(
     return null;
   }
   const reread = (): LosslessDocument => {
-    const read = LosslessDocument.fromJsonl(bytes, keys);
+    const read = LosslessDocument.fromRecords(bytes, 'jsonl', keys);
     if (!read.ok) {
       throw new Error(`the new JSONL file does not read back (${read.problem.kind})`);
     }

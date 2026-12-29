@@ -302,7 +302,7 @@ export function serializeDocument(
   return serializePatched(doc, isUtf16(encoding) ? { ...options, bom: 'keep' } : options, allowNcr);
 }
 
-/** A JSON Lines file (`jsonl.ts`): the edited values change in their lines. It has no save options. */
+/** A JSON Lines file or a JSON array (`jsonl.ts`): the edited values change where they stand. It has no save options. */
 function serializeJsonl(doc: LosslessDocument, jsonl: JsonlTable): SerializeResult {
   if (!doc.isDirty) {
     return { ok: true, bytes: doc.bytes, mode: 'identity', ncrReplacements: [] };

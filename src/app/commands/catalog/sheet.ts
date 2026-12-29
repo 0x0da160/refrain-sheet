@@ -336,9 +336,11 @@ export const SHEET_COMMANDS = {
     (ctx, tab) => ctx.parts.fileIo.exporting.exportJsonl(tab),
     (_, tab) => tableFormatOf(tab) !== 'jsonl',
   ),
-  // No tab kind is already an .xlsx or .json file, so both kinds can export to either.
   'sheet.exportXlsx': withTab((ctx, tab) => ctx.commands.exportXlsx(tab)),
-  'sheet.exportJson': withTab((ctx, tab) => ctx.commands.exportJson(tab)),
+  'sheet.exportJson': withTab(
+    (ctx, tab) => ctx.commands.exportJson(tab),
+    (_, tab) => tableFormatOf(tab) !== 'json',
+  ),
   // A Markdown, JSON, YAML or text sheet's own text, as its own file.
   'sheet.exportSheetText': withTab(
     (ctx, tab) => ctx.commands.exportSheetText(tab),

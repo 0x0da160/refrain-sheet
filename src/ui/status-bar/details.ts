@@ -8,7 +8,7 @@
  */
 import { t } from '../../app/i18n';
 import type { AppState, Tab } from '../../app/state';
-import { tableFormatOf } from '../../app/table-format';
+import { isJsonFormat, tableFormatOf } from '../../app/table-format';
 import { APP_VERSION_DISPLAY } from '../../app/version';
 import type { LosslessDocument } from '../../core/csv/lossless-document';
 import { isCsv, isWorkbook } from '../../core/editor-document';
@@ -62,7 +62,7 @@ function formatRows(tab: Tab): DetailRow[] {
   if (!isCsv(tab.doc)) {
     return [];
   }
-  if (tableFormatOf(tab) === 'jsonl') {
+  if (isJsonFormat(tableFormatOf(tab))) {
     const { encoding, bomLength } = tab.doc;
     return csvFormatRows({ encoding, bom: bomLength > 0, lineEnding: lineEndingLabel(tab.doc, true) });
   }

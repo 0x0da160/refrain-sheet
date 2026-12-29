@@ -633,8 +633,8 @@ commands and Number Format, plain text Cut/Copy/Paste and Find, and
 Markdown, JSON and YAML their own tools (below). A few commands per scene
 (`isNamedToolbarItem`: Number Format, Sort and Filter on a spreadsheet;
 Sort, Filter and Find on a CSV file; Link, Table, Formatted and Markdown
-Text on Markdown; Format Document and Check Syntax on JSON and YAML; Find
-on text) show their name beside the icon wherever
+Text on Markdown; Format Document, Check Syntax and Edit as Table on JSON
+and YAML; Find on text) show their name beside the icon wherever
 they sit, without the menu's "…"; at phone width they stay icons, and so
 does Rearrange, so a CSV file's bar fits a phone without scrolling. A
 button keeps its element from one render to the next (only its state is
@@ -680,8 +680,8 @@ reaches it and Space ticks it too.
 
 **JSON and YAML sheets have no tool row either**: their tools are the
 `source.*` commands (`src/app/commands/catalog/source.ts`), on the toolbar
-(Save, Undo, Redo, Format Document, Check Syntax, Preview) and in Format >
-JSON and YAML, with Format When Leaving the Editor, a check-marked setting
+(Save, Undo, Redo, Format Document, Check Syntax, Edit as Table, Preview)
+and in Format > JSON and YAML, with Format When Leaving the Editor, a check-marked setting
 kept in the file (`RsfDocument.autoFormatSource`). They reach the active
 sheet's view through `SourceSheetPort` (`src/app/ports/source-port.ts`),
 which `JsonSheetView` and `YamlSheetView` implement and the shell hands to
@@ -689,7 +689,8 @@ which `JsonSheetView` and `YamlSheetView` implement and the shell hands to
 error it says so, with one it puts the caret on it (the line under the
 editor names it, as before). A protected file or locked sheet turns off
 Format Document; a locked sheet still allows the file setting, which is not
-an edit of its text.
+an edit of its text. Edit as Table is for a `.json` file only
+([JSON arrays as tables](../domains/csv-preservation-guarantee.md#json-arrays-as-tables)).
 
 **Their editor is a code editor** (design system D-60): one scrolling box
 holds the textarea over a layer that draws the same text coloured by kind

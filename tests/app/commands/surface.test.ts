@@ -287,6 +287,7 @@ const COMMAND_IDS: readonly CommandId[] = [
   'markdown.importTheme',
   'source.format',
   'source.checkSyntax',
+  'source.editAsTable',
   'source.autoFormat',
   'view.preview',
   'tab.moveLeft',

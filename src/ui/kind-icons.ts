@@ -22,6 +22,7 @@ export const KIND_ICONS = {
   csv: FileSpreadsheet,
   tsv: FileSpreadsheet,
   jsonl: FileBraces,
+  jsonTable: FileJson,
   paper: Grid3x3,
   markdown: FileText,
   json: FileJson,

@@ -243,6 +243,27 @@ A save goes through the lines, not the table bytes:
 What is about a CSV file's own format is off for such a file: Reopen with
 Encoding, Save with Options, Check Import and saved steps (`isDelimitedFile`).
 
+### JSON arrays as tables
+
+A `.json` file opens as text. When it holds one array of objects, **Format >
+JSON and YAML > Edit as Table** (also on the toolbar beside the text) shows
+that same file as a table, by the same code and the same rules: each object is
+a row, and a save rewrites only the edited values where they stand. Text with
+unsaved changes is saved first, after asking, because the table is read from
+the file (`FileOpening.editJsonAsTable`). **File > This File > Reopen as…**
+goes either way. What differs from JSON Lines:
+
+- An object or array written over several lines shows on one line in its cell.
+  Its lines stay in the file as they are unless the cell is edited; an edited
+  one is written on one line.
+- A new key goes on a line of its own when the object's other keys do.
+- A deleted row leaves with its comma, so the array stays valid. A save that
+  deleted rows reads its own result again before it is written.
+- An array of anything else than objects, an object around the array, and text
+  that is not valid JSON are refused, with the line where that shows. The
+  importer (**Data > Import JSON as Table…**) still makes a new spreadsheet
+  instead, for flat objects only.
+
 ## Opening structurally invalid CSV
 
 When a file is opened, its structure is parsed at the byte level

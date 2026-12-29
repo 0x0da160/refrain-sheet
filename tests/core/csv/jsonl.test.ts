@@ -3,20 +3,20 @@
 // the edited values in their lines and nothing else.
 import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { nestedJson, readJsonl } from '../../../src/core/csv/jsonl';
+import { nestedJson, readRecords } from '../../../src/core/csv/jsonl';
 import { LosslessDocument } from '../../../src/core/csv/lossless-document';
 import { saveEffect } from '../../../src/core/csv/save-preview';
 import { KEEP_SAVE_OPTIONS } from '../../../src/core/csv/serializer';
 import { concat, enc, saved, utf8 } from '../../support/helpers';
 
 function open(text: string | Uint8Array, known?: readonly string[]): LosslessDocument {
-  const read = LosslessDocument.fromJsonl(typeof text === 'string' ? utf8(text) : text, known);
+  const read = LosslessDocument.fromRecords(typeof text === 'string' ? utf8(text) : text, 'jsonl', known);
   if (!read.ok) throw new Error(`not read: ${JSON.stringify(read.problem)}`);
   return read.doc;
 }
 
 const problemOf = (text: string | Uint8Array): unknown => {
-  const read = readJsonl(typeof text === 'string' ? utf8(text) : text);
+  const read = readRecords(typeof text === 'string' ? utf8(text) : text, 'jsonl');
   return read.ok ? null : read.problem;
 };
 
@@ -116,7 +116,7 @@ describe('a JSONL file as a table', () => {
         } catch {
           // not JSON
         }
-        const read = LosslessDocument.fromJsonl(utf8(line));
+        const read = LosslessDocument.fromRecords(utf8(line), 'jsonl');
         if (expected === null || Object.keys(expected).length === 0) {
           expect(read.ok).toBe(false);
           return;

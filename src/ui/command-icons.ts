@@ -306,6 +306,7 @@ export const ICON_BY_COMMAND: Partial<Record<CommandId, IconNode>> = {
   'markdown.themeEditor': Palette,
   'source.format': ListIndentIncrease,
   'source.checkSyntax': FileCheck,
+  'source.editAsTable': Table2,
   'format.presetNumber': Hash,
   'format.presetCurrency': DollarSign,
   'format.presetPercent': Percent,

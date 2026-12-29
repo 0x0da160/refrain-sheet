@@ -2,7 +2,8 @@
 /**
  * The JSON and YAML sheets' own commands (`source.*`, Format > JSON and
  * YAML): indent the text the standard way, check its syntax, and format it
- * automatically on leaving the editor (a setting kept in the file). They act
+ * automatically on leaving the editor (a setting kept in the file); and show
+ * a JSON file as a table (`FileOpening.editJsonAsTable`). The others act
  * on the active sheet's editor through `Commands.sourceEditors`
  * (`../../ports/source-port.ts`); the preview is the shared `view.preview` (see
  * `./preview.ts`). The data toolbar is built from these (design system D-52).
@@ -79,7 +80,20 @@ function sourceChange(
   };
 }
 
+/** Whether the tab holds a JSON file as text: one a table can be made of, unlike a JSON sheet in a spreadsheet file. */
+const isJsonFile = (ctx: CommandContext): boolean => ctx.tab?.textFile?.kind === 'json';
+
 export const SOURCE_COMMANDS = {
+  // The table takes the place of the text, so what follows is saved into the same file.
+  'source.editAsTable': {
+    enabled: isJsonFile,
+    disabledReason: () => t('menu.source.onlyJsonFileTooltip'),
+    run: async (ctx) => {
+      if (ctx.tab && isJsonFile(ctx)) {
+        await ctx.parts.fileIo.opening.editJsonAsTable(ctx.tab);
+      }
+    },
+  },
   'source.format': sourceChange((editor) => editor.format(), true),
   'source.checkSyntax': sourceCommand((editor, ctx) => {
     if (editor.checkSyntax()) {

@@ -7,7 +7,7 @@
  * the app has nothing like is left out, and one it only comes close to is
  * kept; both are counted for the report.
  */
-import { type AstNode, isFormula, parseFormula, partsOf } from '../../../formula';
+import { type AstNode, isFormula, partsOf } from '../../../formula';
 import { coerceToText } from '../../../formula/value';
 import { validateConditionalFormat } from '../../../workbook/conditional/check';
 import { ICON_SETS, isIconSet } from '../../../workbook/conditional/icons';
@@ -301,10 +301,10 @@ class FormatReader extends OperandReader {
             style,
           } satisfies CompareRule);
     const [, other, sign, inner] = WITH_FORMULA.exec(rest) ?? [];
-    if (other?.toUpperCase() === cell.toUpperCase() && parseFormula(`=${inner}`).ok) {
+    if (other?.toUpperCase() === cell.toUpperCase() && this.parsed(`=${inner}`).ok) {
       return compared(SIGNS[sign], `=${inner}`);
     }
-    const parsed = parseFormula(src);
+    const parsed = this.parsed(src);
     const parts = parsed.ok && parsed.ast.kind === 'call' ? parsed.ast.args.slice(1) : [];
     const outside = parts.length === 1 && parts[0].kind === 'call' && parts[0].name === 'OR';
     const [low, high, ...more] = (outside ? partsOf(parts[0]) : parts).map((part) => this.withConstant(part));
@@ -349,7 +349,7 @@ class FormatReader extends OperandReader {
       return null;
     }
     const read = readTextFormula(src, this.box);
-    const parsed = read && parseFormula(`=${read.text}`);
+    const parsed = read && this.parsed(`=${read.text}`);
     if (!read || !parsed?.ok) {
       return { kind: 'formula', formula: src, style };
     }

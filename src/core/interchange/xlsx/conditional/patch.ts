@@ -38,8 +38,8 @@ export interface FormatsContext {
   source: FormatSource;
   /** Where the looks of new rules go; null when the file cannot get any. */
   looks: Pick<FormatTarget, 'differentialIndex' | 'differential'> | null;
-  /** A formula as the file stores it, or null. */
-  stored: FormatTarget['stored'];
+  /** What formulas may refer to there. */
+  names: FormatTarget['names'];
   language: DisplayLanguageId;
 }
 
@@ -175,11 +175,11 @@ export function patchConditionalFormats(
     } while (file.ids.has(id));
     return id;
   };
-  const { looks, stored } = ctx;
+  const { looks, names } = ctx;
   const target: FormatTarget | null = looks && {
     differentialIndex: (style) => looks.differentialIndex(style),
     differential: (style) => looks.differential(style),
-    stored,
+    names,
     sheet: sheet.name,
     daysIn: ctx.source.daysIn,
   };
@@ -281,12 +281,12 @@ export const withPriorities = (xml: string, element: string, moved: ReadonlyMap<
 function asWritten(
   cf: CellConditionalFormat,
   sheet: Worksheet,
-  { source, stored, language }: FormatsContext,
+  { source, names, language }: FormatsContext,
 ): ConditionalFormatRule | null {
   const looks = {
     differentialIndex: () => 0,
     differential: (style) => differentialFormat(style, language, () => 0),
-    stored,
+    names,
     sheet: sheet.name,
     daysIn: source.daysIn,
   } satisfies FormatTarget;

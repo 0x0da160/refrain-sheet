@@ -463,7 +463,7 @@ class Parser {
     const first = this.pos;
     const node = this.readPrimary(depth);
     const { places } = this.options;
-    if (places && /range$|^named$/.test(node.kind) && !places.has(node)) {
+    if (places && /range$|^named$|^function$/.test(node.kind) && !places.has(node)) {
       const { start } = this.tokens[first];
       places.set(node, { start: start + 1, end: this.tokens[this.pos - 1].end + 1 });
     }
@@ -730,13 +730,16 @@ class Parser {
     if (name === 'LAMBDA') {
       return this.parseLambda(depth);
     }
+    const { start, end } = this.tokens[this.pos - 2];
     const args = this.parseArguments(depth);
     if ((name === 'TRUE' || name === 'FALSE') && args.length === 0) {
       return { kind: 'boolean', value: name === 'TRUE' }; // `TRUE()` is another way to write it
     }
     const fn = lookupFunction(name);
     if (!fn) {
-      return { kind: 'apply', fn: this.named(name), args };
+      const called = this.named(name);
+      this.options.places?.set(called, { start: start + 1, end: end + 1 });
+      return { kind: 'apply', fn: called, args };
     }
     // Arity is registry-driven: a wrong argument count is a structural
     // error, reported at parse time so the cell shows it immediately.

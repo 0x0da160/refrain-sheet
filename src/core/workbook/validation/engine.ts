@@ -14,12 +14,19 @@ import type { PrintArea } from '../../print-layout';
 import { shownParts } from '../cell/number-format';
 import type { NumberFormat } from '../cell/style';
 import { type EnteredInput, enteredInput, inputOfValue } from '../entered-input';
-import { type Comparison, movedAst, type Operand, operandValue, takesTwo } from '../rules/operand';
+import {
+  type Comparison,
+  movedAst,
+  type NamedFormulas,
+  type Operand,
+  operandValue,
+  takesTwo,
+} from '../rules/operand';
 import type { Worksheet } from '../worksheet';
 import type { CellValidation, MeasuredKind, MeasuredRule, ValidationProblem } from './rule';
 
 /** What the rules ask of the workbook. */
-export interface ValidationHost {
+export interface ValidationHost extends NamedFormulas {
   sheetByName(name: string): Worksheet | null;
   evaluate(sheet: Worksheet, row: number, col: number): FormulaValue;
   /** A formula as it is `rows` rows further down, worked out for the cell at `row`, `col`. */
@@ -170,13 +177,19 @@ export class Validations {
     return numbers.some(Number.isNaN) ? 'notAllowed' : compared(kind, measure, operator, numbers);
   }
 
+  /** The formula `src` of a rule for a cell, or null when it cannot be read. */
+  private astOf(src: string, { sheet, own, row, col }: Place): AstNode | null {
+    const ast = movedAst(src, col - own.left);
+    return ast && this.host.withNames(sheet, ast, row - own.top, row, col);
+  }
+
   /** What a value or formula of a rule comes to for a cell; null when it looks at a blank cell that allows everything. */
   private operand(operand: Operand, at: Place): FormulaValue | null {
     if (!isFormula(operand)) {
       return operandValue(operand);
     }
     const { sheet, own, row, col } = at;
-    const ast = movedAst(operand, col - own.left);
+    const ast = this.astOf(operand, at);
     if (!ast) {
       return { type: 'error', code: '#ERROR!' };
     }
@@ -205,7 +218,7 @@ export class Validations {
   /** The cells or values a list comes from; null when a cell it depends on is blank or it cannot be worked out. */
   private sourceOf(formula: string, at: Place): RefArea | FormulaValue[] | null {
     const { sheet, own, row, col } = at;
-    const ast = movedAst(formula, col - own.left);
+    const ast = this.astOf(formula, at);
     if (!ast || (ast.kind !== 'ref' && !own.required && this.namesBlank(ast, at))) {
       return null;
     }

@@ -78,7 +78,7 @@ describe('data validation of an .xlsx file', () => {
       after: '<definedNames><definedName name="Kinds">S!$C$1:$C$3</definedName></definedNames>',
     };
     const { first } = await read(list(dv('type="list"', f1('Kinds'))), names);
-    expect(first.validations[0].rule).toEqual({ kind: 'source', formula: '=S!$C$1:$C$3' });
+    expect(first.validations[0].rule).toEqual({ kind: 'source', formula: '=Kinds' });
     const indirect = dv('type="list"', f1('INDIRECT("D"&amp;ROW())'));
     expect(await ruleOf(indirect)).toEqual({ kind: 'source', formula: '=INDIRECT("D"&ROW())' });
   });
@@ -96,7 +96,7 @@ describe('data validation of an .xlsx file', () => {
   it('finds the cells of a table whose column name has a line break', async () => {
     const table =
       '<table id="1" name="T" displayName="T" ref="A1:B9"><tableColumns count="2"><tableColumn id="1" name="a"/><tableColumn id="2" name="two_x000a_lines"/></tableColumns></table>';
-    const { first } = await readBook({
+    const { first, doc } = await readBook({
       sheets: [
         {
           name: 'S',
@@ -107,7 +107,8 @@ describe('data validation of an .xlsx file', () => {
       after: '<definedNames><definedName name="Lines">T[two\r\nlines]</definedName></definedNames>',
       parts: { 'xl/tables/table1.xml': table },
     });
-    expect(first.validations[0]?.rule).toEqual({ kind: 'source', formula: '=$B$2:$B$9' });
+    expect(first.validations[0]?.rule).toEqual({ kind: 'source', formula: '=Lines' });
+    expect(doc.names.list).toMatchObject([{ name: 'Lines', formula: '=S!$B$2:$B$9' }]);
   });
 
   it('are for several ranges, down to the last row, with formulas for the first cell of them all', async () => {

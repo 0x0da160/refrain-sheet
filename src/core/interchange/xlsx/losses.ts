@@ -55,6 +55,7 @@ export type XlsxImportLossKind = (typeof XLSX_IMPORT_LOSSES)[number];
 /** Every kind of loss on export, in the order they are listed. */
 export const XLSX_EXPORT_LOSSES = [
   'formula',
+  'definedName',
   'longText',
   'rowLimit',
   'columnLimit',
@@ -102,6 +103,8 @@ export const XLSX_EDIT_LOSSES = [
   'chartSheet',
   // What the changed cells hold
   'formula',
+  'definedName',
+  'definedNameUsed',
   'longText',
   'earlyDate',
   'arrayPart',

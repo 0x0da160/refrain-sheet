@@ -447,7 +447,7 @@ describe('a table the user makes on a worksheet of an .xlsx file', () => {
     );
     const back = await saved.back();
     expect(back.input('E5')).toBe('="2024"');
-    expect(back.losses).toEqual(['definedName: 1']);
+    expect(back.losses).toEqual([]);
     expect(told(back.first.tables)).toEqual(['B2:D4 Sales', 'E5:F6 sales_2']);
     expect((await save(file.type({ F6: '3' }))).changed()).toEqual(['xl/worksheets/sheet1.xml']);
   });

@@ -5,9 +5,11 @@
  * settings that say how its values are to be read.
  */
 import { worksheetNames } from '../../../rsf/document';
+import type { NameBook } from '../../../workbook/names';
 import { MAX_WORKSHEETS } from '../../../workbook/sheet/registry';
 import { contains, readArea } from '../area';
 import { columnIndexes, type FormulaScope, type TableInfo } from './formula';
+import { BUILT_IN, type FileName, nameBookOf, readNames, type ScopeOf } from './names';
 import type { LossLog } from '../losses';
 import type { XlsxPackage } from '../package';
 import { ScanBudget } from '../scan-budget';
@@ -39,6 +41,12 @@ export interface Book {
   active: number;
   /** A name the format reserves (`_xlnm.Print_Area`), for one worksheet. */
   builtInName(name: string, sheet: BookSheet): string | null;
+  /** The defined names the app can have. */
+  names: readonly FileName[];
+  /** What the definitions of names for the whole workbook may refer to. */
+  scope: FormulaScope;
+  /** {@link names} by other scopes, where the worksheets are called something else in the app. */
+  namesIn(scopeOf: ScopeOf): FileName[];
 }
 
 /** Where a defined name is kept: by its name and the sheet it belongs to (null: the whole workbook). */
@@ -65,21 +73,27 @@ export function readBook(pack: XlsxPackage, losses: LossLog): Book | BookError {
   const byKey = new Map(kept.map((sheet, i) => [sheet.fileName.toLowerCase(), names[i]]));
   // Every formula may look names up, so they are kept by key; the first of two alike counts.
   const defined = new Map<string, string>();
-  for (const node of childrenOf(child(root, 'definedNames'), 'definedName')) {
+  const definitions = childrenOf(child(root, 'definedNames'), 'definedName');
+  for (const node of definitions) {
     const key = nameKey(node.attrs.name ?? '', numAttr(node.attrs.localSheetId));
     if (!defined.has(key)) {
       defined.set(key, node.text.trim());
     }
   }
-  const own = childrenOf(child(root, 'definedNames'), 'definedName').filter(
-    (node) => !/^_xlnm\./i.test(node.attrs.name ?? '') && !boolAttr(node.attrs.hidden),
-  );
-  losses.add('definedName', null, -1, -1, own.length);
   const isFixed = boolAttr(child(root, 'workbookProtection')?.attrs.lockStructure);
   losses.add('protection', null, -1, -1, isFixed ? 1 : 0);
   const tables = new Map<string, TableInfo>();
-  const nameOf = (name: string, sheet: number): string | null =>
+  const nameOf = (name: string, sheet: number | null): string | null =>
     defined.get(nameKey(name, sheet)) ?? defined.get(nameKey(name, null)) ?? null;
+  const inBook: FormulaScope = {
+    sheet: '',
+    sheetName: (name) => byKey.get(name.toLowerCase()) ?? null,
+    definedName: (name) => nameOf(name, null),
+    table: (name) => tables.get(name.toLowerCase()) ?? null,
+    tableAt: () => null,
+    kept: () => null,
+  };
+  let own: NameBook | null = null;
   // A workbook shows at least one worksheet.
   const isShown = kept.some(({ hidden }) => !hidden);
   if (!isShown) {
@@ -95,17 +109,29 @@ export function readBook(pack: XlsxPackage, losses: LossLog): Book | BookError {
       index,
       hidden: hidden && (isShown || i > 0),
       scope: {
+        ...inBook,
         sheet: names[i],
-        sheetName: (name) => byKey.get(name.toLowerCase()) ?? null,
         definedName: (name) => nameOf(name, index),
-        table: (name) => tables.get(name.toLowerCase()) ?? null,
         tableAt: tableFinder(tables, names[i]),
+        kept: (name, sheet) => own?.standsFor(name, names[i], sheet) ?? null,
       },
     };
   });
   if (sheets.length === 0) {
     return 'no-sheets';
   }
+  const bookNames = (scopeOf: ScopeOf): FileName[] => readNames(definitions, scopeOf);
+  const known = bookNames((sheet) =>
+    sheet === null ? inBook : (sheets.find(({ index }) => index === sheet)?.scope ?? null),
+  );
+  const nameAt = new Map(sheets.map(({ index, name }) => [index, name]));
+  own = nameBookOf(
+    known.map(({ sheet, ...name }) => ({ ...name, sheetId: sheet === null ? null : nameAt.get(sheet)! })),
+  );
+  const isListed = ({ attrs }: XmlNode): boolean =>
+    !BUILT_IN.test(attrs.name ?? '') && !boolAttr(attrs.hidden);
+  const lost = definitions.filter(isListed).length - known.filter(({ hidden }) => !hidden).length;
+  losses.add('definedName', null, -1, -1, lost);
   const calc = child(root, 'calcPr');
   const activeTab = numAttr(descend(root, 'bookViews', 'workbookView')?.attrs.activeTab) ?? 0;
   return {
@@ -116,6 +142,9 @@ export function readBook(pack: XlsxPackage, losses: LossLog): Book | BookError {
     iterative: boolAttr(calc?.attrs.iterate),
     active: openedOn(sheets, activeTab),
     builtInName: (name, sheet) => defined.get(nameKey(name, sheet.index)) ?? null,
+    names: known,
+    scope: inBook,
+    namesIn: bookNames,
   };
 }
 

@@ -27,7 +27,7 @@ import {
   operandValue,
   takesTwo,
 } from '../../../workbook/rules/operand';
-import { isFormula, parseFormula } from '../../../formula';
+import { isFormula } from '../../../formula';
 import type { Worksheet } from '../../../workbook/worksheet';
 import { type Area, boxAround, clipArea, readAreas } from '../area';
 import { constantOf } from '../cell-reader';
@@ -215,7 +215,7 @@ class ValidationReader extends OperandReader {
     if (formula === null) {
       return null;
     }
-    const parsed = parseFormula(formula);
+    const parsed = this.parsed(formula);
     const constant = parsed.ok ? constantOf(parsed.ast) : null;
     if (!constant) {
       return { kind: 'source', formula };

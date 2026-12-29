@@ -11,7 +11,7 @@ import { compileTemplate, type FormulaTemplate, templateSource } from '../../for
 import type { FormulaRun } from '../../workbook/formula-runs';
 import type { Worksheet } from '../../workbook/worksheet';
 import { LAST_ROW } from './area';
-import { MAX_STORED_LENGTH, storedFormula } from './write/formula';
+import { type FileNames, MAX_STORED_LENGTH, storedFormula } from './write/formula';
 
 /** A stored formula that is written the same in several rows, but for the row numbers that move with it. */
 export interface FormulaCopies {
@@ -49,14 +49,13 @@ export class StoredFormulas {
 
   constructor(
     private readonly sheet: Worksheet,
-    /** The name a worksheet has in the file, or null when the workbook has none by that name. */
-    private readonly sheetName: (name: string) => string | null,
+    private readonly names: FileNames,
     /** Whether `HYPERLINK` may be written (see {@link storedFormula}). */
     private readonly mayLink = false,
   ) {}
 
   private stored(input: string): string | null {
-    return storedFormula(input, this.sheetName, this.mayLink);
+    return storedFormula(input, this.names, { mayLink: this.mayLink });
   }
 
   /** The formula `input` of the cell at `row`, `col`, or null when the format cannot hold it. */
@@ -86,9 +85,10 @@ export class StoredFormulas {
 /** The formula of a run as copies of its first, when `own`, further down at `row`, is one. */
 function copiesOf({ first, row: start }: KnownRun, row: number, own: string): FormulaCopies | null {
   const copies = { row: start, template: compileTemplate(`=${first}`) };
-  const { parsed, slotRows } = copies.template;
+  const { parsed, slotRows, names } = copies.template;
   const longest = first!.length + slotRows.length * MAX_ROW_DIGITS;
-  return parsed.ok && row > start && longest <= MAX_STORED_LENGTH && formulaAt(copies, row) === own
+  // A formula with names, or functions stored with a prefix, is written out in every cell.
+  return parsed.ok && !names && row > start && longest <= MAX_STORED_LENGTH && formulaAt(copies, row) === own
     ? copies
     : null;
 }

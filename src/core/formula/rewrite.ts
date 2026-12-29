@@ -81,6 +81,8 @@ export interface SheetRewriteOptions {
    * so leads on to the cell that is as far away as before.
    */
   onlyFixed?: 'row' | 'col' | 'both';
+  /** What is put before a reference without a worksheet (`Data!`). */
+  homePrefix?: string;
 }
 
 /** The parts of `maps` for references fixed with `$` along `axis` (see {@link SheetRewriteOptions.onlyFixed}). */
@@ -124,7 +126,7 @@ function fixedMaps(
  * formulas, so what holds for all of them is worked out once, here.
  */
 export function refRewriter(allMaps: RefMaps, sheetOpts: SheetRewriteOptions = {}): (src: string) => string {
-  const { homeSheet = null, shouldMapCoords, mapSheet, onlyFixed } = sheetOpts;
+  const { homeSheet = null, shouldMapCoords, mapSheet, onlyFixed, homePrefix } = sheetOpts;
   const maps = onlyFixed ? fixedMaps(allMaps, onlyFixed) : allMaps;
   const moves = Object.values(maps).some((map) => map !== undefined);
   const movesHome = moves && (shouldMapCoords?.(homeSheet) ?? true);
@@ -143,7 +145,7 @@ export function refRewriter(allMaps: RefMaps, sheetOpts: SheetRewriteOptions = {
     for (let k = 0; k < count; k++) {
       const { sheet, start, cell, ranges } = refs[k];
       const own = (sheet === null ? movesHome : movesOn(sheet)) ? maps : STILL;
-      const prefix = sheet === null ? undefined : prefixOf(sheet);
+      const prefix = sheet === null ? homePrefix : prefixOf(sheet);
       const coords = ranges ? rangeCoords(refs[k], refs[k + 1], own) : cellCoords(refs[k], own);
       if (ranges) k += 1;
       const { end } = refs[k];
@@ -156,7 +158,7 @@ export function refRewriter(allMaps: RefMaps, sheetOpts: SheetRewriteOptions = {
   };
 
   return (src) => {
-    if (!isFormula(src) || (!movesHome && !src.includes('!'))) {
+    if (!isFormula(src) || (!movesHome && homePrefix === undefined && !src.includes('!'))) {
       return src;
     }
     const plain = plainRefs(src);
@@ -187,7 +189,7 @@ export function refRewriter(allMaps: RefMaps, sheetOpts: SheetRewriteOptions = {
         i = j + 1; // a function name, never a reference
         continue;
       }
-      const prefix = qualifier ? prefixOf(qualifier.name, qualifier.last) : undefined;
+      const prefix = qualifier ? prefixOf(qualifier.name, qualifier.last) : homePrefix;
       const occurrence = matchOccurrence(tokens, j, follows(qualifier) ? maps : STILL);
       if (!occurrence) {
         // Not a reference occurrence; skip just the head token so a stray

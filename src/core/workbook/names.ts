@@ -75,6 +75,19 @@ export class NameBook implements SheetNames {
     );
   }
 
+  /**
+   * What `name` stands for in the formulas of the worksheet `sheetId`, `sheet`
+   * being written before it; null when it cannot be worked out.
+   */
+  standsFor(name: string, sheetId: string | null, sheet?: string): AstNode | null {
+    if (!this.find(name, sheetId, sheet)) {
+      return null;
+    }
+    const named: AstNode = { kind: 'named', name, ...(sheet === undefined ? {} : { sheet }) };
+    const bound = bindNames(named, this, { sheetId, row: 0, col: 0 });
+    return bound.unknown ? null : bound.ast;
+  }
+
   /** The cells `named` stands for in a formula of the worksheet `sheetId`, in `cell`; null for anything but cells. */
   cellsOf(named: AstNode, sheetId: string, cell: FormulaCell = { row: 0, col: 0 }): RefArea | null {
     return writtenArea(bindNames(named, this, { sheetId, ...cell }).ast);

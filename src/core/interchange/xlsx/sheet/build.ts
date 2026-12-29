@@ -12,7 +12,7 @@
 import { MAX_SPILL_ANCHORS, MAX_SPILL_CELLS } from '../../../formula/spill';
 import type { FormulaValue } from '../../../formula/value';
 import { pictureValue, valuePicture } from '../../../formula/picture-value';
-import { isFormula, parseFormula } from '../../../formula';
+import { isFormula } from '../../../formula';
 import { CellMemo } from '../../../workbook/cell/memo';
 import { SparseCellMap } from '../../../workbook/sparse-cell-map';
 import type { CellStyle } from '../../../workbook/cell/style';
@@ -29,7 +29,7 @@ import { type Area, cellCount, LAST_ROW, readArea } from '../area';
 import { inputOf, needsQuoting } from '../cell-input';
 import { serialFrom1904, showsDay } from '../days-1904';
 import { FormulaReader } from '../formula-fill';
-import type { FormulaScope, FormulaTranslation } from '../read/formula';
+import { type FormulaScope, type FormulaTranslation, parseTranslated } from '../read/formula';
 import type { LossLog } from '../losses';
 import { buttonsBefore, OutlineReader } from '../outline';
 import type { RawCell, RawFormula, RawRow, RawSheet, SheetHandler } from '../read/sheet';
@@ -171,7 +171,7 @@ export class SheetBuilder implements SheetHandler {
 
   constructor(
     private readonly book: BookContext,
-    scope: FormulaScope,
+    private readonly scope: FormulaScope,
     /** The worksheet's name in the app. */
     readonly name: string,
   ) {
@@ -387,7 +387,7 @@ export class SheetBuilder implements SheetHandler {
     if (!hasResult && formula.text !== '') {
       const input = `=${formula.text}`;
       // One the app cannot read either is counted with the others of its kind (`result-check.ts`).
-      if (parseFormula(input).ok) {
+      if (parseTranslated(input, this.scope).ok) {
         this.book.losses.add('formulaUncomputed', this.name, row, col);
       }
       return input;

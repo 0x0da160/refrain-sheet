@@ -26,8 +26,8 @@ export interface ValidationsContext {
   prefix: string;
   /** What the rules of the file are read by. */
   source: ValidationSource;
-  /** A formula as the file stores it, or null. */
-  stored: FormulaTarget['stored'];
+  /** What formulas may refer to there. */
+  names: FormulaTarget['names'];
 }
 
 /** A rule of the file. */
@@ -134,7 +134,7 @@ export function patchValidations(
   tail: SheetTail,
   before: readonly CellValidation[],
   sheet: Worksheet,
-  { prefix, source, stored }: ValidationsContext,
+  { prefix, source, names }: ValidationsContext,
   lost: (area: Area) => void,
 ): void {
   const now = sheet.validations;
@@ -182,7 +182,7 @@ export function patchValidations(
     const left = at === null ? leftOf(areas) : at < 0 ? [] : own[at];
     return left.length === 0 ? null : listOf(left) === listOf(areas) ? xml : withAreas(xml, areas, left);
   });
-  const target = { stored, sheet: sheet.name, daysIn: source.date1904 ? daysOn(sheet) : undefined };
+  const target = { names, sheet: sheet.name, daysIn: source.date1904 ? daysOn(sheet) : undefined };
   const inFile = ownAreas(before.map(areasInFile));
   before.forEach((rule, at) => {
     const isGone = !places.includes(at) && !known.includes(at) && inFile[at].length > 0;

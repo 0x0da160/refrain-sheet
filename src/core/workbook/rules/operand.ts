@@ -7,6 +7,7 @@ import { type AstNode, isFormula, parseFormula, shiftFormulaRefs } from '../../f
 import { serialToParts } from '../../formula/date';
 import { momentFromText, numberFromText } from '../../formula/text-number';
 import { type FormulaValue, literalToValue, MAX_FORMULA_LENGTH } from '../../formula/value';
+import type { Worksheet } from '../worksheet';
 
 /**
  * A value a rule compares with, as a person types it into a cell: a number,
@@ -100,6 +101,12 @@ export function momentOperand(kind: 'date' | 'time', serial: number): Operand {
   return texts.find((text) => momentFromText(text) === serial) ?? number;
 }
 
+/** What the rules for ranges ask of the workbook about the names in their formulas. */
+export interface NamedFormulas {
+  /** `ast`, `rows` rows further down at `row`, `col`, with what its defined names stand for in their place. */
+  withNames(sheet: Worksheet, ast: AstNode, rows: number, row: number, col: number): AstNode;
+}
+
 /** Parsed formulas by their text, one for each column they were moved to. */
 const parsed = new Map<string, Map<number, AstNode | null>>();
 /** Formulas kept at most before the parsed ones are dropped: more than the rules of any real workbook. */
@@ -108,7 +115,7 @@ const MAX_KEPT = 5000;
 /**
  * The formula `src` of a rule as it is `cols` columns to the right of the
  * rule's first cell, or null when it cannot be read. How many rows it moves
- * is for the evaluation to say (`evaluateAst`).
+ * is for the evaluation to say (`evaluateAst`), and what its names stand for.
  */
 export function movedAst(src: string, cols: number): AstNode | null {
   let byColumn = parsed.get(src);
@@ -121,7 +128,7 @@ export function movedAst(src: string, cols: number): AstNode | null {
   }
   let ast = byColumn.get(cols);
   if (ast === undefined) {
-    const result = parseFormula(cols === 0 ? src : shiftFormulaRefs(src, 0, cols));
+    const result = parseFormula(cols === 0 ? src : shiftFormulaRefs(src, 0, cols), () => true);
     ast = result.ok ? result.ast : null;
     byColumn.set(cols, ast);
   }

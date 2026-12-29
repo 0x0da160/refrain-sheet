@@ -15,7 +15,7 @@ import {
 import type { Worksheet } from '../worksheet';
 import { compares, hasText, holds, isInPeriod, saysYes } from './match';
 import { isRepeatable, RuleFacts, type RuleNumbers } from './numbers';
-import { movedAst, operandValue } from '../rules/operand';
+import { movedAst, type NamedFormulas, operandValue } from '../rules/operand';
 import {
   type CellConditionalFormat,
   type ConditionalStyle,
@@ -31,7 +31,7 @@ import { barOf, type CellBar, iconFor, scaleColor } from './scale';
 import { stylesTogether } from './style';
 
 /** What the engine asks of the workbook. */
-export interface FormatHost {
+export interface FormatHost extends NamedFormulas {
   evaluate(sheet: Worksheet, row: number, col: number): FormulaValue;
   /** Rows `top..bottom` of a column at once; null outside the worksheet. */
   column(sheet: Worksheet, col: number, top: number, bottom: number): ColumnData | null;
@@ -227,7 +227,10 @@ export class ConditionalFormats {
       return operandValue(operand);
     }
     const ast = movedAst(operand, col - cf.left);
-    return ast ? this.host.evaluateFormula(sheet, ast, row - cf.top, row, col) : errorValue('#ERROR!');
+    const rows = row - cf.top;
+    return ast
+      ? this.host.evaluateFormula(sheet, this.host.withNames(sheet, ast, rows, row, col), rows, row, col)
+      : errorValue('#ERROR!');
   }
 
   /** The limits of a scale as numbers, or null when one of them is none. */

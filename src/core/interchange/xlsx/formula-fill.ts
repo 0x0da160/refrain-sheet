@@ -90,7 +90,7 @@ export function translatePlain(
   if (!whole.ok) {
     return whole;
   }
-  return { ...whole, src: withOneCells(whole.src, row, col) };
+  return { ...whole, src: withOneCells(whole.src, row, col, whole.named ? scope.kept : undefined) };
 }
 
 export class FormulaReader {

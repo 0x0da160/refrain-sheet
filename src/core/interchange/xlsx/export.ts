@@ -12,6 +12,7 @@
  */
 import { DEFAULT_DISPLAY_LANGUAGE, type DisplayLanguageId } from '../../workbook/display-language';
 import type { RsfDocument } from '../../rsf/document';
+import { StoredNames } from './write/names';
 import type { SheetImage } from '../../workbook/sheet/images';
 import type { Worksheet } from '../../workbook/worksheet';
 import type { SliceOptions } from '../../scheduler';
@@ -105,6 +106,7 @@ export async function exportWorkbook(
     }
   });
   const book = new WorkbookWriter(names, options.font, doc.displayLanguage);
+  const fileNames = new Map(doc.sheets.map((sheet, i) => [sheet.name.trim().toLowerCase(), names[i]]));
   const toPng = options.toPng ?? (() => Promise.resolve(null));
   const ctx: GridWriteContext = {
     doc,
@@ -114,8 +116,10 @@ export async function exportWorkbook(
     values: options.values,
     pictures: new WrittenPictures(doc.images, book.pack, toPng),
     counts: { drawing: 0, chart: 0, comments: 0, table: 0 },
-    tableNames: new TableNames(),
+    names: new StoredNames(doc.names, (name) => fileNames.get(name.trim().toLowerCase()) ?? null),
+    tableNames: new TableNames(doc.names.list.map(({ name }) => name)),
   };
+  writeNames(ctx);
   try {
     return (await writeSheets(ctx, options))
       ? {
@@ -128,6 +132,25 @@ export async function exportWorkbook(
       : null;
   } finally {
     ctx.book.dispose();
+  }
+}
+
+/** Write the defined names the file can have. */
+function writeNames({ doc, book, names, losses }: GridWriteContext): void {
+  for (const own of doc.names.list) {
+    const formula = names.textOf(own);
+    if (formula === null) {
+      losses.add('definedName');
+    } else {
+      const { name, sheetId, comment, hidden } = own;
+      book.define({
+        name,
+        sheet: sheetId === null ? null : doc.sheetIndex(sheetId),
+        formula,
+        comment,
+        hidden,
+      });
+    }
   }
 }
 

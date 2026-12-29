@@ -172,7 +172,8 @@ export async function planXlsxEdit(
     collected.sheets.some(({ from, tables }) => from !== null && tables.changes.some(isReshaped));
   const isHidden = ({ sheet, from }: Collected['sheets'][number]): boolean =>
     sheet.hidden !== (from !== null && original.sheets[from].hidden);
-  if (edits.size === 0 && !moves && !collected.sheets.some(isHidden)) {
+  const renamed = entries.some(({ ops }) => ops.some(({ type }) => type === 'names'));
+  if (edits.size === 0 && !moves && !renamed && !collected.sheets.some(isHidden)) {
     const same = saved(original.bytes, original.held);
     return { losses: log.list(), possible: true, write: () => Promise.resolve(same) };
   }
@@ -189,7 +190,7 @@ export async function planXlsxEdit(
     return null;
   }
   const held = moves ? heldNow(original.held, collected) : original.held;
-  const retyped = moves || changesResults(doc, edits);
+  const retyped = moves || renamed || changesResults(doc, edits);
   if (retyped) {
     addHeld(edits, sheets, held);
   }

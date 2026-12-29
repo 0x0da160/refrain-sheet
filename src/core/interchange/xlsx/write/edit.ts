@@ -4,7 +4,7 @@
  * worksheet by worksheet, so the user can be told what will not come out as
  * the app shows it, and then written.
  */
-import { EMPTY_VALUE, type FormulaValue, isFormula, parseFormula } from '../../../formula';
+import { EMPTY_VALUE, type FormulaValue, isFormula } from '../../../formula';
 import { pictureOfInput } from '../../../formula/picture-value';
 import { sliceTimer } from '../../../scheduler';
 import { dateTextSerial, readsOtherwise } from '../../../workbook/cell/number-format';
@@ -33,13 +33,9 @@ import { type FeatureEdit, patchFeatures } from '../patch/features';
 import { FormatChanges, WRAPPED } from '../format-change';
 import { formulaAt, StoredFormulas } from '../formula-copies';
 import { translatePlain } from '../formula-fill';
-import {
-  type FormulaScope,
-  type FormulaTranslation,
-  type TableInfo,
-  translateFormula,
-} from '../read/formula';
+import { type FormulaTranslation, parseTranslated, translateFormula } from '../read/formula';
 import { STORED_ERRORS } from './formula';
+import { type NameInFile, StoredNames } from './names';
 import { type HiddenChange, rowVisibility } from '../hidden-change';
 import { LossLog, XLSX_IMPORT_LOSSES, type XlsxEditLossKind } from '../losses';
 import type { ReadNumberFormat } from '../number-format';
@@ -52,7 +48,9 @@ import { heightNeeded } from '../row-fit';
 import { cutText, typedCell } from './typed-cell';
 import { APP_COL_WIDTH, points } from '../sheet/frame';
 import { type ArrayRange, readLayout, type SheetLayout } from '../sheet/layout';
+import { changedNames, usesDeleted } from '../patch/names';
 import { PivotSources } from '../patch/pivot-sources';
+import { AppScopes } from '../patch/scopes';
 import { type CellEdit, patchSheetPart } from '../patch/sheet';
 import { readGeometry } from '../sheet/geometry';
 import { MAX_COL_INDEX } from '../read/sheet';
@@ -64,10 +62,9 @@ import { readStyles, type StyleSheet } from '../read/styles';
 import { TableParts } from '../patch/tables';
 import {
   recalculatedOnOpening,
-  type SheetName,
   unselected,
   withHiddenSheets,
-  withSheetNames,
+  withNames,
   withWindow,
 } from '../patch/workbook';
 import { asWorksheet, needsCells, patchChartSheet, WORKSHEET_TYPE } from '../patch/chart-sheet';
@@ -97,10 +94,15 @@ export class EditWriter {
   private readonly changes = new FormatChanges();
   /** The shared strings made of parts, once a cell with one gets another font. */
   private rich: ReadonlySet<number> | null = null;
-  /** What the names that the format reserves stand for now. */
-  private readonly names: SheetName[] = [];
+  /** The names that stand for something else now, those the format reserves among them. */
+  private readonly names: NameInFile[] = [];
+  /** The defined names of the app as formulas of the file use them. */
+  private readonly storedNames: StoredNames;
+  private readonly scopes: AppScopes;
   /** Whether a cell gets another content, which formulas may read. */
   private retyped = false;
+  /** Whether a defined name stands for something else, so that any formula may. */
+  private renamed = false;
   private readonly pause = sliceTimer();
   private readonly fileNames: ReadonlyMap<string, string>;
   /** The worksheets of the file as it is rearranged, by the app's. */
@@ -132,6 +134,11 @@ export class EditWriter {
     this.fileNames = new Map(
       sheets.map((sheet, i) => [sheet.name.trim().toLowerCase(), book.sheets[i].fileName]),
     );
+    this.scopes = new AppScopes(doc, book, sheets);
+    this.storedNames = new StoredNames(
+      doc.names,
+      (name) => this.fileNames.get(name.trim().toLowerCase()) ?? null,
+    );
   }
 
   /** A writer into `bytes` with the changes `patch` already holds, or null when it is not the file it seemed. */
@@ -158,7 +165,8 @@ export class EditWriter {
   /** Work out what is written; false when a part of the file cannot be read as text. */
   async plan(edits: Map<Worksheet, SheetEdit>): Promise<boolean> {
     this.addIndirect(edits);
-    this.retyped = this.moved !== null || changesResults(this.doc, edits);
+    this.planNames();
+    this.retyped = this.moved !== null || this.renamed || changesResults(this.doc, edits);
     for (const [sheet, { cells, styles, now, shown, features }] of edits) {
       const plan = await this.planOf(sheet);
       if (!plan) {
@@ -203,13 +211,13 @@ export class EditWriter {
   private addIndirect(edits: Map<Worksheet, SheetEdit>): void {
     for (const [place, lines] of this.moved?.indirect ?? []) {
       const sheet = this.sheets[place];
-      const scope = this.scopeOf(sheet);
+      const scope = this.scopes.on(sheet);
       const known = edits.get(sheet);
       const cells = known?.cells ?? new Map<number, Map<number, string>>();
       for (const [row, line] of lines) {
         for (const [col, stored] of line) {
           const input = sheet.getValue(row, col);
-          const isRead = isFormula(input) && parseFormula(input).ok;
+          const isRead = isFormula(input) && parseTranslated(input, scope).ok;
           const isKept = (read: FormulaTranslation): boolean => read.ok && read.src === input;
           const kept =
             !isRead ||
@@ -226,21 +234,14 @@ export class EditWriter {
     }
   }
 
-  /** What formulas of the file on `sheet` may refer to, by the names the app has for the worksheets. */
-  private scopeOf(sheet: Worksheet): FormulaScope {
-    const { book, sheets } = this;
-    const { scope } = this.inFile.get(sheet)!;
-    const byFile = new Map(book.sheets.map(({ fileName }, i) => [fileName.toLowerCase(), sheets[i].name]));
-    const byRead = new Map(book.sheets.map(({ name }, i) => [name, sheets[i].name]));
-    const now = (table: TableInfo | null): TableInfo | null =>
-      table && { ...table, sheet: byRead.get(table.sheet) ?? table.sheet };
-    return {
-      sheet: sheet.name,
-      sheetName: (name) => byFile.get(name.toLowerCase()) ?? null,
-      definedName: (name) => scope.definedName(name),
-      table: (name) => now(scope.table(name)),
-      tableAt: (row, col) => now(scope.tableAt(row, col)),
-    };
+  /** Find the defined names that are not in the file as the app has them. */
+  private planNames(): void {
+    const { doc, patch, book, sheets, scopes, inFile, storedNames: stored, losses } = this;
+    const placeOf = (id: string): number | null => inFile.get(doc.sheetById(id)!)?.index ?? null;
+    const pack = patch.view();
+    const changed = changedNames({ doc, pack, book, sheets, scopes, placeOf, stored, losses });
+    this.names.push(...changed);
+    this.renamed = changed.length > 0;
   }
 
   /**
@@ -349,7 +350,7 @@ export class EditWriter {
       doc: this.doc,
       sheet,
       inFile: this.inFile.get(sheet)!,
-      scope: this.scopeOf(sheet),
+      scope: this.scopes.on(sheet),
       date1904: this.book.date1904,
       xml,
       read: this.read,
@@ -371,6 +372,7 @@ export class EditWriter {
         return stored && formulaAt(stored, row);
       },
       sheetName: (id) => this.nameInFile(id),
+      names: this.storedNames.on(sheet.id),
       lose: (kind, row, col) => this.losses.add(kind, sheet.name, row, col),
     });
     plan.tail = tail;
@@ -417,11 +419,7 @@ export class EditWriter {
       tail: null,
       now: null,
       stale: [],
-      formulas: new StoredFormulas(
-        sheet,
-        (name) => this.fileNames.get(name.trim().toLowerCase()) ?? null,
-        true,
-      ),
+      formulas: new StoredFormulas(sheet, this.storedNames.on(sheet.id), true),
       headers: new Map(),
       totals: [],
     };
@@ -578,7 +576,7 @@ export class EditWriter {
   /** Find the formulas that read what is written, and the arrays among them. */
   private async planResults(edits: ReadonlyMap<Worksheet, SheetEdit>): Promise<boolean> {
     for (const { sheet, ...area } of this.retyped
-      ? formulasReached(this.doc, edits, this.moved !== null)
+      ? formulasReached(this.doc, edits, this.moved !== null || this.renamed)
       : []) {
       const plan = await this.planOf(sheet);
       if (!plan) {
@@ -607,7 +605,9 @@ export class EditWriter {
     const value = cutText(this.doc.evaluateInSheet(sheet, row, col));
     const isOwn =
       value.type === 'error' &&
-      (value.code === '#NAME?' || (value.code in STORED_ERRORS && value.code !== '#CYCLE!'));
+      (value.code === '#NAME?'
+        ? !usesDeleted(sheet.getValue(row, col), this.names)
+        : value.code in STORED_ERRORS && value.code !== '#CYCLE!');
     return isOwn ? null : value;
   }
 
@@ -749,7 +749,7 @@ export class EditWriter {
       this.book.sheets.map(({ path }) => path),
       {
         doc: this.doc,
-        scope: this.scopeOf(this.sheets[0]),
+        scope: this.scopes.on(this.sheets[0]),
         isChanged: (sheet, row, col) => {
           const { writes, stale } = this.plans.get(sheet) ?? {};
           return writes?.get(row)?.has(col) || stale?.some((area) => contains(area, row, col)) || false;
@@ -768,7 +768,7 @@ export class EditWriter {
     );
     const hidden = new Map(this.sheets.map((sheet, i) => [this.book.sheets[i].index, sheet.hidden]));
     const listed = withHiddenSheets(xml, hidden);
-    const named = this.names.length > 0 ? withSheetNames(listed, this.names) : listed;
+    const named = this.names.length > 0 ? withNames(listed, this.names) : listed;
     const shown = viewed && named !== null ? withWindow(named) : named;
     return shown !== null && this.hasFormulas && this.retyped ? recalculatedOnOpening(shown) : shown;
   }

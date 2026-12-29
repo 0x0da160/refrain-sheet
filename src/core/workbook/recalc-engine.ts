@@ -149,16 +149,11 @@ export class RecalcEngine {
     evaluate: (sheet, row, col) => this.evaluate(sheet, row, col),
     column: (sheet, col, top, bottom) =>
       this.settledContext(sheet).readColumn?.(undefined, col, top, bottom) ?? null,
+    withNames: (sheet, ast, rows, row, col) => this.host.names.inRule(ast, sheet.id, row, col, rows),
     evaluateFormula: (sheet, ast, rows, row, col) =>
-      evaluateAst(this.host.names.inRule(ast, sheet.id, row, col, rows), this.settledContext(sheet), rows, {
-        row,
-        col,
-      }),
+      evaluateAst(ast, this.settledContext(sheet), rows, { row, col }),
     evaluateCells: (sheet, ast, rows, row, col) =>
-      evaluateCells(this.host.names.inRule(ast, sheet.id, row, col, rows), this.settledContext(sheet), rows, {
-        row,
-        col,
-      }),
+      evaluateCells(ast, this.settledContext(sheet), rows, { row, col }),
     display: (sheet, row, col) => this.host.getSheetDisplayValue(sheet.id, row, col),
     today: () => todaySerial(this.nowFor()),
     // Counted apart from the workbook's changes: a recalculation alone can change a result too.

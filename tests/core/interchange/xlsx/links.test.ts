@@ -123,8 +123,8 @@ describe('the links of an .xlsx file', () => {
         'B4=#Gone!A1',
         'C4=#S!D4',
       ],
-      // The name itself is told of; the link has the cells it stands for.
-      losses: ['definedName: 1'],
+      // A link to a name has the cells the name stands for.
+      losses: [],
     });
   });
 

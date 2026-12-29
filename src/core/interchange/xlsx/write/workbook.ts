@@ -8,6 +8,7 @@ import { sliceTimer } from '../../../scheduler';
 import type { DisplayLanguageId } from '../../../workbook/display-language';
 import type { Area } from '../area';
 import { CellPictures } from './cell-pictures';
+import { type DefinedNameElement, newDefinedName } from './names';
 import { PackageWriter } from './package';
 import { SharedStrings, STRINGS_HEAD } from './shared-strings';
 import { CoreSheetWriter } from './sheet-core';
@@ -15,7 +16,7 @@ import { absoluteArea, ColumnWidths, FONT_SIZE, type SheetOutput } from '../shee
 import { SheetWriter } from './sheet';
 import { digitWidth } from '../sizes';
 import { type SheetDefaults, StyleTable } from './styles';
-import { escapeXml, RELATIONSHIP_NS, SPREADSHEET_NS, tag } from '../xml';
+import { RELATIONSHIP_NS, SPREADSHEET_NS, tag } from '../xml';
 import type { PackedPart } from '../zip';
 
 const WORKBOOK = 'xl/workbook.xml';
@@ -102,7 +103,12 @@ export class WorkbookWriter {
 
   /** {@link name} for what `formula` says. */
   nameFormula(name: string, index: number, formula: string, hidden = false): void {
-    this.definedNames.push(tag('definedName', { name, localSheetId: index, hidden }, escapeXml(formula)));
+    this.define({ name, sheet: index, formula, hidden });
+  }
+
+  /** Give the file a defined name. */
+  define(name: DefinedNameElement): void {
+    this.definedNames.push(newDefinedName(name));
   }
 
   /** The finished file, opening on worksheet `active`; `hidden` tells the worksheets that are not shown. */

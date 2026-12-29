@@ -34,6 +34,8 @@ export const MAX_NAME_LENGTH = 255;
 const NAME = /^[\p{L}_\\][\p{L}\p{M}\p{N}_.?\\\u30FC]*$/u;
 /** What reads as a cell by its numbers: `R1C1`, `R`, `C5`. */
 const BY_NUMBER = /^(?:R\d*C?\d*|C\d*)$/i;
+/** What an `.xlsx` file has for itself: `_xlnm.Print_Area`, `_xlfn.XLOOKUP`. */
+const OF_FILES = /^_xl[a-z]+\./i;
 
 /** Whether `name` can be one: it reads as nothing else in a formula. */
 export function isNameText(name: string): boolean {
@@ -44,6 +46,7 @@ export function isNameText(name: string): boolean {
     !name.includes('..') &&
     !parseRefEx(name) &&
     !BY_NUMBER.test(name) &&
+    !OF_FILES.test(name) &&
     !/^(?:TRUE|FALSE)$/i.test(name)
   );
 }

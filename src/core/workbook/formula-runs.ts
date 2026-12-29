@@ -262,6 +262,7 @@ export class FormulaRunIndex {
     this.columns = null;
     this.last = [];
     this.edits = 0;
+    this.boundAt = -1;
     this.strays.clear();
   }
 

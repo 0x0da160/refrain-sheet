@@ -32,7 +32,8 @@ import { mergeCells } from './merges';
 import { rowBreaksInFile } from './page-breaks';
 import { pagePictureShapes } from './page-pictures';
 import type { WrittenPictures } from './pictures';
-import { storedFormula } from './formula';
+import type { FileNames } from './formula';
+import type { StoredNames } from './names';
 import { laterSparklines, sparklineGroups } from '../sparkline/write';
 import { dataValidations } from './validations';
 import { conditionalFormats } from '../conditional/write';
@@ -62,6 +63,8 @@ export interface GridWriteContext {
   active: string;
   /** Parts named so far, by kind, so every one gets a number of its own. */
   counts: { drawing: number; chart: number; comments: number; table: number };
+  /** The defined names the file has. */
+  names: StoredNames;
   /** Gives the tables of the file their names. */
   tableNames: TableNames;
 }
@@ -91,8 +94,8 @@ class GridWriter {
   private readonly outline: SheetFrame['outline'];
   private readonly spills: boolean;
   private readonly formulas: StoredFormulas;
-  /** The names of the worksheets in the file, by the ones in the app without their case. */
-  private readonly sheetNames: ReadonlyMap<string, string>;
+  /** What its formulas may refer to in the file. */
+  private readonly names: FileNames;
   /** The tables the file has as tables, and those whose cells only look like one there. */
   private readonly tables: readonly WrittenTable[];
   private readonly flat: FlatTables;
@@ -116,8 +119,8 @@ class GridWriter {
     }
     this.out = book.sheet({ font: look.font, wrap: look.wrap }, look.colWidths ?? []);
     this.spills = doc.hasSpills(sheet.id);
-    this.sheetNames = new Map(doc.sheets.map((s, i) => [s.name.trim().toLowerCase(), book.names[i]]));
-    this.formulas = new StoredFormulas(sheet, this.nameInFile);
+    this.names = ctx.names.on(sheet.id);
+    this.formulas = new StoredFormulas(sheet, this.names);
     this.filtered = filteredRows(ctx.doc, sheet);
     this.outline =
       sheet.rowGroups === NO_GROUPS && sheet.colGroups === NO_GROUPS
@@ -133,9 +136,6 @@ class GridWriter {
     this.flat = new FlatTables(flat, sheet, this.filtered);
     this.headers = headerTexts(this.tables);
   }
-
-  private readonly nameInFile = (name: string): string | null =>
-    this.sheetNames.get(name.trim().toLowerCase()) ?? null;
 
   private isHidden(row: number): boolean {
     return this.filtered.has(row) || spanAt(this.sheet.hiddenRows, row) !== null;
@@ -192,13 +192,12 @@ class GridWriter {
       book.nameFormula('_xlnm.Print_Titles', index, titles);
     }
     const { styles } = book;
-    const stored = (formula: string): string | null => storedFormula(formula, this.nameInFile);
     const formats = conditionalFormats(
       sheet.conditionalFormats,
       {
         differentialIndex: (style) => styles.differentialIndex(style),
         differential: (style) => styles.differential(style),
-        stored,
+        names: this.names,
         sheet: sheet.name,
       },
       index,
@@ -209,10 +208,10 @@ class GridWriter {
       this.filter(),
       mergeCells(sheet.merges),
       formats.main,
-      dataValidations(sheet.validations, { stored, sheet: sheet.name }, lost('validation')),
+      dataValidations(sheet.validations, { names: this.names, sheet: sheet.name }, lost('validation')),
       // `HYPERLINK` is written as its value (`formula.ts`), so where it leads now goes with that.
       hyperlinks(withLinks(linksOfFormulas(ctx.doc, sheet), sheet.links), {
-        sheetName: this.nameInFile,
+        sheetName: this.names.sheet,
         relate: (addresses) =>
           new Map(addresses.map((to) => [to, book.pack.relateExternal(path, 'hyperlink', to)])),
         lose: lost('hyperlink'),
@@ -224,7 +223,7 @@ class GridWriter {
     ];
     const sparklines = sparklineGroups(
       sheet.sparklines,
-      { sheet: sheet.name, sheetName: this.nameInFile },
+      { sheet: sheet.name, sheetName: this.names.sheet },
       lost('sparkline'),
     );
     const later = formats.later + laterSparklines(sparklines);
@@ -498,7 +497,7 @@ class GridWriter {
 
   /** Relate the drawing to where a click on `object` leads. */
   private linkOf({ link, row, col }: SheetObject, drawing: string): Pick<ObjectParts, 'link'> {
-    const target = link && linkTarget(link, this.nameInFile);
+    const target = link && linkTarget(link, this.names.sheet);
     if (target === null) this.ctx.losses.add('hyperlink', this.sheet.name, row, col);
     return target ? { link: this.ctx.book.pack.relateLink(drawing, target) } : {};
   }

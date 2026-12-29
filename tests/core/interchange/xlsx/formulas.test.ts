@@ -30,6 +30,7 @@ const SCOPE: FormulaScope = {
   definedName: (name) => NAMES[name.toLowerCase()] ?? null,
   table: (name) => (name.toLowerCase() === 'orders' ? TABLE : null),
   tableAt: (row, col) => (row <= TABLE.bottom && col <= TABLE.right ? TABLE : null),
+  kept: () => null,
 };
 const read = (src: string, row = 2, col = 0): string => {
   const result = translateFormula(src, SCOPE, row, col);
@@ -132,7 +133,7 @@ describe('formulas read from a file', () => {
 describe('formulas written to a file', () => {
   const names: Record<string, string> = { data: 'Data', 売上: '売上 (2)', "it's": "it's" };
   const write = (src: string): string | null =>
-    storedFormula(src, (name) => names[name.toLowerCase()] ?? null);
+    storedFormula(src, { sheet: (name) => names[name.toLowerCase()] ?? null, isName: () => false });
 
   it.each([
     ['=SUM(A1:B2)', 'SUM(A1:B2)'],
@@ -207,7 +208,8 @@ describe('formulas written to a file', () => {
   });
 
   it('writes HYPERLINK, and nothing else that connects, only where that is allowed', () => {
-    const allowed = (src: string): string | null => storedFormula(src, () => null, true);
+    const allowed = (src: string): string | null =>
+      storedFormula(src, { sheet: () => null, isName: () => false }, { mayLink: true });
     expect(allowed('=IF(A1>0,hyperlink("https://example.com/?"&A1,"x"),1)')).toBe(
       'IF(A1>0,HYPERLINK("https://example.com/?"&A1,"x"),1)',
     );

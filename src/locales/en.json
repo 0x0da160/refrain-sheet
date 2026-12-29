@@ -1911,7 +1911,7 @@
   "dialog.names.meaningHint": "Cells, a number, a text or a formula, such as `=Sheet1!$B$2:$B$90` or `0.1`",
   "dialog.names.useSelection": "Use Selected Cells",
   "dialog.names.relative": "References without `$` move with the cell the name is used in. They are shown as they are in {cell}.",
-  "dialog.names.scope": "Counts in",
+  "dialog.names.scope": "Available in",
   "dialog.names.scopeFile": "The whole file",
   "dialog.names.comment": "Note (optional)",
   "dialog.names.add": "Add Name",

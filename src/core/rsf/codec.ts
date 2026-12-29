@@ -56,9 +56,8 @@ const HEADER_SIZE = 8 + HEADER_PAYLOAD_SIZE;
 /** The `format` value every document carries. */
 const RSF_FORMAT_NAME = 'refrain-sheet';
 /**
- * The JSON document version this release writes, or a later one with what a reader
- * of this one would misread (3 some pictures, 4 defined names). Version 1 differs
- * in one key: how cells look is in `styles`, one object for every cell, not in `looks`.
+ * The JSON document version this release writes, or 3 with some pictures and 4 with defined names.
+ * Version 1 differs in one key: how cells look is in `styles`, one object for every cell, not in `looks`.
  */
 export const RSF_FORMAT_VERSION = 2;
 const READABLE_VERSIONS: readonly unknown[] = [1, RSF_FORMAT_VERSION, ...place.LATER_VERSIONS];

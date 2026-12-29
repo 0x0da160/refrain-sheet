@@ -963,7 +963,7 @@ export const STATES = [
       await app.page
         .locator('.side-panel .choice', { hasText: 'Row_total' })
         .locator('button')
-        .nth(1)
+        .first()
         .click();
     },
   },

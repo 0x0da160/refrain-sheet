@@ -309,6 +309,13 @@
   line-height: var(--grid-wrap-line);
 }
 
+/* A row too low for a line of the usual font and the room around it (`fitRow`
+   in src/ui/cell/layout.ts, which also sets the line height for the row). */
+.vgrid-stickyrow.low .vcell,
+.vgrid-row.low .vcell {
+  padding-block: var(--cell-over);
+}
+
 .row-resize-handle {
   position: absolute;
   left: 0;

@@ -112,6 +112,7 @@ export class CellText {
         : 0,
       height: height - metrics.wrapPad(tab),
       line,
+      usual,
       row: isUsual ? null : height,
       wraps: state.wrapCells,
       zoom,

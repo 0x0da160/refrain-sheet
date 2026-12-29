@@ -131,10 +131,14 @@ describe('text that does not fit its cell', () => {
     ]);
     const looks = (row: number): [line: number, room: string] => {
       const { lineHeight, paddingBlock } = cell(row, 0).style;
-      return [Number.parseFloat(lineHeight), paddingBlock];
+      // What a cell does not say of its own it has from its row, or else from the stylesheet.
+      const { style } = cell(row, 0).closest<HTMLElement>('[role="row"]')!;
+      return [
+        Number.parseFloat(lineHeight || style.getPropertyValue('--grid-wrap-line') || '18px'),
+        paddingBlock || style.getPropertyValue('--cell-over'),
+      ];
     };
-    // A row of the usual height is as the stylesheet has it.
-    expect(looks(0)).toEqual([Number.NaN, '']);
+    expect(looks(0)).toEqual([18, '']);
     const at = (row: number, height: number): [line: number, room: string] => {
       commands.setRowHeight(tab, [row], height);
       grid.refresh();
@@ -143,6 +147,7 @@ describe('text that does not fit its cell', () => {
     expect(at(0, 60)).toEqual([18, '']);
     expect(at(0, 21)).toEqual([18, '1px']);
     expect(at(0, 13)).toEqual([12, '0px']);
+    expect(cell(0, 0).style.lineHeight + cell(0, 0).style.paddingBlock).toBe('');
     // Two lines, which come closer to each other, but not into each other.
     expect(at(1, 60)).toEqual([18, '']);
     expect(at(1, 37)).toEqual([18, '0px']);

@@ -53,6 +53,7 @@ describe('surelyFits', () => {
         (_, n) => WORDS[(i * 7 + n * (3 + (i % 5))) % 14],
       ).join('');
       const width = (i * 37) % 200;
+      expect(measure(text), text).toBeLessThanOrEqual(measure.widest!(text));
       if (measure.surelyFits!(text, width)) {
         said += 1;
         expect(measure(text), text).toBeLessThanOrEqual(width);
@@ -62,9 +63,10 @@ describe('surelyFits', () => {
   });
 
   it('leaves text with line breaks and unusual characters to measuring', () => {
-    const { surelyFits } = measurer().measure;
+    const { surelyFits, widest } = measurer().measure;
     for (const text of ['a\nb', 'a\r\nb', 'a\tb', 'é', '𠮷', '㊗', '❤️']) {
       expect(surelyFits!(text, 10_000), JSON.stringify(text)).toBe(false);
+      expect(widest!(text), JSON.stringify(text)).toBe(Infinity);
     }
     expect(surelyFits!('', 0)).toBe(true);
   });

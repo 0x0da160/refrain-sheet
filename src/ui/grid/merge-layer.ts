@@ -15,6 +15,7 @@ import type { Tab } from '../../app/state';
 import { mergesOf } from '../../app/state/merged-cells';
 import type { RowHeightIndex } from '../../core/row-height-index';
 import type { MergedRange } from '../../core/workbook/merged-cells';
+import { fitRow } from '../cell/layout';
 import { el } from '../dom';
 import { setCellWidth } from './narrow-columns';
 import type { GridCore, RenderWindow } from './core';
@@ -119,6 +120,7 @@ export class MergeLayer {
     row.style.height = `${rows.size}px`;
     if (block.bottom > block.top) {
       row.classList.add(this.core.state.wrapCells ? 'wrapped' : 'sized');
+      fitRow(row, height, metrics.wrapLineH(tab), metrics.zoomOf(tab));
     } else {
       this.core.renderer.markRowHeight(tab, row, block.top, height);
     }

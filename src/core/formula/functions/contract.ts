@@ -129,6 +129,17 @@ export interface FormulaBook {
   formulaAt?(sheet: string | undefined, row: number, col: number): string | null;
   /** The text typed in a cell as it is read aloud; empty when a formula gives it, or it is none. */
   spokenAt?(sheet: string | undefined, row: number, col: number): string;
+  /**
+   * What the pivot table at a cell shows as `value` for `items`, each a field
+   * by its name and what it is there; null when it does not show that, or
+   * there is no pivot table.
+   */
+  pivotValue?(
+    sheet: string | undefined,
+    at: FormulaCell,
+    value: string,
+    items: ReadonlyArray<readonly [field: string, item: FormulaValue]>,
+  ): FormulaValue | null;
   /** The names of the worksheets, in order. */
   sheetNames?(): readonly string[];
   /** The cells a defined name stands for, in a formula in `cell`; null when it stands for something else. */
@@ -271,7 +282,11 @@ export function functionGroup(): {
     const call = entry.ofNumbers ? keptWithRange(entry.call) : entry.call;
     // One that is `dynamic` anyway gives arrays for other reasons too.
     const spreading = perCell && {
-      call: calledPerCell(call, perCell, !entry.areas && !entry.volatile && !entry.subtotal),
+      call: calledPerCell(
+        call,
+        perCell,
+        !entry.areas && !entry.volatile && !entry.subtotal && !entry.reaches,
+      ),
       dynamic: true,
       // Worked out once per cell, it gives values.
       areas:

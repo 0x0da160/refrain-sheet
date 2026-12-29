@@ -6,7 +6,7 @@ import { mergeSplitBySort } from '../../core/workbook/merged-cells';
 /**
  * Apply an operation that swaps the workbook's defined names, or one of a worksheet's whole saved settings —
  * its filter, data-validation rules, conditional formats, sparklines, objects, print
- * area, merged cells, links, tables or hidden rows and columns — to its `before` or `after` value.
+ * area, merged cells, links, tables, blocks of pivot tables or hidden rows and columns — to its `before` or `after` value.
  */
 export function applySwapOp(
   doc: RsfDocument,
@@ -24,6 +24,7 @@ export function applySwapOp(
         | 'merges'
         | 'links'
         | 'tables'
+        | 'pivotBlocks'
         | 'hiddenLines'
         | 'lineGroups'
         | 'names';
@@ -62,6 +63,9 @@ export function applySwapOp(
       return;
     case 'tables':
       doc.setTablesOn(op.sheetId, pick(op));
+      return;
+    case 'pivotBlocks':
+      doc.setPivotBlocksOn(op.sheetId, pick(op));
       return;
     case 'hiddenLines':
       doc.setHiddenLinesOn(op.sheetId, op.axis, pick(op));

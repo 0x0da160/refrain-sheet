@@ -36,6 +36,13 @@ describe('cells and references', () => {
     FORMULATEXT(A1) → #N/A
     SHEET() → 1
     SHEETS() → 1
+    INFO("numfile") → 1
+    INFO("System") → "pcdos"
+    INFO("release") → "16.0"
+    INFO("recalc") → "Automatic"
+    INFO("directory") → #N/A
+    INFO("name") → #VALUE!
+    INFO(1/0) → #DIV/0!
     SUM(INDEX(A1:C10,0,2)) → 55
     SUM(INDEX((A1:A3,B1:B4),0,0,2)) → 19.2
     SUM(A1:INDEX(A1:A10,3)) → 10
@@ -81,6 +88,18 @@ describe('texts', () => {
     EXACT("a","A") → FALSE
     PROPER("mary o'neil 2nd") → "Mary O'Neil 2Nd"
     ENCODEURL("a/b c+é") → "a%2Fb%20c%2B%C3%A9"
+    SUM(FILTERXML("<a><b>1</b><b> 2.5 </b></a>","//b")) → 3.5
+    ROWS(FILTERXML("<a><b>1</b><b> 2.5 </b></a>","//b")) → 2
+    FILTERXML("<a k='x y'/>","//@k") → "x y"
+    FILTERXML("<a>2024-02-01</a>","/a") → 45323
+    FILTERXML("<a/>","/a") → ""
+    TEXTJOIN("|",FALSE,FILTERXML("<t><s>"&SUBSTITUTE("b,10,c",",","</s><s>")&"</s></t>","//s[.*0=0 or position()=1]")) → "b|10"
+    FILTERXML("<a>1</a>","//b") → #VALUE!
+    FILTERXML("<a>1</a>","count(//a)") → #VALUE!
+    FILTERXML("<a>1</a>","//a[") → #VALUE!
+    FILTERXML("<a>1<a>","//a") → #VALUE!
+    FILTERXML(1/0,"//a") → #DIV/0!
+    SUM(FILTERXML({"<a>1</a>","<a>2</a>"},"/a")) → 3
     SUBSTITUTE("aaa","a","b",2) → "aba"
     REPT("ab",3) → "ababab"
     TEXTJOIN({",",";"},TRUE,"a","b","c") → "a,b;c"

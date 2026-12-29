@@ -25,6 +25,7 @@ import { type ReadComment, readComments } from './read/comments';
 import { readControls } from './read/controls';
 import { readDrawing, type ReadObject } from './read/drawing';
 import { fileOnly } from './read/file-only';
+import { addPivotBlocks } from './read/pivots';
 import { asWorksheet } from './patch/chart-sheet';
 import type { ObjectPlaces } from './patch/drawing';
 import { LossLog, XLSX_IMPORT_LOSSES, type XlsxFileOnlyKind, type XlsxLoss } from './losses';
@@ -151,6 +152,7 @@ async function readWorkbook(
   for (const loaded of sheets) {
     await yieldToBrowser();
     addMerges(loaded, losses);
+    addPivotBlocks(pack, loaded);
     loaded.builder.decorate(loaded.sheet);
   }
   addFilters(doc, losses, sheets, book.date1904);

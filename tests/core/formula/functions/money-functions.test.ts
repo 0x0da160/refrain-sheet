@@ -89,3 +89,22 @@ describe('securities', () => {
     PRICE(DATE(2018,2,15),DATE(2017,11,15),0.0575,0.065,100,2,0) → #NUM!
   `);
 });
+
+describe('the euro and the currencies it replaced', () => {
+  givesValues(String.raw`
+    EUROCONVERT(1.2,"DEM","EUR") → 0.61
+    EUROCONVERT(1,"FRF","EUR",TRUE,3) → 0.152
+    EUROCONVERT(1,"FRF","EUR",FALSE,3) → 0.15
+    EUROCONVERT(1,"FRF","DEM",TRUE,3) → 0.29728616
+    EUROCONVERT(1,"FRF","DEM",FALSE,3) → 0.3
+    EUROCONVERT(100,"eur","itl") → 193627
+    EUROCONVERT(100,"EUR","PTE") → 20048
+    EUROCONVERT(100,"BEF","LUF",TRUE) → 100
+    EUROCONVERT(12.345,"DEM","DEM") → 12.345
+    EUROCONVERT(-1,"EUR","SIT") → -239.64
+    EUROCONVERT(1,"USD","EUR") → #VALUE!
+    EUROCONVERT(1,"DEM","EUR",TRUE,2) → #VALUE!
+    EUROCONVERT("a","DEM","EUR") → #VALUE!
+    SUM(EUROCONVERT({1,2},"EUR","ATS",TRUE)) → 41.2809
+  `);
+});

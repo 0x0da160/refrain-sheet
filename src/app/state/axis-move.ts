@@ -36,6 +36,11 @@ import {
   shiftLinksForInsert,
   withPlaces,
 } from '../../core/workbook/sheet/links';
+import {
+  movePivotBlocks,
+  shiftPivotBlocksForDelete,
+  shiftPivotBlocksForInsert,
+} from '../../core/pivot/block';
 import { moveTables, shiftTablesForDelete, shiftTablesForInsert } from '../../core/workbook/sheet/tables';
 import { colWidthsAt } from './col-widths';
 import { rewritesOn, rewrittenFormulas } from './structural-rewrites';
@@ -200,7 +205,7 @@ function rangedOps(
   to: number,
 ): { snapshot: Operation[]; placed: Operation[] } {
   const { id: sheetId, validations: rules, conditionalFormats: formats, merges, tables } = sheet;
-  const { printArea: area, pageSetup: pages, sparklines } = sheet;
+  const { printArea: area, pageSetup: pages, sparklines, pivotBlocks: pivots } = sheet;
   const lines = axis === 'row' ? sheet.hiddenRows : sheet.hiddenCols;
   const groups = axis === 'row' ? sheet.rowGroups : sheet.colGroups;
   const dest = to > from ? to - count : to;
@@ -218,6 +223,7 @@ function rangedOps(
       { type: 'merges', before: merges, after: merges, sheetId },
       { type: 'links', before: sheet.links, after: links, sheetId },
       { type: 'tables', before: tables, after: tables, sheetId },
+      { type: 'pivotBlocks', before: pivots, after: pivots, sheetId },
       { type: 'hiddenLines', axis, before: lines, after: lines, sheetId },
       { type: 'lineGroups', axis, before: groups, after: groups, sheetId },
     ],
@@ -274,6 +280,17 @@ function rangedOps(
         type: 'tables',
         before: shiftTablesForInsert(shiftTablesForDelete(tables, axis, from, count), axis, dest, count),
         after: moveTables(tables, axis, from, count, to),
+        sheetId,
+      },
+      {
+        type: 'pivotBlocks',
+        before: shiftPivotBlocksForInsert(
+          shiftPivotBlocksForDelete(pivots, axis, from, count),
+          axis,
+          dest,
+          count,
+        ),
+        after: movePivotBlocks(pivots, axis, from, count, to),
         sheetId,
       },
       {

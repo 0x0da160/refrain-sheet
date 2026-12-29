@@ -349,7 +349,7 @@ const ISO_DATE = /^(\d{4})-(\d\d)-(\d\d)(?:T(.*))?$/;
 const ISO_TIME = /^(\d\d):(\d\d)(?::(\d\d(?:\.\d+)?))?Z?$/;
 
 /** An ISO 8601 date, time or both as a serial in the workbook's date system, or null. */
-function isoSerial(text: string, date1904: boolean): number | null {
+export function isoSerial(text: string, date1904: boolean): number | null {
   const date = ISO_DATE.exec(text);
   const time = ISO_TIME.exec(date ? (date[4] ?? '00:00') : text.replace(/^T/, ''));
   if (!time) {

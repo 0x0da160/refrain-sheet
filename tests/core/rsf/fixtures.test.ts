@@ -1794,6 +1794,41 @@ const looked: Array<[number, number, CellStyle]> = [
 ];
 const newCases: FixtureCase[] = [
   {
+    // The rows and columns of a pivot table that a file brought (`pivotBlocks`), and a formula that asks it.
+    file: 'pivot-blocks.rsf',
+    engine: 'wasm',
+    encodes: true,
+    data: {
+      delimiter: ',',
+      activeSheetId: 's1',
+      sheets: [
+        {
+          ...{ id: 's1', name: 'Pivot', rowCount: 6, columnCount: 5 },
+          cells: [
+            [0, 0, '=GETPIVOTDATA("Sales",A2,"Region","East","Date",1)'],
+            [1, 1, 'Jan'],
+            [2, 0, 'East'],
+            [2, 1, '30'],
+            [2, 2, '2'],
+            [3, 0, 'Total'],
+            [3, 1, '35'],
+            [3, 2, '3'],
+          ],
+          pivotBlocks: [
+            {
+              ...{ top: 1, left: 0, bottom: 3, right: 2 },
+              values: [['Sum of Sales', 'Sales'], ['Orders']],
+              rowFields: [['Region']],
+              columnFields: [['Date']],
+              rows: [null, { items: ['East'] }, { items: [] }],
+              columns: [null, { items: [['Jan', 1]], value: 0 }, { items: [['Jan', 1]], value: 1 }],
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
     // What is there for listening: how a text is read aloud (`reading`) and what an object shows (`alt`),
     // and a chart whose text has a font of its own.
     file: 'spoken-texts.rsf',

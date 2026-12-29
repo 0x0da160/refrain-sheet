@@ -49,6 +49,7 @@ import { SpillRounds } from './spill-rounds';
 import { readingForText, spokenText } from '../formula/text-reading';
 import { timeZoneOffsetMs } from './timezone';
 import { type ValidationHost, Validations } from './validation/engine';
+import { PivotValues } from './pivot-values';
 import type { Worksheet } from './worksheet';
 
 /** What the engine reads from the workbook that owns it. */
@@ -150,6 +151,8 @@ export class RecalcEngine {
       }
     },
   });
+
+  private readonly pivots = new PivotValues(this.host);
 
   /** What the rules for ranges of a worksheet ask, conditional formats and data validation alike. */
   private readonly forRules: FormatHost & ValidationHost = {
@@ -586,6 +589,11 @@ export class RecalcEngine {
       spokenAt: (name, row, col) => {
         const target = name === undefined ? sheet : this.host.sheetByName(name);
         return target?.contains(row, col) ? this.spokenAt(target, row, col) : '';
+      },
+      pivotValue: (name, at, value, items) => {
+        const target = name === undefined ? sheet : this.host.sheetByName(name);
+        const cell = target && this.pivots.cellOf(target, at, value, items);
+        return target && cell ? this.read(target, cell.row, cell.col) : null;
       },
       sheetNames: () => this.host.sheets.map((one) => one.name),
       cellsNamed: (name, on, cell) =>

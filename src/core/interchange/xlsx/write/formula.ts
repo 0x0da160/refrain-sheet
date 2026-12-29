@@ -90,6 +90,7 @@ const CELL_ARGUMENTS: Readonly<Record<string, (index: number) => boolean>> = {
   COUNTIF: (i) => i === 0,
   COUNTIFS: (i) => i % 2 === 0,
   FORMULATEXT: () => true,
+  GETPIVOTDATA: (i) => i === 1,
   ISFORMULA: () => true,
   MAXIFS: (i) => i === 0 || i % 2 === 1,
   MINIFS: (i) => i === 0 || i % 2 === 1,
@@ -122,6 +123,8 @@ export interface FileNames {
   isName: IsName;
   /** Whether nothing is defined for a name here either: it is an error in every application, and no loss. */
   isUndefined?: IsName;
+  /** Whether the file has pivot tables: what the app has of them is written into a new file as plain cells. */
+  hasPivots?: boolean;
 }
 
 export interface FormulaOptions {
@@ -214,6 +217,7 @@ function allowed(ast: AstNode, depth: number, names: FileNames): boolean {
       const needsCells = OF_DATABASE.test(name) ? (i: number) => i !== 1 : CELL_ARGUMENTS[name];
       return (
         depth < MAX_NESTING &&
+        (name !== 'GETPIVOTDATA' || names.hasPivots === true) &&
         ast.args.every(
           (arg, i) => allowed(arg, depth + 1, names) && (!needsCells?.(i) || isCells(arg, names)),
         )

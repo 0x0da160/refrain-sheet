@@ -140,6 +140,7 @@ export class EditWriter {
     this.storedNames = new StoredNames(
       doc.names,
       (name) => this.fileNames.get(name.trim().toLowerCase()) ?? null,
+      doc.sheets.some(({ pivotBlocks }) => pivotBlocks.length > 0),
     );
   }
 

@@ -3,7 +3,7 @@
  * Lookup and reference functions and their exact/approximate matchers.
  */
 import { compileWildcard, matchWildcard, unescapeWildcard } from '../criteria';
-import { compareValues, type FormulaValue, makeGrid, numberValue, textValue } from '../value';
+import { coerceToText, compareValues, type FormulaValue, makeGrid, numberValue, textValue } from '../value';
 import {
   cellIn,
   gridOf,
@@ -16,7 +16,8 @@ import {
   scannedGrid,
   VALUE_ERR,
 } from './helpers';
-import { type FnArg, functionGroup, type FunctionDef } from './contract';
+import { type FnArg, type FnContext, functionGroup, type FunctionDef } from './contract';
+import { findByPattern } from './patterns';
 import { lineOf, onlyLineOf, type SearchedLine } from './searched-line';
 
 const { defs, def } = functionGroup();
@@ -79,16 +80,16 @@ function wanted(arg: FnArg): FormulaValue {
 }
 
 /**
- * How `XLOOKUP` and `XMATCH` compare (0 exact, 2 wildcards, -1 or 1 the next
- * below or above) and search: from the start (1) or the end (-1), or by
- * halving a list sorted up (2) or down (-2).
+ * How `XLOOKUP` and `XMATCH` compare (0 exact, 2 wildcards, 3 a regular
+ * expression, -1 or 1 the next below or above) and search: from the start (1)
+ * or the end (-1), or by halving a list sorted up (2) or down (-2).
  */
 interface SearchModes {
   readonly match: number;
   readonly search: number;
 }
 
-/** The match mode at `index` of `args` and the search mode after it. There is no halving with wildcards. */
+/** The match mode at `index` of `args` and the search mode after it. There is no halving with wildcards and patterns. */
 function searchModes(
   args: readonly FnArg[],
   index: number,
@@ -102,21 +103,29 @@ function searchModes(
     return search;
   }
   const [matchMode, searchMode] = [Math.trunc(match.n), Math.trunc(search.n)];
-  return [-1, 0, 1, 2].includes(matchMode) &&
+  return [-1, 0, 1, 2, 3].includes(matchMode) &&
     [-2, -1, 1, 2].includes(searchMode) &&
-    !(matchMode === 2 && Math.abs(searchMode) === 2)
+    !(matchMode >= 2 && Math.abs(searchMode) === 2)
     ? { ok: true, match: matchMode, search: searchMode }
     : { ok: false, error: VALUE_ERR };
 }
 
-/** The 0-based place of `needle` in one row or column, or -1. */
-function findInLine(line: SearchedLine, needle: FormulaValue, { match, search }: SearchModes): number {
+/** The 0-based place of `needle` in one row or column, or -1; an error when it cannot be looked for. */
+function findInLine(
+  line: SearchedLine,
+  needle: FormulaValue,
+  { match, search }: SearchModes,
+  ctx: FnContext,
+): number | FormulaValue {
   if (Math.abs(search) === 2) {
     return findByHalving(line, needle, match, search === 2 ? 1 : -1);
   }
   const reverse = search === -1;
   if (match === 2) {
     return findExact(line, needle, reverse, true);
+  }
+  if (match === 3) {
+    return findByPattern(line, coerceToText(needle) ?? '', reverse, ctx);
   }
   const exact = line.equal(needle, reverse, true);
   return exact >= 0 || match === 0 ? exact : line.nearest(needle, match === 1 ? 1 : -1, reverse);
@@ -144,7 +153,7 @@ def({
   category: 'lookup',
   perCell: (i) => i === 0,
   dynamic: true,
-  call: (args) => {
+  call: (args, ctx) => {
     const needle = args[0].value();
     if (needle.type === 'error') {
       return needle;
@@ -172,7 +181,10 @@ def({
     if (along !== line.length) {
       return VALUE_ERR;
     }
-    const index = findInLine(line, needle, modes);
+    const index = findInLine(line, needle, modes, ctx);
+    if (typeof index !== 'number') {
+      return index;
+    }
     if (index < 0) {
       return args.length > 3 && !args[3].isOmitted() ? args[3].value() : NA_ERR;
     }
@@ -276,7 +288,7 @@ def({
   example: '=XMATCH(A1, B1:B10)',
   category: 'lookup',
   perCell: (i) => i === 0,
-  call: (args) => {
+  call: (args, ctx) => {
     const needle = args[0].value();
     if (needle.type === 'error') {
       return needle;
@@ -293,7 +305,10 @@ def({
     if (!modes.ok) {
       return modes.error;
     }
-    const index = findInLine(line, needle, modes);
+    const index = findInLine(line, needle, modes, ctx);
+    if (typeof index !== 'number') {
+      return index;
+    }
     return index < 0 ? NA_ERR : numberValue(index + 1);
   },
 });

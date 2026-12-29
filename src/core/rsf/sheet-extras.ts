@@ -60,8 +60,10 @@ import { clipPrintArea, parsePrintArea, printAreaToText } from '../workbook/prin
 import type { PageSetup } from '../workbook/page-setup';
 import type { PrintArea } from '../print-layout';
 import type { PivotRecord } from '../pivot';
+import type { PivotBlocks } from '../pivot/block';
 import { pageSetupFromJson, pageSetupToJson } from './page-setup';
 import { firstPivotFromJson, pivotFromJson, pivotToJson } from './pivot';
+import { pivotBlocksFromJson, pivotBlocksToJson } from './pivot-blocks';
 
 /** The file-level keys kept here: the sheet folders, the defined names and the pictures. */
 export interface RsfFileExtras extends RsfFolderList, RsfNameList, RsfImageList {}
@@ -133,6 +135,8 @@ export interface RsfSheetExtras extends RsfSheetPlacement {
   sparklines?: SheetSparklines;
   /** Tables, top to bottom and left to right; none overlaps another (`tables.ts`). */
   tables?: SheetTables;
+  /** What the cells of a file's pivot tables are about (`pivot-blocks.ts`). */
+  pivotBlocks?: PivotBlocks;
   /** The rows and columns a person hid, as spans in order; never all of them. */
   hiddenRows?: HiddenSpans;
   hiddenColumns?: HiddenSpans;
@@ -178,15 +182,7 @@ export function sheetExtrasToJson(sheet: RsfSheetExtras): { [key: string]: Json 
   if (sheet.pageSetup) {
     out.pageSetup = pageSetupToJson(sheet.pageSetup);
   }
-  if (sheet.mergedCells && sheet.mergedCells.length > 0) {
-    out.mergedCells = sheet.mergedCells.map(printAreaToText);
-  }
-  if (sheet.links && sheet.links.length > 0) {
-    out.links = linksToJson(sheet.links);
-  }
-  if (sheet.tables && sheet.tables.length > 0) {
-    out.tables = tablesToJson(sheet.tables);
-  }
+  Object.assign(out, blocksToJson(sheet));
   if (sheet.hiddenRows && sheet.hiddenRows.length > 0) {
     out.hiddenRows = sheet.hiddenRows.map((span) => spanToText(span, 'row'));
   }
@@ -203,6 +199,16 @@ export function sheetExtrasToJson(sheet: RsfSheetExtras): { [key: string]: Json 
     out.pivotTable = pivotToJson(sheet.pivot);
   }
   return out;
+}
+
+/** The worksheet's lists of blocks of cells, each left out when empty ({@link blocksFromJson} reads them). */
+function blocksToJson({ mergedCells, links, tables, pivotBlocks }: RsfSheetExtras): { [key: string]: Json } {
+  return {
+    ...(mergedCells?.length ? { mergedCells: mergedCells.map(printAreaToText) } : {}),
+    ...(links?.length ? { links: linksToJson(links) } : {}),
+    ...(tables?.length ? { tables: tablesToJson(tables) } : {}),
+    ...(pivotBlocks?.length ? { pivotBlocks: pivotBlocksToJson(pivotBlocks) } : {}),
+  };
 }
 
 /**
@@ -277,19 +283,21 @@ export function sheetExtrasFromJson(
   return out;
 }
 
-/** The worksheet's lists of blocks of cells: `mergedCells`, `links` and `tables`. */
+/** The worksheet's lists of blocks of cells: `mergedCells`, `links`, `tables` and `pivotBlocks`. */
 function blocksFromJson(
   value: { [key: string]: unknown },
   sheet: { kind?: string; rowCount: number; columnCount: number },
   fail: Fail,
-): Pick<RsfSheetExtras, 'mergedCells' | 'links' | 'tables'> {
+): Pick<RsfSheetExtras, 'mergedCells' | 'links' | 'tables' | 'pivotBlocks'> {
   const mergedCells = gridList(value.mergedCells, sheet, fail, mergedCellsFromJson);
   const links = gridList(value.links, sheet, fail, linksFromJson);
   const tables = gridList(value.tables, sheet, fail, tablesFromJson);
+  const pivotBlocks = gridList(value.pivotBlocks, sheet, fail, pivotBlocksFromJson);
   return {
     ...(mergedCells ? { mergedCells } : {}),
     ...(links ? { links } : {}),
     ...(tables ? { tables } : {}),
+    ...(pivotBlocks ? { pivotBlocks } : {}),
   };
 }
 

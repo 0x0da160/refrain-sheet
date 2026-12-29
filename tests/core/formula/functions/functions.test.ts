@@ -454,7 +454,7 @@ describe('lookup and reference', () => {
     expect(evaluate('=XLOOKUP(25,B1:B4,A1:A4,,1)', table)).toBe(evaluate('=A3', table));
     expect(evaluate('=XLOOKUP(5,B1:B4,A1:A4,,-1)', table)).toBe('#N/A');
     // Modes that do not exist, and wildcards in a search by halving.
-    expect(evaluate('=XLOOKUP("bob",A1:A4,B1:B4,,3)', table)).toBe('#VALUE!');
+    expect(evaluate('=XLOOKUP("bob",A1:A4,B1:B4,,4)', table)).toBe('#VALUE!');
     expect(evaluate('=XLOOKUP("bob",A1:A4,B1:B4,,0,3)', table)).toBe('#VALUE!');
     expect(evaluate('=XLOOKUP("b*",A1:A4,B1:B4,,2,2)', table)).toBe('#VALUE!');
   });

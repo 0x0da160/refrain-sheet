@@ -15,6 +15,7 @@ import { shiftRangesForDelete, shiftRangesForInsert } from './sheet/ranges';
 import type { PrintArea } from '../print-layout';
 import type { PageSetup } from './page-setup';
 import type { PivotRecord } from '../pivot';
+import type { PivotBlocks } from '../pivot/block';
 import type { SheetFilter } from './filter';
 import { isFormula } from '../formula';
 import { type FormulaRunBuilder, FormulaRunIndex } from './formula-runs';
@@ -88,18 +89,10 @@ export class Worksheet {
    */
   objects: SheetObject[] = [];
 
-  /**
-   * The block of cells File > Print… prints for this worksheet when "Print
-   * area" is chosen (`print-area.ts`), or null for none; kept and changed like
-   * {@link merges}.
-   */
+  /** The cells File > Print… prints for "Print area" (`print-area.ts`), or null; kept and changed like {@link merges}. */
   printArea: PrintArea | null = null;
 
-  /**
-   * How its pages are made when it is printed (`page-setup.ts`), or null to
-   * print it as the print panel is set in this browser. Persisted in the RSF
-   * container (`pageSetup`) and changed as the print area is.
-   */
+  /** How its pages are made (`page-setup.ts`), or null for the print panel's settings; changed as the print area is. */
   pageSetup: PageSetup | null = null;
 
   /**
@@ -115,6 +108,9 @@ export class Worksheet {
 
   /** Tables: blocks of cells drawn as one (`sheet/tables.ts`); kept and changed like {@link merges}. */
   tables: SheetTables = [];
+
+  /** What the cells of a file's pivot tables are about (`src/core/pivot/block.ts`); kept and changed like {@link merges}. */
+  pivotBlocks: PivotBlocks = [];
 
   /** The small charts in cells (`sparkline/rule.ts`); kept and changed like {@link merges}. */
   sparklines: SheetSparklines = [];
@@ -777,6 +773,7 @@ export class Worksheet {
     copy.merges = this.merges;
     copy.links = this.links;
     copy.tables = this.tables;
+    copy.pivotBlocks = this.pivotBlocks;
     copy.sparklines = this.sparklines;
     copy.hiddenRows = this.hiddenRows;
     copy.hiddenCols = this.hiddenCols;

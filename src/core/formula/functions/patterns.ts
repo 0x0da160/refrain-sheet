@@ -8,6 +8,7 @@ import { PatternTooSlow, SafePattern, translatePattern, type PatternMatch } from
 import { booleanValue, type FormulaValue, MAX_TEXT_LENGTH, textValue } from '../value';
 import { EACH, type FnArg, type FnContext, type FnResult, functionGroup, type FunctionDef } from './contract';
 import { boundedGrid, gridOrScalar, NA_ERR, NUM_ERR, optionalNumber, textOf, VALUE_ERR } from './helpers';
+import type { SearchedLine } from './searched-line';
 
 const { defs, def } = functionGroup();
 
@@ -85,7 +86,7 @@ function defOfPattern(
 }
 
 /** What `work` comes to, or `#NUM!` when the pattern takes too long, here or in the formula as a whole. */
-function counted(pattern: SafePattern, ctx: FnContext, work: () => FnResult): FnResult {
+function counted<T>(pattern: SafePattern, ctx: FnContext, work: () => T): T | FormulaValue {
   const before = pattern.steps;
   const spent = ctx.patternSteps ?? 0;
   if (spent > MAX_STEPS) {
@@ -101,6 +102,24 @@ function counted(pattern: SafePattern, ctx: FnContext, work: () => FnResult): Fn
   } finally {
     ctx.patternSteps = spent + pattern.steps - before;
   }
+}
+
+/** The place of the first text of `line`, or with `last` the last, that the pattern in `source` is found in, or -1. */
+export function findByPattern(
+  line: SearchedLine,
+  source: string,
+  last: boolean,
+  ctx: FnContext,
+): number | FormulaValue {
+  const pattern = patternOf(source, false);
+  return pattern
+    ? counted(pattern, ctx, () =>
+        line.scan(last, (place) => {
+          const value = line.at(place);
+          return value.type === 'string' && pattern.test(value.value);
+        }),
+      )
+    : VALUE_ERR;
 }
 
 function matchesOf(pattern: SafePattern, text: string, most = Infinity): PatternMatch[] {

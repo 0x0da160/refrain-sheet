@@ -44,6 +44,8 @@ export class StoredNames {
     private readonly names: NameBook,
     /** {@link FileNames.sheet}. */
     private readonly sheet: FileNames['sheet'],
+    /** {@link FileNames.hasPivots}. */
+    private readonly hasPivots = false,
   ) {}
 
   /** What formulas on the worksheet `sheetId` (null for the definition of a name of the workbook) may refer to. */
@@ -53,7 +55,7 @@ export class StoredNames {
       return found !== null && this.textOf(found) !== null;
     };
     const isUndefined: IsName = (name, sheet) => this.names.find(name, sheetId, sheet) === null;
-    return { sheet: this.sheet, isName, isUndefined };
+    return { sheet: this.sheet, isName, isUndefined, hasPivots: this.hasPivots };
   }
 
   /** What the file says that `name` stands for, or null when it cannot have it. */

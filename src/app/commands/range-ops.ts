@@ -6,6 +6,7 @@ import { cellLabel, columnLabel, parseRef } from '../../core/formula';
 import type { CellChange, Operation } from '../../core/workbook/history';
 import { mergesAfterRangeMove } from '../../core/workbook/merged-cells';
 import { linksAfterRangeMove } from '../../core/workbook/sheet/links';
+import { pivotBlocksAfterRangeMove } from '../../core/pivot/block';
 import { tablesAfterRangeMove } from '../../core/workbook/sheet/tables';
 import { moveTarget, planRangeMove, validateMove, type RangeMovePlan } from '../../core/workbook/range-move';
 import type { RsfDocument } from '../../core/rsf/document';
@@ -266,6 +267,12 @@ export class RangeOpsCommands {
         type: 'tables',
         before: sheet.tables,
         after: tablesAfterRangeMove(sheet.tables, source, target.range),
+        sheetId,
+      },
+      {
+        type: 'pivotBlocks',
+        before: sheet.pivotBlocks,
+        after: pivotBlocksAfterRangeMove(sheet.pivotBlocks, source, target.range),
         sheetId,
       },
     ];

@@ -640,13 +640,14 @@ of dashes and dots print as the nearest line CSS has.
 ## The main toolbar
 
 A row of icon buttons above the formula bar (`src/ui/app-toolbar.ts`),
-hidden on the welcome screen. Any menu command with an icon can go on it
+hidden on the welcome screen. Every button is an icon alone, at every width
+(design system D-94). Any menu command with an icon can go on it
 (plus Bold/Italic/Underline, Wrap and Full Screen, which the menus show with
 a check mark instead); its tooltip, shortcut and pressed state come from the
 command's menu item, a divider separates commands from different menus, and
 an unavailable command is `aria-disabled` with its reason in the tooltip.
 View > Toolbar & Status Bar > Show Toolbar hides it; **View > Toolbar & Status Bar > Customize Toolbar…** (also its
-trailing Rearrange button) opens a dockable panel to reorder, remove and add
+trailing Customize Toolbar button) opens a dockable panel to reorder, remove and add
 commands, and Reset Toolbar restores the default set. Every change applies
 at once. The list and visibility are stored in this browser's `localStorage`
 only (`src/app/prefs/toolbar.ts`) — never in a file — so a file opens the
@@ -657,23 +658,17 @@ the active worksheet decides it — a spreadsheet sheet (grid paper too), a
 CSV file, Markdown, JSON or YAML (one scene, "data"), plain text, or the
 home screen with no document. The panel edits the scene that was open when
 it opened and says so, and the toolbar's end names the scene ("This layout
-is only for CSV files") beside its Rearrange button; when the bar runs out
-of room that note wraps out of sight before any button moves. A list stored
-before scenes existed (one key for every document) moves, once, to the
-spreadsheet and CSV scenes, where it was made and used. Each scene starts
-from its own default (`defaultToolbarItems`): Save, Undo and Redo first,
+is only for CSV files") beside its Customize Toolbar button; when the bar
+runs out of room that note wraps out of sight before any button moves. A
+list stored before scenes existed (one key for every document) moves, once,
+to the spreadsheet and CSV scenes, where it was made and used. Each scene
+starts from its own default (`defaultToolbarItems`): Save, Undo and Redo first,
 then only what works there — a CSV file gets Cut/Copy/Paste, Sort, Filter
 and Find but no formatting it cannot keep, a spreadsheet the formatting
 commands and Number Format, plain text Cut/Copy/Paste and Find, and
-Markdown, JSON and YAML their own tools (below). A few commands per scene
-(`isNamedToolbarItem`: Number Format, Sort and Filter on a spreadsheet;
-Sort, Filter and Find on a CSV file; Link, Table, Formatted and Markdown
-Text on Markdown; Format Document, Check Syntax and Edit as Table on JSON
-and YAML; Find on text) show their name beside the icon wherever
-they sit, without the menu's "…"; at phone width they stay icons, and so
-does Rearrange, so a CSV file's bar fits a phone without scrolling. A
-button keeps its element from one render to the next (only its state is
-updated), so a popover anchored under it stays put while the bar updates.
+Markdown, JSON and YAML their own tools (below). A button keeps its element
+from one render to the next (only its state is updated), so a popover
+anchored under it stays put while the bar updates.
 
 A **Markdown sheet has no tool row of its own**: its tools are commands
 (`src/app/commands/catalog/markdown.ts`), on the toolbar in one row (Save,

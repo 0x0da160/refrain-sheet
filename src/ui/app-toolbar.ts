@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MIT
 /**
  * The main toolbar under the menu bar: one icon button per chosen command,
- * running the same shared commands as the menus. Which commands it holds and
+ * running the same shared commands as the menus. A button is an icon alone;
+ * its name is in its tooltip and its accessible name (D-94). Which commands it holds and
  * in which order is this browser's choice (View > Customize Toolbar…,
  * `src/app/prefs/toolbar.ts`), never the file's, and each scene (the kind of
  * document in front of the user, `app/scene.ts`) has its own; the end of the
@@ -14,12 +15,12 @@ import { Settings2, type IconNode } from 'lucide';
 import type { CommandId, Commands } from '../app/commands';
 import { t } from '../app/i18n';
 import type { DocumentScene, Scene } from '../app/scene';
-import { getToolbarItems, getToolbarShown, isNamedToolbarItem } from '../app/prefs/toolbar';
+import { getToolbarItems, getToolbarShown } from '../app/prefs/toolbar';
 import { CHECKABLE_ICONS, ICON_BY_COMMAND } from './command-icons';
 import { el } from './dom';
 import { shortcutLabel, type MenuDef, type MenuItemDef } from './menu-bar/menus';
 import { dropDetachedTooltip, hideTooltip } from './tooltip';
-import { barButton, iconButton, nameIconButton, setButtonLabel } from './components/button';
+import { iconButton, nameIconButton } from './components/button';
 
 /** A command the toolbar can hold. */
 export interface ToolbarCommand {
@@ -77,8 +78,8 @@ export class AppToolbar {
   readonly element: HTMLElement;
   /** Every command the toolbar can hold. */
   readonly available: ToolbarCommand[];
-  /** The buttons made so far, by command (and whether named), reused by every render. */
-  private readonly buttonCache = new Map<string, HTMLButtonElement>();
+  /** The buttons made so far, reused by every render. */
+  private readonly buttonCache = new Map<CommandId, HTMLButtonElement>();
   private readonly dividers: HTMLElement[] = [];
   private readonly spacer = el('span', { className: 'app-toolbar-spacer' });
   private readonly sceneText = el('span', { className: 'app-toolbar-scene-text' });
@@ -123,7 +124,7 @@ export class AppToolbar {
         nodes.push(this.divider(dividers++));
       }
       lastMenu = command.menuKey;
-      nodes.push(this.button(command, isNamedToolbarItem(scene, command.id)));
+      nodes.push(this.button(command));
     }
     nodes.push(this.spacer, this.sceneNote(scene), this.customizeButton());
     const current = this.element.children;
@@ -144,13 +145,12 @@ export class AppToolbar {
     return this.dividers[index];
   }
 
-  /** One command's button, kept from one render to the next; a `named` one shows its name beside the icon (D-52). */
-  private button(command: ToolbarCommand, named: boolean): HTMLButtonElement {
-    const key = `${command.id}${named ? ' named' : ''}`;
-    let button = this.buttonCache.get(key);
+  /** One command's button, kept from one render to the next. */
+  private button(command: ToolbarCommand): HTMLButtonElement {
+    let button = this.buttonCache.get(command.id);
     if (!button) {
-      button = this.createButton(command, named);
-      this.buttonCache.set(key, button);
+      button = this.createButton(command);
+      this.buttonCache.set(command.id, button);
     }
     const label = toolbarLabel(command.item);
     const shortcut = shortcutLabel(command.item.shortcut);
@@ -165,8 +165,6 @@ export class AppToolbar {
     } else {
       button.removeAttribute('aria-description');
     }
-    // The menu's "…" (more to choose) is left off the button's own name.
-    setButtonLabel(button, label.replace(/(…|\.\.\.)$/, ''));
     // aria-disabled rather than disabled, so the reason stays reachable.
     button.setAttribute('aria-disabled', String(!enabled));
     if (command.item.checked) {
@@ -175,13 +173,14 @@ export class AppToolbar {
     return button;
   }
 
-  private createButton(command: ToolbarCommand, named: boolean): HTMLButtonElement {
-    const { icon, id } = command;
-    const attrs = { 'data-command': id };
+  private createButton(command: ToolbarCommand): HTMLButtonElement {
     // The name is set, with the rest of its state, by the caller.
-    const button = named
-      ? barButton({ label: '', icon, className: 'app-toolbar-button app-toolbar-named', attrs })
-      : iconButton({ label: '', icon, className: 'app-toolbar-button', attrs });
+    const button = iconButton({
+      label: '',
+      icon: command.icon,
+      className: 'app-toolbar-button',
+      attrs: { 'data-command': command.id },
+    });
     this.keepFocus(button);
     button.addEventListener('click', () => {
       if (this.commands.isEnabled(command.id)) {
@@ -204,16 +203,12 @@ export class AppToolbar {
   }
 
   private customizeButton(): HTMLButtonElement {
-    const name = t('toolbar.rearrange');
-    // At phone width the button is an icon only, as the named buttons are:
-    // its name stays in the tooltip and the accessible name.
-    setButtonLabel(this.customize, name);
-    nameIconButton(this.customize, name);
+    nameIconButton(this.customize, t('toolbar.rearrange'));
     return this.customize;
   }
 
   private createCustomizeButton(): HTMLButtonElement {
-    return barButton({
+    return iconButton({
       label: '',
       icon: Settings2,
       className: 'app-toolbar-button app-toolbar-customize',

@@ -318,8 +318,6 @@ describe('toolbar: one arrangement per scene', () => {
     toolbar.render();
     expect(note()).toBe(t('toolbar.sceneNote', { scene: t('toolbar.scene.markdown') }));
     const rearrange = toolbar.element.querySelector<HTMLButtonElement>('.app-toolbar-customize')!;
-    expect(rearrange.textContent).toBe(t('toolbar.rearrange'));
-    // A phone shows only its icon, so the name is also its accessible name and tooltip.
     expect(rearrange.getAttribute('aria-label')).toBe(t('toolbar.rearrange'));
     expect(rearrange.dataset.tooltip).toBe(t('toolbar.rearrange'));
   });
@@ -391,24 +389,30 @@ describe('toolbar: what each scene starts with', () => {
     expect(defaultToolbarItems('text')).toContain('search.find');
   });
 
-  it("names a scene's main commands beside their icons, without the menu's ellipsis", () => {
+  it('shows every command, and Customize Toolbar, as an icon alone, named by its tooltip and to screen readers', () => {
     const { state, toolbar } = setup();
-    const named = () =>
-      [...toolbar.element.querySelectorAll<HTMLElement>('.app-toolbar-named')].map((b) => b.dataset.command);
-    expect(named()).toEqual(['format.numberFormat', 'sheet.sort', 'sheet.filter']);
-    const sort = toolbar.element.querySelector<HTMLElement>('[data-command="sheet.sort"]')!;
-    expect(sort.querySelector('.button-label')!.textContent).toBe(t('menu.sheet.sort').replace(/…$/, ''));
-    expect(sort.getAttribute('aria-label')).toBe(t('menu.sheet.sort'));
-    expect(toolbar.element.querySelector('[data-command="format.bold"] .button-label')).toBeNull();
+    const checkBar = (scene: string) => {
+      expect(toolbar.element.dataset.scene).toBe(scene);
+      const buttons = [...toolbar.element.querySelectorAll<HTMLElement>('.app-toolbar-button')];
+      expect(buttons.length).toBeGreaterThan(1);
+      for (const button of buttons) {
+        const name = `${scene}: ${button.dataset.command ?? 'customize'}`;
+        expect(button.textContent, name).toBe('');
+        expect(button.querySelector('.ui-icon'), name).not.toBeNull();
+        expect(button.getAttribute('aria-label'), name).toBeTruthy();
+        expect(button.dataset.tooltip, name).toContain(button.getAttribute('aria-label'));
+      }
+    };
+    checkBar('table');
     state.addTab('t.csv', LosslessDocument.fromBytes(new TextEncoder().encode('a\n')), null);
     toolbar.render();
-    expect(named()).toEqual(['sheet.sort', 'sheet.filter', 'search.find']);
+    checkBar('csv');
     state.addMarkdownSheet(state.addTab('n.rsf', RsfDocument.empty('n.rsf', 1, 1), null), 'Notes');
     toolbar.render();
-    expect(named()).toEqual(['markdown.link', 'markdown.table', 'markdown.formatted', 'markdown.source']);
+    checkBar('markdown');
     state.addJsonSheet(state.addTab('d.rsf', RsfDocument.empty('d.rsf', 1, 1), null), 'Data');
     toolbar.render();
-    expect(named()).toEqual(['source.format', 'source.checkSyntax', 'source.editAsTable']);
+    checkBar('data');
   });
 
   it('gives JSON and YAML their own tools: Format Document, Check Syntax, Edit as Table and the preview', () => {

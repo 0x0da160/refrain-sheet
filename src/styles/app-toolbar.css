@@ -48,26 +48,6 @@
   flex: 1;
 }
 
-/* The scene's main commands and Rearrange show their name beside the icon
-   (D-52). An icon is one step quieter than the text on the other bars. */
-.app-toolbar .bar-button {
-  padding-inline: var(--space-1-5) var(--space-2);
-}
-
-/* A phone keeps every button an icon, so more of them fit before the bar
-   scrolls; the name stays in the tooltip and the accessible name. */
-@media (max-width: 43.75em) {
-  .app-toolbar .bar-button {
-    justify-content: center;
-    width: var(--control-h);
-    padding: 0;
-  }
-
-  .app-toolbar .button-label {
-    display: none;
-  }
-}
-
 /* Which kind of document this arrangement is for (D-52). It is the first
    thing to go when the bar runs out of room: the box shrinks, and its text
    wraps onto a second line the box does not show (after the zero-width

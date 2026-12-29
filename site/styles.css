@@ -1072,7 +1072,7 @@ img {
   border: var(--stroke-thin) solid var(--border-default);
   border-radius: var(--radius-sm);
 }
-/* The toolbar of the kind of document open (D-52): icons, and the main commands named. */
+/* The toolbar of the kind of document open (D-52): icons alone (D-94). */
 .app-toolbar {
   display: flex;
   align-items: center;
@@ -1088,14 +1088,6 @@ img {
 .app-toolbar > .app-icon {
   box-sizing: content-box;
   padding: var(--space-1) var(--space-1-5);
-}
-.app-tool {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  gap: var(--space-1);
-  padding-inline: var(--space-1-5) var(--space-2);
-  font-size: var(--text-caption);
 }
 .app-tool-sep {
   flex: none;

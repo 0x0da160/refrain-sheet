@@ -21,7 +21,7 @@ import { t } from '../i18n';
 import { getSuppressHistoryCapWarning } from '../settings';
 import type { Tab } from '../state';
 import { decidedBySheet, resolveWrap, resolveZoom } from '../state/view-layers';
-import type { FileDialogsPort, NotifyPort } from '../ports/ui-port';
+import type { FileDialogsPort, NotifyPort, PasswordRefusal } from '../ports/ui-port';
 import { LARGE_OP_CELLS, nextPaint, pct, withBusy, withBusyIfLarge } from './shared';
 
 /** The dialogs these steps use: notices, busy progress, and the file dialogs (what a command holds). */
@@ -130,9 +130,9 @@ async function sealForSave(
  * and damaged data cannot be told apart, so both ask again.
  */
 export async function unlockEncryptedRsf(ui: RsfIoPort, file: OpenedFile): Promise<LoadedRsf | null> {
-  let retry = false;
+  let refused: PasswordRefusal | null = null;
   for (;;) {
-    const password = await ui.promptRsfPassword(file.name, retry);
+    const password = await ui.promptFilePassword(file.name, refused);
     if (password === null) {
       return null;
     }
@@ -142,7 +142,7 @@ export async function unlockEncryptedRsf(ui: RsfIoPort, file: OpenedFile): Promi
     });
     if (!opened.ok) {
       if (opened.error === 'auth-failed') {
-        retry = true;
+        refused = 'wrongOrDamaged';
         continue;
       }
       await ui.showMessage(

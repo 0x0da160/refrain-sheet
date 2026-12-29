@@ -38,6 +38,10 @@ really is internal, rather than inventing an entry to satisfy it.
 
 ## [Unreleased]
 
+### Added
+
+- Password-protected .xlsx files can be opened: type the password when the app asks. Saving writes your changes into the same file, which keeps its password. The password itself is not stored.
+
 ### Fixed
 
 - Text you type in the formula bar is no longer lost when you click another cell, a row number or a column letter without pressing Enter first. It goes into the cell you typed it for, as text typed in the cell itself does. On a protected file, the bar that asks whether to start editing keeps it for that cell.

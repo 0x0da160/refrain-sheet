@@ -10,7 +10,12 @@ import { tFormatted, tFormattedParagraph } from '../formatted-text';
 import { lossTable } from './loss-report';
 import { atStart, dialogButton, openDialog } from './shared';
 
-export function chooseXlsxSave({ name, reason, rows }: XlsxSaveQuestion): Promise<'xlsx' | 'rsf' | null> {
+export function chooseXlsxSave({
+  name,
+  reason,
+  rows,
+  losesPassword,
+}: XlsxSaveQuestion): Promise<'xlsx' | 'rsf' | null> {
   const title = t(`dialog.xlsxSave.title.${reason}`);
   return openDialog<'xlsx' | 'rsf' | null>(
     title,
@@ -21,6 +26,9 @@ export function chooseXlsxSave({ name, reason, rows }: XlsxSaveQuestion): Promis
         body.append(lossTable(title, rows));
       }
       body.append(callout('impact', tFormatted('dialog.xlsxSave.rsfNote', { name })));
+      if (losesPassword) {
+        body.append(callout('warning', tFormatted('dialog.convert.losesPassword')));
+      }
       if (reason === 'part') {
         buttons.append(atStart(dialogButton(t('dialog.xlsxSave.xlsx'), false, false, () => close('xlsx'))));
       }

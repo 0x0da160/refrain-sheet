@@ -10,6 +10,7 @@
  * matches, the user picks the kind (see `FileOpening.choiceFor`). Pure and
  * DOM-free, so the Node tests run it directly.
  */
+import { holdsEncryptedXlsx } from './xlsx/encrypted/file';
 
 /** Every kind a file can be opened as. An `.xlsx` file is only ever opened as a workbook, so it is not one of these. */
 export const OPEN_AS_KINDS = ['csv', 'jsonl', 'rsf', 'markdown', 'json', 'yaml', 'text'] as const;
@@ -99,13 +100,16 @@ function isJsonDocument(bytes: Uint8Array): boolean {
  * The kind the first bytes of a file give it, or null when they do not settle
  * it. The signatures are checked from the most specific to the least: an
  * RSF file, then an XLSX workbook (a ZIP archive that holds the workbook
- * part), then a JSON document.
+ * part, or a file that holds an encrypted one), then a JSON document.
  */
 export function sniffContentKind(bytes: Uint8Array): ContentKind | null {
   if (startsWithBytes(bytes, RSF_MAGIC)) {
     return 'rsf';
   }
   if (startsWithBytes(bytes, ZIP_MAGIC) && containsAscii(bytes, XLSX_WORKBOOK_PART)) {
+    return 'xlsx';
+  }
+  if (holdsEncryptedXlsx(bytes)) {
     return 'xlsx';
   }
   return isJsonDocument(bytes) ? 'json' : null;

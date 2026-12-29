@@ -10,6 +10,7 @@ import type { RsfEncryptionSession } from '../../core/rsf/encryption';
 import type { PrintArea } from '../../core/print-layout';
 import type { PivotLink } from '../../core/pivot';
 import type { XlsxOriginal } from '../../core/interchange/xlsx/edit';
+import type { XlsxEncryption } from '../../core/interchange/xlsx/encrypted/file';
 import type { XlsxEditLossKind } from '../../core/interchange/xlsx/losses';
 
 export interface Selection {
@@ -42,8 +43,12 @@ export interface FormulaRefTarget {
 
 /** The `.xlsx` file a tab was opened from, which saving writes the changes back into. */
 export interface XlsxLink {
-  /** The file as it was opened or last saved. */
+  /** The file as it was opened or last saved, without its password. */
   original: XlsxOriginal;
+  /** What an encrypted file is saved with, so that it keeps its password; kept in memory only. */
+  encryption: XlsxEncryption | null;
+  /** The user typed a password to open the file. */
+  hasPassword: boolean;
   /** What the user already chose to save without, so that it is not asked again with every save. */
   accepted: Set<XlsxEditLossKind>;
   /** The worksheets, by id, whose zoom the user has set since the file was opened. */

@@ -37,7 +37,7 @@ function noOpUiPort(): UiPort {
     offerChangeRecord: async () => undefined,
     importCheckSummary: () => null,
     promptDriveName: async () => null,
-    promptRsfPassword: async () => null,
+    promptFilePassword: async () => null,
     promptNewRsfPassword: async () => null,
     confirmUnrepresentable: async () => false,
     notifyNcr: async () => undefined,

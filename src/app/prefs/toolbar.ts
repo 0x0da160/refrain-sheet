@@ -78,24 +78,6 @@ const DEFAULT_ITEMS: Record<DocumentScene, readonly CommandId[]> = {
   text: [...SAVE_AND_UNDO, ...CLIPBOARD, 'search.find'],
 };
 
-/**
- * The commands each scene's toolbar shows with their name beside the icon,
- * wherever they are placed: the ones that scene is used for most. Every other
- * button is an icon, named by its tooltip and to screen readers.
- */
-const NAMED_ITEMS: Record<DocumentScene, readonly CommandId[]> = {
-  table: ['format.numberFormat', 'sheet.sort', 'sheet.filter'],
-  csv: ['sheet.sort', 'sheet.filter', 'search.find'],
-  markdown: ['markdown.link', 'markdown.table', 'markdown.formatted', 'markdown.source'],
-  data: ['source.format', 'source.checkSyntax', 'source.editAsTable'],
-  text: ['search.find'],
-};
-
-/** Whether `scene`'s toolbar shows `id` with its name beside the icon. */
-export function isNamedToolbarItem(scene: DocumentScene, id: string): boolean {
-  return (NAMED_ITEMS[scene] as readonly string[]).includes(id);
-}
-
 /** The commands `scene`'s toolbar holds before it is customized, and after Reset. */
 export function defaultToolbarItems(scene: DocumentScene): readonly CommandId[] {
   return DEFAULT_ITEMS[scene];

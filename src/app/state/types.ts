@@ -53,8 +53,6 @@ export interface XlsxLink {
   accepted: Set<XlsxEditLossKind>;
   /** The worksheets, by id, whose zoom the user has set since the file was opened. */
   zoomed: Set<string>;
-  /** The app made the file (the sample workbook), so it is nowhere yet: the first save asks where to put it. */
-  madeHere?: boolean;
 }
 
 export interface Tab {

@@ -90,7 +90,7 @@ describe('welcome screen (initial screen)', () => {
     expect(titles).toEqual([t('welcome.openTitle'), t('welcome.newTitle'), t('welcome.trySample')]);
     const open = welcome.element.querySelector('.welcome-open-group')!;
     // No Google Drive in this build; comparing and the JSON-table import are
-    // there, then New here? with the Getting Started guide.
+    // there.
     expect(
       [...open.querySelectorAll('.welcome-group-items button')].map(
         (b) => b.getAttribute('aria-label') ?? b.textContent,
@@ -125,20 +125,19 @@ describe('welcome screen (initial screen)', () => {
     expect(state.tabs).toHaveLength(0);
   });
 
-  it('offers the Getting Started guide under New here?, and opens it in Help', () => {
-    const { ui, welcome } = setup();
-    const block = welcome.element.querySelector<HTMLElement>('.welcome-open-group .welcome-new-here')!;
-    expect(block.getAttribute('role')).toBe('group');
-    const heading = block.querySelector('h3')!;
-    expect(heading.textContent).toBe(t('welcome.newHere'));
-    expect(block.getAttribute('aria-labelledby')).toBe(heading.id);
-    const guide = block.querySelector<HTMLButtonElement>('button.welcome-guide')!;
-    expect(guide.textContent).toBe(t('menu.help.gettingStarted'));
+  it('ends the line under the logotype with the Getting Started guide, a book named by its tooltip', () => {
+    const { ui, state, welcome } = setup();
+    const line = welcome.element.querySelector('.welcome-header p')!;
+    const guide = line.querySelector<HTMLButtonElement>('button.welcome-guide')!;
+    expect(line.lastElementChild!.lastChild).toBe(guide);
+    expect(guide.getAttribute('aria-label')).toBe(t('menu.help.gettingStarted'));
+    expect(guide.dataset.tooltip).toBe(t('menu.help.gettingStarted'));
     guide.click();
     expect(ui.showAbout).toHaveBeenCalledWith('gettingStarted');
+    expect(state.tabs).toHaveLength(0);
   });
 
-  it('offers a sample of every file format under Try a sample, and opens it', async () => {
+  it('offers a sample of each kind New makes under Try a sample, and opens it', async () => {
     const { state, welcome } = setup();
     const group = welcome.element.querySelector<HTMLElement>('.welcome-samples-group')!;
     expect(document.getElementById(group.getAttribute('aria-labelledby')!)?.textContent).toBe(
@@ -148,17 +147,16 @@ describe('welcome screen (initial screen)', () => {
     const textOf = (button: HTMLElement, part: string): string | null =>
       button.querySelector(part)!.textContent;
     expect(buttons.map((b) => [textOf(b, '.choice-name'), textOf(b, '.choice-note')])).toEqual([
-      ['Budget', 'Spreadsheet'],
-      ['Sales', 'XLSX'],
-      ['Contacts', 'CSV'],
+      ['Sales', 'Spreadsheet'],
+      ['Regulars', 'CSV'],
       ['Stock list', 'TSV'],
-      ['Weather log', 'JSONL'],
-      ['Notes', 'Markdown'],
-      ['Book list', 'JSON'],
+      ['Daily log', 'JSONL'],
+      ['Meeting notes', 'Markdown'],
+      ['Bookshelf', 'JSON'],
       ['Recipe', 'YAML'],
-      ['Invitation', 'Plain Text'],
+      ['Notice', 'Plain Text'],
     ]);
-    const extensions = ['.rsf', '.xlsx', '.csv', '.tsv', '.jsonl', '.md', '.json', '.yaml', '.txt'];
+    const extensions = ['.rsf', '.csv', '.tsv', '.jsonl', '.md', '.json', '.yaml', '.txt'];
     for (const [i, button] of buttons.entries()) {
       button.click();
       await vi.waitFor(() => expect(state.tabs).toHaveLength(i + 1));

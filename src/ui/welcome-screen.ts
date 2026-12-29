@@ -18,12 +18,12 @@ const RECENT_SHOWN = 5;
  * document tab is closed, so the application never sits on an empty tab strip
  * or a blank grid. The recent files first, for someone coming back to one
  * (design system D-67); then two groups of entry points side by side — Open
- * (a file, Google Drive, two files to compare, a JSON table with the "?" that explains it, and
- * under New here? the Getting Started guide) and New (every kind File > New
- * makes) — with a sample of every file format under them, and the drag & drop
- * hint. Under the logotype, one line says what the
- * app is in the two promises a first-time user needs (a CSV file is not
- * broken, and files stay on the device); the fuller app description lives in
+ * (a file, Google Drive, two files to compare, a JSON table with the "?" that
+ * explains it) and New (every kind File > New makes) — with a sample of each
+ * of those kinds under them, and the drag & drop hint. Under the logotype, one
+ * line says what the app is in the two promises a first-time user needs (a CSV
+ * file is not broken, and files stay on the device), and ends with the book
+ * that opens the Getting Started guide; the fuller app description lives in
  * Help ▸ About, not here. Application-level preferences live
  * outside the tab lifecycle and are unaffected; the screen simply re-renders
  * in the active locale.
@@ -64,7 +64,7 @@ export class WelcomeScreen {
         // it never shifts layout, and it follows the light/dark theme.
         el('header', { className: 'welcome-header' }, [
           el('h1', {}, [createAppLogotype('welcome-logotype', 44)]),
-          el('p', { text: t(this.subtitleKey(drive)) }),
+          this.subtitle(drive),
         ]),
         recent,
         el('div', { className: 'welcome-groups' }, [
@@ -90,18 +90,11 @@ export class WelcomeScreen {
     }
   }
 
-  /** A group of entry points under its own heading, then any `extra` blocks under them. */
-  private group(
-    id: string,
-    titleKey: string,
-    className: string,
-    buttons: HTMLElement[],
-    extra: HTMLElement[] = [],
-  ): HTMLElement {
+  /** A group of entry points under its own heading. */
+  private group(id: string, titleKey: string, className: string, buttons: HTMLElement[]): HTMLElement {
     return el('section', { className: `welcome-group ${className}`, attrs: { 'aria-labelledby': id } }, [
       el('h2', { className: 'welcome-group-title', text: t(titleKey), attrs: { id } }),
       el('div', { className: 'welcome-group-items' }, buttons),
-      ...extra,
     ]);
   }
 
@@ -123,8 +116,31 @@ export class WelcomeScreen {
     return isCommandAvailable('drive.open') && this.commands.driveAvailable();
   }
 
+  /** The line under the logotype, with the Getting Started guide behind the book at its end. */
+  private subtitle(drive: boolean): HTMLElement {
+    const text = t(this.subtitleKey(drive));
+    if (!isCommandAvailable('help.gettingStarted')) {
+      return el('p', { text });
+    }
+    // The last word, or in Japanese the last clause, stays with the book when the line breaks.
+    const end = text.search(/[^\s、。]+[。.]?$/u);
+    return el('p', {}, [
+      text.slice(0, end),
+      el('span', { className: 'welcome-subtitle-end' }, [
+        text.slice(end),
+        iconButton({
+          label: t('menu.help.gettingStarted'),
+          icon: BookOpen,
+          small: true,
+          className: 'welcome-guide',
+          onClick: () => void this.commands.run('help.gettingStarted'),
+        }),
+      ]),
+    ]);
+  }
+
   /**
-   * The line under the logotype. Where Google Drive is offered, it says that
+   * What the line under the logotype says. Where Google Drive is offered, it says that
    * a file leaves the device only through Drive, as Getting Started does.
    */
   private subtitleKey(drive: boolean): string {
@@ -167,28 +183,7 @@ export class WelcomeScreen {
         ]),
       );
     }
-    return this.group('welcome-open-heading', 'welcome.openTitle', 'welcome-open-group', items, [
-      ...(isCommandAvailable('help.gettingStarted') ? [this.newHere()] : []),
-    ]);
-  }
-
-  /** New here?: a way in for someone who has not used the app before, the Getting Started guide. */
-  private newHere(): HTMLElement {
-    return el(
-      'div',
-      {
-        className: 'welcome-new-here',
-        attrs: { role: 'group', 'aria-labelledby': 'welcome-new-here-heading' },
-      },
-      [
-        el('h3', {
-          className: 'welcome-new-here-title',
-          text: t('welcome.newHere'),
-          attrs: { id: 'welcome-new-here-heading' },
-        }),
-        this.button('choice', 'help.gettingStarted', 'menu.help.gettingStarted', BookOpen, 'welcome-guide'),
-      ],
-    );
+    return this.group('welcome-open-heading', 'welcome.openTitle', 'welcome-open-group', items);
   }
 
   /**
@@ -221,24 +216,18 @@ export class WelcomeScreen {
     return this.group('welcome-new-heading', 'welcome.newTitle', 'welcome-new-group', items);
   }
 
-  /** Try a sample: a small document in each file format, with the format under its name. */
+  /** Try a sample: a small document of each kind New makes, with the format under its name. */
   private sampleGroup(): HTMLElement {
     const samples: Array<{ command: CommandId; labelKey: string; formatKey: string; icon: IconNode }> = [
       {
-        command: 'help.sampleBudget',
-        labelKey: 'welcome.sampleBudget',
+        command: 'help.sampleSales',
+        labelKey: 'welcome.sampleSales',
         formatKey: 'welcome.new',
         icon: KIND_ICONS.rsf,
       },
       {
-        command: 'help.sampleSales',
-        labelKey: 'welcome.sampleSales',
-        formatKey: 'welcome.xlsx',
-        icon: KIND_ICONS.rsf,
-      },
-      {
-        command: 'help.sampleContacts',
-        labelKey: 'welcome.sampleContacts',
+        command: 'help.sampleRegulars',
+        labelKey: 'welcome.sampleRegulars',
         formatKey: 'welcome.newCsv',
         icon: KIND_ICONS.csv,
       },
@@ -249,8 +238,8 @@ export class WelcomeScreen {
         icon: KIND_ICONS.tsv,
       },
       {
-        command: 'help.sampleWeather',
-        labelKey: 'welcome.sampleWeather',
+        command: 'help.sampleDiary',
+        labelKey: 'welcome.sampleDiary',
         formatKey: 'welcome.newJsonl',
         icon: KIND_ICONS.jsonl,
       },
@@ -273,8 +262,8 @@ export class WelcomeScreen {
         icon: KIND_ICONS.yaml,
       },
       {
-        command: 'help.sampleInvitation',
-        labelKey: 'welcome.sampleInvitation',
+        command: 'help.sampleNotice',
+        labelKey: 'welcome.sampleNotice',
         formatKey: 'welcome.newText',
         icon: KIND_ICONS.text,
       },

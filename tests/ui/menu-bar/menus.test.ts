@@ -400,17 +400,16 @@ describe('menus by what they act on (design system D-54)', () => {
     ]);
   });
 
-  it('Help ▸ Open a Sample has one for each file format', () => {
+  it('Help ▸ Open a Sample has one for each kind of file New makes', () => {
     expect(commandsIn(submenuOf(menu('menu.help').items, 'menu.help.samples'))).toEqual([
-      'help.sampleBudget',
       'help.sampleSales',
-      'help.sampleContacts',
+      'help.sampleRegulars',
       'help.sampleStock',
-      'help.sampleWeather',
+      'help.sampleDiary',
       'help.sampleNotes',
       'help.sampleBooks',
       'help.sampleRecipe',
-      'help.sampleInvitation',
+      'help.sampleNotice',
     ]);
   });
 

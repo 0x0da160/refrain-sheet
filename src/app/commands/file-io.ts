@@ -731,7 +731,7 @@ export class FileIoCommands {
    * cancelled. The dialog opens only while the user's click or key press is
    * fresh, so call this before any slow `await` (see {@link requestSaveHandle}).
    */
-  async acquireSaveHandle(
+  private async acquireSaveHandle(
     tab: Tab,
     kind: SavePickerKind,
   ): Promise<{ ok: true; handle: FileSystemFileHandle | null } | { ok: false }> {

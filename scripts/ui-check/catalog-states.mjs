@@ -268,15 +268,14 @@ export const STATES = [
     act: openXlsxFile,
   },
   ...[
-    ['sample-budget', 'budget', 'help.sampleBudget'],
-    ['sample-sales', 'sales (XLSX)', 'help.sampleSales'],
-    ['sample-contacts', 'contacts (CSV)', 'help.sampleContacts'],
+    ['sample-sales', 'sales', 'help.sampleSales'],
+    ['sample-regulars', 'regulars (CSV)', 'help.sampleRegulars'],
     ['sample-stock', 'stock list (TSV)', 'help.sampleStock'],
-    ['sample-weather', 'weather log (JSONL)', 'help.sampleWeather'],
-    ['sample-notes', 'notes (Markdown)', 'help.sampleNotes'],
-    ['sample-books', 'book list (JSON)', 'help.sampleBooks'],
+    ['sample-diary', 'daily log (JSONL)', 'help.sampleDiary'],
+    ['sample-notes', 'meeting notes (Markdown)', 'help.sampleNotes'],
+    ['sample-books', 'bookshelf (JSON)', 'help.sampleBooks'],
     ['sample-recipe', 'recipe (YAML)', 'help.sampleRecipe'],
-    ['sample-invitation', 'invitation (text)', 'help.sampleInvitation'],
+    ['sample-notice', 'notice (text)', 'help.sampleNotice'],
   ].map(
     /** @returns {CatalogState} */
     ([id, name, commandId]) => ({

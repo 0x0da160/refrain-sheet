@@ -102,8 +102,9 @@ bundle:
   export. XLSX files keep formulas, formatting, comments, pictures, and
   charts in both directions, and a list says what could not be kept; the
   other exports hold values only.
-- **Samples for every format.** The home screen and **Help > Open a Sample**
-  open a small sample of each file format to try things on.
+- **Samples to try things on.** The home screen and **Help > Open a Sample**
+  open the papers of a made-up café: a spreadsheet, and a CSV, TSV, JSONL,
+  Markdown, JSON, YAML, and text file.
 - **Keyboard, mobile/touch, and accessibility support.** IME-safe editing
   from the first keystroke, full keyboard operability, ARIA labeling
   throughout, and a touch-adapted mobile layout.

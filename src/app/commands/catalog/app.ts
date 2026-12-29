@@ -186,15 +186,14 @@ export const APP_COMMANDS = {
   'app.findAction': { run: (ctx) => ctx.commands.panelActions?.openActionSearch() },
   'help.gettingStarted': { run: (ctx) => ctx.ui.showAbout('gettingStarted') },
   // Help ▸ Open a Sample: a small document to try things on for each file format, in a new tab.
-  'help.sampleBudget': openSample('budget'),
   'help.sampleSales': openSample('sales'),
-  'help.sampleContacts': openSample('contacts'),
+  'help.sampleRegulars': openSample('regulars'),
   'help.sampleStock': openSample('stock'),
-  'help.sampleWeather': openSample('weather'),
+  'help.sampleDiary': openSample('diary'),
   'help.sampleNotes': openSample('notes'),
   'help.sampleBooks': openSample('books'),
   'help.sampleRecipe': openSample('recipe'),
-  'help.sampleInvitation': openSample('invitation'),
+  'help.sampleNotice': openSample('notice'),
   'help.formula': { run: (ctx) => ctx.ui.showFormulaHelp() },
   // Help ▸ JSON That Opens as a Table: also the "?" beside Import JSON as Table… on the home screen.
   'help.jsonTable': { run: (ctx) => ctx.ui.showAbout('jsonTable') },

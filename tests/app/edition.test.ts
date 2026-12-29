@@ -111,7 +111,7 @@ describe('the CSV-only minimal edition', () => {
     expect(listed).not.toContain('sheet.convert');
     // Of the samples, those that open as a table of plain text.
     expect(listed.filter((id) => id.startsWith('help.sample'))).toEqual([
-      'help.sampleContacts',
+      'help.sampleRegulars',
       'help.sampleStock',
     ]);
     expect(menus.map((m) => m.labelKey)).not.toContain('menu.format');

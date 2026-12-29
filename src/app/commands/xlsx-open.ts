@@ -134,13 +134,11 @@ export async function readXlsxFile(
  * save writes the changed cells into that file (see `XlsxSaving`). A file
  * that cannot be changed that way becomes a new `.rsf` tab with no file
  * behind it. What the workbook could not take over from the file is listed
- * once it is open. `madeHere`: the app wrote the bytes (the sample), so the
- * tab is a new document rather than an opened file.
+ * once it is open.
  */
 export async function showXlsx(
   core: FileIoCommands,
   file: Pick<OpenedFile, 'name' | 'bytes' | 'handle' | 'stamp'>,
-  madeHere = false,
 ): Promise<Tab | null> {
   const { ui, state, opening } = core;
   const read = await readXlsxFile(ui, file);
@@ -154,19 +152,17 @@ export async function showXlsx(
   if (!original) {
     doc.markUnsaved();
   }
-  const tab = state.addTab(name, doc, handle, !madeHere, {
+  const tab = state.addTab(name, doc, handle, true, {
     rsfSaveExplained: true, // opened as a spreadsheet file; no explanation needed
     freeze: doc.activeSheet.view.freeze,
     ...(original && {
-      xlsx: { original, encryption, hasPassword, accepted: new Set(), zoomed: new Set(), madeHere },
+      xlsx: { original, encryption, hasPassword, accepted: new Set(), zoomed: new Set() },
       diskStamp: handle ? (file.stamp ?? null) : null,
-      fileSize: madeHere ? null : file.bytes.length,
+      fileSize: file.bytes.length,
     }),
   });
-  if (!madeHere) {
-    const opened = hasPassword ? 'notify.xlsxOpenedWithPassword' : 'notify.xlsxOpened';
-    ui.notify(t(original ? opened : 'notify.xlsxImported', { name }), 'info');
-  }
+  const opened = hasPassword ? 'notify.xlsxOpenedWithPassword' : 'notify.xlsxOpened';
+  ui.notify(t(original ? opened : 'notify.xlsxImported', { name }), 'info');
   await opening.autoFitOnOpen(tab);
   if (tab.xlsx) {
     tab.xlsx.original = shownAs(tab.xlsx.original, xlsxShown(doc, tab)); // no change of the user's so far

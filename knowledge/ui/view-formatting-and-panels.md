@@ -858,7 +858,7 @@ instead of separate popup layouts:
   formatted view's own keys. Getting Started is six numbered steps, a
   heading over one paragraph each (open or make a file, start editing, type
   and write formulas, save, find a command, undo), naming the keys for this
-  platform; the home screen's New here? opens it too.
+  platform; the book icon at the end of the home screen's first line opens it too.
 - **Settings dialog.** File > Settings… (`src/ui/dialogs/app-settings.ts`)
   is one large dialog in four categories, tabs down the left (a row on a
   phone) with a search field above them (`settings-pages.ts`): General

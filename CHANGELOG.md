@@ -42,6 +42,15 @@ really is internal, rather than inventing an entry to satisfy it.
 
 - Password-protected .xlsx files can be opened: type the password when the app asks. Saving writes your changes into the same file, which keeps its password. The password itself is not stored.
 
+### Changed
+
+- The samples on the home screen and in Help > Open a Sample are new: the papers of a small café, from its sales, regulars and stock to its meeting notes and the notice on its door. They are made like the files people really work with, refer to each other, and are meant to be fun to read.
+- The Getting Started guide on the home screen is now the book icon at the end of the line under the logo.
+
+### Removed
+
+- The XLSX sample. To try an .xlsx file, open the sales sample and export it as XLSX.
+
 ### Fixed
 
 - Text you type in the formula bar is no longer lost when you click another cell, a row number or a column letter without pressing Enter first. It goes into the cell you typed it for, as text typed in the cell itself does. On a protected file, the bar that asks whether to start editing keeps it for that cell.

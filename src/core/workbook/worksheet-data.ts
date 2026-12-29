@@ -57,6 +57,7 @@ export function worksheetFromData(entry: RsfWorksheetData): Worksheet {
   sheet.filterDropped = entry.filterDropped === true;
   sheet.locked = entry.locked === true;
   sheet.tabColor = entry.tabColor;
+  sheet.background = entry.background;
   sheet.folderId = entry.folderId;
   sheet.paper = entry.paper;
   sheet.pivot = entry.pivot;
@@ -169,11 +170,8 @@ export function worksheetToData(sheet: Worksheet, cells: Array<[number, number, 
   if (sheet.locked) {
     entry.locked = true;
   }
-  if (sheet.tabColor !== undefined) {
-    entry.tabColor = sheet.tabColor;
-  }
-  if (sheet.folderId !== undefined) {
-    entry.folderId = sheet.folderId;
+  for (const key of ['tabColor', 'folderId', 'background'] as const) {
+    if (sheet[key] !== undefined) entry[key] = sheet[key];
   }
   if (sheet.rowHeights.size > 0 && sheet.kind === 'grid') {
     entry.rowHeights = [...sheet.rowHeights]

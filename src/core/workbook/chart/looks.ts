@@ -4,6 +4,7 @@
  * hand (`ChartSpec`, `src/core/workbook/sheet/charts.ts`). What is left out is
  * as usual.
  */
+import { type DrawnFill, drawnFillValid } from '../shape/fills';
 import { isColor, isFlag, isObject, optional, within } from './analysis';
 
 /** What is behind and around a chart. */
@@ -56,8 +57,20 @@ export interface ChartPoint {
   at: number;
   /** In round charts the slices have their colors in `ChartSpec.colors`. */
   color?: string;
+  /** What it is filled with in place of the one color, which it has too. */
+  fill?: DrawnFill;
   /** What its label says; true: what those of the series say; false: it has none. */
   label?: string | boolean;
+}
+
+/** The values as a table below the plot, in place of the names of the categories, with the lines that are set. */
+export interface ChartTable {
+  /** What the legend has before the names of the series. */
+  keys?: true;
+  /** Lines between the series, between the categories, and around it all. */
+  rows?: true;
+  columns?: true;
+  outline?: true;
 }
 
 /** Where labels are: at the middle of a mark, its end, or beside it. */
@@ -108,10 +121,15 @@ export const bubblesValid = (bubbles: ChartBubbles | undefined): boolean =>
   bubbles === undefined ||
   (isObject(bubbles) && optional(bubbles.scale, within(1, MAX_BUBBLE_SCALE)) && isFlag(bubbles.byWidth));
 
+export const tableValid = (table: ChartTable | undefined): boolean =>
+  table === undefined ||
+  (isObject(table) && [table.keys, table.rows, table.columns, table.outline].every(isFlag));
+
 export const pointValid = (point: ChartPoint, limit: number, isText: (value: unknown) => boolean): boolean =>
   isObject(point) &&
   Number.isInteger(point.at) &&
   point.at >= 0 &&
   point.at < limit &&
   isColor(point.color) &&
+  optional(point.fill, (fill) => point.color !== undefined && drawnFillValid(fill)) &&
   (point.label === undefined || typeof point.label === 'boolean' || isText(point.label));

@@ -95,11 +95,6 @@ describe('the axes of a chart in an .xlsx file', () => {
     expect(chartOf(await openChart(part))).not.toHaveProperty('yAxis');
   });
 
-  it('say that values from high to low look different', async () => {
-    const axis = VALUES.replace('val="minMax"', 'val="maxMin"');
-    expect(await lossesOf(chartPart(bars() + NAMES + axis, LEGEND))).toEqual(['chartDetail: 1 at S!F2']);
-  });
-
   it.each([
     ['a logarithmic scale', VALUES.replace(SCALING, scaling(100, 1, '<c:logBase val="10"/>')), { log: 10 }],
     [
@@ -181,10 +176,6 @@ describe('the labels of a chart in an .xlsx file', () => {
     const chart = chartOf(await openChart(part));
     expect(chart).toMatchObject({ dataLabels: true });
     expect(chart).not.toHaveProperty('labels');
-  });
-
-  it('that differ from series to series look different, which it says', async () => {
-    expect(await lossesOf(withLabels(labels('Val'), labels('SerName')))).toEqual(['chartDetail: 1 at S!F2']);
   });
 
   it('can be left out at one value, or have a text of their own', async () => {

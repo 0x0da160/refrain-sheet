@@ -8,6 +8,7 @@ import { DOWN_COLOR, UP_COLOR } from '../../../core/workbook/chart/analysis';
 import {
   CHART_BLANKS,
   type ChartCard,
+  type ChartTable,
   HEADING_SIZE,
   MAX_APART,
   MAX_BAR_GAP,
@@ -21,6 +22,7 @@ import {
   type ChartSpec,
   clearness,
   hasLines,
+  hasTable,
   isBar,
   isMixed,
   isRound,
@@ -44,6 +46,7 @@ import {
   select,
   seriesNames,
   someOf,
+  tidied,
   withSetting,
 } from './fields';
 
@@ -240,6 +243,29 @@ export function legendFields(ctx: ChartPanelContext): HTMLElement[] {
   ];
 }
 
+/** The values as a table below the plot. */
+export function tableFields(ctx: ChartPanelContext): HTMLElement[] {
+  const { spec, disabled } = ctx;
+  if (!hasTable({ type: spec.type, table: {} })) {
+    return [];
+  }
+  const { table } = spec;
+  const put = (own: ChartTable | undefined): void => ctx.apply(withSetting(spec, 'table', own));
+  const lines = { rows: true, columns: true, outline: true } as const;
+  return [
+    checkField('table', label('table'), table !== undefined, disabled, (isOn) =>
+      put(isOn ? { ...lines, keys: true } : undefined),
+    ),
+    ...(table
+      ? [
+          checkField('table:keys', label('table.keys'), table.keys === true, disabled, (isOn) =>
+            put(tidied({ ...table, keys: isOn ? true : undefined }) ?? {}),
+          ),
+        ]
+      : []),
+  ];
+}
+
 /** The card of a chart without colors of its own. */
 const USUAL = { fill: '#ffffff', line: '#d0d0d0', plot: 'none', ink: '#595959' } as const;
 
@@ -248,9 +274,11 @@ export function cardFold(ctx: ChartPanelContext): HTMLElement {
   const { card } = ctx.spec;
   const set = (own: ChartCard): void => applyIn(ctx, 'card', own);
   const color = (key: keyof typeof USUAL, none?: string): HTMLElement =>
-    paintField(ctx, `card:${key}`, label(`card.${key}`), card?.[key] ?? USUAL[key], none, (own) =>
-      set({ [key]: own === USUAL[key] ? undefined : own }),
-    );
+    paintField(ctx, `card:${key}`, label(`card.${key}`), card?.[key] ?? USUAL[key], none, (own) => {
+      const more = key === 'fill' ? 'cardFill' : key === 'plot' ? 'plotFill' : null;
+      const spec = more ? withSetting(ctx.spec, more, undefined) : ctx.spec;
+      applyIn({ ...ctx, spec }, 'card', { [key]: own === USUAL[key] ? undefined : own });
+    });
   const size = (key: 'text' | 'heading', usual: number): HTMLElement =>
     numberField(
       ctx,

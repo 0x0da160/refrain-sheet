@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: MIT
 /** The legend of a chart (`view.ts`), beside, above or below the plot. */
 import { type LineLook, lineOf } from '../../core/workbook/chart/lines';
+import type { DrawnFill } from '../../core/workbook/shape/fills';
 import {
   chartColor,
   type ChartData,
   type ChartSpec,
   colorsCategories,
+  fillOf,
   hasLegend,
   isFilled,
   legendCount,
@@ -21,6 +23,8 @@ import { svgNode } from '../svg';
 interface LegendEntry {
   name: string;
   color: string;
+  /** What it has in place of that color. */
+  fill?: DrawnFill;
   /** How its line looks, when the legend shows that. */
   line?: LineLook;
 }
@@ -33,24 +37,15 @@ export function legendOf(spec: ChartSpec, data: ChartData, words: ChartWords): L
   }
   const isListed = (_: unknown, i: number): boolean => !spec.unlisted?.includes(i);
   if (colorsCategories(spec, count)) {
-    return data.categories.map((name, i) => ({ name, color: paintOf(spec, count, i) })).filter(isListed);
+    return data.categories
+      .map((name, i) => ({ name, color: paintOf(spec, count, i), fill: fillOf(spec, i) }))
+      .filter(isListed);
   }
-  // Lines are shown as they look when one of them has a look of its own, and points always.
-  const isLine = data.series.map(
-    (_, si) =>
-      ['line', 'scatter'].includes(seriesType(spec, si)) || (spec.type === 'radar' && !isFilled(spec)),
-  );
   const all = trendsOf(spec, count);
-  const hasLooks =
-    spec.type === 'scatter' || all.length > 0 || spec.lines?.some((line, i) => line && isLine[i]) === true;
   const names = data.series.map((_, i) => seriesName(data, i, words));
+  const own = seriesEntries(spec, names);
   return [
-    ...inLegend(spec, count).map((i) => ({
-      i,
-      name: names[i],
-      color: paintOf(spec, count, i),
-      ...(hasLooks && isLine[i] ? { line: lineOf(spec, i) } : {}),
-    })),
+    ...inLegend(spec, count).map((i) => ({ i, ...own[i] })),
     ...all.map(({ trend: { kind, name, color, dash, width }, index }, n) => ({
       i: count + n,
       name: name ?? words.trend(kind, names[index]),
@@ -58,6 +53,27 @@ export function legendOf(spec: ChartSpec, data: ChartData, words: ChartWords): L
       line: { dash, width, marker: 'none' as const },
     })),
   ].filter(({ i }) => isListed(null, i));
+}
+
+/** The series of a chart with the names `names`, each as a legend shows it. */
+export function seriesEntries(spec: ChartSpec, names: readonly string[]): LegendEntry[] {
+  const count = names.length;
+  // Lines are shown as they look when one of them has a look of its own, and points always.
+  const isLine = names.map(
+    (_, si) =>
+      ['line', 'scatter'].includes(seriesType(spec, si)) || (spec.type === 'radar' && !isFilled(spec)),
+  );
+  const hasLooks =
+    spec.type === 'scatter' ||
+    trendsOf(spec, count).length > 0 ||
+    spec.lines?.some((line, i) => line && isLine[i]) === true;
+  return names.map((name, i) => ({
+    name,
+    color: paintOf(spec, count, i),
+    ...(hasLooks && isLine[i]
+      ? { line: lineOf(spec, i) }
+      : { fill: isLine[i] ? undefined : fillOf(spec, i) }),
+  }));
 }
 
 /**
@@ -93,13 +109,13 @@ export function legend(f: Frame, spec: ChartSpec, entries: readonly LegendEntry[
 }
 
 /** How wide what stands before the names of `entries` is: a piece of a line needs more room than a color. */
-const swatchOf = (entries: readonly LegendEntry[], { z, text }: Frame): number =>
+export const swatchOf = (entries: readonly LegendEntry[], { z, text }: Pick<Frame, 'z' | 'text'>): number =>
   entries.some(({ line }) => line) ? Math.max(24 * z, text * 2) : text * 0.9;
 
-/** One entry: its color, or a piece of its line, and its name, at most `px` wide. */
-function legendEntry(
-  { svg, z, text: size }: Frame,
-  { name, color, line }: LegendEntry,
+/** One entry: its color, or a piece of its line, and its name in letters of `size`, at most `px` wide. */
+export function legendEntry(
+  { svg, paint, z, text: size }: Pick<Frame, 'svg' | 'paint' | 'z' | 'text'>,
+  { name, color, fill, line }: LegendEntry,
   x: number,
   y: number,
   swatch: number,
@@ -112,7 +128,7 @@ function legendEntry(
     if (line.marker !== 'none') svg.append(markNode(line.marker, [x + swatch / 2, middle], color, z * 0.8));
   } else {
     const box = { x: x + (swatch - height) / 2, y, width: height, height, rx: 2 * z };
-    svg.append(svgNode('rect', { ...box, fill: color }));
+    svg.append(svgNode('rect', { ...box, fill: paint(color, fill) }));
   }
   const shown = fit(name, px, size);
   const own = label(shown, x + swatch + 4 * z, y + height - z, size, { 'text-anchor': 'start' });

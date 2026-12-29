@@ -28,8 +28,10 @@ import {
   outlineValid,
   type ShapeForm,
 } from '../shape';
+import { type PatternFill, patternValid } from '../shape/fills';
 import { chartSpecValid, type ChartSpec } from './charts';
 import { type ObjectControl, toControl } from './controls';
+import { type ObjectShadow, shadowValid } from './object-shadow';
 import { insetsValid, type TextInsets } from './object-text';
 import { IMAGE_ID_PATTERN } from './images';
 import type { TextRun } from '../rich-text';
@@ -116,6 +118,10 @@ export interface SheetObject {
   fill?: string;
   /** Instead of the one color of `fill`, which stays for readers that do not know this. */
   fillGradient?: FillGradient;
+  /** The same, with `fill` as the color of the pattern. */
+  fillPattern?: PatternFill;
+  /** Not of a chart. */
+  shadow?: ObjectShadow;
   stroke?: string;
   strokeWidth?: number;
   /** The gaps of the line. Left out: none. */
@@ -349,6 +355,8 @@ function formatValid(o: SheetObject): boolean {
     optional(o.align, (align) => (OBJECT_TEXT_ALIGNS as readonly string[]).includes(align)) &&
     optional(o.valign, (valign) => (OBJECT_TEXT_VALIGNS as readonly string[]).includes(valign)) &&
     optional(o.fillGradient, gradientValid) &&
+    optional(o.fillPattern, patternValid) &&
+    optional(o.shadow, (shadow) => o.kind !== 'chart' && shadowValid(shadow)) &&
     optional(o.dash, (dash) => (LINE_DASHES as readonly string[]).includes(dash)) &&
     optional(o.fontFamily, (name) => typeof name === 'string' && normalizeFontFamily(name) === name) &&
     optional(o.textDirection, (way) => (TEXT_DIRECTIONS as readonly string[]).includes(way)) &&

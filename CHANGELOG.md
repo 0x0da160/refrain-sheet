@@ -50,6 +50,10 @@ really is internal, rather than inventing an entry to satisfy it.
 - .xlsx files that count dates from 1904, as files from old versions for the Mac do, are saved into directly. Before, they opened as a new .rsf file.
 - Insert > Defined Names… gives cells, a value or a formula a name, and formulas can use it: `=SUM(Sales)*Tax_rate`. Names can be of the whole file or of one sheet. They complete while you type a formula, follow their cells when rows, columns and sheets change, and Go to Cell takes you to them.
 - Formulas, rules and lists of an .xlsx file keep the names they use. Before, the names were replaced by the cells they stand for. Names you add, change or delete are saved into the .xlsx file.
+- Charts show more of what an .xlsx file has: bars, areas and slices filled with patterns or gradients, a table of the values below the chart, labels that differ from series to series, and value axes that begin with the highest value. Saving keeps these, too.
+- In the settings of a chart you can put a table of the values below it, set the labels of one series on its own, move the axes to the right or to the top, and start the values from the highest one.
+- Shapes and pictures can have a shadow: choose its direction, color, blur and distance in their settings. Shadows in .xlsx files are shown.
+- View > Grid Look > Background Picture… puts a picture behind the cells of a sheet. Background pictures of .xlsx files are shown. As in other spreadsheets, they are not printed.
 
 ### Changed
 

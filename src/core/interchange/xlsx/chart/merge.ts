@@ -22,6 +22,7 @@ const ORDERS: Readonly<Record<string, readonly string[]>> = {
   ],
   errBars: [...['errDir', 'errBarType', 'errValType', 'noEndCap', 'plus', 'minus', 'val', 'spPr', 'extLst']],
   upDownBars: ['gapWidth', 'upBars', 'downBars', 'extLst'],
+  dTable: [...['showHorzBorder', 'showVertBorder', 'showOutline', 'showKeys', 'spPr', 'txPr', 'extLst']],
   upBars: ['spPr'],
   downBars: ['spPr'],
 };

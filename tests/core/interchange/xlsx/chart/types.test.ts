@@ -61,6 +61,8 @@ const BARS = { bars: { gap: 150 } } as const;
 const APART = { bars: { gap: 150, overlap: 0 } } as const;
 /** What a line is that its file says nothing of. */
 const CURVED = { smooth: true } as const;
+/** Where the values of categories that run backwards are: at the first category, which is at the far end. */
+const FAR = { yAxis: { opposite: true } } as const;
 
 describe('the types of charts read from an .xlsx file', () => {
   it.each<[string, string, Partial<ChartSpec>]>([
@@ -69,13 +71,17 @@ describe('the types of charts read from an .xlsx file', () => {
       lying(bars()) + axes(),
       { type: 'horizontalBar', reverse: true, ...BARS },
     ],
-    ['bars that lie, from the top', lying(bars()) + backwards(axes()), { type: 'horizontalBar', ...BARS }],
-    ['bars from right to left', bars() + backwards(axes()), { type: 'bar', reverse: true, ...BARS }],
+    [
+      'bars that lie, from the top',
+      lying(bars()) + backwards(axes()),
+      { type: 'horizontalBar', ...BARS, ...FAR },
+    ],
+    ['bars from right to left', bars() + backwards(axes()), { type: 'bar', reverse: true, ...BARS, ...FAR }],
     ['stacked bars', grouped(bars(), 'stacked') + axes(), { type: 'bar', stacked: 'sum', ...APART }],
     [
       'shares',
       lying(grouped(bars(), 'percentStacked')) + backwards(axes()),
-      { type: 'horizontalBar', stacked: 'percent', ...APART },
+      { type: 'horizontalBar', stacked: 'percent', ...APART, ...FAR },
     ],
     ['areas', plot('areaChart', 'standard') + axes(), { type: 'area', clear: 0 }],
     [

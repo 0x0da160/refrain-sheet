@@ -17,7 +17,14 @@ import { isMovedText, SCRIPT_SIZE } from '../core/workbook/cell/text-layout';
 import type { RunFormat } from '../core/workbook/rich-text';
 import { bytesToBase64, imageSize, type SheetImage } from '../core/workbook/sheet/images';
 import { charLooks, TEXT_INSETS } from '../core/workbook/sheet/object-text';
-import { hasLine, isLineKind, objectDefaults, type SheetObject } from '../core/workbook/sheet/objects';
+import { type ObjectShadow, shadowOffset } from '../core/workbook/sheet/object-shadow';
+import {
+  hasLine,
+  isLineKind,
+  MAX_OBJECT_LINE_WIDTH,
+  objectDefaults,
+  type SheetObject,
+} from '../core/workbook/sheet/objects';
 import { fontFamilyCss } from '../app/cell-fonts';
 import { imageDataUrl, loadedImage } from '../app/picture-image';
 import { wrapRanges } from '../core/text-wrap';
@@ -67,12 +74,42 @@ function coveredBox(item: PlacedObject): { left: number; top: number; right: num
     [right, bottom],
   ].map(([px, py]) => [cx + (px - cx) * cos - (py - cy) * sin, cy + (px - cx) * sin + (py - cy) * cos]);
   const [xs, ys] = [0, 1].map((i) => corners.map((corner) => corner[i]));
+  const [low, high] = [Math.min, Math.max].map((end) => [end(...xs), end(...ys)]);
+  // Where the shadow goes beyond the object.
+  const far = o.shadow
+    ? shadowOffset({ ...o.shadow, turns: undefined }, o.shadow.turns ? -(o.rotation ?? 0) : 0)
+    : [0, 0];
+  const [before, after] = [Math.min, Math.max].map((end, side) =>
+    far.map((by) => pad + Math.abs(end(0, by + (side === 0 ? -1 : 1) * (o.shadow?.blur ?? 0)))),
+  );
   return {
-    left: x + Math.min(...xs) - pad,
-    top: y + Math.min(...ys) - pad,
-    right: x + Math.max(...xs) + pad,
-    bottom: y + Math.max(...ys) + pad,
+    left: x + low[0] - before[0],
+    top: y + low[1] - before[1],
+    right: x + high[0] + after[0],
+    bottom: y + high[1] + after[1],
   };
+}
+
+let shadows = 0;
+
+/** The shadow of `o` as a filter over its own box and what goes past that. */
+function shadowFilter(o: SheetObject, { color, clear, blur, ...shadow }: ObjectShadow): SVGElement {
+  shadows += 1;
+  const [dx, dy] = shadowOffset({ color, clear, blur, ...shadow }, o.rotation);
+  const [left, top, right, bottom] = reachOf(o);
+  const past = blur + shadow.distance + 2 * MAX_OBJECT_LINE_WIDTH;
+  const filter = svgNode('filter', {
+    id: `object-shadow-${shadows}`,
+    filterUnits: 'userSpaceOnUse',
+    x: left - past,
+    y: top - past,
+    width: right - left + 2 * past,
+    height: bottom - top + 2 * past,
+    'color-interpolation-filters': 'sRGB',
+  });
+  const look = { 'flood-color': color, 'flood-opacity': 1 - clear / 100 };
+  filter.append(svgNode('feDropShadow', { dx, dy, stdDeviation: blur / 2, ...look }));
+  return filter;
 }
 
 /** How a piece of text looks in the picture, by the attributes of its `<tspan>`. */
@@ -245,6 +282,11 @@ export function objectsSvg(
   for (const { o, x, y } of items) {
     const rotate = o.rotation ? ` rotate(${o.rotation} ${o.width / 2} ${o.height / 2})` : '';
     const group = svgNode('g', { transform: `translate(${x - left} ${y - top})${rotate}` });
+    if (o.shadow) {
+      const filter = shadowFilter(o, o.shadow);
+      group.setAttribute('filter', `url(#${filter.id})`);
+      group.append(filter);
+    }
     group.append(...objectSvg(book, o, text));
     svg.append(group);
   }

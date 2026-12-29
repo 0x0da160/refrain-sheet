@@ -4,7 +4,7 @@
  * type, the worksheet and ranges it shows, whether series run down the
  * columns or across the rows and are stacked, its title and legend, what each
  * series has of its own (`series.ts`, and for lines
- * `lines.ts`), its axes and labels (`axes.ts`), and, folded, how
+ * `lines.ts`), its axes (`axes.ts`) and labels (`labels.ts`), and, folded, how
  * its marks and its card look (`looks.ts`), its trend lines and errors
  * (`analysis.ts`) and what single values have (`points.ts`).
  * Each change hands the whole new chart to `apply`, one undoable step
@@ -27,7 +27,7 @@ import { formField, formSection } from '../../dialogs/form-layout';
 import { el } from '../../dom';
 import { textButton } from '../../components/button';
 import { analysisSection } from './analysis';
-import { axesSection, labelsSection, titleField } from './axes';
+import { axesSection, titleField } from './axes';
 import {
   type ChartPanelContext,
   checkedField,
@@ -37,8 +37,9 @@ import {
   tidied,
   withSetting,
 } from './fields';
+import { labelsSection } from './labels';
 import { linesSection } from './lines';
-import { cardFold, legendFields, marksFold } from './looks';
+import { cardFold, legendFields, marksFold, tableFields } from './looks';
 import { pointSection } from './points';
 import { seriesFields } from './series';
 
@@ -198,6 +199,7 @@ export function chartSections(ctx: ChartPanelContext): HTMLElement[] {
       titleField(ctx, 'title'),
       formField(t('panel.objects.chart.legend'), legend),
       ...legendFields(ctx),
+      ...tableFields(ctx),
       ...seriesFields(ctx),
       ...marksFold(ctx),
       cardFold(ctx),

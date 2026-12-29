@@ -95,6 +95,17 @@ const cellSheet = ({ tab }: CommandContext): Worksheet | null => {
   return sheet?.kind === 'grid' ? sheet : null;
 };
 
+/** Have the user choose the picture behind the cells of the active worksheet. */
+async function chooseBackground(ctx: CommandContext): Promise<void> {
+  const { state, tab, parts, dom } = ctx;
+  const doc = workbookOf(tab?.doc);
+  const sheet = cellSheet(ctx);
+  const image = sheet && (await parts.objects.pickImage(dom));
+  if (tab && doc && image && tab.doc === doc && doc.sheetById(sheet.id) === sheet) {
+    state.setSheetBackground(tab, sheet.id, doc.images.add(image));
+  }
+}
+
 /**
  * Show the whole app full screen, or leave full screen. Uses the page's own
  * Fullscreen API rather than the browser's F11 full screen, so the menu item
@@ -181,6 +192,18 @@ export const VIEW_COMMANDS = {
       sheet.displayLook = hidesZeros ? look : { ...look, hidesZeros: true };
       ctx.state.emit('view');
     },
+  },
+  'view.background': {
+    enabled: (ctx) => cellSheet(ctx) !== null,
+    disabledReason: (ctx) => (cellSheet(ctx) ? null : t('menu.cellsOnlyTooltip')),
+    run: chooseBackground,
+  },
+  'view.removeBackground': {
+    enabled: (ctx) => cellSheet(ctx)?.background !== undefined,
+    disabledReason: (ctx) =>
+      cellSheet(ctx)?.background === undefined ? t('menu.view.removeBackgroundTooltip') : null,
+    run: ({ state, tab, ...ctx }) =>
+      tab && state.setSheetBackground(tab, cellSheet({ ...ctx, state, tab })!.id, undefined),
   },
   'view.typeColors': {
     enabled: (ctx) => sceneOf(ctx.tab) === 'grid',

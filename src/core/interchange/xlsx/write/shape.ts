@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: MIT
 /** The figure, the colors, the line and the text of a shape, as `src/core/interchange/xlsx/read/shape.ts` reads them. */
-import type { FillGradient } from '../../../workbook/cell/fill';
 import { isMovedText } from '../../../workbook/cell/text-layout';
 import type { RunFormat } from '../../../workbook/rich-text';
 import { handleNames } from '../../../workbook/shape';
 import { charLooks } from '../../../workbook/sheet/object-text';
 import { isLineKind, type LineHead, objectDefaults, type SheetObject } from '../../../workbook/sheet/objects';
 import { DASHES } from '../chart/lines';
+import { drawnFillXml } from '../drawn-fill';
 import { EMU } from '../read/shape';
 import { escapeXml, tag } from '../xml';
 
@@ -15,10 +15,7 @@ const TEXT_POINTS = 10;
 
 export const emu = (px: number): number => Math.round(px * EMU);
 
-export const paint = (color: string): string =>
-  color === 'none'
-    ? '<a:noFill/>'
-    : `<a:solidFill>${tag('a:srgbClr', { val: color.slice(1).toUpperCase() })}</a:solidFill>`;
+export const paint = (color: string): string => drawnFillXml(color);
 
 const presetXml = (preset: string, handles = ''): string =>
   `<a:prstGeom prst="${preset}">${handles === '' ? '<a:avLst/>' : `<a:avLst>${handles}</a:avLst>`}</a:prstGeom>`;
@@ -27,8 +24,6 @@ export const RECT_GEOMETRY = presetXml('rect');
 
 /** The units along each side of the space an outline is written in: as fine as its numbers are. */
 const SPACE = 1_000_000;
-/** All of something, in the thousandths of a percent shares are written in. */
-const WHOLE = 100_000;
 
 /** An outline as a figure drawn by hand. */
 function outlineXml(outline: NonNullable<SheetObject['outline']>): string {
@@ -67,32 +62,9 @@ export function geometryXml({ kind, shape, handles, outline }: SheetObject): str
   return presetXml(shape, values.join(''));
 }
 
-function gradientXml({ angle, center, stops }: FillGradient): string {
-  const share = (value: number): number => Math.round(value * WHOLE);
-  const colors = stops.map(({ at, color }) =>
-    tag('a:gs', { pos: share(at) }, tag('a:srgbClr', { val: color.slice(1).toUpperCase() })),
-  );
-  const turn = Math.round((((angle ?? 0) % 360) + 360) % 360) * 60_000;
-  const way = center
-    ? tag(
-        'a:path',
-        { path: 'circle' },
-        tag('a:fillToRect', {
-          l: share(center.x),
-          t: share(center.y),
-          r: share(1 - center.x),
-          b: share(1 - center.y),
-        }),
-      )
-    : tag('a:lin', { ang: turn, scaled: 0 });
-  return `<a:gradFill rotWithShape="1"><a:gsLst>${colors.join('')}</a:gsLst>${way}</a:gradFill>`;
-}
-
 /** What a shape is filled with. */
-export function fillXml({ kind, fill, fillGradient }: SheetObject): string {
-  const color = fill ?? objectDefaults(kind).fill;
-  return fillGradient && color !== 'none' ? gradientXml(fillGradient) : paint(color);
-}
+export const fillXml = ({ kind, fill, fillGradient, fillPattern }: SheetObject): string =>
+  drawnFillXml(fill ?? objectDefaults(kind).fill, fillGradient ?? fillPattern);
 
 const HEADS: Readonly<Record<LineHead, string>> = {
   triangle: 'triangle',

@@ -11,7 +11,12 @@ import {
   type SheetObject,
   type SheetObjectKind,
 } from '../../core/workbook/sheet/objects';
-import { imageSize, MAX_IMAGE_BYTES, sniffImageType } from '../../core/workbook/sheet/images';
+import {
+  imageSize,
+  MAX_IMAGE_BYTES,
+  type SheetImage,
+  sniffImageType,
+} from '../../core/workbook/sheet/images';
 import { chartDataFromRows, chartDataToRows, dataRegionAround } from '../../core/workbook/chart/data';
 import { hasPlaces } from '../../core/workbook/sheet/charts';
 import { copyObjects, pasteObjects, type ObjectClip } from '../../core/workbook/object-clipboard';
@@ -26,6 +31,7 @@ import { toSquares } from '../../core/workbook/grid-paper';
 import type { AppState, Tab } from '../state';
 import { isOneCell } from '../state/merged-cells';
 import type { ShapeForm } from '../../core/workbook/shape';
+import { pickImageFile } from '../file-access';
 import { t } from '../i18n';
 import { isPhonePortrait } from '../phone-layout';
 import type { ConvertReason, GridViewPort, NotifyPort } from '../ports/ui-port';
@@ -102,17 +108,11 @@ export class ObjectCommands {
    * a picture over the size limit, is refused with a message.
    */
   async insertImage(tab: Tab, bytes: Uint8Array): Promise<boolean> {
-    const type = sniffImageType(bytes);
-    if (!type) {
-      this.ui.notify(t('object.image.unsupported'), 'warn');
-      return false;
-    }
-    if (bytes.length > MAX_IMAGE_BYTES) {
-      this.refuseTooLarge();
+    const image = this.asImage(bytes);
+    if (!image) {
       return false;
     }
     return this.place(tab, 'image', (doc) => {
-      const image = { type, bytes };
       const natural = imageSize(image) ?? IMAGE_FALLBACK;
       const scale = Math.min(1, IMAGE_FIT.width / natural.width, IMAGE_FIT.height / natural.height);
       return {
@@ -121,6 +121,29 @@ export class ObjectCommands {
         height: Math.max(1, Math.round(natural.height * scale)),
       };
     });
+  }
+
+  /** The content of a file as a picture, or null, said to the user, when it is none a sheet can have. */
+  asImage(bytes: Uint8Array): SheetImage | null {
+    const type = sniffImageType(bytes);
+    if (type && bytes.length <= MAX_IMAGE_BYTES) {
+      return { type, bytes };
+    }
+    if (type) {
+      this.refuseTooLarge();
+    } else {
+      this.ui.notify(t('object.image.unsupported'), 'warn');
+    }
+    return null;
+  }
+
+  /** Have the user choose a picture on their device; null when they do not, or it is none a sheet can have. */
+  async pickImage(dom: Document): Promise<SheetImage | null> {
+    const picked = await pickImageFile(dom, MAX_IMAGE_BYTES);
+    if (picked === 'too-large') {
+      this.refuseTooLarge();
+    }
+    return picked === null || picked === 'too-large' ? null : this.asImage(picked);
   }
 
   /** Say a picture is over the size limit. */

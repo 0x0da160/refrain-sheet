@@ -253,7 +253,7 @@ export type DrawPng = (image: SheetImage) => Promise<Uint8Array | null>;
 /** The pictures of a workbook as parts of its file, each there once. */
 export class PictureParts {
   private readonly made = new Map<string, PictureFiles>();
-  /** The pictures that the drawings of the file show. */
+  /** The pictures that the drawings of the file show, and those behind the cells. */
   private inFile: PictureFiles[] | null = null;
 
   constructor(
@@ -292,14 +292,15 @@ export class PictureParts {
   /** The parts that hold `image` in the file already. */
   private found({ type, bytes }: SheetImage, patch: PackagePatch): PictureFiles | undefined {
     const pack = patch.view();
-    this.inFile ??= this.sheets
-      .flatMap((sheet) => pack.partsOfType(sheet, 'drawing'))
-      .flatMap((drawing) =>
+    this.inFile ??= this.sheets.flatMap((sheet) => [
+      ...pack.partsOfType(sheet, 'image').map((bitmap) => ({ bitmap })),
+      ...pack.partsOfType(sheet, 'drawing').flatMap((drawing) =>
         blipsIn(pack.text(drawing) ?? '').flatMap(({ bitmap, svg }) => {
           const [part, own] = [pack.partOf(drawing, bitmap), pack.partOf(drawing, svg)];
           return part === null ? [] : [{ bitmap: part, ...(own === null ? {} : { svg: own }) }];
         }),
-      );
+      ),
+    ]);
     const isVector = type === 'image/svg+xml';
     return this.inFile.find(({ bitmap, svg }) => {
       const read = isVector === (svg !== undefined) ? pack.read(svg ?? bitmap, bytes.length) : null;

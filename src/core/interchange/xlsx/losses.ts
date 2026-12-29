@@ -123,6 +123,7 @@ export const XLSX_EDIT_LOSSES = [
   'tableMerged',
   'hyperlink',
   'object',
+  'background',
   'pageBreaks',
   'lock',
   'folder',

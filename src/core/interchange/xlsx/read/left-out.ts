@@ -4,6 +4,7 @@
  * for. None of it is read, and it stays in the file when changes are saved
  * into it: this only finds out that it is there, so that the user is told.
  */
+import type { Worksheet } from '../../../workbook/worksheet';
 import type { LossLog, XlsxImportLossKind } from '../losses';
 import { boolAttr, child, childrenOf, descend, descendants, numAttr, type XmlNode } from '../xml';
 
@@ -25,7 +26,7 @@ export function objectsIn(
 export function tellLeftOut(
   losses: LossLog,
   parts: ReadonlyMap<string, readonly XmlNode[]>,
-  name: string,
+  { name, background }: Pick<Worksheet, 'name' | 'background'>,
 ): void {
   const tell = (kind: XlsxImportLossKind, objects: readonly XmlNode[]): void => {
     const from = descendants(objects[0], 'from')[0];
@@ -33,7 +34,7 @@ export function tellLeftOut(
     losses.add(kind, name, at('row'), at('col'), objects.length);
   };
   tell('embedded', objectsIn(parts, 'oleObjects', 'oleObject'));
-  tell('background', parts.get('picture') ?? []);
+  tell('background', background === undefined ? (parts.get('picture') ?? []) : []);
 
   const view = childrenOf(parts.get('sheetViews')?.[0], 'sheetView')[0]?.attrs ?? {};
   const isOther =
@@ -41,16 +42,10 @@ export function tellLeftOut(
   losses.add('sheetView', name, -1, -1, isOther ? 1 : 0);
 }
 
-/** Whether a picture has looks the app does not draw: another form than a rectangle, other colors, a shadow. */
-export function isPictureOther(node: XmlNode): boolean {
+/** Whether a picture has looks the app does not draw: another form than a rectangle, other colors, a glow. */
+export function isPictureOther(node: XmlNode, hasOtherEffects: boolean): boolean {
   const props = child(node, 'spPr');
   const form = child(props, 'prstGeom')?.attrs.prst ?? 'rect';
-  const isFilled = (name: string): boolean => (child(props, name)?.children.length ?? 0) > 0;
   const recolored = descend(node, 'blipFill', 'blip')?.children.some(({ name }) => name !== 'extLst');
-  return (
-    form !== 'rect' ||
-    child(props, 'custGeom') !== undefined ||
-    ['effectLst', 'effectDag', 'sp3d'].some(isFilled) ||
-    recolored === true
-  );
+  return form !== 'rect' || child(props, 'custGeom') !== undefined || hasOtherEffects || recolored === true;
 }

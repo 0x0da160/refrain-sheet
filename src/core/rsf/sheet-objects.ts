@@ -60,6 +60,13 @@ const OPTIONAL_KEYS = [
   'link',
 ] as const;
 
+/** The settings that are objects, and the keys of each. */
+const LOOKS = {
+  fillPattern: ['pattern', 'back'],
+  shadow: ['color', 'clear', 'blur', 'distance', 'angle', 'turns'],
+} as const;
+const LOOK_KEYS = ['fillPattern', 'shadow'] as const;
+
 /** `{ "id", "name", "kind", "at": "B3", "dx", "dy", "width", "height", …optional keys }`. */
 export function objectsToJson(objects: readonly SheetObject[]): Json[] {
   return objects.map((o) => {
@@ -88,6 +95,9 @@ export function objectsToJson(objects: readonly SheetObject[]): Json[] {
     }
     if (o.fillGradient) {
       out.fillGradient = gradientToJson(o.fillGradient);
+    }
+    for (const key of LOOK_KEYS) {
+      if (o[key]) out[key] = { ...o[key] };
     }
     if (o.chart) {
       out.chart = chartToJson(o.chart);
@@ -181,6 +191,13 @@ export function objectsFromJson(value: unknown, rows: number, cols: number, fail
     }
     if (entry.fillGradient !== undefined) {
       object.fillGradient = gradientFromJson(entry.fillGradient, fail);
+    }
+    for (const key of LOOK_KEYS) {
+      if (entry[key] !== undefined) {
+        const own = isObject(entry[key]) ? entry[key] : fail();
+        const known = LOOKS[key].filter((name) => own[name] !== undefined);
+        Object.assign(object, { [key]: Object.fromEntries(known.map((name) => [name, own[name]])) });
+      }
     }
     if (entry.chart !== undefined) {
       object.chart = chartFromJson(entry.chart, fail);

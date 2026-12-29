@@ -34,6 +34,7 @@ import {
   type ChartAxis,
   type ChartLabels,
   isRising,
+  type LabelLook,
   type LabelPart,
   labelPlaces,
   labelsValid,
@@ -50,10 +51,13 @@ import {
   type ChartCard,
   type ChartPoint,
   type ChartSlices,
+  type ChartTable,
   type LabelPlace,
   pointValid,
   slicesValid,
+  tableValid,
 } from '../chart/looks';
+import { type DrawnFill, drawnFillValid } from '../shape/fills';
 
 export const CHART_TYPES = [
   ...(['bar', 'horizontalBar', 'line', 'area', 'scatter', 'bubble', 'radar', 'pie', 'doughnut'] as const),
@@ -159,6 +163,8 @@ export interface ChartSpec {
   y2Title?: string;
   /** `#rrggbb` per series, or per category as {@link colorsCategories} says, in order; left out or short: the default colors. */
   colors?: string[];
+  /** What those have in place of their one color, in order; null, left out or short: only that color. */
+  fills?: Array<DrawnFill | null>;
   /** The numbers of the series, or of the categories, that keep their place but are not filled with their color. */
   unpainted?: number[];
   /** Each bar of the only series has a color of its own. */
@@ -192,6 +198,11 @@ export interface ChartSpec {
   /** Bars and pies drawn as bodies. */
   depth?: true;
   card?: ChartCard;
+  /** What the whole card, and the part behind the marks, have in place of the one color that `card` says. */
+  cardFill?: DrawnFill;
+  plotFill?: DrawnFill;
+  /** The values as a table below the plot. */
+  table?: ChartTable;
   /** How much shows through areas and bubbles, in percent; left out: as {@link usualClearness} says. */
   clear?: number;
   /** The legend is there for one name too. */
@@ -223,6 +234,10 @@ export function onSecondAxis({ type, secondAxis }: ChartSpec, count: number, ind
 export const seriesOn = (spec: ChartSpec, count: number, isSecond: boolean): number[] =>
   Array.from({ length: count }, (_, i) => i).filter((i) => onSecondAxis(spec, count, i) === isSecond);
 
+/** Whether the first value axis is at the other side. Next to a second one, which is there, it stays where it is. */
+export const hasOppositeValues = (spec: ChartSpec, count: number): boolean =>
+  spec.yAxis?.opposite === true && seriesOn(spec, count, true).length === 0;
+
 /** Whether series of `type` can be on top of each other. */
 export const canStack = (type: ChartType): boolean => isMixed(type) || type === 'horizontalBar';
 
@@ -242,20 +257,21 @@ export const hasShares = (spec: ChartSpec, series: readonly number[]): boolean =
 export const valueAxisOf = ({ yAxis, y2Axis }: ChartSpec, isSecond: boolean): ChartAxis =>
   (isSecond ? y2Axis : yAxis) ?? {};
 
-/** What the labels at the values of the series number `index` say: nothing when it has none. */
-export function labelPartsOf({ type, dataLabels, labels = {} }: ChartSpec, index: number): LabelPart[] {
-  if (!dataLabels || labels.series?.includes(index) === false) {
-    return [];
-  }
-  const parts = labels.parts ?? [isRound(type) ? 'percent' : 'value'];
-  // Only the values of a round chart are shares of a whole.
-  const own = isRound(type) ? parts : parts.filter((part) => part !== 'percent');
-  return own.length > 0 ? own : ['value'];
-}
+/** How the labels of the series number `index` look: in their own way, or like the others. */
+export const labelLookOf = ({ labels }: Pick<ChartSpec, 'labels'>, index: number): LabelLook =>
+  labels?.own?.[index] ?? labels ?? {};
 
-/** What the labels of a chart say where there are some. */
-export function labelPartsIn({ type, labels }: ChartSpec): LabelPart[] {
-  return labelPartsOf({ type, dataLabels: true, labels: { ...labels, series: undefined } }, 0);
+/** What the labels at the values of the series number `index` say: nothing when it has none. */
+export const labelPartsOf = (spec: ChartSpec, index: number): LabelPart[] =>
+  !spec.dataLabels || spec.labels?.series?.includes(index) === false ? [] : labelPartsIn(spec, index);
+
+/** What the labels of the series number `index` say where there are some. */
+export function labelPartsIn(spec: ChartSpec, index: number): LabelPart[] {
+  const hasPercent = isRound(spec.type);
+  const parts = labelLookOf(spec, index).parts ?? [hasPercent ? 'percent' : 'value'];
+  // Only the values of a round chart are shares of a whole.
+  const own = hasPercent ? parts : parts.filter((part) => part !== 'percent');
+  return own.length > 0 ? own : ['value'];
 }
 
 /** What the label at the value `at` of the series number `index` says: a text of its own, or the same as others. */
@@ -264,20 +280,25 @@ export function labelAt(spec: ChartSpec, index: number, at: number): string | La
   if (typeof own === 'string') {
     return own;
   }
-  return own === true ? labelPartsIn(spec) : own === false ? [] : labelPartsOf(spec, index);
+  return own === true ? labelPartsIn(spec, index) : own === false ? [] : labelPartsOf(spec, index);
 }
 
 /** Where the labels of the series number `index` are; undefined where these have one place only. */
 export function labelPlaceOf(spec: ChartSpec, index: number): LabelPlace | undefined {
   const type = seriesType(spec, index);
   const places = labelPlaces(type, stackOf(spec, type) !== undefined);
-  return places.find((place) => place === spec.labels?.place) ?? places[0];
+  return places.find((place) => place === labelLookOf(spec, index).place) ?? places[0];
 }
+
+/** Whether the values of a chart are in a table below it: where it has an axis of categories. */
+export const hasTable = ({ type, table }: ChartSpec): boolean =>
+  table !== undefined && (isMixed(type) || type === 'horizontalBar');
 
 /** Whether the first and the last category of a chart of `count` series are at the edges: with areas, but no bars. */
 export function reachesEdges(spec: ChartSpec, count: number): boolean {
   const types = Array.from({ length: count }, (_, i) => seriesType(spec, i));
-  return types.includes('area') && !types.includes('bar');
+  // Each category is over its column of a table.
+  return !hasTable(spec) && types.includes('area') && !types.includes('bar');
 }
 
 /** Whether the values of a series of `type` are on a line. */
@@ -403,6 +424,16 @@ export const pointOf = ({ points }: ChartSpec, index: number, at: number): Chart
 /** The color of the value `at` of the series number `index` of `count`; `none` when it is not filled. */
 export const pointColor = (spec: ChartSpec, count: number, index: number, at: number): string =>
   pointOf(spec, index, at)?.color ?? paintOf(spec, count, colorsCategories(spec, count) ? at : index);
+
+/** What the value `at` of the series number `index` of `count` is filled with in place of its one color, if anything. */
+export function pointFill(spec: ChartSpec, count: number, index: number, at: number): DrawnFill | undefined {
+  const own = pointOf(spec, index, at);
+  return own?.color === undefined ? fillOf(spec, colorsCategories(spec, count) ? at : index) : own.fill;
+}
+
+/** The same of the series, or of the category, `index`. */
+export const fillOf = ({ fills }: ChartSpec, index: number): DrawnFill | undefined =>
+  fills?.[index] ?? undefined;
 
 /** What the series, or the category, `index` of a chart of `count` series is filled with; lines and marks always are. */
 export function paintOf(spec: ChartSpec, count: number, index: number): string {
@@ -559,6 +590,15 @@ const extrasValid = (spec: ChartSpec): boolean =>
   slicesValid(spec.slices, MAX_CHART_CATEGORIES) &&
   bubblesValid(spec.bubbles) &&
   cardValid(spec.card) &&
+  tableValid(spec.table) &&
+  optional(
+    spec.fills,
+    (fills) =>
+      Array.isArray(fills) &&
+      fills.length <= MAX_CHART_SERIES &&
+      fills.every((fill) => fill === null || drawnFillValid(fill)),
+  ) &&
+  [spec.cardFill, spec.plotFill].every((fill) => optional(fill, drawnFillValid)) &&
   optional(spec.blanks, (own) => own !== ('gap' as string) && CHART_BLANKS.includes(own)) &&
   [spec.unlisted, spec.unpainted].every((all) =>
     optional(all, (own) => isRising(own, MAX_CHART_CATEGORIES)),

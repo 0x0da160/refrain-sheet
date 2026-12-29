@@ -2,7 +2,7 @@
 /**
  * Changes to one object of a drawing part: its name, colors, line, text and
  * picture. An element keeps whatever about it did not change, such as a
- * shadow, a gradient or the fonts of the words that stay.
+ * glow, a gradient or the fonts of the words that stay.
  */
 import { TEXT_LOOKS } from '../../../workbook/sheet/object-text';
 import { isLineKind, objectDefaults, type SheetObject } from '../../../workbook/sheet/objects';
@@ -10,6 +10,7 @@ import { blip, type Box, clickXml, corners, type ObjectParts, sourceRect } from 
 import { dashXml, emu, fillXml, geometryXml, headsXml, paint, textXml } from '../write/shape';
 import { attrOf, mapElements, mapTags, onTag } from '../move/xml';
 import { onChild, putTogether, type RawChild, takeApart, withAttr, withChild, within } from '../raw-xml';
+import { withShadow } from '../shadow';
 import { FILLS, type Fitting, LINE_ORDER, SHAPE_ORDER } from './fitting';
 import { patchTextBody } from './shape-text';
 
@@ -18,7 +19,7 @@ const BLIP_ORDER = ['blip', 'srcRect', 'tile', 'stretch'];
 
 /** The settings that go into one element of a shape each. */
 const FIGURE = ['kind', 'shape', 'handles', 'outline'] as const;
-const FILL = ['fill', 'fillGradient'] as const;
+const FILL = ['fill', 'fillGradient', 'fillPattern'] as const;
 const LINE = ['stroke', 'strokeWidth', 'dash'] as const;
 const HEADS = ['kind', 'startHead', 'endHead', 'shape'] as const;
 const TEXT = [
@@ -40,7 +41,7 @@ export const isTurned = (before: SheetObject, now: SheetObject): boolean =>
 /** Whether more than its place changes. */
 export const isChanged = (before: SheetObject, now: SheetObject): boolean =>
   differs(before, now, 'name', 'hidden', 'link', 'image', 'crop', 'aspectFree', 'chart') ||
-  differs(before, now, ...FIGURE, ...FILL, ...LINE, ...HEADS, ...TEXT);
+  differs(before, now, 'shadow', ...FIGURE, ...FILL, ...LINE, ...HEADS, ...TEXT);
 
 /** The element `xml` of `before` as that of `now`, all but its place; `parts` are those of another picture or link. */
 export function patchElement(
@@ -112,7 +113,9 @@ function patchPicture(
       })),
     );
   }
-  return out;
+  return differs(before, now, 'shadow')
+    ? within(out, 'spPr', (own) => withShadow(own, before, now, fitting))
+    : out;
 }
 
 function patchShape(xml: string, before: SheetObject, now: SheetObject, fitting: Fitting): string {
@@ -122,6 +125,7 @@ function patchShape(xml: string, before: SheetObject, now: SheetObject, fitting:
     fill: !isLine && differs(before, now, ...FILL),
     line: differs(before, now, ...LINE),
     heads: isLine && differs(before, now, ...HEADS),
+    shadow: differs(before, now, 'shadow'),
   };
   if (!Object.values(has).some(Boolean)) {
     return xml;
@@ -140,6 +144,7 @@ function patchShape(xml: string, before: SheetObject, now: SheetObject, fitting:
         xml: patchLine(known, before, now, fitting),
       }));
     }
+    if (has.shadow) out = withShadow(out, before, now, fitting);
     // An arrow the file draws from its end to its start is now drawn as the app has it.
     return has.heads
       ? onChild(out, SHAPE_ORDER, 'xfrm', (known) => ({

@@ -769,9 +769,14 @@ export class AppState {
     return this.worksheetsState.moveSheet(tab, sheetId, toIndex);
   }
 
-  /** Set or clear a worksheet's tab color; see `WorksheetsState.setSheetTabColor`. */
+  /** Set or clear a worksheet's tab color; see `WorksheetsState.setSheetLook`. */
   setSheetTabColor(tab: Tab, sheetId: string, color: string | undefined): boolean {
-    return this.worksheetsState.setSheetTabColor(tab, sheetId, color);
+    return this.worksheetsState.setSheetLook(tab, sheetId, 'tabColor', color);
+  }
+
+  /** Put the picture `image` of the workbook behind a worksheet's cells, or take it away. */
+  setSheetBackground(tab: Tab, sheetId: string, image: string | undefined): boolean {
+    return this.worksheetsState.setSheetLook(tab, sheetId, 'background', image);
   }
 
   /** Toggle a worksheet's lock; see `WorksheetsState.setSheetLocked`. */

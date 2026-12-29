@@ -7,7 +7,14 @@
 import type { AstNode } from '../formula';
 import { writtenArea } from '../formula/areas';
 import type { FormulaCell, RefArea } from '../formula/functions';
-import { bindNames, type DefinedName, type KnownName, nameKey } from '../formula/names';
+import {
+  bindNames,
+  type BoundFormula,
+  type DefinedName,
+  type KnownName,
+  nameKey,
+  type NamePlace,
+} from '../formula/names';
 import type { SheetNames } from './formula-runs';
 
 /** A name as the workbook keeps it. */
@@ -41,6 +48,8 @@ export class NameBook implements SheetNames {
   parts = 0;
   /** Formulas of rules with their names written out, by worksheet, where that is the same in all of its cells. */
   private rules = new Map<string, WeakMap<AstNode, AstNode>>();
+  /** What {@link standsFor} found: a file can ask for the same name in each of its cells. */
+  private meanings = new Map<string, AstNode | null>();
 
   constructor(private readonly sheets: SheetsByName) {}
 
@@ -62,6 +71,7 @@ export class NameBook implements SheetNames {
     this.parts = 0;
     this.known.forEach((own) => delete own.bound);
     this.rules = new Map();
+    this.meanings = new Map();
   }
 
   find(name: string, sheetId: string | null, sheet?: string): WorkbookName | null {
@@ -83,14 +93,28 @@ export class NameBook implements SheetNames {
     if (!this.find(name, sheetId, sheet)) {
       return null;
     }
-    const named: AstNode = { kind: 'named', name, ...(sheet === undefined ? {} : { sheet }) };
-    const bound = bindNames(named, this, { sheetId, row: 0, col: 0 });
-    return bound.unknown ? null : bound.ast;
+    const key = `${sheetId ?? ''}!${sheet ?? ''}!${nameKey(name)}`;
+    let known = this.meanings.get(key);
+    if (known === undefined) {
+      const named: AstNode = { kind: 'named', name, ...(sheet === undefined ? {} : { sheet }) };
+      const bound = this.written(named, { sheetId, row: 0, col: 0 });
+      known = bound.unknown ? null : bound.ast;
+      this.meanings.set(key, known);
+    }
+    return known;
   }
 
   /** The cells `named` stands for in a formula of the worksheet `sheetId`, in `cell`; null for anything but cells. */
   cellsOf(named: AstNode, sheetId: string, cell: FormulaCell = { row: 0, col: 0 }): RefArea | null {
-    return writtenArea(bindNames(named, this, { sheetId, ...cell }).ast);
+    return writtenArea(this.written(named, { sheetId, ...cell }).ast);
+  }
+
+  /** `ast` with its names written out, to be looked at once: it is not one of the formulas that are kept. */
+  private written(ast: AstNode, place: NamePlace, shift = 0): BoundFormula {
+    const { parts } = this;
+    const bound = bindNames(ast, this, place, shift);
+    this.parts = parts;
+    return bound;
   }
 
   /**
@@ -108,7 +132,7 @@ export class NameBook implements SheetNames {
     if (known) {
       return known;
     }
-    const bound = bindNames(ast, this, { sheetId, row, col }, shift);
+    const bound = this.written(ast, { sheetId, row, col }, shift);
     if (bound.fixed) {
       onSheet.set(ast, bound.ast);
     }

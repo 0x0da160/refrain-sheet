@@ -122,7 +122,7 @@ describe('src/ architecture', () => {
       if (path.startsWith('formula/functions/')) return 2;
       if (/^formula\/(tokenizer|ref-toggle)\.ts$/.test(path)) return 3;
       if (
-        /^formula\/(areas|ast|column-math|completion|parser|eval-context|range-grid|operators|evaluator|rewrite|ref-scan|template|index)\.ts$/.test(
+        /^formula\/(areas|ast|column-math|completion|definition|parser|eval-context|names?(?:-change)?|range-grid|operators|evaluator|rewrite|ref-scan|template|index)\.ts$/.test(
           path,
         )
       )

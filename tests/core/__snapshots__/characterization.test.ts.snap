@@ -351,6 +351,7 @@ exports[`core export surface > keeps every core module exporting the same names 
   "history": [
     "History",
     "cellsEntry",
+    "isWorkbookWide",
   ],
   "json-export": [
     "buildJsonExport",

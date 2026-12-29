@@ -125,6 +125,60 @@ describe('defined names in formulas', () => {
     expect(result('=Level_10', names)).toBe('1024');
     expect(['#ERROR!', String(2 ** 39)]).toContain(result('=Level_39', names));
   });
+
+  it('end with an error when they would nest deeper than a formula can be worked out', () => {
+    const chain = (levels: number, more: (next: string) => string) =>
+      Array.from({ length: levels + 1 }, (_, i) => ({
+        name: `Level_${i}`,
+        formula: i === levels ? '=1' : `=${more(`Level_${i + 1}`)}`,
+      }));
+    const long = (next: string): string => `${'1+'.repeat(500)}${next}`;
+    expect(result('=Level_0', chain(1, long))).toBe('501');
+    expect(
+      result(
+        '=Level_0',
+        chain(3, (next) => `${next}${'+1'.repeat(500)}`),
+      ),
+    ).toBe('1501');
+    expect(
+      result(
+        '=Level_0',
+        chain(8, (next) => `${next}${'+1'.repeat(500)}`),
+      ),
+    ).toBe('#ERROR!');
+    const nested = (next: string): string => `${'SUM('.repeat(30)}${next}${')'.repeat(30)}`;
+    expect(result('=Level_0', chain(8, nested))).toBe('1');
+    expect(result('=Level_0', chain(30, nested))).toBe('#ERROR!');
+    // Three hundred uses of three hundred uses are too many, whether or not they are known already.
+    const wide = chain(2, (next) => `${next}${`+${next}`.repeat(400)}`);
+    expect(result('=Level_1', wide)).toBe('401');
+    expect(result('=Level_0', wide)).toBe('#ERROR!');
+  });
+
+  it('have the same room however often formulas and rules are worked out again', () => {
+    const doc = book(
+      [
+        ['1', '=Twice(A1)', '=Above+1'],
+        ['2', '=Twice(A2)', '=Above+1'],
+      ],
+      [
+        { name: 'Twice', formula: '=LAMBDA(n,n*2)' },
+        { name: 'Above', formula: '=Data!A1048576' },
+      ],
+    );
+    expect(shown(doc, 1, 1)).toBe('4');
+    const { parts } = doc.names;
+    for (let i = 0; i < 200; i++) {
+      doc.setCell(0, 1, `=Twice(A1)+${i}`);
+      doc.setCell(0, 1, '=Twice(A1)');
+      doc.names.cellsOf({ kind: 'named', name: 'Above' }, doc.activeSheetId, { row: 1, col: 1 });
+      expect(shown(doc, 1, 1)).toBe('4');
+    }
+    expect(doc.names.parts).toBeLessThan(parts * 40);
+    doc.insertRows(0, [['', '', '']]);
+    doc.deleteRows(0, 1);
+    expect([shown(doc, 1, 1), doc.names.parts]).toEqual(['4', parts]);
+  });
 });
 
 describe('names that count from the cell they are used in', () => {

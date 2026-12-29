@@ -138,6 +138,8 @@ export class FormulaRunIndex {
   private names: { readonly source: SheetNames; readonly sheetId: string } | null = null;
   /** The {@link SheetNames.version} the names in {@link columns} were last looked up at. */
   private boundAt = -1;
+  /** What the formulas here have added to {@link NameSource.parts} since then. */
+  private parts = 0;
 
   constructor(private readonly source: FormulaSource) {}
 
@@ -162,6 +164,7 @@ export class FormulaRunIndex {
   /** Look the names in the formulas up, again if they were before. */
   private bind(columns: FormulaRun[][]): FormulaRun[][] {
     this.boundAt = this.names!.source.version;
+    this.parts = 0;
     this.last = [];
     this.strays.clear();
     columns.forEach((runs, col) => {
@@ -192,7 +195,10 @@ export class FormulaRunIndex {
       return runOf(col, row, template);
     }
     const { source, sheetId } = this.names;
-    return runOf(col, row, boundTemplate(template, source, { sheetId, row, col }), true);
+    const before = source.parts;
+    const run = runOf(col, row, boundTemplate(template, source, { sheetId, row, col }), true);
+    this.parts += source.parts - before;
+    return run;
   }
 
   /** The run covering a formula cell, or null when no run does. */
@@ -262,7 +268,11 @@ export class FormulaRunIndex {
     this.columns = null;
     this.last = [];
     this.edits = 0;
+    if (this.boundAt === this.names?.source.version) {
+      this.names.source.parts -= this.parts;
+    }
     this.boundAt = -1;
+    this.parts = 0;
     this.strays.clear();
   }
 

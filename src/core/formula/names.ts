@@ -71,7 +71,7 @@ export interface NameSource {
   find(name: string, sheetId: string | null, sheet: string | undefined): DefinedName | null;
   /** What is known of the definitions already; dropped when one of them changes. */
   readonly known: Map<DefinedName, KnownName>;
-  /** Parts of formulas put in the place of names so far (see {@link MAX_ALL_PARTS}). */
+  /** The parts of all formulas there are now that have names, with what these stand for (see {@link MAX_ALL_PARTS}). */
   parts: number;
 }
 
@@ -82,7 +82,7 @@ export interface KnownName {
   readonly moves: boolean;
   readonly parsed: ParseResult;
   /** With its own names written out, where that is the same for every cell. */
-  bound?: { ast: AstNode; parts: number; unknown: boolean };
+  bound?: { ast: AstNode; parts: number; levels: number; unknown: boolean };
 }
 
 /** The place of a formula. */
@@ -107,7 +107,14 @@ export interface BoundFormula {
 const MAX_NAME_DEPTH = 32;
 /** Parts one formula may come to, and those of a workbook together: a bound against names that name each other twice. */
 const MAX_PARTS = 100_000;
-const MAX_ALL_PARTS = 20_000_000;
+const MAX_ALL_PARTS = 10_000_000;
+/**
+ * How deep a formula may become with its names written out: working it out is
+ * a call within a call. A step of `1+1+…` is one level, and everything else,
+ * which takes more of the call stack, is {@link NESTED}.
+ */
+const MAX_LEVELS = 2000;
+const NESTED = 5;
 
 /** The rows and columns a definition counts past: those of a file. */
 const FILE_ROWS = 1_048_576;
@@ -144,6 +151,9 @@ class Binder {
   unknown = false;
   moves = false;
   private parts = 0;
+  private level = 0;
+  /** The deepest level so far, of the formula or of the definition that is being written out. */
+  private deepest = 0;
   private lambdas = 0;
   private readonly open: Open[] = [];
 
@@ -154,7 +164,11 @@ class Binder {
   ) {}
 
   bind(ast: AstNode, sheetId: string | null): AstNode {
+    if (ast.kind === 'binary') {
+      return this.chain(ast, sheetId);
+    }
     this.count(1);
+    this.deepest = Math.max(this.deepest, this.level);
     if (ast.kind === 'named') {
       const found = this.source.find(ast.name, sheetId, ast.sheet);
       if (!found) {
@@ -170,10 +184,30 @@ class Binder {
     }
     const isLambda = ast.kind === 'lambda';
     this.lambdas += isLambda ? 1 : 0;
+    this.level += NESTED;
     const before = partsOf(ast);
     const after = before.map((part) => this.bind(part, sheetId));
+    this.level -= NESTED;
     this.lambdas -= isLambda ? 1 : 0;
     return after.every((part, i) => part === before[i]) ? ast : withParts(ast, after);
+  }
+
+  /** `a+b+c+…`, which is as deep as it is long, from its start on. */
+  private chain(last: Extract<AstNode, { kind: 'binary' }>, sheetId: string | null): AstNode {
+    const steps = [last];
+    let first = last.left;
+    for (; first.kind === 'binary'; first = first.left) {
+      steps.push(first);
+    }
+    this.count(steps.length);
+    this.level += steps.length;
+    let left = this.bind(first, sheetId);
+    for (const step of steps.reverse()) {
+      const right = this.bind(step.right, sheetId);
+      this.level -= 1;
+      left = left === step.left && right === step.right ? step : { ...step, left, right };
+    }
+    return left;
   }
 
   private count(parts: number): void {
@@ -186,7 +220,11 @@ class Binder {
     let own = known.get(name);
     if (!own) known.set(name, (own = readName(name)));
     if (own.bound) {
+      if (this.isTooMuch(own.bound.parts, own.bound.levels)) {
+        return this.tooMuch();
+      }
       this.count(own.bound.parts);
+      this.deepest = Math.max(this.deepest, this.level + own.bound.levels);
       this.unknown ||= own.bound.unknown;
       return own.bound.ast;
     }
@@ -194,31 +232,48 @@ class Binder {
     if (at >= 0) {
       return this.again(at);
     }
-    if (this.open.length >= MAX_NAME_DEPTH || this.parts > MAX_PARTS || this.source.parts > MAX_ALL_PARTS) {
-      for (const one of this.open) one.only = true;
-      return errorNode('#ERROR!');
+    if (this.open.length >= MAX_NAME_DEPTH || this.isTooMuch(0, 0)) {
+      return this.tooMuch();
     }
     const parsed = own.moves ? this.moved(own.formula) : own.parsed;
     if (!parsed.ok) {
       this.unknown = true;
       return errorNode('#NAME?');
     }
-    const [unknown, parts] = [this.unknown, this.parts];
+    const { unknown, parts, deepest } = this;
     this.unknown = false;
+    this.deepest = this.level;
     const open: Open = { name, lambdas: this.lambdas, again: [], moves: own.moves, only: false };
     this.open.push(open);
     const ast = this.bind(parsed.ast, name.sheetId);
     this.open.pop();
     open.again.forEach((node) => (node.value = ast));
+    const levels = this.deepest - this.level;
+    this.deepest = Math.max(deepest, this.deepest);
     if (!open.moves && !open.only) {
-      own.bound = { ast, parts: this.parts - parts, unknown: this.unknown };
+      own.bound = { ast, parts: this.parts - parts, levels, unknown: this.unknown };
     }
     if (open.moves && this.open.length > 0) {
       this.open[this.open.length - 1].moves = true;
     }
     this.moves ||= open.moves;
     this.unknown ||= unknown;
-    return ast;
+    return this.isTooMuch(0, levels) ? this.tooMuch() : ast;
+  }
+
+  /** Whether the formula, or all of them together, would be too much with `parts` more that go `levels` further down. */
+  private isTooMuch(parts: number, levels: number): boolean {
+    return (
+      this.parts + parts > MAX_PARTS ||
+      this.level + levels > MAX_LEVELS ||
+      this.source.parts + parts > MAX_ALL_PARTS
+    );
+  }
+
+  /** What takes the place of a name then. It can be fine elsewhere, so nothing around it is kept. */
+  private tooMuch(): AstNode {
+    for (const one of this.open) one.only = true;
+    return errorNode('#ERROR!');
   }
 
   /** A name inside its own definition: a `LAMBDA` can call itself, and anything else never ends. */

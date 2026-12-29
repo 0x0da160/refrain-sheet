@@ -140,7 +140,7 @@ async function readWorkbook(
   const doc = RsfDocument.fromSheetValues(name, values, language);
   doc.images.load(context.cellImages.entries());
   const idAt = new Map(book.sheets.map(({ index }, i) => [index, doc.sheets[i].id]));
-  doc.setNames(
+  doc.names.replace(
     book.names.map(({ sheet, ...name }) => ({ ...name, sheetId: sheet === null ? null : idAt.get(sheet)! })),
   );
   const sheets = read.map((sheet, i): LoadedSheet => ({ ...sheet, sheet: doc.sheets[i], places: new Map() }));

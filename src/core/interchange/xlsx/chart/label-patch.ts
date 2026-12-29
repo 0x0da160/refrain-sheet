@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** Changes to the labels of a series in a chart part (`src/core/interchange/xlsx/chart/patch.ts`). */
-import { type ChartSpec, labelPartsOf, pointOf } from '../../../workbook/sheet/charts';
+import { type ChartSpec, labelLookOf, labelPartsOf, pointOf } from '../../../workbook/sheet/charts';
 import type { DisplayLanguageId } from '../../../workbook/display-language';
 import { LABEL_FLAGS, labelFormat } from './numbers';
 import { numberIn } from './plots';
@@ -102,7 +102,8 @@ export function withLabels(
     const format = pieceOf(made, 'numFmt');
     const old = labelPartsOf(before, i);
     // The app does not know the format of labels that were not shown.
-    const isWritten = old.length === 0 || labelFormat(before, old, language) !== (format ?? '');
+    const isWritten =
+      old.length === 0 || labelFormat(labelLookOf(before, i), old, language) !== (format ?? '');
     return {
       name: 'dLbls',
       xml: isWritten

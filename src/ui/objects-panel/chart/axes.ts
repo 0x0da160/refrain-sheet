@@ -1,35 +1,16 @@
 // SPDX-License-Identifier: MIT
-/** The axes of a chart, and the labels at its values, in the objects panel (`index.ts`). */
+/** The axes of a chart in the objects panel (`index.ts`). */
 import { t } from '../../../app/i18n';
-import { formatCellNumber } from '../../../core/workbook/cell/number-format';
-import type { NumberFormat } from '../../../core/workbook/cell/style';
+import { type ChartAxis, MAX_LOG_BASE, WHOLE_SHARES } from '../../../core/workbook/chart/axes';
 import {
-  type ChartAxis,
-  type ChartLabels,
-  LABEL_PARTS,
-  type LabelPart,
-  labelPlaces,
-  MAX_LOG_BASE,
-  WHOLE_SHARES,
-} from '../../../core/workbook/chart/axes';
-import { LABEL_PLACES, type LabelPlace } from '../../../core/workbook/chart/looks';
-import {
-  type ChartType,
   hasDates,
   hasPlaces,
   hasShares,
   isRound,
-  labelPartsOf,
-  labelPlaceOf,
-  MAX_CHART_SERIES,
   MAX_CHART_TEXT,
   seriesOn,
-  seriesType,
-  stackOf,
 } from '../../../core/workbook/sheet/charts';
-import { textButton } from '../../components/button';
 import { formField, formSection } from '../../dialogs/form-layout';
-import { chooseNumberFormat } from '../../dialogs/number-format';
 import { CHART_WORDS, UNIT_NAMES } from '../../chart/words';
 import {
   applyIn,
@@ -38,11 +19,10 @@ import {
   checkField,
   fieldGroup,
   fieldPairs,
+  formatField,
   input,
   numberField,
   select,
-  seriesNames,
-  someOf,
   withSetting,
 } from './fields';
 
@@ -57,30 +37,6 @@ export function titleField(ctx: ChartPanelContext, key: TitleKey, label: string 
   );
   box.maxLength = MAX_CHART_TEXT;
   return formField(t(`panel.objects.chart.${label}`), box);
-}
-
-/** A number format, which shows an example of itself and opens the choice of another one. */
-function formatField(
-  ctx: ChartPanelContext,
-  key: string,
-  format: NumberFormat | null | undefined,
-  sample: number,
-  apply: (format: NumberFormat | undefined) => void,
-): HTMLElement {
-  const text =
-    format === undefined
-      ? t('panel.objects.chart.format.cells')
-      : format === null
-        ? t('panel.objects.chart.format.none')
-        : formatCellNumber(sample, format, ctx.language).trim();
-  const button = textButton({ label: text, attrs: { 'data-focus-key': `chart:${key}` } });
-  button.disabled = ctx.disabled;
-  button.addEventListener('click', () => {
-    void chooseNumberFormat(format ?? null, sample, { sample, language: ctx.language }).then((result) => {
-      if (result) apply(result.action === 'apply' ? result.format : undefined);
-    });
-  });
-  return formField(t('panel.objects.chart.format'), button);
 }
 
 /** The limits, lines and numbers of an axis of values, or of the places of points; `fields` go before these. */
@@ -162,6 +118,23 @@ function valueAxis(
     checkField(`${key}:numbers`, t('panel.objects.chart.showNumbers'), !axis.hidden, disabled, (isOn) =>
       set({ hidden: isOn ? undefined : true }),
     ),
+    ...(key === 'y2Axis' ||
+    spec.type === 'radar' ||
+    (key === 'yAxis' && seriesOn(spec, data?.series.length ?? 0, true).length > 0)
+      ? []
+      : [oppositeField(ctx, key)]),
+    // Which way the lower axis runs is said with its title.
+    ...(key === 'xAxis' || spec.type === 'radar'
+      ? []
+      : [
+          checkField(
+            `${key}:reverse`,
+            t('panel.objects.chart.valuesReverse'),
+            axis.reverse === true,
+            disabled,
+            (isOn) => set({ reverse: isOn ? true : undefined }),
+          ),
+        ]),
     ...(key === 'y2Axis'
       ? []
       : [
@@ -178,6 +151,21 @@ function valueAxis(
         ]),
   ]);
 }
+
+/** Whether an axis is at the other side of the chart: at the right, or on top. */
+const oppositeField = (ctx: ChartPanelContext, key: 'xAxis' | 'yAxis'): HTMLElement =>
+  checkField(
+    `${key}:opposite`,
+    // Bars that lie have their categories at the left.
+    t(
+      (ctx.spec.type === 'horizontalBar') === (key === 'xAxis')
+        ? 'panel.objects.chart.atRight'
+        : 'panel.objects.chart.onTop',
+    ),
+    ctx.spec[key]?.opposite === true,
+    ctx.disabled || ctx.spec[key]?.hidden === true,
+    (isOn) => applyIn(ctx, key, { opposite: isOn ? true : undefined }),
+  );
 
 /** Whether categories that are days are at their places in time, and how the names that are numbers are written. */
 function dateFields(ctx: ChartPanelContext): HTMLElement[] {
@@ -220,6 +208,7 @@ export function axesSection(ctx: ChartPanelContext): HTMLElement[] {
       ...(spec.type === 'radar'
         ? []
         : [
+            oppositeField(ctx, 'xAxis'),
             checkField(
               'xAxis:lines',
               t('panel.objects.chart.categoryLines'),
@@ -249,98 +238,3 @@ export function axesSection(ctx: ChartPanelContext): HTMLElement[] {
     ]),
   ];
 }
-
-/** What a part of a label is called: a point has two numbers. */
-const partLabel = (type: ChartType, part: LabelPart): string =>
-  hasPlaces(type) && part !== 'series'
-    ? `labelParts.${part === 'category' ? 'x' : 'y'}`
-    : `labelParts.${part}`;
-
-/** Whether the chart has labels at its values, at which, and what they say. */
-export function labelsSection(ctx: ChartPanelContext): HTMLElement {
-  const { spec, data, disabled } = ctx;
-  const { labels = {} } = spec;
-  const names = seriesNames(ctx).slice(0, spec.type === 'pie' ? 1 : MAX_CHART_SERIES);
-  const set = (own: Partial<ChartLabels>): void => applyIn(ctx, 'labels', own);
-  const isShown = checkField(
-    'dataLabels',
-    t('panel.objects.chart.dataLabels'),
-    spec.dataLabels === true,
-    disabled,
-    (isOn) => ctx.apply(withSetting(spec, 'dataLabels', isOn ? true : undefined)),
-  );
-  const fields: HTMLElement[] = [];
-  if (spec.dataLabels) {
-    const shown = names.flatMap((_, i) => (labelPartsOf(spec, i).length > 0 ? [i] : []));
-    const parts = labelPartsOf({ ...spec, labels: { ...labels, series: undefined } }, 0);
-    const usual = labelPartsOf({ type: spec.type, dataLabels: true }, 0);
-    const all = LABEL_PARTS.filter((part) => part !== 'percent' || isRound(spec.type));
-    fields.push(
-      someOf(
-        'labels:parts',
-        t('panel.objects.chart.labelParts'),
-        all.map((part): [LabelPart, string] => [
-          part,
-          t(`panel.objects.chart.${partLabel(spec.type, part)}`),
-        ]),
-        parts,
-        disabled,
-        (now) => set({ parts: now.join() === usual.join() ? undefined : now }),
-      ),
-    );
-    if (names.length > 1) {
-      const series = names.map((name, i): [number, string] => [i, name]);
-      fields.push(
-        someOf('labels:series', t('panel.objects.chart.labelSeries'), series, shown, disabled, (now) =>
-          set({ series: now.length === names.length ? undefined : now }),
-        ),
-      );
-    }
-    fields.push(...placeField(ctx, shown, set));
-    const isShare = parts.includes('percent') && !parts.includes('value');
-    const sample = data?.series[shown[0] ?? 0]?.values.find((value) => value !== null) ?? 1000;
-    if (isShare || parts.includes('value')) {
-      fields.push(
-        formatField(ctx, 'labels:format', formatShown(labels, isShare), isShare ? 0.125 : sample, (format) =>
-          set({ format }),
-        ),
-      );
-    }
-  }
-  return formSection(t('panel.objects.chart.labels'), [isShown, ...fields]);
-}
-
-/** Where the labels of the series `shown` are, when there is more than one place for them. */
-function placeField(
-  ctx: ChartPanelContext,
-  shown: readonly number[],
-  set: (own: Partial<ChartLabels>) => void,
-): HTMLElement[] {
-  const { spec, disabled } = ctx;
-  const all = shown.map((i) => {
-    const type = seriesType(spec, i);
-    return labelPlaces(type, stackOf(spec, type) !== undefined);
-  });
-  const places = LABEL_PLACES.filter((place) => all.some((own) => own.includes(place)));
-  if (places.length < 2) {
-    return [];
-  }
-  const usual = all.every(([first]) => first === all[0][0]) ? all[0][0] : undefined;
-  const now = usual === undefined ? (spec.labels?.place ?? '') : (labelPlaceOf(spec, shown[0]) ?? '');
-  const choice = select(
-    'chart:labels:place',
-    [
-      // Bars and lines have their own usual places.
-      ...(usual === undefined ? [['', t('panel.objects.chart.auto')] as [string, string]] : []),
-      ...places.map((place): [string, string] => [place, t(`panel.objects.chart.labelPlace.${place}`)]),
-    ],
-    now,
-    disabled,
-    (value) => set({ place: value === '' || value === usual ? undefined : (value as LabelPlace) }),
-  );
-  return [formField(t('panel.objects.chart.labelPlace'), choice)];
-}
-
-/** The format of labels as the field for it shows it: shares have one of their own, never that of the cells. */
-const formatShown = ({ format }: ChartLabels, isShare: boolean): ChartLabels['format'] =>
-  isShare && format === undefined ? { ...WHOLE_SHARES, decimals: 1 } : format;

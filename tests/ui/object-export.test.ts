@@ -65,6 +65,25 @@ describe('objects as a picture', () => {
     expect(svgFileText(drawn.svg)).toMatch(/^<\?xml[^>]*>\n<svg xmlns="http:\/\/www.w3.org\/2000\/svg"/);
   });
 
+  it('has room for a shadow, which falls the same way when the object is turned', () => {
+    const { doc } = book();
+    const shadow = { color: '#112233', clear: 60, blur: 5, distance: 10, angle: 0 };
+    const sizeOf = (extra: Partial<SheetObject>): number[] => {
+      const { width, height } = objectsSvg(doc, [{ o: shape('a', extra), x: 0, y: 0 }], text)!;
+      return [width, height].map(Math.round);
+    };
+    const [width, height] = sizeOf({});
+    expect(sizeOf({ shadow })).toEqual([width + 15, height + 10]);
+    const { svg } = objectsSvg(doc, [{ o: shape('a', { shadow, rotation: 90 }), x: 0, y: 0 }], text)!;
+    const [filter, drop] = [svg.querySelector('filter')!, svg.querySelector('feDropShadow')!];
+    expect(svg.querySelector(`[filter="url(#${filter.id})"]`)).not.toBeNull();
+    // Turned with the object by a quarter, it goes to the right again.
+    expect(Math.round(Number(drop.getAttribute('dx')))).toBe(0);
+    expect(Math.round(Number(drop.getAttribute('dy')))).toBe(-10);
+    expect(drop.getAttribute('flood-color')).toBe('#112233');
+    expect(drop.getAttribute('flood-opacity')).toBe('0.4');
+  });
+
   it('wraps shape text to the shape and keeps its colour, black when none is set', () => {
     const { doc } = book();
     const o = shape('t', {

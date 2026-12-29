@@ -22,6 +22,8 @@ import {
   type RsfSheetPlacement,
 } from './folders';
 import {
+  backgroundFromJson,
+  backgroundToJson,
   checkImageReferences,
   hasLaterPictures,
   imagesFromJson,
@@ -90,6 +92,7 @@ export function fileExtrasFromJson(
       rowCount: number;
       columnCount: number;
       objects?: readonly SheetObject[];
+      background?: string;
     }
   >,
   fail: Fail,
@@ -112,6 +115,8 @@ export interface RsfSheetExtras extends RsfSheetPlacement {
   conditionalFormats?: CellConditionalFormat[];
   /** Shapes over the grid, bottom to top. */
   objects?: SheetObject[];
+  /** The id of the picture behind the cells. */
+  background?: string;
   /** A grid-paper sheet's square side (px at 100% zoom). */
   paper?: number;
   /** Row heights a person set, as [row, px-at-100%] pairs in row order. */
@@ -148,7 +153,7 @@ type Json = string | number | boolean | null | Json[] | { [key: string]: Json };
 
 /** A worksheet's extra keys, for its JSON object. */
 export function sheetExtrasToJson(sheet: RsfSheetExtras): { [key: string]: Json } {
-  const out: { [key: string]: Json } = { ...placementToJson(sheet) };
+  const out: { [key: string]: Json } = { ...placementToJson(sheet), ...backgroundToJson(sheet) };
   if (sheet.validations && sheet.validations.length > 0) {
     Object.assign(out, validationsToJson(sheet.validations));
   }
@@ -209,7 +214,10 @@ export function sheetExtrasFromJson(
   sheet: { kind?: string; rowCount: number; columnCount: number },
   fail: Fail,
 ): RsfSheetExtras {
-  const out: RsfSheetExtras = placementFromJson(value, fail);
+  const out: RsfSheetExtras = {
+    ...placementFromJson(value, fail),
+    ...backgroundFromJson(value.background, sheet.kind, fail),
+  };
   const validations = gridList(value.validationRules, sheet, fail, validationRulesFromJson);
   const first = gridList(value.validations, sheet, fail, firstValidationsFromJson);
   if (validations ?? first) {

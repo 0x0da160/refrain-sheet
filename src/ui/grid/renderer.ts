@@ -480,6 +480,7 @@ export class GridRenderer {
       this.core.selectionView.refreshSelection();
       this.core.cells.refreshFormulaRefs();
       this.core.objects.render(tab);
+      this.core.picture.draw(tab);
       return;
     }
     this.core.window = win;
@@ -496,6 +497,7 @@ export class GridRenderer {
     this.core.selectionView.refreshSelection();
     this.core.cells.refreshFormulaRefs();
     this.core.objects.render(tab);
+    this.core.picture.draw(tab);
   }
 
   /** Move the cells that are drawn to where the sizes now put them; false when the view needs others. */
@@ -519,6 +521,7 @@ export class GridRenderer {
       this.core.selectionView.followCells(tab);
     }
     this.core.objects.render(tab);
+    this.core.picture.draw(tab);
     return true;
   }
 

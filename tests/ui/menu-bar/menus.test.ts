@@ -237,6 +237,8 @@ describe('menus by what they act on (design system D-54)', () => {
       'view.highlightRow',
       'view.highlightCol',
       'view.typeColors',
+      'view.background',
+      'view.removeBackground',
     ]);
     expect(commandsIn(submenuOf(view, 'menu.view.bars'))).toEqual([
       'view.toolbar',

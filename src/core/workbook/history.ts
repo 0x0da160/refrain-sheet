@@ -70,8 +70,13 @@ export type SheetOperation =
   | { action: 'remove'; sheet: Worksheet; index: number }
   | { action: 'rename'; sheetId: string; before: string; after: string }
   | { action: 'move'; sheetId: string; from: number; to: number }
-  /** Set or clear (`undefined`) a worksheet's tab color. */
-  | { action: 'tabColor'; sheetId: string; before: string | undefined; after: string | undefined }
+  /** Set or clear (`undefined`) a worksheet's tab color, or the picture behind its cells. */
+  | {
+      action: 'tabColor' | 'background';
+      sheetId: string;
+      before: string | undefined;
+      after: string | undefined;
+    }
   /** Hide a worksheet from the strip (`hidden`), or show it again. */
   | { action: 'visibility'; sheetId: string; before: boolean; after: boolean }
   /** Swap the sheet folders, the worksheet order, and each worksheet's folder. */

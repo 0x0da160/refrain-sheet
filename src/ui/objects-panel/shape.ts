@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** The settings of a selected shape, line or text box: its form, fill, line and text. */
+/** The settings of a selected shape, line or text box: its form, fill, line, shadow and text. */
 import { t } from '../../app/i18n';
 import { LINE_DASHES } from '../../core/workbook/chart/lines';
 import {
@@ -30,35 +30,13 @@ import {
   type SheetObject,
   TEXT_DIRECTIONS,
 } from '../../core/workbook/sheet/objects';
-import { colorField } from '../color-picker';
 import { formCheck, formField, formSection } from '../dialogs/form-layout';
 import { el } from '../dom';
 import { fontFamilySelect, fontSizeSelect } from '../font-choices';
+import { colorOf, numberOf, type ObjectPanelContext, type Option, selectOf, withValue } from './fields';
+import { shadowFields } from './shadow';
 
-export interface ShapePanelContext {
-  o: SheetObject;
-  /** Editing is locked. */
-  disabled: boolean;
-  /** Make the shape `next`, as one undo step. */
-  apply: (next: SheetObject) => void;
-}
-
-/** `o` with `key` set to `value`, or left out (the default) when `value` is undefined. */
-export function withValue<K extends keyof SheetObject>(
-  o: SheetObject,
-  key: K,
-  value: SheetObject[K] | undefined,
-): SheetObject {
-  const next = { ...o };
-  if (value === undefined) {
-    delete next[key];
-  } else {
-    next[key] = value;
-  }
-  return next;
-}
-
-export function shapeSections(ctx: ShapePanelContext): HTMLElement[] {
+export function shapeSections(ctx: ObjectPanelContext): HTMLElement[] {
   const { kind } = ctx.o;
   const style = formSection(t('panel.objects.style'), [
     ...(isLineKind(kind) ? lineForm(ctx) : kind === 'text' ? [] : shapeForm(ctx)),
@@ -67,49 +45,8 @@ export function shapeSections(ctx: ShapePanelContext): HTMLElement[] {
   return isLineKind(kind) ? [style] : [style, textSection(ctx)];
 }
 
-type Option = readonly [value: string, label: string];
-
-function selectOf(
-  { disabled }: ShapePanelContext,
-  key: string,
-  options: ReadonlyArray<Option | { label: string; options: readonly Option[] }>,
-  current: string,
-  onChange: (value: string) => void,
-): HTMLSelectElement {
-  const option = ([value, label]: Option): HTMLElement => el('option', { text: label, attrs: { value } });
-  const box = el(
-    'select',
-    { attrs: { 'data-focus-key': key } },
-    options.map((item) =>
-      'options' in item
-        ? el('optgroup', { attrs: { label: item.label } }, item.options.map(option))
-        : option(item),
-    ),
-  );
-  box.value = current;
-  box.disabled = disabled;
-  box.addEventListener('change', () => onChange(box.value));
-  return box;
-}
-
-function numberOf(
-  { disabled }: ShapePanelContext,
-  key: string,
-  value: number,
-  onChange: (value: number) => void,
-): HTMLInputElement {
-  const box = el('input', { attrs: { type: 'number', 'data-focus-key': key } });
-  box.value = String(value);
-  box.disabled = disabled;
-  box.addEventListener('change', () => {
-    const next = Number(box.value);
-    if (box.value.trim() !== '' && Number.isFinite(next)) onChange(next);
-  });
-  return box;
-}
-
 function checkOf(
-  ctx: ShapePanelContext,
+  ctx: ObjectPanelContext,
   key: 'bold' | 'italic' | 'underline' | 'strike' | 'flipH' | 'flipV',
 ) {
   const box = el('input', { attrs: { type: 'checkbox', 'data-focus-key': key } });
@@ -137,7 +74,7 @@ const plain = (o: SheetObject): SheetObject => without(o, 'shape', 'handles', 'o
 const FREE = 'free';
 
 /** Which figure a shape is, how its handles are set, and whether it is mirrored. */
-function shapeForm(ctx: ShapePanelContext): HTMLElement[] {
+function shapeForm(ctx: ObjectPanelContext): HTMLElement[] {
   const { o } = ctx;
   if (o.control) {
     return [];
@@ -172,7 +109,7 @@ function shapeForm(ctx: ShapePanelContext): HTMLElement[] {
 }
 
 /** A number for each handle of the form: a share of the shape in percent, or an angle. */
-function handleFields(ctx: ShapePanelContext): HTMLElement[] {
+function handleFields(ctx: ObjectPanelContext): HTMLElement[] {
   const { o } = ctx;
   const { shape } = o;
   if (shape === undefined) {
@@ -194,7 +131,7 @@ function handleFields(ctx: ShapePanelContext): HTMLElement[] {
 }
 
 /** The way a line takes, and what it has at its ends. */
-function lineForm(ctx: ShapePanelContext): HTMLElement[] {
+function lineForm(ctx: ObjectPanelContext): HTMLElement[] {
   const { o } = ctx;
   const straight = 'straight';
   const way = selectOf(
@@ -248,7 +185,7 @@ function withHeads(
 
 // ----- Fill and line -----
 
-export function lineAndFill(ctx: ShapePanelContext): HTMLElement[] {
+export function lineAndFill(ctx: ObjectPanelContext): HTMLElement[] {
   const { o } = ctx;
   const d = objectDefaults(o.kind);
   const width = numberOf(ctx, 'strokeWidth', o.strokeWidth ?? d.strokeWidth, (value) => {
@@ -274,17 +211,18 @@ export function lineAndFill(ctx: ShapePanelContext): HTMLElement[] {
       formField(t('panel.objects.strokeWidth'), width),
       formField(t('panel.objects.dash'), dash),
     ]),
+    ...(o.control ? [] : shadowFields(ctx)),
   ];
 }
 
 /** A color picker with a "none" box, for the fill or the line. */
-function paint(ctx: ShapePanelContext, key: 'fill' | 'stroke', value: string): HTMLElement[] {
+function paint(ctx: ObjectPanelContext, key: 'fill' | 'stroke', value: string): HTMLElement[] {
   const none = el('input', { attrs: { type: 'checkbox', 'data-focus-key': `${key}:none` } });
   none.checked = value === 'none';
   none.disabled = ctx.disabled;
   const apply = (next: string): void => {
-    // One color takes the place of a gradient.
-    const base = key === 'fill' ? withValue(ctx.o, 'fillGradient', undefined) : ctx.o;
+    // One color takes the place of a gradient or a pattern.
+    const base = key === 'fill' ? without(ctx.o, 'fillGradient', 'fillPattern') : ctx.o;
     ctx.apply({ ...base, [key]: next });
   };
   const color = colorOf(
@@ -298,25 +236,10 @@ function paint(ctx: ShapePanelContext, key: 'fill' | 'stroke', value: string): H
   return [formField(t(`panel.objects.${key}`), color), formCheck(none, t(`panel.objects.${key}.none`))];
 }
 
-/** A color field (the shared picker) that reports each pick. */
-function colorOf(
-  key: string,
-  value: string,
-  disabled: boolean,
-  label: string,
-  onChange: (value: string) => void,
-): HTMLButtonElement {
-  const field = colorField(null, value, label);
-  field.dataset.focusKey = key;
-  field.disabled = disabled;
-  field.addEventListener('change', () => onChange(field.value.toLowerCase()));
-  return field;
-}
-
 // ----- Text -----
 
 /** The text on a shape or text box. */
-function textSection(ctx: ShapePanelContext): HTMLElement {
+function textSection(ctx: ObjectPanelContext): HTMLElement {
   const { o, disabled, apply } = ctx;
   const d = objectDefaults(o.kind);
   const text = el('textarea', {
@@ -394,7 +317,7 @@ function textSection(ctx: ShapePanelContext): HTMLElement {
 }
 
 /** Whether long lines are wrapped, and how far the text stays from the edges. */
-function textRoom(ctx: ShapePanelContext): HTMLElement[] {
+function textRoom(ctx: ObjectPanelContext): HTMLElement[] {
   const { o, disabled, apply } = ctx;
   const wrap = el('input', { attrs: { type: 'checkbox', 'data-focus-key': 'wrap' } });
   wrap.checked = o.noWrap !== true;

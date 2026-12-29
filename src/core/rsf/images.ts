@@ -93,16 +93,29 @@ export function imagesFromJson(value: unknown, fail: Fail): RsfImageList {
   return images.length > 0 ? { images } : {};
 }
 
-/** Fails the file when an image object names a picture the file does not hold. */
+/** A worksheet's `background`, left out when it has none. */
+export const backgroundToJson = ({ background }: { background?: string }): { background?: string } =>
+  background === undefined ? {} : { background };
+
+/** Reads a grid worksheet's `background`, the id of a picture. Whether the file holds it is checked with its `images`. */
+export function backgroundFromJson(value: unknown, kind = 'grid', fail: Fail): { background?: string } {
+  if (value === undefined) {
+    return {};
+  }
+  const isId = typeof value === 'string' && IMAGE_ID_PATTERN.test(value);
+  return isId && kind === 'grid' ? { background: value } : fail();
+}
+
+/** Fails the file when an image object or a worksheet's background names a picture the file does not hold. */
 export function checkImageReferences(
   data: RsfImageList,
-  sheets: ReadonlyArray<{ objects?: readonly SheetObject[] }>,
+  sheets: ReadonlyArray<{ objects?: readonly SheetObject[]; background?: string }>,
   fail: Fail,
 ): void {
   const ids = new Set((data.images ?? []).map((image) => image.id));
-  for (const sheet of sheets) {
-    for (const o of sheet.objects ?? []) {
-      if (o.image !== undefined && !ids.has(o.image)) {
+  for (const { objects = [], background } of sheets) {
+    for (const { image } of [...objects, { image: background }]) {
+      if (image !== undefined && !ids.has(image)) {
         fail();
       }
     }

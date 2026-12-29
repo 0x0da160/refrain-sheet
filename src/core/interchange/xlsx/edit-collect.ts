@@ -84,6 +84,8 @@ export interface BaseSheet {
   readonly rows: number;
   readonly cols: number;
   readonly locked: boolean;
+  /** The picture behind its cells. */
+  readonly background: string | undefined;
   /** How the app showed it then. */
   readonly shown: SheetShown;
   /** What was hidden: its rows, its columns, and the worksheet itself. */
@@ -103,6 +105,7 @@ const nothing = ({ id, name }: Worksheet): BaseSheet => ({
   rows: 0,
   cols: 0,
   locked: false,
+  background: undefined,
   shown: {
     colWidths: [],
     rowHeights: new Map(),
@@ -724,9 +727,8 @@ function changedFeatures(
   if (before.links) {
     edit.links = true;
   }
-  if (sheet.locked !== before.base.locked) {
-    edit.lock = true;
-  }
+  if (sheet.locked !== before.base.locked) edit.lock = true;
+  if (sheet.background !== before.base.background) edit.background = true;
   // Every edit of an object leaves all of them on whole pixels, which is no change to the others.
   const now = sheet.objects.map(wholePixels);
   const objects = changed(before.objects, objectsNow, (known) =>

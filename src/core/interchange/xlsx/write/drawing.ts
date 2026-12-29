@@ -7,6 +7,7 @@
 import { hasLine, isLineKind, type ObjectCrop, type SheetObject } from '../../../workbook/sheet/objects';
 import { isOnSide } from '../read/drawing';
 import { emu, fillXml, geometryXml, lineXml, RECT_GEOMETRY, textXml } from './shape';
+import { effectsXml } from '../shadow';
 import { CHART_NS, DRAWING_NS, RELATIONSHIP_NS, SHEET_DRAWING_NS, tag } from '../xml';
 import { tooltipOf } from './links';
 import type { LinkGoal } from '../../../workbook/sheet/links';
@@ -223,7 +224,7 @@ export function objectXml(object: SheetObject, box: Box, id: number, parts: Obje
     return (
       `<xdr:pic><xdr:nvPicPr>${props}<xdr:cNvPicPr>${tag('a:picLocks', { noChangeAspect: !aspectFree })}</xdr:cNvPicPr></xdr:nvPicPr>` +
       `<xdr:blipFill>${blip(parts.picture)}${sourceRect(crop)}<a:stretch><a:fillRect/></a:stretch></xdr:blipFill>` +
-      `<xdr:spPr>${xfrm('a:xfrm')}${RECT_GEOMETRY}${hasLine(object) ? lineXml(object) : ''}</xdr:spPr></xdr:pic>`
+      `<xdr:spPr>${xfrm('a:xfrm')}${RECT_GEOMETRY}${hasLine(object) ? lineXml(object) : ''}${effectsXml(object)}</xdr:spPr></xdr:pic>`
     );
   }
   return shapeXml(object, props, xfrm('a:xfrm'));
@@ -263,11 +264,11 @@ function shapeXml(object: SheetObject, props: string, xfrm: string): string {
   if (isLineKind(kind)) {
     return (
       `<xdr:cxnSp macro=""><xdr:nvCxnSpPr>${props}<xdr:cNvCxnSpPr/></xdr:nvCxnSpPr>` +
-      `${look}${lineXml(object)}</xdr:spPr></xdr:cxnSp>`
+      `${look}${lineXml(object)}${effectsXml(object)}</xdr:spPr></xdr:cxnSp>`
     );
   }
   return (
     `<xdr:sp macro="" textlink=""><xdr:nvSpPr>${props}${tag('xdr:cNvSpPr', { txBox: kind === 'text' })}</xdr:nvSpPr>` +
-    `${look}${fillXml(object)}${lineXml(object)}</xdr:spPr>${textXml(object)}</xdr:sp>`
+    `${look}${fillXml(object)}${lineXml(object)}${effectsXml(object)}</xdr:spPr>${textXml(object)}</xdr:sp>`
   );
 }

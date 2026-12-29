@@ -10,6 +10,7 @@ import {
   type ChartLabels,
   type ChartNames,
   LABEL_PARTS,
+  type LabelLook,
   type LabelPart,
   labelPlaces,
   MAX_LOG_BASE,
@@ -102,13 +103,13 @@ export const axisFormat = (
   language: DisplayLanguageId,
 ): string => numFmt(format === undefined && hasShares ? WHOLE_SHARES : format, linked, language);
 
-/** The format of the numbers in labels that say `parts`, or nothing when they are written as in the cells. */
+/** The format of the numbers in labels that look like `labels` and say `parts`, or nothing when they are written as in the cells. */
 export function labelFormat(
-  { labels }: ChartSpec,
+  labels: LabelLook,
   parts: readonly LabelPart[],
   language: DisplayLanguageId,
 ): string {
-  const format = isShareOnly(parts) ? shareFormat(parts, labels?.format) : labels?.format;
+  const format = isShareOnly(parts) ? shareFormat(parts, labels.format) : labels.format;
   return format === undefined ? '' : numFmt(format, undefined, language);
 }
 
@@ -139,6 +140,23 @@ export function readNames(axis: XmlNode | undefined, { language, isLater }: Read
 
 export const isBackwards = (axis: XmlNode | undefined): boolean =>
   child(child(axis, 'scaling'), 'orientation')?.attrs.val === 'maxMin';
+
+/**
+ * Whether what stands along `axis` is at the other side than the left or the
+ * bottom. It is where the axis it `crosses` begins, unless it says otherwise,
+ * and that axis may run the other way.
+ */
+export function isOpposite(axis: XmlNode | undefined, crossed: XmlNode | undefined): boolean {
+  const labels = child(axis, 'tickLblPos')?.attrs.val;
+  const isAtEnd = labels === 'high' || (labels !== 'low' && child(axis, 'crosses')?.attrs.val === 'max');
+  return isAtEnd !== isBackwards(crossed);
+}
+
+/** Whether `axis` crosses the values elsewhere than at zero, where bars and areas begin in the app. */
+export function crossesElsewhere(axis: XmlNode | undefined): boolean {
+  const at = numAttr(child(axis, 'crossesAt')?.attrs.val);
+  return child(axis, 'crosses')?.attrs.val === 'max' || (at !== null && at !== 0);
+}
 
 const hasLines = (axis: XmlNode, name = 'majorGridlines'): boolean => {
   const lines = child(axis, name);
@@ -178,6 +196,7 @@ export function readValueAxis(
     ...(step !== null && step > 0 ? { step } : {}),
     ...(format === undefined || (hasShares && isSame(format, WHOLE_SHARES)) ? {} : { format }),
     ...(isHidden(axis, isLater) ? { hidden: true } : {}),
+    ...(isBackwards(axis) ? { reverse: true } : {}),
     // The app has no lines for the second axis.
     ...(isSecond || hasLines(axis) ? {} : { noLines: true }),
     ...(!isSecond && hasLines(axis, 'minorGridlines') ? { minorLines: true } : {}),
@@ -195,12 +214,12 @@ export function partsOf(labels: XmlNode | undefined, isRoundChart: boolean): Lab
     : LABEL_PARTS.filter((part) => isOn(labels, LABEL_FLAGS[part]) && (part !== 'percent' || isRoundChart));
 }
 
-/** The labels of the series `all`, each with its plot, and whether they say all the file does. */
+/** The labels of the series `all`, each with its plot. */
 export function readLabels(
   all: ReadonlyArray<{ node: XmlNode; plot: XmlNode; kind: ChartType; isStacked: boolean }>,
   type: ChartType,
   language: DisplayLanguageId,
-): { own: Pick<ChartSpec, 'dataLabels' | 'labels'>; exact: boolean } {
+): Pick<ChartSpec, 'dataLabels' | 'labels'> {
   const read = all.map(({ node, plot, kind, isStacked }) => {
     const ofSeries = child(node, 'dLbls') ?? child(plot, 'dLbls');
     const own = partsOf(ofSeries, isRound(type));
@@ -230,32 +249,40 @@ export function readLabels(
   const series = shown.length > 0 ? shown : numbers(({ parts }) => parts.length > 0);
   const first = read[series[0]];
   if (!first) {
-    return { own: {}, exact: true };
+    return {};
   }
-  // The labels of a chart have one place, or the usual one where a type has no such place.
+  /** Where labels are that are to be at `place`: at the usual one where a type has no such place. */
+  const placeWith = (
+    { places }: (typeof read)[number],
+    place: LabelPlace | undefined,
+  ): LabelPlace | undefined => places.find((own) => own === place) ?? places[0];
   const othersAt = (place: LabelPlace | undefined): number =>
-    series.filter((i) => {
-      const { places, at } = read[i];
-      return at !== (places.find((own) => own === place) ?? places[0]);
-    }).length;
+    series.filter((i) => read[i].at !== placeWith(read[i], place)).length;
   const place = [undefined, ...series.map((i) => read[i].place)].reduce((best, own) =>
     othersAt(own) < othersAt(best) ? own : best,
   );
   const usual: LabelPart[] = [isRound(type) ? 'percent' : 'value'];
+  const lookOf = ({ parts, format }: (typeof read)[number], place: LabelPlace | undefined): LabelLook => ({
+    ...(isSame(parts, usual) ? {} : { parts }),
+    ...(format === undefined ? {} : { format }),
+    ...(place === undefined ? {} : { place }),
+  });
+  const look = lookOf(first, place);
+  // Those of a series that are not like the others.
+  const own = read.map((labels, i) =>
+    series.includes(i) &&
+    (labels.at !== placeWith(labels, place) || !isSame(lookOf(labels, undefined), lookOf(first, undefined)))
+      ? lookOf(labels, labels.place)
+      : null,
+  );
+  while (own.length > 0 && own[own.length - 1] === null) own.pop();
   const labels: ChartLabels = {
     ...(shown.length > 0 && shown.length < all.length ? { series } : {}),
-    ...(isSame(first.parts, usual) ? {} : { parts: first.parts }),
-    ...(first.format === undefined ? {} : { format: first.format }),
-    ...(place === undefined ? {} : { place }),
+    ...look,
+    ...(own.length > 0 ? { own } : {}),
   };
-  const exact =
-    othersAt(place) === 0 &&
-    series.every((i) => isSame([read[i].parts, read[i].format], [first.parts, first.format]));
   return {
-    own: {
-      ...(shown.length > 0 ? { dataLabels: true } : {}),
-      ...(Object.keys(labels).length > 0 ? { labels } : {}),
-    },
-    exact,
+    ...(shown.length > 0 ? { dataLabels: true } : {}),
+    ...(Object.keys(labels).length > 0 ? { labels } : {}),
   };
 }

@@ -231,6 +231,7 @@ class GridWriter {
       await this.drawing(path),
       this.comments(path),
       await this.pagePictures(path),
+      await this.background(path),
       this.tableParts(path),
       later && `<extLst>${later}</extLst>`,
     ];
@@ -454,6 +455,20 @@ class GridWriter {
     }
     pack.add(part, 'vmlDrawing', new TextEncoder().encode(pagePictureShapes(shown, index + 1)));
     return tag('legacyDrawingHF', { 'r:id': pack.relate(path, 'vmlDrawing', part) });
+  }
+
+  /** Add the picture behind the cells. */
+  private async background(path: string): Promise<string> {
+    const { ctx, sheet } = this;
+    if (sheet.background === undefined) {
+      return '';
+    }
+    const file = await ctx.pictures.of(sheet.background);
+    if (!file) {
+      ctx.losses.add('picture', sheet.name);
+      return '';
+    }
+    return tag('picture', { 'r:id': ctx.book.pack.relate(path, 'image', file.bitmap) });
   }
 
   private async drawing(path: string): Promise<string> {

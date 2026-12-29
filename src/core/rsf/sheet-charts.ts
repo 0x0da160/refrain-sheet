@@ -14,9 +14,10 @@
  * `dataLabels` says that there are labels, whatever `labels` has them say.
  */
 import { cellLabel, parseRef } from '../formula';
-import type { ChartLabels, LowerAxis } from '../workbook/chart/axes';
+import type { ChartLabels, LabelLook, LowerAxis } from '../workbook/chart/axes';
 import type { ChartLine } from '../workbook/chart/lines';
-import { numberFormatFromJson, numberFormatToJson } from './cell-style';
+import { type DrawnFill, isPatternFill } from '../workbook/shape/fills';
+import { gradientFromJson, gradientToJson, numberFormatFromJson, numberFormatToJson } from './cell-style';
 import {
   chartRangeLabel,
   chartSourceFits,
@@ -42,8 +43,10 @@ const PLAIN_KEYS = [
 /** The settings that have some of their own, a number format among them, and the others of these. */
 const NESTED_KEYS = ['labels', 'xAxis', 'yAxis', 'y2Axis'] as const;
 const LABEL_KEYS = ['series', 'parts', 'place'] as const;
+const LOOK_KEYS = ['parts', 'place'] as const;
 const AXIS_KEYS = [
   ...(['min', 'max', 'step', 'hidden', 'noLines', 'minorLines', 'log', 'unit', 'dates', 'lines'] as const),
+  ...(['reverse', 'opposite'] as const),
 ] as const;
 const LINE_KEYS = ['marker', 'dash', 'width', 'smooth'] as const;
 /** The settings with plain ones of their own. */
@@ -53,6 +56,7 @@ const GROUP_KEYS = {
   slices: ['start', 'hole', 'apart'],
   bubbles: ['scale', 'byWidth'],
   card: ['fill', 'line', 'plot', 'ink', 'text', 'heading'],
+  table: ['rows', 'columns', 'outline', 'keys'],
 } as const;
 /** What each series has some of, and which of that names cells or lists numbers in place of them. */
 const EACH_KEYS = {
@@ -61,9 +65,11 @@ const EACH_KEYS = {
     ...(['color', 'dash', 'width'] as const),
   ],
   errors: ['along', 'side', 'kind', 'amount', 'plus', 'minus', 'noCaps', 'color'],
-  points: ['at', 'color', 'label'],
+  points: ['at', 'color', 'fill', 'label'],
 } as const;
 const CELL_KEYS: readonly string[] = ['plus', 'minus'];
+/** What parts of the chart have in place of one color. */
+const FILL_KEYS = ['cardFill', 'plotFill'] as const;
 /** The types that not every release knows: the one they are shown as there, and what `variant` says of them. */
 const VARIANTS: ReadonlyArray<readonly [ChartType, shownAs: ChartType, variant: string]> = [
   ['horizontalBar', 'bar', 'horizontal'],
@@ -126,47 +132,69 @@ export function chartToJson(spec: ChartSpec): { [key: string]: Json } {
   for (const key of keysOf(EACH_KEYS)) {
     if (spec[key]) out[key] = spec[key].map((all) => all && all.map(plainToJson));
   }
+  if (spec.fills) out.fills = spec.fills.map((fill) => fill && fillToJson(fill));
+  for (const key of FILL_KEYS) {
+    if (spec[key]) out[key] = fillToJson(spec[key]);
+  }
   return out;
 }
 
+/** A pattern, or a run of colors as cells have theirs. */
+const fillToJson = (fill: DrawnFill): { [key: string]: Json } =>
+  isPatternFill(fill) ? { ...fill } : gradientToJson(fill);
+
+function fillFromJson(value: unknown, fail: Fail): DrawnFill {
+  const { pattern, back } = object(value, fail);
+  return pattern === undefined ? gradientFromJson(value, fail) : ({ pattern, back } as DrawnFill);
+}
+
+const listFromJson = <T>(value: unknown, read: (own: unknown) => T, fail: Fail): Array<T | null> =>
+  Array.isArray(value) ? value.map((own: unknown) => (own === null ? null : read(own))) : fail();
+
 const keysOf = <T extends object>(own: T): Array<keyof T> => Object.keys(own) as Array<keyof T>;
 
-/** Settings that are texts, numbers, flags, lists of numbers or cells. */
+/** Settings that are texts, numbers, flags, lists of numbers, cells or fills. */
 const plainToJson = (settings: object): { [key: string]: Json } =>
   Object.fromEntries(
     Object.entries(settings)
       .filter(([, value]) => value !== undefined)
-      .map(([key, value]: [string, Json | ChartSource]) => [
+      .map(([key, value]: [string, Json | ChartSource | DrawnFill]) => [
         key,
-        typeof value === 'object' && value !== null ? listToJson(value as ChartSource | number[]) : value,
+        key === 'fill' && typeof value === 'object'
+          ? fillToJson(value as DrawnFill)
+          : typeof value === 'object' && value !== null
+            ? listToJson(value as ChartSource | number[])
+            : value,
       ]),
   );
 
 function plainFromJson(value: unknown, keys: readonly string[], fail: Fail): { [key: string]: unknown } {
   const entry = object(value, fail);
   const known = keys.filter((key) => entry[key] !== undefined);
-  return Object.fromEntries(
-    known.map((key) => [
-      key,
-      CELL_KEYS.includes(key) && !Array.isArray(entry[key]) ? sourceFromJson(entry[key], fail) : entry[key],
-    ]),
-  );
+  const read = (key: string): unknown =>
+    CELL_KEYS.includes(key) && !Array.isArray(entry[key])
+      ? sourceFromJson(entry[key], fail)
+      : key === 'fill' && keys === EACH_KEYS.points
+        ? fillFromJson(entry[key], fail)
+        : entry[key];
+  return Object.fromEntries(known.map((key) => [key, read(key)]));
 }
 
 /** What is set for an axis or the labels, its number format as cells have theirs. */
 function settingsToJson(settings: LowerAxis | ChartLabels): { [key: string]: Json } {
-  const { format, ...rest } = settings;
+  const { format, own, ...rest } = settings as LowerAxis & ChartLabels;
   const out: { [key: string]: Json } = {};
   for (const [key, value] of Object.entries(rest) as Array<[string, Json]>) {
     out[key] = Array.isArray(value) ? value.slice() : value;
   }
   if (format !== undefined) out.format = format && numberFormatToJson(format);
+  if (own) out.own = own.map((look) => look && settingsToJson(look));
   return out;
 }
 
 function settingsFromJson(
   value: unknown,
-  keys: typeof LABEL_KEYS | typeof AXIS_KEYS,
+  keys: typeof LABEL_KEYS | typeof LOOK_KEYS | typeof AXIS_KEYS,
   fail: Fail,
 ): LowerAxis & ChartLabels {
   const out: { [key: string]: unknown } = {};
@@ -174,31 +202,24 @@ function settingsFromJson(
   for (const key of keys) {
     if (entry[key] !== undefined) out[key] = entry[key];
   }
-  const { format } = entry;
+  const { format, own } = entry;
   if (format !== undefined) out.format = format && numberFormatFromJson(format, fail);
+  if (own !== undefined && keys === LABEL_KEYS) {
+    out.own = listFromJson(own, (look): LabelLook => settingsFromJson(look, LOOK_KEYS, fail), fail);
+  }
   return out;
 }
 
-function linesFromJson(value: unknown, fail: Fail): Array<ChartLine | null> {
-  if (!Array.isArray(value)) {
-    return fail();
-  }
-  return value.map((own: unknown): ChartLine | null => {
-    const entry = own === null ? null : object(own, fail);
-    const known = LINE_KEYS.filter((key) => entry?.[key] !== undefined);
-    return entry && Object.fromEntries(known.map((key) => [key, entry[key]]));
-  });
-}
+const linesFromJson = (value: unknown, fail: Fail): Array<ChartLine | null> =>
+  listFromJson(value, (own): ChartLine => plainFromJson(own, LINE_KEYS, fail), fail);
 
 /** What each series has some of; null where it has none. */
-function eachFromJson(value: unknown, keys: readonly string[], fail: Fail): unknown[] {
-  if (!Array.isArray(value)) {
-    return fail();
-  }
-  return value.map((all: unknown) =>
-    all === null ? null : Array.isArray(all) ? all.map((own) => plainFromJson(own, keys, fail)) : fail(),
+const eachFromJson = (value: unknown, keys: readonly string[], fail: Fail): unknown[] =>
+  listFromJson(
+    value,
+    (all) => (Array.isArray(all) ? all.map((own) => plainFromJson(own, keys, fail)) : fail()),
+    fail,
   );
-}
 
 const sourceToJson = (s: ChartSource): { [key: string]: Json } => ({
   sheet: s.sheetId,
@@ -285,6 +306,12 @@ export function chartFromJson(value: unknown, fail: Fail): ChartSpec {
     }
   }
   if (entry.lines !== undefined) spec.lines = linesFromJson(entry.lines, fail);
+  if (entry.fills !== undefined) {
+    spec.fills = listFromJson(entry.fills, (own) => fillFromJson(own, fail), fail);
+  }
+  for (const key of FILL_KEYS) {
+    if (entry[key] !== undefined) spec[key] = fillFromJson(entry[key], fail);
+  }
   const settings = spec as unknown as Record<string, unknown>;
   for (const key of keysOf(GROUP_KEYS)) {
     if (entry[key] !== undefined) settings[key] = plainFromJson(entry[key], GROUP_KEYS[key], fail);

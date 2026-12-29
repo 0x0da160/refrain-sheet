@@ -16,6 +16,7 @@ import {
   folded,
   input,
   paintField,
+  redrawn,
   select,
   seriesNames,
   tidied,
@@ -49,7 +50,7 @@ function fields(ctx: ChartPanelContext, redraw: () => void): HTMLElement[] {
     );
   const own = pointOf(spec, series, at);
   const put = (change: Partial<ChartPoint>): void => {
-    const next = tidied({ color: own?.color, label: own?.label, ...change });
+    const next = tidied({ color: own?.color, fill: own?.fill, label: own?.label, ...change });
     const others = (spec.points?.[series] ?? []).filter((point) => point.at !== at);
     const all = [...others, ...(next ? [{ at, ...next }] : [])].sort((a, b) => a.at - b.at);
     ctx.apply(withSetting(spec, 'points', withOne(spec.points, series, all.length > 0 ? all : null)));
@@ -91,7 +92,7 @@ function fields(ctx: ChartPanelContext, redraw: () => void): HTMLElement[] {
             label('point.color'),
             own?.color ?? paintOf(spec, names.length, series),
             label('sameAsSeries'),
-            (color) => put({ color: color === 'none' ? undefined : color }),
+            (color) => put({ color: color === 'none' ? undefined : color, fill: undefined }),
           ),
         ]),
     formField(label('point.label'), labelChoice),
@@ -105,11 +106,6 @@ export function pointSection(ctx: ChartPanelContext): HTMLElement[] {
     return [];
   }
   const all = el('div', { className: 'form-section' });
-  const redraw = (): void => {
-    const key = (document.activeElement as HTMLElement | null)?.dataset.focusKey;
-    all.replaceChildren(...fields(ctx, redraw));
-    if (key) all.querySelector<HTMLElement>(`[data-focus-key="${key}"]`)?.focus();
-  };
-  redraw();
+  redrawn(all, (redraw) => fields(ctx, redraw));
   return [formSection(null, [folded('point', label('point'), [all])])];
 }

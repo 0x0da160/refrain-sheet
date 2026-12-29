@@ -70,17 +70,18 @@ describe('what a worksheet has that the app does not show', () => {
     expect(await locked('lockWindows="1"')).toEqual([]);
   });
 
-  it('is said of pictures in another form or with a shadow, and not of one with a plain look', async () => {
+  it('is said of pictures in another form or with a glow, and not of one with a shadow or a plain look', async () => {
     const round = picture('Round').replace('prst="rect"', 'prst="ellipse"');
     const gray = picture('Gray').replace(
       '<a:blip r:embed="rId1"/>',
       '<a:blip r:embed="rId1"><a:grayscl/></a:blip>',
     );
     const shaded = picture('Shaded').replace('</a:prstGeom>', `</a:prstGeom>${SHADOW}`);
+    const glowing = shaded.replaceAll('outerShdw', 'glow');
     const plain = picture('Plain').replace('</a:prstGeom>', '</a:prstGeom><a:effectLst/>');
-    const pictures = [round, gray, shaded, plain].map((own) => oneCell(own)).join('');
+    const pictures = [round, gray, glowing, shaded, plain].map((own) => oneCell(own)).join('');
     const { losses, first } = opened(await importXlsx(await drawingFile(pictures), 'book.xlsx', 'ja'));
     expect(losses).toEqual(['pictureDetail: 3 at S!B3']);
-    expect(first.objects).toHaveLength(4);
+    expect(first.objects).toHaveLength(5);
   });
 });

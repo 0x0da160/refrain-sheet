@@ -218,6 +218,8 @@ const COMMAND_IDS: readonly CommandId[] = [
   'worksheet.prev',
   'worksheet.toggleLock',
   'view.typeColors',
+  'view.background',
+  'view.removeBackground',
   'view.wrap',
   'view.stickyFirstRow',
   'view.stickyFirstColumn',

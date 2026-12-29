@@ -4,7 +4,7 @@ import { expect, vi } from 'vitest';
 import { getCsvEngine, initCsvEngine, setCsvEngineForTesting } from '../../src/core/csv/engine';
 import { cellLabel, isFormula } from '../../src/core/formula';
 import { templateSource } from '../../src/core/formula/template';
-import type { XlsxExport } from '../../src/core/interchange/xlsx/export';
+import { exportWorkbook, type XlsxExport } from '../../src/core/interchange/xlsx/export';
 import { importXlsx, type XlsxImportResult } from '../../src/core/interchange/xlsx/import';
 import { buildZip, ZipArchive } from '../../src/core/interchange/xlsx/zip';
 import type { DisplayLanguageId } from '../../src/core/workbook/display-language';
@@ -243,6 +243,19 @@ export async function exportBothWays(write: () => Promise<XlsxExport | null>): P
   setCsvEngineForTesting(before);
   expect(byCore?.losses).toEqual(byScript?.losses);
   return byCore;
+}
+
+/** `doc` in a new file, by both ways of writing cells, as the app writes it when nothing is set for its view. */
+export async function writtenAnew(doc: RsfDocument): Promise<XlsxExport> {
+  const look: Parameters<typeof exportWorkbook>[1]['look'] = () => ({
+    ...{ wrap: false, gridlines: true, zeros: true, zoom: 100, font: null, colWidths: [] },
+    freeze: { rows: 0, cols: 0 },
+  });
+  const made = await exportBothWays(() => exportWorkbook(doc, { font: 'Arial', values: false, look }));
+  if (!made) {
+    throw new Error('nothing was written');
+  }
+  return made;
 }
 
 /** Import a file made of `book`, in Japanese unless told otherwise. */

@@ -297,8 +297,8 @@ describe('objects read from an .xlsx file', () => {
       center: { x: 0.5, y: 1 },
       stops: colors,
     });
-    const shadow = '<a:effectLst><a:outerShdw/></a:effectLst>';
-    const { losses } = await read(anchor(shape(`<a:prstGeom prst="rect"/>${shadow}`)));
+    const glow = '<a:effectLst><a:glow rad="1"/></a:effectLst>';
+    const { losses } = await read(anchor(shape(`<a:prstGeom prst="rect"/>${glow}`)));
     expect(losses).toEqual(['shapeDetail: 1 at S!B3']);
   });
 

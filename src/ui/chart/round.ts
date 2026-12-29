@@ -8,6 +8,7 @@ import {
   labelAt,
   labelPlaceOf,
   pointColor,
+  pointFill,
 } from '../../core/workbook/sheet/charts';
 import {
   BASELINE,
@@ -126,7 +127,8 @@ export function round(spec: ChartSpec, data: ChartData, f: Frame, words: ChartWo
       const { i, share } = slice;
       const color = pointColor(spec, data.series.length, si, i);
       const own = moved(place, slice, si === count - 1);
-      const node = isBody ? body(own, slice, color) : flat(own, slice, inner, outer, color, f.z);
+      const paint = f.paint(color, pointFill(spec, data.series.length, si, i));
+      const node = isBody ? body(own, slice, color, paint) : flat(own, slice, inner, outer, paint, f.z);
       const value = formatNumber(data.series[si].values[i]!, data.series[si].format, words).trim();
       f.svg.append(titled(node, `${named}${data.categories[i]} = ${value} (${formatShare(share)})`));
     }
@@ -188,7 +190,7 @@ const flat = (
   });
 
 /** A slice as a body: its upper side, and under it what is seen of its rim and of where it is cut. */
-function body(place: Place, slice: Slice, color: string): SVGElement {
+function body(place: Place, slice: Slice, color: string, paint: string): SVGElement {
   const { cx, cy, radius, tilt, thick } = place;
   const own = svgNode('g');
   const { from, to, share } = slice;
@@ -219,7 +221,7 @@ function body(place: Place, slice: Slice, color: string): SVGElement {
       );
     }
   }
-  own.append(svgNode('path', { d: slicePath(place, slice, 0, radius), fill: color }));
+  own.append(svgNode('path', { d: slicePath(place, slice, 0, radius), fill: paint }));
   return own;
 }
 

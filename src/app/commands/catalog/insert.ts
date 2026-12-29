@@ -1,7 +1,5 @@
 // SPDX-License-Identifier: MIT
 /** Insert menu: shapes, pictures and charts over the sheet, the object list and order commands, tables, and links of cells. */
-import { MAX_IMAGE_BYTES } from '../../../core/workbook/sheet/images';
-import { pickImageFile } from '../../file-access';
 import type { ShapeForm } from '../../../core/workbook/shape';
 import { ARRANGEMENTS, type Arrangement } from '../../../core/workbook/object-arrange';
 import type { ObjectOrder, ShapeKind } from '../objects';
@@ -60,11 +58,9 @@ export const INSERT_COMMANDS = {
   'insert.textBox': shape('text'),
   'insert.image': withTab(
     async (ctx, tab) => {
-      const picked = await pickImageFile(ctx.dom, MAX_IMAGE_BYTES);
-      if (picked === 'too-large') {
-        ctx.parts.objects.refuseTooLarge();
-      } else if (picked) {
-        await ctx.parts.objects.insertImage(tab, picked);
+      const image = await ctx.parts.objects.pickImage(ctx.dom);
+      if (image) {
+        await ctx.parts.objects.insertImage(tab, image.bytes);
       }
     },
     (ctx, tab) => ctx.parts.objects.canInsert(tab),

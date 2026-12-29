@@ -478,6 +478,18 @@ formulas still have the 0. The setting is the sheet's own, is saved with the fil
 like the rest of the look, is not a step to undo. `.xlsx` files have it as
 `showZeros`.
 
+## The picture behind the cells
+
+**View > Grid Look > Background Picture…** puts a picture behind the cells of a
+sheet, side by side from the first cell on, and **Remove Background Picture** takes it
+away. Both can be undone, and the picture is saved in `.rsf` and `.xlsx` files
+(`Worksheet.background`). Cells with a color hide it. It is for the screen only: it is
+not printed and not in copied images. In the dark look a veil in the color of the
+sheet is over it (`--picture-veil`), so that the texts stay readable, and banded rows
+are left out over it. `src/ui/grid/sheet-picture.ts` draws it with one rule for the
+whole grid, since a picture can be several megabytes that the browser would read again
+for each cell.
+
 ## Cell Formatting
 
 The **Format** menu's Bold/Italic/Underline, Font & Text Style (font,
@@ -952,7 +964,13 @@ instead of separate popup layouts:
   single value, trend lines and errors, and the background and text. An open one
   stays open when the panel is drawn again. A setting is shown only where the type
   of the chart has it, and the usual value of one is stored as none, so that a
-  chart goes on looking as the app draws it.
+  chart goes on looking as the app draws it. The labels have a choice of the series
+  they are for once more than one has any. Patterns and gradients come from `.xlsx`
+  files: the panel shows the one color, and picking another takes their place.
+- **Shadows.** A shape and a picture can have one (`src/ui/objects-panel/shadow.ts`):
+  one list says which way it falls, or that it is around the object, and its color,
+  clearness, blur and distance follow below. On the sheet it is a `drop-shadow` filter,
+  and in images and on paper an SVG filter (`src/ui/object-export.ts`).
 - **Shapes.** `src/core/workbook/shape/` draws every figure from its size and
   the values of its handles, and `src/ui/shape-svg.ts` puts that on the sheet, on
   paper and into images. Insert > Shape offers the few that are used most; the

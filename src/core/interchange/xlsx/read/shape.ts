@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: MIT
 /** Shapes, text boxes and lines of a drawing: the figure, the colors, the line and the text of each. */
-import { type FillGradient, MAX_GRADIENT_STOPS } from '../../../workbook/cell/fill';
 import { handlesFor, isLineForm, isShapeForm, type LineForm, type ShapeForm } from '../../../workbook/shape';
 import {
   canMirror,
@@ -21,6 +20,8 @@ import { type RunFormat, runsFromChars, type TextRun } from '../../../workbook/r
 import { normalizeFontFamily, normalizeFontSize } from '../../../workbook/text-font';
 import { gapsOf } from '../chart/lines';
 import { drawingColor, type Palette } from '../color';
+import { readGradient, readPattern } from '../drawn-fill';
+import { readShadow } from '../shadow';
 import { boolAttr, child, childrenOf, descend, numAttr, percentAttr, type XmlNode } from '../xml';
 import { readFreeForm } from './free-form';
 
@@ -113,13 +114,15 @@ export function readShape(
   const { format, exact } = readText(node, paint.fill, palette);
   const isLine = isLineKind(kind);
   if (!isLine) {
-    object.fill = paint.fill;
-    if (paint.gradient) object.fillGradient = paint.gradient;
+    const { fill, fillGradient, fillPattern } = paint;
+    Object.assign(object, { fill }, fillGradient && { fillGradient }, fillPattern && { fillPattern });
     if (format) Object.assign(object, format);
   }
+  const effects = readShadow(props, palette);
+  const isDrawn = (isKnown || outline !== null) && effects.isExact && child(props, 'blipFill') === undefined;
   return {
-    object,
-    isExact: (isKnown || outline !== null) && exact && !(isLine && format) && !hasMore(props),
+    object: Object.assign(object, effects.look),
+    isExact: isDrawn && exact && !(isLine && format),
   };
 }
 
@@ -140,16 +143,6 @@ function handleValues(node: XmlNode): Array<number | undefined> {
     if (at && value) values[Math.max(0, Number(at[1]) - 1)] = Number(value[1]);
   }
   return values;
-}
-
-/** Whether a shape has looks the app does not draw: patterns, pictures, shadows, glows and bodies in space. */
-function hasMore(props: XmlNode | undefined): boolean {
-  const isFilled = (name: string): boolean => (child(props, name)?.children.length ?? 0) > 0;
-  return (
-    child(props, 'pattFill') !== undefined ||
-    child(props, 'blipFill') !== undefined ||
-    ['effectLst', 'effectDag', 'sp3d'].some(isFilled)
-  );
 }
 
 /** How wide a line is, and its dashes. */
@@ -209,55 +202,34 @@ function toggle(object: { flipH?: true; flipV?: true }, key: 'flipH' | 'flipV'):
 function shapeColors(
   node: XmlNode,
   palette: Palette,
-): { fill: string; stroke: string; gradient?: FillGradient } {
+): { fill: string; stroke: string } & Pick<SheetObject, 'fillGradient' | 'fillPattern'> {
   const props = child(node, 'spPr');
   const line = child(props, 'ln');
   const style = child(node, 'style');
-  const gradient = child(props, 'noFill') ? null : readGradient(child(props, 'gradFill'), palette);
+  const isFilled = !child(props, 'noFill');
+  const fillGradient = isFilled ? readGradient(props, palette) : null;
+  const pattern = isFilled ? readPattern(props, palette) : null;
   let fill: string | null = 'none';
-  if (!child(props, 'noFill')) {
-    fill = gradient?.stops[0].color ?? drawingColor(child(props, 'solidFill'), palette);
-    if (fill === null) {
-      const pattern = child(props, 'pattFill');
-      const other = pattern ?? child(props, 'blipFill') ?? child(props, 'gradFill');
-      fill = other
-        ? drawingColor(child(pattern, 'fgClr'), palette)
-        : refColor(child(style, 'fillRef'), palette);
+  if (isFilled) {
+    fill = fillGradient?.stops[0].color ?? pattern?.color ?? drawingColor(child(props, 'solidFill'), palette);
+    if (fill === null && !child(props, 'blipFill') && !child(props, 'gradFill')) {
+      fill = refColor(child(style, 'fillRef'), palette);
     }
   }
   const stroke = child(line, 'noFill')
     ? 'none'
     : (drawingColor(child(line, 'solidFill'), palette) ?? refColor(child(style, 'lnRef'), palette));
-  return { fill: fill ?? 'none', stroke: stroke ?? 'none', ...(gradient ? { gradient } : {}) };
+  return {
+    fill: fill ?? 'none',
+    stroke: stroke ?? 'none',
+    ...(fillGradient ? { fillGradient } : {}),
+    ...(pattern ? { fillPattern: { pattern: pattern.pattern, back: pattern.back } } : {}),
+  };
 }
 
 /** The color a shape takes from its style (`idx` 0: none). */
 function refColor(ref: XmlNode | undefined, palette: Palette): string | null {
   return ref && ref.attrs.idx !== '0' ? drawingColor(ref, palette) : 'none';
-}
-
-function readGradient(node: XmlNode | undefined, palette: Palette): FillGradient | null {
-  const stops = childrenOf(child(node, 'gsLst'), 'gs')
-    .slice(0, MAX_GRADIENT_STOPS)
-    .flatMap((stop) => {
-      const color = drawingColor(stop, palette);
-      const at = Math.max(0, Math.min(1, (percentAttr(stop.attrs.pos) ?? 0) / 100));
-      return color ? [{ at, color }] : [];
-    })
-    .sort((a, b) => a.at - b.at);
-  if (stops.length < 2) {
-    return null;
-  }
-  const path = child(node, 'path');
-  if (!path) {
-    return { angle: (numAttr(child(node, 'lin')?.attrs.ang) ?? 0) / 60_000, stops };
-  }
-  // The colors go outward from the middle of a box, each side given by how far in it is.
-  const box = child(path, 'fillToRect')?.attrs;
-  const side = (value: string | undefined): number => (percentAttr(value) ?? 0) / 100;
-  const middle = (near: string | undefined, far: string | undefined): number =>
-    Math.max(0, Math.min(1, (side(near) + 1 - side(far)) / 2));
-  return { center: { x: middle(box?.l, box?.r), y: middle(box?.t, box?.b) }, stops };
 }
 
 // ----- Text -----

@@ -5,7 +5,6 @@
  * Colors come only from validated `#rrggbb` values, and path data only from
  * the figures the app knows or from outlines checked when they were read.
  */
-import type { FillGradient } from '../core/workbook/cell/fill';
 import {
   drawShape,
   isLineForm,
@@ -20,6 +19,7 @@ import {
 import { isLineKind, type LineHead, objectDefaults, type SheetObject } from '../core/workbook/sheet/objects';
 import { controlTextArea } from '../core/workbook/sheet/controls';
 import { controlNodes } from './control-svg';
+import { fillPaint } from './fill-svg';
 import { svgNode } from './svg';
 
 type Spot = readonly [x: number, y: number];
@@ -109,45 +109,6 @@ export function reachOf(o: SheetObject): [left: number, top: number, right: numb
   ];
 }
 
-let gradients = 0;
-
-/** A gradient over a box of `w` by `h`, and the paint that refers to it. */
-function gradientPaint(
-  { angle, center, stops }: FillGradient,
-  w: number,
-  h: number,
-): { node: SVGElement; paint: string } {
-  gradients += 1;
-  const id = `shape-fill-${gradients}`;
-  const place = { id, gradientUnits: 'userSpaceOnUse' };
-  let node: SVGElement;
-  if (center) {
-    const [cx, cy] = [center.x * w, center.y * h];
-    const [rx, ry] = [Math.max(cx, w - cx) * Math.SQRT2, Math.max(cy, h - cy) * Math.SQRT2];
-    node = svgNode('radialGradient', {
-      ...place,
-      cx: 0,
-      cy: 0,
-      r: 1,
-      gradientTransform: `translate(${cx} ${cy}) scale(${rx || 1} ${ry || 1})`,
-    });
-  } else {
-    const turn = ((angle ?? 0) * Math.PI) / 180;
-    const [dx, dy] = [Math.cos(turn), Math.sin(turn)];
-    // The ends are level with the corners, as in a cell.
-    const half = (Math.abs(w * dx) + Math.abs(h * dy)) / 2;
-    node = svgNode('linearGradient', {
-      ...place,
-      x1: w / 2 - dx * half,
-      y1: h / 2 - dy * half,
-      x2: w / 2 + dx * half,
-      y2: h / 2 + dy * half,
-    });
-  }
-  node.append(...stops.map(({ at, color }) => svgNode('stop', { offset: at, 'stop-color': color })));
-  return { node, paint: `url(#${id})` };
-}
-
 const dashes = (o: SheetObject, width: number): Record<string, string> =>
   o.dash
     ? {
@@ -157,15 +118,23 @@ const dashes = (o: SheetObject, width: number): Record<string, string> =>
     : {};
 
 /** The parts of a rectangle, an ellipse or another figure, inside the box by half its line. */
-function bodyNodes(o: SheetObject, w: number, h: number, stroke: string, width: number): SVGElement[] {
+function bodyNodes(
+  o: SheetObject,
+  w: number,
+  h: number,
+  stroke: string,
+  width: number,
+  zoom: number,
+): SVGElement[] {
   const fill = o.fill ?? objectDefaults(o.kind).fill;
   const inset = stroke === 'none' ? 0 : width / 2;
   const [iw, ih] = [Math.max(0, w - 2 * inset), Math.max(0, h - 2 * inset)];
-  const gradient = o.fillGradient && fill !== 'none' ? gradientPaint(o.fillGradient, w, h) : null;
+  const more = o.fillPattern ?? o.fillGradient;
+  const own = more && fill !== 'none' ? fillPaint(more, fill, zoom, [w, h]) : null;
   const line = { stroke, 'stroke-width': stroke === 'none' ? 0 : width, ...dashes(o, width) };
-  const defs = gradient ? [svgNode('defs', {})] : [];
-  if (gradient) defs[0].append(gradient.node);
-  const paint = { fill: gradient?.paint ?? fill, ...line };
+  const defs = own ? [svgNode('defs')] : [];
+  if (own) defs[0].append(own.node);
+  const paint = { fill: own?.paint ?? fill, ...line };
   const figure = figureOf(o, iw, ih);
   if (!figure) {
     const node =
@@ -329,7 +298,7 @@ export function shapeSvg(o: SheetObject, w: number, h: number, zoom: number): SV
       ? controlNodes(o, o.control, w, h, zoom)
       : isLineKind(o.kind)
         ? lineNodes(o, w, h, stroke, width, zoom)
-        : bodyNodes(o, w, h, stroke, width)),
+        : bodyNodes(o, w, h, stroke, width, zoom)),
   );
   return svg;
 }

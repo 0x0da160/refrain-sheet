@@ -238,13 +238,11 @@ export class Workbook {
     this.touch();
   }
 
-  /** Set or clear (`undefined`) a worksheet's tab color. Nothing else changes. */
-  setTabColor(id: string, color: string | undefined): boolean {
+  /** Set or clear (`undefined`) a worksheet's tab color or the picture behind its cells. Nothing else changes. */
+  setSheetLook(id: string, look: 'tabColor' | 'background', value: string | undefined): boolean {
     const sheet = this.sheetById(id);
-    if (!sheet || sheet.tabColor === color) {
-      return false;
-    }
-    sheet.tabColor = color;
+    if (!sheet || sheet[look] === value) return false;
+    sheet[look] = value;
     return this.touchIf(true);
   }
 

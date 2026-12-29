@@ -6,6 +6,7 @@ import {
   chartColor,
   type ChartSpec,
   clearness,
+  fillOf,
   labelPlaceOf,
   paintOf,
   pointColor,
@@ -109,7 +110,7 @@ function area(drawing: Drawing, plot: Plot, si: number, order: readonly number[]
   lined.append(
     svgNode('path', {
       d,
-      fill: paintOf(spec, drawing.data.series.length, si),
+      fill: drawing.f.paint(paintOf(spec, drawing.data.series.length, si), fillOf(spec, si)),
       'fill-opacity': opacity,
       stroke: 'none',
     }),

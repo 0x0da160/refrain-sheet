@@ -15,6 +15,7 @@ import { chartData } from '../core/workbook/chart/data';
 import type { SheetImage } from '../core/workbook/sheet/images';
 import type { CellStyle } from '../core/workbook/cell/style';
 import { hasState } from '../core/workbook/sheet/controls';
+import { type ObjectShadow, shadowOffset } from '../core/workbook/sheet/object-shadow';
 import { objectRuns, TEXT_INSETS } from '../core/workbook/sheet/object-text';
 import { hasLine, isLineKind, objectDefaults, type SheetObject } from '../core/workbook/sheet/objects';
 import { buildChartSvg } from './chart/view';
@@ -84,6 +85,15 @@ export function pictureElement(
   return frame;
 }
 
+/** The shadow of an object turned by `rotation`, which turns its picture too. */
+function shadowCss(shadow: ObjectShadow, rotation: number | undefined, zoom: number): string {
+  const [x, y] = shadowOffset(shadow, rotation).map((px) => `${Math.round(px * zoom * 100) / 100}px`);
+  const seen = Math.round((100 - shadow.clear) * 2.55)
+    .toString(16)
+    .padStart(2, '0');
+  return `drop-shadow(${x} ${y} ${shadow.blur * zoom}px ${shadow.color}${seen})`;
+}
+
 /**
  * The object's element, placed at `box` (canvas pixels) for `zoom`; an
  * image object shows `image`, its picture from the workbook, and a chart
@@ -106,6 +116,9 @@ export function buildObjectElement(
   node.style.height = `${box.h}px`;
   if (o.rotation) {
     node.style.transform = `rotate(${o.rotation}deg)`;
+  }
+  if (o.shadow) {
+    node.style.filter = shadowCss(o.shadow, o.rotation, zoom);
   }
   if (o.kind === 'image') {
     node.append(pictureElement(o, box, image));

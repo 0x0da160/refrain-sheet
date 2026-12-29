@@ -183,12 +183,11 @@ export class Worksheet {
    */
   hidden = false;
 
-  /**
-   * The color of this worksheet's tab in the worksheet strip, lowercase
-   * `#rrggbb`, or `undefined` for none (Sheet ▸ Tab Color…). Purely
-   * presentational; persisted in the RSF container as `tabColor`.
-   */
+  /** The color of its tab in the worksheet strip, lowercase `#rrggbb`. Persisted as `tabColor`. */
   tabColor: string | undefined = undefined;
+
+  /** The id of the picture behind the cells, laid side by side; only of a grid. Persisted as `background`. */
+  background: string | undefined = undefined;
 
   /**
    * The id of the sheet folder this worksheet is in, or `undefined` for the
@@ -753,9 +752,7 @@ export class Worksheet {
 
   /**
    * Everything a copy shares with this worksheet but its cells, their styles
-   * and comments: the filter, display settings, lock state, tab color,
-   * folder, paper, pivot, validations, conditional formats, print area, merges, links, tables, sparklines,
-   * hidden rows and columns, and objects (a copy of a hidden worksheet is shown). One list for
+   * and comments (a copy of a hidden worksheet is shown). One list for
    * {@link clone} and {@link cloneShell}, so the two copies never drift.
    */
   private copySettingsInto(copy: Worksheet): void {
@@ -769,6 +766,7 @@ export class Worksheet {
     copy.displayLook = { ...this.displayLook };
     copy.locked = this.locked;
     copy.tabColor = this.tabColor;
+    copy.background = this.background;
     copy.folderId = this.folderId;
     copy.paper = this.paper;
     copy.pivot = this.pivot;

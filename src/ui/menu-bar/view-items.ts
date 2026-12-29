@@ -66,6 +66,9 @@ export function gridLookItems(checks: MenuChecks): Array<MenuItemDef | 'separato
     { labelKey: 'menu.view.highlightCol', command: 'view.highlightCol', checked: checks.highlightCol },
     'separator',
     { labelKey: 'menu.view.typeColors', command: 'view.typeColors', checked: checks.typeColors },
+    'separator',
+    { labelKey: 'menu.view.background', command: 'view.background' },
+    { labelKey: 'menu.view.removeBackground', command: 'view.removeBackground' },
   ];
 }
 

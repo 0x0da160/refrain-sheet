@@ -9,7 +9,7 @@
  * `rowHeights` (`row-heights.ts`), its `printArea` (`print-area.ts`), its
  * `pageSetup` (`page-setup.ts`), its `mergedCells` (`merged-cells.ts`), its `links` (`links.ts`), its `hiddenRows` and `hiddenColumns`
  * (`hidden-lines.ts`), its `rowGroups` and `columnGroups` (`line-groups.ts`), whether it is `hidden` itself, its pivot table link
- * (`pivot.ts`), and the file's `names` (`names.ts`) and `images` (`images.ts`). Like every key in the codec, a
+ * (`pivot.ts`), its `pivotBlocks` (`pivot-blocks.ts`), and the file's `names` (`names.ts`) and `images` (`images.ts`). Like every key in the codec, a
  * known key with the wrong shape fails the whole file.
  */
 import type { CellValidation } from '../workbook/validation/rule';

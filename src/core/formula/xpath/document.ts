@@ -5,7 +5,7 @@
  * whose entities could stand for far more text than there is.
  */
 
-export type NodeKind = 'root' | 'element' | 'attribute' | 'text' | 'comment' | 'instruction';
+type NodeKind = 'root' | 'element' | 'attribute' | 'text' | 'comment' | 'instruction';
 
 export interface XmlNode {
   readonly kind: NodeKind;

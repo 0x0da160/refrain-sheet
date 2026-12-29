@@ -136,6 +136,29 @@ describe('the look of an object saved into an .xlsx file', () => {
     await saved(book);
   });
 
+  it('reads what is said of one for those who do not see it, and writes another text', async () => {
+    const titled = shape('Box').replace('name="Box"', 'name="Box" title="An old title"');
+    const both = picture('Photo').replace('descr=', 'title="Short" descr=');
+    const book = await openDrawing(oneCell(titled) + oneCell(both) + oneCell(shape('None')));
+    const alts = (): Array<string | undefined> => book.doc.objects.map(({ alt }) => alt);
+    expect(alts()).toEqual(['An old title', 'what is on it', undefined]);
+    setObject(book, 'Photo', { name: 'Picture' });
+    const renamed = drawing(await saved(book));
+    expect(renamed).toContain('name="Picture" title="Short" descr="what is on it"');
+    setObject(book, 'Box', { alt: 'Two lines:\n"a" & <b>' });
+    setObject(book, 'None', { alt: 'New' });
+    const file = await saved(book);
+    expect(drawing(file)).toContain('<xdr:cNvPr id="3" name="Box" descr=');
+    expect(drawing(file)).not.toContain('An old title');
+    expect((await file.back()).doc.objects.map(({ alt }) => alt)).toEqual([
+      'Two lines:\n"a" & <b>',
+      'what is on it',
+      'New',
+    ]);
+    setObject(book, 'Picture', { alt: undefined });
+    expect(drawing(await saved(book))).toContain('name="Picture"/>');
+  });
+
   it('keeps the parts of a line that do not change', async () => {
     const line = `<a:ln w="${px(2)}" cap="rnd">${RED}<a:prstDash val="dash"/></a:ln>`;
     const book = await openDrawing(oneCell(shape('Box', RED + line)));

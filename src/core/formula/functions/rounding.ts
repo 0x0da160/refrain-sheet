@@ -2,8 +2,9 @@
 /**
  * Rounding to a whole number, to a number of digits and to a multiple.
  */
+import { decimal } from '../value';
 import type { FunctionDef } from './contract';
-import { decimal, DIV0_ERR, NUM_ERR, roundTo, SAME_DECIMAL } from './helpers';
+import { DIV0_ERR, NUM_ERR, roundTo, SAME_DECIMAL } from './helpers';
 import { valueFunctionGroup } from './per-cell';
 
 const { defs, def } = valueFunctionGroup();

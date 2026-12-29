@@ -26,7 +26,8 @@ const NAMES: Record<string, string> = {
 };
 const SCOPE: FormulaScope = {
   sheet: 'Data',
-  sheetName: (name) => ['Data', 'Set up', '売上'].find((s) => s.toLowerCase() === name.toLowerCase()) ?? null,
+  sheetName: (name) =>
+    ['Data', 'Set up', '売上', '2024_plan'].find((s) => s.toLowerCase() === name.toLowerCase()) ?? null,
   definedName: (name) => NAMES[name.toLowerCase()] ?? null,
   table: (name) => (name.toLowerCase() === 'orders' ? TABLE : null),
   tableAt: (row, col) => (row <= TABLE.bottom && col <= TABLE.right ? TABLE : null),
@@ -58,6 +59,12 @@ describe('formulas read from a file', () => {
       '=GROUPBY(A1:A3,B1:B3,HSTACK(SUM,COUNT),,0)',
     ],
     ['_xlfn.REGEXTEST(A1,"^\\d+$")', '=REGEXTEST(A1,"^\\d+$")'],
+    ['SUM(_xlfn._TRO_ALL(A1:B9))', '=SUM(A1.:.B9)'],
+    ['_xlfn._TRO_LEADING($A:$B)&_xlfn._TRO_TRAILING(Data!1:9)', '=$A.:$B&Data!1:.9'],
+    ['_xlfn._TRO_TRAILING(OFFSET(A1,0,0,9))', '=TRIMRANGE(OFFSET(A1,0,0,9),2,2)'],
+    // Some software writes the sign of a formula, too, and no quotes where they are needed.
+    ['=A1+1', '=A1+1'],
+    ['2024_plan!A1+売上!B1', "='2024_plan'!A1+'売上'!B1"],
     ['_xlfn.FORECAST.ETS.STAT(B2:B9,A2:A9,8)', '=FORECAST.ETS.STAT(B2:B9,A2:A9,8)'],
     ['SUM(_xlfn.ANCHORARRAY(A1))', '=SUM(A1#)'],
     ['_xlfn.SINGLE(A1:A3)+1', '=@A1:A3+1'],
@@ -178,6 +185,11 @@ describe('formulas written to a file', () => {
     ['=FORECAST.ETS(A10,B2:B9,A2:A9,1,1)', '_xlfn.FORECAST.ETS(A10,B2:B9,A2:A9,1,1)'],
     ['=SUM(A1:B2 B1:C3)+SUM((A1,B2))', 'SUM(A1:B2 B1:C3)+SUM((A1,B2))'],
     ["=SUM('Data:it''s'!A1:B2)", "SUM('Data:it''s'!A1:B2)"],
+    ['=SUM(A1.:.B9)', 'SUM(_xlfn._TRO_ALL(A1:B9))'],
+    [
+      '=ROWS($A.:$B)&ROWS(Data!1:.9)',
+      "ROWS(_xlfn._TRO_LEADING($A:$B))&ROWS(_xlfn._TRO_TRAILING('Data'!1:9))",
+    ],
   ])('%s', (src, expected) => {
     expect(write(src)).toBe(expected);
   });

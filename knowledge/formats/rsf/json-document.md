@@ -113,6 +113,7 @@ worksheet, are the same. Anything else is `bad-shape`.
 | `mergedCells`        | array of strings | Grid only: blocks shown as one cell (below), `["A1:C1"]`. Left out when none.            |
 | `links`              | array of objects | Grid only: where cells lead (below), at most 200,000. Left out when none.                |
 | `tables`             | array of objects | Grid only: blocks drawn as tables (below), at most 1,000. Left out when none.            |
+| `pivotBlocks`        | array of objects | Grid only: what pivot tables in its cells show (below). Left out when none.              |
 | `hiddenRows`         | array of strings | Grid only: rows not shown (below), `["3:5"]`. Left out when none.                        |
 | `hiddenColumns`      | array of strings | Grid only: columns not shown (below), `["C:E"]`. Left out when none.                     |
 | `hidden`             | `true`           | The worksheet is left out of the sheet strip (below). Left out when it is shown.         |
@@ -282,6 +283,42 @@ is cut to the worksheet, without its totals when they are cut off, and one that
 overlaps one before it is dropped. A reader that does not know the key ignores
 it and shows the cells with their own formatting, so the key does not raise
 `version`.
+
+### Pivot tables in cells
+
+`pivotBlocks` says what the rows and columns are about that a pivot table of an
+`.xlsx` file fills (`src/core/pivot/block.ts`, read and written by
+`src/core/rsf/pivot-blocks.ts`), so that `GETPIVOTDATA` finds its values. The
+cells themselves are in `cells`, like any others:
+
+```json
+"pivotBlocks": [
+  {
+    "range": "A3:D7",
+    "values": [["Sum of Sales", "Sales"]],
+    "rowFields": [["Region"]],
+    "columnFields": [["Month"]],
+    "rows": [null, null, ["East"], ["West"], []],
+    "columns": [null, [["Jan", 1]], [["Feb", 2]], []]
+  }
+]
+```
+
+`range` is an A1 range spelled as `printArea` is. `values`, `rowFields` and
+`columnFields` are lists of names, each the one in the cells and, where it is
+another, that of the column it is made from. `rows` and `columns` have an entry for each
+row and column of the range: `null` where it has no values, or the items it is
+about, one for each field from the first on. Fewer items are a subtotal, and none
+the total. An item is a text, a number, or both as `[text, number]`, and `""` is a
+blank one. Where the values stand side by side, an entry is
+`{ "items": […], "value": 1 }` with the place of its value in `values`.
+
+A value of any other shape, lists of another length than the range, more items
+than fields, or the key on a non-grid worksheet is `bad-shape`. More than 1,000
+entries, 16,384 fields or 32,767 characters of a name are `too-large`. A range reaching past `rows`
+or `cols` is cut to the worksheet, and one that overlaps one before it is
+dropped. A reader that does not know the key ignores it and shows the same cells,
+so the key does not raise `version`.
 
 ### Hidden rows, columns and worksheets
 
@@ -500,6 +537,7 @@ A style object has these keys:
 | `spread`                                                 | string  | `across`, `fill`, `justify` or `distributed`: how text takes up the width     |
 | `unlocked`                                               | boolean | The cell can be filled in while its worksheet is `locked`                     |
 | `runs`                                                   | array   | Rich text: parts of the cell's text with their own format                     |
+| `reading`                                                | array   | How parts of the cell's text are read aloud (furigana)                        |
 
 A line style, width or dash without its border color is ignored; the
 diagonal lines have `borderDiagonalStyle`, `borderDiagonalWidth` and
@@ -595,6 +633,13 @@ without them) and for formulas, and a reader shows such runs as plain text.
 At most 10,000 segments (`too-large` beyond); a segment that is not an object
 with a string `text`, or a value of the wrong type, is `bad-shape`. Readers
 older than this key ignore it and show the text with the cell's own style.
+
+`reading` says how the cell's text is read aloud, as segments,
+`[{ "text": "東京", "reading": "トウキョウ" }, { "text": "駅" }]`
+(`src/core/formula/text-reading.ts`). It changes no look; `PHONETIC` gives it, and an
+exported `.xlsx` file has it as furigana. Its segments must spell out the input as
+those of `runs` do, and it is left out and ignored in the same cases. At most
+10,000 segments, and readings of as many characters as a cell can have (`too-large` beyond).
 
 ### Filter
 
@@ -827,6 +872,7 @@ a row height or column width changes.
 | `shape`                    | string | Another figure than the kind’s own, or another way a line goes (below).                 |
 | `handles`                  | array  | With `shape` only: at most 16 numbers that bend it (below).                             |
 | `outline`                  | array  | Rectangle only, instead of `shape`: a figure drawn freely (below).                      |
+| `alt`                      | string | What it shows, for those who do not see it; not empty, at most 10,000 characters.       |
 | `fill`, `stroke`           | string | `#rrggbb` (lowercase) or `none`. Left out: the kind's default, for an image no border.  |
 | `fillGradient`             | object | Instead of the one color of `fill`, spelled as in a cell style.                         |
 | `fillPattern`              | object | Instead of the one color of `fill`: a pattern in that color (below).                    |
@@ -897,7 +943,7 @@ than 1,000 objects is `too-large`. Releases older than this key ignore it
 and show no shapes. Those that have it and not the later keys, `shape`,
 `handles`, `outline`, `fillGradient`, `dash`, `startHead`, `endHead`,
 `fontFamily`, `underline`, `strike`, `runs`, `textDirection`, `noWrap`,
-`textInsets`, `link` and `control`, show the plain kind with the rest of its settings,
+`textInsets`, `link`, `alt` and `control`, show the plain kind with the rest of its settings,
 and an image without its border.
 
 Objects that share a `group` id are one group: the application picks,

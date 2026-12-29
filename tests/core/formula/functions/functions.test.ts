@@ -166,6 +166,24 @@ describe('counting and conditional aggregation', () => {
     expect(evaluate('=AVERAGEIF(C1:C5,"x",B1:B2)', data)).toBe('2.66666666666667');
   });
 
+  it('SUMIF follows the cells it adds up beyond the range that is written', () => {
+    const doc = RsfDocument.empty('t.rsf', 9, 6);
+    const put = (rows: ReadonlyArray<readonly string[]>): void =>
+      rows.forEach((row, r) => row.forEach((input, c) => doc.setCell(r, c, input)));
+    put([
+      ['x', '1', '10', '=SUMIF($A$1:$A$3,"x",B$1)', '=SUMIF($A$1:$A$3,"x",$B$1:$C$1)'],
+      ['y', '2', '20', '=SUMIF(A1:A2,"x",B1:B9)', '=SUMIF(A1:B2,"x",B:B)'],
+      ['x', '3', '30', '=SUMIF(A2:A3,"x",B2:B9)', '=SUMIF(A:A,"x",B:C)'],
+    ]);
+    const shown = (): string[] =>
+      [0, 1, 2].flatMap((row) => [3, 4].map((col) => doc.getDisplayValue(row, col)));
+    expect(shown()).toEqual(['4', '4', '1', '1', '3', '4']);
+    doc.setCell(2, 1, '5');
+    expect(shown()).toEqual(['6', '6', '1', '1', '5', '6']);
+    doc.setCell(1, 0, 'x');
+    expect(shown()).toEqual(['8', '8', '3', '3', '7', '8']);
+  });
+
   it('SUMIFS takes the value range first', () => {
     expect(evaluate('=SUMIFS(B1:B5,C1:C5,"x",B1:B5,">1")', data)).toBe('7');
     expect(evaluate('=SUMIFS(B1:B5,C1:C5,"never")', data)).toBe('0');

@@ -193,6 +193,13 @@ export function withoutNames(scope: FormulaScope): FormulaScope {
   return own;
 }
 
+/** A worksheet at `at` without the quotes it needs, of whose name the `number` or the `word` read there is only a part. */
+function unquotedSheetAt(src: string, at: number, number: string | null, word: string | null): string | null {
+  const isPart =
+    number === null ? src.charCodeAt(at + (word?.length ?? 0)) > 127 : goesOn(src, at + number.length);
+  return isPart ? bareSheetAt(src, at) : null;
+}
+
 class Translator {
   /** Set once the text depends on the cell the formula is in. */
   private movesWithCell = false;
@@ -261,26 +268,17 @@ class Translator {
         i = end;
         continue;
       }
-      if (/[\d.]/.test(ch)) {
-        const number = match(NUMBER);
-        const sheet = number && goesOn(src, i + number.length) ? bareSheetAt(src, i) : null;
-        if (sheet !== null) {
-          i += sheet.length + 1;
-          out += src.startsWith('#REF!', i) ? '' : this.qualifier(sheet);
-          continue;
-        }
-        if (number !== null) {
-          out += number;
-          i += number.length;
-          continue;
-        }
+      const number = /[\d.]/.test(ch) ? match(NUMBER) : null;
+      const word = number === null ? match(WORD) : null;
+      const sheet = unquotedSheetAt(src, i, number, word);
+      if (sheet !== null) {
+        i += sheet.length + 1;
+        out += this.sheetAhead(src, i, sheet);
+        continue;
       }
-      const word = match(WORD);
-      const isOdd = word === null ? src.charCodeAt(i) > 127 : src.charCodeAt(i + word.length) > 127;
-      const odd = isOdd ? bareSheetAt(src, i) : null;
-      if (odd !== null) {
-        i += odd.length + 1;
-        out += src.startsWith('#REF!', i) ? '' : this.qualifier(odd);
+      if (number !== null) {
+        out += number;
+        i += number.length;
         continue;
       }
       if (word === null) {
@@ -298,10 +296,7 @@ class Translator {
         i += lastSheet.length + 2;
       } else if (next === '!') {
         i += 1;
-        if (src.startsWith('#REF!', i)) {
-          continue; // `Sheet1!#REF!`: the error alone says it
-        }
-        out += this.qualifier(word);
+        out += this.sheetAhead(src, i, word);
       } else if (next === '(') {
         const name = functionName(word);
         const operator = OPERATORS[name];
@@ -324,6 +319,11 @@ class Translator {
       }
     }
     return out;
+  }
+
+  /** The worksheet `name` ahead of what is at `at`, but for `Sheet1!#REF!`, where the error alone says it. */
+  private sheetAhead(src: string, at: number, name: string): string {
+    return src.startsWith('#REF!', at) ? '' : this.qualifier(name);
   }
 
   /** `Sheet!` for a worksheet of this file, or `Jan:Mar!` for several, quoted as the app needs. */

@@ -26,7 +26,14 @@ import { pick, seededRandom as random, showValue as show } from '../../support/w
 // ----- The kernel -----
 
 const TEXTS = ['東京', '大阪', 'osaka', 'Osaka', 'a*b', 'ab', 'abc', '10', '', ' ', 'TRUE', 'x?z', 'xyz'];
-const NUMBERS = [0, -0, 1, 2, 3, 10, -5, 0.1, 0.2, 0.30000000000000004, 1e15, 2.5, 100, 1e-7];
+const NUMBERS = [
+  ...[0, -0, 1, 2, 3, 10, -5, 0.1, 0.2, 1e15, 2.5, 100, 1e-7],
+  // Numbers that are the same to 15 digits, or just not so.
+  ...[
+    0.3, 0.30000000000000004, 0.299999999999999, 1.0000000000000002, 0.9999999999999999, -5.000000000000001,
+  ],
+  ...[9007199254740991, 9007199254740990],
+];
 const CRITERIA: readonly FormulaValue[] = [
   ...[
     '',
@@ -46,6 +53,9 @@ const CRITERIA: readonly FormulaValue[] = [
     '<>a*',
   ].map((value): FormulaValue => ({ type: 'string', value })),
   ...['10', '=10', '<>10', '>2', '>=2', '<2', '<=2', '>0.1', '<=0.30000000000000004', '>=-5', '<0'].map(
+    (value): FormulaValue => ({ type: 'string', value }),
+  ),
+  ...['0.3', '<>0.3', '>0.3', '<0.3', '>=0.3', '<=0.3', '>1', '<1', '<>1', '-5', '9007199254740991'].map(
     (value): FormulaValue => ({ type: 'string', value }),
   ),
   ...[

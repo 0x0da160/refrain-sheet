@@ -212,10 +212,13 @@ describe('the totals of a table of an .xlsx file', () => {
     expect((await save(file)).cells()).toContain('<f>SUBTOTAL(109,$C$3:$C$4)</f>');
 
     // One the app has no function for, and the file no result, is not replaced by an error.
-    bare.sheets[0].xml = bare.sheets[0].xml.replace('SUBTOTAL(109,[Qty])</f><v>5</v>', 'INFO([Qty])</f>');
+    bare.sheets[0].xml = bare.sheets[0].xml.replace(
+      'SUBTOTAL(109,[Qty])</f><v>5</v>',
+      'EASTERSUNDAY([Qty])</f>',
+    );
     const unread = await open(bare);
     unread.type({ C2: 'Pieces' });
-    expect((await save(unread)).cells()).toContain('<c r="C5"><f>INFO(Sales[Pieces])</f></c>');
+    expect((await save(unread)).cells()).toContain('<c r="C5"><f>EASTERSUNDAY(Sales[Pieces])</f></c>');
   });
 
   it('are a row more or less of its data', async () => {

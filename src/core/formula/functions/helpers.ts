@@ -7,6 +7,7 @@ import { toNumber } from '../text-number';
 import {
   coerceToBoolean,
   coerceToText,
+  decimal,
   errorValue,
   flattenGrid,
   type FormulaValue,
@@ -293,11 +294,6 @@ export function sameNumber(a: number, b: number): boolean {
       !(Number.isSafeInteger(a) && Number.isSafeInteger(b)) &&
       decimal(a) === decimal(b))
   );
-}
-
-/** `value` to 15 digits: a multiple of a decimal step without the last binary digits (3 * 0.1 is 0.3). */
-export function decimal(value: number): number {
-  return Number(value.toPrecision(15));
 }
 
 /** `base ^ exponent`; `0^0` and a root of a negative number are `#NUM!`, `0^-1` is `#DIV/0!`. */

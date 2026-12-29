@@ -10,10 +10,10 @@
  */
 import type { ColumnNotes } from './column-notes';
 import type { Criterion } from './criteria';
-import { decimal } from './functions/helpers';
 import { numberFromText } from './text-number';
 import {
   type ColumnData,
+  decimal,
   ERROR_CODES,
   errorValue,
   foldCase,

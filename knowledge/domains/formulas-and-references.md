@@ -63,6 +63,7 @@ preserving the markers.
 | `(A1:A3,C5)`            | Several ranges as one argument, in brackets (`SUM`, `AREAS`, `INDEX` with an area).   |
 | `A1:C5 B2:E3` (a space) | The cells the ranges have in common, or `#NULL!`.                                     |
 | `A1:INDEX(A:A,5)`       | A range up to a cell that a function gives (`INDEX`, `OFFSET`, `INDIRECT`, `CHOOSE`). |
+| `A1:.C9`, `A.:.C`       | A range without the blank rows and columns at the end that has the dot, or both ends. |
 | `B1#`                   | All cells the array in `B1` fills, however many; `#REF!` when `B1` has none.          |
 | `@A1:A9`                | The cell of the range in the formula's own row or column, or `#VALUE!`.               |
 | `Jan:Mar!B2`            | The same cells of every worksheet from one to the other, in the order of the tabs.    |
@@ -122,6 +123,8 @@ A reference can address another worksheet of the same workbook:
 - Wrap the worksheet name in single quotes when it is not a plain
   identifier — `'Quarter 1'!A1`, `'Quarter 1'!$A$1:$B10` — and double a
   literal single quote inside it (`'O''Brien'!A1`).
+- A name that other software wrote without the quotes it needs is read
+  (`2024_plan!A1`, `売上（税込）!A1`) up to its `!`.
 - An unqualified reference always means the current worksheet, and
   worksheet names match case-insensitively.
 - Circular references are detected **across** worksheets, not just within

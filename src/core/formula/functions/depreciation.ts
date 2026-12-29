@@ -77,24 +77,31 @@ def({
 });
 
 /**
- * What is lost up to the end of each whole period: by the same share of what
- * is left and, from where that is more, by an equal part of it in every
- * period that remains.
+ * What is lost from `start` to `end`: by the same share of what is left and,
+ * from where that is more, by an equal part of it in every period that
+ * remains. A start within a period divides all of them there: 2.5 has the
+ * periods up to 0.5, 1.5, 2.5, and so on.
  */
-function lostUpTo(
+function lostBetween(
+  start: number,
   end: number,
   [cost, salvage, life, factor]: readonly [number, number, number, number],
   straight: boolean,
 ): number {
-  let lost = 0;
-  for (let period = 1; period <= Math.ceil(end); period++) {
+  const before = Math.ceil(start);
+  const first = start === before ? 1 : start + 1 - before;
+  let [lost, own] = [0, 0];
+  for (let n = 0, at = 0; at < end; n++, at = first + n - 1) {
     const left = Math.max(0, cost - salvage - lost);
     const share = Math.min(left, ((cost - lost) * factor) / life);
-    const equal = life - period + 1 > 0 ? left / Math.max(1, life - period + 1) : left;
-    // The last period can be taken in part only.
-    lost += (straight ? Math.max(share, equal) : share) * Math.min(1, end - period + 1);
+    const equal = left / (life - at);
+    // The first period and the last can be taken in part only.
+    const part = Math.min(1, first + n - at, end - at);
+    const now = Math.min(left, (straight ? Math.max(share, equal) : share) * part);
+    lost += now;
+    if (n >= before) own += now;
   }
-  return lost;
+  return own;
 }
 
 def({
@@ -110,8 +117,7 @@ def({
     if (end > MOST_PERIODS) {
       return NUM_ERR;
     }
-    const goods = [cost, salvage, life, factor] as const;
-    return lostUpTo(end, goods, !noSwitch) - lostUpTo(start, goods, !noSwitch);
+    return lostBetween(start, end, [cost, salvage, life, factor], !noSwitch);
   },
 });
 

@@ -114,7 +114,7 @@ describe('src/ architecture', () => {
       const path = m[1];
       if (path === 'formula/value.ts') return 0;
       if (
-        /^formula\/(column-(?:grid|notes)|columnar|criteria|date|format-(?:code|date|draw|names)|in-order|kept-results|linked-value|picture-value|plain-refs|refs|row-groups|special-functions|spread|tally|text|text-format|text-number)\.ts$/.test(
+        /^formula\/(column-(?:grid|notes)|columnar|criteria|date|format-(?:code|date|draw|names)|in-order|kept-results|linked-value|picture-value|plain-refs|refs|row-groups|special-functions|spread|tally|text|text-format|text-number|text-reading|xpath\/[a-z]+)\.ts$/.test(
           path,
         )
       )
@@ -122,7 +122,7 @@ describe('src/ architecture', () => {
       if (path.startsWith('formula/functions/')) return 2;
       if (/^formula\/(tokenizer|ref-toggle)\.ts$/.test(path)) return 3;
       if (
-        /^formula\/(areas|ast|column-math|completion|definition|parser|eval-context|names?(?:-change)?|range-grid|operators|evaluator|rewrite|ref-scan|template|index)\.ts$/.test(
+        /^formula\/(areas|ast|column-math|completion|definition|parser|eval-context|names?(?:-change)?|range-grid|operators|evaluator|rewrite|ref-scan|sum-range|template|index)\.ts$/.test(
           path,
         )
       )

@@ -19,7 +19,6 @@ import type { CellStyle } from '../../../workbook/cell/style';
 import type { DisplayLanguageId } from '../../../workbook/display-language';
 import { tidySpans } from '../../../workbook/hidden-lines';
 import { FormulaRunBuilder } from '../../../workbook/formula-runs';
-import { MAX_TEXT_RUNS, type RunFormat, type TextRun } from '../../../workbook/rich-text';
 import { clampRowHeight, MAX_ROW_HEIGHT, MIN_ROW_HEIGHT } from '../../../workbook/row-heights';
 import { RSF_COL_WIDTH_MAX, RSF_COL_WIDTH_MIN } from '../../../rsf/codec';
 import { type ImageStore, MAX_FILE_IMAGES, type SheetImage } from '../../../workbook/sheet/images';
@@ -44,8 +43,9 @@ import {
   TALL_ROW,
 } from './geometry';
 import { digitWidth, EXTRA_PADDING, PX_PER_POINT, widthToPixels } from '../sizes';
+import { placeInGrownRows } from './text-rows';
+import { TextLooks } from './text-looks';
 import type { RichValues } from '../read/rich-values';
-import type { RichPart } from '../read/strings';
 import type { CellFormat, StyleSheet } from '../read/styles';
 import { boolAttr, child, numAttr } from '../xml';
 
@@ -56,8 +56,9 @@ export interface BookContext {
   /** Dates count from 1904. */
   date1904: boolean;
   /**
-   * The file asks to be recalculated when it is opened, so a stored result
-   * may be a placeholder: `0` is taken as none.
+   * The file asks to be recalculated when it is opened, so a stored `0` may
+   * stand for a result that nobody worked out: it does where the file has no
+   * other result at all ({@link ImportTotals.results}).
    */
   staleResults: boolean;
   losses: LossLog;
@@ -79,9 +80,17 @@ export interface ImportTotals {
   formulaChars: number;
   /** Cells that formulas filling a block cover. */
   arrayCells: number;
+  /** Results of formulas that somebody worked out: all but `0` in a file with {@link BookContext.staleResults}. */
+  results: number;
 }
 
-export const noTotals = (): ImportTotals => ({ quoted: 0, cells: 0, formulaChars: 0, arrayCells: 0 });
+export const noTotals = (): ImportTotals => ({
+  quoted: 0,
+  cells: 0,
+  formulaChars: 0,
+  arrayCells: 0,
+  results: 0,
+});
 
 /** A formula that fills a block of cells: the anchor's formula and the block. */
 export interface ArrayBlock extends Area {
@@ -114,6 +123,7 @@ const MAX_GAP = 64;
 const BLANK_CELL: Omit<RawCell, 'row' | 'col' | 'format'> = {
   value: { type: 'empty' },
   parts: null,
+  reading: null,
   formula: null,
   hasValue: false,
   isoDate: false,
@@ -140,12 +150,14 @@ export class SheetBuilder implements SheetHandler {
   private readonly heights = new Map<number, number>();
   /** The rows with wrapped text that decides their height: the app measures it itself. */
   private readonly fitted = new Set<number>();
+  /** The rows the file gives no height, with text that may need more than the usual one. */
+  private readonly grown = new Set<number>();
   private readonly rowFormats = new Map<number, CellFormat>();
   private readonly formulas: FormulaReader;
   private readonly styleCache = new Map<CellFormat, Array<CellStyle | null | undefined>>();
   private readonly placedStyles = new Map<CellStyle, CellStyle | null>();
   /** What a text's own fonts come to, by the style of the cell it is in: worked out once for all that hold it. */
-  private readonly partRuns = new WeakMap<readonly RichPart[], Map<CellStyle | null, TextRun[] | null>>();
+  private readonly texts: TextLooks;
   private laidOut: SheetGeometry | null = null;
   private columns: ColumnLook[] = [];
   private columnFills = false;
@@ -164,6 +176,8 @@ export class SheetBuilder implements SheetHandler {
   private styledCols = 0;
   /** Results the file stores for formula cells; a formula without one has no entry. */
   readonly stored = new CellMemo<FormulaValue>();
+  /** Formulas the app has no way to write, with a `0` that may be no result ({@link BookContext.staleResults}). */
+  readonly unread: Array<[row: number, col: number]> = [];
   /** Formulas that fill more than one cell. */
   readonly blocks: ArrayBlock[] = [];
   /** Whether an array has no result in the file: only the app knows how many cells it fills. */
@@ -177,6 +191,7 @@ export class SheetBuilder implements SheetHandler {
     /** The worksheet's name in the app. */
     readonly name: string,
   ) {
+    this.texts = new TextLooks(book.styles);
     this.formulas = new FormulaReader(scope);
   }
 
@@ -287,7 +302,7 @@ export class SheetBuilder implements SheetHandler {
     if (input !== '') {
       this.place(row, col, input, format, translated?.ok === true && translated.copied === true);
     }
-    this.addStyle(row, col, this.withRuns(this.styleFor(cell, format), cell, input), format.visibleBlank);
+    this.addStyle(row, col, this.texts.lookOf(cell, input, this.styleFor(cell, format)), format.visibleBlank);
     this.countLosses(cell, format);
   }
 
@@ -318,8 +333,10 @@ export class SheetBuilder implements SheetHandler {
     }
     cells[col] = input;
     this.reach(row, col);
-    if (format.wrap && (this.heights.get(row) ?? 0) < 0) {
-      this.fitted.add(row);
+    if (format.grows) {
+      const height = this.heights.get(row);
+      if (height === undefined) this.grown.add(row);
+      else if (format.wrap && height < 0) this.fitted.add(row);
     }
   }
 
@@ -360,8 +377,9 @@ export class SheetBuilder implements SheetHandler {
   /** The formula as the app writes it, or its stored result when the app has no such formula. */
   private formulaInput(cell: RawCell, formula: RawFormula, translated: FormulaTranslation | null): string {
     const { row, col, value } = cell;
-    const hasResult =
-      cell.hasValue && !(this.book.staleResults && value.type === 'number' && value.value === 0);
+    const isDoubtful = this.book.staleResults && value.type === 'number' && value.value === 0;
+    const hasResult = cell.hasValue && !isDoubtful;
+    this.book.totals.results += hasResult ? 1 : 0;
     if (!translated) {
       if (formula.kind === 'dataTable') {
         this.book.losses.add('formulaUnsupported', this.name, row, col);
@@ -376,7 +394,7 @@ export class SheetBuilder implements SheetHandler {
         return inputOf(value);
       }
       this.book.totals.formulaChars += translated.src.length;
-      if (hasResult) {
+      if (cell.hasValue) {
         // A formula's empty result is an empty text, never a blank cell.
         this.stored.set(row, col, value.type === 'empty' ? { type: 'string', value: '' } : value);
       }
@@ -387,20 +405,19 @@ export class SheetBuilder implements SheetHandler {
       }
       return translated.src;
     }
-    if (!hasResult && formula.text !== '') {
+    const isExternal = translated.reason === 'external';
+    // The app never opens another file, so any result there is for a value from one is kept.
+    if (!hasResult && formula.text !== '' && !(isExternal && cell.hasValue)) {
       const input = `=${formula.text}`;
-      // One the app cannot read either is counted with the others of its kind (`result-check.ts`).
-      if (parseTranslated(input, this.scope).ok) {
+      if (cell.hasValue) {
+        this.unread.push([row, col]);
+      } else if (parseTranslated(input, this.scope).ok) {
+        // One the app cannot read either is counted with the others of its kind (`result-check.ts`).
         this.book.losses.add('formulaUncomputed', this.name, row, col);
       }
       return input;
     }
-    this.book.losses.add(
-      translated.reason === 'external' ? 'formulaExternal' : 'formulaUnsupported',
-      this.name,
-      row,
-      col,
-    );
+    this.book.losses.add(isExternal ? 'formulaExternal' : 'formulaUnsupported', this.name, row, col);
     return inputOf(value);
   }
 
@@ -485,50 +502,6 @@ export class SheetBuilder implements SheetHandler {
     return style;
   }
 
-  /** `style` with the fonts of the text's parts, when some have their own. */
-  private withRuns(style: CellStyle | null, cell: RawCell, input: string): CellStyle | null {
-    if (!cell.parts || cell.value.type !== 'string' || input !== cell.value.value) {
-      return style;
-    }
-    let known = this.partRuns.get(cell.parts);
-    if (!known) {
-      known = new Map();
-      this.partRuns.set(cell.parts, known);
-    }
-    let runs = known.get(style);
-    if (runs === undefined) {
-      runs = this.runsOf(cell.parts, style ?? {});
-      known.set(style, runs);
-    }
-    return runs ? { ...style, runs } : style;
-  }
-
-  private runsOf(parts: readonly RichPart[], cell: CellStyle): TextRun[] | null {
-    const { readRun, defaultFont } = this.book.styles;
-    const runs: TextRun[] = [];
-    let any = false;
-    for (const { text, props } of parts) {
-      if (text === '') {
-        continue;
-      }
-      const run: TextRun = { text };
-      if (props) {
-        const font: RunFormat = readRun(props);
-        for (const key of ['bold', 'italic', 'underline', 'doubleUnderline', 'strike'] as const) {
-          if ((font[key] ?? false) !== (cell[key] ?? false)) run[key] = font[key] ?? false;
-        }
-        if (font.script !== cell.script) run.script = font.script ?? 'baseline';
-        if (font.textColor !== cell.textColor) run.textColor = font.textColor ?? '#000000';
-        const family = font.fontFamily ?? defaultFont.family ?? undefined;
-        if (font.fontFamily !== cell.fontFamily && family !== undefined) run.fontFamily = family;
-        if (font.fontSize !== cell.fontSize) run.fontSize = font.fontSize ?? defaultFont.size;
-        any ||= Object.keys(run).length > 1;
-      }
-      runs.push(run);
-    }
-    return any && runs.length <= MAX_TEXT_RUNS ? runs : null;
-  }
-
   private countLosses(cell: RawCell, format: CellFormat): void {
     const { losses } = this.book;
     const { row, col, value } = cell;
@@ -582,7 +555,12 @@ export class SheetBuilder implements SheetHandler {
     if (formulas) {
       sheet.adoptFormulas(formulas);
     }
+    const widths = this.columnWidths(sheet.columnCount);
     this.placeMerged(sheet);
+    const { inputs, stored, styles } = this;
+    placeInGrownRows(this.grown, { inputs, stored, styles, widths }, (row, col, style) =>
+      this.addStyle(row, col, style, false),
+    );
     this.giveStyles(sheet);
     const heights = new Map<number, number>();
     for (const [row, px] of this.heights) {
@@ -599,7 +577,7 @@ export class SheetBuilder implements SheetHandler {
       }
     }
     sheet.rowHeights = heights;
-    sheet.displayColWidths = this.columnWidths(sheet.columnCount);
+    sheet.displayColWidths = widths;
     sheet.view.colWidths = sheet.displayColWidths.slice();
   }
 

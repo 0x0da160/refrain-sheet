@@ -21,7 +21,7 @@
 import type { NumberFormat } from './style';
 import { DEFAULT_DISPLAY_LANGUAGE, type DisplayLanguageId } from '../display-language';
 import { parseDateOnlyText } from '../../date-text';
-import { partsToSerial } from '../../formula/date';
+import { MAX_SERIAL, partsToSerial } from '../../formula/date';
 import { readFormatCode } from '../../formula/format-code';
 import type { CodeParts } from '../../formula/format-date';
 import { codeParts, type DrawnValue, drawWithCode } from '../../formula/format-draw';
@@ -134,6 +134,18 @@ export function formatCellNumber(
     return numberToText(value);
   }
   return format.kind === 'currency' ? withCurrencySymbol(rendered, format.currencySymbol ?? '$') : rendered;
+}
+
+/**
+ * Whether `format` is to show `value` as a date or a time and there is none:
+ * a day before the first or after 9999-12-31. A sheet draws `#`s for it.
+ */
+export function isNoDate(value: number, format: NumberFormat | undefined): boolean {
+  if (value >= 0 && value < MAX_SERIAL + 1) {
+    return false;
+  }
+  const { date, time } = shownParts(format);
+  return (date || time) && (format?.code === undefined || drawWithCode(value, format.code, 'en') === null);
 }
 
 /**

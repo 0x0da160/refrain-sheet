@@ -24,9 +24,11 @@ import { addFeatures, addFilters, addMerges, type LoadedSheet, reachOf } from '.
 import { type ReadComment, readComments } from './read/comments';
 import { readControls } from './read/controls';
 import { readDrawing, type ReadObject } from './read/drawing';
+import { fileOnly } from './read/file-only';
+import { addPivotBlocks } from './read/pivots';
 import { asWorksheet } from './patch/chart-sheet';
 import type { ObjectPlaces } from './patch/drawing';
-import { LossLog, XLSX_IMPORT_LOSSES, type XlsxLoss } from './losses';
+import { LossLog, XLSX_IMPORT_LOSSES, type XlsxFileOnlyKind, type XlsxLoss } from './losses';
 import { decodeText, XlsxPackage } from './package';
 import { checkResults } from './result-check';
 import { type BookContext, noTotals, SheetBuilder } from './sheet/build';
@@ -53,6 +55,8 @@ export type XlsxImportResult =
       doc: RsfDocument;
       /** What the file holds that the workbook does not. */
       losses: XlsxLoss[];
+      /** What only the file itself keeps. */
+      fileOnly: XlsxLoss<XlsxFileOnlyKind>[];
       /** The family of the file's default font, or null when it names none. */
       font: string | null;
       /** Where the objects of each worksheet are in its drawing. */
@@ -148,10 +152,17 @@ async function readWorkbook(
   for (const loaded of sheets) {
     await yieldToBrowser();
     addMerges(loaded, losses);
+    addPivotBlocks(pack, loaded);
     loaded.builder.decorate(loaded.sheet);
   }
   addFilters(doc, losses, sheets, book.date1904);
-  await checkResults(doc, sheets, { stale: book.staleResults, iterative: book.iterative, losses });
+  await checkResults(doc, sheets, {
+    stale: book.staleResults,
+    zeros: context.totals.results > 0,
+    date1904: book.date1904,
+    iterative: book.iterative,
+    losses,
+  });
   addFeatures({ pack, book, doc, styles, losses, pictures }, sheets);
   if (pack.has('xl/vbaProject.bin')) {
     losses.add('macro');
@@ -166,6 +177,7 @@ async function readWorkbook(
     ok: true,
     doc,
     losses: losses.list(),
+    fileOnly: fileOnly(pack, book, styles),
     font: context.styles.defaultFont.family,
     places: sheets.map(({ places }) => places),
   };

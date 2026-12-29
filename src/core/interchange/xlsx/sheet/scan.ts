@@ -194,7 +194,8 @@ class CellReader {
           builder.literal(row, col, format, string.text, null);
         } else {
           const value: FormulaValue = string.text === '' ? EMPTY : { type: 'string', value: string.text };
-          builder.cell({ ...this.cell(col, format, value, null, true), parts: string.parts });
+          const { parts, reading } = string;
+          builder.cell({ ...this.cell(col, format, value, null, true), parts, reading });
         }
         return true;
       }
@@ -238,6 +239,7 @@ class CellReader {
       format,
       value,
       parts: null,
+      reading: null,
       formula,
       hasValue,
       isoDate: false,
@@ -247,8 +249,8 @@ class CellReader {
 }
 
 /** Whether the app keeps the string as nothing but its text. */
-const isPlain = ({ text, parts }: SharedString): boolean =>
-  text !== '' && parts === null && !needsQuoting(text);
+const isPlain = ({ text, parts, reading }: SharedString): boolean =>
+  text !== '' && parts === null && reading === null && !needsQuoting(text);
 
 function storedValue(stored: Stored, length: number, number: number, texts: Texts): FormulaValue | undefined {
   switch (stored) {
@@ -336,7 +338,7 @@ export async function scanSharedStrings(data: ZipData): Promise<SharedString[] |
       for (const length of reader.lengths()) {
         const text = texts.next(length);
         if ((length & RAW) === 0) {
-          strings.push({ text, parts: null, plain: null });
+          strings.push({ text, parts: null, reading: null, plain: null });
         } else {
           const scan = new XmlScanner(text);
           scan.next();

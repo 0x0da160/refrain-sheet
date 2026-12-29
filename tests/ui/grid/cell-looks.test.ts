@@ -39,7 +39,7 @@ function setup(rows: ReadonlyArray<readonly Cell[]>, { widths = [100, 100, 100, 
     grid.element.querySelector<HTMLElement>(`.vcell[data-row="${row}"][data-col="${col}"]`)!;
   const rowHeight = (row: number): string =>
     grid.element.querySelector<HTMLElement>(`[role="row"][data-row="${row}"]`)!.style.height;
-  return { grid, state, doc, tab, cell, rowHeight };
+  return { grid, state, commands, doc, tab, cell, rowHeight };
 }
 
 beforeEach(() => localStorage.clear());
@@ -62,6 +62,22 @@ describe('a narrow column', () => {
       '2px',
     ]);
     expect(cell(0, 2).classList.contains('narrow')).toBe(false);
+  });
+});
+
+describe('a day that is none', () => {
+  it('is signs as wide as its cell, and says what it is worth', () => {
+    const date = {
+      numberFormat: { kind: 'number', decimals: 0, thousands: false, dateFormat: 'yyyy-mm-dd' },
+    };
+    const { cell } = setup([
+      [
+        ['-5', date as CellStyle],
+        ['5', date as CellStyle],
+      ],
+    ]);
+    expect(cell(0, 0).textContent).toMatch(/^#{5,}$/);
+    expect(cell(0, 1).textContent).toBe('1900-01-05');
   });
 });
 
@@ -104,6 +120,41 @@ describe('text that does not fit its cell', () => {
     expect(rowHeight(1)).toBe(`${ROW_HEIGHT}px`);
     expect(cell(0, 0).classList.contains('cell-wrap')).toBe(true);
     expect(cell(0, 0).classList.contains('cell-over')).toBe(false);
+  });
+
+  it('keeps its letters whole in a row lower than its lines, whose room goes first', () => {
+    const { cell, commands, tab, grid } = setup([
+      ['one'],
+      [['1234 1234 12345', { wrap: true }]],
+      ['1\n2'],
+      ['a'],
+    ]);
+    const looks = (row: number): [line: number, room: string] => {
+      const { lineHeight, paddingBlock } = cell(row, 0).style;
+      // What a cell does not say of its own it has from its row, or else from the stylesheet.
+      const { style } = cell(row, 0).closest<HTMLElement>('[role="row"]')!;
+      return [
+        Number.parseFloat(lineHeight || style.getPropertyValue('--grid-wrap-line') || '18px'),
+        paddingBlock || style.getPropertyValue('--cell-over'),
+      ];
+    };
+    expect(looks(0)).toEqual([18, '']);
+    const at = (row: number, height: number): [line: number, room: string] => {
+      commands.setRowHeight(tab, [row], height);
+      grid.refresh();
+      return looks(row);
+    };
+    expect(at(0, 60)).toEqual([18, '']);
+    expect(at(0, 21)).toEqual([18, '1px']);
+    expect(at(0, 13)).toEqual([12, '0px']);
+    expect(cell(0, 0).style.lineHeight + cell(0, 0).style.paddingBlock).toBe('');
+    // Two lines, which come closer to each other, but not into each other.
+    expect(at(1, 60)).toEqual([18, '']);
+    expect(at(1, 37)).toEqual([18, '0px']);
+    const [line, room] = at(1, 33);
+    expect([line, room]).toEqual([16, '0px']);
+    expect(at(1, 13)[0]).toBeGreaterThan(12);
+    expect(at(2, 33)).toEqual([16, '0px']);
   });
 
   it('stays on one line in a cell that says so on a sheet that wraps', () => {

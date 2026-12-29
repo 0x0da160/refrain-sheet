@@ -33,6 +33,7 @@ import { linksEqual, type SheetLinks, tidyLinks } from '../workbook/sheet/links'
 import { type SheetTables, tablesEqual, tidyTables } from '../workbook/sheet/tables';
 import { printAreasEqual } from '../workbook/print-area';
 import { pivotRecordsEqual, type PivotRecord } from '../pivot';
+import { type PivotBlocks, pivotBlocksEqual, tidyPivotBlocks } from '../pivot/block';
 import type { PrintArea } from '../print-layout';
 import { type PageSetup, pageSetupsEqual, tidyPageSetup } from '../workbook/page-setup';
 import type { RecalcEngine } from '../workbook/recalc-engine';
@@ -403,6 +404,14 @@ export class RsfDocument extends Workbook {
     const sheet = this.resolveSheet(sheetId);
     if (this.bumpIf(!tablesEqual(sheet.tables, tables))) {
       sheet.tables = tidyTables(tables, sheet.rowCount, sheet.columnCount);
+    }
+  }
+
+  /** Replace what a worksheet knows of the pivot tables in its cells (persisted, so this marks the file changed). */
+  setPivotBlocksOn(sheetId: string | undefined, blocks: PivotBlocks): void {
+    const sheet = this.resolveSheet(sheetId);
+    if (this.bumpIf(!pivotBlocksEqual(sheet.pivotBlocks, blocks))) {
+      sheet.pivotBlocks = tidyPivotBlocks(blocks, sheet.rowCount, sheet.columnCount);
     }
   }
 

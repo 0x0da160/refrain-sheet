@@ -34,6 +34,8 @@ formula/value.ts          value model, error set, coercion rules, documented lim
       ├── formula/text-format.ts   TEXT(): plain numbers and dates, the rest through format-draw.ts
       ├── formula/format-*.ts      number format codes: reading (code), drawing (draw, date), names
       ├── formula/text-number.ts   numbers, dates and times written as text (VALUE, DATEVALUE)
+      ├── formula/text-reading.ts  how a text is read aloud: furigana and kana
+      ├── formula/xpath/           XML text and what an XPath expression finds in it (FILTERXML)
       ├── formula/refs.ts          A1 references and quoted worksheet names
       ├── formula/plain-refs.ts    the references of a formula in plain notation, without its tokens
       ├── formula/spread.ts        one result per cell of ranges and arrays
@@ -49,6 +51,7 @@ formula/tokenizer.ts, ref-toggle.ts   lexing, F4 cycling
       ↑
 formula/ast.ts            what a parsed formula is made of
 formula/parser.ts, evaluator.ts, rewrite.ts, ref-scan.ts, completion.ts
+formula/sum-range.ts      the cells SUMIF adds up, written out as large as those it asks
 formula/operators.ts      what `+`, `&`, `=` and the others do with two values
 formula/column-math.ts    the same for whole columns, by the rules of operators.ts
 formula/areas.ts          the cells that references, their operators and OFFSET or INDIRECT name

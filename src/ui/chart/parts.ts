@@ -118,6 +118,26 @@ export function wrapped(text: string, px: number, size: number, most: number): s
   return shown.map((line) => fit(line, px, size));
 }
 
+/** How far the lines of a title are apart, in parts of the height of its letters. */
+const TITLE_LINE = 1.2;
+/** The most lines of a title, and the part of a chart that it takes at most. */
+const [MAX_TITLE_LINES, MAX_TITLE_PART] = [3, 0.3];
+
+/** A title as the lines it has where there are `px` pixels along it and `across` it. */
+export const titleLines = (text: string, px: number, across: number, size: number): string[] =>
+  wrapped(
+    text,
+    px,
+    size,
+    Math.max(1, Math.min(MAX_TITLE_LINES, Math.floor((across * MAX_TITLE_PART) / (size * TITLE_LINE)))),
+  );
+
+/** How far the line `n` of a title is from its first one. */
+export const titleStep = (n: number, size: number): number => n * size * TITLE_LINE;
+/** How high the lines of a title are together. */
+export const titleHeight = (lines: readonly string[], size: number): number =>
+  size + titleStep(lines.length - 1, size);
+
 type Look = Record<string, string | number>;
 
 /** A text at `x`, `y`: its middle there, unless `look` says otherwise. */

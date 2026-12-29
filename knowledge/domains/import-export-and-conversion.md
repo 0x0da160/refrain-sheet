@@ -172,6 +172,22 @@ grids; see
 decompression ceiling, a bound on total materialized cells, any structural
 failure aborting the whole import).
 
+**Pivot tables** come in as the cells they fill. What each row and column of them
+is about is kept beside the cells for `GETPIVOTDATA`
+(`src/core/interchange/xlsx/read/pivots.ts`).
+
+**Furigana and alternative text** are kept, though nothing on the sheet shows
+them: `reading` of a cell's style and `alt` of an object. `PHONETIC` gives the
+furigana, and a screen reader says the alternative text, which can be changed in the
+settings of the object.
+
+**What only the `.xlsx` file keeps** (`XLSX_FILE_ONLY` in
+`src/core/interchange/xlsx/losses.ts`,
+`src/core/interchange/xlsx/read/file-only.ts`) is no loss while the app saves into the
+file: names of cell styles, replies to comments, the properties of the document and
+sheets that are only a chart. It is listed when the workbook becomes another file:
+converted to `.rsf` or exported.
+
 **What the app does not show is said when the file is opened**
 (`src/core/interchange/xlsx/read/left-out.ts`): controls that are a picture another
 application drew (ActiveX), embedded files, worksheets from right to left or with

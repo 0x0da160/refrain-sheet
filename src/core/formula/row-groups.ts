@@ -13,6 +13,7 @@ import type { Criterion } from './criteria';
 import { numberFromText } from './text-number';
 import {
   type ColumnData,
+  decimal,
   ERROR_CODES,
   errorValue,
   foldCase,
@@ -197,6 +198,18 @@ class Chains<Key> {
 const NUMBERS_ASKED_BEFORE = 32;
 const TEXTS_ASKED_BEFORE = 8;
 
+/**
+ * What stands for all numbers that are the same as `value` to 15 digits. Most
+ * numbers are short ones, which are that themselves and quickly told.
+ */
+function toDigits(value: number): number {
+  if (Number.isSafeInteger(value)) {
+    return value;
+  }
+  const moved = value * 1e6;
+  return Math.abs(moved) < 1e15 && Math.round(moved) / 1e6 === value ? value : decimal(value);
+}
+
 export class RowGroups {
   private readonly numbers = new Chains<number>();
   private readonly texts = new Chains<string>();
@@ -219,7 +232,7 @@ export class RowGroups {
     if (kind === 'text') {
       return this.withText(column, folded);
     }
-    return this.isWorthwhile(column, NUMBERS_ASKED_BEFORE) ? this.numbers.find(number) : null;
+    return this.isWorthwhile(column, NUMBERS_ASKED_BEFORE) ? this.numbers.find(toDigits(number)) : null;
   }
 
   /** The rows that hold a text, given in one case ({@link foldCase}), or null likewise. */
@@ -241,7 +254,7 @@ export class RowGroups {
     for (let row = this.known; row < length; row++) {
       const at = offset + row;
       if (kinds[at] === KIND_NUMBER) {
-        this.numbers.add(this.numbers.groupOf(nums[at]), row);
+        this.numbers.add(this.numbers.groupOf(toDigits(nums[at])), row);
       } else if (kinds[at] === KIND_STRING) {
         const [text, number] = (this.groupsOfText[ids[at]] ??= this.groupsFor(strings[ids[at]]));
         this.texts.add(text, row);
@@ -257,6 +270,9 @@ export class RowGroups {
 
   private groupsFor(text: string): readonly [number, number] {
     const number = numberFromText(text);
-    return [this.texts.groupOf(foldCase(text)), number === null ? -1 : this.numbers.groupOf(number)];
+    return [
+      this.texts.groupOf(foldCase(text)),
+      number === null ? -1 : this.numbers.groupOf(toDigits(number)),
+    ];
   }
 }

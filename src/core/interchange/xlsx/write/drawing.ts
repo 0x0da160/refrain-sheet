@@ -198,7 +198,7 @@ export function corners({ x, y, width, height }: Box, space: '' | 'ch' = ''): st
 export function objectXml(object: SheetObject, box: Box, id: number, parts: ObjectParts): string {
   const props = tag(
     'xdr:cNvPr',
-    { id, name: object.name, hidden: object.hidden },
+    { id, name: object.name, descr: object.alt, hidden: object.hidden },
     object.link && parts.link !== undefined ? clickXml(parts.link, object.link) : undefined,
   );
   const xfrm = (element: string): string =>

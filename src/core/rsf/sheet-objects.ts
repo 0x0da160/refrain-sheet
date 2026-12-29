@@ -58,6 +58,7 @@ const OPTIONAL_KEYS = [
   'lockEdit',
   'group',
   'link',
+  'alt',
 ] as const;
 
 /** The settings that are objects, and the keys of each. */

@@ -321,7 +321,11 @@ function matchCellOrRange(tokens: Token[], j: number, ref: CellRefEx, maps: RefM
   const endToken = tokens[j + 1]?.type === 'colon' ? tokens[j + 2] : undefined;
   const endRef = endToken?.type === 'ident' ? parseRefEx(endToken.text) : null;
   if (endRef && endToken) {
-    return { coords: rangeCoords(ref, endRef, maps), end: endToken.end, lastIndex: j + 2 };
+    return {
+      coords: rangeCoords(ref, endRef, maps, tokens[j + 1].text),
+      end: endToken.end,
+      lastIndex: j + 2,
+    };
   }
   return { coords: cellCoords(ref, maps), end: tokens[j].end, lastIndex: j };
 }
@@ -333,11 +337,12 @@ const cellCoords = (ref: CellRefEx, maps: RefMaps): Occurrence['coords'] =>
     (place) => labelAt(place, ref),
   );
 
-const rangeCoords = (first: CellRefEx, last: CellRefEx, maps: RefMaps): Occurrence['coords'] =>
+/** `colon` is what stands between the two ends: a plain one, or one that leaves out blank rows and columns. */
+const rangeCoords = (first: CellRefEx, last: CellRefEx, maps: RefMaps, colon = ':'): Occurrence['coords'] =>
   written(
     maps.mapRange?.(first, last),
     ({ from, to }) => isAt(from, first) && isAt(to, last),
-    ({ from, to }) => `${labelAt(from, first)}:${labelAt(to, last)}`,
+    ({ from, to }) => `${labelAt(from, first)}${colon}${labelAt(to, last)}`,
   );
 
 /** The {@link Occurrence.coords} of a reference that a mapping function takes to `mapped`. */
@@ -381,7 +386,8 @@ function matchSpan(
   const coords = written(
     map?.(from, to),
     (mapped) => mapped.from === from.index && mapped.to === to.index,
-    (mapped) => `${spanText(label(mapped.from), from.abs)}:${spanText(label(mapped.to), to.abs)}`,
+    (mapped) =>
+      `${spanText(label(mapped.from), from.abs)}${tokens[j + 1].text}${spanText(label(mapped.to), to.abs)}`,
   );
   return { coords, end: endToken.end, lastIndex: j + 2 };
 }

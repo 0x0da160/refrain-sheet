@@ -14,6 +14,7 @@ import { mergesOf } from '../../app/state/merged-cells';
 import { showsTypeColors } from '../../app/state/view-layers';
 import { getLocale, t } from '../../app/i18n';
 import { nextZoomLevel } from '../../app/settings';
+import { fitRow } from '../cell/layout';
 import { el, clearChildren } from '../dom';
 import { tFormatted } from '../formatted-text';
 import { OVERSCAN_COLS, OVERSCAN_ROWS } from './geometry';
@@ -662,6 +663,8 @@ export class GridRenderer {
     const wrapped = taller && (state.wrapCells || (!sized && wrap.editGrowthHeight(tab, row) !== null));
     rowEl.classList.toggle('sized', sized || (taller && !wrapped));
     rowEl.classList.toggle('wrapped', wrapped);
+    // The stylesheet has a line for a row of the usual height.
+    fitRow(rowEl, sized || taller ? height : Infinity, metrics.wrapLineH(tab), metrics.zoomOf(tab));
   }
 
   /**

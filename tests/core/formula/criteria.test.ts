@@ -118,6 +118,32 @@ describe('criteria matching', () => {
     expect(matches('10', text('10 apples'))).toBe(false);
   });
 
+  it('takes numbers that are the same to 15 digits as one, in order too', () => {
+    const [short, long] = [0.3, 0.1 + 0.2];
+    for (const [written, held] of [
+      [short, long],
+      [long, short],
+      [-short, -long],
+      [1, 1 + Number.EPSILON],
+      [1, 1 - Number.EPSILON / 2],
+      [1000, 1000 * (1 + Number.EPSILON)],
+    ]) {
+      expect(matches(written, num(held)), `${written} and ${held}`).toBe(true);
+      expect(matches(`<>${written}`, num(held))).toBe(false);
+      expect(matches(`>=${written}`, num(held))).toBe(true);
+      expect(matches(`<=${written}`, num(held))).toBe(true);
+      expect(matches(`>${written}`, num(held))).toBe(false);
+      expect(matches(`<${written}`, num(held))).toBe(false);
+    }
+    expect(matches(0.3, num(0.300000000000001))).toBe(false);
+    expect(matches('>0.3', num(0.300000000000001))).toBe(true);
+    expect(matches('<1', num(0.999999999999999))).toBe(true);
+    // A whole number is told from the next one to its last digit.
+    expect(matches(9007199254740991, num(9007199254740990))).toBe(false);
+    expect(matches(9007199254740991, num(9007199254740991))).toBe(true);
+    expect(matches(0, num(1e-300))).toBe(false);
+  });
+
   it('a wildcard matches text alone, and one with ~ before it is an ordinary character', () => {
     expect(matches('1*', text('12'))).toBe(true);
     expect(matches('1*', num(12))).toBe(false);

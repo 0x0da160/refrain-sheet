@@ -65,8 +65,12 @@ export function numberInRoom(
       }
     }
   }
-  return '#'.repeat(Math.max(1, Math.floor(room / Math.max(1, measure('#')))));
+  return signsInRoom(room, measure);
 }
+
+/** The `#`s that fill a cell with `room` pixels for its text, in place of what it cannot show. */
+export const signsInRoom = (room: number, measure: WrapMeasure): string =>
+  '#'.repeat(Math.max(1, Math.floor(room / Math.max(1, measure('#')))));
 
 /** The box that text `along` pixels long and `across` high takes up once it is turned by `angle` degrees. */
 export function turnedBox(angle: number, along: number, across: number): { width: number; height: number } {

@@ -46,14 +46,14 @@ export const objectTypeName = ({ kind, shape, outline, control }: SheetObject): 
           : `object.kind.${kind}`,
   );
 
-/** What an object is called: a control by its state too, which the drawing alone would show. */
+/** What an object is called, or said to show: a control by its state too, which the drawing alone would show. */
 const spokenName = (o: SheetObject): string =>
   o.control && hasState(o.control)
     ? t('object.control.stated', {
         name: o.name,
         state: t(`object.control.state.${o.control.state ?? 'off'}`),
       })
-    : o.name;
+    : (o.alt ?? o.name);
 
 /**
  * The picture of an image object, or of a text on a printed page: the part left after the crop, stretched to

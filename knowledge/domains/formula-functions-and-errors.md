@@ -24,7 +24,7 @@ The differences that are left are documented here.
 
 ## Function inventory
 
-All 504 functions, grouped as the offline help
+All 508 functions, grouped as the offline help
 (**Help > Formula and Function Help**) lists them. `[square brackets]` mark optional
 arguments. `src/core/formula/functions/index.ts`'s `FUNCTION_DEFS` is the single
 shared source of truth for this list, the autocomplete metadata, and the
@@ -36,13 +36,13 @@ test enforces this.
 | Math, with sums and averages                      | `ABS` `ACOS` `ACOSH` `ACOT` `ACOTH` `AGGREGATE` `ARABIC` `ASIN` `ASINH` `ATAN` `ATAN2` `ATANH` `AVERAGE` `BASE` `CEILING` `CEILING.MATH` `COMBIN` `COMBINA` `COS` `COSH` `COT` `COTH` `COUNT` `CSC` `CSCH` `DECIMAL` `DEGREES` `EVEN` `EXP` `FACT` `FACTDOUBLE` `FLOOR` `FLOOR.MATH` `GCD` `INT` `LCM` `LN` `LOG` `LOG10` `MAX` `MDETERM` `MIN` `MINVERSE` `MMULT` `MOD` `MROUND` `MULTINOMIAL` `MUNIT` `ODD` `PERCENTOF` `PERMUT` `PI` `POWER` `PRODUCT` `QUOTIENT` `RADIANS` `RAND` `RANDARRAY` `RANDBETWEEN` `ROMAN` `ROUND` `ROUNDDOWN` `ROUNDUP` `SEC` `SECH` `SERIESSUM` `SIGN` `SIN` `SINH` `SQRT` `SQRTPI` `SUBTOTAL` `SUM` `SUMPRODUCT` `SUMSQ` `SUMX2MY2` `SUMX2PY2` `SUMXMY2` `TAN` `TANH` `TRUNC`                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | Counting and adding up by conditions              | `AVERAGEIF` `AVERAGEIFS` `COUNTA` `COUNTBLANK` `COUNTIF` `COUNTIFS` `MAXIFS` `MINIFS` `SUMIF` `SUMIFS`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | Logic, names (`LET`) and own functions (`LAMBDA`) | `AND` `IF` `IFERROR` `IFNA` `IFS` `LAMBDA` `LET` `NOT` `OR` `SWITCH` `XOR`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
-| Kinds of value and cells                          | `CELL` `ERROR.TYPE` `ISBLANK` `ISERR` `ISERROR` `ISEVEN` `ISFORMULA` `ISLOGICAL` `ISNA` `ISNONTEXT` `ISNUMBER` `ISODD` `ISOMITTED` `ISREF` `ISTEXT` `N` `NA` `SHEET` `SHEETS` `T` `TYPE`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
-| Lookup and reference                              | `ADDRESS` `AREAS` `CHOOSE` `COLUMN` `COLUMNS` `FORMULATEXT` `HLOOKUP` `HYPERLINK` `INDEX` `INDIRECT` `LOOKUP` `MATCH` `OFFSET` `PICTURE` `ROW` `ROWS` `VLOOKUP` `XLOOKUP` `XMATCH`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
-| Text                                              | `ARRAYTOTEXT` `ASC` `BAHTTEXT` `CHAR` `CLEAN` `CODE` `CONCAT` `DOLLAR` `ENCODEURL` `EXACT` `FIND` `FINDB` `FIXED` `JIS` `LEFT` `LEFTB` `LEN` `LENB` `LOWER` `MID` `MIDB` `NUMBERSTRING` `NUMBERVALUE` `PHONETIC` `PROPER` `REGEXEXTRACT` `REGEXREPLACE` `REGEXTEST` `REPLACE` `REPLACEB` `REPT` `RIGHT` `RIGHTB` `SEARCH` `SEARCHB` `SUBSTITUTE` `TEXT` `TEXTAFTER` `TEXTBEFORE` `TEXTJOIN` `TEXTSPLIT` `TRIM` `UNICHAR` `UNICODE` `UPPER` `USDOLLAR` `VALUE` `VALUETOTEXT`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| Kinds of value and cells                          | `CELL` `ERROR.TYPE` `INFO` `ISBLANK` `ISERR` `ISERROR` `ISEVEN` `ISFORMULA` `ISLOGICAL` `ISNA` `ISNONTEXT` `ISNUMBER` `ISODD` `ISOMITTED` `ISREF` `ISTEXT` `N` `NA` `SHEET` `SHEETS` `T` `TYPE`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| Lookup and reference                              | `ADDRESS` `AREAS` `CHOOSE` `COLUMN` `COLUMNS` `FORMULATEXT` `GETPIVOTDATA` `HLOOKUP` `HYPERLINK` `INDEX` `INDIRECT` `LOOKUP` `MATCH` `OFFSET` `PICTURE` `ROW` `ROWS` `VLOOKUP` `XLOOKUP` `XMATCH`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| Text                                              | `ARRAYTOTEXT` `ASC` `BAHTTEXT` `CHAR` `CLEAN` `CODE` `CONCAT` `DOLLAR` `ENCODEURL` `EXACT` `FILTERXML` `FIND` `FINDB` `FIXED` `JIS` `LEFT` `LEFTB` `LEN` `LENB` `LOWER` `MID` `MIDB` `NUMBERSTRING` `NUMBERVALUE` `PHONETIC` `PROPER` `REGEXEXTRACT` `REGEXREPLACE` `REGEXTEST` `REPLACE` `REPLACEB` `REPT` `RIGHT` `RIGHTB` `SEARCH` `SEARCHB` `SUBSTITUTE` `TEXT` `TEXTAFTER` `TEXTBEFORE` `TEXTJOIN` `TEXTSPLIT` `TRIM` `UNICHAR` `UNICODE` `UPPER` `USDOLLAR` `VALUE` `VALUETOTEXT`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | Date and time                                     | `DATE` `DATEDIF` `DATESTRING` `DATEVALUE` `DAY` `DAYS` `DAYS360` `EDATE` `EOMONTH` `HOUR` `ISOWEEKNUM` `MINUTE` `MONTH` `NETWORKDAYS` `NETWORKDAYS.INTL` `NOW` `SECOND` `TIME` `TIMEVALUE` `TODAY` `WEEKDAY` `WEEKNUM` `WORKDAY` `WORKDAY.INTL` `YEAR` `YEARFRAC`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | Statistics                                        | `AVEDEV` `AVERAGEA` `BETA.DIST` `BETA.INV` `BINOM.DIST` `BINOM.DIST.RANGE` `BINOM.INV` `CHISQ.DIST` `CHISQ.DIST.RT` `CHISQ.INV` `CHISQ.INV.RT` `CHISQ.TEST` `CONFIDENCE.NORM` `CONFIDENCE.T` `CORREL` `COVARIANCE.P` `COVARIANCE.S` `DEVSQ` `EXPON.DIST` `F.DIST` `F.DIST.RT` `F.INV` `F.INV.RT` `F.TEST` `FISHER` `FISHERINV` `FORECAST.ETS` `FORECAST.ETS.CONFINT` `FORECAST.ETS.SEASONALITY` `FORECAST.ETS.STAT` `FORECAST.LINEAR` `FREQUENCY` `GAMMA` `GAMMA.DIST` `GAMMA.INV` `GAMMALN` `GAMMALN.PRECISE` `GAUSS` `GEOMEAN` `GROWTH` `HARMEAN` `HYPGEOM.DIST` `INTERCEPT` `KURT` `LARGE` `LINEST` `LOGEST` `LOGNORM.DIST` `LOGNORM.INV` `MAXA` `MEDIAN` `MINA` `MODE.MULT` `MODE.SNGL` `NEGBINOM.DIST` `NORM.DIST` `NORM.INV` `NORM.S.DIST` `NORM.S.INV` `PEARSON` `PERCENTILE.EXC` `PERCENTILE.INC` `PERCENTRANK.EXC` `PERCENTRANK.INC` `PERMUTATIONA` `PHI` `POISSON.DIST` `PROB` `QUARTILE.EXC` `QUARTILE.INC` `RANK.AVG` `RANK.EQ` `RSQ` `SKEW` `SKEW.P` `SLOPE` `SMALL` `STANDARDIZE` `STDEV.P` `STDEV.S` `STDEVA` `STDEVPA` `STEYX` `T.DIST` `T.DIST.2T` `T.DIST.RT` `T.INV` `T.INV.2T` `T.TEST` `TREND` `TRIMMEAN` `VAR.P` `VAR.S` `VARA` `VARPA` `WEIBULL.DIST` `Z.TEST` |
 | Financial                                         | `ACCRINT` `ACCRINTM` `AMORDEGRC` `AMORLINC` `COUPDAYBS` `COUPDAYS` `COUPDAYSNC` `COUPNCD` `COUPNUM` `COUPPCD` `CUMIPMT` `CUMPRINC` `DB` `DDB` `DISC` `DOLLARDE` `DOLLARFR` `DURATION` `EFFECT` `FV` `FVSCHEDULE` `INTRATE` `IPMT` `IRR` `ISPMT` `MDURATION` `MIRR` `NOMINAL` `NPER` `NPV` `ODDFPRICE` `ODDFYIELD` `ODDLPRICE` `ODDLYIELD` `PDURATION` `PMT` `PPMT` `PRICE` `PRICEDISC` `PRICEMAT` `PV` `RATE` `RECEIVED` `RRI` `SLN` `SYD` `TBILLEQ` `TBILLPRICE` `TBILLYIELD` `VDB` `XIRR` `XNPV` `YIELD` `YIELDDISC` `YIELDMAT`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
-| Engineering                                       | `BESSELI` `BESSELJ` `BESSELK` `BESSELY` `BIN2DEC` `BIN2HEX` `BIN2OCT` `BITAND` `BITLSHIFT` `BITOR` `BITRSHIFT` `BITXOR` `COMPLEX` `CONVERT` `DEC2BIN` `DEC2HEX` `DEC2OCT` `DELTA` `ERF` `ERF.PRECISE` `ERFC` `ERFC.PRECISE` `GESTEP` `HEX2BIN` `HEX2DEC` `HEX2OCT` `IMABS` `IMAGINARY` `IMARGUMENT` `IMCONJUGATE` `IMCOS` `IMCOSH` `IMCOT` `IMCSC` `IMCSCH` `IMDIV` `IMEXP` `IMLN` `IMLOG10` `IMLOG2` `IMPOWER` `IMPRODUCT` `IMREAL` `IMSEC` `IMSECH` `IMSIN` `IMSINH` `IMSQRT` `IMSUB` `IMSUM` `IMTAN` `OCT2BIN` `OCT2DEC` `OCT2HEX`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| Engineering                                       | `BESSELI` `BESSELJ` `BESSELK` `BESSELY` `BIN2DEC` `BIN2HEX` `BIN2OCT` `BITAND` `BITLSHIFT` `BITOR` `BITRSHIFT` `BITXOR` `COMPLEX` `CONVERT` `DEC2BIN` `DEC2HEX` `DEC2OCT` `DELTA` `ERF` `ERF.PRECISE` `ERFC` `ERFC.PRECISE` `EUROCONVERT` `GESTEP` `HEX2BIN` `HEX2DEC` `HEX2OCT` `IMABS` `IMAGINARY` `IMARGUMENT` `IMCONJUGATE` `IMCOS` `IMCOSH` `IMCOT` `IMCSC` `IMCSCH` `IMDIV` `IMEXP` `IMLN` `IMLOG10` `IMLOG2` `IMPOWER` `IMPRODUCT` `IMREAL` `IMSEC` `IMSECH` `IMSIN` `IMSINH` `IMSQRT` `IMSUB` `IMSUM` `IMTAN` `OCT2BIN` `OCT2DEC` `OCT2HEX`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | A table with criteria                             | `DAVERAGE` `DCOUNT` `DCOUNTA` `DGET` `DMAX` `DMIN` `DPRODUCT` `DSTDEV` `DSTDEVP` `DSUM` `DVAR` `DVARP`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | Arrays                                            | `BYCOL` `BYROW` `CHOOSECOLS` `CHOOSEROWS` `DROP` `EXPAND` `FILTER` `GROUPBY` `HSTACK` `MAKEARRAY` `MAP` `PIVOTBY` `REDUCE` `SCAN` `SEQUENCE` `SORT` `SORTBY` `TAKE` `TOCOL` `TOROW` `TRANSPOSE` `TRIMRANGE` `UNIQUE` `VSTACK` `WRAPCOLS` `WRAPROWS`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | Older names                                       | `BETADIST` `BETAINV` `BINOMDIST` `CEILING.PRECISE` `CHIDIST` `CHIINV` `CHITEST` `CONCATENATE` `CONFIDENCE` `COVAR` `CRITBINOM` `DBCS` `EXPONDIST` `FDIST` `FINV` `FLOOR.PRECISE` `FORECAST` `FTEST` `GAMMADIST` `GAMMAINV` `HYPGEOMDIST` `ISO.CEILING` `LOGINV` `LOGNORMDIST` `MODE` `NEGBINOMDIST` `NORMDIST` `NORMINV` `NORMSDIST` `NORMSINV` `PERCENTILE` `PERCENTRANK` `POISSON` `QUARTILE` `RANK` `STDEV` `STDEVP` `TDIST` `TINV` `TTEST` `VAR` `VARP` `WEIBULL` `ZTEST`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
@@ -52,8 +52,7 @@ own (`functions/older-names.ts`), so a formula keeps the name it was written
 with; completion offers them last.
 
 Not there on purpose, and `#NAME?`: functions that connect to a server or a
-program (`WEBSERVICE`, `RTD`, `CUBE…`), and those that ask about the machine
-(`INFO`) or a pivot table (`GETPIVOTDATA`). A formula of an `.xlsx` file that
+program (`WEBSERVICE`, `RTD`, `CUBE…`). A formula of an `.xlsx` file that
 calls one keeps the file's value.
 
 The values in `tests/core/formula/functions/*-functions.test.ts` were worked
@@ -237,6 +236,9 @@ A criterion is a value, or text beginning with a comparison operator:
 - An ordering comparison (`<`, `<=`, `>`, `>=`) with a numeric operand
   matches only numeric cells; with a text operand it matches only text
   cells — that is what stops `">10"` from counting the word `"zebra"`.
+- Numbers are the same when they are to 15 digits, as for `=` and `<`, so
+  `0.3` matches the result of `0.1+0.2` and `">0.3"` leaves it out. Whole
+  numbers are told apart to their last digit.
 - `10` and `"10"` match the number 10 and text that reads as it; an ordering
   comparison leaves such text out. `TRUE` matches `TRUE` and the word, not 1.
 - A date or time in a criterion (`">=2026-12-01"`) is compared with numbers and
@@ -250,6 +252,11 @@ A criterion is a value, or text beginning with a comparison operator:
   when its row meets the criteria.
 - Every criteria range in one call must have the same shape; a mismatch is
   `#VALUE!` rather than a silently misaligned scan.
+- `SUMIF` and `AVERAGEIF` are the exception: of the range to add up only the
+  first cell counts, and it is as large as the range that is asked
+  (`SUMIF(A1:A9,">5",B1)` adds up cells of `B1:B9`). The parser writes it out
+  so (`src/core/formula/sum-range.ts`), which keeps every cell that is read
+  known to the recalculation.
 - A criterion is never compiled to a regular expression. The wildcard matcher
   (`src/core/formula/criteria.ts`) is a hand-written, bounded scan whose
   worst case is proportional to pattern length × subject length, so no
@@ -259,8 +266,10 @@ A criterion is a value, or text beginning with a comparison operator:
 ## Lookups
 
 - `XLOOKUP` and `XMATCH` match exactly (`match_mode` 0, the default), exactly
-  or the next smaller (-1) or larger (1) value there is, in any order, or by
-  wildcards (2). They search first-to-last (`search_mode` 1, the default),
+  or the next smaller (-1) or larger (1) value there is, in any order, by
+  wildcards (2), or by a regular expression (3) that is found anywhere in the
+  text (see [patterns-groups-and-forecasts.md](patterns-groups-and-forecasts.md)).
+  They search first-to-last (`search_mode` 1, the default),
   last-to-first (-1), or by halving a sorted list (2, or -2 from the largest).
 - `VLOOKUP`, `HLOOKUP`, `LOOKUP` and `MATCH` offer approximate matching. It
   assumes the lookup column (for `HLOOKUP`, row) is sorted ascending
@@ -273,6 +282,41 @@ A criterion is a value, or text beginning with a comparison operator:
 - Nothing found is `#N/A`, unless `XLOOKUP`'s `if_not_found` argument is
   given.
 - Lookup arrays may live on another worksheet of the same workbook.
+
+## A pivot table's values (`GETPIVOTDATA`)
+
+`GETPIVOTDATA(data_field, pivot_table, [field, item], …)` gives the value that
+a pivot table shows for the items named, whichever cell it is in now. It
+finds the cell by a description of the block (`src/core/pivot/block.ts`): the
+items that each of its rows and columns is about.
+
+- A pivot table of an `.xlsx` file is plain cells here, and its description is
+  read from the file (`src/core/interchange/xlsx/read/pivots.ts`). The key
+  `pivotBlocks` keeps it in an `.rsf` file.
+- The app's own pivot table sheets are described from their settings
+  (`src/core/pivot/summary-block.ts`). When somebody has changed the cells of
+  such a sheet by hand, it has no description (`src/core/workbook/pivot-values.ts`).
+- What the pivot table does not show, such as an item its filter leaves out, is
+  `#REF!`.
+- An exported `.xlsx` file has the cells and no pivot table, so the value is
+  written in place of the formula there. Saving into the opened file keeps both.
+
+## XML (`FILTERXML`)
+
+`FILTERXML(xml, xpath)` gives the values that an XPath 1.0 expression finds in
+XML text, below each other. XML and XPath are read by the app
+(`src/core/formula/xpath/`), not by the browser: the core has no DOM, and what
+is allowed is bounded (length and depth of the XML, parts of the expression,
+elements looked at). A document type declaration is `#VALUE!`, so nothing
+can be expanded or fetched. A value that reads as a number is one.
+
+## Money and the program (`EUROCONVERT`, `INFO`)
+
+`EUROCONVERT` uses the rates that were fixed by law when a currency became the
+euro (`src/core/formula/functions/euro.ts`), so it needs no network and never
+changes. `INFO` says the same on every machine: what tells systems apart would
+make one workbook give two results. `"numfile"` is the number of worksheets,
+and what a page is not told (`"directory"`, the memory) is `#N/A`.
 
 ## Text and Unicode
 
@@ -316,6 +360,12 @@ Kanji, hiragana and every other character are kept, and the punctuation
 in the code rather than asked of the host, so the result is the same on
 every machine.
 
+`PHONETIC` gives how the text of a cell is read, from the furigana an `.xlsx`
+file keeps with it (`src/core/formula/text-reading.ts`, `reading` in an `.rsf`
+file). A part without furigana is itself, in the kana of the others. Text
+without any comes back with its hiragana as katakana. Changing the text ends
+its furigana.
+
 `FIND` and `SEARCH` count code points as well; `SEARCH` ignores case and
 knows the wildcards of the criteria. `LENB`, `LEFTB`, `RIGHTB` and `MIDB`
 count bytes the way Japanese text is counted: 1 for ASCII and half-width
@@ -326,7 +376,9 @@ space. `CHAR` and `CODE` use Windows-1252 on every machine, and `UNICHAR` and
 `VALUE`, `NUMBERVALUE`, `DATEVALUE` and `TIMEVALUE` read numbers, dates and
 times written as text (`src/core/formula/text-number.ts`), full-width digits
 included. A date has its year first (`2026-12-24`, `2026/12/24`,
-`2026年12月24日`, `令和8年12月24日`) or its month by name (`24 December 2026`).
+`2026年12月24日`, `令和8年12月24日`) or its month by name (`24 December 2026`,
+`24-Dec-26`; two digits stand for the years 1950 to 2049). A space may be next to a
+sign of money (`$ 1,000`).
 `1/2/26` is `#VALUE!`: which number is the month depends on the country.
 Every place that needs a number reads text the same way.
 

@@ -29,7 +29,7 @@ export function namesStillUsed(
   const used = new Set<string>();
   const parts = new Set([book]);
   const look = (formula: string): void => {
-    for (const word of formula.split(/[^\p{L}\p{M}\p{N}_.?\\]+/u)) {
+    for (const word of formula.split(/[^\p{L}\p{M}\p{N}_.?\\\u30FB\u30FC\uFF65]+/u)) {
       if (names.has(nameKey(word))) used.add(nameKey(word));
     }
   };

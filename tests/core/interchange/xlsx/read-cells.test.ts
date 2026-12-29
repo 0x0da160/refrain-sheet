@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 import { describe, expect, it } from 'vitest';
-import { readBook, rowsXml, SHEET_NS } from '../../../support/xlsx-files';
+import { readBook, type ReadBook, rowsXml, SHEET_NS } from '../../../support/xlsx-files';
 
 const formula = (f: string, value: string, type = ''): string =>
   `<c${type ? ` t="${type}"` : ''}><f>${f}</f><v>${value}</v></c>`;
@@ -72,8 +72,8 @@ describe('cells read from an .xlsx file', () => {
     const book = await readBook({
       sheets: [
         sheet([
-          [n(5), formula('INFO("numfile")', '5'), formula('[1]Other!A1', '42'), formula('A1+1', '7')],
-          [formula('SUM(Gone!A1)', '5'), formula('INFO("numfile")', '5'), '<c><f>NOSUCH(1)</f></c>'],
+          [n(5), formula('RTD("a",,"b")', '5'), formula('[1]Other!A1', '42'), formula('A1+1', '7')],
+          [formula('SUM(Gone!A1)', '5'), formula('RTD("a",,"b")', '5'), '<c><f>NOSUCH(1)</f></c>'],
         ]),
       ],
     });
@@ -88,6 +88,33 @@ describe('cells read from an .xlsx file', () => {
       'formulaExternal: 1 at Data!C1',
       'formulaUncomputed: 1 at Data!C2',
     ]);
+  });
+
+  it('takes a stored 0 for no result only where no formula of a file to work out again has another one', async () => {
+    const cells = (result: string): Promise<ReadBook> =>
+      readBook({
+        sheets: [
+          sheet([[n(5), formula('A1*2', result), formula('[1]Other!A1', '0'), formula('RTD(1)', '0')]]),
+        ],
+        after: '<calcPr fullCalcOnLoad="1"/>',
+      });
+    const unsure = await cells('0');
+    expect(['B1', 'C1', 'D1'].map(unsure.shown)).toEqual(['10', '0', '#NAME?']);
+    expect(unsure.losses).toEqual(['formulaExternal: 1 at Data!C1', 'formulaUncomputed: 1 at Data!D1']);
+    const sure = await cells('10');
+    expect(['B1', 'C1', 'D1'].map(sure.shown)).toEqual(['10', '0', '0']);
+    expect(sure.losses).toEqual(['formulaUnsupported: 1 at Data!D1', 'formulaExternal: 1 at Data!C1']);
+  });
+
+  it('leaves out names nothing is defined for where their value is not asked for', async () => {
+    const book = await readBook({
+      sheets: [
+        sheet([[n(1), formula('IF(A1=1,"yes",Nowhere)', 'yes', 'str'), formula('Nowhere+1', '#NAME?', 'e')]]),
+      ],
+    });
+    expect([book.input('B1'), book.shown('B1')]).toEqual(['=IF(A1=1,"yes",Nowhere)', 'yes']);
+    expect([book.input('C1'), book.shown('C1')]).toEqual(['=Nowhere+1', '#NAME?']);
+    expect(book.losses).toEqual([]);
   });
 
   it('keeps a formula whose result differs only in the last digits, or changes by itself', async () => {
@@ -144,6 +171,18 @@ describe('cells read from an .xlsx file', () => {
     const mac = await readBook({ sheets: [sheet([[cell]])], styles, before: '<workbookPr date1904="1"/>' });
     expect(plain.shown('A1')).toBe('2022/12/21');
     expect(mac.shown('A1')).toBe('2026/12/22');
+  });
+
+  it('keeps the number the file has where a formula shows a day from 1904 as a number', async () => {
+    const book = await readBook({
+      sheets: [sheet([['<c s="1"><v>44916</v></c>', formula('A1+0', '44916'), formula('YEAR(A1)', '2026')]])],
+      styles: '<cellXfs><xf/><xf numFmtId="14"/></cellXfs>',
+      before: '<workbookPr date1904="1"/>',
+      after: '<calcPr fullCalcOnLoad="1"/>',
+    });
+    expect(['A1', 'B1', 'C1'].map(book.shown)).toEqual(['2026/12/22', '44916', '2026']);
+    expect(book.input('C1')).toBe('=YEAR(A1)');
+    expect(book.losses).toEqual(['formulaDifferent: 1 at Data!B1']);
   });
 
   it('reads the parts of a cell with looks of their own', async () => {

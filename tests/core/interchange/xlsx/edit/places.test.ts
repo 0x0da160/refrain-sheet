@@ -11,6 +11,7 @@ import {
   xlsxFile,
   TYPES,
   typesXml,
+  relsXml,
   WORKSHEET_TYPE,
 } from '../../../../support/xlsx-files';
 
@@ -607,6 +608,21 @@ describe('worksheets saved into an .xlsx file', () => {
       'New & "old"',
       'Three',
     ]);
+  });
+
+  it('gives a new one a part of its own where the file still lists some that are gone', async () => {
+    const sheets = ['One', 'Two', 'Three'].map((name) => ({ name, xml: rowsXml([[n(1)]]) }));
+    const gone = { [`/${sheetXml(4)}`]: WORKSHEET_TYPE, '/xl/worksheets/Sheet5.xml': WORKSHEET_TYPE };
+    const book = await open({
+      sheets,
+      parts: { [TYPES]: typesXml(3, gone), 'xl/worksheets/_rels/sheet4.xml.rels': relsXml([]) },
+    });
+    add(book, 'New');
+    const file = await saved(book);
+    // The fourth has relationships that would be the new one's, and the fifth is listed once.
+    expect(file.changed()).toContain(sheetXml(5));
+    expect(file.part(TYPES).match(/sheet5\.xml/gi)).toHaveLength(1);
+    expect((await file.back()).doc.sheets.map(({ name }) => name)).toContain('New');
   });
 
   it('writes a copy of one with its looks', async () => {

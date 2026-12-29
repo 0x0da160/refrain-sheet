@@ -18,6 +18,7 @@ import { type HiddenSpans, tidySpans } from './hidden-lines';
 import { groupsWith, type LineGroups, NO_GROUPS, tidyGroups } from './line-groups';
 import { tidyMerges } from './merged-cells';
 import { tidyLinks } from './sheet/links';
+import { tidyPivotBlocks } from '../pivot/block';
 import { tidyTables } from './sheet/tables';
 import { tidyPageSetup } from './page-setup';
 import { clipPrintArea } from './print-area';
@@ -69,6 +70,7 @@ export function worksheetFromData(entry: RsfWorksheetData): Worksheet {
   sheet.merges = entry.mergedCells ?? [];
   sheet.links = entry.links ?? [];
   sheet.tables = entry.tables ?? [];
+  sheet.pivotBlocks = entry.pivotBlocks ?? [];
   adoptHidden(sheet, entry);
   sheet.validations = entry.validations?.slice() ?? [];
   sheet.conditionalFormats = entry.conditionalFormats?.slice() ?? [];
@@ -148,6 +150,26 @@ function printToData(sheet: Worksheet): Pick<RsfWorksheetData, 'printArea' | 'pa
   };
 }
 
+/** The worksheet's lists of blocks of cells, each as far as the worksheet goes. */
+function blocksToData(
+  sheet: Worksheet,
+): Pick<RsfWorksheetData, 'mergedCells' | 'links' | 'tables' | 'pivotBlocks'> {
+  if (sheet.kind !== 'grid') {
+    return {};
+  }
+  const { rowCount, columnCount } = sheet;
+  const mergedCells = tidyMerges(sheet.merges, rowCount, columnCount);
+  const links = tidyLinks(sheet.links, rowCount, columnCount);
+  const tables = tidyTables(sheet.tables, rowCount, columnCount);
+  const pivotBlocks = tidyPivotBlocks(sheet.pivotBlocks, rowCount, columnCount);
+  return {
+    ...(mergedCells.length > 0 && { mergedCells }),
+    ...(links.length > 0 && { links }),
+    ...(tables.length > 0 && { tables }),
+    ...(pivotBlocks.length > 0 && { pivotBlocks }),
+  };
+}
+
 /** The persisted record of a worksheet whose non-empty cells are `cells`. */
 export function worksheetToData(sheet: Worksheet, cells: Array<[number, number, string]>): RsfWorksheetData {
   const entry: RsfWorksheetData = {
@@ -179,18 +201,7 @@ export function worksheetToData(sheet: Worksheet, cells: Array<[number, number, 
       .sort((a, b) => a[0] - b[0]);
   }
   Object.assign(entry, printToData(sheet));
-  const merges = tidyMerges(sheet.merges, sheet.rowCount, sheet.columnCount);
-  if (merges.length > 0 && sheet.kind === 'grid') {
-    entry.mergedCells = merges;
-  }
-  const links = tidyLinks(sheet.links, sheet.rowCount, sheet.columnCount);
-  if (links.length > 0 && sheet.kind === 'grid') {
-    entry.links = links;
-  }
-  const tables = tidyTables(sheet.tables, sheet.rowCount, sheet.columnCount);
-  if (tables.length > 0 && sheet.kind === 'grid') {
-    entry.tables = tables;
-  }
+  Object.assign(entry, blocksToData(sheet));
   Object.assign(entry, hiddenToData(sheet));
   if (sheet.paper !== undefined && sheet.kind === 'grid') {
     entry.paper = sheet.paper;

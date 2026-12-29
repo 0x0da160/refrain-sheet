@@ -24,6 +24,8 @@ export interface WrapMeasure {
   (text: string): number;
   /** True only for text that is certainly no wider than `width`, which takes far less time to say than how wide it is. */
   surelyFits?: (text: string, width: number) => boolean;
+  /** A width that `text` is certainly no wider than, just as fast; Infinity where that is not known. */
+  widest?: (text: string) => number;
 }
 /** The same for `text` that starts at `at`; -1 for a space that may be anywhere. */
 export type PlacedMeasure = (text: string, at: number) => number;
@@ -128,6 +130,9 @@ function segmentLines(segment: string, measure: WrapMeasure, contentWidth: numbe
   // segment that already fits never wraps — the fast path for typical cells.
   if (segment === '' || measure(segment) <= contentWidth) {
     return 1;
+  }
+  if (maxLines === 2 && !segment.endsWith(' ')) {
+    return 2; // where it breaks makes no difference
   }
   let lines = 0;
   breakLines(segment, measure, contentWidth, () => ++lines < maxLines);

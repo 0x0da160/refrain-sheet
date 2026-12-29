@@ -37,6 +37,14 @@ describe('formulas of an .xlsx file after a change of places', () => {
     expect(moved("SUM(Jan:Mar!A3)+SUM('Jan:Mar'!B1)")).toBe("SUM('Jan:März'!A3)+SUM('Jan:März'!B1)");
   });
 
+  it('follows worksheets without the quotes they should have, and leaves names with a middle dot alone', () => {
+    const fates = { ...FATES, '2024_plan': { name: '2025_plan', steps: FATES.s.steps } };
+    const move = (text: string): string => mover(fates).move(readFileFormula(text), 'jan');
+    expect(move('2024_plan!A3+1')).toBe("'2025_plan'!A4+1");
+    expect(move('売上・A3+ﾃﾞｰﾀ･A3+S!A3')).toBe('売上・A3+ﾃﾞｰﾀ･A3+S!A4');
+    expect(move('SUM(_xlfn._TRO_ALL(S!A1:B9))')).toBe('SUM(_xlfn._TRO_ALL(S!A1:B10))');
+  });
+
   it('writes #REF! for what is gone', () => {
     expect(moved('Gone!A3+SUM(gone!A:B)+1')).toBe('#REF!+SUM(#REF!)+1');
     const deleted = { s: { name: 'S', steps: steps([{ kind: 'delete', at: 0, count: 3 }]) } };

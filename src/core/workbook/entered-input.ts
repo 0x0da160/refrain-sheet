@@ -38,7 +38,7 @@ const MAX_LENGTH = 64;
 const START = /^[\s\d０-９.．,，+＋\-－¥￥$＄€££(（'#tTfFｔＴｆＦ]/;
 
 /** Sign, currency, sign, whole part (grouped or not), decimals, percent sign. */
-const AMOUNT = /^([-+]?)([¥$€£]?)([-+]?)([1-9]\d{0,2}(?:,\d{3})+|\d+)?(?:\.(\d*))?(%?)$/;
+const AMOUNT = /^([-+]?) ?([¥$€£]?) ?([-+]?)([1-9]\d{0,2}(?:,\d{3})+|\d+)?(?:\.(\d*))?(%?)$/;
 const IN_BRACKETS = /^\(([^()]*[,¥$€£][^()]*)\)$/;
 /** Sign, whole part, and a fraction after it: without the whole part, it is a day (`1/2`). */
 const WITH_FRACTION = /^([-+]?)(\d{1,15}) (\d{1,3})\/(\d{1,3})$/;
@@ -201,10 +201,7 @@ function amount(text: string, own: NumberFormat | undefined, wide: boolean): Ent
   const digits = canonical(whole.replace(/,/g, ''), decimals);
   const input = (signs === '-' && Number(digits) !== 0 ? '-' : '') + (isPercent ? hundredth(digits) : digits);
   if (!grouped && !currencySymbol && !isPercent) {
-    if (own?.kind === 'percent' && Math.abs(Number(input)) >= 1) {
-      return { input: hundredth(input) };
-    }
-    return wide ? { input: keptZeros(text, input) } : null;
+    return bareNumber(text, input, own, wide);
   }
   const places = { decimals: Math.min(decimals.length, MAX_NUMBER_FORMAT_DECIMALS) };
   if (isPercent) {
@@ -220,6 +217,19 @@ function amount(text: string, own: NumberFormat | undefined, wide: boolean): Ent
   return isPlain
     ? { input, numberFormat: { kind: 'currency', ...places, thousands, currencySymbol } }
     : { input };
+}
+
+/** A number with nothing around it, which is `input` as the app writes one; null when it is typed just so. */
+function bareNumber(
+  text: string,
+  input: string,
+  own: NumberFormat | undefined,
+  wide: boolean,
+): EnteredInput | null {
+  if (own?.kind === 'percent' && Math.abs(Number(input)) >= 1) {
+    return { input: hundredth(input) };
+  }
+  return wide || text.includes(' ') ? { input: keptZeros(text, input) } : null;
 }
 
 /** A number typed in full-width digits, with the zeros in front that the usual digits would keep as well. */

@@ -38,6 +38,18 @@ describe('regular expressions', () => {
     REGEXREPLACE("a-b","-","+",-5) → "a-b"
     REGEXREPLACE("a-b","-","+",9) → "a-b"
     REGEXREPLACE("Ab","B","x",,1) → "Ax"
+    XLOOKUP("^P.*n$",G2:G7,J2:J7,,3) → 1.5
+    XLOOKUP("^P.*n$",G2:G7,J2:J7,,3,-1) → 1.75
+    XLOOKUP("c",G1:G7,J1:J7,"none",3) → 0.5
+    XLOOKUP("^C",G1:G7,H1:H7,"none",3) → 9
+    XLOOKUP("^c",G1:G7,H1:H7,"none",3) → "none"
+    XLOOKUP("(?i)^c",G1:G7,H1:H7,"none",3) → 9
+    XLOOKUP("(",G1:G7,H1:H7,"none",3) → #VALUE!
+    XLOOKUP("a",G1:G7,H1:H7,"none",3,2) → #VALUE!
+    XMATCH("^.{3}$",G1:G7,3) → 2
+    XMATCH("^.{3}$",G1:G7,3,-1) → 7
+    XMATCH("\d",A1:A10,3) → #N/A
+    SUM(XMATCH({"nc","^Ca"},G1:G7,3)) → 11
     REGEXREPLACE("12 kg","(?<n>\d+) (?P<u>\w+)",CHAR(36)&"{u} $n $0 $$") → "kg 12 12 kg $"
     REGEXREPLACE("abc","b","$1") → #VALUE!
     REGEXREPLACE("abc","","-") → "-a-b-c-"

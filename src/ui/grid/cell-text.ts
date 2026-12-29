@@ -17,7 +17,7 @@ import type { CellStyle } from '../../core/workbook/cell/style';
 import { wrapsText } from '../../core/workbook/cell/tall-text';
 import { besideText } from '../../core/workbook/cell/text-fit';
 import { type Spill, type SpillRow, spillsIn } from '../../core/workbook/cell/text-spill';
-import { type CellBox, fitText, LAID_CLASSES, layAsLooked, layOver } from '../cell/layout';
+import { type CellBox, fitLines, fitText, LAID_CLASSES, layAsLooked, layOver } from '../cell/layout';
 import { textRoom } from './narrow-columns';
 import type { GridCore } from './core';
 import type { GridMeasurer } from './wrap-layout';
@@ -53,6 +53,7 @@ export class CellText {
     const { doc } = tab;
     cell.classList.remove(...LAID_CLASSES);
     cell.style.lineHeight = '';
+    cell.style.paddingBlock = '';
     if (!isWorkbook(doc) || doc.activeSheet.kind !== 'grid') {
       return null;
     }
@@ -76,6 +77,7 @@ export class CellText {
     ) {
       return null;
     }
+    fitLines(cell, style, shown, box);
     const spill = spills.find((s) => s.col === col);
     if (spill) {
       const { metrics } = this.core;
@@ -96,13 +98,22 @@ export class CellText {
     const { metrics, wrap, state } = this.core;
     const { measurer } = this;
     const zoom = metrics.zoomOf(tab);
+    const height = metrics.cellHeight(tab, row, col);
+    const [usual, line] = [
+      metrics.wrapLineH(tab),
+      measurer && style ? wrap.lineHeight(tab, style, measurer) : metrics.wrapLineH(tab),
+    ];
+    // In a row of the usual height the stylesheet has a line of the usual font in the middle.
+    const isUsual = line === usual && height === metrics.rowH(tab);
     return {
       room: measurer
         ? textRoom(measurer, metrics.cellWidth(tab, row, col), zoom) -
           besideText(style, measurer.size(style), zoom)
         : 0,
-      height: metrics.cellHeight(tab, row, col) - metrics.wrapPad(tab),
-      line: measurer && style ? wrap.lineHeight(tab, style, measurer) : metrics.wrapLineH(tab),
+      height: height - metrics.wrapPad(tab),
+      line,
+      usual,
+      row: isUsual ? null : height,
       wraps: state.wrapCells,
       zoom,
       measurer,

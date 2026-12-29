@@ -216,8 +216,9 @@ export class FileExporting {
     ) {
       return false;
     }
-    if (made.losses.length > 0) {
-      await this.core.ui.showLossReport(exportLossReport(name, made.losses));
+    const before = tab.xlsx?.notCarried ?? [];
+    if (made.losses.length + before.length > 0) {
+      await this.core.ui.showLossReport(exportLossReport(name, made.losses, before));
     }
     return true;
   }

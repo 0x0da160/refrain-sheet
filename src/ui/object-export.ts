@@ -249,7 +249,9 @@ function objectSvg(book: RsfDocument, o: SheetObject, text: TextSetting): SVGEle
   if (o.kind === 'chart') {
     const chart = chartSvg(book, o, o.width, o.height, 1);
     chart.removeAttribute('class');
-    chart.setAttribute('font-family', text.family);
+    chart.style.fontFamily = '';
+    const { font } = o.chart?.card ?? {};
+    chart.setAttribute('font-family', font ? fontFamilyCss(font, text.family) : text.family);
     return [chart];
   }
   const shape = shapeSvg(o, o.width, o.height, 1);

@@ -35,6 +35,7 @@ import {
 } from '../workbook/cell/style';
 import { isIndent, isTextRotation, TEXT_SCRIPTS, TEXT_SPREADS } from '../workbook/cell/text-layout';
 import { MAX_TEXT_RUNS, runsForText, type RunFormat, type TextRun } from '../workbook/rich-text';
+import { readingForText, type TextReading } from '../formula/text-reading';
 import { MAX_FONT_FAMILY_LENGTH, normalizeFontFamily, normalizeFontSize } from '../workbook/text-font';
 
 type Fail = (reason?: 'too-large') => never;
@@ -70,9 +71,9 @@ export const numberFormatFromJson = (value: unknown, fail: Fail): NumberFormat =
   new Reader(fail).numberFormat(value);
 
 /**
- * A style's JSON object. `input` is the cell's text: rich-text runs are
- * written only while they still spell it out (stale runs are dropped here,
- * never saved).
+ * A style's JSON object. `input` is the cell's text: rich-text runs and a
+ * reading are written only while they still spell it out (stale ones are
+ * dropped here, never saved).
  */
 export function styleToJson(style: CellStyle, input: string): { [key: string]: Json } {
   const out: { [key: string]: Json } = {};
@@ -112,6 +113,12 @@ export function styleToJson(style: CellStyle, input: string): { [key: string]: J
   const runs = runsForText(style.runs, input);
   if (runs) {
     out.runs = runsToJson(runs);
+  }
+  const parts = readingForText(style.reading, input);
+  if (parts) {
+    out.reading = parts.map(({ text, reading }): Json =>
+      reading === undefined ? { text } : { text, reading },
+    );
   }
   return out;
 }
@@ -208,6 +215,9 @@ export function styleFromJson(value: unknown, maxText: number, fail: Fail): Cell
   read.layout(value, style);
   if (value.runs !== undefined) {
     style.runs = read.runs(value.runs, maxText);
+  }
+  if (value.reading !== undefined) {
+    style.reading = read.reading(value.reading, maxText);
   }
   return style;
 }
@@ -371,7 +381,8 @@ class Reader {
   }
 
   /** A style's rich-text runs: `[{ "text", "bold"?, …, "fontFamily"?, "fontSize"? }]`. */
-  runs(value: unknown, maxText: number): TextRun[] {
+  /** The parts of a text, which together have at most `maxText` characters. */
+  private parts<T>(value: unknown, maxText: number, read: (raw: JsonObject, text: string) => T): T[] {
     if (!Array.isArray(value)) {
       return this.fail();
     }
@@ -387,7 +398,27 @@ class Reader {
       if (length > maxText) {
         return this.fail('too-large');
       }
-      const run: TextRun = { text: raw.text };
+      return read(raw, raw.text);
+    });
+  }
+
+  reading(value: unknown, maxText: number): TextReading[] {
+    let length = 0;
+    return this.parts(value, maxText, ({ reading }, text) => {
+      if (reading === undefined) {
+        return { text };
+      }
+      if (typeof reading !== 'string') {
+        return this.fail();
+      }
+      length += reading.length;
+      return length > maxText ? this.fail('too-large') : { text, reading };
+    });
+  }
+
+  runs(value: unknown, maxText: number): TextRun[] {
+    return this.parts(value, maxText, (raw, text) => {
+      const run: TextRun = { text };
       const bold = this.boolean(raw, 'bold');
       if (bold !== undefined) run.bold = bold;
       const italic = this.boolean(raw, 'italic');

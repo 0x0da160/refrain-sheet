@@ -160,7 +160,28 @@ describe('counting and conditional aggregation', () => {
   it('SUMIF sums the matching values, with or without a separate range', () => {
     expect(evaluate('=SUMIF(A1:A5,">10")', data)).toBe('40');
     expect(evaluate('=SUMIF(C1:C5,"x",B1:B5)', data)).toBe('8');
-    expect(evaluate('=SUMIF(C1:C5,"x",B1:B4)', data)).toBe('#VALUE!');
+    // A range of another size stands for one as large as the first, from its first cell on.
+    expect(evaluate('=SUMIF(C1:C5,"x",B1:B4)', data)).toBe('8');
+    expect(evaluate('=SUMIF(C1:C5,"x",B1)', data)).toBe('8');
+    expect(evaluate('=AVERAGEIF(C1:C5,"x",B1:B2)', data)).toBe('2.66666666666667');
+  });
+
+  it('SUMIF follows the cells it adds up beyond the range that is written', () => {
+    const doc = RsfDocument.empty('t.rsf', 9, 6);
+    const put = (rows: ReadonlyArray<readonly string[]>): void =>
+      rows.forEach((row, r) => row.forEach((input, c) => doc.setCell(r, c, input)));
+    put([
+      ['x', '1', '10', '=SUMIF($A$1:$A$3,"x",B$1)', '=SUMIF($A$1:$A$3,"x",$B$1:$C$1)'],
+      ['y', '2', '20', '=SUMIF(A1:A2,"x",B1:B9)', '=SUMIF(A1:B2,"x",B:B)'],
+      ['x', '3', '30', '=SUMIF(A2:A3,"x",B2:B9)', '=SUMIF(A:A,"x",B:C)'],
+    ]);
+    const shown = (): string[] =>
+      [0, 1, 2].flatMap((row) => [3, 4].map((col) => doc.getDisplayValue(row, col)));
+    expect(shown()).toEqual(['4', '4', '1', '1', '3', '4']);
+    doc.setCell(2, 1, '5');
+    expect(shown()).toEqual(['6', '6', '1', '1', '5', '6']);
+    doc.setCell(1, 0, 'x');
+    expect(shown()).toEqual(['8', '8', '3', '3', '7', '8']);
   });
 
   it('SUMIFS takes the value range first', () => {
@@ -451,7 +472,7 @@ describe('lookup and reference', () => {
     expect(evaluate('=XLOOKUP(25,B1:B4,A1:A4,,1)', table)).toBe(evaluate('=A3', table));
     expect(evaluate('=XLOOKUP(5,B1:B4,A1:A4,,-1)', table)).toBe('#N/A');
     // Modes that do not exist, and wildcards in a search by halving.
-    expect(evaluate('=XLOOKUP("bob",A1:A4,B1:B4,,3)', table)).toBe('#VALUE!');
+    expect(evaluate('=XLOOKUP("bob",A1:A4,B1:B4,,4)', table)).toBe('#VALUE!');
     expect(evaluate('=XLOOKUP("bob",A1:A4,B1:B4,,0,3)', table)).toBe('#VALUE!');
     expect(evaluate('=XLOOKUP("b*",A1:A4,B1:B4,,2,2)', table)).toBe('#VALUE!');
   });

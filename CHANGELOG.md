@@ -40,11 +40,23 @@ really is internal, rather than inventing an entry to satisfy it.
 
 ### Added
 
+- The furigana of the text in an .xlsx file is kept when the file becomes an .rsf file or is exported as .xlsx, and `PHONETIC` gives it. Changing the text of a cell ends its furigana, as in other spreadsheets.
+- Pictures, shapes and charts have an alternative text: write it in their settings, and a screen reader says it in place of the name. The alternative texts of an .xlsx file are kept and can be changed.
+- New functions: `GETPIVOTDATA` gives a value that a pivot table shows, also one of an .xlsx file. `FILTERXML` takes values out of XML text by XPath. `EUROCONVERT` converts between the euro and the currencies it replaced, at the fixed rates. `INFO` gives facts such as the number of worksheets.
+- `XLOOKUP` and `XMATCH` can look for a regular expression: set the match mode to 3.
+- A range can leave out the blank rows and columns at its ends: `A1:.C9` those at the end, `A1.:C9` those at the start and `A1.:.C9` both. Formulas of .xlsx files keep this spelling.
+- When a workbook that was opened from an .xlsx file is converted to .rsf or exported, the app says what only the original file keeps: the names of cell styles, replies to comments, the properties of the document, and sheets that are only a chart.
 - Dialogs have a Maximize button at the right of the title bar. It makes the dialog fill the window, and pressing it again puts the dialog back where it was, at the size it had. Small confirmations, which already show all they have, do not have it.
 - The home screen shows the app's version under the logo.
 
 ### Changed
 
+- `SUMIF` and `AVERAGEIF` add up as many cells as they ask, from the first cell of the last argument on, whatever size that range is written with. Before, ranges of two sizes gave `#VALUE!`.
+- `COUNTIF`, `SUMIF` and the other functions with conditions take numbers for the same when they are to 15 digits, as `=` does. So `=COUNTIF(A1:A9,0.3)` counts the result of `=0.1+0.2`.
+- `CHOOSECOLS` and `CHOOSEROWS` take several places in one argument, as in `=CHOOSECOLS(A1:D9,{1,3})`.
+- `VDB` with a start inside a period, such as 0.5, counts whole periods from there on, which changes such results slightly.
+- Formulas read more texts as numbers and dates: `$ 1,000` and `24-Dec-26`. Typing `¥ 1,000` into a cell gives an amount, too.
+- A cell with a date format shows `####` for a number that is no date, such as a negative one.
 - Help > Getting Started is written anew. Instead of walking through the buttons, it starts from what you want to do: correct a CSV file, add up numbers, compare two files, tidy the same CSV every month, or write a document. Each has buttons that start it on the spot. Below are answers for when you are stuck, such as "You cannot type in a file you opened" or "The text is garbled", and links to the other help.
 - The home screen no longer has the description under the logo. The book icon that stood at its end is now a button named Getting Started.
 - Dragging the corner of a dialog no longer makes it smaller than it opened, which only hid what it holds.
@@ -53,6 +65,13 @@ really is internal, rather than inventing an entry to satisfy it.
 
 ### Fixed
 
+- Letters are no longer cut off at the top or the bottom in rows that are lower than usual, as many .xlsx files have them.
+- Formulas can use names with a middle dot (`売上・仕入`), and sheet names that other software wrote without quotes (`2024_plan!A1`). Before, such formulas of an .xlsx file showed only their last result.
+- Adding a sheet to some .xlsx files and saving made a file that other applications could not open. This happened when the file still listed a sheet that was no longer in it.
+- Some formulas that a file saved by the app had, such as those with a name nobody defined, were `#ERROR!` when it was opened again.
+- Formulas of files that were made by other software and never calculated keep the results that are in the file, when the app cannot work them out.
+- Long titles of a chart and its axes go on in a second line instead of ending in "…", and charts use the font that the .xlsx file has for them.
+- Times with the format `h:mm a/p` keep their small letters.
 - On an iPhone or iPad, files other than CSV were saved with `.csv` added to their name, such as `notes.txt.csv`. They now keep the name they have.
 - Small green marks at the corners of the rows in Open Recent on an iPhone, and the same marks in other lists, bars and panels, are gone. They were pieces of a focus outline that was cut off.
 - Many small flaws in the look of the app are gone: file names in Latin and Japanese letters that stood a pixel apart, a faint line under the title of some dialogs, notches in the outline of a selected range, column handles drawn over frozen columns, and names on a phone that broke before their last letter.

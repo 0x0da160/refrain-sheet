@@ -19,6 +19,7 @@ import {
   quoteSheetName,
   refLabel,
 } from '../../formula';
+import { bareSheetAt, goesOn } from '../../formula/refs';
 import { type Area, LAST_ROW } from './area';
 import { pointAfter, type SheetSteps, spanAfter, stretchAfter } from './axis-steps';
 import { cellsOfTable, isLink, type TableInfo } from './read/formula';
@@ -100,7 +101,7 @@ interface TableHome {
 /** What became of the tables that are not as they were, by their names in lower case. */
 export type TableFates = ReadonlyMap<string, TableFate>;
 
-const WORD = /[\p{L}\p{N}\p{M}_.\\$?\u3005-\u3007\u30FC]+/uy;
+const WORD = /[\p{L}\p{N}\p{M}_.\\$?\u3005-\u3007\u30FB\u30FC\uFF65]+/uy;
 const NUMBER = /(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?/y;
 const ROWS = /\$?\d+:\$?\d+/y;
 const ERROR_LITERAL = /#(?:NULL!|DIV\/0!|VALUE!|REF!|NAME\?|NUM!|N\/A|GETTING_DATA|SPILL!|CALC!)/iy;
@@ -277,18 +278,32 @@ class FormulaReader {
 
   private number(): boolean {
     const number = matchAt(NUMBER, this.text, this.i);
-    this.i += number?.length ?? 0;
+    if (number !== null && !this.bareSheet(this.i + number.length)) {
+      this.i += number.length;
+    }
     return number !== null;
+  }
+
+  /** A worksheet that begins here without quotes, by a name the word up to `end` is only a part of. */
+  private bareSheet(end: number): boolean {
+    const sheet = goesOn(this.text, end) ? bareSheetAt(this.text, this.i) : null;
+    if (sheet !== null) {
+      this.name(sheet, this.linked === this.i, this.i + sheet.length);
+    }
+    return sheet !== null;
   }
 
   private word(sheet: NamedSheet | null): void {
     const { text, i } = this;
     const word = matchAt(WORD, text, i);
+    const end = i + (word?.length ?? 0);
+    if (text.charCodeAt(end) > 127 && this.bareSheet(end)) {
+      return;
+    }
     if (word === null) {
       this.i += 1;
       return;
     }
-    const end = i + word.length;
     const second = text[end] === ':' ? matchAt(WORD, text, end + 1) : null;
     const to = end + 1 + (second?.length ?? 0);
     if (second !== null && text[to] === '!') {

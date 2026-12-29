@@ -13,6 +13,7 @@ import type { MergedRange } from './merged-cells';
 import type { SheetLinks } from './sheet/links';
 import type { SheetTables } from './sheet/tables';
 import { pivotLinksEqual, type PivotLink } from '../pivot';
+import type { PivotBlocks } from '../pivot/block';
 import type { SheetOrganization } from './sheet/folders';
 import type { SheetObject } from './sheet/objects';
 import type { WorkbookName } from './names';
@@ -216,6 +217,8 @@ export type Operation =
    * tables the deletion shrank or removed.
    */
   | { type: 'tables'; before: SheetTables; after: SheetTables; sheetId?: string }
+  /** Swap what a worksheet knows of the pivot tables in its cells, like its tables. */
+  | { type: 'pivotBlocks'; before: PivotBlocks; after: PivotBlocks; sheetId?: string }
   /**
    * Swap the rows or columns a person hid on a worksheet. Like `validations`,
    * a structural entry carries a snapshot ahead of a deletion or move, so
@@ -325,6 +328,7 @@ function isEmpty(entry: HistoryEntry): boolean {
       op.type === 'merges' ||
       op.type === 'links' ||
       op.type === 'tables' ||
+      op.type === 'pivotBlocks' ||
       op.type === 'hiddenLines' ||
       op.type === 'lineGroups' ||
       op.type === 'names'

@@ -9,6 +9,7 @@ import {
 import { quoteSheetName } from '../../core/formula';
 import { t } from '../i18n';
 import type { LossReport } from '../ports/ui-port';
+import type { XlsxLink } from '../state';
 
 /** `Sheet1!B3`, the worksheet's name, or the whole file. */
 function placeOf({ sheet, cell }: Pick<XlsxLoss, 'sheet' | 'cell'>): string {
@@ -22,8 +23,11 @@ function placeOf({ sheet, cell }: Pick<XlsxLoss, 'sheet' | 'cell'>): string {
 const rowsOf = (losses: readonly XlsxLoss<string>[], labels: string): LossReport['rows'] =>
   losses.map((loss) => ({ what: t(`${labels}.${loss.kind}`), count: loss.count, where: placeOf(loss) }));
 
-/** The list shown after `name` was opened: to be saved into (`linked`), or as a new file made from it. */
-export function importLossReport(name: string, losses: readonly XlsxLoss[], linked: boolean): LossReport {
+/**
+ * The list shown after `name` was opened: to be saved into (`linked`), or as
+ * a new file made from it, which is also what it becomes when it is converted.
+ */
+export function importLossReport(name: string, losses: XlsxLink['notCarried'], linked: boolean): LossReport {
   return {
     title: t('dialog.xlsxLosses.title'),
     message: t(linked ? 'dialog.xlsxLosses.linked' : 'dialog.xlsxLosses.message', { name }),
@@ -31,12 +35,16 @@ export function importLossReport(name: string, losses: readonly XlsxLoss[], link
   };
 }
 
-/** The list shown after `name` was written. */
-export function exportLossReport(name: string, losses: readonly XlsxLoss<XlsxExportLossKind>[]): LossReport {
+/** The list shown after `name` was written; `before` is what was not carried over from the file it was opened from. */
+export function exportLossReport(
+  name: string,
+  losses: readonly XlsxLoss<XlsxExportLossKind>[],
+  before: XlsxLink['notCarried'] = [],
+): LossReport {
   return {
     title: t('dialog.xlsxExportLosses.title'),
     message: t('dialog.xlsxExportLosses.message', { name }),
-    rows: rowsOf(losses, 'xlsxExportLoss'),
+    rows: [...rowsOf(losses, 'xlsxExportLoss'), ...rowsOf(before, 'xlsxLoss')],
   };
 }
 

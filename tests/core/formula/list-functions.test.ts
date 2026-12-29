@@ -203,6 +203,12 @@ describe('arrays in another order or shape', () => {
     CHOOSECOLS(A1:B3,-1,1) → 3|b / 1|a / 3|c
     CHOOSECOLS(A1:B3,3) → #VALUE!
     CHOOSEROWS(A1:B3,0) → #VALUE!
+    CHOOSECOLS(A1:B3,{2,1}) → 3|b / 1|a / 3|c
+    CHOOSEROWS(A1:B3,{3;1},2) → c|3 / b|3 / a|1
+    CHOOSEROWS(A1:B3,SEQUENCE(2)) → b|3 / a|1
+    CHOOSECOLS(A1:B3,{1,3}) → #VALUE!
+    CHOOSECOLS(A1:B3,"x") → #VALUE!
+    CHOOSECOLS(A1:B3,{1,#N/A}) → #N/A
     TOCOL(A1:B2) → b / 3 / a / 1
     TOCOL(A1:B2,,TRUE) → b / a / 3 / 1
     TOROW(C1:C3,1) → 1|2

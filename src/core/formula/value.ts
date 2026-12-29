@@ -506,6 +506,9 @@ export function valuesEqual(a: FormulaValue, b: FormulaValue): boolean {
   return false;
 }
 
+/** `value` to 15 digits: a multiple of a decimal step without the last binary digits (3 * 0.1 is 0.3). */
+export const decimal = (value: number): number => Number(value.toPrecision(15));
+
 /**
  * The case-folding used for lookup and criteria matching. `toLowerCase()`
  * without a locale is deliberate: a locale-sensitive fold would make a

@@ -23,7 +23,9 @@ import {
   quoteSheetSpan,
 } from '../../../formula';
 import { lookupFunction } from '../../../formula/functions';
+import { bareSheetAt, goesOn } from '../../../formula/refs';
 import { canSpill } from '../../../formula/spill';
+import { isNameText } from '../../../formula/names';
 import { FormulaError } from '../../../formula/tokenizer';
 import { LAST_ROW } from '../area';
 import { asSingle } from '../single';
@@ -108,19 +110,28 @@ const FUNCTION_BY_NAME = /^_xleta\./i;
 const OPERATORS: Readonly<Record<string, (operand: string) => string>> = {
   ANCHORARRAY: (cell) => `${cell}#`,
   SINGLE: asSingle,
-  _TRO_ALL: (cells) => `TRIMRANGE(${cells},3,3)`,
-  _TRO_LEADING: (cells) => `TRIMRANGE(${cells},1,1)`,
-  _TRO_TRAILING: (cells) => `TRIMRANGE(${cells},2,2)`,
+  _TRO_ALL: (cells) => asTrimmed(cells, '.:.', 3),
+  _TRO_LEADING: (cells) => asTrimmed(cells, '.:', 1),
+  _TRO_TRAILING: (cells) => asTrimmed(cells, ':.', 2),
 };
-const WORD = /[\p{L}\p{N}\p{M}_.\\$?\u3005-\u3007\u30FC]+/uy;
+
+/** Cells whose colon had a dot at the ends that leave out blank rows and columns (`A1:.C9`), as `colon` writes it. */
+function asTrimmed(cells: string, colon: string, ends: number): string {
+  const [, first, last] = /^(.*[^:]):([$\dA-Z]+)$/is.exec(cells) ?? [];
+  return first !== undefined && !/[()"]/.test(cells)
+    ? `${first}${colon}${last}`
+    : `TRIMRANGE(${cells},${ends},${ends})`;
+}
+
+const WORD = /[\p{L}\p{N}\p{M}_.\\$?\u3005-\u3007\u30FB\u30FC\uFF65]+/uy;
 /** The rest of `Jan:Mar!`, a range of worksheets, after its first name. */
-const TO_SHEET = /:([\p{L}\p{N}\p{M}_.\\?\u3005-\u3007\u30FC]+)!/uy;
+const TO_SHEET = /:([\p{L}\p{N}\p{M}_.\\?\u3005-\u3007\u30FB\u30FC\uFF65]+)!/uy;
 const NUMBER = /(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?/y;
 const ERROR_LITERAL = /#(?:NULL!|DIV\/0!|VALUE!|REF!|NAME\?|NUM!|N\/A|GETTING_DATA|SPILL!|CALC!)/iy;
 /** What a file writes before a name of its own workbook where a worksheet has one of that name, too. */
 const OWN_FILE = '[0]!';
 /** What follows a link to another file (`[1]Sheet!A1`, `[1]!Name`), but not the brackets of a table. */
-const LINKED = /[\p{L}\p{N}\p{M}_.\\$?'!\u3005-\u3007\u30FC]/uy;
+const LINKED = /[\p{L}\p{N}\p{M}_.\\$?'!\u3005-\u3007\u30FB\u30FC\uFF65]/uy;
 /** What a defined name can be written out as without brackets around it. */
 const STANDS_ALONE: ReadonlySet<string> = new Set([
   ...['ref', 'range', 'colrange', 'rowrange', 'sheets', 'union', 'spill', 'named'],
@@ -153,7 +164,8 @@ export function translateFormula(
 ): FormulaTranslation {
   try {
     const translator = new Translator(scope, row, col);
-    const formula = `=${translator.run(src, 0)}`;
+    // Some software writes the `=` a cell shows, too.
+    const formula = `=${translator.run(src.replace(/^\s*=/, ''), 0)}`;
     return formula.length <= MAX_FORMULA_LENGTH
       ? { ok: true, src: formula, named: translator.named, several: translator.several }
       : { ok: false, reason: 'unsupported' };
@@ -179,6 +191,13 @@ export function withoutNames(scope: FormulaScope): FormulaScope {
   let own = writtenOut.get(scope);
   if (!own) writtenOut.set(scope, (own = { ...scope, kept: () => null }));
   return own;
+}
+
+/** A worksheet at `at` without the quotes it needs, of whose name the `number` or the `word` read there is only a part. */
+function unquotedSheetAt(src: string, at: number, number: string | null, word: string | null): string | null {
+  const isPart =
+    number === null ? src.charCodeAt(at + (word?.length ?? 0)) > 127 : goesOn(src, at + number.length);
+  return isPart ? bareSheetAt(src, at) : null;
 }
 
 class Translator {
@@ -249,15 +268,19 @@ class Translator {
         i = end;
         continue;
       }
-      if (/[\d.]/.test(ch)) {
-        const number = match(NUMBER);
-        if (number !== null) {
-          out += number;
-          i += number.length;
-          continue;
-        }
+      const number = /[\d.]/.test(ch) ? match(NUMBER) : null;
+      const word = number === null ? match(WORD) : null;
+      const sheet = unquotedSheetAt(src, i, number, word);
+      if (sheet !== null) {
+        i += sheet.length + 1;
+        out += this.sheetAhead(src, i, sheet);
+        continue;
       }
-      const word = match(WORD);
+      if (number !== null) {
+        out += number;
+        i += number.length;
+        continue;
+      }
       if (word === null) {
         // `!A1`, in what a name stands for, is a cell of the worksheet the name is used on.
         out += ch === '\n' || ch === '\r' ? ' ' : ch === '!' ? '' : ch;
@@ -273,10 +296,7 @@ class Translator {
         i += lastSheet.length + 2;
       } else if (next === '!') {
         i += 1;
-        if (src.startsWith('#REF!', i)) {
-          continue; // `Sheet1!#REF!`: the error alone says it
-        }
-        out += this.qualifier(word);
+        out += this.sheetAhead(src, i, word);
       } else if (next === '(') {
         const name = functionName(word);
         const operator = OPERATORS[name];
@@ -299,6 +319,11 @@ class Translator {
       }
     }
     return out;
+  }
+
+  /** The worksheet `name` ahead of what is at `at`, but for `Sheet1!#REF!`, where the error alone says it. */
+  private sheetAhead(src: string, at: number, name: string): string {
+    return src.startsWith('#REF!', at) ? '' : this.qualifier(name);
   }
 
   /** `Sheet!` for a worksheet of this file, or `Jan:Mar!` for several, quoted as the app needs. */
@@ -359,6 +384,9 @@ class Translator {
       return this.cellsOf(table, '');
     }
     this.named = this.several = true;
+    if (this.scope.definedName(word) === null && isNameText(word)) {
+      return word; // nothing is defined for it there either, which only matters where its value is asked for
+    }
     return depth === 0 ? this.knownName(word) : this.definedName(word, depth);
   }
 

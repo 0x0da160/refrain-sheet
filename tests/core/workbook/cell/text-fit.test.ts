@@ -1,12 +1,14 @@
 // SPDX-License-Identifier: MIT
 /** Texts and numbers that do not fit their cell: what a cell shows of them, and the room they need. */
 import { describe, expect, it } from 'vitest';
-import type { CellStyle } from '../../../../src/core/workbook/cell/style';
+import { isNoDate } from '../../../../src/core/workbook/cell/number-format';
+import type { CellStyle, NumberFormat } from '../../../../src/core/workbook/cell/style';
 import {
   heightForText,
   lineHeightOf,
   MAX_CELL_LINES,
   numberInRoom,
+  signsInRoom,
   STACKED_STEP,
   type TextRoom,
   turnedBox,
@@ -32,6 +34,27 @@ describe('a number in a narrow cell', () => {
     expect(numberInRoom(123456789012, '123456789012', 30, measure)).toBe('###');
     // A cell with no room at all still says that something is there.
     expect(numberInRoom(5, '5.00', 4, measure)).toBe('#');
+    expect(signsInRoom(35, measure)).toBe('###');
+  });
+
+  it('is no date before the first day or after the last one, whatever the format says of dates', () => {
+    const plain = { kind: 'number', decimals: 0, thousands: false } as const;
+    const formats: Array<[NumberFormat, boolean]> = [
+      [{ ...plain, dateFormat: 'yyyy-mm-dd' }, true],
+      [{ ...plain, code: 'h:mm' }, true],
+      [{ ...plain, code: '[h]:mm' }, true],
+      // What it has for a number below 0 has nothing of a date in it.
+      [{ ...plain, code: 'yyyy-mm-dd;"none"' }, false],
+      [plain, false],
+      [{ ...plain, code: '0.00' }, false],
+    ];
+    for (const [format, isDate] of formats) {
+      expect(isNoDate(-1, format), JSON.stringify(format)).toBe(isDate);
+      expect(isNoDate(0, format)).toBe(false);
+      expect(isNoDate(2958465.5, format)).toBe(false);
+    }
+    expect(isNoDate(2958466, formats[0][0])).toBe(true);
+    expect(isNoDate(-1, undefined)).toBe(false);
   });
 });
 

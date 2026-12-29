@@ -51,7 +51,7 @@ describe('other copied blocks', () => {
 
   it('never let text from the document become markup', () => {
     const { html } = copied('A <script>alert(1)</script> & "b"\n\n`<i>`\n\n```\n<b>\n```');
-    expect(html).not.toMatch(/<script|<i>|<b>/);
+    expect(html).not.toMatch(/<script|<i>|<b>/i);
     expect(html).toContain('&lt;script&gt;');
   });
 

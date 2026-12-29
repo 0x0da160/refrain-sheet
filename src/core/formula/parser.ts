@@ -38,9 +38,17 @@ export interface RowSlot {
   end: number;
 }
 
-/** Parse a formula string (must start with '='). Never throws. */
-export function parseFormula(src: string): ParseResult {
-  return parse(src);
+/** Whether a workbook has a name, of the worksheet `sheet` where one is written before it. */
+export type IsName = (name: string, sheet: string | undefined) => boolean;
+
+const anyName: IsName = () => true;
+
+/**
+ * Parse a formula string (must start with '='). Never throws. A name that is
+ * not explained in the formula makes it `#NAME?`, unless `isName` knows it.
+ */
+export function parseFormula(src: string, isName?: IsName): ParseResult {
+  return parse(src, { isName });
 }
 
 /**
@@ -50,30 +58,43 @@ export function parseFormula(src: string): ParseResult {
  * is told from text that is no formula anywhere (the XLSX writer).
  */
 export function isFormulaSyntax(src: string): boolean {
-  return parse(src, undefined, true).ok;
+  return parse(src, { isName: anyName }).ok;
 }
 
 /**
- * {@link parseFormula}, also reporting every relative row number in source
- * order — what `./template.ts` needs to tell that two formulas in one column
- * are the same formula written for different rows.
+ * {@link parseFormula} with any name in it, also reporting every relative row
+ * number in source order: what `./template.ts` needs to tell that two formulas
+ * in one column are the same formula written for different rows.
  */
 export function parseFormulaSlots(src: string): { parsed: ParseResult; slots: RowSlot[] } {
   const slots: RowSlot[] = [];
-  const parsed = parse(src, slots);
+  const parsed = parse(src, { slots, isName: anyName });
   return { parsed, slots: parsed.ok ? slots : [] };
 }
 
-/** {@link parseFormula}, also reporting where in the source each range is written, with its worksheet. */
-export function parseFormulaPlaces(src: string): {
+/** {@link parseFormula}, also reporting where in the source each range and name is written, with its worksheet. */
+export function parseFormulaPlaces(
+  src: string,
+  isName?: IsName,
+): {
   parsed: ParseResult;
   places: ReadonlyMap<AstNode, RowSlot>;
 } {
   const places = new Map<AstNode, RowSlot>();
-  return { parsed: parse(src, undefined, false, places), places };
+  return { parsed: parse(src, { places, isName }), places };
 }
 
-function parse(src: string, slots?: RowSlot[], anyName = false, places?: Map<AstNode, RowSlot>): ParseResult {
+/** What a parser is asked for beyond the formula's tree. */
+interface ParserOptions {
+  /** Filled with where each relative row is written. */
+  readonly slots?: RowSlot[];
+  /** Accepts a name the formula does not explain. */
+  readonly isName?: IsName;
+  /** Filled with where each range and each name is written (see {@link parseFormulaPlaces}). */
+  readonly places?: Map<AstNode, RowSlot>;
+}
+
+function parse(src: string, options: ParserOptions): ParseResult {
   if (!isFormula(src)) {
     return { ok: false, code: '#ERROR!' };
   }
@@ -89,7 +110,7 @@ function parse(src: string, slots?: RowSlot[], anyName = false, places?: Map<Ast
   if (tokens.length === 0) {
     return { ok: false, code: '#ERROR!' };
   }
-  const parser = new Parser(tokens, slots, anyName, places);
+  const parser = new Parser(tokens, options);
   try {
     const ast = parser.parseExpr(0);
     if (!parser.atEnd()) {
@@ -113,6 +134,7 @@ const NAMES_CELLS: ReadonlySet<AstNode['kind']> = new Set<AstNode['kind']>([
   'span',
   'spill',
   'name',
+  'named',
   'let',
   'call',
   'error',
@@ -123,6 +145,7 @@ const CAN_BE_CALLED: ReadonlySet<AstNode['kind']> = new Set<AstNode['kind']>([
   'lambda',
   'apply',
   'name',
+  'named',
   'let',
   'call',
 ]);
@@ -134,12 +157,16 @@ class Parser {
 
   constructor(
     private readonly tokens: Token[],
-    private readonly slots?: RowSlot[],
-    /** Accept a name this app does not know (see {@link isFormulaSyntax}). */
-    private readonly anyName = false,
-    /** Filled with where each range is written (see {@link parseFormulaPlaces}). */
-    private readonly places?: Map<AstNode, RowSlot>,
+    private readonly options: ParserOptions,
   ) {}
+
+  /** The node of a name the formula does not explain. */
+  private named(name: string, sheet?: string): AstNode {
+    if (!this.options.isName?.(name, sheet)) {
+      throw new FormulaError('#NAME?');
+    }
+    return sheet === undefined ? { kind: 'named', name } : { kind: 'named', name, sheet };
+  }
 
   /** The node for a cell reference token, recording a relative row's place in the source. */
   private refNode(token: Token, ref: CellRefEx, sheet?: string): RefNode {
@@ -151,7 +178,7 @@ class Parser {
       node.absRow = true;
     } else {
       // Token offsets are relative to the text after the leading `=`.
-      this.slots?.push({ start: token.end + 1 - String(ref.row + 1).length, end: token.end + 1 });
+      this.options.slots?.push({ start: token.end + 1 - String(ref.row + 1).length, end: token.end + 1 });
     }
     return node;
   }
@@ -160,7 +187,7 @@ class Parser {
   private wholeRow(token: Token): SpanEnd | null {
     const row = token.type === 'number' || token.type === 'ident' ? parseWholeRowEx(token.text) : null;
     if (row && !row.abs) {
-      this.slots?.push({ start: token.start + 1, end: token.end + 1 });
+      this.options.slots?.push({ start: token.start + 1, end: token.end + 1 });
     }
     return row;
   }
@@ -359,7 +386,10 @@ class Parser {
 
   /** The cells after `Jan:Mar!`. */
   private parseSheets(first: string, last: string, depth: number): AstNode {
-    const cells = this.parseSheetQualified('', depth) as CellsNode;
+    const cells = this.parseSheetQualified('', depth) as CellsNode | { kind: 'named' };
+    if (cells.kind === 'named') {
+      throw new FormulaError('#ERROR!'); // a name is of one worksheet
+    }
     delete cells.sheet;
     if (cells.kind === 'range') {
       delete cells.from.sheet;
@@ -411,7 +441,10 @@ class Parser {
       this.next();
       return this.rowRange(row, this.wholeRow(this.next()), sheet);
     }
-    throw new FormulaError('#ERROR!');
+    if (token.text.includes('$')) {
+      throw new FormulaError('#ERROR!');
+    }
+    return this.named(token.text, sheet);
   }
 
   /** The `:B2` after a cell, or null where something else follows (`:INDEX(…)` is no cell). */
@@ -429,9 +462,10 @@ class Parser {
     this.checkDepth(depth);
     const first = this.pos;
     const node = this.readPrimary(depth);
-    if (this.places && /range$/.test(node.kind) && !this.places.has(node)) {
+    const { places } = this.options;
+    if (places && /range$|^named$|^function$/.test(node.kind) && !places.has(node)) {
       const { start } = this.tokens[first];
-      this.places.set(node, { start: start + 1, end: this.tokens[this.pos - 1].end + 1 });
+      places.set(node, { start: start + 1, end: this.tokens[this.pos - 1].end + 1 });
     }
     return node;
   }
@@ -584,10 +618,7 @@ class Parser {
     if (lookupFunction(upper) && this.isArgument()) {
       return { kind: 'function', name: upper };
     }
-    if (this.anyName && !followedByColon) {
-      return { kind: 'error', code: '#NAME?' };
-    }
-    throw new FormulaError('#NAME?');
+    return this.named(token.text);
   }
 
   /** Whether the token just read is a whole argument that comes after others. */
@@ -699,16 +730,16 @@ class Parser {
     if (name === 'LAMBDA') {
       return this.parseLambda(depth);
     }
+    const { start, end } = this.tokens[this.pos - 2];
     const args = this.parseArguments(depth);
     if ((name === 'TRUE' || name === 'FALSE') && args.length === 0) {
       return { kind: 'boolean', value: name === 'TRUE' }; // `TRUE()` is another way to write it
     }
     const fn = lookupFunction(name);
-    if (!fn && this.anyName) {
-      return { kind: 'error', code: '#NAME?' };
-    }
     if (!fn) {
-      throw new FormulaError('#NAME?');
+      const called = this.named(name);
+      this.options.places?.set(called, { start: start + 1, end: end + 1 });
+      return { kind: 'apply', fn: called, args };
     }
     // Arity is registry-driven: a wrong argument count is a structural
     // error, reported at parse time so the cell shows it immediately.

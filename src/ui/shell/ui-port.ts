@@ -10,6 +10,7 @@ import type { Tab } from '../../app/state';
 import { closeColumnMenu } from '../column-menu';
 import { closeAllContextMenus } from '../context-menu';
 import type { Dialogs } from '../dialogs';
+import { showDefinedNames } from '../dialogs/defined-names';
 import { chooseFilesToCompare } from '../dialogs/compare-files';
 import { chooseTextLayout } from '../dialogs/text-layout';
 import type { FindBar } from '../find/bar';
@@ -94,6 +95,7 @@ export function createUiPort({
     chooseDataValidation: (input, onApply) => dialogs.chooseDataValidation(input, onApply),
     chooseConditionalFormat: (input, onApply) => dialogs.chooseConditionalFormat(input, onApply),
     chooseSparklines: (input, onApply) => dialogs.chooseSparklines(input, onApply),
+    showDefinedNames: (input) => showDefinedNames(input),
     chooseCellComment: (input) => dialogs.chooseCellComment(input),
     chooseLink: (input) => chooseLink(input),
     chooseTable: (input) => chooseTable(input),

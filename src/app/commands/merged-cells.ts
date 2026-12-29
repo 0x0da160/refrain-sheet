@@ -13,6 +13,7 @@ import { sortDataTop } from '../../core/workbook/sort';
 import { t } from '../i18n';
 import type { AppState, Selection, Tab } from '../state';
 import { isOneCell, mergesOf } from '../state/merged-cells';
+import { nameRewrites } from '../state/name-rewrites';
 import type { NotifyPort } from '../ports/ui-port';
 import { offerEditAccess } from './shared';
 
@@ -140,6 +141,7 @@ function keepOnly(doc: RsfDocument, range: CellRange, kept: Selection): Operatio
   for (const [otherId, others] of plan?.otherSheetChanges ?? []) {
     ops.push({ type: 'cells', changes: others, sheetId: otherId });
   }
+  ops.push(...(plan ? nameRewrites(doc, plan.rewriteName) : []));
   const before = doc.getStyle(top, left);
   const after = doc.getStyle(kept.row, kept.col);
   if (!stays && !cellStylesEqual(before, after)) {

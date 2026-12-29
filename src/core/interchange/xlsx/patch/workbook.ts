@@ -5,9 +5,10 @@
  * says which worksheets are hidden, and it has the window that how one is
  * shown belongs to. Every other character of the part stays.
  */
-import { attrOf, mapElements, mapTags } from '../move/xml';
+import { attrOf, mapElements, mapTags, onTag, withText } from '../move/xml';
 import { type ElementSpan, placeFor, prefixed, prefixOf, putTogether, takeApart, withAttr } from '../raw-xml';
-import { attrs, escapeXml, numAttr, tag, XmlScanner } from '../xml';
+import { type DefinedNameElement, type NameInFile, newDefinedName } from '../write/names';
+import { attrs, encodeXString, numAttr, XmlScanner } from '../xml';
 
 /** The elements of a workbook that come before its calculation settings, as the format orders them. */
 const BEFORE_CALCULATION = new Set(['sheets', 'functionGroups', 'externalReferences', 'definedNames']);
@@ -77,18 +78,30 @@ export function withWindow(xml: string): string | null {
 /** The elements of a workbook up to its names, as the format orders them. */
 const UP_TO_NAMES = [...UP_TO_WINDOWS, 'sheets', 'functionGroups', 'externalReferences', 'definedNames'];
 
-/** A name the format reserves (`_xlnm.Print_Area`) for one sheet. */
-export interface SheetName {
-  name: string;
-  /** The sheet's place among all sheets of the file. */
-  sheet: number;
-  /** What it names now, or null when the sheet is not to have it. */
-  formula: string | null;
-  hidden?: boolean;
+/** What makes a name one of a macro. */
+const OF_MACROS = ['function', 'vbProcedure', 'xlm', 'functionGroupId', 'shortcutKey'];
+
+/** The element `own` of a name with what `now` says of it. */
+function renewed(own: string, now: DefinedNameElement): string {
+  const { name, formula, hidden } = now;
+  const comment = now.comment === undefined ? undefined : encodeXString(now.comment);
+  const said: Array<[string, string | number | undefined]> = [
+    ['name', name],
+    ['comment', comment],
+    ['hidden', hidden ? 1 : undefined],
+    ...OF_MACROS.map((key): [string, undefined] => [key, undefined]),
+  ];
+  return onTag(withText(own, formula), (open) =>
+    said.reduce(
+      (made, [key, value]) =>
+        (attrOf(made, key) ?? undefined) === value ? made : withAttr(made, key, value),
+      open,
+    ),
+  );
 }
 
-/** The text of a workbook part in which each of `names` stands for what it names now. */
-export function withSheetNames(xml: string, names: readonly SheetName[]): string | null {
+/** The text of a workbook part in which each of `names` stands for what it does now. */
+export function withNames(xml: string, names: readonly NameInFile[]): string | null {
   const scan = new XmlScanner(xml);
   if (!scan.next() || scan.closing || scan.empty) {
     return null;
@@ -102,16 +115,29 @@ export function withSheetNames(xml: string, names: readonly SheetName[]): string
   }
   const known = elements.find(({ name }) => name === 'definedNames');
   const list = takeApart(known ? xml.slice(known.from, known.to) : `<${prefix}definedNames/>`);
-  for (const { name, sheet, formula, hidden } of names) {
-    const at = list.children.findIndex(
-      ({ xml: own }) =>
-        attrOf(own, 'name')?.toLowerCase() === name.toLowerCase() &&
-        attrOf(own, 'localSheetId') === String(sheet),
-    );
-    const now = tag('definedName', { name, localSheetId: sheet, hidden }, escapeXml(formula ?? ''));
-    const made = formula === null ? [] : [{ name: 'definedName', xml: prefixed(now, prefix) }];
-    list.children.splice(at < 0 ? list.children.length : at, at < 0 ? 0 : 1, ...made);
+  const keyOf = (name: string, sheet: string | number | null): string =>
+    `${sheet ?? ''}!${name.toLowerCase()}`;
+  const places = new Map<string, number>();
+  list.children.forEach(({ xml: own }, i) => {
+    const key = keyOf(attrOf(own, 'name') ?? '', attrOf(own, 'localSheetId'));
+    if (!places.has(key)) places.set(key, i);
+  });
+  const now: Array<{ name: string; xml: string } | null> = [...list.children];
+  for (const own of names) {
+    const { name, sheet, formula } = own;
+    const at = places.get(keyOf(name, sheet)) ?? now.length;
+    const known = now[at]?.xml ?? null;
+    if (formula === null) {
+      now[at] = null;
+    } else {
+      const made = { ...own, formula };
+      now[at] = {
+        name: 'definedName',
+        xml: known === null ? prefixed(newDefinedName(made), prefix) : renewed(known, made),
+      };
+    }
   }
+  list.children = now.filter((child) => child !== null);
   const before = elements.filter((element) => UP_TO_NAMES.includes(element.name));
   const at = known?.from ?? placeFor('definedNames', UP_TO_NAMES, before, start);
   const text = list.children.length === 0 ? '' : putTogether(list);

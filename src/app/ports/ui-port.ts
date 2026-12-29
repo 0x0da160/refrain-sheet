@@ -27,6 +27,7 @@ import type { CleanUpChoice, CleanUpDialogInput } from './clean-up-port';
 import type { RemoveDuplicatesChoice, RemoveDuplicatesDialogInput } from './remove-duplicates-port';
 import type { CsvStepsDialogsPort } from './csv-steps-port';
 import type { ExportDialogsPort } from './export-port';
+import type { DefinedNamesPort } from './defined-names-port';
 import type { LinkDialogPort } from './link-port';
 import type { TableDialogPort } from './table-port';
 import type { ColorDialogResult, FormatDialogsPort } from './format-port';
@@ -90,6 +91,7 @@ export type ConvertReason =
   | 'validation'
   | 'conditionalFormat'
   | 'sparklines'
+  | 'names'
   | 'comment'
   | 'link'
   | 'table'
@@ -471,7 +473,8 @@ export interface EditDialogsPort {
 }
 
 /** Rules attached to a range: filter, sort, data validation, conditional formatting, cell comments and links. */
-export interface RangeDialogsPort extends CsvStepsDialogsPort, LinkDialogPort, TableDialogPort {
+export interface RangeDialogsPort
+  extends CsvStepsDialogsPort, DefinedNamesPort, LinkDialogPort, TableDialogPort {
   /**
    * The accessible filter dialog for one column: conditions, AND/OR join,
    * the bounded searchable value list, and the header-row setting. Resolves

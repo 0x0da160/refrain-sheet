@@ -16,14 +16,17 @@
  * The index is derived state. The worksheet reports every change to it
  * ({@link cellChanged}, {@link reset}); nothing here is persisted.
  */
-import { isFormula, parseFormula, type ParseResult } from '../formula';
+import { isFormula, type ParseResult } from '../formula';
 import { canSpill } from '../formula/spill';
-import { compileTemplate, type FormulaTemplate, templateSource } from '../formula/template';
+import type { NameSource } from '../formula/names';
+import { boundTemplate, compileTemplate, type FormulaTemplate, templateSource } from '../formula/template';
 
 /** A template plus what only the workbook layer can say about it. */
 interface RunTemplate extends FormulaTemplate {
   /** True when the formula could return an array (see `canSpill`). */
   readonly canSpill: boolean;
+  /** What its names stand for has taken their place. */
+  readonly bound?: boolean;
 }
 
 export interface FormulaRun {
@@ -52,16 +55,21 @@ export interface FormulaSource {
  */
 const MAX_EDITS_BEFORE_REBUILD = 64;
 
-function makeRun(col: number, row: number, src: string): FormulaRun {
-  const template = compileTemplate(src);
-  return {
-    col,
-    start: row,
-    end: row,
-    baseRow: row,
-    template: { ...template, canSpill: template.parsed.ok && canSpill(template.parsed.ast) },
-  };
+/** The workbook's names, for the formulas of one worksheet. */
+export interface SheetNames extends NameSource {
+  /** Changes with everything that can change what a name stands for. */
+  readonly version: number;
 }
+
+const runOf = (col: number, row: number, template: FormulaTemplate, bound = false): FormulaRun => ({
+  col,
+  start: row,
+  end: row,
+  baseRow: row,
+  template: { ...template, bound, canSpill: template.parsed.ok && canSpill(template.parsed.ast) },
+});
+
+const makeRun = (col: number, row: number, src: string): FormulaRun => runOf(col, row, compileTemplate(src));
 
 /** True when `src`, at `row`, is the run's formula written for that row. */
 function continues(run: FormulaRun, row: number, src: string): boolean {
@@ -126,12 +134,25 @@ export class FormulaRunIndex {
    * source, exactly as every formula cell was cached before runs existed.
    */
   private readonly strays = new Map<string, { src: string; parsed: ParseResult }>();
+  /** The workbook's names, and the worksheet these formulas are on; null while it is in no workbook. */
+  private names: { readonly source: SheetNames; readonly sheetId: string } | null = null;
+  /** The {@link SheetNames.version} the names in {@link columns} were last looked up at. */
+  private boundAt = -1;
+  /** What the formulas here have added to {@link NameSource.parts} since then. */
+  private parts = 0;
 
   constructor(private readonly source: FormulaSource) {}
 
+  /** The worksheet, whose id is `sheetId`, is in the workbook with the names of `source`. */
+  useNames(source: SheetNames, sheetId: string): void {
+    this.names = { source, sheetId };
+    this.boundAt = -1;
+  }
+
   /** Every run, per column in row order. */
   runs(): readonly (readonly FormulaRun[])[] {
-    return (this.columns ??= this.build());
+    const columns = (this.columns ??= this.build());
+    return this.names === null || this.boundAt === this.names.source.version ? columns : this.bind(columns);
   }
 
   /** Take `runs`, by column, for what {@link runs} would find. */
@@ -140,9 +161,49 @@ export class FormulaRunIndex {
     this.columns = runs;
   }
 
+  /** Look the names in the formulas up, again if they were before. */
+  private bind(columns: FormulaRun[][]): FormulaRun[][] {
+    this.boundAt = this.names!.source.version;
+    this.parts = 0;
+    this.last = [];
+    this.strays.clear();
+    columns.forEach((runs, col) => {
+      if (runs.some(({ template }) => template.names)) {
+        columns[col] = runs.flatMap((run) => (run.template.names ? this.boundRuns(run) : [run]));
+      }
+    });
+    return columns;
+  }
+
+  /** `run` with what its names stand for: several where these lead past the first or the last row. */
+  private boundRuns(run: FormulaRun): FormulaRun[] {
+    const out: FormulaRun[] = [];
+    for (let start = run.start; start <= run.end;) {
+      const isFirst = start === run.baseRow && !run.template.bound;
+      const src = templateSource(run.template, start - run.baseRow);
+      const next = this.bound(run.col, start, isFirst ? run.template : compileTemplate(src));
+      next.end = Math.min(run.end, start + next.template.maxShift);
+      out.push(next);
+      start = next.end + 1;
+    }
+    return out;
+  }
+
+  /** The run of a formula that begins at `row`, with what its names stand for. */
+  private bound(col: number, row: number, template: FormulaTemplate): FormulaRun {
+    if (!template.names || !this.names) {
+      return runOf(col, row, template);
+    }
+    const { source, sheetId } = this.names;
+    const before = source.parts;
+    const run = runOf(col, row, boundTemplate(template, source, { sheetId, row, col }), true);
+    this.parts += source.parts - before;
+    return run;
+  }
+
   /** The run covering a formula cell, or null when no run does. */
   runAt(row: number, col: number): FormulaRun | null {
-    const runs = (this.columns ??= this.build())[col];
+    const runs = this.runs()[col] as readonly FormulaRun[] | undefined;
     if (!runs || runs.length === 0) {
       return null;
     }
@@ -159,7 +220,7 @@ export class FormulaRunIndex {
 
   /** The runs of one column that cover any of rows `top..bottom`, in row order. */
   runsBetween(col: number, top: number, bottom: number): FormulaRun[] {
-    const runs = (this.columns ??= this.build())[col] ?? [];
+    const runs = this.runs()[col] ?? [];
     const out: FormulaRun[] = [];
     for (let i = this.position(runs, top); i < runs.length && runs[i].start <= bottom; i++) {
       out.push(runs[i]);
@@ -177,7 +238,7 @@ export class FormulaRunIndex {
     const key = `${row},${col}`;
     let entry = this.strays.get(key);
     if (!entry || entry.src !== input) {
-      entry = { src: input, parsed: parseFormula(input) };
+      entry = { src: input, parsed: this.bound(col, row, compileTemplate(input)).template.parsed };
       this.strays.set(key, entry);
     }
     return entry.parsed;
@@ -207,6 +268,11 @@ export class FormulaRunIndex {
     this.columns = null;
     this.last = [];
     this.edits = 0;
+    if (this.boundAt === this.names?.source.version) {
+      this.names.source.parts -= this.parts;
+    }
+    this.boundAt = -1;
+    this.parts = 0;
     this.strays.clear();
   }
 
@@ -261,7 +327,7 @@ export class FormulaRunIndex {
       }
       return;
     }
-    runs.splice(i, 0, makeRun(col, row, src));
+    runs.splice(i, 0, this.bound(col, row, compileTemplate(src)));
   }
 
   private build(): FormulaRun[][] {

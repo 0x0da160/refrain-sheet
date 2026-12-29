@@ -3,23 +3,27 @@
  * A formula as an `.xlsx` file writes it, rewritten the way the app writes
  * the same formula: storage prefixes dropped (`_xlfn.XLOOKUP`, `_xlpm.x`),
  * the operators that are stored as functions written as operators (`A1#`,
- * `@A1:A9`), worksheet names quoted, and defined names and table references
- * written out as what they stand for, since the app has neither.
+ * `@A1:A9`), worksheet names quoted, and table references written out as what
+ * they stand for, since the app's formulas have none. So are the defined names
+ * that the app could not work out.
  *
  * This only rewrites text. Whether the app can compute the result, and
  * computes the same value, is checked afterwards on the finished workbook.
  */
 import {
+  type AstNode,
   columnLabel,
   MAX_FORMULA_LENGTH,
   MAX_REF_COLUMN,
   parseFormula,
+  type ParseResult,
   parseRefEx,
   parseWholeColumnEx,
   quoteSheetName,
   quoteSheetSpan,
 } from '../../../formula';
 import { lookupFunction } from '../../../formula/functions';
+import { canSpill } from '../../../formula/spill';
 import { FormulaError } from '../../../formula/tokenizer';
 import { LAST_ROW } from '../area';
 import { asSingle } from '../single';
@@ -58,6 +62,12 @@ export interface FormulaScope {
   sheetName(name: string): string | null;
   /** What a defined name stands for, as the file writes it, or null. */
   definedName(name: string): string | null;
+  /**
+   * What a name stands for that the workbook has, too, so that formulas go on
+   * using it; null for any other. `sheet` is a worksheet written before it, by
+   * the name the app gives it.
+   */
+  kept(name: string, sheet?: string): AstNode | null;
   /** A table by name. */
   table(name: string): TableInfo | null;
   /** The table a cell of the worksheet is in, which its formula need not name (`[Amount]`). */
@@ -76,6 +86,10 @@ export type FormulaTranslation =
       src: string;
       /** It is the formula right above it filled down by one row (`formula-fill.ts`). */
       copied?: boolean;
+      /** It has a defined name in it, or what one stands for. */
+      named?: boolean;
+      /** One of them can stand for several cells or values. */
+      several?: boolean;
     }
   | { ok: false; reason: FormulaFailure };
 
@@ -103,11 +117,13 @@ const WORD = /[\p{L}\p{N}\p{M}_.\\$?\u3005-\u3007\u30FC]+/uy;
 const TO_SHEET = /:([\p{L}\p{N}\p{M}_.\\?\u3005-\u3007\u30FC]+)!/uy;
 const NUMBER = /(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?/y;
 const ERROR_LITERAL = /#(?:NULL!|DIV\/0!|VALUE!|REF!|NAME\?|NUM!|N\/A|GETTING_DATA|SPILL!|CALC!)/iy;
+/** What a file writes before a name of its own workbook where a worksheet has one of that name, too. */
+const OWN_FILE = '[0]!';
 /** What follows a link to another file (`[1]Sheet!A1`, `[1]!Name`), but not the brackets of a table. */
 const LINKED = /[\p{L}\p{N}\p{M}_.\\$?'!\u3005-\u3007\u30FC]/uy;
 /** What a defined name can be written out as without brackets around it. */
 const STANDS_ALONE: ReadonlySet<string> = new Set([
-  ...['ref', 'range', 'colrange', 'rowrange', 'sheets', 'union', 'spill'],
+  ...['ref', 'range', 'colrange', 'rowrange', 'sheets', 'union', 'spill', 'named'],
   ...['number', 'string', 'boolean', 'array', 'error', 'call', 'let', 'lambda'],
 ]);
 /** Names inside names: enough for real workbooks, and a bound against a name that names itself. */
@@ -136,9 +152,10 @@ export function translateFormula(
   col: number,
 ): FormulaTranslation {
   try {
-    const formula = `=${new Translator(scope, row, col).run(src, 0)}`;
+    const translator = new Translator(scope, row, col);
+    const formula = `=${translator.run(src, 0)}`;
     return formula.length <= MAX_FORMULA_LENGTH
-      ? { ok: true, src: formula }
+      ? { ok: true, src: formula, named: translator.named, several: translator.several }
       : { ok: false, reason: 'unsupported' };
   } catch (err) {
     if (err instanceof Untranslatable) {
@@ -151,9 +168,28 @@ export function translateFormula(
   }
 }
 
+/** A translated formula, read: the names in it are those the workbook has. */
+export const parseTranslated = (src: string, scope: FormulaScope): ParseResult =>
+  parseFormula(src, (name, sheet) => scope.kept(name, sheet) !== null);
+
+const writtenOut = new WeakMap<FormulaScope, FormulaScope>();
+
+/** `scope` for what the app can only have as cells or values: every name in it is written out. */
+export function withoutNames(scope: FormulaScope): FormulaScope {
+  let own = writtenOut.get(scope);
+  if (!own) writtenOut.set(scope, (own = { ...scope, kept: () => null }));
+  return own;
+}
+
 class Translator {
   /** Set once the text depends on the cell the formula is in. */
   private movesWithCell = false;
+  /** Set once a defined name was met. */
+  named = false;
+  /** Set once one was met that can stand for several cells or values. */
+  several = false;
+  /** The worksheet written before the word that comes next. */
+  private on: string | undefined;
 
   constructor(
     private readonly scope: FormulaScope,
@@ -174,6 +210,8 @@ class Translator {
         throw new Untranslatable('unsupported'); // names inside names can grow without end
       }
       const ch = src[i];
+      const on = this.on;
+      this.on = undefined;
       if (ch === '"') {
         const end = closingQuote(src, i);
         out += src.slice(i, end);
@@ -200,6 +238,10 @@ class Translator {
       }
       if (ch === '[') {
         const end = closingBracket(src, i);
+        if (src.startsWith(OWN_FILE, i)) {
+          i += OWN_FILE.length;
+          continue;
+        }
         if (isLink(src, end)) {
           throw new Untranslatable('external');
         }
@@ -217,7 +259,8 @@ class Translator {
       }
       const word = match(WORD);
       if (word === null) {
-        out += ch === '\n' || ch === '\r' ? ' ' : ch;
+        // `!A1`, in what a name stands for, is a cell of the worksheet the name is used on.
+        out += ch === '\n' || ch === '\r' ? ' ' : ch === '!' ? '' : ch;
         i += 1;
         continue;
       }
@@ -245,14 +288,14 @@ class Translator {
           out += name;
           i += 2;
         } else {
-          out += this.called(word, name, depth);
+          out += this.called(word, name, depth, on);
         }
       } else if (next === '[') {
         const end = closingBracket(src, i);
         out += this.cellsOf(this.scope.table(word), src.slice(i + 1, end - 1));
         i = end;
       } else {
-        out += this.word(word, next === ':' || src[start - 1] === ':', depth);
+        out += this.word(word, next === ':' || src[start - 1] === ':', depth, on);
       }
     }
     return out;
@@ -270,21 +313,26 @@ class Translator {
       }
       return sheet;
     });
+    this.on = known.length === 1 ? known[0] : undefined;
     return `${known.length === 1 ? quoteSheetName(known[0]) : quoteSheetSpan(known[0], known[1])}!`;
   }
 
   /** What is called here: a function, a variable, or a defined name for a `LAMBDA`. */
-  private called(word: string, name: string, depth: number): string {
+  private called(word: string, name: string, depth: number, on: string | undefined): string {
     if (VARIABLE.test(word)) {
       return word.replace(VARIABLE, '');
     }
-    return !lookupFunction(name) && this.scope.definedName(word) !== null
-      ? this.word(word, false, depth)
+    return !lookupFunction(name) && (on !== undefined || this.scope.definedName(word) !== null)
+      ? this.word(word, false, depth, on)
       : name;
   }
 
-  /** A word that is neither a function nor a worksheet: a reference, a boolean, a variable, or a defined name. */
-  private word(word: string, inRange: boolean, depth: number): string {
+  /**
+   * A word that is neither a function nor a worksheet: a reference, a boolean,
+   * a variable, or a defined name, that of the worksheet `on` where one is
+   * written before it.
+   */
+  private word(word: string, inRange: boolean, depth: number, on: string | undefined): string {
     if (parseRefEx(word) || (inRange && (parseWholeColumnEx(word) || /^\$?\d+$/.test(word)))) {
       return depth === 0 ? word : this.fromCell(word);
     }
@@ -297,10 +345,20 @@ class Translator {
     if (OPTIONAL_VARIABLE.test(word)) {
       return `[${word.replace(OPTIONAL_VARIABLE, '')}]`;
     }
+    const kept = this.scope.kept(word, on);
+    if (kept) {
+      this.named = true;
+      this.several ||= canSpill(kept);
+      return word;
+    }
+    if (on !== undefined) {
+      throw new Untranslatable('unsupported'); // the name of another worksheet, which cannot be written out behind it
+    }
     const table = this.scope.table(word);
     if (table) {
       return this.cellsOf(table, '');
     }
+    this.named = this.several = true;
     return depth === 0 ? this.knownName(word) : this.definedName(word, depth);
   }
 
@@ -363,12 +421,12 @@ class Translator {
   /** What a defined name stands for, bracketed unless it is one reference or literal. */
   private nameValue(value: string, depth: number): string {
     const text = this.run(value, depth + 1).trim();
-    const parsed = parseFormula(`=${text}`);
+    const parsed = parseTranslated(`=${text}`, this.scope);
     if (parsed.ok && STANDS_ALONE.has(parsed.ast.kind)) {
       return text;
     }
     // Several ranges are one only in brackets: `(A1:A3,C1:C3)`.
-    if (!parsed.ok && !parseFormula(`=(${text})`).ok) {
+    if (!parsed.ok && !parseTranslated(`=(${text})`, this.scope).ok) {
       throw new Untranslatable('unsupported');
     }
     return `(${text})`;

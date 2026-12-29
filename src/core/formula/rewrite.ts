@@ -75,6 +75,39 @@ export interface SheetRewriteOptions {
    * stays: the edit is made on one of them only.
    */
   shouldMapCoords?: (sheet: string | null) => boolean;
+  /**
+   * Move only what is fixed with `$`: the row, the column, or a cell with
+   * both. The rest of a defined name counts from where the name is used, and
+   * so leads on to the cell that is as far away as before.
+   */
+  onlyFixed?: 'row' | 'col' | 'both';
+  /** What is put before a reference without a worksheet (`Data!`). */
+  homePrefix?: string;
+}
+
+/** The parts of `maps` for references fixed with `$` along `axis` (see {@link SheetRewriteOptions.onlyFixed}). */
+function fixedMaps(
+  { mapRef, mapRange, mapColSpan, mapRowSpan }: RefMaps,
+  axis: 'row' | 'col' | 'both',
+): RefMaps {
+  const isFixed = ({ absRow, absCol }: CellRefEx): boolean =>
+    axis === 'row' ? absRow : axis === 'col' ? absCol : absRow && absCol;
+  /** One end of a range whose other end is not fixed. */
+  const moved = (end: CellRefEx): { row: number; col: number } => {
+    const to = isFixed(end) && mapRef ? mapRef(end) : end;
+    return to === 'REF_ERROR' ? end : to;
+  };
+  const span =
+    (map: SpanMap | undefined): SpanMap =>
+    (from, to) =>
+      map && from.abs && to.abs ? map(from, to) : { from: from.index, to: to.index };
+  return {
+    mapRef: (ref) => (isFixed(ref) && mapRef ? mapRef(ref) : ref),
+    mapRange: (from, to) =>
+      isFixed(from) && isFixed(to) && mapRange ? mapRange(from, to) : { from: moved(from), to: moved(to) },
+    mapColSpan: span(mapColSpan),
+    mapRowSpan: span(mapRowSpan),
+  };
 }
 
 /**
@@ -92,8 +125,9 @@ export interface SheetRewriteOptions {
  * ranges. A change of the rows of a worksheet goes through all of its
  * formulas, so what holds for all of them is worked out once, here.
  */
-export function refRewriter(maps: RefMaps, sheetOpts: SheetRewriteOptions = {}): (src: string) => string {
-  const { homeSheet = null, shouldMapCoords, mapSheet } = sheetOpts;
+export function refRewriter(allMaps: RefMaps, sheetOpts: SheetRewriteOptions = {}): (src: string) => string {
+  const { homeSheet = null, shouldMapCoords, mapSheet, onlyFixed, homePrefix } = sheetOpts;
+  const maps = onlyFixed ? fixedMaps(allMaps, onlyFixed) : allMaps;
   const moves = Object.values(maps).some((map) => map !== undefined);
   const movesHome = moves && (shouldMapCoords?.(homeSheet) ?? true);
   const movesOn = (sheet: string): boolean => moves && (shouldMapCoords?.(sheet) ?? true);
@@ -111,7 +145,7 @@ export function refRewriter(maps: RefMaps, sheetOpts: SheetRewriteOptions = {}):
     for (let k = 0; k < count; k++) {
       const { sheet, start, cell, ranges } = refs[k];
       const own = (sheet === null ? movesHome : movesOn(sheet)) ? maps : STILL;
-      const prefix = sheet === null ? undefined : prefixOf(sheet);
+      const prefix = sheet === null ? homePrefix : prefixOf(sheet);
       const coords = ranges ? rangeCoords(refs[k], refs[k + 1], own) : cellCoords(refs[k], own);
       if (ranges) k += 1;
       const { end } = refs[k];
@@ -124,7 +158,7 @@ export function refRewriter(maps: RefMaps, sheetOpts: SheetRewriteOptions = {}):
   };
 
   return (src) => {
-    if (!isFormula(src) || (!movesHome && !src.includes('!'))) {
+    if (!isFormula(src) || (!movesHome && homePrefix === undefined && !src.includes('!'))) {
       return src;
     }
     const plain = plainRefs(src);
@@ -155,7 +189,7 @@ export function refRewriter(maps: RefMaps, sheetOpts: SheetRewriteOptions = {}):
         i = j + 1; // a function name, never a reference
         continue;
       }
-      const prefix = qualifier ? prefixOf(qualifier.name, qualifier.last) : undefined;
+      const prefix = qualifier ? prefixOf(qualifier.name, qualifier.last) : homePrefix;
       const occurrence = matchOccurrence(tokens, j, follows(qualifier) ? maps : STILL);
       if (!occurrence) {
         // Not a reference occurrence; skip just the head token so a stray

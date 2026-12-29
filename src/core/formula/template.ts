@@ -21,6 +21,7 @@
  */
 import { lookupFunction } from './functions';
 import { type AstNode, partsOf } from './ast';
+import { bindNames, type NamePlace, type NameSource } from './names';
 import { parseFormulaSlots, type ParseResult } from './parser';
 import { MAX_REF_ROW } from './refs';
 
@@ -62,6 +63,10 @@ export interface FormulaTemplate {
   readonly reaches: boolean;
   /** Every cell, range, column and row span the formula reads. */
   readonly precedents: readonly Precedent[];
+  /** True when it uses a name that is not explained in it: one of the workbook, or a function the app does not have. */
+  readonly names: boolean;
+  /** True when a name in it is known to nobody. Always false until {@link boundTemplate} has looked. */
+  readonly unknown: boolean;
 }
 
 /**
@@ -86,21 +91,54 @@ export function compileTemplate(src: string): FormulaTemplate {
     at = slot.end;
   }
   pieces.push(src.slice(at));
-  const read: Read = { cells: [], calls: new Set(), reaches: false };
+  const { names, ...read } = readBy(parsed);
+  return {
+    src,
+    pieces,
+    slotRows,
+    maxShift: slotRows.length === 0 ? Number.MAX_SAFE_INTEGER : MAX_ROW_NUMBER - largest,
+    names,
+    unknown: false,
+    ...read,
+  };
+}
+
+/** `template` with what its names stand for in their place, for the cell it is written for. */
+export function boundTemplate(
+  template: FormulaTemplate,
+  source: NameSource,
+  place: NamePlace,
+): FormulaTemplate {
+  const { parsed, maxShift } = template;
+  if (!parsed.ok) {
+    return template;
+  }
+  const bound = bindNames(parsed.ast, source, place);
+  return {
+    ...template,
+    ...readBy({ ok: true, ast: bound.ast }),
+    names: true,
+    maxShift: Math.min(maxShift, bound.maxShift),
+    unknown: bound.unknown,
+  };
+}
+
+/** What a formula reads, as far as following changes goes. */
+function readBy(
+  parsed: ParseResult,
+): Pick<FormulaTemplate, 'parsed' | 'volatile' | 'subtotal' | 'reaches' | 'precedents' | 'names'> {
+  const read: Read = { cells: [], calls: new Set(), reaches: false, names: false };
   if (parsed.ok) {
     collect(parsed.ast, read);
   }
   const functions = [...read.calls].map((name) => lookupFunction(name));
   return {
-    src,
     parsed,
-    pieces,
-    slotRows,
-    maxShift: slotRows.length === 0 ? Number.MAX_SAFE_INTEGER : MAX_ROW_NUMBER - largest,
     volatile: functions.some((fn) => fn?.volatile),
     subtotal: functions.some((fn) => fn?.subtotal),
     reaches: read.reaches || functions.some((fn) => fn?.reaches),
     precedents: read.cells,
+    names: read.names,
   };
 }
 
@@ -119,6 +157,7 @@ interface Read {
   readonly cells: Precedent[];
   readonly calls: Set<string>;
   reaches: boolean;
+  names: boolean;
 }
 
 /** Gather what `ast` reads into `out`, and the functions it calls. */
@@ -169,8 +208,14 @@ function collect(ast: AstNode, out: Read): void {
     case 'spill':
       out.reaches = true;
       break;
-    case 'call':
+    case 'named':
+      out.names = true;
+      break;
     case 'function':
+      out.names = true; // a name of the workbook would go before it
+      out.calls.add(ast.name);
+      break;
+    case 'call':
       out.calls.add(ast.name);
   }
   for (const part of partsOf(ast)) {

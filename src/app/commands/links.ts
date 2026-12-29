@@ -201,7 +201,8 @@ export class LinkCommands {
     return true;
   }
 
-  private goTo(tab: Tab, doc: RsfDocument, { sheet: name, range }: LinkPlace): boolean {
+  /** Select the cells of `place`, on the worksheet it names. */
+  goTo(tab: Tab, doc: RsfDocument, { sheet: name, range }: LinkPlace): boolean {
     const sheet = name === null ? doc.activeSheet : doc.sheetByName(name);
     if (!sheet) {
       this.ui.notify(t('notify.linkSheetGone', { name: name ?? '' }), 'warn');

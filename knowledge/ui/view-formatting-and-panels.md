@@ -420,6 +420,29 @@ Text counts as 0, an error as blank. Values in hidden rows and columns are left
 out unless the panel says otherwise. Copying cells does not take their
 sparklines along.
 
+## Defined names
+
+**Insert > Defined Names…** (`src/ui/dialogs/defined-names.ts`, with
+`src/app/commands/names.ts` behind it) gives cells, a value or a calculation a
+name that formulas can use
+([formulas-and-references.md](../domains/formulas-and-references.md#defined-names)).
+The form at the top is for a new name and starts with the selected cells; a name
+picked from the list below it takes its place. Whole columns and rows are named
+as such, so new ones count too. The panel stays open while the user works in
+the sheet, and each name is saved as it is added.
+
+- **Plain words are taken as they are meant**: `0.1` and `B2*2` are a number and a
+  calculation without a `=`, and anything that is no formula is a text.
+- **References without `$`** are shown and entered as they read in the active
+  cell, and the form says so, with the cell, only when there are any.
+- **What is wrong with a name** is said once something was entered, and the
+  button waits until it is right.
+- The list has a search from ten names on, and shows at most 200 at once.
+
+Names are among the suggestions while a formula is typed, before the
+functions ([editing-and-ime.md](editing-and-ime.md)), and Go to Cell takes those of
+cells.
+
 ## Value Types
 
 What type a value has (number, date, time, text, true/false, error) follows

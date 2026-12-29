@@ -338,6 +338,7 @@ export class RsfDocument extends Workbook {
     doc.images.load(data.images ?? []);
     doc.registry.replaceAll(sheets, data.activeSheetId);
     doc.folderList = data.folders ?? [];
+    doc.names.replace(data.names ?? []);
     return doc;
   }
 
@@ -557,6 +558,7 @@ export class RsfDocument extends Workbook {
     }
     this.registry.replaceAll(sheets, data.activeSheetId);
     this.folderList = data.folders ?? [];
+    this.names.replace(data.names ?? []);
     this.delimiter = data.delimiter;
     if (data.timezone !== undefined && isValidTimeZone(data.timezone)) {
       this.timezoneId = data.timezone;
@@ -653,6 +655,7 @@ export class RsfDocument extends Workbook {
       timezone: this.timezoneId,
       displayLanguage: this.displayLanguageId,
       folders: this.folders.map((folder) => ({ ...folder })),
+      names: this.names.list,
       sheets,
       images,
     };

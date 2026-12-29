@@ -8,7 +8,7 @@ import type { HistoryEntry, Operation, SheetOperation } from './history';
 import type { Workbook } from './workbook';
 import type { Worksheet } from './worksheet';
 
-type Swap = Exclude<Extract<Operation, { before: unknown }>, { type: 'csvStructure' }>;
+type Swap = Exclude<Extract<Operation, { before: unknown }>, { type: 'csvStructure' | 'names' }>;
 
 /** What `sheet` has now of the kind `op` swaps. */
 function current(sheet: Worksheet, op: Swap): unknown {
@@ -58,6 +58,8 @@ function undoneOperation(op: Operation, doc: Workbook): Operation {
       return op; // of a CSV document, which no step is followed for
     case 'sheets':
       return { type: 'sheets', op: undoneSheetOperation(op.op) };
+    case 'names':
+      return { ...op, before: doc.names.list, after: op.before };
     default: {
       // What an operation recorded is not always what is there before its
       // undoing: a deletion records the rules as they were, for both.

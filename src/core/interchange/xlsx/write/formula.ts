@@ -22,6 +22,7 @@
 import {
   type AstNode,
   invalidateSheetRefsInFormula,
+  type IsName,
   isFormulaSyntax,
   parseFormula,
   parseRefEx,
@@ -105,43 +106,51 @@ const CELL_ARGUMENTS: Readonly<Record<string, (index: number) => boolean>> = {
 const OF_DATABASE = /^D(?:AVERAGE|COUNTA?|GET|MAX|MIN|PRODUCT|STDEVP?|SUM|VARP?)$/;
 const CELLS = new Set([
   ...['ref', 'range', 'colrange', 'rowrange', 'sheets', 'union', 'intersection', 'span', 'spill', 'single'],
-  ...['error', 'blank', 'name', 'let', 'apply'],
+  ...['error', 'blank', 'name', 'named', 'let', 'apply'],
 ]);
 /** Functions whose result can be cells. */
 const GIVES_CELLS = new Set([
   ...['CHOOSE', 'IF', 'IFS', 'INDEX', 'INDIRECT', 'OFFSET', 'SWITCH', 'TRIMRANGE', 'XLOOKUP'],
 ]);
 
+/** What the formulas on one worksheet may refer to in the file they are written into. */
+export interface FileNames {
+  /** The name a worksheet has in the file, or null when the workbook has none by that name. */
+  sheet(name: string): string | null;
+  /** Whether the file has a defined name; `sheet` is a worksheet written before it. */
+  isName: IsName;
+}
+
+export interface FormulaOptions {
+  /** Allows `HYPERLINK`. */
+  mayLink?: boolean;
+  /** It is what a defined name stands for, not the formula of a cell or a rule. */
+  isDefinition?: boolean;
+}
+
 /**
  * `src` (with its `=`) as the text of an `<f>` element, or null when the
- * format cannot hold it. `sheetName` gives the name a worksheet has in the
- * file, or null when the workbook has none by that name. `mayLink` allows
- * `HYPERLINK`.
+ * format cannot hold it.
  */
 export function storedFormula(
   src: string,
-  sheetName: (name: string) => string | null,
-  mayLink = false,
+  names: FileNames,
+  { mayLink = false, isDefinition = false }: FormulaOptions = {},
 ): string | null {
-  const parsed = parseFormula(src);
-  if (parsed.ok ? !allowed(parsed.ast, 0) : !isFormulaSyntax(src)) {
+  const parsed = parseFormula(src, names.isName);
+  if (parsed.ok ? !allowed(parsed.ast, 0, names) : !isFormulaSyntax(src)) {
     return null;
   }
   let text = src;
   for (const name of sheetsNamed(tokenize(src))) {
-    if (sheetName(name) === null) {
+    if (names.sheet(name) === null) {
       text = invalidateSheetRefsInFormula(text, name);
     }
   }
   const tokens = tokenize(text);
-  const writer = new FormulaWriter(
-    tokens,
-    parsed.ok ? variablesOf(parsed.ast) : new Set(),
-    sheetName,
-    mayLink,
-  );
+  const writer = new FormulaWriter(tokens, parsed.ok ? variablesOf(parsed.ast) : new Set(), names, mayLink);
   // A formula takes one value of a range by itself where it is not marked as an array formula.
-  const written = writer.write(parsed.ok && parsed.ast.kind === 'single');
+  const written = writer.write(parsed.ok && parsed.ast.kind === 'single' && !isDefinition);
   if (written === null) {
     return null;
   }
@@ -186,7 +195,7 @@ function variablesOf(ast: AstNode, into = new Set<string>()): Set<string> {
 }
 
 /** Whether the format allows every part of a formula the app reads. */
-function allowed(ast: AstNode, depth: number): boolean {
+function allowed(ast: AstNode, depth: number, names: FileNames): boolean {
   switch (ast.kind) {
     case 'string':
       return ast.value.length <= MAX_LITERAL_LENGTH;
@@ -199,16 +208,22 @@ function allowed(ast: AstNode, depth: number): boolean {
       const needsCells = OF_DATABASE.test(name) ? (i: number) => i !== 1 : CELL_ARGUMENTS[name];
       return (
         depth < MAX_NESTING &&
-        ast.args.every((arg, i) => allowed(arg, depth + 1) && (!needsCells?.(i) || isCells(arg)))
+        ast.args.every(
+          (arg, i) => allowed(arg, depth + 1, names) && (!needsCells?.(i) || isCells(arg, names)),
+        )
       );
     }
     default:
-      return partsOf(ast).every((part) => allowed(part, depth));
+      return partsOf(ast).every((part) => allowed(part, depth, names));
   }
 }
 
-function isCells(ast: AstNode): boolean {
-  return CELLS.has(ast.kind) || (ast.kind === 'call' && GIVES_CELLS.has(ast.name.toUpperCase()));
+function isCells(ast: AstNode, { isName }: FileNames): boolean {
+  return (
+    CELLS.has(ast.kind) ||
+    (ast.kind === 'call' && GIVES_CELLS.has(ast.name.toUpperCase())) ||
+    (ast.kind === 'function' && isName(ast.name, undefined))
+  );
 }
 
 /** The tokens of a formula, without its `=`, as they are stored. */
@@ -219,7 +234,7 @@ class FormulaWriter {
   constructor(
     private readonly tokens: readonly Token[],
     private readonly variables: ReadonlySet<string>,
-    private readonly sheetName: (name: string) => string | null,
+    private readonly names: FileNames,
     private readonly mayLink: boolean,
   ) {}
 
@@ -264,7 +279,9 @@ class FormulaWriter {
       case 'sheetname':
         return this.quoted(String(token.value));
       case 'ident':
-        return next === 'bang' ? this.quoted(token.text) : this.word(token.text, next === 'lparen', inSpan);
+        return next === 'bang'
+          ? this.quoted(token.text)
+          : this.word(token.text, next === 'lparen', inSpan, this.sheetBefore(i));
       case 'optional':
         return `_xlop.${String(token.value)}`;
       case 'number':
@@ -283,18 +300,25 @@ class FormulaWriter {
 
   /** The name of a worksheet, or of a range of them (`Jan:Mar`), by the names of the file. */
   private quoted(name: string): string {
-    const names = name.split(':').map((one) => this.sheetName(one) ?? one);
+    const names = name.split(':').map((one) => this.names.sheet(one) ?? one);
     return `'${names.join(':').replace(/'/g, "''")}'`;
   }
 
-  /** A function name, a reference, a variable, TRUE or FALSE. */
-  private word(word: string, isCall: boolean, inSpan: boolean): string | null {
+  /** The worksheet written before token `i`. */
+  private sheetBefore(i: number): string | undefined {
+    const { tokens } = this;
+    const before = tokens[i - 1]?.type === 'bang' ? tokens[i - 2] : undefined;
+    return before?.type === 'sheetname' ? String(before.value) : before?.text;
+  }
+
+  /** A function name, a reference, a variable, a defined name, TRUE or FALSE. */
+  private word(word: string, isCall: boolean, inSpan: boolean, sheet: string | undefined): string | null {
     const name = word.toUpperCase();
-    if (this.variables.has(name)) {
+    if (sheet === undefined && this.variables.has(name)) {
       return `_xlpm.${word}`;
     }
     if (isCall) {
-      return this.call(name);
+      return !lookupFunction(name) && this.names.isName(word, sheet) ? word : this.call(name);
     }
     const row = parseRefEx(word)?.row ?? (inSpan ? parseWholeRowEx(word)?.index : undefined);
     if (row !== undefined) {
@@ -303,7 +327,10 @@ class FormulaWriter {
     if (name === 'TRUE' || name === 'FALSE' || (inSpan && parseWholeColumnEx(word))) {
       return name;
     }
-    // Any other word would be a defined name, which the app does not have.
+    if (this.names.isName(word, sheet)) {
+      return word;
+    }
+    // Any other word is a name that nothing is defined for.
     return lookupFunction(name) && this.call(name) !== null ? `_xleta.${name}` : null;
   }
 

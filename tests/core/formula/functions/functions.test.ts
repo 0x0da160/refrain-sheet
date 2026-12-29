@@ -297,9 +297,9 @@ describe('logical functions and error handling', () => {
     expect(evaluate('=IFERROR(1/0,"bad")')).toBe('bad');
     expect(evaluate('=IFERROR(6/2,"bad")')).toBe('3');
     expect(evaluate('=IFERROR(1/0,1/0)')).toBe('#DIV/0!');
-    // A formula that does not parse fails before IFERROR ever runs, so an
-    // unknown function name is not something IFERROR can hide.
-    expect(evaluate('=IFERROR(NOSUCH(1),"x")')).toBe('#NAME?');
+    // A name nobody knows is an error like others; what is no formula fails as a whole.
+    expect(evaluate('=IFERROR(NOSUCH(1),"x")')).toBe('x');
+    expect(evaluate('=IFERROR(NOSUCH(1,"x")')).toBe('#ERROR!');
   });
 });
 

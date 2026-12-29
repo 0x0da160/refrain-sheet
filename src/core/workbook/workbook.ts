@@ -14,6 +14,7 @@ import { followCharts } from './chart/follow';
 import { DEFAULT_DISPLAY_LANGUAGE, type DisplayLanguageId } from './display-language';
 import type { SheetFilter } from './filter';
 import { type CellChange, RecalcEngine } from './recalc-engine';
+import type { NameBook, WorkbookName } from './names';
 import type { SheetFolder, SheetOrganization } from './sheet/folders';
 import { SheetRegistry } from './sheet/registry';
 import type { SheetSort } from './sort';
@@ -51,10 +52,8 @@ export class Workbook {
    * The workbook's IANA timezone (workbook-level, like {@link delimiter}),
    * read by `TODAY()` and `NOW()`. A new workbook defaults to the browser's
    * local timezone; a loaded workbook uses its stored value, or `"UTC"` when
-   * none is stored (every file saved before this setting existed), which is
-   * the exact behavior those files already had. Change it with
-   * {@link setTimezone}, not by writing this field directly, so volatile
-   * functions recalculate.
+   * none is stored, as in files older than this setting. Change it with
+   * {@link setTimezone}, so volatile functions recalculate.
    */
   protected timezoneId: string;
 
@@ -62,13 +61,10 @@ export class Workbook {
    * The workbook's stored display language (workbook-level, like
    * {@link timezoneId}), read by `TEXT()`'s `ddd`/`dddd` weekday-name tokens
    * (see `display-language.ts`). A new workbook defaults to whatever the
-   * caller passes at creation (the application's own current UI language, so
-   * a freshly created file matches what its author was looking at); a loaded
+   * caller passes at creation (the application's current UI language); a loaded
    * workbook uses its stored value, or {@link DEFAULT_DISPLAY_LANGUAGE} when
-   * none is stored or the stored value is unrecognized (every file saved
-   * before this setting existed). Change it with {@link setDisplayLanguage},
-   * not by writing this field directly, so cached `TEXT()` results
-   * recalculate.
+   * none is stored or it is not known. Change it with
+   * {@link setDisplayLanguage}, so cached `TEXT()` results recalculate.
    */
   protected displayLanguageId: DisplayLanguageId;
 
@@ -227,7 +223,19 @@ export class Workbook {
       return false;
     }
     sheet.name = name;
+    this.names.changed();
     return this.touchIf(true);
+  }
+
+  /** The defined names formulas can use, which {@link setNames} replaces. */
+  get names(): NameBook {
+    return this.registry.names;
+  }
+
+  /** Replace the defined names (one undoable step swaps the whole list). */
+  setNames(list: readonly WorkbookName[]): void {
+    this.names.replace(list);
+    this.touch();
   }
 
   /** Set or clear (`undefined`) a worksheet's tab color. Nothing else changes. */
@@ -324,12 +332,9 @@ export class Workbook {
 
   /**
    * Change the workbook's display language and recompute every cached
-   * formula result against it — the same invalidation {@link recalculate}
-   * does, since a language change is exactly the kind of thing that moves
-   * what `TEXT()`'s `ddd`/`dddd` tokens report. The current value is a no-op.
-   * Like {@link setTimezone}, this changes no cell input, so it does not mark
-   * the document dirty; the new value is written into the container on the
-   * next save.
+   * formula result against it, as {@link recalculate} does. The current value is a no-op.
+   * Like {@link setTimezone}, this changes no cell input, so it does not mark the
+   * document dirty; the new value is written on the next save.
    */
   setDisplayLanguage(language: DisplayLanguageId): void {
     if (language === this.displayLanguageId) {

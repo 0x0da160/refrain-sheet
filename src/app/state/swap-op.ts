@@ -4,7 +4,7 @@ import type { Operation } from '../../core/workbook/history';
 import { mergeSplitBySort } from '../../core/workbook/merged-cells';
 
 /**
- * Apply an operation that swaps one of a worksheet's whole saved settings —
+ * Apply an operation that swaps the workbook's defined names, or one of a worksheet's whole saved settings —
  * its filter, data-validation rules, conditional formats, sparklines, objects, print
  * area, merged cells, links, tables or hidden rows and columns — to its `before` or `after` value.
  */
@@ -25,13 +25,17 @@ export function applySwapOp(
         | 'links'
         | 'tables'
         | 'hiddenLines'
-        | 'lineGroups';
+        | 'lineGroups'
+        | 'names';
     }
   >,
   direction: 'before' | 'after',
 ): void {
   const pick = <T>(swap: { before: T; after: T }): T => (direction === 'after' ? swap.after : swap.before);
   switch (op.type) {
+    case 'names':
+      doc.setNames(pick(op));
+      return;
     case 'filter':
       doc.setFilterStateOn(op.sheetId, pick(op));
       return;

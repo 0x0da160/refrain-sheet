@@ -19,7 +19,13 @@ import { printAreasEqual } from '../../core/workbook/print-area';
 import { linksEqual } from '../../core/workbook/sheet/links';
 import { tablesEqual } from '../../core/workbook/sheet/tables';
 import { pivotLinksEqual } from '../../core/pivot';
-import type { CellChange, HistoryEntry, Operation, SheetOperation } from '../../core/workbook/history';
+import {
+  type CellChange,
+  type HistoryEntry,
+  isWorkbookWide,
+  type Operation,
+  type SheetOperation,
+} from '../../core/workbook/history';
 import type { RsfDocument } from '../../core/rsf/document';
 import { undoneEntry } from '../../core/workbook/undone-entry';
 import type { AppState } from './index';
@@ -44,8 +50,7 @@ function onActiveSheet({ doc }: Tab, entry: HistoryEntry): HistoryEntry {
     return entry;
   }
   const sheetId = doc.activeSheetId;
-  const names = (op: Operation): boolean =>
-    op.type === 'sheets' || op.type === 'csvStructure' || op.type === 'csvRows' || op.sheetId !== undefined;
+  const names = (op: Operation): boolean => isWorkbookWide(op) || op.sheetId !== undefined;
   return entry.ops.every(names)
     ? entry
     : {
@@ -63,7 +68,7 @@ function changesSomething(op: Operation): boolean {
   if (op.type === 'filter') {
     return !filtersEqual(op.before, op.after);
   }
-  if (op.type === 'wrap') {
+  if (op.type === 'wrap' || op.type === 'names') {
     return op.before !== op.after;
   }
   if (op.type === 'validations') {
@@ -334,7 +339,7 @@ export class EditingState {
     // worksheet) so an entry that also touches other, unlocked worksheets —
     // e.g. renaming a worksheet rewrites formulas across the whole workbook —
     // is not refused wholesale. `sheets` (worksheet lifecycle: add/remove/
-    // rename/move), `csvStructure` and `csvRows` act on the workbook or a
+    // rename/move), `names`, `csvStructure` and `csvRows` act on the workbook or a
     // plain CSV document rather than one worksheet's content, so they are exempt.
     // Values can go into the cells left open on a locked worksheet, with the
     // looks and links they bring along, but looks alone cannot.
@@ -343,7 +348,7 @@ export class EditingState {
     const written = (id?: string): CellChange[] =>
       isValues ? made.flatMap((op) => (op.type === 'cells' && op.sheetId === id ? op.changes : [])) : [];
     for (const op of made) {
-      if (op.type === 'sheets' || op.type === 'csvStructure' || op.type === 'csvRows') {
+      if (isWorkbookWide(op)) {
         continue;
       }
       const values = written(op.sheetId);

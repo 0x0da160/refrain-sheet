@@ -275,7 +275,7 @@ describe.each(['the Rust core', 'TypeScript'])('XLSX, its cells read by %s', (re
     );
     const { shown, losses } = opened(await read(cells, { after }));
     expect([shown('A1'), shown('B1')]).toEqual(['5', '301']);
-    expect(losses).toContainEqual(expect.stringMatching(/^formulaUnsupported: 300 /));
+    expect(losses).toContainEqual(expect.stringMatching(/^formulaDifferent: 300 /));
   });
 
   it('draws tables over a million rows with thousands of them hidden', async () => {

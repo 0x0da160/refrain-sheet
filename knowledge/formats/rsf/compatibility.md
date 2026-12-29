@@ -85,6 +85,13 @@ and footers, is ignored by an earlier reader, which prints without them. An obje
 `control` is ignored too, and leaves the rectangle with its label. A cell with
 `=PICTURE(…)` shows `#NAME?` there and keeps its formula.
 
+## Version 4
+
+Only a file with [defined names](json-document.md#defined-names) is version 4. An
+earlier reader would ignore the key `names` and show `#NAME?` for every formula that
+uses one, so it refuses the file with `bad-version` instead. A file whose names are
+all deleted is version 2 or 3 again.
+
 ## Changes that kept version 1
 
 Two changes kept `"version": 1`. After 0.9.14 the writer emits
@@ -240,7 +247,7 @@ the same content always serializes to the same text.
 
 `tests/fixtures/rsf/v2/` holds committed files as this release writes them, one
 for each case below and one for `looks` in several patterns, in the workbook and
-in its versions. `tests/fixtures/rsf/v1/` holds the files of version 1 — every
+in its versions. `tests/fixtures/rsf/v4/` has one with defined names. `tests/fixtures/rsf/v1/` holds the files of version 1 — every
 feature on one sheet, the four source worksheet kinds, version history, a
 compressed bulk sheet, and a Raw-block file written by the JavaScript
 fallback, each both pretty-printed with full-copy history (as releases up

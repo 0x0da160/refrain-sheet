@@ -9,7 +9,7 @@
  * `rowHeights` (`row-heights.ts`), its `printArea` (`print-area.ts`), its
  * `pageSetup` (`page-setup.ts`), its `mergedCells` (`merged-cells.ts`), its `links` (`links.ts`), its `hiddenRows` and `hiddenColumns`
  * (`hidden-lines.ts`), its `rowGroups` and `columnGroups` (`line-groups.ts`), whether it is `hidden` itself, its pivot table link
- * (`pivot.ts`), and the file's `images` (`images.ts`). Like every key in the codec, a
+ * (`pivot.ts`), and the file's `names` (`names.ts`) and `images` (`images.ts`). Like every key in the codec, a
  * known key with the wrong shape fails the whole file.
  */
 import type { CellValidation } from '../workbook/validation/rule';
@@ -21,7 +21,15 @@ import {
   type RsfFolderList,
   type RsfSheetPlacement,
 } from './folders';
-import { checkImageReferences, imagesFromJson, imagesToJson, type RsfImageList } from './images';
+import {
+  checkImageReferences,
+  hasLaterPictures,
+  imagesFromJson,
+  imagesToJson,
+  PICTURE_TYPES_VERSION,
+  type RsfImageList,
+} from './images';
+import { NAMES_VERSION, namesFromJson, namesToJson, type RsfNameList } from './names';
 import type { CellConditionalFormat } from '../workbook/conditional/rule';
 import { conditionalFormatsFromJson, conditionalFormatsToJson } from './conditional-formats';
 import type { SheetSparklines } from '../workbook/sparkline/rule';
@@ -53,18 +61,23 @@ import type { PivotRecord } from '../pivot';
 import { pageSetupFromJson, pageSetupToJson } from './page-setup';
 import { firstPivotFromJson, pivotFromJson, pivotToJson } from './pivot';
 
-export { hasLaterPictures, PICTURE_TYPES_VERSION } from './images';
+/** The file-level keys kept here: the sheet folders, the defined names and the pictures. */
+export interface RsfFileExtras extends RsfFolderList, RsfNameList, RsfImageList {}
 
-/** The file-level keys kept here: the sheet folders and the pictures. */
-export interface RsfFileExtras extends RsfFolderList, RsfImageList {}
+/** The document versions of files with something an older reader would misread. */
+export const LATER_VERSIONS: readonly number[] = [PICTURE_TYPES_VERSION, NAMES_VERSION];
 
-/** The file's `folders` and `images` keys, each left out when empty. */
-export function fileExtrasToJson(data: RsfFileExtras): { folders?: Json; images?: Json } {
-  return { ...foldersToJson(data), ...imagesToJson(data) };
+/** The one of {@link LATER_VERSIONS} that a file with `data` is, or null. */
+export const laterVersion = (data: RsfFileExtras): number | null =>
+  data.names && data.names.length > 0 ? NAMES_VERSION : hasLaterPictures(data) ? PICTURE_TYPES_VERSION : null;
+
+/** The file's `folders`, `names` and `images` keys, each left out when empty. */
+export function fileExtrasToJson(data: RsfFileExtras): { folders?: Json; names?: Json; images?: Json } {
+  return { ...foldersToJson(data), ...namesToJson(data), ...imagesToJson(data) };
 }
 
 /**
- * Reads the file's `folders` and `images`, checking every worksheet's folder
+ * Reads the file's `folders`, `names` and `images`, checking every worksheet's folder
  * and every image object's picture against them, and every chart's range
  * against the worksheets.
  */
@@ -83,6 +96,7 @@ export function fileExtrasFromJson(
 ): RsfFileExtras {
   const out: RsfFileExtras = {
     ...foldersFromJson(value.folders, sheets, fail),
+    ...namesFromJson(value.names, sheets, fail),
     ...imagesFromJson(value.images, fail),
   };
   checkImageReferences(out, sheets, fail);

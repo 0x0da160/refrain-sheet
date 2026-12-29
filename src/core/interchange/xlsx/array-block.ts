@@ -42,8 +42,8 @@ export const CHOOSE_CELLS: ReadonlyMap<string, (argument: number) => boolean> = 
 
 /** The range the result of the array formula at `row`, `col` fills, or undefined for any other formula. */
 export function arrayBlock(doc: RsfDocument, sheet: Worksheet, row: number, col: number): Area | undefined {
-  const { parsed, canSpill: mayFill } = sheet.formulas.runAt(row, col)?.template ?? {};
-  if (!parsed?.ok) {
+  const { parsed, canSpill: mayFill, unknown } = sheet.formulas.runAt(row, col)?.template ?? {};
+  if (!parsed?.ok || unknown) {
     return undefined;
   }
   const spill = mayFill ? doc.spillAnchorAt(sheet.id, row, col) : null;

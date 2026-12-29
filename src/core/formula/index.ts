@@ -113,7 +113,7 @@ export {
 } from './refs';
 export { type AstNode, partsOf } from './ast';
 export { callAtCaret, functionCompletions, signatureParameter } from './completion';
-export { isFormulaSyntax, parseFormula, parseFormulaPlaces, type ParseResult } from './parser';
+export { isFormulaSyntax, type IsName, parseFormula, parseFormulaPlaces, type ParseResult } from './parser';
 export type { EvalContext } from './eval-context';
 export { evaluateAst, evaluateAstArray, evaluateCells } from './evaluator';
 export {

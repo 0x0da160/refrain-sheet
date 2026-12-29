@@ -24,6 +24,7 @@ import type { FilterCommands } from '../filter';
 import type { FormatCommands } from '../format';
 import type { Commands } from '../index';
 import type { LinkCommands } from '../links';
+import type { NameCommands } from '../names';
 import type { ObjectCommands } from '../objects';
 import type { PasteFillCommands } from '../paste-fill';
 import type { PivotCommands } from '../pivot';
@@ -44,6 +45,7 @@ export interface CommandParts {
   readonly sort: SortCommands;
   readonly validation: ValidationCommands;
   readonly sparklines: SparklineCommands;
+  readonly names: NameCommands;
   readonly conditionalFormat: ConditionalFormatCommands;
   readonly comment: CommentCommands;
   readonly links: LinkCommands;

@@ -209,10 +209,14 @@ describe('cells read from an .xlsx file', () => {
       },
     });
     expect(book.shown('A4')).toBe('10');
-    expect(book.input('A4')).toContain('$B$2:$B$3');
-    expect(book.input('B4')).toContain('$B$2:$B$3');
+    expect(book.input('A4')).toBe('=SUM($B$2:$B$3)*Rate');
+    expect(book.input('B4')).toBe('=SUM(Amounts)');
+    expect(book.doc.names.list.map(({ name, formula }) => `${name}${formula}`)).toEqual([
+      'Rate=2',
+      'Amounts=Data!$B$2:$B$3',
+    ]);
     expect(book.first.tables).toMatchObject([{ name: 'Orders', bottom: 2, right: 1 }]);
-    expect(book.losses).toEqual(['definedName: 2']);
+    expect(book.losses).toEqual([]);
   });
 
   it('reads sheet views, sizes, the tab color, the print area and protection', async () => {

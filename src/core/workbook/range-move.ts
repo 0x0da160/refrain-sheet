@@ -107,6 +107,8 @@ export interface RangeMovePlan {
    * cells, keyed by worksheet id.
    */
   otherSheetChanges: Map<string, CellChange[]>;
+  /** What a defined name stands for afterwards. */
+  rewriteName: (formula: string) => string;
   /** Non-empty destination cells (outside the source) that would be replaced. */
   overwriteCount: number;
   /** Cells actually carried across (the source rectangle's area). */
@@ -127,6 +129,7 @@ function moveRewriter(
   deltaCol: number,
   homeSheetName: string,
   qualifiedOnly: boolean,
+  onlyFixed?: 'both',
 ): (src: string) => string {
   const shift = (ref: CellRefEx): { row: number; col: number } | 'REF_ERROR' => {
     if (!inside(source, ref.row, ref.col)) {
@@ -163,6 +166,7 @@ function moveRewriter(
     homeSheet: qualifiedOnly ? undefined : homeSheetName,
     shouldMapCoords: (sheetName) =>
       sheetName !== null && sheetName.toLocaleLowerCase() === homeSheetName.toLocaleLowerCase(),
+    onlyFixed,
   });
 }
 
@@ -251,5 +255,6 @@ export function planRangeMove(
     }
   }
   const movedCells = (source.bottom - source.top + 1) * (source.right - source.left + 1);
-  return { source, target, changes, otherSheetChanges, overwriteCount, movedCells };
+  const rewriteName = moveRewriter(source, deltaRow, deltaCol, sheet.name, true, 'both');
+  return { source, target, changes, otherSheetChanges, rewriteName, overwriteCount, movedCells };
 }

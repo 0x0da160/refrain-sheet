@@ -146,10 +146,14 @@ Both edit surfaces share one `FormulaAutocomplete` (`src/ui/formula-autocomplete
   `,`) lists the functions that start with it, each with its signature and
   description. The name typed in full comes first, then the most used
   functions in a fixed order (`COMMON_FUNCTIONS` in
-  `src/core/formula/parser.ts`: SUM, AVERAGE, IF, COUNT, COUNTA, MAX, MIN,
+  `src/core/formula/completion.ts`: SUM, AVERAGE, IF, COUNT, COUNTA, MAX, MIN,
   ROUND, VLOOKUP, XLOOKUP, …), then the rest by name, so `=SU` offers SUM
   and SUMIF before SUBSTITUTE. Up/Down move, Enter or Tab insert `NAME(`,
-  Esc closes the list and keeps editing.
+  Esc closes the list and keeps editing. The defined names of the workbook that
+  start with the word come before them, with what they stand for
+  (`nameChoices` in `src/app/state/names.ts`), but after a function that is there
+  in full. A name that is there in full closes the list, so that Enter ends the
+  edit.
 - **The argument hint.** While the caret is in a call's arguments and no
   name is being completed, the same place shows the call's signature with
   the argument being typed in bold and underlined, and the description:

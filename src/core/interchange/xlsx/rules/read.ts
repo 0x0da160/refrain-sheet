@@ -5,7 +5,7 @@
  * ones for the first cell of the range around all of a rule's, and which of
  * its cells the worksheet of the app has.
  */
-import { type AstNode, parseFormula, partsOf } from '../../../formula';
+import { type AstNode, type ParseResult, partsOf } from '../../../formula';
 import { lookupFunction } from '../../../formula/functions';
 import type { FormulaValue } from '../../../formula/value';
 import type { RangedRule } from '../../../workbook/rules/area';
@@ -15,7 +15,7 @@ import type { Worksheet } from '../../../workbook/worksheet';
 import { type Area, boxAround, clipArea } from '../area';
 import { constantOf } from '../cell-reader';
 import { operandFrom1904 } from '../days-1904';
-import { type FormulaScope, translateFormula } from '../read/formula';
+import { type FormulaScope, parseTranslated, translateFormula } from '../read/formula';
 
 export class OperandReader {
   /** The rule has something that the app cannot do all of. */
@@ -29,6 +29,11 @@ export class OperandReader {
     protected readonly isOfDays = false,
   ) {}
 
+  /** A formula as {@link formula} gives it, read. */
+  protected parsed(src: string): ParseResult {
+    return parseTranslated(src, this.scope);
+  }
+
   /** A formula of the file as the app writes it, or null for one that reads another file or cannot be written. */
   formula(text: string | undefined): string | null {
     const source = (text ?? '').trim().replace(/^=/, '');
@@ -37,7 +42,7 @@ export class OperandReader {
     if (!translated?.ok) {
       return null;
     }
-    const parsed = parseFormula(translated.src);
+    const parsed = this.parsed(translated.src);
     this.changed ||= !parsed.ok || !isComputed(parsed.ast);
     return translated.src;
   }
@@ -45,7 +50,7 @@ export class OperandReader {
   /** What a value of a rule stands for: a constant, or a formula. `isShare` says that it is no value of a cell. */
   operand(text: string | undefined, isShare = false): Operand | null {
     const src = this.formula(text);
-    const parsed = src === null ? null : parseFormula(src);
+    const parsed = src === null ? null : this.parsed(src);
     const constant = parsed?.ok ? constantOf(parsed.ast) : null;
     return constant ? (isShare ? operandOf(constant) : this.ofCells(constant)) : src;
   }

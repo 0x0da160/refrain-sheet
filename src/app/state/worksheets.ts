@@ -14,6 +14,7 @@ import {
 import { sortReader } from './cell-text';
 import { filterSourceOf } from './filter-source';
 import { firstCell } from './hidden-lines';
+import { namesOfCopy, nameRewrites } from './name-rewrites';
 import { ruleRewrites } from './rule-rewrites';
 import { rewritesOn } from './structural-rewrites';
 import { objectPlaceRewrites, placeRewrites } from './links';
@@ -487,11 +488,15 @@ export class WorksheetsState {
     if (!copy) {
       return null;
     }
+    const source = doc.sheetById(sourceId);
     const index = doc.sheetIndex(sourceId) + 1;
     this.saveSheetView(tab, doc);
     const applied = this.state.pushEntry(tab, {
       label: 'history.duplicateSheet',
-      ops: [{ type: 'sheets', op: { action: 'add', sheet: copy, index } }],
+      ops: [
+        { type: 'sheets', op: { action: 'add', sheet: copy, index } },
+        ...(source ? namesOfCopy(doc, source, copy) : []),
+      ],
     });
     if (!applied) {
       return null;
@@ -521,7 +526,7 @@ export class WorksheetsState {
     const renamed = (formula: string): string => renameSheetInFormula(formula, before, name);
     ops.push(...rewritesOn(doc.sheets, renamed));
     ops.push(...placeRewrites(doc, renamed), ...objectPlaceRewrites(doc, renamed));
-    ops.push(...ruleRewrites(doc.sheets, renamed));
+    ops.push(...ruleRewrites(doc.sheets, renamed), ...nameRewrites(doc, renamed));
     const applied = this.state.pushEntry(tab, { label: 'history.renameSheet', ops });
     if (applied) {
       this.state.emit('sheets');
@@ -592,7 +597,7 @@ export class WorksheetsState {
       doomed.reduce((text, sheet, i) => invalidateSheetRefsInFormula(text, sheet.name, orders[i]), src);
     const kept = doc.sheets.filter((sheet) => !doomed.includes(sheet));
     ops.push(...rewritesOn(kept, withoutThem));
-    ops.push(...ruleRewrites(kept, withoutThem));
+    ops.push(...ruleRewrites(kept, withoutThem), ...nameRewrites(doc, withoutThem, ids));
     // Charts showing a deleted worksheet keep its data; undo puts their ranges back.
     ops.push(...embedChartData(doc.sheets, ids, doc).map((own) => ({ type: 'objects' as const, ...own })));
     // Last first, so each recorded index is still right when the removals

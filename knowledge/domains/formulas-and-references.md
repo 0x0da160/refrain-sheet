@@ -79,8 +79,40 @@ and `LAMBDA(name, …, result)` is a function. It can be called at once
 `BYCOL`, `REDUCE`, `SCAN` and `MAKEARRAY`, which also take the bare name of a
 function (`BYROW(A1:C9,SUM)`). `[name]` is an argument that can be left out
 (`ISOMITTED`). A function as the result of a cell is `#CALC!`, and one that
-calls itself without end is `#NUM!`: calls are counted. The workbook itself has
-no defined names; those of an `.xlsx` file are written out as what they mean.
+calls itself without end is `#NUM!`: calls are counted.
+
+## Defined names
+
+A workbook can have names for cells, values and calculations (**Insert >
+Defined Names…**), which its formulas use: `=SUM(Sales)*Tax_rate`. A name is of
+the whole file or of one worksheet, whose own names come first there;
+`Data!Sales` asks for the one of `Data`. What one can be called
+(`isNameText`) is what reads as nothing else in a formula: no `A1` or `R1C1`,
+no spaces.
+
+- **What a definition does not fix with `$` counts from the cell the name is
+  used in.** It is kept as it would read in `A1`, so `=Data!A2` is the cell
+  below. An offset upwards or to the left goes round the edge of the largest
+  sheet, as in `.xlsx` files: `=Data!A1048576` is the cell above
+  (`shiftedDefinition`).
+- **A formula keeps the name.** It is parsed with the name in it, and what the
+  name stands for is put in its place before the formula is worked out
+  (`bindNames` in `src/core/formula/names.ts`, asked by
+  `src/core/workbook/formula-runs.ts`). So what goes by the cells a formula
+  reads (which results a change reaches, spills, circular references) needs to
+  know nothing of names, and formulas without one cost nothing more. A name
+  that is not there is `#NAME?`, and one that needs itself `#CYCLE!`.
+- **Names follow the cells they stand for** when rows, columns, worksheets and
+  ranges are inserted, deleted, moved or renamed
+  (`src/app/state/name-rewrites.ts`), in the same undoable step. A changed
+  name is changed in every formula, rule and definition with it
+  (`src/app/state/names.ts`). A deleted one leaves `#NAME?` behind, and the app
+  says how many formulas that are.
+- **Rules use them too**: conditional formats, validation lists, and the ranges
+  of sparklines.
+
+`src/core/workbook/names.ts` is the list, changed as a whole. The panel is in
+[../ui/view-formatting-and-panels.md](../ui/view-formatting-and-panels.md#defined-names).
 
 ## Cross-sheet references
 

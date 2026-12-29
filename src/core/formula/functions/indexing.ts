@@ -19,7 +19,7 @@ import {
   textOf,
   VALUE_ERR,
 } from './helpers';
-import { referenceIn } from './reference-text';
+import { parted, referenceIn } from './reference-text';
 
 const { defs, def } = functionGroup();
 
@@ -204,7 +204,8 @@ def({
     if (!text.ok || !a1.ok) {
       return text.ok ? (a1 as { ok: false; error: FormulaValue }) : text;
     }
-    const area = referenceIn(text.s, a1.b, ctx.cell);
+    const { sheet, rest } = parted(text.s);
+    const area = referenceIn(text.s, a1.b, ctx.cell) ?? ctx.book?.cellsNamed?.(rest, sheet, ctx.cell) ?? null;
     return area ? { ok: true, areas: [area] } : { ok: false, error: REF_ERR };
   },
   call: NOT_CALLED,

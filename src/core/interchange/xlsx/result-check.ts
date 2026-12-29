@@ -115,13 +115,19 @@ class ResultCheck {
 
   // ----- Formulas the app cannot read -----
 
-  /** Formulas the parser refuses (a function the app does not have): the stored value, when there is one. */
+  /**
+   * Formulas the parser refuses, or with a function or a name the app does not
+   * have: the stored value, when there is one. A formula that the application
+   * which wrote the file had nothing for either stays, with the error it has in both.
+   */
   private replaceUnreadable(): void {
     for (const { sheet, builder } of this.sheets) {
       const cells: Array<[number, number]> = [];
       for (const run of sheet.formulas.runs().flat()) {
-        if (!run.template.parsed.ok) {
-          for (let row = run.start; row <= run.end; row++) cells.push([row, run.col]);
+        const { parsed, unknown } = run.template;
+        for (let row = run.start; row <= run.end && (!parsed.ok || unknown); row++) {
+          const stored = parsed.ok ? builder.stored.get(row, run.col) : undefined;
+          if (stored?.type !== 'error' || stored.code !== '#NAME?') cells.push([row, run.col]);
         }
       }
       for (const [row, col] of cells) {
@@ -150,7 +156,7 @@ class ResultCheck {
       const wrong: Array<[number, number]> = [];
       const several: Array<[number, number]> = [];
       for (const run of sheet.formulas.runs().flat()) {
-        if (!run.template.parsed.ok || run.template.volatile) {
+        if (!run.template.parsed.ok || run.template.unknown || run.template.volatile) {
           continue;
         }
         for (let row = run.start; row <= run.end; row++) {

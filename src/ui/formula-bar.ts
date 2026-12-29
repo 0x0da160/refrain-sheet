@@ -3,6 +3,7 @@ import type { AppState, FormulaRefTarget } from '../app/state';
 import { isOneCell } from '../app/state/merged-cells';
 import type { Commands } from '../app/commands';
 import { textToEdit, yearChoices } from '../app/state/entered';
+import { nameChoices } from '../app/state/names';
 import { t } from '../app/i18n';
 import { getEditHints } from '../app/settings';
 import { extractFormulaRefs, type FormulaRefRange } from '../core/formula';
@@ -105,15 +106,26 @@ export class FormulaBar implements FormulaRefTarget {
     const actions = el('div', { className: 'formula-bar-actions' }, [this.cancelButton, this.applyButton]);
     this.element = el('div', { className: 'formula-bar' }, [this.refEl, field, actions, this.hintEl]);
 
-    this.autocomplete = new FormulaAutocomplete(this.textarea, field, false, {
-      days: (text) => {
+    this.autocomplete = new FormulaAutocomplete(
+      this.textarea,
+      field,
+      false,
+      {
+        days: (text) => {
+          const { doc, selection } = this.state.activeTab ?? {};
+          return doc && selection
+            ? yearChoices(doc, selection.row, selection.col, text)
+            : { days: [], taken: null };
+        },
+        apply: () => this.finish(true),
+      },
+      (word) => {
         const { doc, selection } = this.state.activeTab ?? {};
         return doc && selection
-          ? yearChoices(doc, selection.row, selection.col, text)
-          : { days: [], taken: null };
+          ? nameChoices(doc, word, selection.row, selection.col)
+          : { isName: false, names: [] };
       },
-      apply: () => this.finish(true),
-    });
+    );
     this.ref = new FormulaFieldRef(
       this.textarea,
       () => this.autocomplete.hide(),

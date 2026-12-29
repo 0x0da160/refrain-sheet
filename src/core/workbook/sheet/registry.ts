@@ -8,6 +8,7 @@
  */
 import { sheetNameKey } from '../../formula';
 import { MAX_RSF_SHEETS } from '../../rsf/codec';
+import { NameBook } from '../names';
 import type { Worksheet } from '../worksheet';
 
 /** Maximum number of worksheets a workbook may hold (mirrors the container bound). */
@@ -28,9 +29,12 @@ export class SheetRegistry {
   private nameIndex: Map<string, Worksheet> | null = null;
   /** The same by the names as formulas write them, which ask in every cell they are filled down to. */
   private asWritten = new Map<string, Worksheet>();
+  /** The defined names, which can be of one worksheet and stand for cells of others. */
+  readonly names = new NameBook(this);
 
   constructor(sheets: Worksheet[], activeId?: string) {
     this.list = sheets;
+    sheets.forEach((sheet) => sheet.formulas.useNames(this.names, sheet.id));
     this.activeId = sheets[0].id;
     this.nextSeq = sheets.length + 1;
     this.restoreActive(activeId ?? sheets[0].id);
@@ -124,6 +128,8 @@ export class SheetRegistry {
     }
     const at = Math.max(0, Math.min(this.list.length, index));
     this.list.splice(at, 0, sheet);
+    sheet.formulas.useNames(this.names, sheet.id);
+    this.names.changed();
     return true;
   }
 
@@ -137,6 +143,7 @@ export class SheetRegistry {
       return null;
     }
     const [sheet] = this.list.splice(index, 1);
+    this.names.changed();
     if (this.activeId === id) {
       // Activate the neighbour that takes the removed worksheet's place.
       this.activeId = (this.shownFrom(index) ?? this.list[Math.min(index, this.list.length - 1)]).id;
@@ -168,6 +175,8 @@ export class SheetRegistry {
   /** Replace every worksheet (a version-history restore), restoring `activeId` when it still exists. */
   replaceAll(sheets: Worksheet[], activeId: string | undefined): void {
     this.list = sheets;
+    sheets.forEach((sheet) => sheet.formulas.useNames(this.names, sheet.id));
+    this.names.changed();
     this.restoreActive(activeId ?? sheets[0].id);
     this.nextSeq = sheets.length + 1;
   }

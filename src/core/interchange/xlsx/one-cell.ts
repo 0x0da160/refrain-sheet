@@ -5,10 +5,13 @@
  * In a formula the file does not mark as an array formula, such a range
  * stands for its cell in the formula's own row or column: `A:A*2` in row 5
  * is `A5*2`. In the app it is the whole range and gives an array, so these
- * are read as the one cell they mean, or with an `@` where there is none.
+ * are read as the one cell they mean, or with an `@` where there is none, and
+ * a defined name that stands for several cells or values with one, too.
  */
 import { type AstNode, columnLabel, parseFormulaPlaces, partsOf } from '../../formula';
 import { lookupFunction } from '../../formula/functions';
+import { canSpill } from '../../formula/spill';
+import type { FormulaScope } from './read/formula';
 import { CHOOSE_CELLS, takesArrays } from './array-block';
 
 /**
@@ -20,17 +23,23 @@ type Wanted = 'value' | 'range' | 'array';
 /** Functions of a reference: what they are given is never read. */
 const OF_REFERENCES = new Set(['COLUMN', 'ROW']);
 
-/** The formula `src` (with its `=`) of the cell at `row`, `col`, with the cells its ranges stand for. */
-export function withOneCells(src: string, row: number, col: number): string {
-  if (!src.includes(':')) {
+/** What a defined name stands for, or null for one that the app does not have. */
+type KeptName = FormulaScope['kept'];
+
+/**
+ * The formula `src` (with its `=`) of the cell at `row`, `col`, with the cells
+ * its ranges stand for. `named` is given for one that has names in it.
+ */
+export function withOneCells(src: string, row: number, col: number, named?: KeptName): string {
+  if (!src.includes(':') && !named) {
     return src;
   }
-  const { parsed, places } = parseFormulaPlaces(src);
+  const { parsed, places } = parseFormulaPlaces(src, named && ((name, sheet) => named(name, sheet) !== null));
   if (!parsed.ok) {
     return src;
   }
   const ranges: AstNode[] = [];
-  collect(parsed.ast, 'value', ranges);
+  collect(parsed.ast, 'value', ranges, named);
   let out = '';
   let at = 0;
   for (const range of ranges) {
@@ -45,9 +54,18 @@ export function withOneCells(src: string, row: number, col: number): string {
 }
 
 /** Gather the ranges of `ast` that are read as one value, from left to right. */
-function collect(ast: AstNode, wanted: Wanted, out: AstNode[]): void {
+function collect(ast: AstNode, wanted: Wanted, out: AstNode[], named: KeptName | undefined): void {
   const operand = wanted === 'array' ? 'array' : 'value';
+  const go = (part: AstNode, as: Wanted): void => collect(part, as, out, named);
   switch (ast.kind) {
+    case 'named':
+    case 'function': {
+      const stands = wanted === 'value' && named?.(ast.name, ast.kind === 'named' ? ast.sheet : undefined);
+      if (stands && canSpill(stands)) {
+        out.push(ast);
+      }
+      break;
+    }
     case 'range':
     case 'colrange':
     case 'rowrange':
@@ -56,25 +74,25 @@ function collect(ast: AstNode, wanted: Wanted, out: AstNode[]): void {
       }
       break;
     case 'unary':
-      collect(ast.operand, operand, out);
+      go(ast.operand, operand);
       break;
     case 'binary':
-      collect(ast.left, operand, out);
-      collect(ast.right, operand, out);
+      go(ast.left, operand);
+      go(ast.right, operand);
       break;
     case 'let':
-      ast.values.forEach((value) => collect(value, 'range', out));
-      collect(ast.body, wanted, out);
+      ast.values.forEach((value) => go(value, 'range'));
+      go(ast.body, wanted);
       break;
     case 'lambda':
     case 'apply':
     case 'intersection':
     case 'union':
     case 'span':
-      partsOf(ast).forEach((part) => collect(part, 'range', out));
+      partsOf(ast).forEach((part) => go(part, 'range'));
       break;
     case 'call':
-      ast.args.forEach((arg, i) => collect(arg, argumentWanted(ast.name, i, wanted), out));
+      ast.args.forEach((arg, i) => go(arg, argumentWanted(ast.name, i, wanted)));
       break;
   }
 }

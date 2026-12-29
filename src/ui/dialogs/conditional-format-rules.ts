@@ -120,7 +120,7 @@ function entryRow(
   return el('li', { className: isEdited(index) ? 'choice cf-rule current' : 'choice cf-rule' }, [
     swatch(entry.rule),
     text,
-    el('span', { className: 'cf-rule-buttons' }, [
+    el('span', { className: 'choice-buttons' }, [
       button('editRule', Pencil, () => edit(index)),
       ...(count > 1 ? [up, down] : []),
       button('removeRule', Trash2, () => list.remove(index)),

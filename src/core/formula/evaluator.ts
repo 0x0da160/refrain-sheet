@@ -231,6 +231,9 @@ function evalNode(ast: AstNode, ctx: EvalContext, frame: Frame): EvalResult {
       return scalar(evalSingle(ast.operand, ctx, frame));
     case 'name':
       return named(ast.name, frame).resolve();
+    case 'named':
+      // Its variables are its own: none of those around it mean anything there.
+      return ast.value ? evalNode(ast.value, ctx, { shift: frame.shift, fn: frame.fn }) : scalar(NO_NAME);
     case 'let':
       return evalNode(ast.body, ctx, withNames(ast.names, ast.values, ctx, frame));
     case 'lambda':
@@ -320,9 +323,9 @@ function areasOf(node: AstNode, ctx: EvalContext, frame: Frame, args?: readonly 
       );
     }
     case 'intersection':
-      return commonAreas(known(node.left), known(node.right));
+      return commonAreas(known(node.left), known(node.right), ctx);
     case 'span':
-      return spanOf(known(node.from), known(node.to));
+      return spanOf(known(node.from), known(node.to), ctx);
     case 'spill': {
       const from = known(node.anchor);
       const area = from.ok && from.areas.length === 1 ? from.areas[0] : null;
@@ -333,6 +336,8 @@ function areasOf(node: AstNode, ctx: EvalContext, frame: Frame, args?: readonly 
     }
     case 'error':
       return { ok: false, error: errorValue(node.code) };
+    case 'named':
+      return { ok: false, error: NO_NAME };
     case 'name':
       return named(node.name, frame).areas();
     case 'let':
@@ -366,6 +371,8 @@ function evalSingle(operand: AstNode, ctx: EvalContext, frame: Frame): FormulaVa
 }
 
 // ----- Variables and lambdas -----
+
+const NO_NAME = errorValue('#NAME?');
 
 function named(name: string, { names }: Frame): Argument {
   let one = names;

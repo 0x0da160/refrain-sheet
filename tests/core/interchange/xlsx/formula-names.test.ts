@@ -114,7 +114,7 @@ describe('defined names', () => {
       }),
     });
     expect(['C1', 'C2', 'D1', 'D2'].map(read.shown)).toEqual(['11', '21', '33', '4']);
-    expect(['C1', 'C2'].map(read.input)).toEqual(['=S!B1+1', '=S!B2+1']);
+    expect(['C1', 'C2'].map(read.input)).toEqual(['=Left+1', '=Left+1']);
     expect(read.losses.filter((loss) => loss.startsWith('formula'))).toEqual([]);
   });
 });

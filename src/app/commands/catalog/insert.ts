@@ -7,7 +7,7 @@ import { ARRANGEMENTS, type Arrangement } from '../../../core/workbook/object-ar
 import type { ObjectOrder, ShapeKind } from '../objects';
 import { exportableObjects, exportObjectImage, type ObjectImageFormat } from '../object-export';
 import { formattingBlocked } from './format';
-import { hasCellSelection, sceneOf, withTab, type CommandContext, type CommandSpec } from './types';
+import { hasCellSelection, hasTab, sceneOf, withTab, type CommandContext, type CommandSpec } from './types';
 
 const shape = (kind: ShapeKind, form?: ShapeForm): CommandSpec =>
   withTab(
@@ -85,6 +85,10 @@ export const INSERT_COMMANDS = {
     enabled: (ctx) => hasCellSelection(ctx) && tableBlocked(ctx) === null,
     disabledReason: tableBlocked,
     run: ({ tab, parts }) => tab && parts.tables.edit(tab),
+  },
+  'insert.names': {
+    enabled: hasTab,
+    run: ({ tab, parts }) => tab && parts.names.open(tab),
   },
   'insert.link': {
     enabled: (ctx) => hasCellSelection(ctx) && (!ctx.tab || ctx.parts.links.canEdit(ctx.tab)),

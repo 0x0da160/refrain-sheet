@@ -79,7 +79,7 @@ bundle:
   shown. Changes the file cannot hold are listed before saving and can be
   kept in a new `.rsf` file.
 - **Spreadsheet mode via RSF.** Formulas (494 functions, `LET` and `LAMBDA`,
-  cross-sheet references, dynamic arrays), multiple worksheets (including
+  cross-sheet references, defined names, dynamic arrays), multiple worksheets (including
   Markdown/JSON/YAML/plain-text worksheets), cell formatting, merged cells,
   tables, links, comments, and in-file version history with restore/preview.
 - **Rules for cells.** Data validation (lists, also from cells, limits, and

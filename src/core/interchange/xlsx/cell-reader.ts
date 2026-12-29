@@ -13,7 +13,7 @@ import type { RsfDocument } from '../../rsf/document';
 import type { Worksheet } from '../../workbook/worksheet';
 import type { Area } from './area';
 import { literalFormulaValue } from './cell-input';
-import { type FormulaScope, translateFormula } from './read/formula';
+import { type FormulaScope, translateFormula, withoutNames } from './read/formula';
 
 const EMPTY: FormulaValue = { type: 'empty' };
 
@@ -78,7 +78,7 @@ export function readOperand(
   if (text === undefined || text.trim() === '') {
     return null;
   }
-  const translated = translateFormula(text.trim().replace(/^=/, ''), scope, 0, 0);
+  const translated = translateFormula(text.trim().replace(/^=/, ''), withoutNames(scope), 0, 0);
   const parsed = translated.ok ? parseFormula(translated.src) : null;
   if (!parsed?.ok) {
     return null;

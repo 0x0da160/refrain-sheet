@@ -56,6 +56,13 @@ export type AstNode =
   | { kind: 'single'; operand: AstNode }
   /** A variable of `LET` or `LAMBDA`, by its name in upper case. */
   | { kind: 'name'; name: string }
+  /**
+   * A name the formula does not explain: one of the workbook's (`./names.ts`),
+   * of the worksheet `sheet` where that is written, or a function the app does
+   * not have. What it stands for takes its place before the formula is worked
+   * out; only a `LAMBDA` that calls itself keeps it, with itself as `value`.
+   */
+  | { kind: 'named'; name: string; sheet?: string; value?: AstNode }
   | { kind: 'let'; names: string[]; values: AstNode[]; body: AstNode }
   | { kind: 'lambda'; params: Parameter[]; body: AstNode }
   /** A function by its name alone, where a `LAMBDA` is asked for (`BYROW(A1:C3,SUM)`). */
@@ -104,5 +111,33 @@ export function partsOf(ast: AstNode): readonly AstNode[] {
       return [ast.fn, ...ast.args];
     default:
       return [];
+  }
+}
+
+/** `ast` made of other `parts`, which are as many and in the order {@link partsOf} gives them in. */
+export function withParts(ast: AstNode, parts: readonly AstNode[]): AstNode {
+  switch (ast.kind) {
+    case 'unary':
+    case 'single':
+      return { ...ast, operand: parts[0] };
+    case 'binary':
+    case 'intersection':
+      return { ...ast, left: parts[0], right: parts[1] };
+    case 'call':
+      return { ...ast, args: [...parts] };
+    case 'union':
+      return { ...ast, parts: [...parts] };
+    case 'span':
+      return { ...ast, from: parts[0], to: parts[1] };
+    case 'spill':
+      return { ...ast, anchor: parts[0] };
+    case 'let':
+      return { ...ast, values: parts.slice(0, -1), body: parts[parts.length - 1] };
+    case 'lambda':
+      return { ...ast, body: parts[0] };
+    case 'apply':
+      return { ...ast, fn: parts[0], args: parts.slice(1) };
+    default:
+      return ast; // the cells of `sheets` are written out, and nothing else has parts
   }
 }

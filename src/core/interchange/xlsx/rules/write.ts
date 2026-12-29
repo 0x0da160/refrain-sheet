@@ -6,7 +6,7 @@ import { areasOf, type RangedRule } from '../../../workbook/rules/area';
 import { type Operand, operandValue } from '../../../workbook/rules/operand';
 import { type Area, LAST_ROW } from '../area';
 import { FIRST_DAY } from '../days-1904';
-import { MAX_LITERAL_LENGTH } from '../write/formula';
+import { type FileNames, MAX_LITERAL_LENGTH, storedFormula } from '../write/formula';
 
 /** The cells a rule is for, those the worksheet does not have yet included. */
 export const areasInFile = (own: RangedRule): Area[] =>
@@ -66,8 +66,8 @@ const namesOther = (ast: AstNode, key: string): boolean =>
 
 /** What writing the formulas of a rule takes of the file it goes into. */
 export interface FormulaTarget {
-  /** A formula as the file stores it, or null when it cannot hold it. */
-  stored(formula: string): string | null;
+  /** What its formulas may refer to there. */
+  names: FileNames;
   /** The name of the worksheet the rule is on. */
   sheet: string;
   /** Only for a file that counts its days from 1904: whether the numbers in the cells of a range stand for days. */
@@ -102,8 +102,9 @@ export class OperandWriter {
   }
 
   formula(formula: string): string {
-    const parsed = parseFormula(formula);
-    const stored = parsed.ok && isAllowed(parsed.ast) ? this.target.stored(formula) : null;
+    const { names } = this.target;
+    const parsed = parseFormula(formula, names.isName);
+    const stored = parsed.ok && isAllowed(parsed.ast) ? storedFormula(formula, names) : null;
     if (!parsed.ok || stored === null) {
       throw new Unwritable();
     }

@@ -143,7 +143,12 @@ ordinary to the TypeScript reader; without WebAssembly that one reads all.
 - **Dates typed into cells are written as dates**: a serial number in a cell
   with a date format (`typedSerial`), both by an export and by saving into the
   opened file.
-- **Defined names, tables and shared formulas** are written out: a name or a
+- **Defined names** come in as those of the workbook
+  (`src/core/interchange/xlsx/read/names.ts`), and formulas, rules and lists keep
+  them. Those the format has for itself (`_xlnm.Print_Area`) are the settings they
+  stand for. A name of a macro, another file or cells that are gone is left out;
+  a formula with one is written out, or comes in as its result.
+- **Tables and shared formulas** are written out: a
   part of a table (`Sales[Qty]`, or `[@Qty]` in the table itself) becomes the
   range it stands for, and a shared formula the formula of each cell. A range
   where a formula takes one value (`A:A*2`) becomes the cell it means there,
@@ -412,6 +417,14 @@ themes.
   has room for 65,530 links on a worksheet, addresses of 2,079 characters and
   notes of 255; what is past that is listed. See
   [../ui/links-in-cells.md](../ui/links-in-cells.md).
+- **Defined names** are written as a difference as well
+  (`src/core/interchange/xlsx/patch/names.ts`): only the elements of names that
+  were added, changed or deleted are, and the formulas that use them. A name that
+  was deleted or renamed, but that a chart, a control, a pivot table or a formula
+  the app shows only the result of still uses, stays in the file
+  (`src/core/interchange/xlsx/patch/name-uses.ts`), and this is listed. So is a
+  name whose definition other applications cannot read: it is not written, and
+  formulas with it are saved as their results.
 - **Tables** of the file keep their part and move with their rows and columns
   (`src/core/interchange/xlsx/move/table.ts`). One the user made larger or
   smaller, moved or took away is changed there too (`xlsx/table-moves.ts`), and

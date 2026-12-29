@@ -941,6 +941,33 @@ export const STATES = [
     },
   },
   {
+    id: 'defined-names',
+    group: 'dialogs',
+    title: 'Panel of the defined names: one being changed, and three in the list',
+    doc: 'rsf',
+    act: async (app) => {
+      await app.command('insert.names');
+      const field = (name) => app.page.locator(`#defined-name${name}`);
+      const submit = '.side-panel .dialog-buttons button.primary:visible';
+      for (const [name, meaning, comment] of [
+        ['Price', '=$D$2:$D$7', 'Yen, before tax'],
+        ['Tax_rate', '10%', ''],
+        ['Row_total', '=C2*D2', ''],
+      ]) {
+        await field('').fill(name);
+        await field('-meaning').fill(meaning);
+        await field('-comment').fill(comment);
+        await app.click(submit);
+        await app.page.locator('.side-panel .choice-name', { hasText: name }).waitFor();
+      }
+      await app.page
+        .locator('.side-panel .choice', { hasText: 'Row_total' })
+        .locator('button')
+        .first()
+        .click();
+    },
+  },
+  {
     id: 'chart-arranged',
     group: 'dialogs',
     title: 'Chart of bars that lie in stacks, each a share of its row, with the legend at the top',

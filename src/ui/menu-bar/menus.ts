@@ -246,7 +246,7 @@ export function linkItems(): MenuItemDef[] {
   ];
 }
 
-/** Insert: what is added to the sheet — rows and columns, tables, shapes, pictures, charts, comments, links. */
+/** Insert: what is added to the sheet — rows and columns, tables, shapes, pictures, charts, comments, links, names. */
 function insertMenu(): MenuDef {
   return {
     labelKey: 'menu.insert',
@@ -278,7 +278,8 @@ function insertMenu(): MenuDef {
       'separator',
       { labelKey: 'menu.data.comment', command: 'data.comment' },
       { labelKey: 'menu.insert.cellLink', icon: Link2, submenu: linkItems() },
-      ...markdownInsertItems(),
+      { labelKey: 'menu.insert.names', command: 'insert.names' },
+      { labelKey: 'menu.markdown', icon: FilePenLine, submenu: markdownInsertItems() },
     ],
   };
 }

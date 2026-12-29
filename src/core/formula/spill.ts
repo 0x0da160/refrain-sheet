@@ -167,6 +167,7 @@ export function canSpill(ast: AstNode): boolean {
     case 'span':
     case 'spill':
     case 'name':
+    case 'named':
     case 'apply':
       return true;
     case 'let':

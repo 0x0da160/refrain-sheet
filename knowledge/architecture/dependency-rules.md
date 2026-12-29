@@ -54,6 +54,8 @@ formula/column-math.ts    the same for whole columns, by the rules of operators.
 formula/areas.ts          the cells that references, their operators and OFFSET or INDIRECT name
 formula/eval-context.ts   what a formula is evaluated against (the workbook supplies it)
 formula/range-grid.ts     worksheet ranges as grids, read once per context
+formula/names.ts          what defined names stand for, put in their place
+formula/name-change.ts, definition.ts   formulas with a name renamed; definitions as they are shown and typed
 formula/template.ts       one parsed formula for a column of filled-down copies
 formula/index.ts          the public facade re-exporting the above
       ↑

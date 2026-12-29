@@ -18,7 +18,7 @@ import type { FormulaScope } from '../read/formula';
 import type { FilteredRows } from '../hidden-change';
 import type { XlsxEditLossKind } from '../losses';
 import { daysOn } from '../days-1904';
-import { storedFormula } from '../write/formula';
+import type { FileNames } from '../write/formula';
 import { patchLinks } from '../write/links';
 import { patchMerges } from '../write/merges';
 import { areaIn, attrOf, onTag } from '../move/xml';
@@ -41,7 +41,7 @@ import type { StylePatcher } from './style';
 import type { StyleSheet } from '../read/styles';
 import type { TablesEdit } from '../table-changes';
 import type { TableCells, TableParts } from './tables';
-import type { SheetName } from './workbook';
+import type { NameInFile } from '../write/names';
 import type { BookSheet } from '../read/workbook';
 import { XmlScanner } from '../xml';
 
@@ -83,6 +83,8 @@ export interface FeatureContext {
   shown: SheetSizes;
   pictures: PictureParts;
   tables: TableParts;
+  /** What formulas on it may refer to in the file. */
+  names: FileNames;
   /** The formula of a cell as the file has it; null when it has only its result. */
   formulaAt(row: number, col: number): string | null;
   /** The name in the file of a worksheet, by its id. */
@@ -96,7 +98,7 @@ export interface FeatureChange {
   filter: FilterEffect | null;
   /** Whether the cells are fitted to a number of pages, when that changed. */
   fitted: boolean | undefined;
-  names: SheetName[];
+  names: NameInFile[];
   /** The merged cells there are now, when any of them changed. */
   merged: Area[] | null;
   /** Where the objects are in the drawing now, when any of them changed. */
@@ -118,7 +120,7 @@ export async function patchFeatures(edit: FeatureEdit, ctx: FeatureContext): Pro
     ({ top, left }: Area): void =>
       lose(kind, top, left);
   const nameInFile = (name: string): string | null => ctx.sheetName(doc.sheetByName(name)?.id ?? '');
-  const names: SheetName[] = [];
+  const names: NameInFile[] = [];
 
   if (edit.lock) {
     patchLock(tail, prefix, sheet.locked, () => lose('lock'));
@@ -152,7 +154,7 @@ export async function patchFeatures(edit: FeatureEdit, ctx: FeatureContext): Pro
       {
         ...{ prefix, index, looks: styles, language: doc.displayLanguage },
         source: { scope, styles: read, daysIn: date1904 ? daysOn(sheet) : undefined },
-        stored: (formula) => storedFormula(formula, nameInFile),
+        names: ctx.names,
       },
       lost('conditionalFormat'),
     );
@@ -162,12 +164,11 @@ export async function patchFeatures(edit: FeatureEdit, ctx: FeatureContext): Pro
     }
   }
   if (edit.validations) {
-    const stored = (formula: string): string | null => storedFormula(formula, nameInFile);
     patchValidations(
       tail,
       edit.validations,
       sheet,
-      { prefix, source: { scope, date1904 }, stored },
+      { prefix, source: { scope, date1904 }, names: ctx.names },
       lost('validation'),
     );
   }
@@ -210,10 +211,10 @@ export async function patchFeatures(edit: FeatureEdit, ctx: FeatureContext): Pro
 }
 
 /** Change what prints of the worksheet and how; returns the names that say a part of it. */
-function patchPrint(edit: FeatureEdit, ctx: FeatureContext, tail: SheetTail, prefix: string): SheetName[] {
+function patchPrint(edit: FeatureEdit, ctx: FeatureContext, tail: SheetTail, prefix: string): NameInFile[] {
   const { doc, sheet, lose } = ctx;
   const { index, fileName } = ctx.inFile;
-  const names: SheetName[] = [];
+  const names: NameInFile[] = [];
   if (edit.printArea) {
     const area = sheet.printArea && clipArea(sheet.printArea, LAST_ROW + 1, MAX_COL_INDEX + 1);
     names.push({ name: '_xlnm.Print_Area', sheet: index, formula: area && absoluteArea(fileName, area) });

@@ -118,7 +118,7 @@ export function formulaHints(
   col: number,
 ): FormulaHints | null {
   const input = sheet.getValue(row, col);
-  const parsed = isFormula(input) ? parseFormula(input) : null;
+  const parsed = isFormula(input) ? parseFormula(input, () => true) : null;
   if (!parsed?.ok) {
     return null;
   }
@@ -141,7 +141,7 @@ export function formulaHints(
       node.args.forEach(visit);
     }
   };
-  visit(parsed.ast);
+  visit(doc.names.inRule(parsed.ast, sheet.id, row, col, 0));
   return nearMatch.size + ranges.length > 0 ? { nearMatch: [...nearMatch], ranges } : null;
 }
 

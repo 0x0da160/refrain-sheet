@@ -51,6 +51,7 @@ import { heightNeeded } from '../row-fit';
 import { richItem } from './shared-strings';
 import { APP_COL_WIDTH, MAX_CELL_TEXT, points } from '../sheet/frame';
 import { type ArrayRange, readLayout, type SheetLayout } from '../sheet/layout';
+import { PivotSources } from '../patch/pivot-sources';
 import { type CellEdit, patchSheetPart } from '../patch/sheet';
 import { readGeometry } from '../sheet/geometry';
 import { MAX_COL_INDEX } from '../read/sheet';
@@ -695,6 +696,7 @@ export class EditWriter {
   async write(): Promise<Uint8Array | null> {
     const patch = new PackagePatch(this.patch.base, this.patch);
     let formulasMoved = this.moved !== null;
+    const pivots = new PivotSources(this.pack, this.book, this.sheets, this.moved?.pivots);
     for (const plan of this.plans.values()) {
       if (plan.isChart && !needsCells(plan)) {
         patchChartSheet(patch, plan);
@@ -714,6 +716,7 @@ export class EditWriter {
         isRich: (index) => this.richStrings().has(index),
         resultAt: (row, col) => this.resultAt(sheet, row, col),
         pictureNumber: (value) => this.cellPictures.numberOf(value),
+        onValue: pivots.watch(sheet),
       });
       if (!patched) {
         return null;
@@ -734,6 +737,7 @@ export class EditWriter {
     this.sheets.forEach((sheet, i) => {
       if (sheet.hidden && !this.book.sheets[i].hidden) patch.edit(this.book.sheets[i].path, unselected);
     });
+    pivots.refresh(patch, this.doc);
     if (patch.parts.size === 0) {
       return this.bytes;
     }

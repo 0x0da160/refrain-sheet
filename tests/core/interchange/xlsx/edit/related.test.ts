@@ -299,7 +299,9 @@ describe('pivot tables and slicers', () => {
   it('follow their source and their own cells', async () => {
     const file = await after(book(), insertRows(3), rename(0, 'Raw'), onPivot(insertCols(0)));
     expect(file.losses).toEqual([]);
-    expect(file.part(CACHE)).toBe(cache('ref="A1:C6" sheet="Raw"'));
+    // With another row in it, which it is to be computed with (`pivot-sources.test.ts`).
+    const own = cache('ref="A1:C6" sheet="Raw"');
+    expect(file.part(CACHE)).toBe(own.replace('Definition>', 'Definition refreshOnLoad="1">'));
     expect(file.part(TABLE)).toBe(pivot('C2:E6'));
   });
 

@@ -41,6 +41,7 @@ really is internal, rather than inventing an entry to satisfy it.
 ### Added
 
 - Password-protected .xlsx files can be opened: type the password when the app asks. Saving writes your changes into the same file, which keeps its password. The password itself is not stored.
+- When you change cells that a pivot table of an .xlsx file summarizes and save the file, Excel refreshes the pivot table the next time it opens the file. In the app the pivot table still shows the values it had.
 
 ### Fixed
 

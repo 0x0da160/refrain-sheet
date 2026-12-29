@@ -10,7 +10,7 @@
  * changed and the places are reported.
  */
 import { mergeIndex, tidyMerges } from '../../workbook/merged-cells';
-import { type Area, areaLabel, overlaps, readArea } from './area';
+import { type Area, areaLabel, areasEqual, overlaps, readArea } from './area';
 import { areaAfter, edgeAfter, NO_STEPS, pointAfter, type SheetSteps } from './axis-steps';
 import { movedCaches } from './chart/cache';
 import { FormulaMover, type SheetFate, type TableFate } from './file-refs';
@@ -18,9 +18,9 @@ import type { XlsxEditBlockKind } from './losses';
 import { movedBook } from './move/book';
 import type { CellNews } from './move/cells';
 import { anchors, linksIn, movedVml } from './move/drawing';
-import { brokenRanges, moveSheetPart } from './move/sheet';
+import { brokenRanges, keptWhole, moveSheetPart } from './move/sheet';
 import { movedFilter } from './move/sheet-elements';
-import { movedTable, type NewHeader } from './move/table';
+import { areaOfTable, movedTable, type NewHeader } from './move/table';
 import {
   about,
   areaIn,
@@ -36,6 +36,7 @@ import {
 } from './move/xml';
 import { WORKSHEET_TYPE } from './patch/chart-sheet';
 import type { PackagePatch } from './patch/package';
+import { PIVOT_SOURCES, type SourceFate } from './patch/pivot-sources';
 import { takeApart, withAttr } from './raw-xml';
 import { pivotAreas, readLayout } from './sheet/layout';
 import type { TablesNow } from './table-changes';
@@ -78,6 +79,8 @@ export interface Rearranged {
   headers: ReadonlyMap<number, readonly NewHeader[]>;
   /** Formulas with names or tables, by cell, as they are in the file now. */
   indirect: ReadonlyMap<number, ReadonlyMap<number, ReadonlyMap<number, string>>>;
+  /** What became of the sources of pivot tables that hold other cells now, by the part. */
+  pivots: ReadonlyMap<string, SourceFate>;
 }
 
 /** Rearrange the package of `patch`, or return null when it cannot be done; see {@link Report}. */
@@ -96,6 +99,7 @@ export async function rearrange(
 class Rearranging implements Rearranged {
   readonly headers = new Map<number, NewHeader[]>();
   readonly indirect = new Map<number, Map<number, Map<number, string>>>();
+  readonly pivots = new Map<string, SourceFate>();
   private readonly tables = new Map<number, TableMove[]>();
   private readonly spilled = new Map<number, readonly Area[]>();
   private readonly tableFates = new Map<string, TableFate>();
@@ -336,24 +340,50 @@ class Rearranging implements Rearranged {
       if (rel.type === 'chartsheet' && !rel.external) {
         this.moveRelated(rel.target, moves);
       } else if (rel.type === 'pivotcachedefinition' && !rel.external && patch.base.has(rel.target)) {
-        patch.edit(rel.target, (xml) => this.movedCache(xml));
+        patch.edit(rel.target, (xml) => this.movedCache(rel.target, xml));
       }
     }
   }
 
-  /** Where the data of a pivot table is. */
-  private movedCache(xml: string): string {
+  /** Where the data of the pivot tables with the cache `xml`, in `part`, is. */
+  private movedCache(part: string, xml: string): string {
+    const found = (fate: SourceFate): unknown =>
+      this.pivots.get(part) !== 'lost' && this.pivots.set(part, fate);
     return mapTags(xml, (name, own) => {
-      const tag = name === 'worksheetSource' ? this.untabled(own) : own;
-      const sheet = name === 'worksheetSource' && attrOf(tag, 'id') === null ? attrOf(tag, 'sheet') : null;
+      if (!PIVOT_SOURCES.includes(name) || attrOf(own, 'id') !== null) {
+        return own;
+      }
+      if (this.hasOtherCells(attrOf(own, 'name')?.toLowerCase())) found('changed');
+      const tag = this.untabled(own);
+      const [sheet, ref] = [attrOf(tag, 'sheet'), attrOf(tag, 'ref')];
       const fate = sheet === null ? undefined : this.fates.get(sheet.toLowerCase());
       if (!fate || fate.name === null) {
         return tag;
       }
-      const ref = attrOf(tag, 'ref');
       const now = ref === null ? null : rangesAfter(fate.steps, ref);
+      const area = readArea(ref ?? undefined);
+      if (area && !keptWhole(fate.steps, area)) found('changed');
+      if (area && now === null) found('lost');
       const placed = now === null || now === ref ? tag : withAttr(tag, 'ref', now);
       return fate.name === sheet ? placed : withAttr(placed, 'sheet', fate.name);
+    });
+  }
+
+  /** Whether the file's table called `name` is over other cells now than the ones it had, wherever these went. */
+  private hasOtherCells(name: string | undefined): boolean {
+    return [...this.tables].some(([place, moves]) => {
+      const { steps } = this.places[place];
+      return moves.some(({ table, plan }) => {
+        const own = plan.name === name ? areaOfTable(table, steps) : null;
+        const isSame =
+          own &&
+          plan.area &&
+          keptWhole(steps, table.area) &&
+          areasEqual(own, plan.area) &&
+          plan.headerRows === table.headerRows &&
+          plan.totalRows === table.totalRows;
+        return own !== null && !isSame;
+      });
     });
   }
 

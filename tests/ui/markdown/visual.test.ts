@@ -36,9 +36,8 @@ function last(changes: string[]): string {
 }
 
 function blocks(visual: MarkdownVisualEditor): HTMLElement[] {
-  return Array.from(
-    visual.element.querySelectorAll(':scope > .markdown-visual-row > .markdown-visual-block'),
-  ) as HTMLElement[];
+  // A table stands in a frame inside its row.
+  return Array.from(visual.element.querySelectorAll('.markdown-visual-row .markdown-visual-block'));
 }
 
 function caretIn(node: Node, offset: number): void {
@@ -174,14 +173,47 @@ describe('MarkdownVisualEditor', () => {
 
   describe('block tools', () => {
     const tool = (visual: MarkdownVisualEditor, index: number, action: string): HTMLButtonElement =>
-      blocks(visual)[index].parentElement!.querySelector<HTMLButtonElement>(`.markdown-block-${action}`)!;
+      blocks(visual)
+        [index].closest('.markdown-visual-row')!
+        .querySelector<HTMLButtonElement>(`.markdown-block-${action}`)!;
 
     it('labels each tool and keeps it out of the editable text', () => {
       const { visual } = editor();
-      const tools = blocks(visual)[1].parentElement!.querySelector<HTMLElement>('.markdown-block-tools')!;
+      const tools = blocks(visual)[1]
+        .closest('.markdown-visual-row')!
+        .querySelector<HTMLElement>('.markdown-block-tools')!;
       expect(tools.getAttribute('contenteditable')).toBe('false');
       expect(tool(visual, 1, 'up').getAttribute('aria-label')).toBe('Move Block Up');
       expect(tool(visual, 1, 'delete').getAttribute('aria-label')).toBe('Delete Block');
+    });
+
+    it('offers copying on every block but a rule, and the tools of a table on a table', () => {
+      const { visual } = editor('Text\n\n---\n\n| a |\n|---|');
+      const names = (index: number): string[] =>
+        [...blocks(visual)[index].closest('.markdown-visual-row')!.querySelectorAll('button')]
+          .map((button) => button.getAttribute('aria-label') ?? '')
+          .filter((name) => !/Move|Add|Delete/.test(name));
+      expect(names(0)).toEqual(['Copy Block…']);
+      expect(names(1)).toEqual([]);
+      expect(names(2)).toEqual(['Copy Table…', 'Table View…', 'Table Rows & Columns…']);
+    });
+
+    it('picks the block of a pressed tool, as it is now', () => {
+      const { visual } = editor();
+      const onTool = vi.fn();
+      visual.onTool = onTool;
+      type(blocks(visual)[3].querySelector('td')!, '2');
+      tool(visual, 3, 'copy').click();
+      expect(onTool).toHaveBeenCalledWith('markdown.copyAs', tool(visual, 3, 'copy'));
+      const picked = visual.pickedBlock()!;
+      expect(picked.block.type).toBe('table');
+      expect(picked.source).toBe('| a |\n| --- |\n| 2 |');
+      // The empty paragraph at the end has nothing to copy, and a new document has no picked block.
+      blocks(visual)[4].dispatchEvent(new Event('pointerdown', { bubbles: true }));
+      expect(visual.pickedBlock()).toBeNull();
+      tool(visual, 1, 'copy').click();
+      visual.load('Other');
+      expect(visual.pickedBlock()).toBeNull();
     });
 
     it('moves a block down and up, keeping every other line', () => {
@@ -480,7 +512,9 @@ describe('MarkdownVisualEditor: YAML frontmatter', () => {
   const FRONT = '---\ntitle: Hello\ntags: [a, b]\n---';
   const DOC = `${FRONT}\n\n# Title\n\nFirst *para*.`;
   const tool = (visual: MarkdownVisualEditor, index: number, action: string): HTMLButtonElement =>
-    blocks(visual)[index].parentElement!.querySelector<HTMLButtonElement>(`.markdown-block-${action}`)!;
+    blocks(visual)
+      [index].closest('.markdown-visual-row')!
+      .querySelector<HTMLButtonElement>(`.markdown-block-${action}`)!;
   const frontmatterOf = (visual: MarkdownVisualEditor): HTMLDetailsElement =>
     visual.element.firstElementChild as HTMLDetailsElement;
 

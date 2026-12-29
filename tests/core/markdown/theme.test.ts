@@ -9,6 +9,8 @@ import {
   contrastRatio,
   lowContrastPairs,
   markdownLineMeasures,
+  markdownMeasure,
+  ownMarkdownWidth,
   MARKDOWN_COLOR_ROLES,
   MARKDOWN_CONTRAST_PAIRS,
   MARKDOWN_THEME_FILE_TYPE,
@@ -113,6 +115,25 @@ describe('line spacing', () => {
       expect(narrow.lineHeight).toBeGreaterThanOrEqual(min);
     }
     expect(markdownLineMeasures({ lineHeight: min, spacing: 1 }, 'narrow').lineHeight).toBe(min);
+  });
+});
+
+describe('text width', () => {
+  const theme = builtInMarkdownTheme('standard');
+
+  it('is the theme’s own line, a named width, the whole view, or a length of the reader’s own', () => {
+    expect(markdownMeasure(theme, 'standard')).toBe(theme.measure);
+    expect(markdownMeasure(theme, 'narrow')).toBeLessThan(theme.measure);
+    expect(markdownMeasure(theme, 'wide')).toBeGreaterThan(theme.measure);
+    expect(markdownMeasure(theme, 'full')).toBe(0);
+    expect(markdownMeasure(theme, 50)).toBe(50);
+  });
+
+  it('stays within what a theme can have, to half a character', () => {
+    const { min, max } = MARKDOWN_THEME_RANGES.measure;
+    expect(ownMarkdownWidth(1)).toBe(min);
+    expect(ownMarkdownWidth(10_000)).toBe(max);
+    expect(ownMarkdownWidth(50.3)).toBe(50.5);
   });
 });
 

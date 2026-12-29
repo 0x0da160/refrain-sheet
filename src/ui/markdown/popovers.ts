@@ -8,7 +8,12 @@
  *   (`MARKDOWN_BLOCK_KINDS`). Up and Down move between them; picking one
  *   closes the list.
  * - View > Markdown > Line Spacing…: narrow, standard or wide
- *   (`MARKDOWN_LINE_SPACINGS`), in the same kind of list.
+ *   (`MARKDOWN_LINE_SPACINGS`), in the same kind of list. Text Width… is one
+ *   too, with the width that was set by dragging, when there is one.
+ * - View > Markdown > Table View…: whether wide tables are fitted or scrolled,
+ *   and one of them in a window of its own.
+ * - Edit > Copy As > Copy Table or Document As…, also a block's own tool: what
+ *   to copy, and as what.
  * - Format > Markdown > Table Rows & Columns…, also a table's own tool: what
  *   can be added beside the caret's cell, or deleted.
  * - Insert > Link…: the address for the selected text, with Remove Link when
@@ -20,7 +25,15 @@
  */
 import { MARKDOWN_BLOCK_KINDS, type MarkdownBlockKind } from '../../core/markdown/block-kinds';
 import { isSafeMarkdownUrl } from '../../core/markdown';
-import { MARKDOWN_LINE_SPACINGS, type MarkdownLineSpacing } from '../../core/markdown/theme';
+import {
+  MARKDOWN_LINE_SPACINGS,
+  MARKDOWN_TABLE_VIEWS,
+  MARKDOWN_TEXT_WIDTHS,
+  type MarkdownLineSpacing,
+  type MarkdownTableView,
+  type MarkdownTextWidth,
+} from '../../core/markdown/theme';
+import type { MarkdownCopyChoice } from '../../app/ports/ui-port';
 import type { CommandId } from '../../app/commands';
 import {
   canEditTable,
@@ -37,6 +50,7 @@ import { ICON_BY_COMMAND } from '../command-icons';
 import { createIcon } from '../icon';
 import type { PopupPlacement } from '../popup';
 import { partButton } from '../components/button';
+import { setTooltip } from '../tooltip';
 
 /** Where a popover opens when no toolbar button asked: under the top of the Markdown sheet. */
 function sheetPlacement(): PopupPlacement {
@@ -66,6 +80,11 @@ function openMarkdownPopover(
   });
 }
 
+/** The name of a command, without the dots that say it opens this list. */
+function withoutDots(labelKey: string): string {
+  return t(labelKey).replace('…', '');
+}
+
 /** Up and Down move among the `options` of `list` that can be chosen. */
 function moveWithArrows(list: HTMLElement, options: HTMLButtonElement[]): void {
   list.addEventListener('keydown', (event) => {
@@ -84,13 +103,23 @@ interface ListChoice<T> {
   value: T;
   label: string;
   className?: string;
+  /** Something to do rather than one of the choices: it is never marked as the current one. */
+  action?: boolean;
+  /** Why it cannot be picked now: it is greyed, and says so on hover. */
+  refused?: string | null;
+}
+
+/** Choices set apart from the ones before them, under a name of their own when they have one. */
+interface ListGroup<T> {
+  heading?: string;
+  choices: ReadonlyArray<ListChoice<T>>;
 }
 
 /** A small list with the current choice marked; picking one closes it. Null: closed with no choice. */
-function chooseFromList<T>(
+function chooseFromGroups<T>(
   label: string,
   className: string,
-  choices: ReadonlyArray<ListChoice<T>>,
+  groups: ReadonlyArray<ListGroup<T>>,
   current: T | null,
 ): Promise<T | null> {
   let chosen: T | null = null;
@@ -98,28 +127,61 @@ function chooseFromList<T>(
     label,
     className,
     (root, close) => {
-      const options = choices.map((choice) => {
+      const options: HTMLButtonElement[] = [];
+      const optionOf = (choice: ListChoice<T>): HTMLButtonElement => {
         const option = partButton('item', {
           className: choice.className,
           text: choice.label,
-          attrs: { role: 'menuitemradio', 'aria-checked': String(choice.value === current) },
+          attrs: choice.action
+            ? { role: 'menuitem' }
+            : { role: 'menuitemradio', 'aria-checked': String(choice.value === current) },
         });
+        if (choice.refused) {
+          option.disabled = true;
+          setTooltip(option, choice.refused);
+        }
         option.addEventListener('click', () => {
           chosen = choice.value;
           close();
         });
+        options.push(option);
         return option;
+      };
+      const list = el('div', { attrs: { role: 'menu', 'aria-label': label } });
+      groups.forEach(({ heading, choices }, i) => {
+        if (i > 0) {
+          list.append(el('hr', { className: 'menu-separator' }));
+        }
+        list.append(
+          el('div', { attrs: { role: 'group', ...(heading ? { 'aria-label': heading } : {}) } }, [
+            ...(heading
+              ? [el('div', { className: 'menu-heading', text: heading, attrs: { 'aria-hidden': 'true' } })]
+              : []),
+            ...choices.map(optionOf),
+          ]),
+        );
       });
-      const list = el('div', { attrs: { role: 'menu', 'aria-label': label } }, options);
       moveWithArrows(list, options);
       root.append(list);
       // The keyboard goes to the current choice (or the first), so Up/Down and Enter work at once.
       queueMicrotask(() =>
-        (options.find((o) => o.getAttribute('aria-checked') === 'true') ?? options[0]).focus(),
+        (
+          options.find((o) => o.getAttribute('aria-checked') === 'true') ?? options.find((o) => !o.disabled)
+        )?.focus(),
       );
     },
     'list',
   ).then(() => chosen);
+}
+
+/** {@link chooseFromGroups} for a list in one piece. */
+function chooseFromList<T>(
+  label: string,
+  className: string,
+  choices: ReadonlyArray<ListChoice<T>>,
+  current: T | null,
+): Promise<T | null> {
+  return chooseFromGroups(label, className, [{ choices }], current);
 }
 
 export function chooseMarkdownBlockKind(
@@ -149,6 +211,103 @@ export function chooseMarkdownLineSpacing(current: MarkdownLineSpacing): Promise
   );
 }
 
+/** The name of a text width: the length of one set by dragging, in characters. */
+export function markdownTextWidthName(width: MarkdownTextWidth): string {
+  return typeof width === 'number'
+    ? t('dialog.markdownTheme.measureValue', { count: width })
+    : t(`menu.markdown.textWidth.${width}`);
+}
+
+export function chooseMarkdownTextWidth(current: MarkdownTextWidth): Promise<MarkdownTextWidth | null> {
+  return chooseFromGroups<MarkdownTextWidth | 'reset'>(
+    withoutDots('menu.markdown.textWidth'),
+    'markdown-width-popover',
+    [
+      {
+        choices: [
+          ...MARKDOWN_TEXT_WIDTHS.map((width) => ({ value: width, label: markdownTextWidthName(width) })),
+          ...(typeof current === 'number'
+            ? [
+                {
+                  value: current,
+                  label: t('menu.markdown.textWidth.own', { width: markdownTextWidthName(current) }),
+                },
+              ]
+            : []),
+        ],
+      },
+      {
+        choices: [
+          {
+            value: 'reset',
+            label: t('menu.markdown.textWidth.reset'),
+            action: true,
+            refused: current === 'standard' ? t('menu.markdown.textWidth.isStandard') : null,
+          },
+        ],
+      },
+    ],
+    current,
+  ).then((chosen) => (chosen === 'reset' ? 'standard' : chosen));
+}
+
+export function chooseMarkdownTableView(
+  current: MarkdownTableView,
+  canEnlarge: boolean,
+): Promise<MarkdownTableView | 'enlarge' | null> {
+  return chooseFromGroups<MarkdownTableView | 'enlarge'>(
+    withoutDots('menu.markdown.tableView'),
+    'markdown-table-view-popover',
+    [
+      {
+        heading: t('menu.markdown.tableView.wide'),
+        choices: MARKDOWN_TABLE_VIEWS.map((view) => ({
+          value: view,
+          label: t(`menu.markdown.tableView.${view}`),
+        })),
+      },
+      {
+        heading: t('menu.markdown.copyAs.table'),
+        choices: [
+          {
+            value: 'enlarge',
+            label: t('menu.markdown.tableView.enlarge'),
+            action: true,
+            refused: canEnlarge ? null : t('menu.markdown.noTableTooltip'),
+          },
+        ],
+      },
+    ],
+    current,
+  );
+}
+
+const COPY_FORMATS = ['formatted', 'markdown', 'backlog'] as const;
+
+export function chooseMarkdownCopy(picked: 'table' | 'text' | null): Promise<MarkdownCopyChoice | null> {
+  const group = (
+    scope: MarkdownCopyChoice['scope'],
+    what: 'table' | 'text' | 'document',
+  ): ListGroup<MarkdownCopyChoice> => ({
+    heading: t(`menu.markdown.copyAs.${what}`),
+    choices: COPY_FORMATS.map((format) => ({
+      value: { scope, format },
+      label: t(
+        format === 'formatted' && what === 'table'
+          ? 'menu.markdown.copyAs.cells'
+          : `menu.markdown.copyAs.${format}`,
+      ),
+      action: true,
+    })),
+  });
+  return chooseFromGroups(
+    withoutDots('menu.markdown.copyAs'),
+    'markdown-copy-popover',
+    [...(picked === null ? [] : [group('block', picked)]), group('document', 'document')],
+    null,
+  );
+}
+
 /** What can be done beside a cell of a table, with the names and icons of the same commands of a sheet. */
 const TABLE_EDITS: ReadonlyArray<{ edit: MarkdownTableEdit; command: CommandId; labelKey: string }> = [
   { edit: 'rowAbove', command: 'sheet.insertRowAbove', labelKey: 'menu.sheet.insertRowAbove' },
@@ -161,7 +320,7 @@ const TABLE_EDITS: ReadonlyArray<{ edit: MarkdownTableEdit; command: CommandId; 
 
 export function chooseMarkdownTableEdit(place: MarkdownTablePlace): Promise<MarkdownTableEdit | null> {
   let chosen: MarkdownTableEdit | null = null;
-  const label = t('menu.markdown.rowsAndColumns').replace('…', '');
+  const label = withoutDots('menu.markdown.rowsAndColumns');
   return openMarkdownPopover(
     label,
     'markdown-table-popover',

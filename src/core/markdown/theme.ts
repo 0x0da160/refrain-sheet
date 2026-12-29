@@ -152,6 +152,41 @@ export function markdownLineMeasures(
   };
 }
 
+/**
+ * How wide the text is, whichever theme is chosen: a reading preference, like
+ * the line spacing. `standard` is the theme's own line, `full` fills the view,
+ * and a number is a width of the reader's own, in full-width characters.
+ */
+export const MARKDOWN_TEXT_WIDTHS = ['narrow', 'standard', 'wide', 'full'] as const;
+export type MarkdownTextWidth = (typeof MARKDOWN_TEXT_WIDTHS)[number] | number;
+
+/** The two named widths that are a length of their own, in full-width characters. */
+const MARKDOWN_NAMED_WIDTHS = { narrow: 32, wide: 72 } as const;
+
+/** A width of the reader's own: within the lengths a theme can have, to half a character. */
+export function ownMarkdownWidth(characters: number): number {
+  const { min, max } = MARKDOWN_THEME_RANGES.measure;
+  return Math.round(Math.min(max, Math.max(min, characters)) * 2) / 2;
+}
+
+/** The longest line, in full-width characters, of `theme` at `width`; 0 fills the view, as in a theme. */
+export function markdownMeasure(
+  theme: Pick<MarkdownThemeSettings, 'measure'>,
+  width: MarkdownTextWidth,
+): number {
+  if (typeof width === 'number') {
+    return ownMarkdownWidth(width);
+  }
+  return width === 'standard' ? theme.measure : width === 'full' ? 0 : MARKDOWN_NAMED_WIDTHS[width];
+}
+
+/**
+ * How a table wider than the text is shown: its columns narrowed to fit, or
+ * the table let run on and scrolled sideways.
+ */
+export const MARKDOWN_TABLE_VIEWS = ['fit', 'scroll'] as const;
+export type MarkdownTableView = (typeof MARKDOWN_TABLE_VIEWS)[number];
+
 /** The built-in themes, in the order the menu lists them. */
 export const BUILT_IN_MARKDOWN_THEMES = ['standard', 'compact', 'docs', 'book', 'contrast'] as const;
 export type BuiltInMarkdownTheme = (typeof BUILT_IN_MARKDOWN_THEMES)[number];

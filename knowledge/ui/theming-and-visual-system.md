@@ -1,7 +1,7 @@
 ---
 type: ui-concept
 title: Theming and the visual system
-description: System/Light/Dark/Hybrid themes, live prefers-color-scheme tracking, the Markdown display themes and their editor, spreadsheet font choice, vertical text centering, the automatic alignment of numbers and dates, and conditional row-height wrapping.
+description: System/Light/Dark/Hybrid themes, live prefers-color-scheme tracking, the Markdown display themes and their editor, the width of a Markdown document's text and tables, spreadsheet font choice, vertical text centering, the automatic alignment of numbers and dates, and conditional row-height wrapping.
 sources:
   - resource: ../../src/app/theme.ts
   - resource: ../../CHANGELOG.md
@@ -14,6 +14,10 @@ sources:
   - resource: ../../src/core/markdown/theme.ts
   - resource: ../../src/app/markdown-theme.ts
   - resource: ../../src/styles/markdown-themes.css
+  - resource: ../../src/styles/document-widths.css
+  - resource: ../../src/core/markdown/table-columns.ts
+  - resource: ../../src/ui/markdown/table-layout.ts
+  - resource: ../../src/ui/markdown/width-handles.ts
   - resource: ../../src/ui/dialogs/markdown-theme-editor.ts
 status: stable
 generated:
@@ -278,6 +282,49 @@ stays when the theme changes, and is in no theme file. `markdownLineMeasures`
 never under 1.2) and its gaps (×0.6 or ×1.4), and table cells with them.
 Standard is the theme as it is. Headings and code blocks keep their own line
 heights.
+
+**Text width** (View > Markdown > Text Width…, and the toolbar) is another
+reader's choice, kept the same way: the theme's own line (Standard), 32 or 72
+full-width characters (Narrow, Wide), all of the view (Full Width), or a length
+of the reader's own, set by dragging either edge of the text
+(`src/ui/markdown/width-handles.ts`). The text stays centred, so both edges
+move. A double-click on an edge, and Reset to Standard in the list, go back to
+the theme's own. The right edge takes the keyboard: Left and Right change the
+width, Home and End go to the narrowest and to all of the view. The edges show
+while the pointer is over the view, and always where nothing hovers; on a phone
+the text always fills the screen, and the command says so. Only the formatted
+view follows this. The preview is a panel with an edge of its own to drag.
+
+**Tables in the formatted view** get their columns from
+`src/core/markdown/table-columns.ts`; `src/ui/markdown/table-layout.ts` measures
+the text and writes the result as `<col>`s. A table that fits as it is stays
+the browser's. For a wider one the browser's own rule fails in Japanese: it
+goes by the longest line and may break between any two characters, so a short
+label beside a long column ends up one character wide. Finding the widths that
+make a table shortest is NP-hard once cells hold text (Anderson and Sobti,
+1999), so the widths follow the area approximation of Hurst, Marriott and
+Moulder (2005): in proportion to the square root of a column's amount of text,
+between a width that can be read and the one at which nothing in it wraps. It
+is a formula, not a search, so typing or dragging moves the columns a little
+and never makes them jump.
+
+- Table View… (above a table, on the toolbar and in View > Markdown) has two
+  ways to show all wide tables, kept in this browser's storage: **fit** them to
+  the text (the usual one), or let each column have its text up to 30 em and
+  **scroll** the table sideways. **Enlarge in a Window** is something done to
+  one table, not a way to show them: it opens the table, to read only, as large
+  as the screen allows (`src/ui/markdown/table-window.ts`).
+- Each table stands in a frame that scrolls it. When even the narrowest widths
+  that can be read do not fit, a fitted table scrolls there too, so the document
+  itself never scrolls sideways, on a phone either. A soft edge shows on the
+  side where there is more.
+- A table of more than 150 rows is the exception while it can be edited: its
+  frame does not scroll and the whole view does. Chrome gets slower with the
+  square of the rows when a scrolled box holds the caret
+  (`MOST_ROWS_SCROLLED`).
+- Only the rows that decide the widths are laid out to measure them, in a copy
+  that is never seen, so typing in a long table stays fast.
+- With wrap off (Alt+Z), every cell stays on one line and tables scroll.
 
 **The editor** (View > Markdown > Edit Display Themes…,
 `src/ui/dialogs/markdown-theme-editor.ts`) is a side panel (D-46): each

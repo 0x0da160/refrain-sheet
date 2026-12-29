@@ -15,6 +15,7 @@
  * the app's catalogs.
  */
 import { columnLabel } from '../formula/refs';
+import { escapeHtml } from '../html-escape';
 import {
   changeRecordJson,
   subtleCrypto,
@@ -97,19 +98,6 @@ export interface ChangeRecordPageText {
 /** Markup built here from fixed strings and escaped text, never from a raw value. */
 interface Html {
   readonly html: string;
-}
-
-const HTML_ESCAPES: Record<string, string> = {
-  '&': '&amp;',
-  '<': '&lt;',
-  '>': '&gt;',
-  '"': '&quot;',
-  "'": '&#39;',
-};
-
-/** `text` as HTML text or an attribute value: the five characters with a meaning in markup as references. */
-export function escapeHtml(text: string): string {
-  return text.replace(/[&<>"']/g, (ch) => HTML_ESCAPES[ch]);
 }
 
 /** `value` as the text of a `<script type="application/json">` block: `<`, `>` and `&` as JSON escapes, so nothing in it ends the block. */

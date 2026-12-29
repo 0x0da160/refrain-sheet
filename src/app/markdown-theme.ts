@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MIT
 /**
  * The Markdown sheet's display theme: which theme is chosen, the user's own
- * themes, and the line spacing any theme is shown at. Per-browser preferences
+ * themes, and what any theme is shown with: the line spacing, the width of the
+ * text and how wide tables are shown. Per-browser preferences
  * kept in `localStorage` only, never in a file: they change how Markdown is
  * shown, not the Markdown text. The themes themselves (built-in settings,
  * validation, the theme file format) are `src/core/markdown/theme.ts`.
@@ -12,9 +13,13 @@ import {
   cleanThemeName,
   isBuiltInMarkdownTheme,
   isMarkdownLineSpacing,
+  MARKDOWN_TEXT_WIDTHS,
+  ownMarkdownWidth,
   readThemeSettings,
   type BuiltInMarkdownTheme,
   type MarkdownLineSpacing,
+  type MarkdownTableView,
+  type MarkdownTextWidth,
   type MarkdownThemeSettings,
   type MarkdownThemeSpec,
 } from '../core/markdown/theme';
@@ -24,6 +29,8 @@ import { safeStorageGet, safeStorageRemove, safeStorageSet } from './storage';
 const KEY = 'refrain-csv-html.markdownTheme';
 const USER_THEMES_KEY = 'refrain-csv-html.markdownThemes';
 const LINE_SPACING_KEY = 'refrain-csv-html.markdownLineSpacing';
+const TEXT_WIDTH_KEY = 'refrain-csv-html.markdownTextWidth';
+const TABLE_VIEW_KEY = 'refrain-csv-html.markdownTableView';
 
 /** The most themes of their own a user keeps; importing or creating more is refused. */
 export const MAX_USER_MARKDOWN_THEMES = 50;
@@ -137,6 +144,37 @@ export function setMarkdownLineSpacing(spacing: MarkdownLineSpacing): void {
     safeStorageRemove(LINE_SPACING_KEY);
   } else {
     safeStorageSet(LINE_SPACING_KEY, spacing);
+  }
+}
+
+/** The chosen width of the text; the theme's own when none is chosen. */
+export function getMarkdownTextWidth(): MarkdownTextWidth {
+  const stored = safeStorageGet(TEXT_WIDTH_KEY) ?? '';
+  const named = MARKDOWN_TEXT_WIDTHS.find((width) => width === stored);
+  const own = Number.parseFloat(stored);
+  return named ?? (Number.isFinite(own) ? ownMarkdownWidth(own) : 'standard');
+}
+
+/** Choose a width of the text; the theme's own is stored as no choice. */
+export function setMarkdownTextWidth(width: MarkdownTextWidth): void {
+  if (width === 'standard') {
+    safeStorageRemove(TEXT_WIDTH_KEY);
+  } else {
+    safeStorageSet(TEXT_WIDTH_KEY, String(width));
+  }
+}
+
+/** How a table wider than the text is shown; fitted to it when nothing is chosen. */
+export function getMarkdownTableView(): MarkdownTableView {
+  return safeStorageGet(TABLE_VIEW_KEY) === 'scroll' ? 'scroll' : 'fit';
+}
+
+/** Choose how a wide table is shown; fitting is stored as no choice. */
+export function setMarkdownTableView(view: MarkdownTableView): void {
+  if (view === 'fit') {
+    safeStorageRemove(TABLE_VIEW_KEY);
+  } else {
+    safeStorageSet(TABLE_VIEW_KEY, view);
   }
 }
 

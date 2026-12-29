@@ -18,12 +18,14 @@
  * it by the grip, or move it up or down, add a paragraph below it, or
  * delete it (also Alt+Shift+Up/Down to move the block holding the caret).
  * A move swaps whole source blocks (`moveMarkdownBlock`) and reloads.
- * A table has one more tool, for its rows and columns: they are added
- * beside the caret's cell, or deleted, and the table is written anew (`editTable`).
+ * A table has a tool for its rows and columns: they are added beside the
+ * caret's cell, or deleted, and the table is written anew (`editTable`). Its
+ * columns are laid out by `table-layout.ts`, in a frame that scrolls sideways.
  *
  * The parts around the editor are in their own modules: reading a block back
  * from the page and the block kinds (`visual-blocks.ts`), the bold,
- * italic and code marks on a selection (`visual-marks.ts`), moving a
+ * italic and code marks on a selection (`visual-marks.ts`) and the link
+ * (`text-link.ts`), moving a
  * block by its grip or a held finger (`visual-move.ts`), a checklist
  * item's box (`visual-tasks.ts`), the cells of a table (`table-cells.ts`),
  * and Find's matches (`formatted-find.ts`).
@@ -48,22 +50,17 @@ import { caretAtStart, insertText, placeCaret, selectionRange } from '../caret';
 import { onKeyboardOpenChange } from '../popup';
 import { renderMarkdownBlock, renderMarkdownFrontmatter, setTaskBoxEnabled } from './render';
 import { moveMarkdownBlock } from '../../core/markdown/blocks';
-import { buildBlockTools, type BlockAction } from './block-tools';
+import { buildBlockTools, type BlockAction, type BlockCommand } from './block-tools';
 import { typedBlock, typedCodeFence } from '../../core/markdown/typed-blocks';
 import { blockKind, convertBlock, HEADING_LEVEL, markdownOf, readBlock, splitAtCaret } from './visual-blocks';
 import type { MarkdownBlockKind } from '../../core/markdown/block-kinds';
-import {
-  linkAround,
-  markAround,
-  markedThroughout,
-  setLinkOver,
-  textOffset,
-  toggleMarkOver,
-  type InlineMark,
-} from './visual-marks';
+import type { MarkdownPickedBlock } from '../../app/ports/markdown-port';
+import { markAround, markedThroughout, textOffset, toggleMarkOver, type InlineMark } from './visual-marks';
+import { LinkTool } from './text-link';
 import { FormattedFind } from './formatted-find';
 import { GripDrag, HoldToMove } from './visual-move';
 import { cellOfTable, nameEmptyHeadings, placeInTable } from './table-cells';
+import { tableFrame } from './table-layout';
 import { taskKey, tidyTaskItem } from './visual-tasks';
 
 /**
@@ -97,8 +94,8 @@ export class MarkdownVisualEditor {
   onInlineState: ((state: Record<InlineMark, boolean>) => void) | null = null;
   /** Called before and after an edit that is a step of its own for Undo, apart from the typing around it. */
   onStep: (() => void) | null = null;
-  /** Called when a table's own tool, `button`, is pressed: the caret is in that table. */
-  onTableTool: ((button: HTMLElement) => void) | null = null;
+  /** Called when a tool that runs a command, `button`, is pressed: its block is the picked one. */
+  onTool: ((command: BlockCommand, button: HTMLElement) => void) | null = null;
   /** Find's matches in the document as it is shown. */
   readonly find: FormattedFind;
   private readonly onSelectionChange = (): void => {
@@ -112,8 +109,10 @@ export class MarkdownVisualEditor {
   /** The table cell that the caret was last in, or null when it was elsewhere. */
   private cell: Element | null = null;
   private readOnly = false;
-  /** The selection Insert > Link… is for, kept while the address is typed elsewhere. */
-  private linkTarget: { index: number; range: Range } | null = null;
+  /** The block that holds the caret or was last pressed, which can be one that takes no caret. */
+  private picked: VisualBlock | null = null;
+  /** Insert > Link…: the selection is kept while the address is typed elsewhere. */
+  private readonly link = new LinkTool();
   /** Moving a block, by its grip or by a finger resting on it (`visual-move.ts`). */
   private readonly moving = {
     rows: (): HTMLElement[] => this.blocks.map((b) => b.row),
@@ -151,6 +150,11 @@ export class MarkdownVisualEditor {
     this.element.addEventListener('keydown', (event) => this.onKeyDown(event));
     this.element.addEventListener('paste', (event) => this.onPaste(event));
     this.element.addEventListener('drop', (event) => event.preventDefault());
+    for (const type of ['pointerdown', 'focusin']) {
+      this.element.addEventListener(type, (event) => {
+        this.pick(this.blocks.find((b) => b.row.contains(event.target as Node)) ?? null);
+      });
+    }
     this.element.addEventListener('focusin', (event) => {
       this.focused = this.indexOf(event.target);
       this.cell = event.target instanceof Element ? event.target.closest('th, td') : null;
@@ -205,6 +209,21 @@ export class MarkdownVisualEditor {
       ...this.blocks.map((b) => b.row),
     );
     this.focused = -1;
+    this.pick(null);
+  }
+
+  private pick(block: VisualBlock | null): void {
+    this.picked?.row.classList.remove('is-picked');
+    this.picked = block;
+    block?.row.classList.add('is-picked');
+  }
+
+  /** The block that holds the caret or was last pressed, with its source lines; null when none was, or it is empty. */
+  pickedBlock(): MarkdownPickedBlock | null {
+    const { element, start, end } = this.picked ?? { element: null, start: 0, end: 0 };
+    return element === null || start === end || element.tagName === 'HR'
+      ? null
+      : { block: readBlock(element), source: this.lines.slice(start, end).join('\n') };
   }
 
   setReadOnly(readOnly: boolean): void {
@@ -312,13 +331,9 @@ export class MarkdownVisualEditor {
    */
   beginLink(): string | null {
     const range = selectionRange();
-    const index = range ? this.indexOf(range.commonAncestorContainer) : -1;
-    this.linkTarget = null;
-    if (this.readOnly || !range || index < 0 || this.blocks[index].block.type === 'codeBlock') {
-      return null;
-    }
-    this.linkTarget = { index, range: range.cloneRange() };
-    return linkAround(range.startContainer, this.blocks[index].element)?.getAttribute('href') ?? '';
+    const block = range ? this.blocks[this.indexOf(range.commonAncestorContainer)] : undefined;
+    const linkable = !this.readOnly && block !== undefined && block.block.type !== 'codeBlock';
+    return this.link.begin(linkable ? block.element : null, range);
   }
 
   /**
@@ -327,36 +342,11 @@ export class MarkdownVisualEditor {
    * the link.
    */
   endLink(href: string | null): void {
-    const target = this.linkTarget;
-    this.linkTarget = null;
-    const root = target ? this.blocks[target.index]?.element : undefined;
-    if (!target || !root || !root.contains(target.range.commonAncestorContainer)) {
-      return;
+    const changed = this.link.end(this.readOnly ? null : href);
+    if (changed) {
+      this.blockEdited(this.indexOf(changed));
+      this.updateInlineState();
     }
-    const selection = document.getSelection();
-    const select = (range: Range): void => {
-      selection?.removeAllRanges();
-      selection?.addRange(range);
-    };
-    (root.isContentEditable
-      ? root
-      : (root.querySelector<HTMLElement>('[contenteditable="true"]') ?? root)
-    ).focus({
-      preventScroll: true,
-    });
-    if (href === null || this.readOnly) {
-      select(target.range);
-      return;
-    }
-    const link = setLinkOver(root, target.range, href);
-    this.blockEdited(target.index);
-    if (link) {
-      const after = document.createRange();
-      after.setStartAfter(link);
-      after.collapse(true);
-      select(after);
-    }
-    this.updateInlineState();
   }
 
   /**
@@ -419,14 +409,15 @@ export class MarkdownVisualEditor {
     this.onStep?.();
   }
 
-  /** A table's own tool was pressed. It is about the caret's cell: the last one when the caret is elsewhere. */
-  private tableTool(index: number, button: HTMLElement): void {
-    if (this.focused !== index || !this.tablePlace()) {
+  /** A tool of block `index` was pressed. Rows and columns are about the caret's cell: the last one when the caret is elsewhere. */
+  private runTool(index: number, command: BlockCommand, button: HTMLElement): void {
+    this.pick(this.blocks[index]);
+    if (command === 'markdown.rowsAndColumns' && (this.focused !== index || !this.tablePlace())) {
       this.focused = index;
       this.cell = cellOfTable(this.blocks[index].element) ?? null;
       (this.cell as HTMLElement | null)?.focus();
     }
-    this.onTableTool?.(button);
+    this.onTool?.(command, button);
   }
 
   /** A block with its row, tools and drop handling. */
@@ -436,11 +427,14 @@ export class MarkdownVisualEditor {
     const at = (): number => this.blocks.findIndex((b) => b.row === row);
     row.append(
       ...buildBlockTools(
-        (action) => this.act(at(), action),
-        (event) => this.gripDrag.start(row, event),
-        block.type === 'table' ? (button) => this.tableTool(at(), button) : null,
+        {
+          act: (action) => this.act(at(), action),
+          drag: (event) => this.gripDrag.start(row, event),
+          run: (command, button) => this.runTool(at(), command, button),
+        },
+        block.type,
       ),
-      element,
+      block.type === 'table' ? tableFrame(element) : element,
     );
     this.gripDrag.attach(row);
     // A finger held on a block moves it; a tap is left to the browser.

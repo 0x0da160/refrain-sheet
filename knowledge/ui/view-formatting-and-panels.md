@@ -678,7 +678,8 @@ updated), so a popover anchored under it stays put while the bar updates.
 A **Markdown sheet has no tool row of its own**: its tools are commands
 (`src/app/commands/catalog/markdown.ts`), on the toolbar in one row (Save,
 Undo, Redo, Paragraph Type…, Bold, Italic, Bulleted List, Link…, Table,
-Table Rows & Columns…, Formatted, Markdown Text, Line Spacing…, Preview), in
+Table Rows & Columns…, Copy Table or Document As…, Formatted, Markdown Text,
+Line Spacing…, Text Width…, Table View…, Preview), in
 Format > Markdown (with Code) and
 View > Markdown (with the display themes and their editor, see
 [theming-and-visual-system.md](theming-and-visual-system.md)), and in
@@ -713,6 +714,12 @@ needs one of each; Delete Block takes the whole table. Each change is one step
 for Undo, apart from the typing before and after it. Like any other edit in a
 table there, it writes the lines of that table anew (one space around each
 cell, `---` with the colons of its alignment), and no other line.
+
+**Copying** a block or the document in other forms is in
+[copy-paste-fill-and-flash-fill.md](copy-paste-fill-and-flash-fill.md), and
+how wide the text and its tables are shown in
+[theming-and-visual-system.md](theming-and-visual-system.md). Neither changes
+the document, so in a protected file a block keeps those of its tools.
 
 **Checklists** (GFM task items, `- [ ] a` and `- [x] b`) are list items
 with a box (`MarkdownBlock`'s `tasks`, `src/core/markdown/index.ts`), shown

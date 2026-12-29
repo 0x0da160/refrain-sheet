@@ -169,7 +169,16 @@ function editMenu(): MenuDef {
       { labelKey: 'menu.edit.copy', command: 'edit.copy', shortcut: 'Ctrl+C' },
       // Copy Image and the text-table formats are alternate copy formats,
       // not the everyday Copy, so they have their own submenu.
-      { labelKey: 'menu.edit.copyAs', icon: ClipboardCopy, submenu: copyAsItems() },
+      {
+        labelKey: 'menu.edit.copyAs',
+        icon: ClipboardCopy,
+        // The last one is a Markdown document's, which has no cells to right-click.
+        submenu: [
+          ...copyAsItems(),
+          'separator',
+          { labelKey: 'menu.markdown.copyAs', command: 'markdown.copyAs' },
+        ],
+      },
       { labelKey: 'menu.edit.paste', command: 'edit.paste', shortcut: 'Ctrl+V' },
       { labelKey: 'menu.edit.pasteSpecial', icon: ClipboardPaste, submenu: pasteSpecialItems() },
       // Ctrl+A is owned only while the grid itself has focus (never inside

@@ -64,12 +64,26 @@
 }
 
 /* Room above the first block for its buttons. */
-.markdown-visual:not(.read-only) {
+.markdown-sheet-view .markdown-visual {
   padding-top: 32px;
 }
 
-.markdown-visual:not(.read-only) .markdown-visual-row:is(:hover, :focus-within) > .markdown-block-tools {
+.markdown-visual .markdown-visual-row:is(:hover, :focus-within) > .markdown-block-tools {
   display: inline-flex;
+}
+
+/* A protected document can still be copied, and its tables seen another way:
+   the tools for those stay. Where nothing hovers, a tap brings them, as no
+   text takes the caret there. */
+.markdown-visual.read-only .markdown-block-tools > :not(.markdown-block-copy, .markdown-block-view),
+.markdown-visual.read-only .markdown-block-tools:not(:has(> .markdown-block-copy)) {
+  display: none;
+}
+
+@media (hover: none) {
+  .markdown-visual.read-only .markdown-visual-row.is-picked > .markdown-block-tools {
+    display: inline-flex;
+  }
 }
 
 .markdown-visual:not(.read-only) .markdown-visual-row:is(:hover, :focus-within) .markdown-block-grip {
@@ -104,7 +118,8 @@
 @media (max-width: 43.75em) {
   /* Formatted editing never scrolls sideways on a phone. A long line of code
      wraps inside its block, and a long word (a URL, inline code, a table cell)
-     breaks where it must. A worksheet with wrap turned off (Alt+Z) keeps its
+     breaks where it must; a table with too many columns to read scrolls in a
+     frame of its own (markdown-widths.css). A worksheet with wrap turned off (Alt+Z) keeps its
      sideways scrolling: `.text-sheet-nowrap` sets `text-wrap-mode: nowrap` on
      its blocks, which wins over the wrap set here. */
   .markdown-sheet-view .markdown-visual {
@@ -170,7 +185,7 @@
     border-top: var(--stroke-thin) solid var(--border-shell);
   }
 
-  :root[data-keyboard-open] #app:has(.markdown-visual-row:focus-within) .markdown-visual:not(.read-only) {
+  :root[data-keyboard-open] #app:has(.markdown-visual-row:focus-within) .markdown-visual {
     padding-top: var(--space-2);
   }
 }
@@ -181,7 +196,7 @@
   min-height: 1.5em;
 }
 
-/* ---------- Paragraph Type…, Line Spacing… and Link… (src/ui/markdown/popovers.ts) ----------
+/* ---------- Paragraph Type…, Line Spacing…, Link… and the others (src/ui/markdown/popovers.ts) ----------
    Small popovers under the toolbar button (design system D-53). */
 
 .markdown-kind-popover {
@@ -190,6 +205,10 @@
 
 .markdown-spacing-popover {
   min-width: 10em;
+}
+
+:is(.markdown-width-popover, .markdown-table-view-popover, .markdown-copy-popover) {
+  min-width: 14em;
 }
 
 /* Each kind looks a little like what it makes. */

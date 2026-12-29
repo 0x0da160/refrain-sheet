@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: MIT
 /**
  * The Markdown sheet's own commands (`markdown.*`): show the formatted view
- * or the Markdown text and choose the display theme and line spacing (View > Markdown),
+ * or the Markdown text and choose the display theme, the line spacing and how
+ * wide the text and its tables are (View > Markdown), copy a block or the
+ * document in another form (Edit > Copy As, see `../markdown-view.ts`),
  * change the kind of a paragraph, make a bulleted list and mark code (Format
  * > Markdown), add a link or a table (Insert > Link… and Table), and add or
  * delete the rows and columns of a table (also Insert > Rows & Columns,
@@ -22,6 +24,8 @@ import {
   exportMarkdownTheme,
   importMarkdownThemes,
 } from '../markdown-themes';
+import { chooseMarkdownTableView, chooseMarkdownTextWidth, copyMarkdownAs } from '../markdown-view';
+import { isPhoneWidth } from '../../phone-layout';
 import { t } from '../../i18n';
 import { sceneOfDocument } from '../../scene';
 import type { MarkdownEditorPort, MarkdownMark } from '../../ports/markdown-port';
@@ -139,6 +143,28 @@ function markdownView(run: (editor: MarkdownEditorPort, ctx: CommandContext) => 
   };
 }
 
+/** One of {@link markdownView}'s that some views cannot do: `refused` says why, or null when this one can. */
+function markdownViewUnless(
+  refused: (editor: MarkdownEditorPort) => string | null,
+  run: (editor: MarkdownEditorPort, ctx: CommandContext) => Promise<void>,
+): CommandSpec {
+  const blocked = (ctx: CommandContext): string | null => {
+    const editor = markdownEditorOf(ctx);
+    return editor ? refused(editor) : t('menu.markdown.onlyMarkdownTooltip');
+  };
+  return {
+    enabled: (ctx) => blocked(ctx) === null,
+    disabledReason: blocked,
+    run: async (ctx) => {
+      const editor = markdownEditorOf(ctx);
+      if (editor && blocked(ctx) === null) {
+        await run(editor, ctx);
+        ctx.state.emit('view');
+      }
+    },
+  };
+}
+
 function theme(choice: BuiltInMarkdownTheme): CommandSpec {
   return markdownView((_editor, ctx) => chooseMarkdownTheme(ctx, choice));
 }
@@ -177,6 +203,19 @@ export const MARKDOWN_COMMANDS = {
   }, 'table'),
   ...THEME_COMMANDS,
   'markdown.lineSpacing': markdownView((_editor, ctx) => chooseMarkdownLineSpacing(ctx)),
+  // A phone has no room to spare beside the text, so every width would look the same there.
+  'markdown.textWidth': markdownViewUnless(
+    () => (isPhoneWidth() ? t('menu.markdown.textWidthPhoneTooltip') : null),
+    (editor, ctx) => chooseMarkdownTextWidth(ctx, editor),
+  ),
+  'markdown.tableView': markdownViewUnless(
+    (editor) => (editor.formatted() ? null : t('menu.markdown.formattedViewTooltip')),
+    (editor, ctx) => chooseMarkdownTableView(ctx, editor),
+  ),
+  'markdown.copyAs': markdownViewUnless(
+    () => null,
+    (editor, ctx) => copyMarkdownAs(ctx, editor),
+  ),
   // The editor shows each change in the Markdown sheet, so it needs one; the
   // theme files hold only this browser's themes, so they move from any sheet
   // (the editor's own buttons keep working when another tab comes up).

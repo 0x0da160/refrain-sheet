@@ -3,9 +3,15 @@ import type { AppState } from '../../app/state';
 import type { Commands } from '../../app/commands';
 import { t } from '../../app/i18n';
 import { isPhonePortrait } from '../../app/phone-layout';
-import { getMarkdownLineSpacing, getMarkdownTheme } from '../../app/markdown-theme';
-import type { MarkdownThemeSettings } from '../../core/markdown/theme';
-import type { MarkdownEditorPort, MarkdownMark } from '../../app/ports/markdown-port';
+import {
+  getMarkdownLineSpacing,
+  getMarkdownTableView,
+  getMarkdownTextWidth,
+  getMarkdownTheme,
+} from '../../app/markdown-theme';
+import { showMarkdownTextWidth } from '../../app/commands/markdown-view';
+import { markdownMeasure, type MarkdownThemeSettings } from '../../core/markdown/theme';
+import type { MarkdownEditorPort, MarkdownMark, MarkdownPickedBlock } from '../../app/ports/markdown-port';
 import type { MarkdownBlockKind } from '../../core/markdown/block-kinds';
 import type { MarkdownTableEdit, MarkdownTablePlace } from '../../core/markdown/table-edit';
 import { noteInvoker } from '../anchored-popover';
@@ -16,8 +22,11 @@ import type { FindSurface, SourceFindView } from '../find/occurrences';
 import { SourceEditor } from '../source/editor';
 import { syncScroll } from '../editor-preview-perf';
 import { renderMarkdownDocument } from './render';
-import { applyMarkdownThemeStyle } from './theme-style';
+import { TableLayout } from './table-layout';
+import { openTableWindow } from './table-window';
+import { applyMarkdownThemeStyle, setMarkdownMeasure } from './theme-style';
 import { MarkdownVisualEditor } from './visual';
+import { WidthHandles } from './width-handles';
 import { buildPreviewPanel, SourceSheetSync } from '../source/sheet';
 
 /** Source shows the Markdown text; visual shows it formatted and edits it in place. */
@@ -60,6 +69,10 @@ type MarkdownMode = 'source' | 'visual';
  * holds until the page reloads. Find works in whichever is shown
  * (`findSurface`): in visual mode it searches the text as it reads there.
  *
+ * Only the formatted view is as wide as View > Markdown > Text Width… says and
+ * lays its tables out (`TableLayout`, `WidthHandles`): the preview is a panel
+ * with an edge of its own to drag.
+ *
  * The source textarea and the preview pane keep their scroll positions in
  * sync proportionally in both directions (`syncScroll`, see
  * `editor-preview-perf.ts`) — unlike the JSON/YAML source views, the preview
@@ -75,6 +88,7 @@ export class MarkdownSheetView implements MarkdownEditorPort, SourceFindView {
   private readonly preview: HTMLElement;
   private readonly sourcePane: HTMLElement;
   private readonly visual = new MarkdownVisualEditor();
+  private readonly tables = new TableLayout(this.visual.element, getMarkdownTableView);
   private readonly sync: SourceSheetSync;
   /** Called when what the Markdown tools show may have changed: the caret's block, the marks, the view. */
   onToolsChange: (() => void) | null = null;
@@ -128,6 +142,17 @@ export class MarkdownSheetView implements MarkdownEditorPort, SourceFindView {
     });
     const theme = getMarkdownTheme();
     this.applyTheme(theme.id, theme);
+    const widthHandles = new WidthHandles({
+      pane: visualPane,
+      view: this.visual.element,
+      preview: (width) => setMarkdownMeasure(this.visual.element, markdownMeasure(getMarkdownTheme(), width)),
+      choose: (width) => showMarkdownTextWidth(this, width),
+    });
+    // The sheet's zoom, font and wrap are set on this element (`applyTextSheetDisplay` in `shell/surfaces.ts`).
+    new MutationObserver(() => {
+      this.tables.refresh();
+      widthHandles.place();
+    }).observe(this.element, { attributeFilter: ['style', 'class'] });
 
     this.visual.onChange = (source) => {
       this.editor.setValue(source);
@@ -136,9 +161,9 @@ export class MarkdownSheetView implements MarkdownEditorPort, SourceFindView {
     };
     // Rows and columns come and go as one step for Undo, apart from what was typed just before and after.
     this.visual.onStep = () => this.sync.flushCommit();
-    this.visual.onTableTool = (button) => {
+    this.visual.onTool = (command, button) => {
       noteInvoker({ kind: 'below', rect: button.getBoundingClientRect() });
-      void this.commands.run('markdown.rowsAndColumns');
+      void this.commands.run(command);
     };
     // Paragraph Type… and Bulleted List follow the block the caret is in.
     this.visual.onFocusBlock = () => this.onToolsChange?.();
@@ -216,6 +241,33 @@ export class MarkdownSheetView implements MarkdownEditorPort, SourceFindView {
     this.visual.editTable(edit);
   }
 
+  pickedBlock(): MarkdownPickedBlock | null {
+    return this.mode === 'visual' ? this.visual.pickedBlock() : null;
+  }
+
+  source(): string {
+    return this.textarea.value;
+  }
+
+  refreshTables(): void {
+    this.tables.refresh(false);
+  }
+
+  enlargeTable(): void {
+    const table = this.pickedBlock()?.block;
+    if (table?.type !== 'table') {
+      return;
+    }
+    void openTableWindow(table, (surface) => {
+      const theme = getMarkdownTheme();
+      applyMarkdownThemeStyle(surface, theme.id, theme, getMarkdownLineSpacing(), 'full');
+      // At the sheet's zoom and in its font, which the window is outside of.
+      for (const name of ['--sheet-zoom', '--text-sheet-font']) {
+        surface.style.setProperty(name, this.element.style.getPropertyValue(name));
+      }
+    });
+  }
+
   /** Whether the preview panel is open: beside the Markdown text only. */
   previewShown(): boolean {
     return this.previewVisible && this.mode === 'source';
@@ -226,11 +278,12 @@ export class MarkdownSheetView implements MarkdownEditorPort, SourceFindView {
     this.updatePanelVisibility();
   }
 
-  /** Show the preview and the formatted view in theme `id`, at the chosen line spacing (see `theme-style.ts`). */
+  /** Show the preview and the formatted view in theme `id`, at the chosen line spacing and width (see `theme-style.ts`). */
   applyTheme(id: string, theme: MarkdownThemeSettings): void {
-    for (const surface of [this.preview, this.visual.element]) {
-      applyMarkdownThemeStyle(surface, id, theme, getMarkdownLineSpacing());
-    }
+    const spacing = getMarkdownLineSpacing();
+    applyMarkdownThemeStyle(this.preview, id, theme, spacing, 'standard');
+    applyMarkdownThemeStyle(this.visual.element, id, theme, spacing, getMarkdownTextWidth());
+    this.tables.refresh();
   }
 
   /** View > Markdown > Edit Display Themes…: each change shows here at once, and a theme chosen from the menu shows in the panel. */

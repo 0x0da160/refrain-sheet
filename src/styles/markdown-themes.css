@@ -113,7 +113,7 @@
   margin-block: calc(var(--md-gap) * 1em);
 }
 
-.md-doc :is(p, li) {
+.md-doc :is(p, li, td) {
   text-wrap-style: pretty;
 }
 

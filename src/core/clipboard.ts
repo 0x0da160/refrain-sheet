@@ -49,6 +49,11 @@ export function copyRows(range: CellRange, hidden: ReadonlySet<number> | null): 
   return rows;
 }
 
+/** `text` as one cell of tab-separated text: quoted, as spreadsheets do, when it holds a tab, a line break or a quote. */
+export function tsvCell(text: string): string {
+  return /[\t\n\r"]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+}
+
 /**
  * Build tab-separated, newline-separated text from a range so it can be
  * pasted into spreadsheet software. Cells are the *displayed* values
@@ -63,11 +68,7 @@ export function rangeToTsv(doc: ReadableDocument, range: CellRange, rows?: reado
   for (const r of rowList) {
     const parts: string[] = [];
     for (let c = range.left; c <= range.right; c++) {
-      let text = doc.getDisplayValue(r, c);
-      if (text.includes('\t') || text.includes('\n') || text.includes('\r') || text.includes('"')) {
-        text = `"${text.replace(/"/g, '""')}"`;
-      }
-      parts.push(text);
+      parts.push(tsvCell(doc.getDisplayValue(r, c)));
     }
     lines.push(parts.join('\t'));
   }

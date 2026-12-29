@@ -2,7 +2,7 @@
 /** The dialogs of the Format menu, and what they take and give back. */
 import type { MarkdownBlockKind } from '../../core/markdown/block-kinds';
 import type { MarkdownTableEdit, MarkdownTablePlace } from '../../core/markdown/table-edit';
-import type { MarkdownLineSpacing } from '../../core/markdown/theme';
+import type { MarkdownLineSpacing, MarkdownTableView, MarkdownTextWidth } from '../../core/markdown/theme';
 import type { BorderPreset } from '../../core/workbook/border-presets';
 import type {
   BorderDash,
@@ -49,6 +49,12 @@ export type BordersDialogResult =
 export interface FontDialogResult {
   fontFamily: string | null;
   fontSize: number | null;
+}
+
+/** What Copy Table or Document As… copies: the picked block or the whole document, formatted or in a notation. */
+export interface MarkdownCopyChoice {
+  scope: 'block' | 'document';
+  format: 'formatted' | 'markdown' | 'backlog';
 }
 
 /** What becomes of text too long for its cell: as the sheet does it, the next line, cut, or smaller letters. */
@@ -125,6 +131,18 @@ export interface FormatDialogsPort {
   chooseMarkdownBlockKind(current: MarkdownBlockKind | null): Promise<MarkdownBlockKind | null>;
   /** View > Markdown > Line Spacing…: the same small list, for how far apart the lines are. Null: closed. */
   chooseMarkdownLineSpacing(current: MarkdownLineSpacing): Promise<MarkdownLineSpacing | null>;
+  /** View > Markdown > Text Width…: the same small list; `current` can be a width set by dragging. Null: closed. */
+  chooseMarkdownTextWidth(current: MarkdownTextWidth): Promise<MarkdownTextWidth | null>;
+  /**
+   * View > Markdown > Table View…: fit or scroll them, or see one in a window
+   * of its own (`enlarge`), offered only when a table is picked. Null: closed.
+   */
+  chooseMarkdownTableView(
+    current: MarkdownTableView,
+    canEnlarge: boolean,
+  ): Promise<MarkdownTableView | 'enlarge' | null>;
+  /** Edit > Copy As > Copy Table or Document As…: what to copy, and as what. `picked` is the block there is to copy. Null: closed. */
+  chooseMarkdownCopy(picked: 'table' | 'text' | null): Promise<MarkdownCopyChoice | null>;
   /**
    * Insert > Link…: the address for the selected text, `current` filled in
    * when it is a link already. An empty string takes the link off; null: closed.

@@ -8,9 +8,9 @@ import {
   buildChangeRecordHtml,
   CHANGE_RECORD_TEXT_KEYS,
   changeRecordPolicy,
-  escapeHtml,
   jsonForScript,
 } from '../../../src/core/csv/change-record-html';
+import { escapeHtml } from '../../../src/core/html-escape';
 import { CHANGE_RECORD_SCRIPT, CHANGE_RECORD_STYLE } from '../../../src/core/csv/change-record-page';
 
 /** Values a hostile file could hold, each with the text its table cell must show. */

@@ -1,0 +1,215 @@
+/* SPDX-License-Identifier: MIT */
+
+/* ---------- How wide the formatted Markdown view's text and tables are ---------- */
+
+/* ----- Tables (src/ui/markdown/table-layout.ts) -----
+   Each stands in a frame that scrolls it sideways when it is wider than the
+   text, on a phone too, so the document itself never scrolls sideways. */
+/* A soft edge shows on the side where more of the table is out of sight. The
+   two edges stay where they are; the two patches of the page's colour that
+   hide them move with the table (as the rules of a dialog's body do). */
+.md-table {
+  --edge: color-mix(in srgb, var(--md-text) 18%, transparent);
+
+  position: relative;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  background:
+    linear-gradient(to right, var(--md-background) 40%, transparent) left / 32px 100% no-repeat local,
+    linear-gradient(to left, var(--md-background) 40%, transparent) right / 32px 100% no-repeat local,
+    linear-gradient(to right, var(--edge), transparent) left / 12px 100% no-repeat,
+    linear-gradient(to left, var(--edge), transparent) right / 12px 100% no-repeat;
+}
+
+/* `MOST_ROWS_SCROLLED` in table-layout.ts says why. */
+.markdown-visual:not(.read-only) .md-table.is-long {
+  overflow-x: visible;
+}
+
+/* The space around a table is the frame's: margins inside it would add up. */
+.md-doc .md-table {
+  margin-block: calc(var(--md-gap) * 1em);
+}
+
+.md-doc > :first-child > .md-table {
+  margin-top: 0;
+}
+
+.md-doc .md-table > table {
+  margin-block: 0;
+}
+
+/* The frame would cut a ring drawn outside the first or the last cell. */
+.md-table > .markdown-visual-block [contenteditable='true']:focus {
+  box-shadow: inset 0 0 0 var(--focus-width) var(--focus-ring);
+}
+
+/* The copy that is measured: every line whole, then as narrow as its words allow. */
+.md-table > table:is(.is-measured-long, .is-measured-narrow) {
+  position: absolute;
+  width: max-content;
+  visibility: hidden;
+  white-space: nowrap;
+}
+
+.md-table > table.is-measured-narrow {
+  width: min-content;
+  overflow-wrap: normal;
+  white-space: normal;
+}
+
+/* The widths of its columns are written on them. */
+.md-table > table.is-fitted {
+  table-layout: fixed;
+}
+
+/* ----- One table in a window (src/ui/markdown/table-window.ts) ----- */
+
+dialog:has(.md-table-window) {
+  width: calc(100vw - 32px);
+}
+
+dialog:has(.md-table-window) > .dialog-body {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.md-table-window {
+  --md-pad: var(--space-3);
+
+  display: flex;
+  flex: 0 1 auto;
+  flex-direction: column;
+  padding-block: var(--space-3);
+  overflow: hidden;
+  border-radius: var(--radius-md);
+  font-size: calc(var(--text-body) * var(--sheet-zoom, 1) * var(--md-size, 1));
+}
+
+.md-doc.md-table-window > .md-table {
+  min-height: 0;
+  margin-block: 0;
+  overflow: auto;
+}
+
+/* The header stays while the rows scroll. Its line is a shadow, since a
+   border shared with the row under it would scroll away. */
+.md-doc.md-table-window th {
+  position: sticky;
+  top: 0;
+  background: linear-gradient(var(--md-code), var(--md-code)) var(--md-background);
+  box-shadow: inset 0 -2px 0 var(--md-rule);
+}
+
+/* ----- The edges of the text (src/ui/markdown/width-handles.ts) -----
+   They stand in the margin beside it, over the view, which scrolls under
+   them. Only the grip in the middle of each can be pressed, so the wheel and
+   the scroll bar keep working all along the edge. */
+.markdown-visual-pane {
+  position: relative;
+}
+
+.md-width-edge {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  display: grid;
+  place-items: center;
+  width: var(--space-4);
+  opacity: 0;
+  outline: none;
+  pointer-events: none;
+  transition: opacity var(--duration-fast) var(--ease-out);
+}
+
+.md-width-grip {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 96px;
+  cursor: ew-resize;
+  pointer-events: auto;
+  touch-action: none;
+}
+
+.md-width-grip::before {
+  content: '';
+  width: 4px;
+  height: 40px;
+  border-radius: var(--radius-full);
+  background: var(--border-control);
+}
+
+/* A line down the whole view while the edge is being moved. */
+.md-width-edge::after {
+  content: '';
+  position: absolute;
+  inset-block: 0;
+  left: calc(50% - var(--stroke-thin) / 2);
+  width: var(--stroke-thin);
+  background: var(--accent);
+  opacity: 0;
+}
+
+.md-width-edge:is(.is-dragged, :focus-visible)::after {
+  opacity: 1;
+}
+
+.md-width-edge:is(.is-dragged, :focus-visible) > .md-width-grip::before {
+  background: var(--accent);
+}
+
+.markdown-visual-pane:hover > .md-width-edge,
+.md-width-edge:is(.is-dragged, :focus-visible) {
+  opacity: 1;
+}
+
+@media (hover: hover) {
+  .md-width-grip:hover::before {
+    background: var(--accent);
+  }
+}
+
+/* No pointer to rest on the view: the grips always show, and take a finger a little outside them. */
+@media (hover: none), (pointer: coarse) {
+  .md-width-edge {
+    opacity: 1;
+  }
+
+  .md-width-grip::after {
+    content: '';
+    position: absolute;
+    inset: calc(-1 * var(--space-2)) calc(-1 * var(--space-3));
+  }
+}
+
+/* How wide the text is now, beside the pointer that drags its edge. */
+.md-width-tip {
+  position: absolute;
+  z-index: 1;
+  border-radius: var(--radius-sm);
+  background-color: var(--inverse-bg);
+  color: var(--inverse-text);
+  padding: var(--space-1) var(--space-2);
+  font-size: var(--text-caption);
+  line-height: var(--leading-caption);
+  white-space: nowrap;
+  pointer-events: none;
+  translate: -50% calc(-100% - var(--space-3));
+}
+
+.md-width-ruler {
+  position: absolute;
+  width: 10ic;
+  height: 0;
+  visibility: hidden;
+}
+
+/* On a phone the text always fills the screen. */
+@media (max-width: 43.75em) {
+  .md-width-edge {
+    display: none;
+  }
+}

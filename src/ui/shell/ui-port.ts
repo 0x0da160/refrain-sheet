@@ -23,9 +23,12 @@ import type { ToastAction, Toasts } from '../toasts';
 import { chooseLink } from '../link-popover';
 import {
   chooseMarkdownBlockKind,
+  chooseMarkdownCopy,
   chooseMarkdownLineSpacing,
   chooseMarkdownLink,
   chooseMarkdownTableEdit,
+  chooseMarkdownTableView,
+  chooseMarkdownTextWidth,
 } from '../markdown/popovers';
 
 export interface UiPortParts {
@@ -148,6 +151,9 @@ export function createUiPort({
     chooseTextLayout: (current) => chooseTextLayout(current),
     chooseMarkdownBlockKind: (current) => chooseMarkdownBlockKind(current),
     chooseMarkdownLineSpacing: (current) => chooseMarkdownLineSpacing(current),
+    chooseMarkdownTextWidth: (current) => chooseMarkdownTextWidth(current),
+    chooseMarkdownTableView: (current, canEnlarge) => chooseMarkdownTableView(current, canEnlarge),
+    chooseMarkdownCopy: (picked) => chooseMarkdownCopy(picked),
     chooseMarkdownLink: (current) => chooseMarkdownLink(current),
     chooseMarkdownTableEdit: (place) => chooseMarkdownTableEdit(place),
     setBusy: (label, progress) => {

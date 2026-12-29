@@ -334,6 +334,14 @@ themes.
   have, and when rows or columns are hidden or shown, since a chart that leaves
   out hidden cells has no values for them. The import goes by the cells, not by
   the stored values.
+- **Pivot tables are refreshed later.** The app does not compute the pivot
+  tables of the file. When the cells one summarizes have another value, or are
+  other cells, its cache gets `refreshOnLoad`, so that the application it belongs
+  to computes it on opening the file
+  (`src/core/interchange/xlsx/patch/pivot-sources.ts`). That setting stays in the
+  file. It is not set when nothing in the source changed, nor when the source
+  could not be summarized (a column without a name, no rows, a deleted source),
+  since opening the file would then show an error.
 - **Results follow.** Formulas that read a changed cell get their new stored
   result; a formula the app does not have keeps its stored one. The workbook
   asks to be calculated when it is opened (`fullCalcOnLoad`), and the list of

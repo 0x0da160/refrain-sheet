@@ -19,7 +19,7 @@ import { XmlScanner } from '../xml';
 const NAMED_CELLS: Area = { top: 0, left: 0, bottom: 0, right: 0 };
 
 /** Whether nothing of `area` is left, or all of it is with nothing new in it. */
-const keptWhole = (steps: SheetSteps, area: Area): boolean =>
+export const keptWhole = (steps: SheetSteps, area: Area): boolean =>
   areaAfter(steps, area) === null ||
   (staysWhole(steps.rows, area.top, area.bottom) && staysWhole(steps.cols, area.left, area.right));
 

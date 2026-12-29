@@ -70,6 +70,8 @@ export interface SheetPatch {
   resultAt(row: number, col: number): FormulaValue | null;
   /** The `vm` of a cell whose value stands for a picture of the file, or undefined for any other value. */
   pictureNumber(value: FormulaValue): number | undefined;
+  /** Told of each cell that gets another value than the file has for it, when someone asks. */
+  readonly onValue?: (row: number, col: number) => void;
 }
 
 export interface PatchedSheet {
@@ -522,6 +524,7 @@ class SheetPatcher {
         continue;
       }
       out += this.cellText(row, col, format, content);
+      this.patch.onValue?.(row, col);
       this.formulasMoved ||= content.kind === 'formula';
       this.added = joined(this.added, { top: row, left: col, bottom: row, right: col });
     }
@@ -642,9 +645,12 @@ class SheetPatcher {
       this.retag(cell, format, formula ? content.value : null);
       return;
     }
+    const { value } = content;
+    const stored = this.storedValue(cell);
+    if (!stored || !sameValue(value, stored)) {
+      this.patch.onValue?.(row, col);
+    }
     if (content.kind !== 'formula' && !formula) {
-      const stored = this.storedValue(cell);
-      const { value } = content;
       const blank = !cell.value && !cell.inline;
       if (value.type === 'empty' ? blank : content.kind === 'filled' && stored && sameValue(value, stored)) {
         this.retag(cell, format, null);
@@ -684,6 +690,7 @@ class SheetPatcher {
     if (result) {
       const picture = this.patch.pictureNumber(result);
       const stored = picture === undefined ? result : PICTURE;
+      this.patch.onValue?.(cell.row, cell.col);
       newTag = withAttr(withAttr(newTag, 't', typeOf(stored)), 'vm', picture?.toString());
       const at = value ?? { from: formula!.to, to: formula!.to };
       this.splice(at.from, at.to, this.named(cached(stored)));

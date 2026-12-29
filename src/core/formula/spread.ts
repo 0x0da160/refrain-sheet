@@ -79,3 +79,17 @@ export function overCells(
   }
   return makeGrid(cells);
 }
+
+/** Parts side by side, or one below the other; null when they are not as high, or as wide, as one another. */
+export function stacked<T>(parts: ReadonlyArray<T[][] | null>, down: boolean): T[][] | null {
+  const [first] = parts;
+  if (
+    !first ||
+    parts.some((part) => !part || (down ? part[0].length !== first[0].length : part.length !== first.length))
+  ) {
+    return null;
+  }
+  return down
+    ? parts.flatMap((part) => part!)
+    : first.map((_line, row) => parts.flatMap((part) => part![row]));
+}

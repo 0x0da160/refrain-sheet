@@ -27,7 +27,14 @@ import {
 import type { RefArea } from '../formula/functions';
 import { dropCachedRanges } from '../formula/range-grid';
 import { todaySerial } from '../formula/date';
-import { cellKey, EMPTY_SPILL_MAP, isEmptySpillMap, type SpillAnchor, type SpillMap } from '../formula/spill';
+import {
+  cellKey,
+  EMPTY_SPILL_MAP,
+  isEmptySpillMap,
+  type SpillAnchor,
+  type SpillEnd,
+  type SpillMap,
+} from '../formula/spill';
 import { type ColumnData, EMPTY_VALUE, type FormulaValue, type ValueGrid } from '../formula/value';
 import { CellMemo } from './cell/memo';
 import { typedValue } from './cell/number-format';
@@ -698,6 +705,11 @@ export class RecalcEngine {
   /** True when a cell holds a *derived* dynamic-array value — part of a spill but not its anchor. */
   isSpillDerivedCell(sheet: Worksheet, row: number, col: number): boolean {
     return this.settledSpillFor(sheet).derived.has(cellKey(row, col));
+  }
+
+  /** The arrays of a worksheet that only its edge keeps out. */
+  spillsPastEdge(sheet: Worksheet): SpillEnd[] {
+    return [...this.settledSpillFor(sheet).past.values()];
   }
 
   /** True when the worksheet has any dynamic array at all (placed or blocked). */

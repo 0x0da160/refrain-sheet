@@ -43,7 +43,7 @@ export class PatternRun {
   /** The places (as numbered by `memoAt`) on the way to the current step: all other places visited have failed. */
   private readonly path: number[] = [];
   private readonly visited: Uint32Array | null;
-  private work = 0;
+  work = 0;
 
   constructor(
     private readonly program: Program,

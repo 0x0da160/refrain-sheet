@@ -6,8 +6,10 @@
  * - `1,234`, `12%` and `¥1,000` are numbers, kept as `1234`, `0.12` and
  *   `1000` in a number format that shows them as typed. So are full-width
  *   digits. A number typed into a cell of percentages is one: 12 is 12%.
- * - `12/24` and `12月24日` are that day of this year.
- * - `true` and `false` are the formulas `=TRUE` and `=FALSE`.
+ * - `1 1/2` is a number too, shown as a fraction.
+ * - `12/24`, `26/12/29` and `4-Dec` are days (`entered-day.ts`).
+ * - `true` and `false` are the formulas `=TRUE` and `=FALSE`, and an error
+ *   value such as `#N/A` is the formula `=#N/A`.
  * - In a cell of text, and after an apostrophe, digits stay the text they are
  *   (`="00123"`).
  *
@@ -16,13 +18,13 @@
  * dates and amounts below zero. A whole date or a time needs nothing here;
  * `entered-format.ts` gives it its format.
  */
-import { formatSerialAsDate } from '../formula/text-format';
 import { dateFromText, momentFromText, numberFromText, plainText, readMoment } from '../formula/text-number';
 import { exactText, formatValue, type FormulaValue, parseNumericText } from '../formula/value';
 import { shownParts } from './cell/number-format';
 import { type CellStyle, MAX_NUMBER_FORMAT_DECIMALS, type NumberFormat } from './cell/style';
-import { type DayInYear, nearbyYears, withYear } from './date-years';
-import { formatOfText, TIME_CODES } from './entered-format';
+import { type DayInYear, nearbyYears } from './date-years';
+import { startsWithMonth, typedDay, type YearPlace } from './entered-day';
+import { formatOfText } from './entered-format';
 
 /** The input a cell gets, with the number format that shows it as it was typed when it gets one too. */
 export interface EnteredInput {
@@ -33,14 +35,14 @@ export interface EnteredInput {
 /** Longer text is neither a number nor a date anyone types. */
 const MAX_LENGTH = 64;
 /** Where such text starts, so that most text is told from it by one look. */
-const START = /^[\s\d０-９.．,，+＋\-－¥￥$＄€££(（'tTfFｔＴｆＦ]/;
+const START = /^[\s\d０-９.．,，+＋\-－¥￥$＄€££(（'#tTfFｔＴｆＦ]/;
 
 /** Sign, currency, sign, whole part (grouped or not), decimals, percent sign. */
 const AMOUNT = /^([-+]?)([¥$€£]?)([-+]?)([1-9]\d{0,2}(?:,\d{3})+|\d+)?(?:\.(\d*))?(%?)$/;
 const IN_BRACKETS = /^\(([^()]*[,¥$€£][^()]*)\)$/;
-/** A month and a day, and a time after them. */
-const SHORT_DATE = /^(\d{1,2})\/(\d{1,2})(?: (\S.*))?$/;
-const SHORT_DATE_IN_KANJI = /^(\d{1,2})月(\d{1,2})日(?: ?(\S.*))?$/;
+/** Sign, whole part, and a fraction after it: without the whole part, it is a day (`1/2`). */
+const WITH_FRACTION = /^([-+]?)(\d{1,15}) (\d{1,3})\/(\d{1,3})$/;
+const ERROR = /^#(?:N\/A|DIV\/0!|REF!|VALUE!|NAME\?|NUM!|NULL!)$/i;
 
 /** `text` as a formula that is nothing but that text. */
 const quoted = (text: string): string => `="${text.replace(/"/g, '""')}"`;
@@ -52,8 +54,9 @@ export function textInInput(input: string): string | null {
   return inside === undefined ? (input.startsWith('=') ? null : input) : inside.replace(/""/g, '"');
 }
 
-/** Whether `input` is a formula only in the way it is kept: a text or a truth value that works nothing out. */
-export const isKeptValue = (input: string): boolean => /^=(TRUE|FALSE)$/.test(input) || QUOTED.test(input);
+/** Whether `input` is a formula only in the way it is kept: a text, a truth value or an error that is not worked out. */
+export const isKeptValue = (input: string): boolean =>
+  /^=(TRUE|FALSE)$/.test(input) || QUOTED.test(input) || (input[1] === '#' && ERROR.test(input.slice(1)));
 
 /** `digits` divided by a hundred, by moving the point: the division of `12.3` can leave a tiny rest. */
 const hundredth = (digits: string): string => String(Number(`${digits}e-2`));
@@ -62,14 +65,20 @@ const hundredth = (digits: string): string => String(Number(`${digits}e-2`));
  * What a cell with the number format `own` gets when `text` is typed into it
  * in `year`; null when that is the text itself. Only text that is typed can
  * have an apostrophe in front; pasted text that has one keeps it. `chosen` is
- * the year chosen for a day without one.
+ * the year chosen for a day without one, and `yearPlace` where the person
+ * writes the year in a day of numbers alone.
  */
 export function enteredInput(
   text: string,
   own: NumberFormat | undefined,
-  { year, typed, chosen = year }: { year: number; typed: boolean; chosen?: number },
+  {
+    year,
+    typed,
+    chosen = year,
+    yearPlace,
+  }: { year: number; typed: boolean; chosen?: number; yearPlace?: YearPlace },
 ): EnteredInput | null {
-  if (text.length > MAX_LENGTH || !START.test(text)) {
+  if (text.length > MAX_LENGTH || !(START.test(text) || startsWithMonth(text))) {
     return null;
   }
   if (typed && text.startsWith("'")) {
@@ -82,7 +91,14 @@ export function enteredInput(
   if (/^(true|false)$/i.test(plain)) {
     return { input: `=${plain.toUpperCase()}` };
   }
-  return shortDate(plain, own, { year, chosen }) ?? amount(plain, own, plain !== text.trim());
+  if (ERROR.test(plain)) {
+    return { input: `=${plain.toUpperCase()}` };
+  }
+  return (
+    typedDay(plain, own, { year, chosen, yearPlace }) ??
+    withFraction(plain, own) ??
+    amount(plain, own, plain !== text.trim())
+  );
 }
 
 /** The input of a cell that holds `text` and nothing more, whatever can be read in it. */
@@ -117,12 +133,13 @@ export function numberOfText(
   input: string,
   own: NumberFormat | undefined,
   year: number,
+  yearPlace?: YearPlace,
 ): EnteredInput | null {
   const text = textInInput(input);
   if (text === null) {
     return null;
   }
-  const entered = enteredInput(text, own?.code === '@' ? undefined : own, { year, typed: false });
+  const entered = enteredInput(text, own?.code === '@' ? undefined : own, { year, typed: false, yearPlace });
   if (entered || parseNumericText(text) !== null) {
     return entered ?? { input: text };
   }
@@ -140,57 +157,31 @@ export function numberOfText(
   return number === null ? null : { input: String(number) };
 }
 
-/** The days that `text`, a month and a day as they are typed without a year, names near `year`; none for other text. */
+/** The days that `text`, a day as it is typed without a year, names near `year`; none for other text. */
 export function daysWithoutYear(text: string, own: NumberFormat | undefined, year: number): DayInYear[] {
   if (text.length > MAX_LENGTH || own?.code === '@') {
     return [];
   }
   return nearbyYears(year).flatMap((chosen) => {
-    const entered = shortDate(plainText(text), own, { year, chosen });
+    const entered = typedDay(plainText(text), own, { year, chosen });
     const serial = entered && dateFromText(entered.input);
     return serial === null ? [] : [{ year: chosen, serial }];
   });
 }
 
-/**
- * `12/24` or `12月24日`, with a time or without one, as a day of the `chosen`
- * year. It shows as it was typed; a year other than this `year` shows too, so
- * that nobody takes it for this one.
- */
-function shortDate(
-  text: string,
-  own: NumberFormat | undefined,
-  { year, chosen }: { year: number; chosen: number },
-): EnteredInput | null {
-  const inKanji = SHORT_DATE_IN_KANJI.exec(text);
-  const match = inKanji ?? SHORT_DATE.exec(text);
-  if (!match) {
+/** `1 1/2`: a whole number and a fraction, in a format that shows as many digits of one. */
+function withFraction(text: string, own: NumberFormat | undefined): EnteredInput | null {
+  const match = WITH_FRACTION.exec(text);
+  const number = match && numberFromText(text);
+  if (!match || number === null) {
     return null;
   }
-  const [, month, day, time] = match;
-  const input = `${chosen}/${month}/${day}${time === undefined ? '' : ` ${time}`}`;
-  const serial = momentFromText(input);
-  const shown = shownParts(own);
-  if (serial === null || (own && !shown.date && !shown.time)) {
-    return null;
-  }
-  const format = shown.date && own ? own : formatOfShortDate(text, serial, { inKanji: !!inKanji, time });
-  const full = chosen === year || shownParts(format).year ? null : withYear(format);
-  const numberFormat = full ?? format;
-  return numberFormat === own ? { input } : { input, numberFormat };
-}
-
-/** The format that shows a day without its year as it was typed. */
-function formatOfShortDate(
-  text: string,
-  serial: number,
-  { inKanji, time }: { inKanji: boolean; time: string | undefined },
-): NumberFormat {
-  const dates = inKanji ? ['m月d日', 'mm月dd日'] : ['m/d', 'mm/dd'];
-  const codes = time === undefined ? dates : dates.flatMap((date) => TIME_CODES.map((at) => `${date} ${at}`));
-  const written = text.toUpperCase();
-  const same = codes.find((code) => formatSerialAsDate(serial, code)?.toUpperCase() === written);
-  return { kind: 'number', decimals: 0, thousands: false, dateFormat: same ?? codes[0] };
+  const places = '?'.repeat(Math.max(match[3].length, match[4].length));
+  const numberFormat: NumberFormat = {
+    ...{ kind: 'number', decimals: 0, thousands: false },
+    code: `# ${places}/${places}`,
+  };
+  return own ? { input: String(number) } : { input: String(number), numberFormat };
 }
 
 /** A number with separators, a currency or a percent sign, or one that was typed in full-width digits. */

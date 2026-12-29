@@ -241,7 +241,7 @@ class ResultCheck {
       }
       anchors.set(key, { row: top, col: left, bottom, right, grid: makeGrid(cells) });
     }
-    return { anchors, derived, blocked: new Set() };
+    return { anchors, derived, blocked: new Set(), past: new Map() };
   }
 
   /**

@@ -3,6 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import { printAreaToText } from '../../../../src/core/workbook/print-area';
 import { type SheetTable, type SheetTables, tidyTables } from '../../../../src/core/workbook/sheet/tables';
+import { growTable } from '../../../../src/app/state/table-growth';
 import { hasData } from '../../../../src/core/workbook/table/edit';
 import type { TableLook } from '../../../../src/core/workbook/table/look';
 import { numbers, OpenXlsx, place, type SavedXlsx } from '../../../support/xlsx-edits';
@@ -551,5 +552,46 @@ describe('tables of an .xlsx file', () => {
       }
     }
     expect(written).toBeGreaterThan(60);
+  });
+});
+
+describe('a table that takes in what is typed below it', () => {
+  /** {@link book} without the row below the table. */
+  const free = (): TestBook => {
+    const made = book();
+    const [own, other] = made.sheets;
+    return {
+      ...made,
+      sheets: [{ ...own, xml: own.xml.replace(/<row r="5".*?<\/row>/s, '') }, other],
+    };
+  };
+  const typeBelow = (file: OpenXlsx): boolean => {
+    file.type({ C5: '7' });
+    const change = { row: 4, col: 2, before: '', after: '7' };
+    return growTable(file.state, file.tab, [change]);
+  };
+
+  it('is longer in the file, where the formulas that name it stay as they are', async () => {
+    const file = await open(free());
+    expect(typeBelow(file)).toBe(true);
+    expect(['A1', 'D5'].map((cell) => file.doc.getValue(...place(cell)))).toEqual([
+      '=SUM($C$3:$C$5)',
+      '=$C5*2',
+    ]);
+    const saved = await save(file);
+    expect(saved.part(TABLE)).toBe(tableXml('B2:D5'));
+    expect(saved.cells()).toContain('<f>SUM(Sales[Qty])</f><v>10</v>');
+    expect(saved.cells(2)).toContain('<f>SUM(Sales[Twice])</f><v>20</v>');
+    expect(saved.cells()).toContain('<c r="D5"><f>Sales[[#This Row],[Qty]]*2</f><v>14</v></c>');
+    expect(saved.part('xl/workbook.xml')).toContain('>Sales[[Qty]:[Twice]]</definedName>');
+    const back = await saved.back();
+    expect(told(back.doc.activeSheet.tables)).toEqual(['B2:D5 Sales']);
+    expect([back.input('A1'), back.shown('D5')]).toEqual(['=SUM($C$3:$C$5)', '14']);
+    // Undone, the file has what it had.
+    file.state.undo(file.tab);
+    file.state.undo(file.tab);
+    const undone = await save(file);
+    expect(undone.part(TABLE)).toBe(tableXml('B2:D4'));
+    expect(undone.cells()).toContain('<f>SUM(Sales[Qty])</f><v>3</v>');
   });
 });

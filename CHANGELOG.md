@@ -57,6 +57,12 @@ really is internal, rather than inventing an entry to satisfy it.
 - In the settings of a chart you can put a table of the values below it, set the labels of one series on its own, move the axes to the right or to the top, and start the values from the highest one.
 - Shapes and pictures can have a shadow: choose its direction, color, blur and distance in their settings. Shadows in .xlsx files are shown.
 - View > Grid Look > Background Picture… puts a picture behind the cells of a sheet. Background pictures of .xlsx files are shown. As in other spreadsheets, they are not printed.
+- Typing, pasting or filling right below a table makes the table longer. The new rows take its look and the formulas of its columns, and formulas, charts and the filter over the table reach over them. Undo once to keep the text and leave the table as it was.
+- When the result of a formula such as SEQUENCE or FILTER runs past the last row or column, the sheet gets the rows and columns it needs. Before, the cell showed #SPILL!.
+- Typing `1 1/2` gives 1.5 shown as a fraction, `12/24` and `4-Dec` give a day of this year, and `26/12/29` gives a day in 2026. Two digits stand for the years 1950 to 2049. Errors such as `#N/A` can be typed too.
+- New functions for text: REGEXTEST, REGEXEXTRACT and REGEXREPLACE find, take out and replace what matches a regular expression.
+- New functions that make tables: GROUPBY and PIVOTBY put data into groups and add up each one, with totals, and PERCENTOF gives the share of a whole. The function is given by its name, such as `=GROUPBY(A2:A9,C2:C9,SUM)`, or several as `HSTACK(SUM,COUNT)`.
+- New functions that forecast: FORECAST.ETS goes on from past values by their trend and their season, FORECAST.ETS.CONFINT gives the margin, FORECAST.ETS.SEASONALITY the length of the season and FORECAST.ETS.STAT the errors. Results can differ from those of Excel, most of all the margin with a season, because Excel does not publish how it chooses its weights.
 
 ### Changed
 

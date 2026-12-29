@@ -37,6 +37,7 @@ import type { GridActionsPort } from '../ports/grid-actions-port';
 import { FormatCommands, type CopiedFormats, type TextLook } from './format';
 import { LinkCommands } from './links';
 import { tellAfterTyping } from './cell-hints';
+import { growTable } from '../state/table-growth';
 import { TableCommands } from './tables';
 import { SortCommands } from './sort';
 import { SheetFolderCommands, type FolderAction } from './sheet-folders';
@@ -49,7 +50,7 @@ import { PivotCommands } from './pivot';
 import type { FlashFillPreview } from './fill';
 import { type PastedCells, PasteFillCommands } from './paste-fill';
 import { RangeOpsCommands, type ReplaceAllReport } from './range-ops';
-import { isGridSurface, LARGE_OP_CELLS } from './shared';
+import { isGridSurface, LARGE_OP_CELLS, waitsForEditing } from './shared';
 import type { ColumnMenuInput, ConvertReason, RecentFileChoice, UiPort } from '../ports/ui-port';
 import type { MarkdownEditorPort } from '../ports/markdown-port';
 import type { DataSheetKind, SourceSheetPort } from '../ports/source-port';
@@ -454,15 +455,22 @@ export class Commands {
     if (isCsv(tab.doc) && isFormula(value)) {
       await this.ensureRsf(tab, 'formula');
     }
+    if (waitsForEditing(this.state, tab, () => void this.commitCellEdit(tab, row, col, value, runs, year))) {
+      return false;
+    }
     const { input, look } = runs?.length
       ? { input: value, look: null }
       : typedInput(tab.doc, row, col, value, year);
     const { format } = this.parts;
+    const before = tab.doc.getValue(row, col);
     const styled = look ?? format.styleForEdit(tab, row, col, input, runs);
     const isDone = styled
       ? format.editCellWithStyle(tab, row, col, input, styled.before, styled.after)
       : this.state.editCell(tab, row, col, input);
-    if (isDone) tellAfterTyping(this.state, this.ui, tab, row, col);
+    if (isDone) {
+      growTable(this.state, tab, [{ row, col, before, after: input }]);
+      tellAfterTyping(this.state, this.ui, tab, row, col);
+    }
     return isDone;
   }
 

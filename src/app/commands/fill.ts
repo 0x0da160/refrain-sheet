@@ -19,6 +19,7 @@ import type { LosslessDocument } from '../../core/csv/lossless-document';
 import { type EditorDocument, isCsv } from '../../core/editor-document';
 import type { Tab } from '../state';
 import { broughtFormats, formatIn, styleOps } from '../state/entered';
+import { growTable } from '../state/table-growth';
 import { t } from '../i18n';
 import { csvCellChange, fitsInCsv, growOps, LARGE_OP_CELLS, offerEditAccess, pct, withBusy } from './shared';
 
@@ -157,6 +158,7 @@ export class FillCommands {
       ops.push({ type: 'cells', changes }, ...styleOps(styles));
       const entry: HistoryEntry = { label: 'history.fill', ops };
       applied = this.core.state.pushEntry(tab, entry, changes);
+      if (applied) growTable(this.core.state, tab, changes);
     }
     if (applied) {
       this.core.state.setSelection(

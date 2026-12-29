@@ -197,8 +197,9 @@ parser, and tree-walking evaluator — no `eval`, no `new Function`, no
 dynamic JavaScript or Rust generation, no macros, no external or remote
 references, no runtime network access.
 
-**No regular expressions built from user input.** Criteria wildcards (`*`,
-`?`) are matched by a hand-written two-pointer scan that remembers only the
+**No unbounded pattern matching.** The regular expressions of `REGEXTEST` and
+the functions beside it run through `SafePattern` (below), with one limit for
+all of a formula. Criteria wildcards (`*`, `?`) are matched by a hand-written two-pointer scan that remembers only the
 most recent `*` as a backtrack point, so a pattern shaped like
 `"*a*a*a*a*a*b"` — the shape that makes a backtracking regex engine take
 exponential time — costs milliseconds instead.
@@ -221,8 +222,9 @@ that disagrees with the formula that claims to produce it.
 
 ### Patterns a user or a file supplies
 
-Find & Replace, Replace in Column, and the check sheets and step files of a CSV
-take regular expressions, and a check sheet or a step file can come from
+Find & Replace, Replace in Column, the check sheets and step files of a CSV,
+and the formula functions `REGEXTEST`, `REGEXEXTRACT` and `REGEXREPLACE` take
+regular expressions, and a check sheet, a step file or a workbook can come from
 someone else. The browser's own engine can take exponential time on a short
 pattern and cannot be stopped, so `src/core/pattern/` works out an upper
 bound of a pattern's work for each text first (`cost.ts`). Under the bound
@@ -230,7 +232,7 @@ the browser's engine runs. Over it, a matcher that never tries the same
 step at the same place twice runs instead (`run.ts`); it gives the same
 matches and stops at a fixed amount of work. A pattern that reaches that
 limit is reported, and nothing is changed: Replace All and the steps are
-applied only after every cell has been matched.
+applied only after every cell has been matched. In a formula it is `#NUM!`.
 
 ### Reading time grows with the file, not faster
 

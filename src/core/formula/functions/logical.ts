@@ -4,7 +4,7 @@
  */
 import { cellAt, overCells } from '../spread';
 import { booleanValue, coerceToBoolean, type FormulaValue } from '../value';
-import { gridOf, gridOrScalar, isReference, VALUE_ERR, wholeOf } from './helpers';
+import { gridOf, gridOrScalar, holdsValues, VALUE_ERR, wholeOf } from './helpers';
 import { EACH, functionGroup, type FunctionDef, isGrid } from './contract';
 
 const { defs, def } = functionGroup();
@@ -31,7 +31,7 @@ for (const name of ['AND', 'OR', 'XOR'] as const) {
         // Text and blanks in cells and in an array are passed over, as in
         // conventional spreadsheets; a value of the formula's own has to be
         // true or false.
-        const passedOver = rows !== 1 || cols !== 1 || isReference(arg);
+        const passedOver = rows !== 1 || cols !== 1 || holdsValues(arg);
         for (const v of cells.flat()) {
           if (v.type === 'error') {
             return v;

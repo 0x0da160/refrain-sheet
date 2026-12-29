@@ -99,13 +99,13 @@ export function optionalBoolean(
 }
 
 /**
- * True when an argument names cells: a range, or a single cell. What cells
- * hold is taken as it is, and what is written in the formula itself, or worked
- * out in it, is converted: with the text 5 in A1, `SUM(A1)` is 0 and `SUM("5")`
- * is 5.
+ * True when an argument names cells, a range or a single cell, or is an array.
+ * What these hold is taken as it is, and what is written in the formula itself,
+ * or worked out in it, is converted: with the text 5 in A1, `SUM(A1)` is 0 and
+ * `SUM("5")` is 5.
  */
-export function isReference(arg: FnArg): boolean {
-  return arg.isRange() || (arg.area?.() ?? null) !== null;
+export function holdsValues(arg: FnArg): boolean {
+  return arg.isRange() || arg.isArray?.() === true || (arg.area?.() ?? null) !== null;
 }
 
 /** An argument as a grid in which an error is a value like the others; a range that cannot be read is still one. */
@@ -142,7 +142,7 @@ export function collectNumbers(arg: FnArg, out: number[]): FormulaValue | null {
     return g.error;
   }
   const grid = g.grid;
-  if (grid.rows !== 1 || grid.cols !== 1 || isReference(arg)) {
+  if (grid.rows !== 1 || grid.cols !== 1 || holdsValues(arg)) {
     for (let r = 0; r < grid.rows; r++) {
       const row = grid.cells[r];
       for (let c = 0; c < grid.cols; c++) {

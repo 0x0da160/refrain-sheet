@@ -27,6 +27,7 @@ import {
   type SheetOperation,
 } from '../../core/workbook/history';
 import type { RsfDocument } from '../../core/rsf/document';
+import { growForSpills } from '../../core/workbook/spill-growth';
 import { undoneEntry } from '../../core/workbook/undone-entry';
 import type { AppState } from './index';
 import { applySwapOp } from './swap-op';
@@ -177,9 +178,21 @@ export class EditingState {
     if (this.breaksRule(tab, ops, wasDirty)) {
       return false;
     }
+    this.makeRoom(tab, ops);
     this.record(tab, { label, ops, sheetId });
     this.state.emit('doc');
     return true;
+  }
+
+  /** Add the rows and columns that results of formulas need after `ops`, which are made already, to these. */
+  private makeRoom(tab: Tab, ops: Operation[]): void {
+    if (isWorkbook(tab.doc)) {
+      ops.push(
+        ...growForSpills(tab.doc, (op, direction) =>
+          this.applyEntry(tab, { label: '', ops: [op] }, direction),
+        ),
+      );
+    }
   }
 
   /** Add an entry, already applied, to the tab's history. */
@@ -218,6 +231,7 @@ export class EditingState {
     if (this.breaksRule(tab, ops, wasDirty)) {
       return false;
     }
+    this.makeRoom(tab, ops);
     this.record(tab, { label, ops, ...(sheetId ? { sheetId } : {}) });
     this.state.emit('doc');
     return true;
@@ -261,6 +275,7 @@ export class EditingState {
     if (this.breaksRule(tab, entry.ops, wasDirty)) {
       return false;
     }
+    this.makeRoom(tab, entry.ops);
     this.record(tab, entry);
     this.state.clampSelection(tab);
     this.state.emit('doc');
@@ -300,6 +315,7 @@ export class EditingState {
     if (ops.length === 0) {
       return false;
     }
+    this.makeRoom(tab, ops);
     this.record(tab, { label, sheetId, ops });
     this.state.clampSelection(tab);
     this.state.emit('doc');

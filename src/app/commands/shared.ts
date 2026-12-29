@@ -90,6 +90,19 @@ export async function warnProtectedAndOfferUnlock(
 }
 
 /**
+ * Whether `tab` is a protected file, so that `command` is not done now. All of
+ * it is done once the person starts editing: the write guards would do only
+ * the write again, and not what follows from it, such as a table that takes
+ * in what is typed below it.
+ */
+export function waitsForEditing(state: AppState, tab: Tab, command: () => void): boolean {
+  if (tab.readOnly) {
+    state.warnBlocked?.(tab, 'book', command);
+  }
+  return tab.readOnly;
+}
+
+/**
  * Asks for what an edit to `tab`'s active sheet needs before the dialog or
  * the confirmation that leads to it: to start editing a protected file, then
  * to unlock the worksheet when it is locked. Resolves true when the edit can

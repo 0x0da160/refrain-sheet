@@ -20,9 +20,10 @@ import {
 } from '../state/entered';
 import { linkOps, linksAfterPaste } from '../state/links';
 import { isOneCell } from '../state/merged-cells';
+import { growTable } from '../state/table-growth';
 import { t } from '../i18n';
 import type { ConvertReason } from '../commands';
-import { csvCellChange, fitsInCsv, growOps, LARGE_OP_CELLS, pct, withBusy } from './shared';
+import { csvCellChange, fitsInCsv, growOps, LARGE_OP_CELLS, pct, waitsForEditing, withBusy } from './shared';
 import { tellAfterPaste } from './cell-hints';
 import { FillCommands } from './fill';
 import { InsertCopiedCommands } from './insert-copied';
@@ -236,6 +237,9 @@ export class PasteFillCommands {
 
   /** Apply prepared paste changes atomically (CSV bulk edit / RSF entry with grid growth). */
   private applyPasteChanges(tab: Tab, paste: Paste, inputs: CellChange[]): boolean {
+    if (waitsForEditing(this.state, tab, () => void this.applyPasteChanges(tab, paste, inputs))) {
+      return false;
+    }
     const { matrix, links, looks, at, height, width, hidden } = paste;
     const doc = tab.doc;
     let applied: boolean;
@@ -258,6 +262,7 @@ export class PasteFillCommands {
       }
       const entry: HistoryEntry = { label: 'history.paste', ops };
       applied = this.state.pushEntry(tab, entry, changes);
+      if (applied) growTable(this.state, tab, changes);
     }
     if (applied) {
       this.state.setSelection(tab, at, { row: at.row + height - 1, col: at.col + width - 1 });

@@ -16,7 +16,7 @@ import {
   type ValueGrid,
 } from '../value';
 import { functionGroup, type FunctionDef, type FnArg, type FnResult } from './contract';
-import { DIV0_ERR, gridWithErrors, isReference, NUM_ERR, readNow, sameShape, VALUE_ERR } from './helpers';
+import { DIV0_ERR, gridWithErrors, holdsValues, NUM_ERR, readNow, sameShape, VALUE_ERR } from './helpers';
 
 const { defs, def } = functionGroup();
 
@@ -253,7 +253,7 @@ function addArgument(tally: Tally, arg: FnArg, passErrors: boolean): FormulaValu
     return g.error;
   }
   const { grid } = g;
-  if (grid.rows !== 1 || grid.cols !== 1 || isReference(arg)) {
+  if (grid.rows !== 1 || grid.cols !== 1 || holdsValues(arg)) {
     addCells(tally, grid);
     return passErrors ? null : tally.error;
   }

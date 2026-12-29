@@ -28,8 +28,8 @@
  * {@link ValueGrid}. Returning a grid makes the formula a **dynamic array**:
  * the workbook spills it across the worksheet (see `spill.ts`).
  *
- * Nothing here uses `eval`, `new Function`, regular expressions built from user
- * input, the network, or the DOM.
+ * Nothing here uses `eval`, `new Function`, the network, or the DOM, and a
+ * regular expression from a formula runs through `SafePattern` alone.
  */
 
 import type { FunctionCategory, FunctionDef } from './contract';
@@ -41,6 +41,8 @@ import { CHOOSING_FUNCTIONS } from './choosing';
 import { DISTRIBUTION_FUNCTIONS } from './distribution';
 import { FINANCIAL_FUNCTIONS } from './financial';
 import { FINDING_FUNCTIONS } from './finding';
+import { FORECASTING_FUNCTIONS } from './forecasting';
+import { GROUPING_FUNCTIONS } from './grouping';
 import { INDEXING_FUNCTIONS } from './indexing';
 import { INFORMATION_FUNCTIONS } from './information';
 import { RANDOM_FUNCTIONS } from './random';
@@ -67,6 +69,7 @@ import { INTEREST_FUNCTIONS } from './interest';
 import { LAMBDA_FUNCTIONS } from './lambdas';
 import { MATRIX_FUNCTIONS } from './matrix';
 import { NUMERAL_FUNCTIONS } from './numerals';
+import { PATTERN_FUNCTIONS } from './patterns';
 import { PROBABILITY_FUNCTIONS } from './probability';
 import { REGRESSION_FUNCTIONS } from './regression';
 import { SECURITY_FUNCTIONS } from './securities';
@@ -127,6 +130,9 @@ const NEWER: readonly FunctionDef[] = [
   ...NUMERAL_FUNCTIONS,
   ...ENGINEERING_FUNCTIONS,
   ...COMPLEX_FUNCTIONS,
+  ...PATTERN_FUNCTIONS,
+  ...FORECASTING_FUNCTIONS,
+  ...GROUPING_FUNCTIONS,
   ...PROBABILITY_FUNCTIONS,
   ...CHANCE_FUNCTIONS,
   ...REGRESSION_FUNCTIONS,

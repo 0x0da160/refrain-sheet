@@ -53,6 +53,12 @@ describe('formulas read from a file', () => {
     ['_xlfn.LET(_xlpm.x,A1,_xlpm.x*2)', '=LET(x,A1,x*2)'],
     ['_xlfn.LAMBDA(_xlpm.x,_xlop.y,_xlpm.x+1)(A1)', '=LAMBDA(x,[y],x+1)(A1)'],
     ['_xlfn.BYROW(A1:B3,_xleta.SUM)', '=BYROW(A1:B3,SUM)'],
+    [
+      '_xlfn.GROUPBY(A1:A3,B1:B3,_xlfn.HSTACK(_xleta.SUM,_xleta.COUNT),,0)',
+      '=GROUPBY(A1:A3,B1:B3,HSTACK(SUM,COUNT),,0)',
+    ],
+    ['_xlfn.REGEXTEST(A1,"^\\d+$")', '=REGEXTEST(A1,"^\\d+$")'],
+    ['_xlfn.FORECAST.ETS.STAT(B2:B9,A2:A9,8)', '=FORECAST.ETS.STAT(B2:B9,A2:A9,8)'],
     ['SUM(_xlfn.ANCHORARRAY(A1))', '=SUM(A1#)'],
     ['_xlfn.SINGLE(A1:A3)+1', '=@A1:A3+1'],
     ['SUM(@A1:A3)', '=SUM(@A1:A3)'],
@@ -162,8 +168,14 @@ describe('formulas written to a file', () => {
       '_xlfn.LAMBDA(_xlpm.x,_xlop.y,IF(_xlfn.ISOMITTED(_xlpm.y),_xlpm.x,_xlpm.y))(A1)',
     ],
     ['=BYROW(A1:B3,SUM)', '_xlfn.BYROW(A1:B3,_xleta.SUM)'],
+    [
+      '=GROUPBY(A1:A3,B1:B3,HSTACK(SUM,COUNT),,0)',
+      '_xlfn.GROUPBY(A1:A3,B1:B3,_xlfn.HSTACK(_xleta.SUM,_xleta.COUNT),,0)',
+    ],
+    ['=PIVOTBY(A1:A3,B1:B3,C1:C3,PERCENTOF)', '_xlfn.PIVOTBY(A1:A3,B1:B3,C1:C3,_xleta.PERCENTOF)'],
     ['=SUM(A1#)+SUM(@A1:A3)', 'SUM(_xlfn.ANCHORARRAY(A1))+SUM(_xlfn.SINGLE(A1:A3))'],
     ['=REGEXTEST(A1,"x")', '_xlfn.REGEXTEST(A1,"x")'],
+    ['=FORECAST.ETS(A10,B2:B9,A2:A9,1,1)', '_xlfn.FORECAST.ETS(A10,B2:B9,A2:A9,1,1)'],
     ['=SUM(A1:B2 B1:C3)+SUM((A1,B2))', 'SUM(A1:B2 B1:C3)+SUM((A1,B2))'],
     ["=SUM('Data:it''s'!A1:B2)", "SUM('Data:it''s'!A1:B2)"],
   ])('%s', (src, expected) => {

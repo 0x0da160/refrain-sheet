@@ -35,14 +35,16 @@
  * and the first one to claim a cell keeps it. An anchor is **blocked**, showing
  * `#SPILL!` and writing nothing at all, when:
  *
- * 1. the rectangle would extend past the worksheet's last row or column
- *    (spilling never silently grows the grid), or
+ * 1. the rectangle would extend past the worksheet's last row or column, or
  * 2. any cell it covers other than the anchor itself holds a value, or is one
  *    that merged cells hide, or
  * 3. any cell it covers is already an anchor or a derived cell of an earlier
  *    spill.
  *
  * Blocking is all-or-nothing: a blocked anchor never writes a partial result.
+ * Working the spills out never changes the size of a worksheet. What is kept
+ * out by its edge alone is told ({@link SpillMap.past}), and an edit that
+ * comes to that adds the rows and columns (`workbook/spill-growth.ts`).
  *
  * ## What a spilling formula can see
  *
@@ -124,13 +126,19 @@ export interface SpillMap {
   readonly derived: ReadonlyMap<string, string>;
   /** Anchors that could not spill, keyed `"row,col"`; these show `#SPILL!`. */
   readonly blocked: ReadonlySet<string>;
+  /** Those of them that only need more rows or columns, with the last cell each would fill. */
+  readonly past: ReadonlyMap<string, SpillEnd>;
 }
+
+/** An anchor, and the last cell its array would fill. */
+export type SpillEnd = Omit<SpillAnchor, 'grid'>;
 
 /** An empty spill map; shared, so worksheets without arrays allocate nothing. */
 export const EMPTY_SPILL_MAP: SpillMap = {
   anchors: new Map(),
   derived: new Map(),
   blocked: new Set(),
+  past: new Map(),
 };
 
 export function cellKey(row: number, col: number): string {
@@ -210,6 +218,7 @@ export class SpillPlacement implements SpillMap {
   readonly anchors = new Map<string, SpillAnchor>();
   readonly derived = new Map<string, string>();
   readonly blocked = new Set<string>();
+  readonly past = new Map<string, SpillEnd>();
   /** Cells the arrays placed come to, those of the formulas included. */
   private cells = 0;
 
@@ -250,6 +259,10 @@ export class SpillPlacement implements SpillMap {
     const bottom = row + grid.rows - 1;
     const right = col + grid.cols - 1;
     if (bottom >= source.rowCount || right >= source.columnCount) {
+      const end = { row, col, bottom, right };
+      if (grid.rows * grid.cols <= MAX_SPILL_CELLS && this.isFree(end)) {
+        this.past.set(cellKey(row, col), end);
+      }
       return 'blocked';
     }
     if (this.cells + grid.rows * grid.cols > MAX_SPILL_CELLS) {
@@ -268,8 +281,22 @@ export class SpillPlacement implements SpillMap {
     return place;
   }
 
+  /** Whether the cells of an array that the worksheet has are empty, whatever other arrays fill. */
+  private isFree({ row, col, bottom, right }: SpillEnd): boolean {
+    const { source } = this;
+    const inside = {
+      ...{ row, col },
+      bottom: Math.min(bottom, source.rowCount - 1),
+      right: Math.min(right, source.columnCount - 1),
+    };
+    let free = true;
+    forEachFilled(inside, (r, c) => (free = source.getValue(r, c) === '' && !source.isCovered(r, c)));
+    return free;
+  }
+
   private remove(key: string): void {
     this.blocked.delete(key);
+    this.past.delete(key);
     const anchor = this.anchors.get(key);
     if (anchor) {
       this.anchors.delete(key);
@@ -283,7 +310,7 @@ const sameSize = (a: ValueGrid, b: ValueGrid): boolean => a.rows === b.rows && a
 
 /** Go through the cells an array fills, the formula's own left out, while `visit` says to go on. */
 function forEachFilled(
-  { row, col, bottom, right }: Omit<SpillAnchor, 'grid'>,
+  { row, col, bottom, right }: SpillEnd,
   visit: (row: number, col: number) => boolean,
 ): void {
   for (let r = row; r <= bottom; r++) {

@@ -166,6 +166,8 @@ export class SheetBuilder implements SheetHandler {
   readonly stored = new CellMemo<FormulaValue>();
   /** Formulas that fill more than one cell. */
   readonly blocks: ArrayBlock[] = [];
+  /** Whether an array has no result in the file: only the app knows how many cells it fills. */
+  hasUncomputedArrays = false;
   /** Every other element of the worksheet part. */
   parts: RawSheet['parts'] = new Map();
 
@@ -378,6 +380,7 @@ export class SheetBuilder implements SheetHandler {
         // A formula's empty result is an empty text, never a blank cell.
         this.stored.set(row, col, value.type === 'empty' ? { type: 'string', value: '' } : value);
       }
+      this.hasUncomputedArrays ||= !hasResult && formula.kind === 'array';
       if (fills && this.canPlace(block)) {
         this.book.totals.arrayCells += cellCount(block);
         this.blocks.push({ ...block, stored: new CellMemo() });

@@ -75,6 +75,7 @@ import { REGRESSION_FUNCTIONS } from './regression';
 import { SECURITY_FUNCTIONS } from './securities';
 import { TRIGONOMETRY_FUNCTIONS } from './trigonometry';
 import { WORDING_FUNCTIONS } from './wording';
+import { XML_FUNCTIONS } from './xml';
 import { olderNames } from './older-names';
 
 export {
@@ -142,6 +143,7 @@ const NEWER: readonly FunctionDef[] = [
   ...SECURITY_FUNCTIONS,
   ...DATABASE_FUNCTIONS,
   ...WORDING_FUNCTIONS,
+  ...XML_FUNCTIONS,
 ];
 const DEFS: readonly FunctionDef[] = [...NEWER, ...olderNames(NEWER)];
 

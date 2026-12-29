@@ -8,7 +8,8 @@
  *   for a negative one. A fraction can follow a whole number (`1 1/2`).
  * - A date is written year first (`2026-12-24`, `2026/12/24`, `2026/12`,
  *   `2026年12月24日`), in a Japanese era (`令和8年12月24日`, `R8.12.24`), or
- *   with the English name of its month (`24-Dec-2026`, `Dec 24, 2026`).
+ *   with the English name of its month (`24-Dec-2026`, `Dec 24, 2026`), whose
+ *   year can have two digits.
  * - A time is `10:30`, `10:30:15`, `10:30 PM` or `10時30分`; its hours can go
  *   past 24.
  * - A date can be followed by a time.
@@ -24,7 +25,7 @@ import { ERAS, MONTH_NAMES } from './text-format';
 import type { FormulaValue } from './value';
 
 /** Sign, currency, sign, whole part (grouped or not), decimals, exponent, percent signs. */
-const NUMBER = /^([-+]?)[¥$€£]?([-+]?)(\d{1,3}(?:,\d{3})+|\d+)?(\.\d*)?(e[-+]?\d+)?(%*)$/i;
+const NUMBER = /^([-+]?) ?[¥$€£]? ?([-+]?)(\d{1,3}(?:,\d{3})+|\d+)?(\.\d*)?(e[-+]?\d+)?(%*)$/i;
 /** The usual way, which needs no closer look. */
 const PLAIN_NUMBER = /^-?\d{1,15}(\.\d{1,15})?$/;
 const IN_BRACKETS = /^\(([^()+-]+)\)$/;
@@ -36,8 +37,8 @@ const IN_KANJI = /^(\d{4})年(\d{1,2})月(?:(\d{1,2})日)?$/;
 /** The era, its year (元 is the first), month and day. */
 const IN_ERA =
   /^([a-z]|\p{Script=Han}{1,2})(\d{1,2}|元)(?:年(\d{1,2})月(\d{1,2})日|([-/.])(\d{1,2})\5(\d{1,2}))$/iu;
-const DAY_MONTH_YEAR = /^(\d{1,2})[- ]([a-z]{3,9})[- ](\d{4})$/i;
-const MONTH_DAY_YEAR = /^([a-z]{3,9}) (\d{1,2}),? (\d{4})$/i;
+const DAY_MONTH_YEAR = /^(\d{1,2})[- ]([a-z]{3,9})[- ](\d{4}|\d{2})$/i;
+const MONTH_DAY_YEAR = /^([a-z]{3,9}) (\d{1,2})(?:,? (\d{4})|, (\d{2}))$/i;
 
 /** A time of day at the end of the text, after a space, a `T` or the 日 of a date, or alone. */
 const TIME_AT_END =
@@ -147,11 +148,17 @@ function dateOf(written: string): number | null {
   }
   const dayFirst = DAY_MONTH_YEAR.exec(written);
   if (dayFirst) {
-    return serialOf(dayFirst[3], monthOf(dayFirst[2]), dayFirst[1]);
+    return serialOf(wholeYear(dayFirst[3]), monthOf(dayFirst[2]), dayFirst[1]);
   }
   const monthFirst = MONTH_DAY_YEAR.exec(written);
-  return monthFirst ? serialOf(monthFirst[3], monthOf(monthFirst[1]), monthFirst[2]) : null;
+  return monthFirst
+    ? serialOf(wholeYear(monthFirst[3] ?? monthFirst[4]), monthOf(monthFirst[1]), monthFirst[2])
+    : null;
 }
+
+/** A year of two digits is one from 1950 to 2049, as in other spreadsheets today. */
+export const wholeYear = (year: string): number =>
+  year.length === 4 ? Number(year) : Number(year) + (Number(year) < 50 ? 2000 : 1900);
 
 /** 1 to 12 for a month's English name, whole or its first three letters; 0 for anything else. */
 function monthOf(name: string): number {

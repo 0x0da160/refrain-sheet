@@ -10,6 +10,7 @@ import { MAX_IMAGE_BYTES, sniffImageType } from '../../../workbook/sheet/images'
 import {
   MAX_OBJECT_EXTENT,
   MAX_OBJECT_NAME_LENGTH,
+  MAX_OBJECT_TEXT_LENGTH,
   MAX_SHEET_OBJECTS,
   type SheetObject,
   type SheetObjectKind,
@@ -22,7 +23,16 @@ import type { SheetGeometry } from '../sheet/geometry';
 import type { FormulaScope } from './formula';
 import { isPictureOther } from './left-out';
 import { goalOf } from './links';
-import { boolAttr, child, childrenOf, descend, numAttr, percentAttr, type XmlNode } from '../xml';
+import {
+  boolAttr,
+  child,
+  childrenOf,
+  descend,
+  descendants,
+  numAttr,
+  percentAttr,
+  type XmlNode,
+} from '../xml';
 import { readShadow } from '../shadow';
 import { EMU, pictureLine, readShape } from './shape';
 
@@ -84,6 +94,10 @@ export function readDrawing(ctx: DrawingContext): ReadObject[] {
       const path = branch ? `${i}/${j}/${raw.children.indexOf(branch)}/0` : `${i}/${j}`;
       if (!node) {
         continue;
+      }
+      if (branch?.name === 'Fallback' && descendants(raw, 'chart').length > 0) {
+        // A chart of a newer kind: what stands in for it only says that it is not shown.
+        ctx.losses.add('chart', ctx.sheet, box.row, box.col);
       }
       if (node.name === 'grpSp') {
         groups += 1;
@@ -297,6 +311,15 @@ const DEFAULT_NAMES: Readonly<Record<SheetObjectKind, string>> = {
 export const isOnSide = (degrees: number): boolean =>
   (degrees >= 45 && degrees < 135) || (degrees >= 225 && degrees < 315);
 
+/** What an object is said to show, for those who do not see it. */
+function altOf({ descr = '', title = '' }: Readonly<Record<string, string>>): Pick<SheetObject, 'alt'> {
+  const text = (descr.trim() === '' ? title : descr)
+    // eslint-disable-next-line no-control-regex
+    .replace(/[\u0000-\u0008\u000b-\u001f\u007f]+/g, ' ')
+    .trim();
+  return text === '' ? {} : { alt: text.slice(0, MAX_OBJECT_TEXT_LENGTH) };
+}
+
 /** The name, place, size, rotation and visibility every object has. */
 function common(
   node: XmlNode,
@@ -319,6 +342,7 @@ function common(
   }
   return {
     name: name.slice(0, MAX_OBJECT_NAME_LENGTH) || DEFAULT_NAMES[kind],
+    ...altOf(props?.attrs ?? {}),
     kind,
     row,
     col,

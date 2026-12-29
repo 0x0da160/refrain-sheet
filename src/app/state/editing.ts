@@ -18,6 +18,7 @@ import { pageSetupsEqual } from '../../core/workbook/page-setup';
 import { printAreasEqual } from '../../core/workbook/print-area';
 import { linksEqual } from '../../core/workbook/sheet/links';
 import { tablesEqual } from '../../core/workbook/sheet/tables';
+import { pivotBlocksEqual } from '../../core/pivot/block';
 import { pivotLinksEqual } from '../../core/pivot';
 import {
   type CellChange,
@@ -98,6 +99,9 @@ function changesSomething(op: Operation): boolean {
   }
   if (op.type === 'tables') {
     return !tablesEqual(op.before, op.after);
+  }
+  if (op.type === 'pivotBlocks') {
+    return !pivotBlocksEqual(op.before, op.after);
   }
   if (op.type === 'hiddenLines') {
     return !spansEqual(op.before, op.after);

@@ -196,6 +196,11 @@ describe('numbers, dates and times written as text', () => {
     VALUE("1.5e3") → 1500
     VALUE("１２３") → 123
     VALUE("12:00") → 0.5
+    VALUE("$ 1,000") → 1000
+    VALUE("-¥ 20") → -20
+    VALUE("- 5") → -5
+    "¥ 5"*2 → 10
+    VALUE("5 0") → #VALUE!
     VALUE("abc") → #VALUE!
     VALUE("") → #VALUE!
     NUMBERVALUE("2.500,27",",",".") → 2500.27
@@ -207,6 +212,11 @@ describe('numbers, dates and times written as text', () => {
     DATEVALUE("2026年12月24日") → 46380
     DATEVALUE("令和8年12月24日") → 46380
     DATEVALUE("24 December 2026") → 46380
+    DATEVALUE("24-Dec-26") → 46380
+    DATEVALUE("Dec 24, 26") → 46380
+    YEAR("1-Jan-49") → 2049
+    YEAR("1-Jan-50") → 1950
+    DATEVALUE("Dec 24 26") → #VALUE!
     DATEVALUE("2026-02-30") → #VALUE!
     DATEVALUE("1/2/26") → #VALUE!
     TIMEVALUE("6:00") → 0.25

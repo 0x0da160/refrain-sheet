@@ -2,18 +2,9 @@
 /**
  * Powers, logarithms, whole-number arithmetic and trigonometry.
  */
-import { type FormulaValue, numberValue } from '../value';
+import { decimal, type FormulaValue, numberValue } from '../value';
 import { type FnArg, type FunctionDef, functionGroup } from './contract';
-import {
-  collectNumbers,
-  decimal,
-  DIV0_ERR,
-  holdsValues,
-  NUM_ERR,
-  numberOf,
-  power,
-  VALUE_ERR,
-} from './helpers';
+import { collectNumbers, DIV0_ERR, holdsValues, NUM_ERR, numberOf, power, VALUE_ERR } from './helpers';
 import { valueFunctionGroup } from './per-cell';
 
 const { defs, def } = valueFunctionGroup();

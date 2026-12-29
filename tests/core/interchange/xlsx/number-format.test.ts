@@ -35,6 +35,8 @@ describe('number format codes read from a file', () => {
     ['[$-F800]dddd\\,\\ mmmm\\ dd\\,\\ yyyy', MOMENT, '2026年12月22日'],
     ['h:mm:ss', MOMENT, '9:05:07'],
     ['h:mm AM/PM', 0.75, '6:00 PM'],
+    ['h:mm a/p', 0.75, '6:00 p'],
+    ['h:mm A/P', 0.25, '6:00 A'],
     ['[h]:mm', 1.5, '36:00'],
     ['m/d(aaa)', MOMENT, '12/22(火)'],
   ])('%s', (code, value, text) => {

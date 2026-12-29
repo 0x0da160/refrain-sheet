@@ -8,7 +8,7 @@
  * everyone who opens the file.
  */
 import { formatSerialAsDate, MONTH_NAMES } from '../formula/text-format';
-import { momentFromText } from '../formula/text-number';
+import { momentFromText, wholeYear } from '../formula/text-number';
 import { shownParts } from './cell/number-format';
 import type { NumberFormat } from './cell/style';
 import { withYear } from './date-years';
@@ -41,10 +41,6 @@ export const startsWithMonth = (text: string): boolean => MONTH_AND_DAY.test(tex
 
 const monthOf = (name: string): number =>
   MONTH_NAMES.findIndex((month) => month.slice(0, 3).toLowerCase() === name.slice(0, 3).toLowerCase()) + 1;
-
-/** A year of two digits is one from 1950 to 2049, as in other spreadsheets today. */
-const wholeYear = (year: string): number =>
-  year.length === 4 ? Number(year) : Number(year) + (Number(year) < 50 ? 2000 : 1900);
 
 function readDay(text: string, yearPlace: YearPlace | undefined): TypedDay | null {
   const short = SHORT.exec(text);

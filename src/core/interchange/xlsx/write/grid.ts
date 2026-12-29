@@ -11,7 +11,6 @@ import { DEFAULT_ROW_HEIGHT } from '../../../workbook/row-heights';
 import { spanAt } from '../../../workbook/hidden-lines';
 import { NO_GROUPS } from '../../../workbook/line-groups';
 import type { RsfDocument } from '../../../rsf/document';
-import { runsForText } from '../../../workbook/rich-text';
 import { withLinks } from '../../../workbook/sheet/links';
 import type { SheetObject } from '../../../workbook/sheet/objects';
 import type { Worksheet } from '../../../workbook/worksheet';
@@ -48,6 +47,7 @@ import {
   sheetViews,
 } from '../sheet/frame';
 import { outlineOf } from '../outline';
+import { hasParts, textParts } from './shared-strings';
 import { argb } from './styles';
 import type { WorkbookWriter } from './workbook';
 import { tag } from '../xml';
@@ -155,7 +155,7 @@ class GridWriter {
         // A header cell is a text, also where the app reads it as a number.
         out.text(col, header, style, {
           quoted: needsQuoting(header),
-          runs: runsForText(style?.runs, header),
+          parts: textParts(style, header),
         });
         continue;
       }
@@ -260,7 +260,7 @@ class GridWriter {
     if (
       typed &&
       input.length <= MAX_CELL_TEXT &&
-      (style === null || (style.runs === undefined && !redraws(style.numberFormat)))
+      (style === null || (!hasParts(style) && !redraws(style.numberFormat)))
     ) {
       out.input(col, input, style);
       return;
@@ -347,7 +347,7 @@ class GridWriter {
       out.text(col, text.slice(0, MAX_CELL_TEXT), style, { quoted: needsQuoting(text) });
       return;
     }
-    out.text(col, text, style, { runs: input === undefined ? null : runsForText(style?.runs, input) });
+    out.text(col, text, style, { parts: input === undefined ? null : textParts(style, input) });
   }
 
   // ----- Around the cells -----

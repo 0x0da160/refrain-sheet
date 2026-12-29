@@ -38,6 +38,34 @@ really is internal, rather than inventing an entry to satisfy it.
 
 ## [Unreleased]
 
+### Added
+
+- The furigana of the text in an .xlsx file is kept when the file becomes an .rsf file or is exported as .xlsx, and `PHONETIC` gives it. Changing the text of a cell ends its furigana, as in other spreadsheets.
+- Pictures, shapes and charts have an alternative text: write it in their settings, and a screen reader says it in place of the name. The alternative texts of an .xlsx file are kept and can be changed.
+- New functions: `GETPIVOTDATA` gives a value that a pivot table shows, also one of an .xlsx file. `FILTERXML` takes values out of XML text by XPath. `EUROCONVERT` converts between the euro and the currencies it replaced, at the fixed rates. `INFO` gives facts such as the number of worksheets.
+- `XLOOKUP` and `XMATCH` can look for a regular expression: set the match mode to 3.
+- A range can leave out the blank rows and columns at its ends: `A1:.C9` those at the end, `A1.:C9` those at the start and `A1.:.C9` both. Formulas of .xlsx files keep this spelling.
+- When a workbook that was opened from an .xlsx file is converted to .rsf or exported, the app says what only the original file keeps: the names of cell styles, replies to comments, the properties of the document, and sheets that are only a chart.
+
+### Changed
+
+- `SUMIF` and `AVERAGEIF` add up as many cells as they ask, from the first cell of the last argument on, whatever size that range is written with. Before, ranges of two sizes gave `#VALUE!`.
+- `COUNTIF`, `SUMIF` and the other functions with conditions take numbers for the same when they are to 15 digits, as `=` does. So `=COUNTIF(A1:A9,0.3)` counts the result of `=0.1+0.2`.
+- `CHOOSECOLS` and `CHOOSEROWS` take several places in one argument, as in `=CHOOSECOLS(A1:D9,{1,3})`.
+- `VDB` with a start inside a period, such as 0.5, counts whole periods from there on, which changes such results slightly.
+- Formulas read more texts as numbers and dates: `$ 1,000` and `24-Dec-26`. Typing `¥ 1,000` into a cell gives an amount, too.
+- A cell with a date format shows `####` for a number that is no date, such as a negative one.
+
+### Fixed
+
+- Letters are no longer cut off at the top or the bottom in rows that are lower than usual, as many .xlsx files have them.
+- Formulas can use names with a middle dot (`売上・仕入`), and sheet names that other software wrote without quotes (`2024_plan!A1`). Before, such formulas of an .xlsx file showed only their last result.
+- Adding a sheet to some .xlsx files and saving made a file that other applications could not open. This happened when the file still listed a sheet that was no longer in it.
+- Some formulas that a file saved by the app had, such as those with a name nobody defined, were `#ERROR!` when it was opened again.
+- Formulas of files that were made by other software and never calculated keep the results that are in the file, when the app cannot work them out.
+- Long titles of a chart and its axes go on in a second line instead of ending in "…", and charts use the font that the .xlsx file has for them.
+- Times with the format `h:mm a/p` keep their small letters.
+
 ## [0.15.0] - 2026-12-29
 
 ### Added

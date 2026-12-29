@@ -75,16 +75,16 @@ function numberTest({ op, kind }: Criterion): NumberTest {
   }
 }
 
-function numberMatches(test: NumberTest, n: number, operand: number): boolean {
+function numberMatches(test: NumberTest, n: number, { number: operand, same }: Criterion): boolean {
   switch (test) {
     case NumberTest.Never:
       return false;
     case NumberTest.Always:
       return true;
     case NumberTest.Equal:
-      return n === operand;
+      return n >= same.low && n <= same.high;
     case NumberTest.NotEqual:
-      return n !== operand;
+      return !(n >= same.low && n <= same.high);
     case NumberTest.Greater:
       return n > operand;
     // `>=` and `<=` are "not less" and "not greater", as `matchesCriterion`
@@ -192,7 +192,7 @@ function rowTest({ column, criterion }: ColumnPair, mask: Uint32Array | undefine
   return (row) => {
     const at = offset + row;
     if (kinds[at] === KIND_NUMBER) {
-      return numberMatches(numbers, nums[at], criterion.number);
+      return numberMatches(numbers, nums[at], criterion);
     }
     if (kinds[at] !== KIND_STRING) {
       return matchesCriterion(valueIn(column, row), criterion);
@@ -250,7 +250,7 @@ function rowMask(column: ColumnData, criterion: Criterion): Uint32Array {
       }
     }
     if (ofNumbers !== 0) {
-      set |= numberBits(nums, from, end, numbers, criterion.number) & ofNumbers;
+      set |= numberBits(nums, from, end, numbers, criterion) & ofNumbers;
     }
     bits[word] = set;
   }
@@ -265,7 +265,7 @@ function rowMask(column: ColumnData, criterion: Criterion): Uint32Array {
 }
 
 /**
- * What comparing up to 32 numbers with `operand` gives, one bit each. Every
+ * What comparing up to 32 numbers with that of a criterion gives, one bit each. Every
  * comparison has its own plain loop: with the one to make chosen in each row,
  * a million rows take several times as long.
  */
@@ -274,7 +274,7 @@ function numberBits(
   from: number,
   end: number,
   test: NumberTest,
-  operand: number,
+  { number: operand, same: { low, high } }: Criterion,
 ): number {
   let set = 0;
   switch (test) {
@@ -285,7 +285,7 @@ function numberBits(
     case NumberTest.Equal:
     case NumberTest.NotEqual:
       for (let k = 0, at = from; at < end; at++, k++) {
-        set |= Number(nums[at] === operand) << k;
+        set |= (Number(nums[at] >= low) & Number(nums[at] <= high)) << k;
       }
       return test === NumberTest.Equal ? set : ~set;
     case NumberTest.Greater:

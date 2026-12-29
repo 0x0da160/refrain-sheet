@@ -79,6 +79,16 @@ const notices = (ui: UiPort): string[] => vi.mocked(ui.notify).mock.calls.map(([
 const questions = (ui: UiPort) => vi.mocked(ui.chooseXlsxSave).mock.calls.map(([question]) => question);
 const answer = (choice: 'xlsx' | 'rsf' | null) => vi.fn<UiPort['chooseXlsxSave']>(async () => choice);
 
+/** The lists of what was not carried over that the user was shown. */
+const reports = (ui: UiPort) =>
+  vi
+    .mocked(ui.showLossReport)
+    .mock.calls.map(([{ title, rows }]) => [title, ...rows.map(({ what, count }) => [what, count])]);
+/** Styles of which a cell format uses one by its name. */
+const NAMED =
+  '<cellXfs count="2"><xf xfId="0"/><xf xfId="1"/></cellXfs>' +
+  '<cellStyles><cellStyle name="Normal" xfId="0" builtinId="0"/><cellStyle name="Mine" xfId="1"/></cellStyles>';
+
 /** The last download: its name and content. */
 function downloads() {
   const last: { name: string; blob: Blob | null } = { name: '', blob: null };
@@ -317,8 +327,8 @@ describe('changes an .xlsx file cannot take', () => {
   it('go into a new .rsf file, and the .xlsx file is left as it is', async () => {
     const rsf = onDisk(new Uint8Array(0));
     vi.stubGlobal('showSaveFilePicker', async () => Object.assign(rsf.handle, { name: 'book.rsf' }));
-    const { state, commands, disk, tab } = await open({
-      book: ARRAYS,
+    const { state, ui, commands, disk, tab } = await open({
+      book: { ...ARRAYS, styles: NAMED },
       ui: stubUi({ chooseXlsxSave: answer('rsf') }),
     });
     const { bytes } = disk.file;
@@ -326,6 +336,7 @@ describe('changes an .xlsx file cannot take', () => {
     state.editCell(tab, 0, 1, 'new');
     expect(await commands.save(tab, KEEP_SAVE_OPTIONS)).toBe(true);
     expect(disk.file.bytes).toBe(bytes);
+    expect(reports(ui)).toEqual([[t('dialog.xlsxLosses.title'), [t('xlsxLoss.styleName'), 1]]]);
     expect([tab.name, tab.handle, tab.xlsx, tab.doc.isDirty]).toEqual(['book.rsf', rsf.handle, null, false]);
     const saved = RsfDocument.fromBytes(rsf.file.bytes, 'book.rsf');
     expect(saved.ok && saved.doc.getValue(0, 1)).toBe('new');
@@ -356,6 +367,20 @@ describe('changes an .xlsx file cannot take', () => {
     const copy = state.tabs[1].doc as RsfDocument;
     expect(copy.getValue(0, 0)).toBe('4');
     expect(copy.sheets.map(({ name }) => name)).toEqual(['S', 'T']);
+  });
+
+  it('are listed with what only the .xlsx file has, once it becomes another file', async () => {
+    const { ui, commands, tab } = await open({ book: { ...BOOK, styles: NAMED } });
+    expect(reports(ui)).toEqual([]);
+    await commands.run('sheet.convert');
+    expect(reports(ui)).toEqual([[t('dialog.xlsxLosses.title'), [t('xlsxLoss.styleName'), 1]]]);
+
+    downloads();
+    vi.mocked(ui.chooseExportXlsx).mockResolvedValue({ values: false });
+    expect(await commands.exportXlsx(tab)).toBe(true);
+    expect(reports(ui).slice(1)).toEqual([
+      [t('dialog.xlsxExportLosses.title'), [t('xlsxLoss.styleName'), 1]],
+    ]);
   });
 });
 

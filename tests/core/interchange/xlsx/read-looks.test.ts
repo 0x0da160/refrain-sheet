@@ -132,6 +132,32 @@ describe('cell looks read from an .xlsx file', () => {
     expect(losses).toEqual(['textLayout: 1 at S!H1']);
   });
 
+  it('says that text is at the bottom of its cell in the rows that likely grow with their text', async () => {
+    const cell = (text: string, style = 0): string =>
+      `<c s="${style}" t="inlineStr"><is><t>${text}</t></is></c>`;
+    const cols = '<cols><col min="1" max="2" width="20" customWidth="1"/></cols>';
+    const read = async (xml: string): Promise<unknown[]> => {
+      const styles =
+        '<fonts><font><sz val="11"/></font><font><sz val="24"/></font></fonts><cellXfs><xf/>' +
+        '<xf applyAlignment="1"><alignment wrapText="1"/></xf><xf><alignment textRotation="90"/></xf>' +
+        '<xf fontId="1" applyFont="1"/></cellXfs>';
+      const { first } = await readBook({ sheets: [{ name: 'S', xml: cols + xml }], styles });
+      return [0, 1].map((col) => first.getStyle(0, col)?.verticalAlign);
+    };
+    const long = 'a text that takes several lines in its cell';
+    expect(await read(rowsXml([[cell(long, 1), cell('x')]]))).toEqual(['bottom', 'bottom']);
+    expect(await read(rowsXml([[cell('long 長い文は二つ分の幅を取る', 1), cell('x')]]))).toEqual([
+      'bottom',
+      'bottom',
+    ]);
+    expect(await read(rowsXml([[cell('two\nlines', 1), cell('x')]]))).toEqual(['bottom', 'bottom']);
+    expect(await read(rowsXml([[cell('turned', 2), cell('x')]]))).toEqual(['bottom', 'bottom']);
+    expect(await read(rowsXml([[cell('large', 3), cell('x')]]))).toEqual(['bottom', 'bottom']);
+    // One line of the usual height, in the middle of its row as ever.
+    expect(await read(rowsXml([[cell('short', 1), cell('x')]]))).toEqual([undefined, undefined]);
+    expect(await read(rowsXml([[cell(long), cell('x')]]))).toEqual([undefined, undefined]);
+  });
+
   it('reads patterns and gradients, with the nearest single color', async () => {
     const { styles, losses } = await stylesOf(
       {

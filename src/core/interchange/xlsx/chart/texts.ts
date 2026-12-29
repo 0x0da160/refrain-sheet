@@ -8,6 +8,7 @@ import {
   TEXT_SIZE,
 } from '../../../workbook/chart/looks';
 import type { ChartSpec } from '../../../workbook/sheet/charts';
+import { normalizeFontFamily } from '../../../workbook/text-font';
 import { drawingColor, type Palette } from '../color';
 import { mapElements, onTag } from '../move/xml';
 import { FILLS, type Fitting, FONT_ORDER } from '../patch/fitting';
@@ -36,6 +37,13 @@ function sizeOfTitle(title: XmlNode): number | null {
 const inkOf = (node: XmlNode | undefined, palette: Palette): string | null =>
   drawingColor(child(descend(node, 'txPr', 'p', 'pPr', 'defRPr'), 'solidFill'), palette);
 
+/** The font of the texts that `node` has a look for, unless it is one of the theme's (`+mn-lt`): the sheet has that one. */
+function fontOf(node: XmlNode | undefined): string | null {
+  const look = descend(node, 'txPr', 'p', 'pPr', 'defRPr');
+  const names = ['latin', 'ea'].map((name) => child(look, name)?.attrs.typeface ?? '');
+  return normalizeFontFamily(names.find((name) => name !== '' && !name.startsWith('+')) ?? '');
+}
+
 /** The usual inks of a chart: none is set for one that has these. */
 const USUAL_INKS = ['#000000', '#595959'];
 
@@ -44,7 +52,7 @@ export function readTexts(
   root: XmlNode,
   isTitled: boolean,
   palette: Palette,
-): Pick<ChartCard, 'text' | 'heading' | 'ink'> {
+): Pick<ChartCard, 'text' | 'heading' | 'ink' | 'font'> {
   const chart = child(root, 'chart');
   const area = child(chart, 'plotArea');
   const all = sizeOf(root);
@@ -69,6 +77,7 @@ export function readTexts(
     ink: ink && !USUAL_INKS.includes(ink) ? ink : undefined,
     text: limited(text, TEXT_SIZE),
     heading: limited(heading, HEADING_SIZE),
+    font: texts.map(fontOf).find((font) => font !== null) ?? undefined,
   };
 }
 

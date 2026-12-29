@@ -737,7 +737,7 @@ fn read_formula<'a>(b: &'a [u8], tag: &Tag) -> Result<Option<(Written<'a>, usize
     })
 }
 
-/// The text of `<si>` or `<is>` when it is one text without fonts of its own. Phonetic guides are not part of it.
+/// The text of `<si>` or `<is>` when it is one text without fonts or a phonetic guide of its own.
 fn simple_text<'a>(b: &'a [u8], tag: &Tag) -> Result<Option<(&'a [u8], usize)>, Stop> {
     if tag.empty {
         return Ok(Some((&[], tag.end)));
@@ -755,7 +755,7 @@ fn simple_text<'a>(b: &'a [u8], tag: &Tag) -> Result<Option<(&'a [u8], usize)>, 
                 text = Some(data);
                 end
             }
-            b"t" | b"r" | b"rPr" => return Ok(None),
+            b"t" | b"r" | b"rPr" | b"rPh" => return Ok(None),
             _ => element_end(b, &next)?,
         };
     }
@@ -1155,7 +1155,7 @@ mod tests {
         let xml = "<sst count=\"6\"><si><t>a&lt;b</t></si><si><t xml:space=\"preserve\"> 東京</t><rPh sb=\"0\" eb=\"2\"><t>トウキョウ</t></rPh><phoneticPr fontId=\"1\"/></si><si/><si><t/></si><si><r><rPr><b/></rPr><t>x</t></r></si><si><t>a&#10;b</t></si></sst>";
         assert_eq!(
             strings(xml).unwrap(),
-            ["a<b", " 東京", "", "", "raw <si><r><rPr><b/></rPr><t>x</t></r></si>", "raw <si><t>a&#10;b</t></si>"]
+            ["a<b", "raw <si><t xml:space=\"preserve\"> 東京</t><rPh sb=\"0\" eb=\"2\"><t>トウキョウ</t></rPh><phoneticPr fontId=\"1\"/></si>", "", "", "raw <si><r><rPr><b/></rPr><t>x</t></r></si>", "raw <si><t>a&#10;b</t></si>"]
         );
         assert_eq!(strings("<sst/>").unwrap(), [""; 0]);
         assert_eq!(strings("<sst><si><t>a</t></si><si><t>"), None);

@@ -256,16 +256,25 @@ for (const name of ['CHOOSEROWS', 'CHOOSECOLS'] as const) {
       const lines = line === 'row' ? grid.cells : turned(grid.cells);
       const chosen: Array<readonly FormulaValue[]> = [];
       for (const arg of rest) {
-        const number = numberOf(arg);
-        if (!number.ok) {
-          return number.error;
+        const places = arg.grid();
+        if (!places.ok) {
+          return places.error;
         }
-        const place = Math.trunc(number.n);
-        const found = lines[place > 0 ? place - 1 : lines.length + place];
-        if (place === 0 || !found) {
-          return VALUE_ERR;
+        for (const value of places.grid.cells.flat()) {
+          const number = toNumber(value);
+          if (number === null) {
+            return value.type === 'error' ? value : VALUE_ERR;
+          }
+          const place = Math.trunc(number);
+          const found = lines[place > 0 ? place - 1 : lines.length + place];
+          if (place === 0 || !found) {
+            return VALUE_ERR;
+          }
+          chosen.push(found);
+          if (chosen.length > MAX_ARRAY_CELLS) {
+            return NUM_ERR;
+          }
         }
-        chosen.push(found);
       }
       return asResult(line === 'row' ? chosen : turned(chosen));
     },

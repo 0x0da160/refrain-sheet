@@ -55,7 +55,7 @@ const GROUP_KEYS = {
   bars: ['gap', 'overlap'],
   slices: ['start', 'hole', 'apart'],
   bubbles: ['scale', 'byWidth'],
-  card: ['fill', 'line', 'plot', 'ink', 'text', 'heading'],
+  card: ['fill', 'line', 'plot', 'ink', 'text', 'heading', 'font'],
   table: ['rows', 'columns', 'outline', 'keys'],
 } as const;
 /** What each series has some of, and which of that names cells or lists numbers in place of them. */

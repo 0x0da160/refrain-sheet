@@ -220,6 +220,33 @@ describe('the card of a chart', () => {
     expect(textAt(inked, 'Jan').own.getAttribute('fill')).toBe('#aa0000');
   });
 
+  it('has titles of several lines where they are long, all of which are within the chart', () => {
+    const long = 'Applications by residents and visitors of every age, by month and by the way they came in';
+    const side = 'Applications by residents and visitors of every age';
+    const svg = draw({ title: long, xTitle: long, yTitle: side }, DATA);
+    const lines = [...svg.querySelectorAll('text')].filter((own) => own.textContent.includes(' '));
+    const [turned, level] = [true, false].map((is) =>
+      lines.filter((own) => own.hasAttribute('transform') === is),
+    );
+    expect(turned.map((own) => own.textContent).join(' ')).toBe(side);
+    expect(level.map((own) => own.textContent).join(' ')).toBe(`${long} ${long}`);
+    expect(turned.length).toBeGreaterThan(1);
+    for (const own of lines) {
+      expect(numberOf(own, 'x')).toBeGreaterThan(0);
+      expect(numberOf(own, 'x')).toBeLessThan(480);
+      expect(numberOf(own, 'y')).toBeLessThanOrEqual(300);
+    }
+    // They take their room from the plot.
+    const short = draw({ title: 'T', xTitle: 'X', yTitle: 'Y' }, DATA);
+    expect(textAt(svg, 'Jan').y).toBeLessThan(textAt(short, 'Jan').y);
+    expect(textAt(svg, 'Jan').x).toBeGreaterThan(textAt(short, 'Jan').x);
+  });
+
+  it('has the font it is set to', () => {
+    expect(draw({ card: { font: 'Meiryo UI' } }, DATA).style.fontFamily).toContain('meiryo');
+    expect(draw({}, DATA).style.fontFamily).toBe('');
+  });
+
   it('has texts and a title as large as they are set to', () => {
     const svg = draw({ title: 'Sales', card: { text: 12, heading: 24 } }, DATA);
     expect(numberOf(textAt(svg, 'Jan').own, 'font-size')).toBe(16);

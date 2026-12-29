@@ -255,6 +255,24 @@ describe('the looks of a chart in an .xlsx file', () => {
     expect(xml).toContain('sz="1600"');
   });
 
+  it('have a font, unless it is the one of the theme', async () => {
+    const text = (fonts: string): string =>
+      `<c:txPr><a:bodyPr/><a:p><a:pPr><a:defRPr sz="900">${fonts}</a:defRPr></a:pPr></a:p></c:txPr></c:chartSpace>`;
+    const part = (fonts: string): string =>
+      chartPart(bars() + axes()).replace('</c:chartSpace>', text(fonts));
+    expect(
+      chartOf(await openChart(part('<a:latin typeface="+mn-lt"/><a:ea typeface="+mn-ea"/>'))).card,
+    ).toEqual({
+      line: 'none',
+    });
+    const book = await openChart(part('<a:latin typeface="Meiryo UI"/><a:ea typeface="Meiryo UI"/>'));
+    expect(chartOf(book).card).toEqual({ line: 'none', font: 'Meiryo UI' });
+    const xml = await saved(book, { card: { line: 'none', font: 'Yu Gothic' } });
+    expect(xml).toContain('<a:latin typeface="Yu Gothic"/><a:ea typeface="Yu Gothic"/>');
+    expect(xml).not.toContain('Meiryo');
+    expect(await saved(book, { card: { line: 'none' } })).not.toContain('Yu Gothic');
+  });
+
   it('size a title by itself, which without a size is larger than the other texts', async () => {
     const title = (look = ''): string =>
       `<c:title><c:tx><c:rich><a:bodyPr/><a:p><a:r>${look}<a:t>Sales</a:t></a:r></a:p></c:rich></c:tx></c:title>`;

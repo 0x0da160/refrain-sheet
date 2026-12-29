@@ -49,7 +49,7 @@ import {
 import type { ChartAxis, LabelPart } from '../../../workbook/chart/axes';
 import { dateUnitOf } from '../../../workbook/chart/dates';
 import { lineOf } from '../../../workbook/chart/lines';
-import type { ChartTable } from '../../../workbook/chart/looks';
+import type { ChartCard, ChartTable } from '../../../workbook/chart/looks';
 import type { DrawnFill } from '../../../workbook/shape/fills';
 import type { NumberFormat } from '../../../workbook/cell/style';
 import type { DisplayLanguageId } from '../../../workbook/display-language';
@@ -160,18 +160,19 @@ export const tableXml = (spec: ChartSpec): string =>
 
 /** The looks of a whole chart, in an element that has nothing else: its card, and all of its texts. */
 export function spaceXml(spec: ChartSpec): string {
-  const { fill, line, ink } = spec.card ?? {};
+  const { fill, line } = spec.card ?? {};
   const card =
     fill || spec.cardFill || line
       ? `<c:spPr>${paintXml(fill, spec.cardFill)}${line ? `<a:ln w="9525">${paintXml(line)}</a:ln>` : ''}</c:spPr>`
       : '';
-  return `<c:chartSpace>${card}${textsXml(textSize(spec), ink)}</c:chartSpace>`;
+  return `<c:chartSpace>${card}${textsXml(textSize(spec), spec.card)}</c:chartSpace>`;
 }
 
 /** How texts look that are written somewhere else. */
-export const textsXml = (size: number, ink?: string): string =>
-  `<c:txPr><a:bodyPr/><a:lstStyle/><a:p><a:pPr><a:defRPr sz="${size}">${ink ? solid(ink) : ''}</a:defRPr>` +
-  '</a:pPr><a:endParaRPr/></a:p></c:txPr>';
+export const textsXml = (size: number, { ink, font }: ChartCard = {}): string =>
+  `<c:txPr><a:bodyPr/><a:lstStyle/><a:p><a:pPr><a:defRPr sz="${size}">${ink ? solid(ink) : ''}` +
+  (font ? tag('a:latin', { typeface: font }) + tag('a:ea', { typeface: font }) : '') +
+  '</a:defRPr></a:pPr><a:endParaRPr/></a:p></c:txPr>';
 
 /** What something is filled with: a color, or `fill` in place of it, nothing, or as usual when both are left out. */
 const paintXml = (color: string | undefined, fill?: DrawnFill): string =>

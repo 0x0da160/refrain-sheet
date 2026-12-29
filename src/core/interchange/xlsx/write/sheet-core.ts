@@ -13,7 +13,6 @@ import type { FormulaValue } from '../../../formula/value';
 import { formatCellNumber, formatCellValue, redraws } from '../../../workbook/cell/number-format';
 import type { CellStyle } from '../../../workbook/cell/style';
 import type { DisplayLanguageId } from '../../../workbook/display-language';
-import type { TextRun } from '../../../workbook/rich-text';
 import { type FormulaCopies, formulaAt, type StoredFormula } from '../formula-copies';
 import { STORED_ERRORS } from './formula';
 import { richItem } from './shared-strings';
@@ -28,6 +27,7 @@ import {
   sheetHead,
   type SheetOutput,
   sheetTail,
+  type TextParts,
   turnOf,
 } from '../sheet/frame';
 import { formulaCell, isPlain, numberUnits, pictureCell } from './sheet';
@@ -178,12 +178,12 @@ export class CoreSheetWriter implements SheetOutput {
     col: number,
     text: string,
     style: CellStyle | null,
-    { quoted, runs }: { quoted?: boolean; runs?: readonly TextRun[] | null } = {},
+    { quoted, parts }: { quoted?: boolean; parts?: TextParts | null } = {},
   ): void {
     const flags = quoted === undefined ? 0 : Flag.Judged | (quoted ? Flag.Quoted : 0);
-    const item = runs ? richItem(runs, style, this.styles.fontOf(this.defaults)) : '';
+    const item = parts ? richItem(text, parts, style, this.styles.fontOf(this.defaults)) : '';
     this.put(
-      (runs ? Kind.Rich : Kind.Text) | flags | (col << 16),
+      (parts ? Kind.Rich : Kind.Text) | flags | (col << 16),
       this.look(style).index,
       text.length,
       item.length,

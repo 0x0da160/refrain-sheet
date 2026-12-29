@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: MIT
 /**
  * The error function, Bessel functions, comparisons that give 1 or 0, and
- * numbers in another unit.
+ * numbers in another unit or in a currency that the euro replaced.
  */
 import { besselI, besselJ, besselK, besselY, erf, erfc } from '../special-functions';
 import type { FunctionDef } from './contract';
-import { NA_ERR, NUM_ERR } from './helpers';
+import { convertEuro } from './euro';
+import { NA_ERR, NUM_ERR, VALUE_ERR } from './helpers';
 import { valueFunctionGroup } from './per-cell';
 import { convertUnit } from './units';
 
@@ -87,6 +88,16 @@ def({
   category: 'engineering',
   takes: ['number', 'text', 'text'],
   apply: (value, from, to) => convertUnit(value, from, to) ?? NA_ERR,
+});
+
+def({
+  name: 'EUROCONVERT',
+  signature: 'EUROCONVERT(number, source, target, [full_precision], [triangulation_precision])',
+  example: '=EUROCONVERT(A1, "DEM", "EUR")',
+  category: 'financial',
+  takes: ['number', 'text', 'text', 'boolean?', 'number?'],
+  apply: (value, from, to, isFull = false, digits) =>
+    convertEuro(value, from, to, isFull, digits) ?? VALUE_ERR,
 });
 
 export const ENGINEERING_FUNCTIONS: readonly FunctionDef[] = defs;

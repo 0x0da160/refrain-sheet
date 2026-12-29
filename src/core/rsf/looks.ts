@@ -135,6 +135,9 @@ function fromTheLeft(cells: ReadonlyMap<number, CellStyle>): Iterable<[number, C
   return cells;
 }
 
+/** Whether a part of the style is written only with the text that it is of. */
+const dependsOnText = (style: CellStyle): boolean => style.runs !== undefined || style.reading !== undefined;
+
 /** A worksheet's `looks`; `input` is the text of a cell, which parts of a text with a look of their own have to spell. */
 export function looksToJson(
   styles: SparseCellMap<CellStyle>,
@@ -149,8 +152,9 @@ export function looksToJson(
   const numberOf = (style: CellStyle, row: number, col: number): number => {
     let number = known.get(style);
     if (number === undefined) {
-      number = numbers.of(styleToJson(style, style.runs ? input(row, col) : ''));
-      if (!style.runs) known.set(style, number);
+      const isOfText = dependsOnText(style);
+      number = numbers.of(styleToJson(style, isOfText ? input(row, col) : ''));
+      if (!isOfText) known.set(style, number);
     }
     return number;
   };
@@ -165,7 +169,7 @@ export function looksToJson(
       if (col >= columnCount) {
         break;
       }
-      if (style !== last || style.runs) {
+      if (style !== last || dependsOnText(style)) {
         number = numberOf(style, row, col);
         last = style;
       }

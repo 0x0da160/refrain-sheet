@@ -78,6 +78,8 @@ export interface SheetObject {
   id: string;
   /** Shown in the object list; unique names are not required. */
   name: string;
+  /** What it shows, for those who do not see it: read aloud in place of the name. */
+  alt?: string;
   kind: SheetObjectKind;
   /** The anchor cell (document row and column). */
   row: number;
@@ -363,6 +365,7 @@ function formatValid(o: SheetObject): boolean {
     optional(o.textInsets, insetsValid) &&
     optional(o.runs, Array.isArray) &&
     optional(o.link, isValidGoal) &&
+    optional(o.alt, (alt) => typeof alt === 'string' && alt !== '' && alt.length <= MAX_OBJECT_TEXT_LENGTH) &&
     optional(o.group, (group) => typeof group === 'string' && ID_PATTERN.test(group)) &&
     FLAGS.every((key) => o[key] === undefined || o[key] === true)
   );

@@ -98,21 +98,26 @@ function measureWith(ctx: CanvasRenderingContext2D | null, font: SheetFont): Wra
   }
   ctx.font = canvasFont(font);
   const measure = (text: string): number => ctx.measureText(text).width + font.spacing * text.length;
-  return Object.assign(measure, { surelyFits: fitsBy(measure, font) });
+  const widest = widestBy(measure, font);
+  return Object.assign(measure, {
+    surelyFits: (text: string, width: number) => widest(text, width) <= width,
+    widest: (text: string) => widest(text),
+  });
 }
 
 /** What the width of a text can be above the widths of its characters, where two stand further apart than usual. */
 const KERNING = 1.03;
 
 /**
- * Whether text fits by the widths of its characters. It is asked for every cell
- * of a document, and measuring takes many times as long. True only for text of
- * ASCII and full-width characters, without line breaks.
+ * How wide text can be by the widths of its characters, counted until it is
+ * more than `enough`. It is asked for every cell of a document, and measuring
+ * takes many times as long. Infinity for text that is not all ASCII and
+ * full-width characters, or has line breaks.
  */
-function fitsBy(measure: WrapMeasure, { size }: SheetFont): NonNullable<WrapMeasure['surelyFits']> {
+function widestBy(measure: WrapMeasure, { size }: SheetFont): (text: string, enough?: number) => number {
   let widths: Float64Array | null = null;
   let full = 0;
-  return (text, width) => {
+  return (text, enough = Infinity) => {
     if (!widths) {
       const one = (ch: string): number => (ch < ' ' || ch === '\x7f' ? Infinity : measure(ch) * KERNING);
       widths = Float64Array.from({ length: 128 }, (_, code) => one(String.fromCharCode(code)));
@@ -122,11 +127,11 @@ function fitsBy(measure: WrapMeasure, { size }: SheetFont): NonNullable<WrapMeas
     for (let i = 0; i < text.length; i++) {
       const code = text.charCodeAt(i);
       sum += code < 128 ? widths[code] : isFullWidth(code) ? full : Infinity;
-      if (sum > width) {
-        return false;
+      if (sum > enough) {
+        return sum;
       }
     }
-    return true;
+    return sum;
   };
 }
 

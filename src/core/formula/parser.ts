@@ -10,6 +10,7 @@ import {
   parseWholeRowEx,
   type SpanEnd,
 } from './refs';
+import { withSumRange } from './sum-range';
 import { FormulaError, MAX_PARSE_DEPTH, type Token, tokenize, type TokenType } from './tokenizer';
 import {
   booleanValue,
@@ -26,6 +27,16 @@ import {
 // ---------------------------------------------------------------------------
 // Parser
 // ---------------------------------------------------------------------------
+
+/** Which blank rows and columns `TRIMRANGE` leaves out for a colon with a dot: those ahead, those after, or both. */
+const TRIMMED_ENDS: Readonly<Record<string, number>> = { '.:': 1, ':.': 2, '.:.': 3 };
+
+/** The cells from one end to another as the colon between them asks for them. */
+function trimmed(cells: AstNode, colon: Token): AstNode {
+  const ends = TRIMMED_ENDS[colon.text];
+  const by: AstNode = { kind: 'number', value: ends };
+  return ends ? { kind: 'call', name: 'TRIMRANGE', args: [cells, by, by] } : cells;
+}
 
 export type ParseResult = { ok: true; ast: AstNode } | { ok: false; code: ErrorCode };
 
@@ -373,8 +384,8 @@ class Parser {
         this.next();
         node = { kind: 'spill', anchor: node };
       } else if (type === 'colon' && NAMES_CELLS.has(node.kind)) {
-        this.next();
-        node = { kind: 'span', from: node, to: this.parsePrimary(depth) };
+        const colon = this.next();
+        node = trimmed({ kind: 'span', from: node, to: this.parsePrimary(depth) }, colon);
       } else if (type === 'lparen' && CAN_BE_CALLED.has(node.kind) && !this.nextIsApart()) {
         this.next();
         node = { kind: 'apply', fn: node, args: this.parseArguments(depth) };
@@ -410,9 +421,7 @@ class Parser {
       if (this.peek()?.type !== 'colon') {
         throw new FormulaError('#ERROR!');
       }
-      const fromRow = this.wholeRow(token);
-      this.next(); // colon
-      return this.rowRange(fromRow, this.wholeRow(this.next()), sheet);
+      return this.parseRowRangeEnd(this.wholeRow(token), sheet);
     }
     if (token.type !== 'ident') {
       throw new FormulaError('#ERROR!');
@@ -420,31 +429,30 @@ class Parser {
     const nextToken = this.peek();
     const ref = parseRefEx(token.text);
     if (ref) {
-      const refNode = this.refNode(token, ref, sheet);
-      const to = this.rangeEnd();
-      return to ? { kind: 'range', from: refNode, to, sheet } : refNode;
+      return this.cellOrRange(this.refNode(token, ref, sheet), sheet);
     }
     // `Sheet1!A:C`
     const col = parseWholeColumn(token.text);
     if (col !== null && nextToken && nextToken.type === 'colon') {
-      this.next();
-      const endToken = this.expect('ident');
-      const endCol = parseWholeColumn(endToken.text);
-      if (endCol === null) {
-        throw new FormulaError('#ERROR!');
-      }
-      return { kind: 'colrange', fromCol: col, toCol: endCol, sheet };
+      return this.parseColumnRangeEnd(col, sheet);
     }
     // `Sheet1!$1:10`
     const row = parseWholeRowEx(token.text);
     if (row !== null && row.abs && nextToken && nextToken.type === 'colon') {
-      this.next();
-      return this.rowRange(row, this.wholeRow(this.next()), sheet);
+      return this.parseRowRangeEnd(row, sheet);
     }
     if (token.text.includes('$')) {
       throw new FormulaError('#ERROR!');
     }
     return this.named(token.text, sheet);
+  }
+
+  /** A cell, with the end of the range it begins, if any. */
+  private cellOrRange(from: RefNode, sheet?: string): AstNode {
+    const colon = this.peek();
+    const to = this.rangeEnd();
+    const range: CellsNode | null = to && { kind: 'range', from, to, ...(sheet !== undefined && { sheet }) };
+    return range ? trimmed(range, colon!) : from;
   }
 
   /** The `:B2` after a cell, or null where something else follows (`:INDEX(…)` is no cell). */
@@ -463,9 +471,10 @@ class Parser {
     const first = this.pos;
     const node = this.readPrimary(depth);
     const { places } = this.options;
-    if (places && /range$|^named$|^function$/.test(node.kind) && !places.has(node)) {
+    const cells = (node.kind === 'call' && node.args[0]) || node; // the cells of `A1:.C9`
+    if (places && /range$|^named$|^function$/.test(cells.kind) && !places.has(cells)) {
       const { start } = this.tokens[first];
-      places.set(node, { start: start + 1, end: this.tokens[this.pos - 1].end + 1 });
+      places.set(cells, { start: start + 1, end: this.tokens[this.pos - 1].end + 1 });
     }
     return node;
   }
@@ -591,9 +600,7 @@ class Parser {
     const followedByColon = nextToken?.type === 'colon';
     const ref = parseRefEx(token.text);
     if (ref) {
-      const refNode = this.refNode(token, ref);
-      const to = this.rangeEnd();
-      return to ? { kind: 'range', from: refNode, to } : refNode;
+      return this.cellOrRange(this.refNode(token, ref));
     }
     const [, last, bang] = this.tokens.slice(this.pos, this.pos + 3);
     if (followedByColon && last?.type === 'ident' && bang?.type === 'bang') {
@@ -603,12 +610,7 @@ class Parser {
     // A whole-column range such as A:A, A:C, or $A:$C.
     const col = parseWholeColumn(token.text);
     if (col !== null && followedByColon) {
-      this.next();
-      const endCol = parseWholeColumn(this.expect('ident').text);
-      if (endCol === null) {
-        throw new FormulaError('#ERROR!');
-      }
-      return { kind: 'colrange', fromCol: col, toCol: endCol };
+      return this.parseColumnRangeEnd(col);
     }
     // A whole-row range starting with a `$`-marked row, e.g. $1:10.
     const row = parseWholeRowEx(token.text);
@@ -688,9 +690,19 @@ class Parser {
   }
 
   /** The `:end` of a whole-row range whose start row is `fromRow` (null when invalid). */
-  private parseRowRangeEnd(fromRow: SpanEnd | null): AstNode {
-    this.next(); // colon
-    return this.rowRange(fromRow, this.wholeRow(this.next()));
+  private parseRowRangeEnd(fromRow: SpanEnd | null, sheet?: string): AstNode {
+    const colon = this.next();
+    return trimmed(this.rowRange(fromRow, this.wholeRow(this.next()), sheet), colon);
+  }
+
+  /** The `:end` of a whole-column range that starts with the column `fromCol`. */
+  private parseColumnRangeEnd(fromCol: number, sheet?: string): AstNode {
+    const colon = this.next();
+    const toCol = parseWholeColumn(this.expect('ident').text);
+    if (toCol === null) {
+      throw new FormulaError('#ERROR!');
+    }
+    return trimmed({ kind: 'colrange', fromCol, toCol, ...(sheet !== undefined && { sheet }) }, colon);
   }
 
   /** A list of arguments, after its opening parenthesis. */
@@ -747,6 +759,6 @@ class Parser {
     if (args.length < fn.minArgs || args.length > fn.maxArgs) {
       throw new FormulaError('#ERROR!');
     }
-    return { kind: 'call', name, args };
+    return { kind: 'call', name, args: this.options.places ? args : withSumRange(name, args) };
   }
 }

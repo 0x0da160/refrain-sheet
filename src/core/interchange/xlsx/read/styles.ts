@@ -37,6 +37,7 @@ import { normalizeFontFamily, normalizeFontSize } from '../../../workbook/text-f
 import { isAutomaticText, type Palette, readPalette, sheetColor } from '../color';
 import { builtInFormatCode, type ReadNumberFormat, readNumberFormat } from '../number-format';
 import { flagElement } from '../package';
+import { canGrow } from '../sheet/text-rows';
 import { boolAttr, child, childrenOf, numAttr, type XmlNode } from '../xml';
 
 /** What a cell format carries that the app cannot show. */
@@ -52,6 +53,8 @@ export interface CellFormat {
   readonly bottom: boolean;
   readonly number: ReadNumberFormat;
   readonly wrap: boolean;
+  /** Its text can need more than a line of the usual height. */
+  readonly grows: boolean;
   /** Something a blank cell shows too: a background or a border. */
   readonly visibleBlank: boolean;
   readonly lost: readonly LostStyle[];
@@ -67,6 +70,8 @@ export interface StyleSheet {
   readonly formats: readonly CellFormat[];
   /** The format of a cell without a style number. */
   readonly plain: CellFormat;
+  /** How many named cell styles its cells use, beside the one that every cell has. */
+  readonly styleNames: number;
   readonly palette: Palette;
   /** The workbook's default font. */
   readonly defaultFont: { family: string | null; size: number };
@@ -275,9 +280,8 @@ export function readStyles(
   const fonts = childrenOf(child(node, 'fonts'), 'font').map((f) => readFont(f, palette));
   const fills = childrenOf(child(node, 'fills'), 'fill').map((f) => readFill(f, palette));
   const borders = childrenOf(child(node, 'borders'), 'border');
-  const normalStyle = childrenOf(child(node, 'cellStyles'), 'cellStyle').find(
-    (c) => c.attrs.builtinId === '0',
-  );
+  const named = childrenOf(child(node, 'cellStyles'), 'cellStyle');
+  const normalStyle = named.find((c) => c.attrs.builtinId === '0');
   const normalXf = childrenOf(child(node, 'cellStyleXfs'), 'xf')[numAttr(normalStyle?.attrs.xfId) ?? 0];
   const normal = fonts[numAttr(normalXf?.attrs.fontId) ?? 0] ?? fonts[0];
   const defaultFont = { family: normal?.family ?? null, size: normal?.size ?? 11 };
@@ -322,6 +326,7 @@ export function readStyles(
       bottom: vertical === undefined || vertical === 'bottom',
       number: numberFor(index('numFmtId')),
       wrap: boolAttr(align?.attrs.wrapText),
+      grows: canGrow(style),
       visibleBlank,
       lost,
     };
@@ -329,9 +334,13 @@ export function readStyles(
 
   const differentialFor = (dxf: XmlNode): DifferentialFormat => readDifferential(dxf, palette, language);
 
-  const formats = childrenOf(child(node, 'cellXfs'), 'xf').map(readXf);
+  const xfs = childrenOf(child(node, 'cellXfs'), 'xf');
+  const formats = xfs.map(readXf);
+  const used = new Set(xfs.map(({ attrs }) => attrs.xfId));
+  used.delete(normalStyle?.attrs.xfId ?? '0');
   return {
     formats,
+    styleNames: named.filter(({ attrs }) => used.has(attrs.xfId)).length,
     plain: formats[0] ?? readXf(undefined),
     palette,
     defaultFont,

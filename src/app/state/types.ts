@@ -11,7 +11,12 @@ import type { PrintArea } from '../../core/print-layout';
 import type { PivotLink } from '../../core/pivot';
 import type { XlsxOriginal } from '../../core/interchange/xlsx/edit';
 import type { XlsxEncryption } from '../../core/interchange/xlsx/encrypted/file';
-import type { XlsxEditLossKind } from '../../core/interchange/xlsx/losses';
+import type {
+  XlsxEditLossKind,
+  XlsxFileOnlyKind,
+  XlsxImportLossKind,
+  XlsxLoss,
+} from '../../core/interchange/xlsx/losses';
 
 export interface Selection {
   row: number;
@@ -49,6 +54,8 @@ export interface XlsxLink {
   encryption: XlsxEncryption | null;
   /** The user typed a password to open the file. */
   hasPassword: boolean;
+  /** What the file has and the workbook does not, for telling when that is saved as another file. */
+  notCarried: readonly XlsxLoss<XlsxImportLossKind | XlsxFileOnlyKind>[];
   /** What the user already chose to save without, so that it is not asked again with every save. */
   accepted: Set<XlsxEditLossKind>;
   /** The worksheets, by id, whose zoom the user has set since the file was opened. */

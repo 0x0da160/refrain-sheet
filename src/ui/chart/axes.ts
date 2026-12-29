@@ -35,6 +35,9 @@ import {
   label,
   SURFACE,
   THIN_GRID,
+  titleHeight,
+  titleLines,
+  titleStep,
   widthOf,
 } from './parts';
 import { axisLines, endsOf, linesBetween, partsIn, powerLines } from './scale';
@@ -258,21 +261,29 @@ interface Room {
   area: PlotArea;
 }
 
-/** The titles of the axes: beside the plot, at its other side, and below it or above. */
+/** The lines of the titles of the axes: beside the plot, at its other side, and below it or above; none is empty. */
 interface Titles {
-  sideTitle: string | undefined;
-  endTitle: string | undefined;
-  lowTitle: string | undefined;
+  sideTitle: readonly string[];
+  endTitle: readonly string[];
+  lowTitle: readonly string[];
 }
 
-function titlesOf({ spec, words }: Drawing): Titles {
+/** A title may be longer than its axis, and takes more lines where it is longer than the chart. */
+function titlesOf({ spec, words, f: { w, h, text } }: Drawing): Titles {
   const xTitle = titleOf(spec.xTitle, hasPlaces(spec.type) ? spec.xAxis : {}, words);
   const yTitle = titleOf(spec.yTitle, spec.yAxis, words);
   const endTitle = titleOf(spec.y2Title, spec.y2Axis, words);
-  return spec.type === 'horizontalBar'
-    ? { sideTitle: xTitle, lowTitle: yTitle, endTitle }
-    : { sideTitle: yTitle, lowTitle: xTitle, endTitle };
+  const [side, low] = spec.type === 'horizontalBar' ? [xTitle, yTitle] : [yTitle, xTitle];
+  return {
+    sideTitle: side ? titleLines(side, h, w, text) : [],
+    endTitle: endTitle ? titleLines(endTitle, h, w, text) : [],
+    lowTitle: low ? titleLines(low, w, h, text) : [],
+  };
 }
+
+/** The room that a title takes, 0 for none. */
+const roomForTitle = (lines: readonly string[], { z, text }: Frame): number =>
+  lines.length > 0 ? titleHeight(lines, text) + 6 * z : 0;
 
 /** From where to where the plot is, across: what stands along the axes is beside it. */
 function acrossOf(
@@ -285,15 +296,15 @@ function acrossOf(
   const { spec, data, f } = drawing;
   const { z, text: size } = f;
   const lies = spec.type === 'horizontalBar';
-  const roomFor = (title: string | undefined): number => (title ? size + 6 * z : 0);
+  const [beside, atEnd] = [roomForTitle(sideTitle, f), roomForTitle(endTitle, f)];
   // From the outside in: the title, then the names or the numbers.
   const names = lies && !spec.xAxis?.hidden ? data.categories.map((name) => widthOf(name, size)) : [0];
-  const along = roomFor(sideTitle) + (lies ? Math.min(Math.max(0, ...names), f.w * 0.35) : own.width) + 6 * z;
+  const along = beside + (lies ? Math.min(Math.max(0, ...names), f.w * 0.35) : own.width) + 6 * z;
   // The last value under the axis needs room for its half, as does the first one.
   const last = (lies ? own.width : (lower?.width ?? 0)) / 2;
-  const free = other ? other.width + 6 * z + roomFor(endTitle) : last;
+  const free = other ? other.width + 6 * z + atEnd : last;
   const table = besideTable(drawing);
-  const left = f.x + (isRight ? Math.max(last, table) : Math.max(along, roomFor(sideTitle) + table));
+  const left = f.x + (isRight ? Math.max(last, table) : Math.max(along, beside + table));
   return { left, width: Math.max(1, f.x + f.w - left - (isRight ? along : free) - depth) };
 }
 
@@ -316,19 +327,18 @@ function roomOf(drawing: Drawing, second: readonly number[]): Room {
     lies || lower || isNameless || bands.days || table
       ? { isTurned: false, every: 1, height: 0 }
       : namesBelow(data.categories, width / bands.count, size, z, f.h * 0.4);
-  const titleH = size + 6 * z;
   const isLowEmpty = lies ? own.width === 0 : isNameless || table !== null;
-  const low = isLowEmpty ? 2 * z : Math.max(titleH, names.height + 8 * z);
-  const lowTitleH = titles.lowTitle ? titleH : 0;
+  const low = isLowEmpty ? 2 * z : Math.max(size + 6 * z, names.height + 8 * z);
+  const lowTitleH = roomForTitle(titles.lowTitle, f);
   const under = isAbove ? 2 * z : low;
   const bottom = f.y + f.h - (isAbove ? 0 : lowTitleH) - (table ? heightOf(table) : 0) - under;
   const top = f.y + (isAbove ? lowTitleH + Math.max(low, size / 2) : size / 2) + depth * 0.6;
   const height = Math.max(1, bottom - top);
   const area = { left, top, width, height };
   const back = [depth, -depth * 0.6] as const;
-  const room = (isRight ? f.x + f.w - left - width : left - f.x) - (titles.sideTitle ? titleH : 0);
+  const room = (isRight ? f.x + f.w - left - width : left - f.x) - roomForTitle(titles.sideTitle, f);
   const sides = { left, right: left + width, top, bottom: top + height, room, back, isRight, isAbove };
-  axisTitles(f, { ...titles, endTitle: other ? titles.endTitle : undefined }, sides, size);
+  axisTitles(f, { ...titles, endTitle: other ? titles.endTitle : [] }, sides, size);
   return { own, other, lower, names, table, under, sides, back, area };
 }
 
@@ -396,16 +406,24 @@ function axisTitles(
   size: number,
 ): void {
   const start = isAbove ? top : y;
-  const turned = (text: string, x: number): void => {
-    const middle = (start + bottom) / 2;
-    const look = { transform: `rotate(-90 ${x} ${middle})` };
-    svg.append(label(fit(text, bottom - start, size), x, middle, size, look));
+  // In the middle of the plot, as far as a long one is still within the chart then.
+  const middleOf = (lines: readonly string[], own: number, first: number, length: number): number => {
+    const half = Math.min(length, Math.max(0, ...lines.map((line) => widthOf(line, size)))) / 2;
+    return Math.min(first + length - half, Math.max(first + half, own));
   };
-  const end = from + w - 3 * z;
-  if (sideTitle) turned(sideTitle, isRight ? end : from + size);
-  if (endTitle) turned(endTitle, end);
-  if (lowTitle)
-    svg.append(label(fit(lowTitle, w, size), (left + right) / 2, isAbove ? y + size : y + h, size));
+  const turned = (lines: readonly string[], x: number): void => {
+    const middle = middleOf(lines, (start + bottom) / 2, y, h);
+    lines.forEach((line, n) => {
+      const across = x + titleStep(n, size);
+      svg.append(label(line, across, middle, size, { transform: `rotate(-90 ${across} ${middle})` }));
+    });
+  };
+  const atEnd = (lines: readonly string[]): number => from + w - 3 * z - titleStep(lines.length - 1, size);
+  turned(sideTitle, isRight ? atEnd(sideTitle) : from + size);
+  turned(endTitle, atEnd(endTitle));
+  const middle = middleOf(lowTitle, (left + right) / 2, from, w);
+  const first = isAbove ? y + size : y + h - titleStep(lowTitle.length - 1, size);
+  lowTitle.forEach((line, n) => svg.append(label(line, middle, first + titleStep(n, size), size)));
 }
 
 /** The numbers of the second value axis, right of `x`, where the plot ends. */

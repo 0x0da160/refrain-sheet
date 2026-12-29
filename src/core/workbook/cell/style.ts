@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 import { MAX_FORMAT_CODE_LENGTH } from '../../formula/format-code';
 import { RUN_KEYS, runsEqual, withoutRunKey, type TextRun } from '../rich-text';
+import { readingsEqual, type TextReading } from '../../formula/text-reading';
 import { type FillGradient, type FillPattern, gradientsEqual } from './fill';
 import type { TextRotation, TextScript, TextSpread } from './text-layout';
 
@@ -84,6 +85,8 @@ export interface CellStyle {
    * spell out the cell's input.
    */
   runs?: TextRun[];
+  /** How the cell's text is read aloud (`text-reading.ts`): no look, but it goes with the text as `runs` do. */
+  reading?: readonly TextReading[];
   /**
    * The cell can be filled in while its worksheet is locked. Not a look, but
    * kept with one, as in `.xlsx` files, so it moves and is copied with the cell.
@@ -393,7 +396,8 @@ export function cellStylesEqual(a: CellStyle | null, b: CellStyle | null): boole
     VALUE_KEYS.every((key) => an[key] === bn[key]) &&
     gradientsEqual(an.fillGradient, bn.fillGradient) &&
     numberFormatsEqual(an.numberFormat, bn.numberFormat) &&
-    runsEqual(an.runs, bn.runs)
+    runsEqual(an.runs, bn.runs) &&
+    readingsEqual(an.reading, bn.reading)
   );
 }
 
@@ -452,6 +456,8 @@ export interface CellStylePatch {
   spread?: TextSpread | null;
   /** `null` removes the rich-text runs; an array replaces them whole. */
   runs?: TextRun[] | null;
+  /** The reading ends with the text it was of. */
+  reading?: null;
   unlocked?: boolean;
 }
 
@@ -590,5 +596,16 @@ export function applyCellStylePatch(style: CellStyle | null, patch: CellStylePat
       next.runs = patch.runs;
     }
   }
+  if (patch.reading === null) {
+    delete next.reading;
+  }
   return isEmptyCellStyle(next) ? null : next;
+}
+
+/** `style` without what it says of parts of a text that is another one now, unless `now` says as much. */
+export function withoutParts(style: CellStyle | null, now: CellStyle | null): CellStyle | null {
+  const ended = (['runs', 'reading'] as const).filter((key) => style?.[key] && !now?.[key]);
+  return ended.length === 0
+    ? style
+    : { ...style, ...Object.fromEntries(ended.map((key) => [key, undefined])) };
 }

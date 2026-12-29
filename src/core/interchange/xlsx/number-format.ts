@@ -373,7 +373,7 @@ function readDateWord(word: string): { text: string; exact: boolean } {
     return { text: '', exact: false }; // fractions of a second
   }
   if (lower === 'am/pm') return ok('AM/PM');
-  if (lower === 'a/p') return ok('A/P');
+  if (lower === 'a/p') return ok(word); // which shows the letters as they are written
   if (lower[0] === '[') return ok(`[${lower.slice(1, -1).slice(0, 2)}]`);
   switch (lower[0]) {
     case 'y':

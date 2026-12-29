@@ -5,6 +5,7 @@
  * as usual.
  */
 import { type DrawnFill, drawnFillValid } from '../shape/fills';
+import { normalizeFontFamily } from '../text-font';
 import { isColor, isFlag, isObject, optional, within } from './analysis';
 
 /** What is behind and around a chart. */
@@ -21,6 +22,8 @@ export interface ChartCard {
   text?: number;
   /** The same for its title; left out: {@link HEADING_SIZE}. */
   heading?: number;
+  /** The font of its texts; left out: the one of the sheet. */
+  font?: string;
 }
 
 export const [TEXT_SIZE, HEADING_SIZE] = [9, 14];
@@ -94,6 +97,9 @@ export const shaded = (color: string, by: number): string =>
     })
     .join('')}`;
 
+const isFontFamily = (value: unknown): boolean =>
+  typeof value === 'string' && normalizeFontFamily(value) === value;
+
 const isPaint = (value: unknown): boolean => value === 'none' || isColor(value);
 
 export const cardValid = (card: ChartCard | undefined): boolean =>
@@ -101,6 +107,7 @@ export const cardValid = (card: ChartCard | undefined): boolean =>
   (isObject(card) &&
     [card.fill, card.line, card.plot].every(isPaint) &&
     isColor(card.ink) &&
+    optional(card.font, isFontFamily) &&
     [card.text, card.heading].every((size) => optional(size, within(MIN_TEXT_SIZE, MAX_TEXT_SIZE))));
 
 export const barsValid = (bars: ChartBars | undefined): boolean =>

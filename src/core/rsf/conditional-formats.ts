@@ -183,9 +183,9 @@ class FormatReader extends RuleReader {
     const raw = value as JsonObject;
     FLAGS.filter((flag) => raw[flag] === false).forEach((flag) => (style[flag] = false));
     // Keys of a cell's own style that no rule sets say nothing here.
-    (['script', 'fontFamily', 'fontSize', 'horizontalAlign', 'verticalAlign', 'runs'] as const).forEach(
-      (key) => delete style[key],
-    );
+    (
+      ['script', 'fontFamily', 'fontSize', 'horizontalAlign', 'verticalAlign', 'runs', 'reading'] as const
+    ).forEach((key) => delete style[key]);
     (['wrap', 'shrink', 'indent', 'rotation', 'spread'] as const).forEach((key) => delete style[key]);
     return style;
   }

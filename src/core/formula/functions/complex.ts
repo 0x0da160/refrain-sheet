@@ -2,9 +2,9 @@
 /**
  * Complex numbers, which a cell holds as text: `3+4i`.
  */
-import { coerceToText, flattenGrid, type FormulaValue, numberValue, textValue } from '../value';
+import { coerceToText, decimal, flattenGrid, type FormulaValue, numberValue, textValue } from '../value';
 import { type FunctionDef, functionGroup } from './contract';
-import { decimal, DIV0_ERR, gridOf, isBlank, NUM_ERR, VALUE_ERR } from './helpers';
+import { DIV0_ERR, gridOf, isBlank, NUM_ERR, VALUE_ERR } from './helpers';
 import { valueFunctionGroup } from './per-cell';
 
 const { defs, def } = valueFunctionGroup();

@@ -10,6 +10,7 @@ import { sliceTimer } from '../../../scheduler';
 import { dateTextSerial, readsOtherwise } from '../../../workbook/cell/number-format';
 import { hiddenLines, spanAt } from '../../../workbook/hidden-lines';
 import { runsEqual, runsForText } from '../../../workbook/rich-text';
+import { readingForText, readingsEqual } from '../../../formula/text-reading';
 import { DEFAULT_ROW_HEIGHT } from '../../../workbook/row-heights';
 import type { RsfDocument } from '../../../rsf/document';
 import type { Worksheet } from '../../../workbook/worksheet';
@@ -139,6 +140,7 @@ export class EditWriter {
     this.storedNames = new StoredNames(
       doc.names,
       (name) => this.fileNames.get(name.trim().toLowerCase()) ?? null,
+      doc.sheets.some(({ pivotBlocks }) => pivotBlocks.length > 0),
     );
   }
 
@@ -319,7 +321,8 @@ export class EditWriter {
     const input = sheet.getValue(row, col);
     if (!edit.content && input !== '' && !isFormula(input)) {
       const runs = runsForText(after?.runs, input);
-      if (!runsEqual(before?.runs, after?.runs) || (runs && change?.font)) {
+      const [was, is] = [before, after].map((style) => readingForText(style?.reading, input) ?? undefined);
+      if (!runsEqual(before?.runs, after?.runs) || !readingsEqual(was, is) || (runs && change?.font)) {
         edit.content = this.typed(sheet, row, col, input);
       } else if (
         change?.number !== undefined &&

@@ -13,6 +13,7 @@ import {
   textValue,
 } from '../value';
 import {
+  EACH,
   type FnArg,
   type FnContext,
   type FnResult,
@@ -106,6 +107,43 @@ def({
     }
     const at = reference.areas?.() ?? null;
     return at?.ok ? numberValue(new Set(at.areas.map(({ sheet }) => sheet)).size) : (at?.error ?? NA_ERR);
+  },
+});
+
+// ----- The app -----
+
+/**
+ * What `INFO` says of the program. Formulas ask it to tell programs and
+ * systems apart, so it is the same everywhere: a workbook that says one thing
+ * here and another there would be of no use.
+ */
+const SYSTEM: ReadonlyMap<string, FormulaValue> = new Map([
+  ['origin', textValue('$A:$A$1')],
+  ['osversion', textValue('Windows (64-bit) NT 10.00')],
+  ['recalc', textValue('Automatic')],
+  ['release', textValue('16.0')],
+  ['system', textValue('pcdos')],
+  // Where the file is, and how much memory there is, a page is not told.
+  ...['directory', 'memavail', 'memused', 'totmem'].map((asked) => [asked, NA_ERR] as const),
+]);
+
+def({
+  name: 'INFO',
+  minArgs: 1,
+  maxArgs: 1,
+  signature: 'INFO(type_text)',
+  example: '=INFO("numfile")',
+  category: 'information',
+  perCell: EACH,
+  call: ([type], ctx) => {
+    const asked = textOf(type);
+    if (!asked.ok) {
+      return asked.error;
+    }
+    const about = asked.s.toLowerCase();
+    return about === 'numfile'
+      ? numberValue(ctx.book?.sheetNames?.().length ?? 1)
+      : (SYSTEM.get(about) ?? VALUE_ERR);
   },
 });
 
@@ -219,6 +257,39 @@ def({
       return at;
     }
     return ABOUT.get(asked.s.toLowerCase())?.(at, () => firstValue(reference), ctx) ?? NA_ERR;
+  },
+});
+
+// ----- Pivot tables -----
+
+def({
+  name: 'GETPIVOTDATA',
+  minArgs: 2,
+  maxArgs: 254,
+  signature: 'GETPIVOTDATA(data_field, pivot_table, [field1, item1], …)',
+  example: '=GETPIVOTDATA("Sales", A3, "Region", "East")',
+  category: 'lookup',
+  reaches: true,
+  perCell: (i) => i !== 1,
+  call: ([value, pivot, ...pairs], ctx) => {
+    const wanted = textOf(value);
+    if (!wanted.ok) {
+      return wanted.error;
+    }
+    const at = pivot.area?.() ?? null;
+    if (!at?.ok || pairs.length % 2 === 1) {
+      return at?.ok === false ? at.error : REF_ERR;
+    }
+    const items: Array<readonly [string, FormulaValue]> = [];
+    for (let i = 0; i < pairs.length; i += 2) {
+      const [field, item] = [textOf(pairs[i]), pairs[i + 1].value()];
+      if (!field.ok || item.type === 'error') {
+        return field.ok ? item : field.error;
+      }
+      items.push([field.s, item]);
+    }
+    const { sheet, top: row, left: col } = at.area;
+    return ctx.book?.pivotValue?.(sheet, { row, col }, wanted.s, items) ?? REF_ERR;
   },
 });
 

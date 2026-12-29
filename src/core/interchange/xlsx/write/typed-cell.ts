@@ -4,7 +4,6 @@ import { type FormulaValue, literalToValue } from '../../../formula';
 import type { RsfDocument } from '../../../rsf/document';
 import { serialInFile } from '../../../workbook/cell/number-format';
 import type { NumberFormat } from '../../../workbook/cell/style';
-import { runsForText } from '../../../workbook/rich-text';
 import type { Worksheet } from '../../../workbook/worksheet';
 import { FIRST_DAY, showsDay } from '../days-1904';
 import type { Write } from '../edit-plan';
@@ -12,7 +11,7 @@ import type { LossLog, XlsxEditLossKind } from '../losses';
 import type { ReadNumberFormat } from '../number-format';
 import type { StylePatcher } from '../patch/style';
 import { MAX_CELL_TEXT } from '../sheet/frame';
-import { richItem } from './shared-strings';
+import { textParts, richItem } from './shared-strings';
 
 export interface TypedContext {
   doc: RsfDocument;
@@ -50,7 +49,7 @@ export function typedCell(
     const text: FormulaValue = { type: 'string', value: doc.getSheetDisplayValue(sheet.id, row, col) };
     return () => ({ kind: 'value', value: text });
   }
-  const runs = value === read ? runsForText(style?.runs, input) : null;
+  const parts = value === read ? textParts(style, input) : null;
   return (format) => {
     const number = numberOf(format);
     const serial =
@@ -59,8 +58,8 @@ export function typedCell(
       return { kind: 'value', value: { type: 'number', value: serial } };
     }
     const text = number?.isText ? cutText({ type: 'string', value: input }) : value;
-    const font = runs && text.type === 'string' ? styles()?.font : undefined;
-    return { kind: 'value', value: text, rich: font && richItem(runs!, style, font) };
+    const font = parts && text.type === 'string' ? styles()?.font : undefined;
+    return { kind: 'value', value: text, rich: font && richItem(input, parts!, style, font) };
   };
 }
 

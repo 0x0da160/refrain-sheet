@@ -80,6 +80,23 @@ export function quoteSheetName(name: string): string {
   return sheetNameNeedsQuoting(name) ? `'${name.replace(/'/g, "''")}'` : name;
 }
 
+/** The name of one worksheet, or of two with a colon between them, that ends at a `!`. */
+const BARE_SHEET = /[^\s'"*[\]\\:/?();{}#=<>&+\-^%,!$@]+(?::[^\s'"*[\]\\:/?();{}#=<>&+\-^%,!$@]+)?(?=!)/uy;
+
+/**
+ * The worksheet written at `at` in a formula ahead of a `!`, by a name that
+ * reads as no name in a formula and yet has no quotes around it, as other
+ * software writes it: `2024_plan!A1`. Null where there is none.
+ */
+export function bareSheetAt(src: string, at: number): string | null {
+  BARE_SHEET.lastIndex = at;
+  return BARE_SHEET.exec(src)?.[0] ?? null;
+}
+
+/** Whether the word before `at` in a formula goes on with something no name, number or cell has in it. */
+export const goesOn = (src: string, at: number): boolean =>
+  at < src.length && (src.charCodeAt(at) > 127 || /[A-Za-z_!~`|]/.test(src[at]));
+
 /**
  * The prefix for the same cells on every worksheet from `first` to `last`,
  * with one pair of quotes around both names: `Jan:Mar`, `'Q1:Q4'`. A first

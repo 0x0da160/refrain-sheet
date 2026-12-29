@@ -54,8 +54,17 @@ function withLast(
   return end < to ? null : `${xml.slice(0, end)}${elements}${xml.slice(end)}`;
 }
 
+/** Whether two names stand for one part, which their case does not change. */
+const isSamePart = (name: string | null, path: string): boolean =>
+  name?.toLowerCase() === `/${path}`.toLowerCase();
+
 /** The list of content types with the one of a new part: by its extension, or for itself where that says another. */
-function withType(types: string, path: string, type: string): string | null {
+function withType(listed: string, path: string, type: string): string | null {
+  // A list may name a part the file does not have, and a second type for one part leaves a file nobody opens.
+  const types = without(
+    listed,
+    (scan) => scan.name === 'Override' && isSamePart(scan.attr('PartName'), path),
+  );
   const extension = path.slice(path.lastIndexOf('.') + 1).toLowerCase();
   const scan = new XmlScanner(types);
   const byExtension = new Map<string | undefined, string | null>();
@@ -145,7 +154,8 @@ export class PackagePatch {
   freePath(stem: string, end: string): string {
     const pack = this.view();
     let n = 1;
-    while (pack.has(`${stem}${n}${end}`)) n += 1;
+    // The relationships of a part that is not there would become those of the new one.
+    while (pack.has(`${stem}${n}${end}`) || pack.has(relsPathOf(`${stem}${n}${end}`))) n += 1;
     return `${stem}${n}${end}`;
   }
 
@@ -208,7 +218,7 @@ export class PackagePatch {
 
   /** Have the part at `path`, which the one at `owner` is related to, be one of another type. */
   retype(path: string, contentType: string, owner: string, type: string): void {
-    const isPart = (name: string | null): boolean => name?.toLowerCase() === `/${path}`.toLowerCase();
+    const isPart = (name: string | null): boolean => isSamePart(name, path);
     this.edit(CONTENT_TYPES, (types) =>
       mapTags(types, (name, tag) =>
         name === 'Override' && isPart(attrOf(tag, 'PartName'))

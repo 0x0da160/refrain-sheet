@@ -46,8 +46,10 @@ import { type CellRect, formulaCellsReading } from './recalc-dependents';
 import type { NameBook } from './names';
 import { leftOutOf, learnFilteredRows } from './shown-rows';
 import { SpillRounds } from './spill-rounds';
+import { readingForText, spokenText } from '../formula/text-reading';
 import { timeZoneOffsetMs } from './timezone';
 import { type ValidationHost, Validations } from './validation/engine';
+import { PivotValues } from './pivot-values';
 import type { Worksheet } from './worksheet';
 
 /** What the engine reads from the workbook that owns it. */
@@ -149,6 +151,8 @@ export class RecalcEngine {
       }
     },
   });
+
+  private readonly pivots = new PivotValues(this.host);
 
   /** What the rules for ranges of a worksheet ask, conditional formats and data validation alike. */
   private readonly forRules: FormatHost & ValidationHost = {
@@ -582,12 +586,29 @@ export class RecalcEngine {
         const input = target?.contains(row, col) ? target.getValue(row, col) : '';
         return isFormula(input) ? input : null;
       },
+      spokenAt: (name, row, col) => {
+        const target = name === undefined ? sheet : this.host.sheetByName(name);
+        return target?.contains(row, col) ? this.spokenAt(target, row, col) : '';
+      },
+      pivotValue: (name, at, value, items) => {
+        const target = name === undefined ? sheet : this.host.sheetByName(name);
+        const cell = target && this.pivots.cellOf(target, at, value, items);
+        return target && cell ? this.read(target, cell.row, cell.col) : null;
+      },
       sheetNames: () => this.host.sheets.map((one) => one.name),
       cellsNamed: (name, on, cell) =>
         this.host.names.cellsOf({ kind: 'named', name, sheet: on }, sheet.id, cell),
     };
     this.evalContexts.set(sheet, ctx);
     return ctx;
+  }
+
+  private spokenAt(sheet: Worksheet, row: number, col: number): string {
+    const input = sheet.getValue(row, col);
+    const value = input === '' || isFormula(input) ? null : this.read(sheet, row, col);
+    return value?.type === 'string'
+      ? spokenText(value.value, readingForText(sheet.getStyle(row, col)?.reading, input))
+      : '';
   }
 
   /** {@link contextFor} for a formula that is in no cell: recorded changes are applied first. */

@@ -2,8 +2,8 @@
 /**
  * Everything a worksheet keeps by the cells it reaches over (validation
  * rules, conditional formats, the print area, the rows and columns of the page
- * setup, merged cells, links, tables, hidden rows and columns, their groups,
- * and objects), moved together when rows or columns are inserted or deleted.
+ * setup, merged cells, links, tables, pivot tables, hidden rows and columns,
+ * their groups, and objects), moved together when rows or columns are inserted or deleted.
  */
 import { type CellConditionalFormat, formatPlaces } from '../conditional/rule';
 import { type CellValidation, validationPlaces } from '../validation/rule';
@@ -14,6 +14,7 @@ import { shiftPrintAreaForDelete, shiftPrintAreaForInsert } from '../print-area'
 import { type PageSetup, shiftPageSetupForDelete, shiftPageSetupForInsert } from '../page-setup';
 import type { PrintArea } from '../../print-layout';
 import { type SheetSparklines, sparklinePlaces } from '../sparkline/rule';
+import { type PivotBlocks, shiftPivotBlocksForDelete, shiftPivotBlocksForInsert } from '../../pivot/block';
 import { shiftLinksForDelete, shiftLinksForInsert, type SheetLinks } from './links';
 import { shiftObjectsForDelete, shiftObjectsForInsert, type SheetObject } from './objects';
 import { shiftTablesForDelete, shiftTablesForInsert, type SheetTables } from './tables';
@@ -28,6 +29,7 @@ interface RangeHolder {
   merges: readonly MergedRange[];
   links: SheetLinks;
   tables: SheetTables;
+  pivotBlocks: PivotBlocks;
   hiddenRows: HiddenSpans;
   hiddenCols: HiddenSpans;
   rowGroups: LineGroups;
@@ -50,6 +52,7 @@ export function shiftRangesForInsert(
   sheet.merges = shiftMergesForInsert(sheet.merges, axis, at, count);
   sheet.links = shiftLinksForInsert(sheet.links, axis, at, count);
   sheet.tables = shiftTablesForInsert(sheet.tables, axis, at, count);
+  sheet.pivotBlocks = shiftPivotBlocksForInsert(sheet.pivotBlocks, axis, at, count);
   const lines = axis === 'row' ? 'hiddenRows' : 'hiddenCols';
   sheet[lines] = shiftSpansForInsert(sheet[lines], at, count);
   const groups = axis === 'row' ? 'rowGroups' : 'colGroups';
@@ -79,6 +82,7 @@ export function shiftRangesForDelete(
   sheet.merges = shiftMergesForDelete(sheet.merges, axis, index, count);
   sheet.links = shiftLinksForDelete(sheet.links, axis, index, count);
   sheet.tables = shiftTablesForDelete(sheet.tables, axis, index, count);
+  sheet.pivotBlocks = shiftPivotBlocksForDelete(sheet.pivotBlocks, axis, index, count);
   const lines = axis === 'row' ? 'hiddenRows' : 'hiddenCols';
   sheet[lines] = shiftSpansForDelete(sheet[lines], index, count, left);
   const groups = axis === 'row' ? 'rowGroups' : 'colGroups';

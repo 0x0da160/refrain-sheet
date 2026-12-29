@@ -40,7 +40,7 @@ export const COMMON_FUNCTIONS: readonly string[] = [
 const COMMON_RANK = new Map(COMMON_FUNCTIONS.map((name, rank) => [name, rank]));
 
 /** The letters of names, of functions and of those the user defined, at the end of a text. */
-const WORD = /[\p{L}\p{M}\p{N}_.\\?]+$/u;
+const WORD = /[\p{L}\p{M}\p{N}_.\\?\u30FB\uFF65]+$/u;
 
 /**
  * The word to complete: the one that ends at the caret of a formula (`=…`).

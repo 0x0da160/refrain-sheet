@@ -10,6 +10,7 @@ import type { FormulaValue } from '../../../formula/value';
 import type { CellStyle } from '../../../workbook/cell/style';
 import { type HiddenSpans, spanAt } from '../../../workbook/hidden-lines';
 import type { TextRun } from '../../../workbook/rich-text';
+import type { TextReading } from '../../../formula/text-reading';
 import { type Area, areaLabel } from '../area';
 import type { StoredFormula } from '../formula-copies';
 import { type LineOutline, type Outline, outlineProperties } from '../outline';
@@ -78,6 +79,12 @@ export interface RowLook {
 /** A value that is no text; text has {@link SheetOutput.text}. */
 export type PlainValue = Exclude<FormulaValue, { type: 'string' }>;
 
+/** What a cell's style says of its text: of parts with looks of their own, or of how it is read aloud. */
+export interface TextParts {
+  runs: readonly TextRun[] | null;
+  reading: readonly TextReading[] | null;
+}
+
 /** Writes the rows of one worksheet from top to bottom, and the cells of a row from left to right. */
 export interface SheetOutput {
   startRow(row: number, look?: RowLook): void;
@@ -96,7 +103,7 @@ export interface SheetOutput {
     col: number,
     text: string,
     style: CellStyle | null,
-    how?: { quoted?: boolean; runs?: readonly TextRun[] | null },
+    how?: { quoted?: boolean; parts?: TextParts | null },
   ): void;
   /** A formula and its result; `block` is the range an array formula fills. */
   formula(

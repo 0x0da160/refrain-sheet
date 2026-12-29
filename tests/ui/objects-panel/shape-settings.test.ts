@@ -50,6 +50,19 @@ beforeEach(() => {
   localStorage.clear();
 });
 
+describe('the settings of every object', () => {
+  it('have what is said of it for those who do not see it', async () => {
+    const { field, set, object, state, tab } = open({ alt: 'A box' });
+    expect(field<HTMLTextAreaElement>('alt')!.value).toBe('A box');
+    await set('alt', 'A red box\nwith a text');
+    expect(object().alt).toBe('A red box\nwith a text');
+    await set('alt', '  ');
+    expect('alt' in object()).toBe(false);
+    state.undo(tab);
+    expect(object().alt).toBe('A red box\nwith a text');
+  });
+});
+
 describe('the settings of a shape', () => {
   it('offers every figure by its name, in groups', () => {
     const { field } = open({});

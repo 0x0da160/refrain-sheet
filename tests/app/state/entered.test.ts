@@ -73,6 +73,9 @@ describe('numbers as people write them', () => {
     ['(1,234)', '-1234', '-1,234'],
     ['$-5', '-5', '-$5'],
     [' 1,234 ', '1234', '1,234'],
+    ['¥ 1,234', '1234', '¥1,234'],
+    ['- $ 5', '-5', '-$5'],
+    ['€ 0.5', '0.5', '€0.5'],
   ])('%s is shown in the usual way', async (text, input, shown) => {
     const s = sheet();
     await s.type('A1', text);

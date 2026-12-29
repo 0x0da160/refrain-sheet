@@ -5,6 +5,7 @@
  */
 import { kanjiNumber, restyleDigits } from '../format-names';
 import { formatValueAsText } from '../text-format';
+import { spokenText } from '../text-reading';
 import {
   coerceToText,
   flattenGrid,
@@ -15,7 +16,7 @@ import {
   type ValueGrid,
 } from '../value';
 import { EACH, type FunctionDef, functionGroup } from './contract';
-import { gridWithErrors, NUM_ERR, optionalNumber, roundTo, textOf, VALUE_ERR } from './helpers';
+import { gridWithErrors, NA_ERR, NUM_ERR, optionalNumber, roundTo, textOf, VALUE_ERR } from './helpers';
 import { valueFunctionGroup } from './per-cell';
 
 const { defs, def } = valueFunctionGroup();
@@ -69,7 +70,7 @@ for (const name of ['VALUETOTEXT', 'ARRAYTOTEXT'] as const) {
   });
 }
 
-/** Without the readings that a file can keep beside its text, the text is its own. */
+/** Texts are read one after the other; numbers and what formulas give have no reading. */
 lists.def({
   name: 'PHONETIC',
   minArgs: 1,
@@ -77,15 +78,34 @@ lists.def({
   signature: 'PHONETIC(reference)',
   example: '=PHONETIC(A1)',
   category: 'text',
-  call: ([reference]) => {
+  call: ([reference], { book }) => {
+    const at = reference.areas?.() ?? null;
+    if (at && !at.ok) {
+      return at.error;
+    }
+    if (at && at.areas.length > 1) {
+      return NA_ERR;
+    }
     const read = reference.grid();
     if (!read.ok) {
       return read.error;
     }
-    const text = flattenGrid(read.grid)
-      .map((value) => (value.type === 'string' ? value.value : ''))
-      .join('');
-    return text.length > MAX_TEXT_LENGTH ? VALUE_ERR : textValue(text);
+    const area = at?.areas[0];
+    let spoken = '';
+    for (const [r, row] of read.grid.cells.entries()) {
+      for (const [c, value] of row.entries()) {
+        if (value.type === 'string') {
+          spoken +=
+            area && book?.spokenAt
+              ? book.spokenAt(area.sheet, area.top + r, area.left + c)
+              : spokenText(value.value, null);
+        }
+      }
+      if (spoken.length > MAX_TEXT_LENGTH) {
+        return VALUE_ERR;
+      }
+    }
+    return textValue(spoken);
   },
 });
 

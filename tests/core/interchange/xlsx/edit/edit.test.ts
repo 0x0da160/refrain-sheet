@@ -241,8 +241,8 @@ describe('saving into an .xlsx file: formulas', () => {
 
   it('stores no result for a function the app does not have', async () => {
     const book = await sheetOf(rowsXml([['<c><v>1</v></c>']]));
-    const saved = await book.type({ B1: '=FILTERXML(A1,A1)' }).save();
-    expect(saved.cells()).toContain('<c r="B1"><f>_xlfn.FILTERXML(A1,A1)</f></c>');
+    const saved = await book.type({ B1: '=EASTERSUNDAY(A1)' }).save();
+    expect(saved.cells()).toContain('<c r="B1"><f>EASTERSUNDAY(A1)</f></c>');
   });
 
   it('writes only the result of a formula other applications do not have, and keeps it up', async () => {

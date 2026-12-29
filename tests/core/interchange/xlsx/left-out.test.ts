@@ -2,7 +2,7 @@
 /** What a file shows in other applications and the app has no place for is said when it is opened. */
 import { describe, expect, it } from 'vitest';
 import { importXlsx } from '../../../../src/core/interchange/xlsx/import';
-import { drawingFile, oneCell, picture, SHADOW } from '../../../support/xlsx-drawings';
+import { drawingFile, oneCell, picture, SHADOW, shape, standIn } from '../../../support/xlsx-drawings';
 import {
   opened,
   readBook,
@@ -52,6 +52,17 @@ describe('what a worksheet has that the app does not show', () => {
     const xml = `${CELL}<oleObjects>${twice(embedded)}</oleObjects>`;
     expect(await lossesOf({ xml })).toEqual(['embedded: 1 at S!A10']);
     expect(await lossesOf({ xml: `${CELL}<picture r:id="rId2"/>` })).toEqual(['background: 1 at S']);
+  });
+
+  it('is said of charts of newer kinds, which a file has something else stand in for', async () => {
+    const newer = (own: string): string =>
+      oneCell(standIn(shape('Not shown')).replace('</xdr:graphicFrame>', own + '$&'), 2, 4);
+    const lossesOfDrawing = async (own: string): Promise<string[]> =>
+      opened(await importXlsx(await drawingFile(newer(own)), 'book.rsf', 'ja')).losses;
+    const chart =
+      '<a:graphic><a:graphicData><cx:chart xmlns:cx="urn:cx" r:id="rId9"/></a:graphicData></a:graphic>';
+    expect(await lossesOfDrawing(chart)).toEqual(['chart: 1 at S!C5']);
+    expect(await lossesOfDrawing('')).toEqual([]);
   });
 
   it('is said of ways to show the cells', async () => {

@@ -515,7 +515,7 @@ export class Commands {
   }
 
   /**
-   * Edit > Select All Cells: select the used range of the active document
+   * Edit > Select > Select All Cells: select the used range of the active document
    * (for a blank RSF document this is its whole logical grid). The
    * virtualized grid renders the selection only on the cells it has
    * materialized — no DOM is created for off-screen cells — and selection

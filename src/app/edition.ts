@@ -31,6 +31,7 @@ export function setMinimalEditionForTests(on: boolean): void {
 
 /** Whole command groups the minimal edition leaves out. */
 const LEFT_OUT_GROUPS = [
+  'cursors.',
   'data.',
   'drive.',
   'format.',

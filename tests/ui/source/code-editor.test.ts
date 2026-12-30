@@ -83,14 +83,14 @@ describe('CodeEditor and the page around it', () => {
     const caret = vi.fn();
     editor.onCaretChange = caret;
     editor.open('one\ntwo', null);
-    expect(caret).toHaveBeenLastCalledWith({ line: 1, col: 1, lines: 2, chars: 7 });
+    expect(caret).toHaveBeenLastCalledWith({ line: 1, col: 1, lines: 2, chars: 7, cursors: 1 });
     select(5);
-    expect(caret).toHaveBeenLastCalledWith({ line: 2, col: 2, lines: 2, chars: 7 });
+    expect(caret).toHaveBeenLastCalledWith({ line: 2, col: 2, lines: 2, chars: 7, cursors: 1 });
     // A selection has its caret at the end that moves.
     select(1, 6);
-    expect(caret).toHaveBeenLastCalledWith({ line: 2, col: 3, lines: 2, chars: 7 });
+    expect(caret).toHaveBeenLastCalledWith({ line: 2, col: 3, lines: 2, chars: 7, cursors: 1 });
     select(6, 1);
-    expect(caret).toHaveBeenLastCalledWith({ line: 1, col: 2, lines: 2, chars: 7 });
+    expect(caret).toHaveBeenLastCalledWith({ line: 1, col: 2, lines: 2, chars: 7, cursors: 1 });
   });
 
   it('leaves a file dropped on it to the page, which opens it', () => {

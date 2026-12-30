@@ -323,7 +323,7 @@ describe('StatusBar items, zoom, full screen and protection', () => {
     const { commands, state, statusBar } = withCommands();
     const run = vi.spyOn(commands, 'run').mockResolvedValue(undefined);
     state.addTab('a.py', RsfDocument.fromSourceText('a.py', 'text', 'a:\n    b\n', 'a', 'en'), null);
-    statusBar.editorCaret = () => ({ line: 1, col: 1, lines: 3, chars: 9 });
+    statusBar.editorCaret = () => ({ line: 1, col: 1, lines: 3, chars: 9, cursors: 1 });
     statusBar.editorIndentation = () => ({ tabs: false, width: 4 });
     vi.spyOn(commands, 'isEnabled').mockReturnValue(true); // it asks the editor, which this bar has none of
     statusBar.render();
@@ -342,6 +342,17 @@ describe('StatusBar items, zoom, full screen and protection', () => {
     expect(chip()).toBeNull();
   });
 
+  it('tells how many cursors a text has in place of where the only one is', () => {
+    const { state, statusBar } = withCommands();
+    state.addTab('a.txt', RsfDocument.fromSourceText('a.txt', 'text', 'a a', 'a', 'en'), null);
+    statusBar.editorCaret = () => ({ line: 1, col: 2, lines: 1, chars: 3, cursors: 2 });
+    statusBar.render();
+    const position = statusBar.element.querySelector('.status-editor-position')!;
+    expect(position.textContent).toBe('2 cursors');
+    statusBar.updateEditorCaret({ line: 1, col: 2, lines: 1, chars: 3, cursors: 1 });
+    expect(position.textContent).toBe('Ln 1, Col 2');
+  });
+
   it('tells what is unusual in a text file, and compares its unsaved changes with the saved file', () => {
     const { commands, state, statusBar } = withCommands();
     const run = vi.spyOn(commands, 'run').mockResolvedValue(undefined);
@@ -354,7 +365,7 @@ describe('StatusBar items, zoom, full screen and protection', () => {
     );
     tab.textFile = format;
     tab.fileSize = bytes.length;
-    statusBar.editorCaret = () => ({ line: 1, col: 1, lines: 3, chars: 7 });
+    statusBar.editorCaret = () => ({ line: 1, col: 1, lines: 3, chars: 7, cursors: 1 });
     statusBar.render();
     const documentGroup = statusBar.element.querySelector('.status-group-document')!;
     expect(documentGroup.textContent).toContain('UTF-8 · Mixed');

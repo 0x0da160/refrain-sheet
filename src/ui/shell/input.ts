@@ -6,7 +6,7 @@
 import { isAppWindow } from '../../app/app-window';
 import type { CommandId, Commands } from '../../app/commands';
 import { getShiftPasteMode } from '../../app/settings';
-import { resolveShortcut } from '../../app/shortcuts';
+import { isMacPlatform, resolveShortcut } from '../../app/shortcuts';
 import type { AppState, Tab } from '../../app/state';
 import { isWorkbook } from '../../core/editor-document';
 import { codeEditorAt } from '../source/code-editor';
@@ -38,6 +38,9 @@ const REPEATED_BY_KEY: readonly CommandId[] = [
   'edit.redo',
   'search.findNext',
   'search.findPrev',
+  'cursors.nextSame',
+  'cursors.above',
+  'cursors.below',
   'worksheet.next',
   'worksheet.prev',
 ];
@@ -79,6 +82,8 @@ export function installShortcuts(state: AppState, commands: Commands, s: Surface
         inGrid: s.grid.isNavigating(),
         shiftPaste: getShiftPasteMode(),
         onText: isWorkbook(doc) && doc.activeSheet.kind !== 'grid',
+        inCode: codeEditorAt(target) !== null,
+        onMac: isMacPlatform(),
         appWindow: isAppWindow(),
       },
     );

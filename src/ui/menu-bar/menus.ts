@@ -40,6 +40,7 @@ import {
   SwatchBook,
   TextAlignJustify,
   Rows3,
+  TextSelect,
   Type as TypeIcon,
   ZoomIn,
   Type,
@@ -182,9 +183,10 @@ function editMenu(): MenuDef {
       },
       { labelKey: 'menu.edit.paste', command: 'edit.paste', shortcut: 'Ctrl+V' },
       { labelKey: 'menu.edit.pasteSpecial', icon: ClipboardPaste, submenu: pasteSpecialItems() },
-      // Ctrl+A is owned only while the grid itself has focus (never inside
-      // text fields or the rest of the page — the browser keeps it there).
-      { labelKey: 'menu.edit.selectAll', command: 'edit.selectAll', shortcut: 'Ctrl+A' },
+      // The CSV-only edition has no text sheets, so its Select All Cells needs no submenu.
+      ...(isMinimalEdition()
+        ? [SELECT_ALL]
+        : [{ labelKey: 'menu.edit.select', icon: TextSelect, submenu: selectItems() }]),
       'separator',
       {
         labelKey: 'menu.edit.fillAndMove',
@@ -651,6 +653,29 @@ function findItems(): Array<MenuItemDef | 'separator'> {
     'separator',
     { labelKey: 'menu.search.goToCell', command: 'search.goToCell', shortcut: 'Ctrl+G' },
     { labelKey: 'menu.search.goToLine', command: 'search.goToLine', shortcut: 'Ctrl+G' },
+  ];
+}
+
+/**
+ * Ctrl+A is owned only while the grid itself has focus (never inside text
+ * fields or the rest of the page: the browser keeps it there).
+ */
+const SELECT_ALL: MenuItemDef = {
+  labelKey: 'menu.edit.selectAll',
+  command: 'edit.selectAll',
+  shortcut: 'Ctrl+A',
+};
+
+/** Edit > Select: all the cells, and more cursors in a text. */
+function selectItems(): Array<MenuItemDef | 'separator'> {
+  return [
+    SELECT_ALL,
+    'separator',
+    { labelKey: 'menu.cursors.nextSame', command: 'cursors.nextSame', shortcut: 'Ctrl+D' },
+    { labelKey: 'menu.cursors.allSame', command: 'cursors.allSame', shortcut: 'Ctrl+Shift+L' },
+    { labelKey: 'menu.cursors.above', command: 'cursors.above', shortcut: 'Ctrl+Alt+Up' },
+    { labelKey: 'menu.cursors.below', command: 'cursors.below', shortcut: 'Ctrl+Alt+Down' },
+    { labelKey: 'menu.cursors.lineEnds', command: 'cursors.lineEnds' },
   ];
 }
 

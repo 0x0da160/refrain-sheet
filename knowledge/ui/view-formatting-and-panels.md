@@ -792,6 +792,27 @@ numbers says how each one ends (CRLF, LF or CR), the odd ones in bold
 (`lineEndingsOnSave`), so a line just added shows the ending it will get. A
 file with one kind of ending has no such column: the status bar says which.
 
+**Edit > Select** (`cursors.*`, `src/ui/source/cursors.ts`) gives any of these
+texts several cursors, and what is typed, deleted or pasted goes in at each
+one. Select Next Match Too (Ctrl+D) starts with the word at the cursor and then
+adds the next place with the same characters. Select All Matches (Ctrl+Shift+L)
+takes them all. Add Cursor Above and Below (Ctrl+Alt+Up, Ctrl+Alt+Down) and Put
+a Cursor at Each Line End go by lines. A click with Alt or Ctrl adds a cursor, and
+Escape goes back to one. A whole name in code matches only whole names (`id`
+is not in `width`); Japanese, written without spaces, matches anywhere, and its
+words come from `Intl.Segmenter` (`src/core/source/occurrences.ts`). The cursor
+added last is the main one: the input of Japanese happens there, and the
+others follow it. The keys are the app's only while the keyboard is in the
+text (`resolveCursors`, `src/app/shortcuts.ts`); in a grid Ctrl+D fills down
+and Ctrl+Shift+L turns the header filters on. A text has at most
+10,000 cursors (`MAX_CURSORS`); beyond that the command changes nothing and
+names Find and Replace. CodeMirror's own way of making a change at each cursor
+takes time that grows with their square, 10 seconds for a key press with
+10,000; `src/ui/source/change-at-cursors.ts` puts one pass over them, a few
+tenths of a second, in its place. In a protected text the cursors only select, to copy from. The status
+bar says how many there are. Pasting as many lines as there are cursors gives
+each one a line.
+
 **Edit > Lines** (`lines.*`, `src/ui/source/line-edits.ts`) works on the whole
 lines of any of these texts, each time as one step of Undo. Moving (Alt+Up,
 Alt+Down), duplicating (Alt+Shift+Down) and deleting (Ctrl+Shift+K) take the
@@ -800,7 +821,8 @@ have. Sorting, Remove Duplicate Lines and Remove Spaces at Line Ends
 (`src/core/source/line-operations.ts`) take the lines selected, or every line
 when the selection stays within one, and say how many lines they changed. Lines
 sort as the rows of a column do in Data > Sort: numbers by value, then texts,
-blank lines last. As in Remove Duplicate Rows, blank lines are never
+blank lines last. With several cursors these take the lines from the first
+cursor to the last one, and the others the lines at each cursor. As in Remove Duplicate Rows, blank lines are never
 duplicates. The blanks removed at a line's end are the ones the marks above
 show there; in a Markdown text, two spaces that start a new line stay. The
 commands are greyed in a protected file, on a locked sheet and in the formatted

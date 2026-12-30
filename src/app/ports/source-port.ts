@@ -52,10 +52,16 @@ export interface LinesEdited {
 export interface TextParts {
   /** False when nothing is selected, and this is the whole text. */
   readonly selected: boolean;
-  /** The number of the first line, from 1. */
-  readonly firstLine: number;
   readonly lines: readonly string[];
+  /** The number, from 1, of the line that the part at `index` is in. */
+  lineNumber(index: number): number;
 }
+
+/** Which cursors Edit > Select adds: at the same characters as those selected, in the next line, or at the end of each line selected. */
+export type AddCursors = 'nextSame' | 'allSame' | 'above' | 'below' | 'lineEnds';
+
+/** What came of it: `noWord` when there is no word at the cursor to look for. */
+export type CursorsAdded = 'added' | 'none' | 'noWord' | 'tooMany';
 
 /** Edit > Lines > Indentation…: how the text is indented now, and what can be done about it. */
 export interface IndentationDialogInput {
@@ -71,11 +77,13 @@ export interface IndentationChoice {
   readonly convert: boolean;
 }
 
-/** The editor of a text sheet that shows its lines, for Go to Line, Edit > Lines and Clean Up Values. */
+/** The editor of a text sheet that shows its lines, for Go to Line, Edit > Select, Edit > Lines and Clean Up Values. */
 export interface TextLinesPort {
   caret(): CaretPosition;
   /** Put the caret at the start of this line (from 1), in view, and give the text the keyboard. */
   goToLine(line: number): void;
+  /** Add cursors, so that what is typed goes in at each one. In a protected text they only select. */
+  addCursors(add: AddCursors): CursorsAdded;
   /** Whether this kind of text has comments (`src/core/source/comments.ts`). */
   readonly hasComments: boolean;
   /**

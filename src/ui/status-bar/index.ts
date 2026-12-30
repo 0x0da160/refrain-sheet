@@ -391,7 +391,10 @@ export class StatusBar {
     if (!this.editorPosition || !this.editorSize) {
       return;
     }
-    this.editorPosition.textContent = t('status.editorCaret', { line: caret.line, col: caret.col });
+    this.editorPosition.textContent =
+      caret.cursors > 1
+        ? t('status.cursors', { n: caret.cursors.toLocaleString('en-US') })
+        : t('status.editorCaret', { line: caret.line, col: caret.col });
     this.editorSize.textContent = editorSizeText(caret);
     this.fitSoon();
   }

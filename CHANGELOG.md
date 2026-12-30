@@ -99,8 +99,8 @@ really is internal, rather than inventing an entry to satisfy it.
     - ja: 幅の狭いスマートフォンの **「すべての操作」** で、長い見出しが **「戻る」** と閉じるボタンに重ならないようにしました。以前は、**「戻る」** を押せないことがありました。
   - In **Keyboard Shortcuts** on a phone, a long combination of keys no longer covers what it does.
     - ja: スマートフォンの **「キーボードショートカット」** で、長いキーの組み合わせが説明の文字に重ならないようにしました。
-  - Long names in the right-click menu, in **Customize Status Bar** and in the bar at the bottom are no longer cut off.
-    - ja: 右クリックメニュー、**「ステータスバーを変更」**、画面下のバーで、長い名前が途中で切れないようにしました。
+  - Long names in the right-click menu, in **Customize Toolbar**, in **Customize Status Bar** and in the bar at the bottom are no longer cut off.
+    - ja: 右クリックメニュー、**「ツールバーを変更」**、**「ステータスバーを変更」**、画面下のバーで、長い名前が途中で切れないようにしました。
 - When saving an RSF file would delete old versions from its version history, the app says how many before it saves, and asks only when some would go. Before, it always spoke of the oldest one, even when the save deleted none or several.
   - ja: RSFファイルの保存でバージョン履歴の古い版が消えるときは、保存する前に、消える件数を示して確認するようにしました。以前は、1件も消えないときや何件も消えるときにも、最も古い版が消えると表示していました。
 - Restoring a version in **File > This File > File Version History…** always goes back to the one you pick, also when you saved the file while the list was open. Before, it could go back to another version.

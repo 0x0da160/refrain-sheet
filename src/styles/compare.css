@@ -732,13 +732,22 @@
 
 /* ----- A phone ----- */
 
+/* As in the action bar, a longer name takes room from the shorter ones. The
+   count can be of any length, so a name is cut off before the bar is. */
 .compare-phone-bar {
-  display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: minmax(0, 1fr);
+  display: flex;
   align-items: center;
   flex: none;
   padding-block-end: env(safe-area-inset-bottom, 0px);
+}
+
+.compare-phone-bar > * {
+  flex: 1 1 auto;
+}
+
+.compare-phone-bar > .compare-position {
+  flex-shrink: 0;
+  min-width: 0;
 }
 
 @media (max-width: 43.75em) {

@@ -10,4 +10,5 @@ Ledgers that scripts check, archives, and images. Durable knowledge belongs in
 | [`security-accepted.json`](security-accepted.json)                     | Scanner findings reviewed and accepted, each with its reason             | `npm run security:scan`                                    |
 | [`changelog/`](changelog/)                                             | Archived `CHANGELOG.md` sections, one file per minor series              | The release that starts a new minor series                 |
 | [`backlog.md`](backlog.md)                                             | Ideas written down but not built                                         | By hand: remove an idea in the pull request that builds it |
+| [`next-generation-concept.md`](next-generation-concept.md)             | Proposal for the next generation; not an approved plan                   | By hand: update it in the pull request that ends a phase   |
 | [`readme/`](readme/)                                                   | The demo shown in the README                                             | `scripts/build/capture-landing-screenshots.mjs`            |

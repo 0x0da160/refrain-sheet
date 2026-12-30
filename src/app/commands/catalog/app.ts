@@ -29,6 +29,7 @@ import type { DisplayLevelSettings } from '../../settings';
 import type { Worksheet } from '../../../core/workbook/worksheet';
 import { getToolbarShown, setToolbarShown } from '../../prefs/toolbar';
 import type { SampleKind } from '../samples';
+import { formatWithoutSettings } from './sheet';
 import { oncePerPress, withTab, type CommandContext, type CommandSpec } from './types';
 
 /**
@@ -41,32 +42,35 @@ async function settings(ctx: CommandContext): Promise<void> {
   // The sheet level is a grid sheet's: a text sheet's zoom and wrap are its own (view-layers.ts).
   const sheet = rsf?.activeSheet.kind === 'grid' ? rsf.activeSheet : null;
   const sheetBefore = sheet ? sheetDisplayOf(sheet) : null;
-  const chosen = await ctx.ui.chooseSettings({
-    locale: getLocale(),
-    theme: getTheme(),
-    editHints: getEditHints(),
-    autoFitOnOpen: getAutoFitOnOpen(),
-    maxFileSize: getMaxFileSize(),
-    askBeforeDroppingVersions: !getSuppressHistoryCapWarning(),
-    shiftPaste: getShiftPasteMode(),
-    showToolbar: getToolbarShown(),
-    autoGrowCells: getAutoGrowCells(),
-    browserDisplay: {
-      zoom: getBrowserZoom(),
-      wrap: getBrowserWrap(),
-      font: getBrowserSheetFont(),
-      look: getBrowserGridLook(),
+  const chosen = await ctx.ui.chooseSettings(
+    {
+      locale: getLocale(),
+      theme: getTheme(),
+      editHints: getEditHints(),
+      autoFitOnOpen: getAutoFitOnOpen(),
+      maxFileSize: getMaxFileSize(),
+      askBeforeDroppingVersions: !getSuppressHistoryCapWarning(),
+      shiftPaste: getShiftPasteMode(),
+      showToolbar: getToolbarShown(),
+      autoGrowCells: getAutoGrowCells(),
+      browserDisplay: {
+        zoom: getBrowserZoom(),
+        wrap: getBrowserWrap(),
+        font: getBrowserSheetFont(),
+        look: getBrowserGridLook(),
+      },
+      fileDisplay: rsf
+        ? {
+            zoom: rsf.fileZoom,
+            wrap: rsf.fileWrap,
+            font: isSheetFontId(rsf.fileFont) ? rsf.fileFont : undefined,
+            look: { ...rsf.fileLook },
+          }
+        : null,
+      sheetDisplay: sheetBefore,
     },
-    fileDisplay: rsf
-      ? {
-          zoom: rsf.fileZoom,
-          wrap: rsf.fileWrap,
-          font: isSheetFontId(rsf.fileFont) ? rsf.fileFont : undefined,
-          look: { ...rsf.fileLook },
-        }
-      : null,
-    sheetDisplay: sheetBefore,
-  });
+    ctx.tab && formatWithoutSettings(ctx.tab),
+  );
   if (chosen === null) {
     return;
   }

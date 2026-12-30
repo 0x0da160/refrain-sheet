@@ -79,6 +79,8 @@ really is internal, rather than inventing an entry to satisfy it.
   - ja: 文字コードで表せない文字についてのメッセージで、セルの位置を数式バーと同じ「G4」の形で示すようにしました。以前は「R4C7」のように表示していました。
 - In a JSON or YAML file, **Format When Leaving the Editor** says that it is kept only until you close the file, and no longer counts as an unsaved change. Before, the app asked you to save the file, but the file cannot store the setting. RSF files store it as before.
   - ja: JSON・YAMLのファイルで「エディタを離れたら整形」をオンにすると、ファイルを閉じるまでの設定であることを知らせ、未保存の変更としては扱わないようにしました。以前は保存を求めましたが、この設定はファイルに保存できません。RSFファイルには、これまでどおり保存します。
+- In an XLSX, text, Markdown, JSON or YAML file, **File > Settings…** says which display settings of the file and its sheets are kept only until you close the file. Before, it said that the next save stores all of them.
+  - ja: XLSX・テキスト・Markdown・JSON・YAMLのファイルでは、「ファイル > 設定…」の「表示」に、ファイルを閉じると消える設定を示すようにしました。以前は、どの設定も次の保存でファイルに記録されると表示していました。
 - When the app finds nothing to paste, the message says so and what you can do, on a phone too. Before, it said that the browser did not allow it, also when nothing had been copied.
   - ja: 貼り付ける内容を読み取れなかったとき、そのことと、できる対処を表示するようにしました。スマートフォンでは、キー操作ではなく画面でできる対処を示します。以前は、何もコピーしていないときも、ブラウザが許可しなかったと表示していました。
 - When unsaved changes hold back an update of the app, the message puts each file name in quotation marks. Before, you could not tell where one name ended when a name had a comma in it.

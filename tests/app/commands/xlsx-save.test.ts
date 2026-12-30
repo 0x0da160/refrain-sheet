@@ -163,6 +163,31 @@ describe('an opened .xlsx file', () => {
     expect(disk.file.bytes).toEqual(saved);
   });
 
+  // As Settings says there (`dialog.settings.levelLost.xlsx`).
+  it('is given only the gridlines of what Settings changes', async () => {
+    const chosen = {
+      zoom: 150,
+      wrap: true,
+      font: 'meiryo-ui' as const,
+      look: { bands: true, rowHighlight: false },
+    };
+    const gridlines = { ...chosen, look: { ...chosen.look, gridlines: false } };
+    const chooseSettings = vi
+      .fn<UiPort['chooseSettings']>()
+      .mockImplementationOnce(async (now) => ({ ...now, fileDisplay: chosen, sheetDisplay: chosen }))
+      .mockImplementationOnce(async (now) => ({ ...now, fileDisplay: gridlines }));
+    const { commands, disk, tab, doc } = await open({ ui: stubUi({ chooseSettings }) });
+    const before = partsOf(disk.file.bytes);
+    await commands.run('app.settings');
+    expect([tab.zoom, doc.fileFont, doc.activeSheet.displayLook.bands]).toEqual([150, 'meiryo-ui', true]);
+    expect(await commands.save(tab, KEEP_SAVE_OPTIONS)).toBe(true);
+    expect(partsOf(disk.file.bytes)).toEqual(before);
+
+    await commands.run('app.settings');
+    expect(await commands.save(tab, KEEP_SAVE_OPTIONS)).toBe(true);
+    expect(partsOf(disk.file.bytes)[SHEET]).toContain('<sheetView workbookViewId="0" showGridLines="0"/>');
+  });
+
   it('is given a picture of a type the format does not have as the one the app draws', async () => {
     const { state, ui, commands, disk, tab, doc } = await open({
       ui: stubUi({ chooseXlsxSave: answer('xlsx') }),

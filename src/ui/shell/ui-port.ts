@@ -139,7 +139,7 @@ export function createUiPort({
     showSqlQuery: (input) => dialogs.showSqlQuery(input),
     chooseFilesToCompare: (input) => chooseFilesToCompare(input),
     showPivot: (input) => dialogs.showPivot(input),
-    chooseSettings: (current) => dialogs.chooseSettings(current),
+    chooseSettings: (current, lostIn) => dialogs.chooseSettings(current, lostIn),
     chooseTimezone: (current, lostIn) => dialogs.chooseTimezone(current, lostIn),
     chooseDisplayLanguage: (current, lostIn) => dialogs.chooseDisplayLanguage(current, lostIn),
     chooseVersionHistory: (current, maxOverride, history, protection) =>

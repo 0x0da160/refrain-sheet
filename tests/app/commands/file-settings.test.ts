@@ -3,8 +3,9 @@
 /**
  * What only an `.rsf` file has a place for. A change of the timezone, the
  * display language or formatting on leaving the editor is saved with it, and
- * in an `.xlsx` or a text file lasts until the tab is closed. Versions are kept
- * in an `.rsf` file only, and the menu says so for any other.
+ * in an `.xlsx` or a text file lasts until the tab is closed, like most of the
+ * display settings. Versions are kept in an `.rsf` file only, and the menu says
+ * so for any other.
  */
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { Commands, type UiPort } from '../../../src/app/commands';
@@ -113,6 +114,26 @@ describe.each([
     await commands.run(command);
     expect(doc.isDirty).toBe(false);
     expect(ui.notify).not.toHaveBeenCalled();
+  });
+});
+
+describe('app.settings', () => {
+  it.each([
+    ['a.rsf', null],
+    ['a.csv', null],
+    ['a.xlsx', 'xlsx'],
+    ['a.md', 'text'],
+  ] as const)('is told whether %s can store display settings', async (name, lostIn) => {
+    const ui = stubUi();
+    const { commands } = await openFile(name, ui);
+    await commands.run('app.settings');
+    expect(ui.chooseSettings).toHaveBeenCalledWith(expect.anything(), lostIn);
+  });
+
+  it('is told of no format without a file', async () => {
+    const ui = stubUi();
+    await new Commands(new AppState(), ui, document).run('app.settings');
+    expect(ui.chooseSettings).toHaveBeenCalledWith(expect.anything(), null);
   });
 });
 

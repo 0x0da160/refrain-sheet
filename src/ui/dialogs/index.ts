@@ -600,8 +600,11 @@ export class Dialogs {
     return this.fileIo.chooseExportSheet(sheets, currentId);
   }
 
-  chooseSettings(current: LocalSettings): Promise<LocalSettings | null> {
-    return this.appSettings.chooseSettings(current);
+  chooseSettings(
+    current: LocalSettings,
+    lostIn: FormatWithoutSettings | null = null,
+  ): Promise<LocalSettings | null> {
+    return this.appSettings.chooseSettings(current, lostIn);
   }
 
   chooseTimezone(current: string, lostIn: FormatWithoutSettings | null): Promise<string | null> {

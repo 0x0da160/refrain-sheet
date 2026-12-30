@@ -187,6 +187,22 @@ describe('Settings, Display: this browser, this file, this sheet', () => {
     });
   });
 
+  it.each(['xlsx', 'text'] as const)('says what an %s file does not store', (lostIn) => {
+    const levels = { fileDisplay: unspecified, sheetDisplay: unspecified };
+    const text = (level: string): string =>
+      dialog().querySelector(`#settings-${level}-zoom`)!.closest('.settings-level-block')!.textContent!;
+    const lost = t(`dialog.settings.levelLost.${lostIn}`).replaceAll('**', '');
+    void new Dialogs().chooseSettings(settings(levels), lostIn);
+    expect(text('browser')).not.toContain(lost);
+    expect(text('file')).toContain(lost);
+    expect(text('sheet')).toContain(lost);
+    expect(text('file')).not.toContain(t('dialog.settings.fileLevelNote'));
+    dialog().remove();
+    void new Dialogs().chooseSettings(settings(levels), null);
+    expect(text('file')).toContain(t('dialog.settings.fileLevelNote'));
+    expect(dialog().querySelector('.callout')).toBeNull();
+  });
+
   it('offers only this browser without an RSF file, and says where the others are', async () => {
     const result = new Dialogs().chooseSettings(settings());
     const radios = [...dialog().querySelectorAll<HTMLInputElement>('input[name="settings-level"]')];

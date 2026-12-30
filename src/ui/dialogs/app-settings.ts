@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 import { t, type LocaleId } from '../../app/i18n';
+import type { FormatWithoutSettings } from '../../app/ports/ui-port';
 import {
   bytesToMiB,
   miBToBytes,
@@ -9,6 +10,7 @@ import {
   type LocalSettings,
 } from '../../app/settings';
 import { listTimeZones } from '../../core/workbook/timezone';
+import { callout } from '../callout';
 import { describeChoices } from '../searchable-select';
 import { el } from '../dom';
 import { tFormatted } from '../formatted-text';
@@ -158,7 +160,7 @@ export class AppSettingsDialogs {
    * `current` preselected. Resolves with the chosen zone, or null when
    * cancelled — the caller treats "unchanged" and "cancelled" the same way.
    */
-  chooseTimezone(current: string): Promise<string | null> {
+  chooseTimezone(current: string, lostIn: FormatWithoutSettings | null): Promise<string | null> {
     return openDialog<string | null>(
       t('dialog.timezone.title'),
       null,
@@ -177,7 +179,7 @@ export class AppSettingsDialogs {
         describeChoices(select, timeZoneDetails);
         body.append(
           formField(t('dialog.timezone.label'), select, t('dialog.timezone.note')),
-          helpDetails(tFormatted('dialog.timezone.help')),
+          keptOrLost('dialog.timezone.help', lostIn),
         );
         buttons.append(
           dialogButton(t('dialog.timezone.cancel'), false, false, () => close(null)),
@@ -194,7 +196,7 @@ export class AppSettingsDialogs {
    * Resolves with the chosen language, or null when cancelled — the caller
    * treats "unchanged" and "cancelled" the same way.
    */
-  chooseDisplayLanguage(current: LocaleId): Promise<LocaleId | null> {
+  chooseDisplayLanguage(current: LocaleId, lostIn: FormatWithoutSettings | null): Promise<LocaleId | null> {
     return openDialog<LocaleId | null>(
       t('dialog.displayLanguage.title'),
       null,
@@ -211,7 +213,7 @@ export class AppSettingsDialogs {
         }
         body.append(
           formField(t('dialog.displayLanguage.label'), select, t('dialog.displayLanguage.note')),
-          helpDetails(tFormatted('dialog.displayLanguage.help')),
+          keptOrLost('dialog.displayLanguage.help', lostIn),
         );
         buttons.append(
           dialogButton(t('dialog.displayLanguage.cancel'), false, false, () => close(null)),
@@ -221,6 +223,13 @@ export class AppSettingsDialogs {
       'sm',
     );
   }
+}
+
+/** Below a setting of the file: `help`, folded, on how the file keeps it, or in plain view that closing the file loses it. */
+function keptOrLost(help: string, lostIn: FormatWithoutSettings | null): HTMLElement {
+  return lostIn === null
+    ? helpDetails(tFormatted(help))
+    : callout('warning', tFormatted(`dialog.fileSetting.lost.${lostIn}`));
 }
 
 /** Mark `node` as one setting, which the search shows or leaves out (`settings-pages.ts`). */

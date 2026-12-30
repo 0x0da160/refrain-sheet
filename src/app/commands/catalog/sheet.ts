@@ -4,9 +4,11 @@
  * sort, recalculation and per-workbook settings, version history, export.
  */
 import { isCsv, workbookOf } from '../../../core/editor-document';
+import { textFileSource } from '../../../core/interchange/text-file';
 import type { MarkdownTableEdit } from '../../../core/markdown/table-edit';
 import type { RsfDocument } from '../../../core/rsf/document';
 import { formatDateTime, t } from '../../i18n';
+import type { FormatWithoutSettings } from '../../ports/ui-port';
 import type { Tab } from '../../state';
 import { tableFormatOf } from '../../table-format';
 import { clearPivotLinks } from '../../state/pivot-links';
@@ -97,26 +99,41 @@ function forWorkbook(
   };
 }
 
-async function chooseTimezone(ctx: CommandContext, _tab: Tab, doc: RsfDocument): Promise<void> {
-  const chosen = await ctx.ui.chooseTimezone(doc.timezone);
-  // Like Recalculate, this changes no cell input: no history entry, no dirty
-  // flag. setTimezone() itself invalidates every cached result so
-  // TODAY()/NOW() reflect the new zone immediately.
-  if (chosen !== null) {
-    doc.setTimezone(chosen);
-    ctx.state.emit('doc');
+/** The format of `tab`'s file when closing it loses the timezone and the display language; null when a save keeps them. */
+function formatWithoutSettings(tab: Tab): FormatWithoutSettings | null {
+  if (tab.xlsx) {
+    return 'xlsx';
+  }
+  return tab.textFile && textFileSource(tab.doc, tab.textFile) !== null ? 'text' : null;
+}
+
+/**
+ * Change the timezone or the display language with `change`, which recomputes
+ * what the formulas show. Like the version history settings, it changes no cell
+ * input, so there is no history entry. A file that cannot hold the setting has
+ * nothing new to save, so `change` leaves it without unsaved changes if it had none.
+ */
+function changeSetting(ctx: CommandContext, tab: Tab, doc: RsfDocument, change: () => void): void {
+  const wasDirty = doc.isDirty;
+  change();
+  if (!wasDirty && formatWithoutSettings(tab) !== null) {
+    doc.markSaved();
+  }
+  ctx.state.emit('doc');
+}
+
+async function chooseTimezone(ctx: CommandContext, tab: Tab, doc: RsfDocument): Promise<void> {
+  const chosen = await ctx.ui.chooseTimezone(doc.timezone, formatWithoutSettings(tab));
+  if (chosen !== null && chosen !== doc.timezone) {
+    changeSetting(ctx, tab, doc, () => doc.setTimezone(chosen));
     ctx.ui.notify(t('notify.timezoneChanged', { timezone: doc.timezone }), 'info');
   }
 }
 
-async function chooseDisplayLanguage(ctx: CommandContext, _tab: Tab, doc: RsfDocument): Promise<void> {
-  const chosen = await ctx.ui.chooseDisplayLanguage(doc.displayLanguage);
-  // Like Timezone, this changes no cell input: no history entry, no dirty
-  // flag. setDisplayLanguage() itself invalidates every cached result so
-  // TEXT()'s ddd/dddd tokens reflect the new language immediately.
-  if (chosen !== null) {
-    doc.setDisplayLanguage(chosen);
-    ctx.state.emit('doc');
+async function chooseDisplayLanguage(ctx: CommandContext, tab: Tab, doc: RsfDocument): Promise<void> {
+  const chosen = await ctx.ui.chooseDisplayLanguage(doc.displayLanguage, formatWithoutSettings(tab));
+  if (chosen !== null && chosen !== doc.displayLanguage) {
+    changeSetting(ctx, tab, doc, () => doc.setDisplayLanguage(chosen));
     ctx.ui.notify(
       t('notify.displayLanguageChanged', { language: t(`language.${doc.displayLanguage}`) }),
       'info',

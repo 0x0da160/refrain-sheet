@@ -111,6 +111,9 @@ export type CsvChangesChoice =
 /** The Help menu's side panels other than Formula and Function Help, by the end of their `help.*` command id. */
 export type HelpSection = 'about' | 'shortcuts' | 'gettingStarted' | 'jsonTable' | 'releaseNotes' | 'terms';
 
+/** A file format that has no place for a workbook's timezone and display language: an `.xlsx` file, or a text file. */
+export type FormatWithoutSettings = 'xlsx' | 'text';
+
 /** One row of the File > Open Recent… list (see `chooseRecentFile`). */
 export interface RecentFileChoice {
   id: string;
@@ -664,16 +667,17 @@ interface PanelsPort {
   chooseSettings(current: LocalSettings): Promise<LocalSettings | null>;
   /**
    * The workbook Timezone… dialog: pick an IANA zone from every zone the
-   * runtime knows, with `current` preselected. Resolves with the chosen zone
-   * name, or null when cancelled (nothing changes).
+   * runtime knows, with `current` preselected. `lostIn` is the file's format
+   * when closing the file loses the choice, which the dialog then says.
+   * Resolves with the chosen zone name, or null when cancelled (nothing changes).
    */
-  chooseTimezone(current: string): Promise<string | null>;
+  chooseTimezone(current: string, lostIn: FormatWithoutSettings | null): Promise<string | null>;
   /**
    * The workbook Display language… dialog: pick `en` or `ja`, with `current`
-   * preselected. Resolves with the chosen language, or null when cancelled
-   * (nothing changes).
+   * preselected and `lostIn` as for {@link chooseTimezone}. Resolves with the
+   * chosen language, or null when cancelled (nothing changes).
    */
-  chooseDisplayLanguage(current: LocaleId): Promise<LocaleId | null>;
+  chooseDisplayLanguage(current: LocaleId, lostIn: FormatWithoutSettings | null): Promise<LocaleId | null>;
   /**
    * The Sheet ▸ File Version History… dialog: whether this file records a
    * snapshot on every successful save, the per-file retained-snapshot cap

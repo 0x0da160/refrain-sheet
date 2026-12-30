@@ -311,15 +311,15 @@ export class Workbook {
    * against it — the same invalidation {@link recalculate} does, since a
    * timezone change is exactly the kind of thing that moves what `TODAY()`
    * and `NOW()` report. An unresolvable zone name (or the current value) is a
-   * no-op. This changes no cell input, so it
-   * does not mark the document dirty; the new value is written into the
-   * container on the next save.
+   * no-op. The zone is stored in the container, so a change marks the document
+   * dirty: until it is saved, closing the file would lose it.
    */
   setTimezone(timeZone: string): void {
     if (timeZone === this.timezoneId || !isValidTimeZone(timeZone)) {
       return;
     }
     this.timezoneId = timeZone;
+    this.revision += 1;
     this.engine.recalculate();
   }
 
@@ -331,14 +331,15 @@ export class Workbook {
   /**
    * Change the workbook's display language and recompute every cached
    * formula result against it, as {@link recalculate} does. The current value is a no-op.
-   * Like {@link setTimezone}, this changes no cell input, so it does not mark the
-   * document dirty; the new value is written on the next save.
+   * Like {@link setTimezone}, a change is stored in the container and marks the
+   * document dirty.
    */
   setDisplayLanguage(language: DisplayLanguageId): void {
     if (language === this.displayLanguageId) {
       return;
     }
     this.displayLanguageId = language;
+    this.revision += 1;
     this.engine.recalculate();
   }
 

@@ -42,7 +42,12 @@ import type {
   VersionHistoryChoice,
   WorkbookReplaceConfirmInput,
 } from '../../app/commands';
-import type { PasswordRefusal, SparklinesDialogInput, SparklinesDialogResult } from '../../app/ports/ui-port';
+import type {
+  FormatWithoutSettings,
+  PasswordRefusal,
+  SparklinesDialogInput,
+  SparklinesDialogResult,
+} from '../../app/ports/ui-port';
 import type { IndentationChoice, IndentationDialogInput, NumberPlaces } from '../../app/ports/source-port';
 import { CircleHelp, Undo2 } from 'lucide';
 import { t, type LocaleId } from '../../app/i18n';
@@ -597,12 +602,12 @@ export class Dialogs {
     return this.appSettings.chooseSettings(current);
   }
 
-  chooseTimezone(current: string): Promise<string | null> {
-    return this.appSettings.chooseTimezone(current);
+  chooseTimezone(current: string, lostIn: FormatWithoutSettings | null): Promise<string | null> {
+    return this.appSettings.chooseTimezone(current, lostIn);
   }
 
-  chooseDisplayLanguage(current: LocaleId): Promise<LocaleId | null> {
-    return this.appSettings.chooseDisplayLanguage(current);
+  chooseDisplayLanguage(current: LocaleId, lostIn: FormatWithoutSettings | null): Promise<LocaleId | null> {
+    return this.appSettings.chooseDisplayLanguage(current, lostIn);
   }
 
   /** See `chooseVersionHistoryPanel` (`version-history-panel.ts`). */

@@ -158,6 +158,7 @@ export function createSurfaces(
     commands,
   );
   showCaretInStatusBar(statusBar, sourceSheetViews);
+  statusBar.editorIndentation = () => commands.textLines?.()?.indentation ?? null;
   commands.textLines = () => {
     const view = sourceSheetViews.find((v) => v.active);
     return view && !(view instanceof MarkdownSheetView && view.formatted()) ? view.editor : null;

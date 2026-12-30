@@ -155,7 +155,7 @@ describe('how each line ends, in a file where they differ', () => {
       seed = (seed * 1103515245 + 12345) % 2 ** 31;
       return Math.floor((seed / 2 ** 31) * below);
     };
-    const editor = new CodeEditor({ id: 'text', label: 'Text', indentUnit: '\t' });
+    const editor = new CodeEditor({ id: 'text', label: 'Text', indentation: { tabs: true, width: 4 } });
     document.body.append(editor.field);
     for (let run = 0; run < 150; run += 1) {
       const raw = Array.from({ length: 12 }, (_, i) => `line ${i}${['\r\n', '\n', '\r'][random(3)]}`).join(
@@ -178,7 +178,7 @@ describe('how each line ends, in a file where they differ', () => {
   });
 
   it('follows several edits made at once', () => {
-    const editor = new CodeEditor({ id: 'text', label: 'Text', indentUnit: '\t' });
+    const editor = new CodeEditor({ id: 'text', label: 'Text', indentation: { tabs: true, width: 4 } });
     document.body.append(editor.field);
     const { text, format } = decodeTextFile(utf8('one\r\ntwo\nthree\rfour\r\nfive'), 'text');
     editor.open(text, null);

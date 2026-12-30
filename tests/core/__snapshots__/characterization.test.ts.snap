@@ -509,6 +509,7 @@ exports[`core export surface > keeps every core module exporting the same names 
   ],
   "text-editing": [
     "indentLines",
+    "indentStepBefore",
     "insertAtSelection",
     "newlineForData",
     "newlineKeepingIndent",

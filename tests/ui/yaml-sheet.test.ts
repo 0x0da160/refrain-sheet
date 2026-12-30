@@ -154,6 +154,13 @@ describe('YamlSheetView', () => {
     expect(tab.doc.kind === 'rsf' ? tab.doc.activeSheet.yamlText : '').toBe(view.editor.text);
   });
 
+  it('formats with the indentation the text has', async () => {
+    const { view, commands, data } = setup();
+    view.editor.open('a:\n    b:   1\n    c:\n        - 2\n', 'yaml', data);
+    await commands.run('source.format');
+    expect(view.editor.text).toBe('a:\n    b: 1\n    c:\n        - 2\n');
+  });
+
   it('reformats non-canonical YAML into the canonical style', async () => {
     const { view, commands, tab } = setup();
     typeText(view.editor, '{a: 1, b: 2}');

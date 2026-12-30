@@ -2,6 +2,7 @@
 import type { AppState } from '../app/state';
 import type { Commands } from '../app/commands';
 import { jsonTree } from '../core/source/data-tree';
+import { indentUnit } from '../core/source/indentation';
 import { reindentJson } from '../core/source/json-format';
 import { validateJson } from '../core/source/validation';
 import { DataSheetView, type DataSheetFormat } from './data-sheet-view';
@@ -26,7 +27,7 @@ const JSON_FORMAT: DataSheetFormat = {
     const root = jsonTree(text);
     return root === null ? null : [{ label: null, node: root }];
   },
-  format: (text) => {
+  format: (text, indentation) => {
     try {
       JSON.parse(text);
     } catch (error) {
@@ -34,7 +35,7 @@ const JSON_FORMAT: DataSheetFormat = {
     }
     // Re-indent the text itself rather than re-serialize the parsed value,
     // which would rewrite numbers (`1.0` → `1`) and lose big integers' digits.
-    return { ok: true, text: reindentJson(text) };
+    return { ok: true, text: reindentJson(text, indentUnit(indentation)) };
   },
 };
 

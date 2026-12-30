@@ -34,7 +34,7 @@ const YAML_FORMAT: DataSheetFormat = {
   // An empty document counts as "nothing to do", not an error — it parses
   // to `null`, but there is nothing useful to pretty-print, so a blank sheet
   // stays blank instead of gaining a literal "null" (#557).
-  format: (text) => {
+  format: (text, { width }) => {
     if (text.trim() === '') {
       return { ok: true, text };
     }
@@ -59,7 +59,7 @@ const YAML_FORMAT: DataSheetFormat = {
         },
       });
     }
-    return { ok: true, text: documents.map((doc) => doc.toString()).join('') };
+    return { ok: true, text: documents.map((doc) => doc.toString({ indent: width })).join('') };
   },
 };
 

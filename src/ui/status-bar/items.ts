@@ -11,6 +11,7 @@ import { t } from '../../app/i18n';
 import type { EncodingId } from '../../core/csv/encoding';
 import type { LosslessDocument } from '../../core/csv/lossless-document';
 import type { TextFileFormat } from '../../core/interchange/text-file';
+import type { Indentation } from '../../core/source/indentation';
 import { el } from '../dom';
 import { createIcon } from '../icon';
 import {
@@ -103,6 +104,21 @@ export function textFormatItem(file: TextFileFormat, commands: StatusBarCommands
   const lineEnding = textLineEndingLabel(file);
   const text = t('status.formatText', { encoding: encodingLabel(encoding, bom), lineEndings: lineEnding });
   return formatChip(text, { encoding, bom, lineEnding }, commands);
+}
+
+/** Changing how a text is indented. */
+export function indentationAction(): DetailAction {
+  return { command: 'lines.indentation', hint: t('status.indentation.change') };
+}
+
+/** How a text is indented: "Spaces: 4". */
+export function indentationText({ tabs, width }: Indentation): string {
+  return t(tabs ? 'status.indentation.tabs' : 'status.indentation.spaces', { n: width });
+}
+
+/** How a text is indented, as a chip that changes it. */
+export function indentationItem(indentation: Indentation, commands: StatusBarCommands | null): HTMLElement {
+  return commandItem(indentationText(indentation), 'status-indentation', indentationAction(), commands);
 }
 
 /** Listing the edited cells, before and after, with what a save keeps. */

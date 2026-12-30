@@ -197,6 +197,7 @@ describe('menus by what they act on (design system D-54)', () => {
       'lines.sortDescending',
       'lines.removeDuplicates',
       'lines.trimEnds',
+      'lines.indentation',
     ]);
     expect(commandsIn(submenuOf(edit, 'menu.edit.findReplace'))).toEqual([
       'search.find',

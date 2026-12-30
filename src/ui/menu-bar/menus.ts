@@ -668,6 +668,7 @@ function lineItems(): Array<MenuItemDef | 'separator'> {
     'separator',
     { labelKey: 'menu.lines.removeDuplicates', command: 'lines.removeDuplicates' },
     { labelKey: 'menu.lines.trimEnds', command: 'lines.trimEnds' },
+    { labelKey: 'menu.lines.indentation', command: 'lines.indentation' },
   ];
 }
 

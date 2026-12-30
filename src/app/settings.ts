@@ -32,6 +32,7 @@ import {
 } from '../core/print-layout';
 import { RSF_ZOOM_MAX, RSF_ZOOM_MIN } from '../core/rsf/codec';
 import { pageSetupFromJson, pageSetupToJson } from '../core/rsf/page-setup';
+import { INDENT_WIDTHS } from '../core/source/indentation';
 import type { LocaleId } from './i18n';
 import type { SheetFontId } from './sheet-font';
 import { safeStorageGet, safeStorageRemove, safeStorageSet } from './storage';
@@ -321,6 +322,19 @@ export function getInvisiblesShown(): boolean {
 /** Persist whether invisible characters are marked. */
 export function setInvisiblesShown(shown: boolean): void {
   safeStorageSet(INVISIBLES_KEY, shown ? '1' : '0');
+}
+
+const TAB_WIDTH_KEY = 'refrain-csv-html.tabWidth';
+
+/** How wide a tab is shown in a text, in columns. A way to look at it, so it is a choice of this browser. */
+export function getTabWidth(): number {
+  const width = Number(safeStorageGet(TAB_WIDTH_KEY));
+  return (INDENT_WIDTHS as readonly number[]).includes(width) ? width : 4;
+}
+
+/** Persist how wide a tab is shown. */
+export function setTabWidth(width: number): void {
+  safeStorageSet(TAB_WIDTH_KEY, String(width));
 }
 
 const SHEET_TABS_WIDTH_KEY = 'refrain-csv-html.sheetTabsWidth';

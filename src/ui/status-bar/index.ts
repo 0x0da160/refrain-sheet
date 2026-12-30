@@ -19,6 +19,7 @@ import {
   type StatusItemId,
 } from '../../app/prefs/status-bar';
 import { forEachIndexSliced } from '../../core/scheduler';
+import type { Indentation } from '../../core/source/indentation';
 import type { CaretPosition } from '../../core/text-editing';
 import {
   computeSelectionStats,
@@ -36,6 +37,7 @@ import { editorSizeText, formatFileSize } from './format';
 import {
   csvFormatItem,
   editsItem,
+  indentationItem,
   savedEditsItem,
   textFormatItem,
   undecodableNote,
@@ -92,6 +94,8 @@ export class StatusBar {
    * show a line/column instead of a figure for the selection.
    */
   editorCaret: (() => CaretPosition | null) | null = null;
+  /** How the text in that editor is indented, or null when none shows its lines. */
+  editorIndentation: (() => Indentation | null) | null = null;
   /**
    * Where that caret is in the structure of a JSON or YAML text (`DataPathBar`),
    * or null for another worksheet. The view keeps it up to date; the bar only
@@ -274,6 +278,10 @@ export class StatusBar {
     if (caret) {
       // An editor worksheet is a text document, not a grid: no rows ×
       // columns, formulas, filter or figure for a selection.
+      const indentation = this.editorIndentation?.() ?? null;
+      if (indentation) {
+        this.place('indentation', indentationItem(indentation, this.commands), placed);
+      }
       const nodes = this.arrange(placed, groups.document);
       if (textFile?.undecodable) {
         groups.document.append(undecodableNote());
@@ -530,7 +538,12 @@ export class StatusBar {
           const isGrid = !isWorkbook(tab.doc) || tab.doc.activeSheet.kind === 'grid';
           const caret = isGrid ? null : (this.editorCaret?.() ?? null);
           root.append(
-            detailTable(t('status.details'), fileDetails(this.state, tab, caret), this.commands, close),
+            detailTable(
+              t('status.details'),
+              fileDetails(this.state, tab, caret, this.editorIndentation?.() ?? null),
+              this.commands,
+              close,
+            ),
           );
           // The controls that made way for the rest of the bar.
           const controls = [

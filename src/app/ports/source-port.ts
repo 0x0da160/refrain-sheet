@@ -4,6 +4,8 @@
  * (`ui/shell/surfaces.ts` hands over the views), so the app layer never
  * imports them.
  */
+import type { TextFileKind } from '../../core/interchange/text-file';
+import type { Indentation } from '../../core/source/indentation';
 import type { CaretPosition } from '../../core/text-editing';
 
 /** The kinds of sheet whose text is data: JSON and YAML. */
@@ -55,6 +57,20 @@ export interface TextParts {
   readonly lines: readonly string[];
 }
 
+/** Edit > Lines > Indentation…: how the text is indented now, and what can be done about it. */
+export interface IndentationDialogInput {
+  readonly current: Indentation;
+  readonly kind: TextFileKind;
+  /** The text cannot be changed, only how it is shown and what Tab types once it can. */
+  readonly readOnly: boolean;
+}
+
+export interface IndentationChoice {
+  readonly indentation: Indentation;
+  /** Change the lines that are indented already, too. */
+  readonly convert: boolean;
+}
+
 /** The editor of a text sheet that shows its lines, for Go to Line, Edit > Lines and Clean Up Values. */
 export interface TextLinesPort {
   caret(): CaretPosition;
@@ -68,6 +84,10 @@ export interface TextLinesPort {
    * within one. `markdown` says that the text is Markdown.
    */
   editLines(edit: LineEdit, markdown: boolean): LinesEdited;
+  /** How the text is indented: as its lines tell when it opens, or as was chosen. */
+  readonly indentation: Indentation;
+  /** Indent as `to` from now on, and with `convert` the lines that are indented already, as one step of Undo; says how many changed. */
+  changeIndentation(to: Indentation, convert: boolean): number;
   partsToConvert(): TextParts;
   /** Put `convert`'s text in place of each of those parts, as one step of Undo; says how many changed. */
   convertParts(convert: (part: string) => string): number;

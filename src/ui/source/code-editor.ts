@@ -33,6 +33,7 @@ import {
 } from '@codemirror/view';
 import {
   indentLines,
+  indentStepBefore,
   insertAtSelection,
   newlineForData,
   newlineKeepingIndent,
@@ -42,10 +43,12 @@ import {
   type TextEdit,
 } from '../../core/text-editing';
 import type { CommentStyle } from '../../core/source/comments';
+import { detectIndentation, indentUnit, type Indentation } from '../../core/source/indentation';
 import { lineEndingsOnSave, type TextFileFormat } from '../../core/interchange/text-file';
 import type { LineEdit, LinesEdited, TextParts } from '../../app/ports/source-port';
 import styles from '../../styles/code-editor.css?inline';
 import { isCoarsePointer } from '../../app/phone-layout';
+import { getTabWidth, setTabWidth } from '../../app/settings';
 import { el } from '../dom';
 import type { TextRange } from '../find/marks';
 import { codeColors } from './code-colors';
@@ -54,7 +57,7 @@ import { foundMarks, setFound } from './found-marks';
 import { invisibleMarks } from './invisible-marks';
 import { lineEndingGutter, setLineEndings } from './line-ending-gutter';
 import { convertParts, partsToConvert } from './convert-text';
-import { editLines, toggleCommentLines } from './line-edits';
+import { editLines, reindentLines, toggleCommentLines } from './line-edits';
 import { lineReader, setSourceLanguage, type SourceLanguage } from './line-reader';
 import type { SourceSurface } from './surface';
 
@@ -64,15 +67,18 @@ export interface CodeEditorOptions {
   /** Accessible name — there is no visible form label on an editor surface. */
   readonly label: string;
   /**
-   * What Tab inserts, and one indent step: a tab character for free text,
-   * spaces where the format forbids or discourages tabs (YAML's indentation,
-   * JSON's pretty-printed style).
+   * What Tab types, and one indent step, in a text whose own lines do not
+   * tell: a tab character for free text, spaces where the format forbids or
+   * discourages tabs (YAML's indentation, JSON's pretty-printed style).
    */
-  readonly indentUnit: string;
+  readonly indentation: Indentation;
 }
 
 /** The text came from outside the editor (another worksheet, Undo, Replace All): nobody typed it. */
 const fromOutside = Annotation.define<boolean>();
+
+/** The indentation chosen for a worksheet's text, for when it is shown again. */
+const chosenIndentation = new WeakMap<object, Indentation>();
 
 /** The editors on the page, by their host. */
 const editors = new WeakMap<EventTarget, CodeEditor>();
@@ -122,12 +128,16 @@ export class CodeEditor implements SourceSurface {
   private readonly blanks = new Compartment();
   private readonly endings = new Compartment();
   private readonly undoing = new Compartment();
+  private readonly tabs = new Compartment();
   private locked = false;
   private wrap = true;
   private invisibles = false;
   /** What the line endings on show were worked out from. */
   private endingsFrom: { readonly doc: EditorState['doc']; readonly file: TextFileFormat } | null = null;
   private language: SourceLanguage | null = null;
+  /** The worksheet on show, as the key of what was chosen for it. */
+  private worksheet: object | null = null;
+  private indented: Indentation;
   /** How a comment is written in this text; null when it has none. Its worksheet's view says. */
   comments: CommentStyle | null = null;
   /** The text as one string, made when it is asked for: joining a long one takes a while. */
@@ -137,6 +147,7 @@ export class CodeEditor implements SourceSurface {
   private height = 0;
 
   constructor(private readonly options: CodeEditorOptions) {
+    this.indented = options.indentation;
     this.field = el('div', { className: 'code-editor', attrs: { id: options.id } });
     editors.set(this.field, this);
     const root = this.field.attachShadow({ mode: 'open' });
@@ -162,7 +173,7 @@ export class CodeEditor implements SourceSurface {
         highlightActiveLine(),
         drawSelection(),
         dropCursor(),
-        EditorState.tabSize.of(4),
+        this.tabs.of(EditorState.tabSize.of(getTabWidth())),
         lineReader,
         codeColors,
         dataMarks,
@@ -183,6 +194,7 @@ export class CodeEditor implements SourceSurface {
         keymap.of([
           { key: 'Tab', run: () => this.indent(), shift: () => this.outdent() },
           { key: 'Enter', run: () => this.breakLine(), shift: insertNewline },
+          { key: 'Backspace', run: () => this.deleteStep() },
           { key: 'Mod-z', run: undo, shift: redo, preventDefault: true },
           { key: 'Mod-y', run: redo, preventDefault: true },
           // The app's own Ctrl+/ (Keyboard Shortcuts) is left alone where nothing can be a comment.
@@ -267,7 +279,7 @@ export class CodeEditor implements SourceSurface {
 
   /** Tab types an indent, or indents the lines selected. After Escape it leaves the editor. */
   private indent(): boolean {
-    const unit = this.options.indentUnit;
+    const unit = indentUnit(this.indented);
     return this.tab((lines, start, end) =>
       selectionSpansLines(lines, start, end)
         ? indentLines(lines, start, end, unit)
@@ -276,7 +288,8 @@ export class CodeEditor implements SourceSurface {
   }
 
   private outdent(): boolean {
-    return this.tab((lines, start, end) => outdentLines(lines, start, end, this.options.indentUnit));
+    const { width } = this.indentation;
+    return this.tab((lines, start, end) => outdentLines(lines, start, end, width));
   }
 
   /** Whether Tab was used here: a protected text, or Escape before it, leaves the key to the browser. */
@@ -298,10 +311,27 @@ export class CodeEditor implements SourceSurface {
     const newline =
       language === 'json' || language === 'yaml'
         ? this.edit((lines, start, end) =>
-            newlineForData(language, lines, start, end, this.options.indentUnit),
+            newlineForData(language, lines, start, end, indentUnit(this.indented)),
           )
         : this.edit(newlineKeepingIndent);
     return newline || insertNewline(this.view);
+  }
+
+  /** Backspace takes back one indent step; anywhere but behind a line's indentation it is CodeMirror's. */
+  private deleteStep(): boolean {
+    const { doc, selection } = this.view.state;
+    const { from, empty } = selection.main;
+    const line = doc.lineAt(from);
+    const step = empty ? indentStepBefore(line.text.slice(0, from - line.from), this.indentation.width) : 0;
+    if (this.locked || step === 0) {
+      return false;
+    }
+    this.view.dispatch({
+      changes: { from: from - step, to: from },
+      userEvent: 'delete.backward',
+      scrollIntoView: true,
+    });
+    return true;
   }
 
   /** Makes a change worked out from the selected lines alone, the text's length aside; false when there is none. */
@@ -335,6 +365,32 @@ export class CodeEditor implements SourceSurface {
       toggleCommentLines(this.view, this.comments);
     }
     return { lines: 0, kept: 0 };
+  }
+
+  get indentation(): Indentation {
+    return this.indented.tabs ? { tabs: true, width: getTabWidth() } : this.indented;
+  }
+
+  changeIndentation(to: Indentation, convert: boolean): number {
+    const from = this.indentation;
+    const tabWidth = getTabWidth();
+    if (this.worksheet) {
+      chosenIndentation.set(this.worksheet, to);
+    }
+    if (to.tabs) {
+      setTabWidth(to.width);
+    }
+    this.indentAs(to);
+    if (!convert || this.locked) {
+      return 0;
+    }
+    this.focusUnlessTouch();
+    return reindentLines(this.view, from, to, tabWidth);
+  }
+
+  private indentAs(indentation: Indentation): void {
+    this.indented = indentation;
+    this.view.dispatch({ effects: this.tabs.reconfigure(EditorState.tabSize.of(getTabWidth())) });
   }
 
   partsToConvert(): TextParts {
@@ -379,11 +435,16 @@ export class CodeEditor implements SourceSurface {
     return this.joined.text;
   }
 
-  /** Show another worksheet's text, coloured by `language`, from its start. */
-  open(text: string, language: SourceLanguage | null): void {
+  /** Show the text of `worksheet`, coloured by `language`, from its start. */
+  open(text: string, language: SourceLanguage | null, worksheet: object | null = null): void {
     this.language = null;
     this.endingsFrom = null;
+    this.worksheet = worksheet;
     this.view.setState(this.newState(text));
+    const detected = detectIndentation(this.view.state.doc.iterLines(), getTabWidth());
+    // YAML allows no tab here, though a text inside it can have many.
+    const usable = language === 'yaml' && detected?.tabs ? null : detected;
+    this.indentAs((worksheet && chosenIndentation.get(worksheet)) ?? usable ?? this.options.indentation);
     this.view.scrollDOM.scrollTo?.(0, 0);
     this.setLanguage(language);
     this.reportCaret();

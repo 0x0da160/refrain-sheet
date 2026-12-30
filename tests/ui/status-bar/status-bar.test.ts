@@ -319,6 +319,29 @@ describe('StatusBar items, zoom, full screen and protection', () => {
     expect(names).not.toContain('CSV engine');
   });
 
+  it('tells how the text is indented, and is a button that changes it', () => {
+    const { commands, state, statusBar } = withCommands();
+    const run = vi.spyOn(commands, 'run').mockResolvedValue(undefined);
+    state.addTab('a.py', RsfDocument.fromSourceText('a.py', 'text', 'a:\n    b\n', 'a', 'en'), null);
+    statusBar.editorCaret = () => ({ line: 1, col: 1, lines: 3, chars: 9 });
+    statusBar.editorIndentation = () => ({ tabs: false, width: 4 });
+    vi.spyOn(commands, 'isEnabled').mockReturnValue(true); // it asks the editor, which this bar has none of
+    statusBar.render();
+    const chip = (): HTMLButtonElement => statusBar.element.querySelector('button.status-indentation')!;
+    expect(chip().textContent).toBe('Spaces: 4');
+    chip().click();
+    expect(run).toHaveBeenCalledExactlyOnceWith('lines.indentation');
+
+    statusBar.editorIndentation = () => ({ tabs: true, width: 8 });
+    statusBar.render();
+    expect(chip().textContent).toBe('Tabs: 8');
+
+    // A Markdown text shown formatted has no lines to indent.
+    statusBar.editorIndentation = () => null;
+    statusBar.render();
+    expect(chip()).toBeNull();
+  });
+
   it('tells what is unusual in a text file, and compares its unsaved changes with the saved file', () => {
     const { commands, state, statusBar } = withCommands();
     const run = vi.spyOn(commands, 'run').mockResolvedValue(undefined);
@@ -496,6 +519,7 @@ describe('StatusBar items, zoom, full screen and protection', () => {
       'format',
       'filter',
       'sort',
+      'indentation',
       'selection',
     ]);
     expect(getStatusItemPlace('cell')).toBe('hidden');

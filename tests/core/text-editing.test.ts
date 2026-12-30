@@ -3,6 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   indentLines,
+  indentStepBefore,
   insertAtSelection,
   newlineForData,
   newlineKeepingIndent,
@@ -41,20 +42,29 @@ describe('text editing', () => {
 
   it('outdents a tab or up to one indent of spaces per line', () => {
     const text = '\tone\n   two\nthree';
-    const edit = outdentLines(text, 0, text.length, '  ')!;
+    const edit = outdentLines(text, 0, text.length, 2)!;
     expect(apply(text, edit)).toBe('one\n two\nthree');
     expect([edit.selectionStart, edit.selectionEnd]).toEqual([0, 14]);
   });
 
-  it('outdents up to four spaces under a tab indent unit, keeping the caret on its character', () => {
+  it('outdents a whole step of four spaces, keeping the caret on its character', () => {
     const text = '      x';
-    const edit = outdentLines(text, 6, 6, '\t')!;
+    const edit = outdentLines(text, 6, 6, 4)!;
     expect(apply(text, edit)).toBe('  x');
     expect(edit.selectionStart).toBe(2);
   });
 
   it('returns null when nothing is indented', () => {
-    expect(outdentLines('a\nb', 0, 3, '\t')).toBeNull();
+    expect(outdentLines('a\nb', 0, 3, 4)).toBeNull();
+  });
+
+  it('takes back a whole step of the spaces a line starts with', () => {
+    expect(indentStepBefore('        ', 4)).toBe(4);
+    expect(indentStepBefore('      ', 4)).toBe(2);
+    expect(indentStepBefore('  ', 4)).toBe(2);
+    expect(indentStepBefore('', 4)).toBe(0);
+    expect(indentStepBefore('\t  ', 4)).toBe(0);
+    expect(indentStepBefore('  a ', 4)).toBe(0);
   });
 
   it('keeps the current line indentation on a new line', () => {

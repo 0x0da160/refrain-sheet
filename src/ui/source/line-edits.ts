@@ -2,14 +2,16 @@
 /**
  * Edit > Lines in the code editor: moving, duplicating and deleting the lines
  * selected (CodeMirror's own commands), making them comments
- * (`src/core/source/comments.ts`), and sorting them, removing the ones that
- * repeat and trimming their ends (`src/core/source/line-operations.ts`).
+ * (`src/core/source/comments.ts`), sorting them, removing the ones that
+ * repeat and trimming their ends (`src/core/source/line-operations.ts`), and
+ * changing their indentation (`src/core/source/indentation.ts`).
  */
 import { copyLineDown, deleteLine, isolateHistory, moveLineDown, moveLineUp } from '@codemirror/commands';
 import { EditorSelection, type EditorState, type Text } from '@codemirror/state';
 import type { Command, EditorView } from '@codemirror/view';
 import type { LineEdit, LinesEdited } from '../../app/ports/source-port';
 import { toggleComment, type CommentStyle } from '../../core/source/comments';
+import { reindent, type Indentation } from '../../core/source/indentation';
 import { blanksAtLineEnds, repeatedLines, sortLines } from '../../core/source/line-operations';
 
 const NOTHING: LinesEdited = { lines: 0, kept: 0 };
@@ -75,6 +77,20 @@ export function toggleCommentLines(view: EditorView, style: CommentStyle): void 
   );
   // A caret where the mark goes in is after it, to type on.
   view.dispatch({ changes, selection: selection.map(changes, 1), scrollIntoView: true, ...ONE_STEP });
+}
+
+/** Indents all lines as `to` that are indented as `from`; says how many changed. */
+export function reindentLines(
+  view: EditorView,
+  from: Indentation,
+  to: Indentation,
+  tabWidth: number,
+): number {
+  const changes = reindent(view.state.doc.toString().split('\n'), from, to, tabWidth);
+  if (changes.length > 0) {
+    view.dispatch({ changes, ...ONE_STEP });
+  }
+  return changes.length;
 }
 
 function spansLines({ doc, selection }: EditorState): boolean {

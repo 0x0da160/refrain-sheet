@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MIT
+import type { Indentation } from '../core/source/indentation';
 import type { AppState } from '../app/state';
 import type { Commands } from '../app/commands';
 import type { SourceSheetPort } from '../app/ports/source-port';
@@ -32,7 +33,10 @@ export interface DataSheetFormat {
    * The pretty-printed text (unchanged when there is nothing to print), or
    * the parse error to report. Never guesses at invalid input (issue #529).
    */
-  format: (text: string) => { ok: true; text: string } | { ok: false; error: string };
+  format: (
+    text: string,
+    indentation: Indentation,
+  ) => { ok: true; text: string } | { ok: false; error: string };
 }
 
 /**
@@ -95,7 +99,7 @@ export class DataSheetView implements SourceSheetPort {
     this.editor = new CodeEditor({
       id: `${name}-sheet-source`,
       label: t(keys.source),
-      indentUnit: '  ',
+      indentation: { tabs: false, width: 2 },
     });
     this.editor.comments = dataFormat.kind === 'yaml' ? YAML_COMMENTS : null;
     this.problemBar = new SourceProblemBar(this.editor, dataFormat.validate, dataFormat.validKey);
@@ -132,10 +136,10 @@ export class DataSheetView implements SourceSheetPort {
     });
     this.sync = new SourceSheetSync(state, commands, this.editor, {
       kind: dataFormat.kind,
-      load: (text, fresh) => {
+      load: (text, fresh, sheet) => {
         if (fresh) {
           this.tree.reset();
-          this.editor.open(text, dataFormat.kind);
+          this.editor.open(text, dataFormat.kind, sheet);
           this.formatPending = false;
         } else {
           this.editor.replaceText(text);
@@ -294,7 +298,7 @@ export class DataSheetView implements SourceSheetPort {
    * apply the identical "never guess at invalid input" rule (issue #529).
    */
   private tryFormat(): boolean {
-    const result = this.dataFormat.format(this.editor.text);
+    const result = this.dataFormat.format(this.editor.text, this.editor.indentation);
     if (!result.ok) {
       this.commands.notify(t(this.dataFormat.keys.invalid, { error: result.error }), 'error');
       return false;

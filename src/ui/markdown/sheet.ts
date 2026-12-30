@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MIT
+import type { Worksheet } from '../../core/workbook/worksheet';
 import type { AppState } from '../../app/state';
 import type { Commands } from '../../app/commands';
 import { t } from '../../app/i18n';
@@ -106,7 +107,7 @@ export class MarkdownSheetView implements MarkdownEditorPort, SourceFindView {
     this.editor = new CodeEditor({
       id: 'markdown-sheet-source',
       label: t('dialog.markdownEditor.source'),
-      indentUnit: '\t',
+      indentation: { tabs: true, width: 4 },
     });
     this.editor.comments = MARKDOWN_COMMENTS;
     this.sourcePane = el('div', { className: 'markdown-editor-pane' }, [this.editor.field]);
@@ -183,7 +184,7 @@ export class MarkdownSheetView implements MarkdownEditorPort, SourceFindView {
     });
     this.sync = new SourceSheetSync(state, commands, this.editor, {
       kind: 'markdown',
-      load: (text, fresh) => this.load(text, fresh),
+      load: (text, fresh, sheet) => this.load(text, fresh, sheet),
     });
   }
 
@@ -364,9 +365,9 @@ export class MarkdownSheetView implements MarkdownEditorPort, SourceFindView {
   }
 
   /** Show `text`; `fresh` when it is another document's, not this one's changed elsewhere (Undo, Replace). */
-  private load(text: string, fresh: boolean): void {
+  private load(text: string, fresh: boolean, sheet: Worksheet): void {
     if (fresh) {
-      this.editor.open(text, null);
+      this.editor.open(text, null, sheet);
     } else {
       this.editor.replaceText(text);
     }

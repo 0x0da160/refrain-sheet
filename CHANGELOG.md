@@ -57,6 +57,8 @@ really is internal, rather than inventing an entry to satisfy it.
   - ja: **「データ > 値を整える」** の **「全角と半角をそろえる…」** と **「大文字と小文字をそろえる…」** を、テキスト・Markdown・JSON・YAMLのファイルでも使えるようにしました。選択した部分だけを変えます。何も選択していないときは、テキスト全体が対象です。変わる行を、実行する前に確認できます。
 - **File > Save with Options…** works for text, Markdown, JSON and YAML files too: it changes the encoding, the BOM and the line endings. Press the encoding and line endings in the status bar to open it, such as "UTF-8 · LF". When you change only the BOM or the line endings, everything else in the file stays as it is.
   - ja: **「ファイル > オプションを指定して保存…」** を、テキスト・Markdown・JSON・YAMLのファイルでも使えるようにしました。文字コード、BOM、改行コードを変えて保存できます。ステータスバーの「UTF-8・LF」のような表示を押しても開きます。BOMや改行コードだけを変えたときは、ファイルのほかの部分は変わりません。
+- **Text files keep the indentation they are written with.** The app reads from the file whether it is indented by tabs or spaces, and by how many. The Tab and Enter keys and **Format Document** for JSON and YAML follow it; before, they always used a tab or two spaces. Backspace takes back a whole step of spaces. The status bar shows it, such as "Spaces: 4". Press it, or choose **Edit > Lines > Indentation…**, to change the indentation, also of the lines already in the file, and how wide tabs are shown.
+  - ja: **テキストファイルの字下げに合わせて編集できるようにしました。** 字下げがタブかスペースか、何文字分かを、ファイルの内容から見分けます。TabキーとEnterキー、JSONとYAMLの **「整形」** は、その字下げを使います。これまでは、いつもタブ1つかスペース2つでした。Backspaceキーは、スペースの字下げを1段分まとめて消します。ステータスバーに「スペース: 4」のように表示します。これを押すか、**「編集 > 行の操作 > 字下げ…」** を選ぶと、字下げを変えられます。今ある行の字下げや、タブを表示する幅も変えられます。
 
 ### Fixed
 

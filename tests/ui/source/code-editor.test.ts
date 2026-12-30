@@ -16,7 +16,7 @@ let editor: CodeEditor;
 let changes = 0;
 
 beforeEach(() => {
-  editor = new CodeEditor({ id: 'text', label: 'Text', indentUnit: '\t' });
+  editor = new CodeEditor({ id: 'text', label: 'Text', indentation: { tabs: true, width: 4 } });
   document.body.replaceChildren(editor.field);
   changes = 0;
   editor.field.addEventListener('input', () => (changes += 1));
@@ -215,6 +215,64 @@ describe('CodeEditor takes keys', () => {
     }
     expect(setData).not.toHaveBeenCalled();
     expect(editor.text).toBe('one\ntwo');
+  });
+});
+
+describe('CodeEditor indents as its text does', () => {
+  beforeEach(() => localStorage.clear());
+
+  it('by the step the lines of the text have, or by its own when they do not tell', () => {
+    editor.open('a {\n  b\n}\n', null);
+    expect(editor.indentation).toEqual({ tabs: false, width: 2 });
+    select(editor.text.length);
+    press('Tab');
+    expect(editor.text).toBe('a {\n  b\n}\n  ');
+    press('Tab', { shiftKey: true });
+    expect(editor.text).toBe('a {\n  b\n}\n');
+
+    editor.open('a:\n    b\n        c', null);
+    select('a:\n    b\n        '.length);
+    press('Backspace', { keyCode: 8 });
+    expect(editor.text).toBe('a:\n    b\n    c');
+
+    editor.open('plain\n', null);
+    expect(editor.indentation).toEqual({ tabs: true, width: 4 });
+  });
+
+  it('indents a new line of JSON by it', () => {
+    editor.open('{\n    "a": 1\n}', 'json');
+    select(1);
+    press('Enter');
+    expect(editor.text).toBe('{\n    \n    "a": 1\n}');
+  });
+
+  it('never by tabs in YAML, which allows none', () => {
+    editor.open('a: |\n\tx\n\ty\n', 'yaml');
+    expect(editor.indentation.tabs).toBe(true); // what this editor falls back to
+    const yaml = new CodeEditor({ id: 'yaml', label: 'YAML', indentation: { tabs: false, width: 2 } });
+    yaml.open('a: |\n\tx\n\ty\n', 'yaml');
+    expect(yaml.indentation).toEqual({ tabs: false, width: 2 });
+    yaml.view.destroy();
+  });
+
+  it('keeps what was chosen for a worksheet when it is shown again', () => {
+    const [one, other] = [{}, {}];
+    editor.open('a\n  b\n', null, one);
+    expect(editor.changeIndentation({ tabs: false, width: 3 }, false)).toBe(0);
+    editor.open('a\n    b\n', null, other);
+    expect(editor.indentation).toEqual({ tabs: false, width: 4 });
+    editor.open('a\n  b\n', null, one);
+    expect(editor.indentation).toEqual({ tabs: false, width: 3 });
+  });
+
+  it('shows tabs in the width chosen, in every text', () => {
+    editor.open('\ta\n', null, {});
+    expect(editor.view.state.tabSize).toBe(4);
+    editor.changeIndentation({ tabs: true, width: 8 }, false);
+    expect(editor.view.state.tabSize).toBe(8);
+    editor.open('\tb\n', null, {});
+    expect(editor.view.state.tabSize).toBe(8);
+    expect(editor.indentation).toEqual({ tabs: true, width: 8 });
   });
 });
 

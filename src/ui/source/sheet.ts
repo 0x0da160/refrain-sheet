@@ -8,7 +8,7 @@
 import { Eye } from 'lucide';
 import { isWorkbook } from '../../core/editor-document';
 import type { RsfDocument } from '../../core/rsf/document';
-import type { WorksheetKind } from '../../core/workbook/worksheet';
+import type { Worksheet, WorksheetKind } from '../../core/workbook/worksheet';
 import type { AppState, Tab } from '../../app/state';
 import type { Commands } from '../../app/commands';
 import { buildSidePanelChrome } from '../dialogs/side-panel';
@@ -27,7 +27,7 @@ export interface SourceSheetSyncOptions {
    * from another worksheet or tab, false when the text changed elsewhere
    * (Undo, Redo, Replace All) while no edit of the view's was pending.
    */
-  load: (text: string, fresh: boolean) => void;
+  load: (text: string, fresh: boolean, sheet: Worksheet) => void;
   /** Runs first in every flush, whether or not a worksheet is bound. */
   beforeFlush?: () => void;
   /**
@@ -110,11 +110,11 @@ export class SourceSheetSync {
       // previous binding owed it before loading this one's text.
       this.flushCommit();
       this.bound = { tab, sheetId: sheet.id };
-      this.options.load(sheet.getValue(0, 0), true);
+      this.options.load(sheet.getValue(0, 0), true, sheet);
     } else if (this.commitTimer === null && sheet.getValue(0, 0) !== this.editor.text) {
       // Changed from elsewhere (Undo, Redo, Replace All) with no edit of ours
       // pending: show it, or a later commit would write the old text back.
-      this.options.load(sheet.getValue(0, 0), false);
+      this.options.load(sheet.getValue(0, 0), false, sheet);
     }
     // A locked worksheet is read-only here too, not only a protected file:
     // typing would otherwise be refused only when the edit is committed.

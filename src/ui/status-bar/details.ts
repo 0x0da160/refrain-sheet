@@ -13,6 +13,7 @@ import { APP_VERSION_DISPLAY } from '../../app/version';
 import type { LosslessDocument } from '../../core/csv/lossless-document';
 import { isCsv, isWorkbook } from '../../core/editor-document';
 import type { RsfDocument } from '../../core/rsf/document';
+import type { Indentation } from '../../core/source/indentation';
 import type { CaretPosition } from '../../core/text-editing';
 import { el } from '../dom';
 import {
@@ -24,6 +25,8 @@ import {
 } from './format';
 import {
   compareSavedAction,
+  indentationAction,
+  indentationText,
   reviewEditsAction,
   saveOptionsAction,
   type DetailAction,
@@ -90,6 +93,10 @@ function formatRows(tab: Tab): DetailRow[] {
   return [...writtenRows(tab.doc), [t('status.detail.engine'), tab.doc.engineName.toUpperCase()] as const];
 }
 
+function indentationRows(indentation: Indentation | null): DetailRow[] {
+  return indentation ? [[t('status.indentation'), indentationText(indentation), indentationAction()]] : [];
+}
+
 function editRows(doc: LosslessDocument): DetailRow[] {
   const action = reviewEditsAction();
   const rows: DetailRow[] = [];
@@ -141,8 +148,13 @@ function contentRows(state: AppState, tab: Tab, caret: CaretPosition | null): De
   return isCsv(doc) ? [...rows, ...editRows(doc)] : rows;
 }
 
-/** Everything Details says about `tab`; `caret` is a text sheet's caret, null for a grid. */
-export function fileDetails(state: AppState, tab: Tab, caret: CaretPosition | null): DetailSection[] {
+/** Everything Details says about `tab`; `caret` and `indentation` are a text sheet's, null for a grid. */
+export function fileDetails(
+  state: AppState,
+  tab: Tab,
+  caret: CaretPosition | null,
+  indentation: Indentation | null = null,
+): DetailSection[] {
   const { doc } = tab;
   const size = isCsv(doc) ? doc.bytes.length : tab.fileSize;
   const sections: DetailSection[] = [
@@ -158,7 +170,7 @@ export function fileDetails(state: AppState, tab: Tab, caret: CaretPosition | nu
           : []),
       ],
     },
-    { title: t('status.detail.format'), rows: formatRows(tab) },
+    { title: t('status.detail.format'), rows: [...formatRows(tab), ...indentationRows(indentation)] },
     { title: t('status.detail.contents'), rows: contentRows(state, tab, caret) },
     {
       title: null,

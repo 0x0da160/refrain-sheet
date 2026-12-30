@@ -17,9 +17,6 @@ export interface TextEdit {
   readonly selectionEnd: number;
 }
 
-/** How wide a tab counts when outdenting space-indented lines under a tab indent unit. */
-const TAB_WIDTH = 4;
-
 /** Offset of the first character of the line containing `offset`. */
 function lineStartOf(text: string, offset: number): number {
   return text.lastIndexOf('\n', offset - 1) + 1;
@@ -67,28 +64,27 @@ export function indentLines(text: string, start: number, end: number, unit: stri
   };
 }
 
-/** How many leading characters one outdent step removes from `line`. */
-function outdentWidth(line: string, unit: string): number {
+/** How many leading characters one outdent step, `width` columns, removes from `line`. */
+function outdentWidth(line: string, width: number): number {
   if (line.startsWith('\t')) {
     return 1;
   }
-  const spaces = unit === '\t' ? TAB_WIDTH : unit.length;
   let n = 0;
-  while (n < spaces && line[n] === ' ') {
+  while (n < width && line[n] === ' ') {
     n += 1;
   }
   return n;
 }
 
 /**
- * Remove one indent step (`unit`, a tab, or up to that many spaces) from the
- * start of every line the selection covers. Returns null when no line is
+ * Remove one indent step (a tab, or up to `width` spaces) from the start of
+ * every line the selection covers. Returns null when no line is
  * indented, so the caller can leave the text (and its undo history) alone.
  */
-export function outdentLines(text: string, start: number, end: number, unit: string): TextEdit | null {
+export function outdentLines(text: string, start: number, end: number, width: number): TextEdit | null {
   const block = selectedBlock(text, start, end);
   const lines = text.slice(block.from, block.to).split('\n');
-  const widths = lines.map((line) => outdentWidth(line, unit));
+  const widths = lines.map((line) => outdentWidth(line, width));
   if (widths.every((w) => w === 0)) {
     return null;
   }
@@ -115,6 +111,15 @@ export function outdentLines(text: string, start: number, end: number, unit: str
     selectionStart: mapOffset(start),
     selectionEnd: mapOffset(end),
   };
+}
+
+/**
+ * How many characters Backspace takes back at once behind `before`, the line's
+ * text before the caret: a whole indent step of the spaces it starts with, up
+ * to `width`. 0 where anything else is before the caret.
+ */
+export function indentStepBefore(before: string, width: number): number {
+  return /^ +$/.test(before) ? before.length % width || width : 0;
 }
 
 /**

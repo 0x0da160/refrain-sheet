@@ -74,6 +74,7 @@ const COMMAND_IDS: readonly CommandId[] = [
   'lines.sortDescending',
   'lines.removeDuplicates',
   'lines.trimEnds',
+  'lines.indentation',
   'search.find',
   'search.replace',
   'search.findNext',

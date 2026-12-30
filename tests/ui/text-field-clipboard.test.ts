@@ -21,7 +21,7 @@ beforeEach(() => {
       readText: async () => clipboard,
     },
   });
-  editor = new CodeEditor({ id: 'text', label: 'Text', indentUnit: '\t' });
+  editor = new CodeEditor({ id: 'text', label: 'Text', indentation: { tabs: true, width: 4 } });
   document.body.replaceChildren(editor.field);
   editor.open('one two', null);
   editor.view.dispatch({ selection: { anchor: 0, head: 4 } });

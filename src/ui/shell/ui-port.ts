@@ -103,6 +103,7 @@ export function createUiPort({
     chooseLink: (input) => chooseLink(input),
     chooseTable: (input) => chooseTable(input),
     chooseCleanUp: (input) => dialogs.chooseCleanUp(input),
+    chooseIndentation: (input) => dialogs.chooseIndentation(input),
     chooseRemoveDuplicates: (input) => dialogs.chooseRemoveDuplicates(input),
     chooseCsvStepsToSave: (input) => dialogs.chooseCsvStepsToSave(input),
     chooseCsvStepsToRun: (input) => dialogs.chooseCsvStepsToRun(input),

@@ -813,6 +813,18 @@ are all comments already become plain ones, whichever of the language's marks
 they have. JSON, logs and plain text have no comments: there the command is
 greyed and says so, and Ctrl+/ opens Keyboard Shortcuts, as in a protected file.
 
+How a text is indented, by tabs or by spaces and how many, comes from its own
+lines when it opens (`detectIndentation`, `src/core/source/indentation.ts`;
+YAML never by tabs, and a text that does not tell by tabs, JSON and YAML by two
+spaces). Tab, Shift+Tab, Enter, Backspace and Format Document go by it. Edit > Lines >
+Indentation… (`src/ui/dialogs/indentation.ts`), also opened from the status
+bar, changes it for as long as the file is open, and on request the lines that
+are indented already, as one step of Undo. Only text and JSON files offer
+that: in Markdown and YAML the columns of a list item's text have a meaning,
+and YAML has Format Document for it. How wide a tab is shown is no part of any
+file, so it is one choice for all of them, kept in this browser
+(`getTabWidth`), and can be made in a protected file.
+
 A JSON or YAML text also has a box on the bracket pair at the caret (a partner
 more than 256 K characters away is not looked for), and the first syntax
 error's line number in the danger colours with a wavy line under the error
@@ -875,8 +887,9 @@ groups (design system D-55), left to right:
   file's encoding, delimiter and line endings are one chip ("UTF-8 · Comma
   · CRLF") that opens File > Save with Options…, and so are a text file's
   encoding and line endings ("UTF-8 · LF"). Where the bar has no room for
-  the chip, the same lines under Details open it. Structure problems and
-  unreadable characters are always here.
+  the chip, the same lines under Details open it. How a text is indented is
+  a chip too ("Spaces: 4"), which opens Edit > Lines > Indentation….
+  Structure problems and unreadable characters are always here.
 - **The selection:** for a range of more than one cell, one figure as a
   chip — the sum until another is chosen. A click steps through sum,
   average, not blank, minimum and maximum and keeps the choice

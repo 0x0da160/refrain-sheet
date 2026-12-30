@@ -1,14 +1,19 @@
 // SPDX-License-Identifier: MIT
 // @vitest-environment jsdom
 /** Saving to Google Drive while an upload is under way: one file, and nothing typed meanwhile is lost. */
-import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 interface Uploaded {
   name: string;
   bytes: Uint8Array;
   fileId?: string;
 }
-const drive = vi.hoisted(() => ({ uploads: [] as unknown[], waiting: [] as Array<() => void> }));
+const drive = vi.hoisted(() => ({
+  uploads: [] as unknown[],
+  waiting: [] as Array<() => void>,
+  /** What the next upload fails with. */
+  failure: null as Error | null,
+}));
 
 vi.mock('../../../src/app/drive/config', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../../src/app/drive/config')>()),
@@ -21,13 +26,14 @@ vi.mock('../../../src/app/drive/auth', async (importOriginal) => ({
 vi.mock('../../../src/app/drive/client', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../../src/app/drive/client')>()),
   uploadFile: async (file: Uploaded) => {
+    if (drive.failure) throw drive.failure;
     drive.uploads.push(file);
     await new Promise<void>((resolve) => drive.waiting.push(resolve));
     return { id: file.fileId ?? `new-${drive.uploads.length}`, name: file.name };
   },
 }));
 
-import { Commands } from '../../../src/app/commands';
+import { Commands, type UiPort } from '../../../src/app/commands';
 import { AppState } from '../../../src/app/state';
 import { initCsvEngine } from '../../../src/core/csv/engine';
 import { KEEP_SAVE_OPTIONS } from '../../../src/core/csv/serializer';
@@ -35,12 +41,12 @@ import { stubUi } from '../../support/stub-ui';
 
 const text = (bytes: Uint8Array): string => new TextDecoder().decode(bytes);
 
-async function open() {
+async function open(name = 'a.csv', content = 'a,b\n', overrides: Partial<UiPort> = {}) {
   const state = new AppState();
-  const promptDriveName = vi.fn(async (name: string) => name);
-  const commands = new Commands(state, stubUi({ promptDriveName }), document);
-  const bytes = new TextEncoder().encode('a,b\n');
-  await commands.openFiles([{ name: 'a.csv', bytes, handle: null, size: bytes.length }]);
+  const promptDriveName = vi.fn(async (asked: string) => asked);
+  const commands = new Commands(state, stubUi({ promptDriveName, ...overrides }), document);
+  const bytes = new TextEncoder().encode(content);
+  await commands.openFiles([{ name, bytes, handle: null, size: bytes.length }]);
   const tab = state.activeTab!;
   state.setReadOnly(tab, false);
   return { state, commands, tab, promptDriveName, uploads: drive.uploads as Uploaded[] };
@@ -53,10 +59,23 @@ beforeAll(async () => {
   await initCsvEngine();
 });
 
+/** The files downloaded to the device, which a Drive file's save must not be. */
+let downloads: string[];
+
 beforeEach(() => {
   localStorage.clear();
+  downloads = [];
+  URL.createObjectURL = () => 'blob:download';
+  vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
+    downloads.push(this.download);
+  });
   drive.uploads.length = 0;
   drive.waiting.length = 0;
+  drive.failure = null;
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
 });
 
 describe('saving to Google Drive', () => {
@@ -90,5 +109,47 @@ describe('saving to Google Drive', () => {
       ['first,b\n', 'd1'],
       ['first,second\n', 'd1'],
     ]);
+  });
+
+  it('saves to the same file when the tab is closed with Save and Close, then closes it', async () => {
+    const { state, commands, tab, uploads } = await open('a.csv', 'a,b\n', {
+      confirmUnsaved: async () => 'save',
+    });
+    tab.drive = { fileId: 'd1', name: 'a.csv' };
+    state.editCell(tab, 0, 0, 'new');
+    const closing = commands.closeTab(tab);
+    await uploading();
+    expect(state.tabs).toEqual([tab]);
+    finishUpload();
+    await closing;
+    expect(uploads.map(({ bytes, fileId }) => [text(bytes), fileId])).toEqual([['new,b\n', 'd1']]);
+    expect(downloads).toEqual([]);
+    expect(state.tabs).toEqual([]);
+  });
+
+  it('keeps the tab open when the file could not be saved while closing', async () => {
+    const { state, commands, tab } = await open('a.csv', 'a,b\n', { confirmUnsaved: async () => 'save' });
+    tab.drive = { fileId: 'd1', name: 'a.csv' };
+    state.editCell(tab, 0, 0, 'new');
+    drive.failure = new Error('offline');
+    await commands.closeTab(tab);
+    expect(state.tabs).toEqual([tab]);
+    expect(tab.doc.isDirty).toBe(true);
+    expect(downloads).toEqual([]);
+  });
+
+  it('saves to the same file before a JSON text is edited as a table', async () => {
+    const { state, commands, tab, uploads } = await open('a.json', '[{"a":1}]\n', {
+      confirm: async () => true,
+    });
+    tab.drive = { fileId: 'd1', name: 'a.json' };
+    state.editCell(tab, 0, 0, '[{"a":2}]\n');
+    const editing = commands.run('source.editAsTable');
+    await uploading();
+    finishUpload();
+    await editing;
+    expect(uploads.map(({ bytes, fileId }) => [text(bytes), fileId])).toEqual([['[{"a":2}]\n', 'd1']]);
+    expect(downloads).toEqual([]);
+    expect(tab.doc.isDirty).toBe(false);
   });
 });

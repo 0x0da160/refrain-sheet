@@ -110,9 +110,11 @@ results.
   with it, the active tab stays active, and moves are announced to
   assistive technologies. Tab order lasts only for the session; it is not
   persisted.
-- Closing a modified tab asks **Save / Discard / Cancel**. When leaving the
-  page with modified tabs, browsers do not allow custom dialogs, so the
-  browser's own standard leave-page confirmation appears instead.
+- Closing a modified tab asks **Save / Discard / Cancel**. Save writes to
+  where the file came from, Google Drive included; if that fails, the tab
+  stays open. When leaving the page with modified tabs, browsers do not allow
+  custom dialogs, so the browser's own standard leave-page confirmation
+  appears instead.
 - Closing the **last** tab returns the app to its home screen: under the
   logotype, the version, which opens the release notes (design system D-95),
   and a Getting Started button with a book icon, which opens the guide (design system D-91; the minimal edition, which has no

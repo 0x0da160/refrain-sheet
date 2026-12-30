@@ -13,7 +13,7 @@ import { isFormula } from '../../core/formula';
 import type { TextRun } from '../../core/workbook/rich-text';
 import type { RsfDocument } from '../../core/rsf/document';
 import type { CompiledQuery, SearchScope } from '../../core/search';
-import type { SaveOptions } from '../../core/csv/serializer';
+import { KEEP_SAVE_OPTIONS, type SaveOptions } from '../../core/csv/serializer';
 import type { AppState, SelectionKind, Tab } from '../state';
 import type { OpenedFile } from '../file-access';
 import { t } from '../i18n';
@@ -413,7 +413,7 @@ export class Commands {
   }
 
   async closeTab(tab: Tab): Promise<void> {
-    return this.parts.fileIo.closeTab(tab);
+    return this.parts.fileIo.closeTab(tab, () => this.save(tab, KEEP_SAVE_OPTIONS));
   }
 
   /**

@@ -656,6 +656,8 @@ export type SidePanelBuilder<T> = (
   body: HTMLElement,
   buttons: HTMLElement,
   apply: (value: NonNullable<T>) => void,
+  /** For when what the panel is about is gone: the keyboard stays where it is, unless that is in the panel. */
+  close: () => void,
 ) => void;
 
 export interface SidePanelOptions<T> {
@@ -725,7 +727,7 @@ export function openSidePanel<T>(options: SidePanelOptions<T>, build: SidePanelB
     let removeKeyListener = (): void => {};
 
     let settled = false;
-    function finish(value: T): void {
+    function finish(value: T, handsFocusBack = true): void {
       if (settled) {
         return;
       }
@@ -733,7 +735,7 @@ export function openSidePanel<T>(options: SidePanelOptions<T>, build: SidePanelB
       removeKeyListener();
       panel.remove();
       releaseSidePanel(panel);
-      if (restoreFocus && restoreFocus.isConnected) {
+      if (handsFocusBack && restoreFocus && restoreFocus.isConnected) {
         restoreFocus.focus();
       }
       resolve(value);
@@ -754,7 +756,7 @@ export function openSidePanel<T>(options: SidePanelOptions<T>, build: SidePanelB
         ),
       ).filter((item) => !item.closest('[hidden]'));
 
-    build(body, actions, apply);
+    build(body, actions, apply, () => finish(options.fallback, panel.contains(document.activeElement)));
     // Nothing of the panel's own asks for focus: the panel itself takes it
     // (not the × — Enter or Space there would close the panel at once), so
     // Escape and the Tab cycle work without focusing any control.

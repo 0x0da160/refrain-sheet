@@ -1458,6 +1458,7 @@
   "dialog.versionHistory.count": "{n} version(s) kept.",
   "dialog.versionHistory.countNone": "No versions kept yet.",
   "dialog.versionHistory.protected": "This file is protected, so its versions can't be restored.",
+  "dialog.versionHistory.otherFile": "This is the version history of \"{name}\". To change its settings or restore a version, switch to its tab.",
   "dialog.versionHistory.maxDefault": "Default ({n})",
   "dialog.versionHistory.maxCustom": "Keep up to:",
   "dialog.versionHistory.maxUnlimited": "Maximum ({n})",

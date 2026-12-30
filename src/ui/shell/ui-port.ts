@@ -142,8 +142,8 @@ export function createUiPort({
     chooseSettings: (current) => dialogs.chooseSettings(current),
     chooseTimezone: (current, lostIn) => dialogs.chooseTimezone(current, lostIn),
     chooseDisplayLanguage: (current, lostIn) => dialogs.chooseDisplayLanguage(current, lostIn),
-    chooseVersionHistory: (current, maxOverride, history, protection) =>
-      dialogs.chooseVersionHistory(current, maxOverride, history, protection),
+    chooseVersionHistory: (current, maxOverride, history, file) =>
+      dialogs.chooseVersionHistory(current, maxOverride, history, file),
     confirmHistoryCapExceeded: (name, max, dropped) => dialogs.confirmHistoryCapExceeded(name, max, dropped),
     chooseTextColor: (current) => dialogs.chooseTextColor(current),
     chooseBackgroundColor: (current) => dialogs.chooseBackgroundColor(current),

@@ -1458,6 +1458,7 @@
   "dialog.versionHistory.count": "記録済みの版は {n} 件です。",
   "dialog.versionHistory.countNone": "記録済みの版はまだありません。",
   "dialog.versionHistory.protected": "このファイルは保護中のため、版に戻せません。",
+  "dialog.versionHistory.otherFile": "「{name}」のバージョン履歴です。設定を変えたり以前の版に戻したりするには、このファイルのタブに切り替えてください。",
   "dialog.versionHistory.maxDefault": "既定（{n}）",
   "dialog.versionHistory.maxCustom": "保持する数:",
   "dialog.versionHistory.maxUnlimited": "最大（{n}）",

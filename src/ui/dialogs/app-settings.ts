@@ -36,9 +36,12 @@ export class AppSettingsDialogs {
    * growing rows while typing) and Files (fitting columns on open, the
    * maximum file size in MiB, asking before a save drops recorded versions).
    * Returns the chosen settings, or null when cancelled. The size is clamped
-   * into the supported range before being returned.
+   * into the supported range before being returned. `lostIn`: see `UiPort`.
    */
-  async chooseSettings(current: LocalSettings): Promise<LocalSettings | null> {
+  async chooseSettings(
+    current: LocalSettings,
+    lostIn: FormatWithoutSettings | null,
+  ): Promise<LocalSettings | null> {
     const chosen = await openDialog<LocalSettings | null>(
       t('dialog.settings.title'),
       null,
@@ -80,11 +83,10 @@ export class AppSettingsDialogs {
         const askVersions = check('settings-ask-versions', current.askBeforeDroppingVersions);
 
         const general = generalSettings(current);
-        const display = displaySettings({
-          browser: current.browserDisplay,
-          file: current.fileDisplay,
-          sheet: current.sheetDisplay ?? null,
-        });
+        const display = displaySettings(
+          { browser: current.browserDisplay, file: current.fileDisplay, sheet: current.sheetDisplay ?? null },
+          lostIn,
+        );
         const frame = settingsPages([
           { id: 'general', label: t('dialog.settings.cat.general'), content: general.items.map(item) },
           { id: 'display', label: t('dialog.settings.cat.display'), content: display.content },

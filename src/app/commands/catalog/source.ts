@@ -12,6 +12,7 @@ import { KEEP_SAVE_OPTIONS } from '../../../core/csv/serializer';
 import { isWorkbook } from '../../../core/editor-document';
 import { t } from '../../i18n';
 import type { DataSheetKind, SourceSheetPort } from '../../ports/source-port';
+import { changeSetting, formatWithoutSettings } from './sheet';
 import { linesOf, type CommandContext, type CommandSpec } from './types';
 
 /** The kind of the active sheet when its text is data (JSON or YAML), else null. */
@@ -113,10 +114,14 @@ export const SOURCE_COMMANDS = {
   // A setting kept in the file, not an edit of its text: a locked sheet
   // still allows it, and it is not undone with the text.
   'source.autoFormat': sourceChange((_editor, ctx) => {
-    const doc = ctx.tab?.doc;
-    if (isWorkbook(doc)) {
-      doc.setAutoFormatSource(!doc.autoFormatSource);
-      ctx.state.emit('doc');
+    const { tab } = ctx;
+    const doc = tab?.doc;
+    if (tab && isWorkbook(doc)) {
+      const on = !doc.autoFormatSource;
+      changeSetting(ctx, tab, doc, () => doc.setAutoFormatSource(on));
+      if (on && formatWithoutSettings(tab) !== null) {
+        ctx.ui.notify(t('notify.autoFormatUntilClosed'), 'info');
+      }
     }
   }, false),
 } satisfies Record<string, CommandSpec>;

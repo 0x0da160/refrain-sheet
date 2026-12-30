@@ -111,7 +111,10 @@ export type CsvChangesChoice =
 /** The Help menu's side panels other than Formula and Function Help, by the end of their `help.*` command id. */
 export type HelpSection = 'about' | 'shortcuts' | 'gettingStarted' | 'jsonTable' | 'releaseNotes' | 'terms';
 
-/** A file format that has no place for a workbook's timezone and display language: an `.xlsx` file, or a text file. */
+/**
+ * A file format that has no place for a workbook's timezone, display language
+ * and all or most display settings: an `.xlsx` file, or a text file.
+ */
 export type FormatWithoutSettings = 'xlsx' | 'text';
 
 /** The file a panel is about, for a panel that stays open while the file changes or another one is shown. */
@@ -675,8 +678,12 @@ interface PanelsPort {
   showSqlQuery(input: SqlQueryDialogInput): Promise<void>;
   /** Open the pivot table panel: the active table, summarized into a new sheet (`src/core/pivot/index.ts`). */
   showPivot(input: PivotDialogInput): Promise<void>;
-  /** Edit local settings; returns the chosen values, or null when cancelled. */
-  chooseSettings(current: LocalSettings): Promise<LocalSettings | null>;
+  /**
+   * Edit local settings; returns the chosen values, or null when cancelled.
+   * `lostIn` is the file's format when closing the file loses the display
+   * settings of the file and its sheets, which the dialog then says.
+   */
+  chooseSettings(current: LocalSettings, lostIn: FormatWithoutSettings | null): Promise<LocalSettings | null>;
   /**
    * The workbook Timezone… dialog: pick an IANA zone from every zone the
    * runtime knows, with `current` preselected. `lostIn` is the file's format

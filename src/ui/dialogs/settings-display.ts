@@ -12,7 +12,9 @@
  * level reads as the value it falls back to, and where that comes from.
  */
 import { t } from '../../app/i18n';
+import type { FormatWithoutSettings } from '../../app/ports/ui-port';
 import type { DisplayLevelSettings } from '../../app/settings';
+import { callout } from '../callout';
 import { el } from '../dom';
 import { tFormatted } from '../formatted-text';
 import {
@@ -35,7 +37,11 @@ export interface DisplayLevels {
   sheet: DisplayLevelSettings | null;
 }
 
-export function displaySettings(current: DisplayLevels): {
+/** `lostIn` is the file's format when closing the file loses what is chosen for it and its sheets. */
+export function displaySettings(
+  current: DisplayLevels,
+  lostIn: FormatWithoutSettings | null,
+): {
   content: Node[];
   read: () => DisplayLevels;
 } {
@@ -111,10 +117,14 @@ export function displaySettings(current: DisplayLevels): {
   for (const level of levels) {
     const block = el('div', { className: 'form-section settings-level-block' }, [
       el('p', { className: 'dialog-note', text: t(`dialog.settings.${level}Level`) }),
-      formGrid(fields[level]!.rows.map((row) => (row.classList.add('settings-item'), row))),
     ]);
+    if (level !== 'browser' && lostIn !== null) {
+      block.append(callout('warning', tFormatted(`dialog.settings.levelLost.${lostIn}`)));
+    }
+    block.append(formGrid(fields[level]!.rows.map((row) => (row.classList.add('settings-item'), row))));
     if (level === 'file') {
-      block.append(el('p', { className: 'dialog-note', text: t('dialog.settings.fileLevelNote') }));
+      const note = lostIn === null ? 'dialog.settings.fileLevelNote' : 'dialog.settings.fileLevelNote.lost';
+      block.append(el('p', { className: 'dialog-note', text: t(note) }));
     }
     blocks.set(level, block);
   }

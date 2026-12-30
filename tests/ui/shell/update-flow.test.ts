@@ -170,7 +170,7 @@ describe('installUpdateFlow', () => {
     action(banner.element).click();
     await settle();
     expect(waiting.postMessage).not.toHaveBeenCalled();
-    expect(noticeText(banner.element)).toBe(t('update.unsaved', { names: 'a.csv, c.csv' }));
+    expect(noticeText(banner.element)).toBe(t('update.unsaved', { names: '"a.csv", "c.csv"' }));
     expect(action(banner.element).disabled).toBe(false);
     // Pending cell edits are committed before the check, so they count as unsaved.
     expect(flushed.markdown).toHaveBeenCalledTimes(1);
@@ -182,7 +182,7 @@ describe('installUpdateFlow', () => {
   it('names only the first unsaved files of many', async () => {
     const { banner } = await start(stateWith({ a: 'edited', b: 'edited', c: 'edited', d: 'edited' }));
     action(banner.element).click();
-    expect(noticeText(banner.element)).toBe(t('update.unsaved', { names: 'a, b, c, …' }));
+    expect(noticeText(banner.element)).toBe(t('update.unsaved', { names: '"a", "b", "c", and 1 more' }));
   });
 
   it('does nothing when the action is used before offline support has started', () => {

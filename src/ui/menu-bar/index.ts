@@ -433,13 +433,16 @@ export class MenuBar {
    * Open (or close) submenus down to `path` and re-render. `focusFirst` moves
    * focus into the innermost submenu for keyboard users; `focusParent`
    * returns it to the item whose submenu was dismissed with Escape /
-   * ArrowLeft.
+   * ArrowLeft. Otherwise (the pointer opened or closed a submenu) focus goes to
+   * the item of the innermost submenu, or of the one just closed: the render
+   * drops the item that held it, and without focus no key reaches the menu.
    */
   private setOpenPath(path: string[], focusFirst = false, focusParent = false): void {
     if (path.join('\n') === this.openPath.join('\n') && !focusFirst) {
       return;
     }
     const closed = this.openPath[path.length];
+    const hadFocus = [this.element, ...this.submenuEls].some((list) => list.contains(document.activeElement));
     this.openPath = path;
     this.render();
     const innermost = this.submenuEls[this.submenuEls.length - 1];
@@ -457,8 +460,10 @@ export class MenuBar {
       (first ?? parentItem(path.length - 1, path[path.length - 1]))?.focus();
       return;
     }
-    if (focusParent && closed !== undefined) {
+    if (focusParent) {
       parentItem(path.length, closed)?.focus();
+    } else if (hadFocus) {
+      (parentItem(path.length - 1, path[path.length - 1]) ?? parentItem(path.length, closed))?.focus();
     }
   }
 

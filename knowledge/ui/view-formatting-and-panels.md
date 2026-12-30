@@ -1031,7 +1031,9 @@ instead of separate popup layouts:
   Release Notes (`src/ui/dialogs/release-notes.ts`),
   Sheet ▸ File Version History (`version-history-panel.ts`) and the settings
   of a [comparison](comparing-two-files.md) are panels. A panel opened with a `key` exists
-  once: asking for it again expands the open one. Keyboard Shortcuts has a
+  once: asking for it again expands the open one. One that is about a file
+  closes when its file is gone, with the `close` its builder is given, which
+  leaves the keyboard where it is. Keyboard Shortcuts has a
   search field at the top, like Formula Help: it keeps the rows whose keys
   (as shown on this platform) or description hold what is typed, hides a
   group left with none, and says so when nothing matches. Each row's keys

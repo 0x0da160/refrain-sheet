@@ -12,7 +12,7 @@ import type { RsfWorkbookData } from '../../../src/core/rsf/codec';
 import { RsfHistorySnapshot } from '../../../src/core/rsf/history';
 import { versionOf } from '../../support/rsf-data';
 import { shimDialogElement } from '../../support/dialog-shim';
-import { fileProtection } from '../../support/file-protection';
+import { panelFile } from '../../support/panel-file';
 
 beforeEach(() => {
   setLocale('en');
@@ -62,12 +62,7 @@ function cellText(dialog: HTMLElement, row: number, col: number): string | null 
 describe('Version history: Preview action', () => {
   it('adds a Preview action alongside Restore for each entry', async () => {
     const { Dialogs } = await import('../../../src/ui/dialogs');
-    void new Dialogs().chooseVersionHistory(
-      true,
-      undefined,
-      [snapshotWith([[0, 0, 'hello']])],
-      fileProtection(),
-    );
+    void new Dialogs().chooseVersionHistory(true, undefined, [snapshotWith([[0, 0, 'hello']])], panelFile());
 
     const labels = Array.from(document.querySelectorAll('.version-history-entry-actions button')).map(
       (b) => b.textContent,
@@ -86,7 +81,7 @@ describe('Version history: Preview action', () => {
           [1, 2, '42'],
         ]),
       ],
-      fileProtection(),
+      panelFile(),
     );
 
     clickPreviewButton();
@@ -107,12 +102,7 @@ describe('Version history: Preview action', () => {
 
   it('is not bounded to any row/column cap — a far-away cell renders, unlike the old table preview', async () => {
     const { Dialogs } = await import('../../../src/ui/dialogs');
-    void new Dialogs().chooseVersionHistory(
-      true,
-      undefined,
-      [snapshotWith([[250, 20, 'far']])],
-      fileProtection(),
-    );
+    void new Dialogs().chooseVersionHistory(true, undefined, [snapshotWith([[250, 20, 'far']])], panelFile());
 
     clickPreviewButton();
 
@@ -135,7 +125,7 @@ describe('Version history: Preview action', () => {
           { name: 'Revenue', cells: [[0, 0, 'b']] },
         ]),
       ],
-      fileProtection(),
+      panelFile(),
     );
 
     clickPreviewButton();
@@ -152,7 +142,7 @@ describe('Version history: Preview action', () => {
   it('reports a decode failure for a version that is not a workbook', async () => {
     const { Dialogs } = await import('../../../src/ui/dialogs');
     const corrupt = new RsfHistorySnapshot(Date.UTC(2026, 0, 1), [1, 2, 3]);
-    void new Dialogs().chooseVersionHistory(true, undefined, [corrupt], fileProtection());
+    void new Dialogs().chooseVersionHistory(true, undefined, [corrupt], panelFile());
 
     clickPreviewButton();
 
@@ -164,12 +154,7 @@ describe('Version history: Preview action', () => {
 
   it('closes and tears down its resources when the close button is clicked', async () => {
     const { Dialogs } = await import('../../../src/ui/dialogs');
-    void new Dialogs().chooseVersionHistory(
-      true,
-      undefined,
-      [snapshotWith([[0, 0, 'hello']])],
-      fileProtection(),
-    );
+    void new Dialogs().chooseVersionHistory(true, undefined, [snapshotWith([[0, 0, 'hello']])], panelFile());
 
     clickPreviewButton();
     expect(document.querySelector('.version-preview-dialog')).not.toBeNull();
@@ -188,7 +173,7 @@ describe('Version history: Preview action', () => {
       true,
       undefined,
       [snapshotWith([[0, 0, 'first']]), snapshotWith([[0, 0, 'second']])],
-      fileProtection(),
+      panelFile(),
     );
 
     const buttons = () => Array.from(document.querySelectorAll('.version-history-entry-actions button'));
@@ -257,7 +242,7 @@ describe('Version history: Preview compares with the version saved before it', (
   it('passes the previous snapshot from the history list', async () => {
     const { Dialogs } = await import('../../../src/ui/dialogs');
     const history = [snapshotWith([[0, 0, 'a']]), snapshotWith([[0, 0, 'b']])];
-    void new Dialogs().chooseVersionHistory(true, undefined, history, fileProtection());
+    void new Dialogs().chooseVersionHistory(true, undefined, history, panelFile());
     clickPreviewButton(); // the newest entry is listed first
     const dialog = previewDialog();
     expect(dialog.querySelector('[data-row="0"][data-col="0"]')?.classList.contains('diff-value')).toBe(true);

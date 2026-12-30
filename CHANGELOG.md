@@ -51,6 +51,8 @@ really is internal, rather than inventing an entry to satisfy it.
 
 ## [Unreleased]
 
+## [0.15.2] - 2026-12-30
+
 ### Added
 
 - Help > Release Notes shows what changed in each version, back to 0.1.0, in the language of the app. Pressing the app's version opens it too: on the home screen, in Details and in Help > About. The CSV-only edition does not have it.

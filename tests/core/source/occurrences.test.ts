@@ -6,7 +6,7 @@ import { nextSame, sameAs, wordAt } from '../../../src/core/source/occurrences';
 /** The word at `|` in `marked`, or null. */
 function word(marked: string): string | null {
   const offset = marked.indexOf('|');
-  const line = marked.replace('|', '');
+  const line = marked.slice(0, offset) + marked.slice(offset + 1);
   const span = wordAt(line, offset);
   return span && line.slice(span.from, span.to);
 }

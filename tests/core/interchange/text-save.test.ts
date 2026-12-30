@@ -206,7 +206,7 @@ describe('saving a text file with options', () => {
       file: utf8(text),
     });
     expect(saveWith({ encoding: 'utf-8', bom: 'add', lineEnding: 'lf' }, sjis, 'shift_jis').file).toBe(
-      utf8(`\ufeff${text.replace('\r', '')}`),
+      utf8(`\ufeff${text.replaceAll('\r', '')}`),
     );
     // UTF-16 always gets a BOM, and leaving it takes the BOM to UTF-8, unless it is to be removed.
     const utf16 = saveWith({ encoding: 'utf-16le' }, sjis, 'shift_jis');

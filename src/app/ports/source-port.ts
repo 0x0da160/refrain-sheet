@@ -57,8 +57,11 @@ export interface TextParts {
   lineNumber(index: number): number;
 }
 
-/** Which cursors Edit > Select adds: at the same characters as those selected, in the next line, or at the end of each line selected. */
-export type AddCursors = 'nextSame' | 'allSame' | 'above' | 'below' | 'lineEnds';
+/**
+ * Which cursors Edit > Select adds: at the same characters as those selected, in
+ * the next line, at the end of each line selected, or over the same columns of them.
+ */
+export type AddCursors = 'nextSame' | 'allSame' | 'above' | 'below' | 'lineEnds' | 'rectangle';
 
 /** What came of it: `noWord` when there is no word at the cursor to look for. */
 export type CursorsAdded = 'added' | 'none' | 'noWord' | 'tooMany';
@@ -75,6 +78,13 @@ export interface IndentationChoice {
   readonly indentation: Indentation;
   /** Change the lines that are indented already, too. */
   readonly convert: boolean;
+}
+
+/** Where Edit > Lines > Insert Numbers… puts them. */
+export interface NumberPlaces {
+  readonly count: number;
+  /** At the start of each line selected; otherwise in place of what is selected at each cursor. */
+  readonly lineStarts: boolean;
 }
 
 /** The editor of a text sheet that shows its lines, for Go to Line, Edit > Select, Edit > Lines and Clean Up Values. */
@@ -96,6 +106,9 @@ export interface TextLinesPort {
   readonly indentation: Indentation;
   /** Indent as `to` from now on, and with `convert` the lines that are indented already, as one step of Undo; says how many changed. */
   changeIndentation(to: Indentation, convert: boolean): number;
+  numberPlaces(): NumberPlaces;
+  /** Put a text at each of those places, from the top down, as one step of Undo. */
+  insertAtPlaces(texts: readonly string[]): void;
   partsToConvert(): TextParts;
   /** Put `convert`'s text in place of each of those parts, as one step of Undo; says how many changed. */
   convertParts(convert: (part: string) => string): number;

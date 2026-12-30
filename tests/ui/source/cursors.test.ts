@@ -130,6 +130,41 @@ describe('cursors in other lines', () => {
   });
 });
 
+describe('a rectangle', () => {
+  it('selects the same columns of each line that reaches it', () => {
+    expect(added('a[bc\nabcd\n\na\nabc]d', 'rectangle')).toEqual(['a[bc]\na[bc]d\n\na|\na[bc]d', 'added']);
+  });
+
+  it('goes by columns, of which a full-width character has two', () => {
+    expect(added('ab[cd x\n東京 x\n東京都 x\nabcdef] x', 'rectangle')).toEqual([
+      'ab[cd x]\n東[京 x]\n東[京都] x\nab[cdef] x',
+      'added',
+    ]);
+  });
+
+  it('is a cursor in each line when it has no width, at the end of a shorter one', () => {
+    expect(added('ab[c\n\nabcd\nab]c', 'rectangle')).toEqual(['ab|c\n|\nab|cd\nab|c', 'added']);
+    // Whole lines, of the last of which only the start is reached.
+    expect(added('[ab\ncd\n]ef', 'rectangle')).toEqual(['|ab\n|cd\nef', 'added']);
+  });
+
+  it('keeps the main cursor where the selection ended', () => {
+    show('a[bc\nabcd\nab]c');
+    const { main } = editor.view.state.selection;
+    editor.view.dispatch({ selection: { anchor: main.head, head: main.anchor } });
+    editor.addCursors('rectangle');
+    expect(shown()).toBe('a[b]c\na[b]cd\na[b]c');
+    expect(editor.caret()).toMatchObject({ line: 1, col: 2, cursors: 3 });
+  });
+
+  it('needs two lines, and no more than a text can have cursors', () => {
+    expect(added('a[b]c', 'rectangle')).toEqual(['a[b]c', 'none']);
+    expect(added('[ab\n]c', 'rectangle')).toEqual(['[ab\n]c', 'none']);
+    show(`[${'a\n'.repeat(MAX_CURSORS)}a]`);
+    expect(editor.addCursors('rectangle')).toBe('tooMany');
+  });
+});
+
 describe('at each cursor', () => {
   it('Tab types an indent, and Enter keeps the indentation of its own line', () => {
     show('a|\n  b|');

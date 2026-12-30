@@ -43,7 +43,7 @@ import type {
   WorkbookReplaceConfirmInput,
 } from '../../app/commands';
 import type { PasswordRefusal, SparklinesDialogInput, SparklinesDialogResult } from '../../app/ports/ui-port';
-import type { IndentationChoice, IndentationDialogInput } from '../../app/ports/source-port';
+import type { IndentationChoice, IndentationDialogInput, NumberPlaces } from '../../app/ports/source-port';
 import { CircleHelp, Undo2 } from 'lucide';
 import { t, type LocaleId } from '../../app/i18n';
 import type { DelimiterId } from '../../core/csv/byte-csv-parser';
@@ -86,6 +86,7 @@ import { reviewCsvChanges } from './csv/changes';
 import { askChangeRecord, offerChangeRecord } from './change-record';
 import { chooseCleanUp } from './clean-up';
 import { chooseIndentation } from './indentation';
+import { chooseNumbers } from './insert-numbers';
 import { chooseRemoveDuplicates } from './remove-duplicates';
 import { chooseCsvStepsToRun, chooseCsvStepsToSave, showCsvStepsResult } from './csv/steps';
 import { chooseCsvStepsForFiles, showCsvStepsBatchResult } from './csv/steps-batch';
@@ -422,6 +423,11 @@ export class Dialogs {
   /** Edit > Lines > Indentation… — see `chooseIndentation` (`./indentation.ts`). */
   chooseIndentation(input: IndentationDialogInput): Promise<IndentationChoice | null> {
     return chooseIndentation(input);
+  }
+
+  /** Edit > Lines > Insert Numbers… — see `chooseNumbers` (`./insert-numbers.ts`). */
+  chooseNumbers(places: NumberPlaces): Promise<string[] | null> {
+    return chooseNumbers(places);
   }
 
   /** Remove Duplicate Rows — see `chooseRemoveDuplicates` (`./remove-duplicates.ts`). */

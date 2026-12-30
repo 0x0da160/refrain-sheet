@@ -813,6 +813,17 @@ tenths of a second, in its place. In a protected text the cursors only select, t
 bar says how many there are. Pasting as many lines as there are cursors gives
 each one a line.
 
+A drag with Alt selects a **rectangle**, the same columns of every line, with a
+cursor in each (`src/ui/source/rectangle.ts`); a click with Shift and Alt
+selects the one from the cursor to there, and Edit > Select > Turn Selection
+into Rectangle makes one of what is selected, by keyboard or on a phone. A
+full-width character counts as two columns, and so do the signs Japanese fonts
+draw as wide (`src/core/source/columns.ts`), as in the fixed columns of a log or
+a report. A character that the rectangle's edge cuts through goes to the side
+that has more of it. A line that ends before the rectangle is left out, so
+nothing is typed there, but a rectangle without a width has a cursor in every
+line, at the end of a shorter one. A drag stops at 10,000 lines.
+
 **Edit > Lines** (`lines.*`, `src/ui/source/line-edits.ts`) works on the whole
 lines of any of these texts, each time as one step of Undo. Moving (Alt+Up,
 Alt+Down), duplicating (Alt+Shift+Down) and deleting (Ctrl+Shift+K) take the
@@ -834,6 +845,12 @@ comments (CSS, HTML, XML, Markdown), one comment around the lines. Lines that
 are all comments already become plain ones, whichever of the language's marks
 they have. JSON, logs and plain text have no comments: there the command is
 greyed and says so, and Ctrl+/ opens Keyboard Shortcuts, as in a protected file.
+
+Insert Numbers… (`src/ui/dialogs/insert-numbers.ts`) puts a number at each
+cursor, in place of what is selected there, or with one selection over several
+lines at the start of each of them. The first one is typed as it goes in, with
+its zeros and the text around it (`001`, `No.1`), and its last number counts on
+from there (`src/core/source/numbering.ts`).
 
 How a text is indented, by tabs or by spaces and how many, comes from its own
 lines when it opens (`detectIndentation`, `src/core/source/indentation.ts`;

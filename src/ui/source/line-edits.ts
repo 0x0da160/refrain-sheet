@@ -5,12 +5,12 @@
  * (`src/core/source/comments.ts`), sorting them, removing the ones that
  * repeat and trimming their ends (`src/core/source/line-operations.ts`), and
  * changing their indentation (`src/core/source/indentation.ts`), which Tab
- * and Shift+Tab do by one step.
+ * and Shift+Tab do by one step. Insert Numbers… numbers them, or the cursors.
  */
 import { copyLineDown, deleteLine, isolateHistory, moveLineDown, moveLineUp } from '@codemirror/commands';
 import { EditorSelection, type ChangeSpec, type EditorState, type Line, type Text } from '@codemirror/state';
 import type { Command, EditorView } from '@codemirror/view';
-import type { LineEdit, LinesEdited } from '../../app/ports/source-port';
+import type { LineEdit, LinesEdited, NumberPlaces } from '../../app/ports/source-port';
 import { toggleComment, type CommentStyle } from '../../core/source/comments';
 import { reindent, type Indentation } from '../../core/source/indentation';
 import { blanksAtLineEnds, repeatedLines, sortLines } from '../../core/source/line-operations';
@@ -125,6 +125,33 @@ export function reindentLines(
     view.dispatch({ changes, ...ONE_STEP });
   }
   return changes.length;
+}
+
+/** With one selection over several lines, the start of each of them; otherwise each cursor. */
+export function numberPlaces(state: EditorState): NumberPlaces {
+  const { ranges, main } = state.selection;
+  const { first, last } = linesOf(state.doc, main);
+  const lineStarts = ranges.length === 1 && last > first;
+  return { count: lineStarts ? last - first + 1 : ranges.length, lineStarts };
+}
+
+/** Puts a text at each of those places: before the lines, or in place of what is selected, with the cursor after it. */
+export function insertAtPlaces(view: EditorView, texts: readonly string[]): void {
+  const { state } = view;
+  if (numberPlaces(state).lineStarts) {
+    const { first } = linesOf(state.doc, state.selection.main);
+    const changes = state.changes(
+      texts.map((insert, i) => ({ from: state.doc.line(first + i).from, insert })),
+    );
+    view.dispatch({ changes, selection: state.selection.map(changes, 1), ...ONE_STEP });
+    return;
+  }
+  let next = 0;
+  const change = state.changeByRange(({ from, to }) => {
+    const insert = texts[next++];
+    return { changes: { from, to, insert }, range: EditorSelection.cursor(from + insert.length) };
+  });
+  view.dispatch(change, ONE_STEP);
 }
 
 /** The numbers of the first and the last line of a stretch. */

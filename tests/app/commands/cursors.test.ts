@@ -30,6 +30,7 @@ describe('Edit > Select in a text', () => {
     ['cursors.above', 'above'],
     ['cursors.below', 'below'],
     ['cursors.lineEnds', 'lineEnds'],
+    ['cursors.rectangle', 'rectangle'],
   ] as const)('%s adds cursors, without a word when it worked', async (command, add) => {
     const { ui, commands, addCursors } = setup();
     await commands.run(command);
@@ -42,6 +43,7 @@ describe('Edit > Select in a text', () => {
     ['cursors.allSame', 'noWord', 'Select some text first, or put the cursor on a word.'],
     ['cursors.allSame', 'tooMany', 'more than 10,000 cursors'],
     ['cursors.lineEnds', 'none', 'Select two or more lines first.'],
+    ['cursors.rectangle', 'none', 'Select two or more lines first.'],
   ] as const satisfies ReadonlyArray<readonly [CommandId, CursorsAdded, string]>)(
     '%s says why when it adds none (%s)',
     async (command, result, message) => {

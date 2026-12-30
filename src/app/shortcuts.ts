@@ -472,6 +472,7 @@ export const SHORTCUT_GROUPS: readonly ShortcutGroup[] = [
       { keys: ['Ctrl+Shift+L'], descKey: 'shortcut.allSame' },
       { keys: ['Ctrl+Alt+Up', 'Ctrl+Alt+Down'], descKey: 'shortcut.cursorAboveBelow' },
       { keys: ['Alt+Click'], descKey: 'shortcut.cursorAtClick' },
+      { keys: ['Alt+Drag'], descKey: 'shortcut.rectangle' },
       { keys: ['Esc'], descKey: 'shortcut.oneCursor' },
       { keys: ['Alt+Up', 'Alt+Down'], descKey: 'shortcut.moveLines' },
       { keys: ['Alt+Shift+Down'], descKey: 'shortcut.duplicateLines' },
@@ -515,6 +516,7 @@ const MAC_SHORTCUT_OVERRIDES: Readonly<Record<string, string>> = {
   'Ctrl+Alt+Up': 'Cmd+Option+Up',
   'Ctrl+Alt+Down': 'Cmd+Option+Down',
   'Alt+Click': 'Option+Click',
+  'Alt+Drag': 'Option+Drag',
   'Alt+Shift+Up': 'Option+Shift+Up',
   'Alt+Shift+Down': 'Option+Shift+Down',
 };

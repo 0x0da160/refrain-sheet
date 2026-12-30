@@ -8,6 +8,7 @@
  */
 import { selectText } from '../../support/text-layout';
 import { undo } from '@codemirror/commands';
+import { EditorSelection } from '@codemirror/state';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Commands, type CommandId } from '../../../src/app/commands';
 import { t } from '../../../src/app/i18n';
@@ -195,6 +196,54 @@ describe('removing duplicate lines and blanks at line ends', () => {
     expect(said()).toBe(t('lines.trimmedButBreaks', { n: 2, kept: 1 }));
     await commands.run('lines.trimEnds');
     expect(said()).toBe(t('lines.onlyBreaks', { kept: 1 }));
+  });
+});
+
+describe('inserting numbers', () => {
+  /** Opens `text`, selects `ranges` of it, and answers the dialog with as many letters as there are places. */
+  async function number(text: string, ranges: Array<[from: number, to: number]>) {
+    const page = setup();
+    await page.open('a.txt', text);
+    const { editor } = page.surfaces.textSheetView;
+    editor.view.dispatch({
+      selection: EditorSelection.create(ranges.map(([from, to]) => EditorSelection.range(from, to))),
+    });
+    vi.mocked(page.ui.chooseNumbers).mockImplementation(async ({ count }) =>
+      Array.from({ length: count }, (_, i) => 'xyz'[i]),
+    );
+    await page.commands.run('lines.numbers');
+    return { ...page, editor };
+  }
+
+  it('puts one at each cursor, in place of what is selected, as one step of Undo', async () => {
+    const { ui, editor } = await number('ab\ncd\n', [
+      [0, 1],
+      [4, 4],
+    ]);
+    expect(ui.chooseNumbers).toHaveBeenLastCalledWith({ count: 2, lineStarts: false });
+    expect(editor.text).toBe('xb\ncyd\n');
+    expect(editor.view.state.selection.ranges.map(({ from, to }) => [from, to])).toEqual([
+      [1, 1],
+      [5, 5],
+    ]);
+    undo(editor.view);
+    expect(editor.text).toBe('ab\ncd\n');
+  });
+
+  it('puts one before each line selected, but not one of which only the start is reached', async () => {
+    const { ui, editor } = await number('ab\n\ncd\nef', [[1, 7]]);
+    expect(ui.chooseNumbers).toHaveBeenLastCalledWith({ count: 3, lineStarts: true });
+    expect(editor.text).toBe('xab\ny\nzcd\nef');
+    expect(shown(editor)).toBe('xa|b\ny\nzcd\n|ef');
+  });
+
+  it('needs more than one place, and a text that can be changed', async () => {
+    const { ui, editor, state, commands, said } = await number('ab\ncd', [[0, 1]]);
+    expect(ui.chooseNumbers).not.toHaveBeenCalled();
+    expect(said()).toBe(t('numbers.onePlace'));
+    expect(editor.text).toBe('ab\ncd');
+    state.setReadOnly(state.activeTab!, true);
+    expect(commands.disabledReason('lines.numbers')).toBe(t('menu.source.readOnlyTooltip'));
   });
 });
 

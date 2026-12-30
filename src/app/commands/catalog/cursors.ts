@@ -42,4 +42,5 @@ export const CURSOR_COMMANDS = {
   'cursors.above': cursorCommand('above', null),
   'cursors.below': cursorCommand('below', null),
   'cursors.lineEnds': cursorCommand('lineEnds', 'cursors.oneLine'),
+  'cursors.rectangle': cursorCommand('rectangle', 'cursors.oneLine'),
 } satisfies Record<string, CommandSpec>;

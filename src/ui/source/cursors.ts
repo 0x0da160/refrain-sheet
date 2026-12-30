@@ -10,8 +10,9 @@ import { EditorSelection, EditorState, type Extension, type SelectionRange } fro
 import { EditorView, keymap } from '@codemirror/view';
 import type { AddCursors, CursorsAdded } from '../../app/ports/source-port';
 import { isMacPlatform } from '../../app/shortcuts';
-import './change-at-cursors';
 import { MAX_CURSORS, nextSame, sameAs, wordAt } from '../../core/source/occurrences';
+import './change-at-cursors';
+import { cornerAt, rectangle, rectangles } from './rectangle';
 
 export const manyCursors: Extension = [
   EditorState.allowMultipleSelections.of(true),
@@ -20,6 +21,7 @@ export const manyCursors: Extension = [
   ),
   // With one cursor, Escape is not used here: it lets Tab leave the editor.
   keymap.of([{ key: 'Escape', run: leaveOne, stopPropagation: true }]),
+  rectangles,
 ];
 
 function leaveOne(view: EditorView): boolean {
@@ -43,6 +45,8 @@ export function addCursors(view: EditorView, text: string, add: AddCursors): Cur
       return addCursorBelow(view) ? 'added' : 'none';
     case 'lineEnds':
       return atLineEnds(view);
+    case 'rectangle':
+      return toRectangle(view);
     case 'nextSame':
       return selectWords(view) ?? selectNext(view, text);
     case 'allSame':
@@ -124,6 +128,26 @@ function atLineEnds(view: EditorView): CursorsAdded {
   }
   const cursors = [...ends].map((end) => EditorSelection.cursor(end));
   select(view, cursors, cursors.length - 1);
+  return 'added';
+}
+
+/** The rectangle with the ends of the selection as its corners. */
+function toRectangle(view: EditorView): CursorsAdded {
+  const { state } = view;
+  const { anchor, head, from, to } = state.selection.main;
+  // A last line of which only the start is reached is not part of it, and the line before it is from its start.
+  const reached = state.doc.lineAt(to);
+  const until = from < to && reached.from === to ? state.doc.lineAt(to - 1).from : to;
+  const corner = (offset: number): number => (offset === to ? until : offset);
+  const lines = state.doc.lineAt(until).number - state.doc.lineAt(from).number + 1;
+  if (lines < 2) {
+    return 'none';
+  }
+  if (lines > MAX_CURSORS) {
+    return 'tooMany';
+  }
+  const selection = rectangle(state, cornerAt(state, corner(anchor)), cornerAt(state, corner(head)));
+  view.dispatch({ selection, userEvent: 'select' });
   return 'added';
 }
 

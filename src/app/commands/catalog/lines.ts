@@ -2,8 +2,8 @@
 /**
  * Edit > Lines (`lines.*`): moving, duplicating and deleting the lines of a
  * text sheet, making them comments, sorting them, removing the ones that
- * repeat and the blanks at their ends, and changing their indentation. The
- * text's editor makes the change (`TextLinesPort`), as one step of Undo.
+ * repeat and the blanks at their ends, changing their indentation, and
+ * numbering them. The text's editor makes the change (`TextLinesPort`), as one step of Undo.
  */
 import { isWorkbook } from '../../../core/editor-document';
 import { t } from '../../i18n';
@@ -82,6 +82,23 @@ async function changeIndentation(ctx: CommandContext): Promise<void> {
   }
 }
 
+/** Asks what to count from, and puts a number at each cursor, or at the start of each line selected. */
+async function insertNumbers(ctx: CommandContext): Promise<void> {
+  const editor = linesOf(ctx);
+  if (!editor || blocked(ctx) !== null) {
+    return;
+  }
+  const places = editor.numberPlaces();
+  if (places.count < 2) {
+    ctx.commands.notify(t('numbers.onePlace'));
+    return;
+  }
+  const texts = await ctx.ui.chooseNumbers(places);
+  if (texts) {
+    editor.insertAtPlaces(texts);
+  }
+}
+
 export const LINE_COMMANDS = {
   'lines.moveUp': lineCommand('moveUp'),
   'lines.moveDown': lineCommand('moveDown'),
@@ -99,5 +116,10 @@ export const LINE_COMMANDS = {
         ? null
         : t(sceneOf(ctx.tab) === 'text' ? 'menu.markdown.textViewTooltip' : 'lines.onlyTextTooltip'),
     run: changeIndentation,
+  },
+  'lines.numbers': {
+    enabled: (ctx) => blocked(ctx) === null,
+    disabledReason: blocked,
+    run: insertNumbers,
   },
 } satisfies Record<string, CommandSpec>;

@@ -187,6 +187,7 @@ describe('menus by what they act on (design system D-54)', () => {
       'cursors.above',
       'cursors.below',
       'cursors.lineEnds',
+      'cursors.rectangle',
     ]);
     expect(commandsIn(submenuOf(edit, 'menu.edit.fillAndMove'))).toEqual([
       'edit.fillDown',
@@ -206,6 +207,7 @@ describe('menus by what they act on (design system D-54)', () => {
       'lines.removeDuplicates',
       'lines.trimEnds',
       'lines.indentation',
+      'lines.numbers',
     ]);
     expect(commandsIn(submenuOf(edit, 'menu.edit.findReplace'))).toEqual([
       'search.find',

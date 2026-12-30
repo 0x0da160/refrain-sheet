@@ -26,7 +26,7 @@ import type { PivotDialogInput } from './pivot-port';
 import type { CompareFilesPort } from './compare-port';
 import type { CleanUpChoice, CleanUpDialogInput } from './clean-up-port';
 import type { RemoveDuplicatesChoice, RemoveDuplicatesDialogInput } from './remove-duplicates-port';
-import type { IndentationChoice, IndentationDialogInput } from './source-port';
+import type { IndentationChoice, IndentationDialogInput, NumberPlaces } from './source-port';
 import type { CsvStepsDialogsPort } from './csv-steps-port';
 import type { ExportDialogsPort } from './export-port';
 import type { DefinedNamesPort } from './defined-names-port';
@@ -548,6 +548,8 @@ export interface RangeDialogsPort
   chooseCleanUp(input: CleanUpDialogInput): Promise<CleanUpChoice | null>;
   /** Edit > Lines > Indentation…: tabs or spaces, and how wide. Null when cancelled. */
   chooseIndentation(input: IndentationDialogInput): Promise<IndentationChoice | null>;
+  /** Edit > Lines > Insert Numbers…: the text for each place. Null when cancelled. */
+  chooseNumbers(places: NumberPlaces): Promise<string[] | null>;
   /** Remove Duplicate Rows: the columns to compare, with a live count. Null when cancelled. */
   chooseRemoveDuplicates(input: RemoveDuplicatesDialogInput): Promise<RemoveDuplicatesChoice | null>;
 }

@@ -676,6 +676,7 @@ function selectItems(): Array<MenuItemDef | 'separator'> {
     { labelKey: 'menu.cursors.above', command: 'cursors.above', shortcut: 'Ctrl+Alt+Up' },
     { labelKey: 'menu.cursors.below', command: 'cursors.below', shortcut: 'Ctrl+Alt+Down' },
     { labelKey: 'menu.cursors.lineEnds', command: 'cursors.lineEnds' },
+    { labelKey: 'menu.cursors.rectangle', command: 'cursors.rectangle' },
   ];
 }
 
@@ -694,6 +695,7 @@ function lineItems(): Array<MenuItemDef | 'separator'> {
     { labelKey: 'menu.lines.removeDuplicates', command: 'lines.removeDuplicates' },
     { labelKey: 'menu.lines.trimEnds', command: 'lines.trimEnds' },
     { labelKey: 'menu.lines.indentation', command: 'lines.indentation' },
+    { labelKey: 'menu.lines.numbers', command: 'lines.numbers' },
   ];
 }
 

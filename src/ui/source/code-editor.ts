@@ -43,7 +43,14 @@ import {
 import type { CommentStyle } from '../../core/source/comments';
 import { detectIndentation, indentUnit, type Indentation } from '../../core/source/indentation';
 import { lineEndingsOnSave, type TextFileFormat } from '../../core/interchange/text-file';
-import type { AddCursors, CursorsAdded, LineEdit, LinesEdited, TextParts } from '../../app/ports/source-port';
+import type {
+  AddCursors,
+  CursorsAdded,
+  LineEdit,
+  LinesEdited,
+  NumberPlaces,
+  TextParts,
+} from '../../app/ports/source-port';
 import styles from '../../styles/code-editor.css?inline';
 import { isCoarsePointer } from '../../app/phone-layout';
 import { getTabWidth, setTabWidth } from '../../app/settings';
@@ -56,7 +63,15 @@ import { foundMarks, setFound } from './found-marks';
 import { invisibleMarks } from './invisible-marks';
 import { lineEndingGutter, setLineEndings } from './line-ending-gutter';
 import { convertParts, partsToConvert } from './convert-text';
-import { editLines, indentLines, outdentLines, reindentLines, toggleCommentLines } from './line-edits';
+import {
+  editLines,
+  indentLines,
+  insertAtPlaces,
+  numberPlaces,
+  outdentLines,
+  reindentLines,
+  toggleCommentLines,
+} from './line-edits';
 import { lineReader, setSourceLanguage, type SourceLanguage } from './line-reader';
 import type { SourceSurface } from './surface';
 
@@ -408,6 +423,17 @@ export class CodeEditor implements SourceSurface {
   private indentAs(indentation: Indentation): void {
     this.indented = indentation;
     this.view.dispatch({ effects: this.tabs.reconfigure(EditorState.tabSize.of(getTabWidth())) });
+  }
+
+  numberPlaces(): NumberPlaces {
+    return numberPlaces(this.view.state);
+  }
+
+  insertAtPlaces(texts: readonly string[]): void {
+    if (!this.locked) {
+      this.focusUnlessTouch();
+      insertAtPlaces(this.view, texts);
+    }
   }
 
   partsToConvert(): TextParts {

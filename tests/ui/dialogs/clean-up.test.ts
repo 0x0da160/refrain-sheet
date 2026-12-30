@@ -25,6 +25,7 @@ const counted = (changes: number, sample: Array<[string, string, string]> = []):
 function input(overrides: Partial<CleanUpDialogInput> = {}): CleanUpDialogInput {
   return {
     tool: 'trim',
+    counts: 'cells',
     targetLabel: 'Column B (11 rows)',
     offerKeepFirstRow: true,
     hiddenRows: 0,
@@ -109,6 +110,25 @@ describe('a Clean Up Values dialog', () => {
     expect(applyButton().textContent).toBe('Change Cells (3)');
     applyButton().click();
     await expect(promise).resolves.toMatchObject({ options: { tool: 'replace', find: '株式会社' } });
+  });
+
+  it('counts lines on a text, and says what it works on in a sentence', async () => {
+    const sample: Array<[string, string, string]> = [['12', ' a', ' A']];
+    const preview = vi.fn(async () => counted(8, sample));
+    const text = { tool: 'case', counts: 'lines', offerKeepFirstRow: false } as const;
+    const promise = new Dialogs().chooseCleanUp(input({ ...text, targetLabel: 'All of it.', preview }));
+    expect(status()).toBe('Counting the lines that will change…');
+    await settle();
+    expect(status()).toBe('8 of the 10 lines will change.');
+    const shown = dialog().textContent ?? '';
+    expect(shown).toContain('All of it.');
+    expect(shown).not.toMatch(/\bcells?\b/i);
+    expect(Array.from(dialog().querySelectorAll('th'), (th) => th.textContent)).toEqual([
+      ...['Line', 'Before', 'After', '12'],
+    ]);
+    expect(applyButton().textContent).toBe('Change Lines (8)');
+    applyButton().click();
+    await expect(promise).resolves.toMatchObject({ options: { tool: 'case', to: 'upper' } });
   });
 
   it('starts zero padding at the digit count it is given, and resolves null when cancelled', async () => {

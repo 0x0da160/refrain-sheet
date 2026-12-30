@@ -8,15 +8,12 @@
 import { isWorkbook } from '../../../core/editor-document';
 import { t } from '../../i18n';
 import type { LineEdit, LinesEdited } from '../../ports/source-port';
-import { readOnlyReason } from './source';
+import { textReason } from './source';
 import { linesOf, sceneOf, type CommandContext, type CommandSpec } from './types';
 
 /** Why the lines cannot be edited here, or null when they can. */
 function blocked(ctx: CommandContext): string | null {
-  if (linesOf(ctx) === null) {
-    return t(sceneOf(ctx.tab) === 'text' ? 'menu.markdown.textViewTooltip' : 'lines.onlyTextTooltip');
-  }
-  return readOnlyReason(ctx, true);
+  return sceneOf(ctx.tab) === 'text' ? textReason(ctx) : t('lines.onlyTextTooltip');
 }
 
 const isMarkdown = ({ tab }: CommandContext): boolean =>

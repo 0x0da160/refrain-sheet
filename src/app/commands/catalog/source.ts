@@ -12,7 +12,7 @@ import { KEEP_SAVE_OPTIONS } from '../../../core/csv/serializer';
 import { isWorkbook } from '../../../core/editor-document';
 import { t } from '../../i18n';
 import type { DataSheetKind, SourceSheetPort } from '../../ports/source-port';
-import type { CommandContext, CommandSpec } from './types';
+import { linesOf, type CommandContext, type CommandSpec } from './types';
 
 /** The kind of the active sheet when its text is data (JSON or YAML), else null. */
 function dataKindOf(ctx: CommandContext): DataSheetKind | null {
@@ -50,13 +50,18 @@ function sourceCommand(run: (editor: SourceSheetPort, ctx: CommandContext) => vo
  * Why the file cannot be changed here, or null: a protected file refuses
  * every change, a locked sheet only changes to its text (`sheetToo`).
  */
-export function readOnlyReason(ctx: CommandContext, sheetToo: boolean): string | null {
+function readOnlyReason(ctx: CommandContext, sheetToo: boolean): string | null {
   const doc = ctx.tab?.doc;
   const locked = isWorkbook(doc) && doc.activeSheet.locked;
   if (sheetToo) {
     return ctx.tab?.readOnly || locked ? t('menu.source.readOnlyTooltip') : null;
   }
   return ctx.tab?.readOnly ? t('menu.source.protectedTooltip') : null;
+}
+
+/** Why the characters and lines of the text in front cannot be changed, or null when they can. */
+export function textReason(ctx: CommandContext): string | null {
+  return linesOf(ctx) === null ? t('menu.markdown.textViewTooltip') : readOnlyReason(ctx, true);
 }
 
 /**

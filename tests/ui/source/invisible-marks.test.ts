@@ -103,7 +103,7 @@ describe('Show Invisible Characters', () => {
     await open('a.md', 'one  \ntwo\n');
     const view = surfaces.markdownSheetView;
     view.setFormatted(true);
-    expect(commands.disabledReason('view.invisibles')).toBe(t('invisibles.formattedTooltip'));
+    expect(commands.disabledReason('view.invisibles')).toBe(t('menu.markdown.textViewTooltip'));
     view.setFormatted(false);
     expect(commands.disabledReason('view.invisibles')).toBeNull();
     await commands.run('view.invisibles');

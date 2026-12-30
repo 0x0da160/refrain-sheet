@@ -71,11 +71,17 @@ really is internal, rather than inventing an entry to satisfy it.
   - ja: **「編集 > 検索と置換 > 行に移動…」** で、テキスト・Markdown・JSON・YAMLのファイルの、指定した番号の行に移れます。保護されたファイルでも使えます。これらのファイルでは Ctrl+G で開きます。セルのあるシートでは、これまでどおり Ctrl+G で「セルに移動」が開きます。
 - **View > Show Invisible Characters** marks what cannot be seen in a text, Markdown, JSON or YAML file: full-width spaces, tabs, spaces at the end of a line, and characters such as a zero-width space, which show their name. When a file has mixed line endings, it also shows how each line ends, beside the line numbers. It changes nothing in the file.
   - ja: **「表示 > 見えない文字を表示」** で、テキスト・Markdown・JSON・YAMLのファイルの、全角スペース、タブ、行末の空白に印を付けます。ゼロ幅スペースのように何も見えない文字は、名前で示します。改行コードが混在しているファイルでは、それぞれの行の改行コードを行番号の横に示します。ファイルの内容は変わりません。
+- **Edit > Lines** works on whole lines of a text, Markdown, JSON or YAML file: move them up or down (Alt+Up, Alt+Down), duplicate them (Alt+Shift+Down), delete them (Ctrl+Shift+K), sort them, remove duplicate lines, and remove spaces at line ends. The last three take the lines you selected, or all lines when you selected none. In a Markdown file, two spaces that start a new line stay.
+  - ja: **「編集 > 行の操作」** で、テキスト・Markdown・JSON・YAMLのファイルの行を、まとめて編集できます。上下への移動（Alt+↑、Alt+↓）、複製（Alt+Shift+↓）、削除（Ctrl+Shift+K）、並べ替え、重複する行の削除、行末の空白の削除があります。並べ替えと、重複する行や行末の空白の削除は、選択した行が対象です。選択していないときは、すべての行が対象になります。Markdownのファイルでは、改行を表す行末の空白2つは残します。
 
 ### Changed
 
 - **Sheet Tabs on the Left** is in **View > Toolbar, Tabs & Status Bar** now.
   - ja: **「シートタブを左に表示」** を、「表示 > ツールバー・タブ・ステータスバー」の中に移しました。
+- **Move Selected Cells** is in **Edit > Fill & Move Cells** now. It is still in the right-click menu of a cell.
+  - ja: **「選択セルを移動」** を、「編集 > フィルとセルの移動」の中に移しました。セルの右クリックメニューからは、これまでどおり使えます。
+- When you search for an action by name, the ones you can use now come first among equally good matches.
+  - ja: 操作を名前で検索したとき、同じくらい合う操作の中では、今使えるものを先に並べます。
 - In **Go to Cell**, what you type replaces the cell shown at first, without deleting it before. In a text, Markdown, JSON or YAML document, which has no cells, the menu now shows it disabled.
   - ja: **「セルに移動」** で、最初に表示されているセル参照を消さなくても、そのまま入力すれば置き換わるようになりました。テキスト・Markdown・JSON・YAMLの文書にはセルがないので、メニューで選べないようにしました。
 - Long text, JSON and YAML files open quickly and take typing without a delay, even a log of many megabytes. They are edited in a new code editor, which draws only the lines near the view.

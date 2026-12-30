@@ -133,7 +133,7 @@ export const VIEW_COMMANDS = {
     disabledReason: (ctx) =>
       linesOf(ctx)
         ? null
-        : t(sceneOf(ctx.tab) === 'text' ? 'invisibles.formattedTooltip' : 'invisibles.onlyTextTooltip'),
+        : t(sceneOf(ctx.tab) === 'text' ? 'menu.markdown.textViewTooltip' : 'invisibles.onlyTextTooltip'),
     ...preference(() => setInvisiblesShown(!getInvisiblesShown())),
   },
   'view.stickyFirstRow': { run: ({ state }) => state.setStickyFirstRow(!state.stickyFirstRowShown) },

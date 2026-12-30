@@ -163,17 +163,24 @@ function scoreOf(entry: ActionEntry, tokens: readonly string[], whole: string): 
   return fields[0].text.startsWith(whole) ? score - 1 : score;
 }
 
-/** The entries matching `query`, best first; ties keep menu order. */
-export function searchActions(entries: readonly ActionEntry[], query: string): ActionEntry[] {
+/**
+ * The entries matching `query`, best first. Of equally good ones those that
+ * can run now (`enabled`) lead: sorting rows and sorting lines, or deleting
+ * them, have names as close as that. The rest keep menu order.
+ */
+export function searchActions(
+  entries: readonly ActionEntry[],
+  query: string,
+  enabled: (command: CommandId) => boolean,
+): ActionEntry[] {
   const whole = foldForSearch(query);
   if (whole === '') return [];
   const tokens = whole.split(' ');
-  return entries
-    .filter(isOffered)
-    .map((entry, order) => ({ entry, order, score: scoreOf(entry, tokens, whole) }))
-    .filter((hit): hit is { entry: ActionEntry; order: number; score: number } => hit.score !== null)
-    .sort((a, b) => a.score - b.score || a.order - b.order)
-    .map((hit) => hit.entry);
+  const hits = entries.filter(isOffered).flatMap((entry) => {
+    const score = scoreOf(entry, tokens, whole);
+    return score === null ? [] : [{ entry, score, greyed: enabled(entry.command) ? 0 : 1 }];
+  });
+  return hits.sort((a, b) => a.score - b.score || a.greyed - b.greyed).map((hit) => hit.entry);
 }
 
 /**

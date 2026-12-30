@@ -52,10 +52,7 @@ export function invisibleLabel(char: string): string {
  * whether the line ends with it, and so whether its last blanks are trailing.
  */
 export function invisiblesIn(line: string, atEnd = true): Invisible[] {
-  let textEnd = line.length;
-  while (atEnd && textEnd > 0 && isBlank(line[textEnd - 1])) {
-    textEnd -= 1;
-  }
+  const textEnd = atEnd ? lengthWithoutBlanks(line) : line.length;
   const found: Invisible[] = [];
   for (let i = 0; i < line.length; i += 1) {
     const kind = kindAt(line, i, textEnd);
@@ -64,6 +61,15 @@ export function invisiblesIn(line: string, atEnd = true): Invisible[] {
     }
   }
   return found;
+}
+
+/** How long `line` is up to the blanks it ends with: spaces, tabs and full-width spaces. */
+export function lengthWithoutBlanks(line: string): number {
+  let end = line.length;
+  while (end > 0 && isBlank(line[end - 1])) {
+    end -= 1;
+  }
+  return end;
 }
 
 function isBlank(char: string): boolean {

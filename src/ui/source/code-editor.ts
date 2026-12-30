@@ -42,6 +42,7 @@ import {
   type TextEdit,
 } from '../../core/text-editing';
 import { lineEndingsOnSave, type TextFileFormat } from '../../core/interchange/text-file';
+import type { LineEdit, LinesEdited } from '../../app/ports/source-port';
 import styles from '../../styles/code-editor.css?inline';
 import { isCoarsePointer } from '../../app/phone-layout';
 import { el } from '../dom';
@@ -51,6 +52,7 @@ import { dataMarks, setProblem } from './data-marks';
 import { foundMarks, setFound } from './found-marks';
 import { invisibleMarks } from './invisible-marks';
 import { lineEndingGutter, setLineEndings } from './line-ending-gutter';
+import { editLines } from './line-edits';
 import { lineReader, setSourceLanguage, type SourceLanguage } from './line-reader';
 import type { SourceSurface } from './surface';
 
@@ -86,6 +88,14 @@ export function codeEditorAt(target: EventTarget | null): CodeEditor | null {
 const MOVING_KEYS: readonly KeyBinding[] = standardKeymap.filter(
   ({ key, mac }) => key !== undefined || !emacsStyleKeymap.some((binding) => binding.key === mac),
 );
+
+/** The keys of Edit > Lines, as the menu names them (`src/ui/menu-bar/menus.ts`). */
+const LINE_KEYS: ReadonlyArray<readonly [key: string, edit: LineEdit]> = [
+  ['Alt-ArrowUp', 'moveUp'],
+  ['Alt-ArrowDown', 'moveDown'],
+  ['Shift-Alt-ArrowDown', 'duplicate'],
+  ['Shift-Mod-k', 'delete'],
+];
 
 let sheet: CSSStyleSheet | null = null;
 
@@ -171,6 +181,11 @@ export class CodeEditor implements SourceSurface {
           { key: 'Enter', run: () => this.breakLine(), shift: insertNewline },
           { key: 'Mod-z', run: undo, shift: redo, preventDefault: true },
           { key: 'Mod-y', run: redo, preventDefault: true },
+          ...LINE_KEYS.map(([key, edit]) => ({
+            key,
+            run: () => this.runLineKey(edit),
+            preventDefault: true,
+          })),
           ...MOVING_KEYS,
         ]),
         EditorView.updateListener.of((update) => this.updated(update)),
@@ -298,6 +313,24 @@ export class CodeEditor implements SourceSurface {
       });
     }
     return edit !== null;
+  }
+
+  // ----- Edit > Lines -----
+
+  editLines(edit: LineEdit, markdown: boolean): LinesEdited {
+    if (this.locked) {
+      return { lines: 0, kept: 0 };
+    }
+    // On a touch screen that would bring up the on-screen keyboard.
+    if (!isCoarsePointer()) {
+      this.focus();
+    }
+    return editLines(this.view, edit, markdown);
+  }
+
+  private runLineKey(edit: LineEdit): boolean {
+    this.editLines(edit, false);
+    return true;
   }
 
   // ----- The text, for its worksheet -----

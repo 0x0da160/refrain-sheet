@@ -26,9 +26,34 @@ export interface SourceSheetPort {
   setPreviewShown(shown: boolean): void;
 }
 
-/** The editor of a text sheet that shows its lines, for Go to Line. */
+/** What Edit > Lines does to the lines selected, or to the caret's line. */
+export type LineEdit =
+  | 'moveUp'
+  | 'moveDown'
+  | 'duplicate'
+  | 'delete'
+  | 'sortAscending'
+  | 'sortDescending'
+  | 'removeDuplicates'
+  | 'trimEnds';
+
+/** What sorting, removing duplicates or trimming came to. */
+export interface LinesEdited {
+  /** How many lines were sorted, removed or trimmed; 0 when nothing had to change. */
+  readonly lines: number;
+  /** How many keep the blanks at their end, which break the line in Markdown. */
+  readonly kept: number;
+}
+
+/** The editor of a text sheet that shows its lines, for Go to Line and Edit > Lines. */
 export interface TextLinesPort {
   caret(): CaretPosition;
   /** Put the caret at the start of this line (from 1), in view, and give the text the keyboard. */
   goToLine(line: number): void;
+  /**
+   * Edit whole lines as one step of Undo. Sorting, removing duplicates and
+   * trimming take the lines selected, or all of them when the selection stays
+   * within one. `markdown` says that the text is Markdown.
+   */
+  editLines(edit: LineEdit, markdown: boolean): LinesEdited;
 }

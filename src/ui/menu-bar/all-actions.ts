@@ -195,7 +195,8 @@ export class AllActions {
   }
 
   private renderResults(body: HTMLElement, query: string): void {
-    const found = searchActions(this.entries, query).slice(0, MAX_RESULTS);
+    const enabled = (command: CommandId): boolean => this.commands.isEnabled(command);
+    const found = searchActions(this.entries, query, enabled).slice(0, MAX_RESULTS);
     if (found.length === 0) {
       body.append(
         el('p', { className: 'menu-note all-actions-note', text: t('actionSearch.none', { query }) }),

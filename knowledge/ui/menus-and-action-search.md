@@ -116,8 +116,10 @@ a `listbox` in `document.body`, so the arrow keys move a highlight
   field: the label in the current language before the other language's,
   then an alias, then the place; and within a field, a match at its start
   before one at the start of a word, before one inside a word. A label that
-  starts with the whole query comes first; ties keep menu order. At most 20
-  results are shown.
+  starts with the whole query comes first. Of equally good matches, those
+  that can run now come before greyed ones: "行を削除" is Delete Rows on a
+  sheet with cells and Delete Lines in a text. The rest keep menu order. At
+  most 20 results are shown.
 - **How they are listed.** `groupByMenu` gathers the results under the menu
   each is in, as `group`s with a heading: the menu of the best match comes
   first, and the order of the matches is kept within each, so the first

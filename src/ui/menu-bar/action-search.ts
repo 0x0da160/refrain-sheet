@@ -14,7 +14,7 @@
  * (`aria-activedescendant`).
  */
 import { Check } from 'lucide';
-import type { Commands } from '../../app/commands';
+import type { CommandId, Commands } from '../../app/commands';
 import { onLocaleChange, t } from '../../app/i18n';
 import { RECENT_ACTIONS_MAX, getRecentActions, rememberAction } from '../../app/recent-actions';
 import { displayShortcut, isMacPlatform } from '../../app/shortcuts';
@@ -178,7 +178,10 @@ export class ActionSearch {
   /** The results for the field's text, or the recent actions while it is empty. */
   private results(): ActionEntry[] {
     const query = this.input.value;
-    if (query.trim() !== '') return searchActions(this.entries, query).slice(0, MAX_RESULTS);
+    if (query.trim() !== '') {
+      const enabled = (command: CommandId): boolean => this.commands.isEnabled(command);
+      return searchActions(this.entries, query, enabled).slice(0, MAX_RESULTS);
+    }
     const byCommand = new Map(this.entries.map((entry) => [entry.command as string, entry]));
     return getRecentActions()
       .flatMap((id) => byCommand.get(id) ?? [])

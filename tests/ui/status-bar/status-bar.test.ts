@@ -319,6 +319,40 @@ describe('StatusBar items, zoom, full screen and protection', () => {
     expect(names).not.toContain('CSV engine');
   });
 
+  it('tells how the text is indented, and is a button that changes it', () => {
+    const { commands, state, statusBar } = withCommands();
+    const run = vi.spyOn(commands, 'run').mockResolvedValue(undefined);
+    state.addTab('a.py', RsfDocument.fromSourceText('a.py', 'text', 'a:\n    b\n', 'a', 'en'), null);
+    statusBar.editorCaret = () => ({ line: 1, col: 1, lines: 3, chars: 9, cursors: 1 });
+    statusBar.editorIndentation = () => ({ tabs: false, width: 4 });
+    vi.spyOn(commands, 'isEnabled').mockReturnValue(true); // it asks the editor, which this bar has none of
+    statusBar.render();
+    const chip = (): HTMLButtonElement => statusBar.element.querySelector('button.status-indentation')!;
+    expect(chip().textContent).toBe('Spaces: 4');
+    chip().click();
+    expect(run).toHaveBeenCalledExactlyOnceWith('lines.indentation');
+
+    statusBar.editorIndentation = () => ({ tabs: true, width: 8 });
+    statusBar.render();
+    expect(chip().textContent).toBe('Tabs: 8');
+
+    // A Markdown text shown formatted has no lines to indent.
+    statusBar.editorIndentation = () => null;
+    statusBar.render();
+    expect(chip()).toBeNull();
+  });
+
+  it('tells how many cursors a text has in place of where the only one is', () => {
+    const { state, statusBar } = withCommands();
+    state.addTab('a.txt', RsfDocument.fromSourceText('a.txt', 'text', 'a a', 'a', 'en'), null);
+    statusBar.editorCaret = () => ({ line: 1, col: 2, lines: 1, chars: 3, cursors: 2 });
+    statusBar.render();
+    const position = statusBar.element.querySelector('.status-editor-position')!;
+    expect(position.textContent).toBe('2 cursors');
+    statusBar.updateEditorCaret({ line: 1, col: 2, lines: 1, chars: 3, cursors: 1 });
+    expect(position.textContent).toBe('Ln 1, Col 2');
+  });
+
   it('tells what is unusual in a text file, and compares its unsaved changes with the saved file', () => {
     const { commands, state, statusBar } = withCommands();
     const run = vi.spyOn(commands, 'run').mockResolvedValue(undefined);
@@ -331,10 +365,16 @@ describe('StatusBar items, zoom, full screen and protection', () => {
     );
     tab.textFile = format;
     tab.fileSize = bytes.length;
-    statusBar.editorCaret = () => ({ line: 1, col: 1, lines: 3, chars: 7 });
+    statusBar.editorCaret = () => ({ line: 1, col: 1, lines: 3, chars: 7, cursors: 1 });
     statusBar.render();
     const documentGroup = statusBar.element.querySelector('.status-group-document')!;
     expect(documentGroup.textContent).toContain('UTF-8 · Mixed');
+    const chip = documentGroup.querySelector<HTMLButtonElement>('button.status-format')!;
+    expect(chip.dataset.tooltip).toContain(t('status.format.change'));
+    expect(chip.dataset.tooltip).not.toContain('Delimiter');
+    chip.click();
+    expect(run).toHaveBeenCalledExactlyOnceWith('file.saveOptions');
+    run.mockClear();
     expect(documentGroup.querySelector('.warn')?.textContent).toBe(t('status.undecodable'));
     expect(statusBar.element.querySelector('.status-unsaved')).toBeNull();
 
@@ -363,6 +403,21 @@ describe('StatusBar items, zoom, full screen and protection', () => {
     expect(chip.dataset.tooltip).toContain('Delimiter: Comma');
     chip.click();
     expect(run).toHaveBeenCalledWith('file.saveOptions');
+
+    // So do the lines under Details, where a narrow window has them; the delimiter is not chosen there.
+    const lines = (): HTMLButtonElement[] => {
+      statusBar.element.querySelector<HTMLButtonElement>('.status-more')!.click();
+      return [
+        ...document.querySelectorAll<HTMLButtonElement>('.status-details-popover .status-table-action'),
+      ].filter((button) => button.dataset.tooltip === t('status.format.change'));
+    };
+    const found = lines();
+    expect(found.map((button) => button.closest('tr')!.textContent)).toEqual([
+      'EncodingUTF-8 (No BOM)',
+      'Line endingsLF',
+    ]);
+    found[0].click();
+    expect(run).toHaveBeenCalledTimes(2);
   });
 
   it('lists the edited cells from their count, in the bar or under Details', () => {
@@ -373,7 +428,10 @@ describe('StatusBar items, zoom, full screen and protection', () => {
     statusBar.render();
     // Under Details by default (design system D-55): the line there opens the list.
     statusBar.element.querySelector<HTMLButtonElement>('.status-more')!.click();
-    const action = document.querySelector<HTMLButtonElement>('.status-details-popover .status-table-action')!;
+    const actions = [
+      ...document.querySelectorAll<HTMLButtonElement>('.status-details-popover .status-table-action'),
+    ];
+    const action = actions.find((button) => button.closest('tr')!.textContent.startsWith('Edited cells'))!;
     expect(action.closest('tr')!.textContent).toBe('Edited cells1');
     expect(action.dataset.tooltip).toBe(t('status.edits.review'));
     action.click();
@@ -472,6 +530,7 @@ describe('StatusBar items, zoom, full screen and protection', () => {
       'format',
       'filter',
       'sort',
+      'indentation',
       'selection',
     ]);
     expect(getStatusItemPlace('cell')).toBe('hidden');

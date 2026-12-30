@@ -43,6 +43,7 @@ import type {
   WorkbookReplaceConfirmInput,
 } from '../../app/commands';
 import type { PasswordRefusal, SparklinesDialogInput, SparklinesDialogResult } from '../../app/ports/ui-port';
+import type { IndentationChoice, IndentationDialogInput, NumberPlaces } from '../../app/ports/source-port';
 import { CircleHelp, Undo2 } from 'lucide';
 import { t, type LocaleId } from '../../app/i18n';
 import type { DelimiterId } from '../../core/csv/byte-csv-parser';
@@ -79,10 +80,13 @@ import { el } from '../dom';
 import { formattedParagraph, tFormatted, tFormattedParagraph } from '../formatted-text';
 import { AppSettingsDialogs } from './app-settings';
 import { FileIoDialogs } from './file-io';
+import { chooseSaveOptions } from './save-options';
 import type { ChangeRecordOptions } from '../../core/csv/change-record';
 import { reviewCsvChanges } from './csv/changes';
 import { askChangeRecord, offerChangeRecord } from './change-record';
 import { chooseCleanUp } from './clean-up';
+import { chooseIndentation } from './indentation';
+import { chooseNumbers } from './insert-numbers';
 import { chooseRemoveDuplicates } from './remove-duplicates';
 import { chooseCsvStepsToRun, chooseCsvStepsToSave, showCsvStepsResult } from './csv/steps';
 import { chooseCsvStepsForFiles, showCsvStepsBatchResult } from './csv/steps-batch';
@@ -232,7 +236,7 @@ export class Dialogs {
   }
 
   chooseSaveOptions(tab: Tab, downloadNote: string | null): Promise<SaveOptions | null> {
-    return this.fileIo.chooseSaveOptions(tab, downloadNote);
+    return chooseSaveOptions(tab, downloadNote);
   }
 
   reviewCsvChanges(tab: Tab, exportList?: () => Promise<string | null>): Promise<CsvChangesChoice | null> {
@@ -249,7 +253,10 @@ export class Dialogs {
     return offerChangeRecord(name, record, write);
   }
 
-  confirmUnrepresentable(encodingLabel: string, cells: UnrepresentableCell[]): Promise<boolean> {
+  confirmUnrepresentable(
+    encodingLabel: string,
+    cells: UnrepresentableCell[] | { chars: string[] },
+  ): Promise<boolean> {
     return this.fileIo.confirmUnrepresentable(encodingLabel, cells);
   }
 
@@ -411,6 +418,16 @@ export class Dialogs {
   /** A Data > Clean Up Values dialog — see `chooseCleanUp` (`./clean-up.ts`). */
   chooseCleanUp(input: CleanUpDialogInput): Promise<CleanUpChoice | null> {
     return chooseCleanUp(input);
+  }
+
+  /** Edit > Lines > Indentation… — see `chooseIndentation` (`./indentation.ts`). */
+  chooseIndentation(input: IndentationDialogInput): Promise<IndentationChoice | null> {
+    return chooseIndentation(input);
+  }
+
+  /** Edit > Lines > Insert Numbers… — see `chooseNumbers` (`./insert-numbers.ts`). */
+  chooseNumbers(places: NumberPlaces): Promise<string[] | null> {
+    return chooseNumbers(places);
   }
 
   /** Remove Duplicate Rows — see `chooseRemoveDuplicates` (`./remove-duplicates.ts`). */

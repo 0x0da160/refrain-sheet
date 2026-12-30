@@ -4,7 +4,7 @@
  * place (design system D-75), and every figure for the selected range. Each
  * row is a name and its value, so a value is found by running down the names;
  * Details gathers its rows under File, Format and Contents. A row that opens
- * something (the edited cells) has a button for its value.
+ * something (the encoding, the edited cells) has a button for its value.
  */
 import { t } from '../../app/i18n';
 import type { AppState, Tab } from '../../app/state';
@@ -13,10 +13,25 @@ import { APP_VERSION_DISPLAY } from '../../app/version';
 import type { LosslessDocument } from '../../core/csv/lossless-document';
 import { isCsv, isWorkbook } from '../../core/editor-document';
 import type { RsfDocument } from '../../core/rsf/document';
+import type { Indentation } from '../../core/source/indentation';
 import type { CaretPosition } from '../../core/text-editing';
 import { el } from '../dom';
-import { csvFormatRows, formatFileSize, lineEndingLabel, textLineEndingLabel } from './format';
-import { compareSavedAction, reviewEditsAction, type DetailAction, type StatusBarCommands } from './items';
+import {
+  csvFormatRows,
+  formatFileSize,
+  lineEndingLabel,
+  textLineEndingLabel,
+  type WrittenFormat,
+} from './format';
+import {
+  compareSavedAction,
+  indentationAction,
+  indentationText,
+  reviewEditsAction,
+  saveOptionsAction,
+  type DetailAction,
+  type StatusBarCommands,
+} from './items';
 import { linkButton } from '../components/button';
 import { VERSION_COMMAND, versionHint } from '../version-item';
 
@@ -53,12 +68,20 @@ function kindText(tab: Tab): string {
   return t(`status.doc.${tab.textFile?.kind ?? tableFormatOf(tab) ?? (tab.xlsx ? 'xlsx' : 'rsf')}`);
 }
 
+/** The format in full. What File > Save with Options… offers, all but a CSV file's delimiter, opens it. */
+function writtenRows(file: LosslessDocument | WrittenFormat): DetailRow[] {
+  const fixed = t('status.delimiter');
+  return csvFormatRows(file).map(([name, value]) =>
+    name === fixed ? [name, value] : [name, value, saveOptionsAction()],
+  );
+}
+
 /** How the file is written: nothing to say for a spreadsheet, which has one format. */
 function formatRows(tab: Tab): DetailRow[] {
   if (tab.textFile) {
     // Opened from a text file: Save writes back in this encoding and these line endings.
     const { encoding, bom } = tab.textFile;
-    return csvFormatRows({ encoding, bom, lineEnding: textLineEndingLabel(tab.textFile) });
+    return writtenRows({ encoding, bom, lineEnding: textLineEndingLabel(tab.textFile) });
   }
   if (!isCsv(tab.doc)) {
     return [];
@@ -67,7 +90,11 @@ function formatRows(tab: Tab): DetailRow[] {
     const { encoding, bomLength } = tab.doc;
     return csvFormatRows({ encoding, bom: bomLength > 0, lineEnding: lineEndingLabel(tab.doc, true) });
   }
-  return [...csvFormatRows(tab.doc), [t('status.detail.engine'), tab.doc.engineName.toUpperCase()] as const];
+  return [...writtenRows(tab.doc), [t('status.detail.engine'), tab.doc.engineName.toUpperCase()] as const];
+}
+
+function indentationRows(indentation: Indentation | null): DetailRow[] {
+  return indentation ? [[t('status.indentation'), indentationText(indentation), indentationAction()]] : [];
 }
 
 function editRows(doc: LosslessDocument): DetailRow[] {
@@ -121,8 +148,13 @@ function contentRows(state: AppState, tab: Tab, caret: CaretPosition | null): De
   return isCsv(doc) ? [...rows, ...editRows(doc)] : rows;
 }
 
-/** Everything Details says about `tab`; `caret` is a text sheet's caret, null for a grid. */
-export function fileDetails(state: AppState, tab: Tab, caret: CaretPosition | null): DetailSection[] {
+/** Everything Details says about `tab`; `caret` and `indentation` are a text sheet's, null for a grid. */
+export function fileDetails(
+  state: AppState,
+  tab: Tab,
+  caret: CaretPosition | null,
+  indentation: Indentation | null = null,
+): DetailSection[] {
   const { doc } = tab;
   const size = isCsv(doc) ? doc.bytes.length : tab.fileSize;
   const sections: DetailSection[] = [
@@ -138,7 +170,7 @@ export function fileDetails(state: AppState, tab: Tab, caret: CaretPosition | nu
           : []),
       ],
     },
-    { title: t('status.detail.format'), rows: formatRows(tab) },
+    { title: t('status.detail.format'), rows: [...formatRows(tab), ...indentationRows(indentation)] },
     { title: t('status.detail.contents'), rows: contentRows(state, tab, caret) },
     {
       title: null,

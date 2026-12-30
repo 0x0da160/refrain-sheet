@@ -70,6 +70,10 @@ export interface ShortcutContext {
   shiftPaste?: 'formats' | 'values';
   /** The sheet in front is text: it has lines, not cells, for Ctrl+G to go to. */
   onText?: boolean;
+  /** The keyboard is in the lines of a text sheet (`CodeEditor`), which can have several cursors. */
+  inCode?: boolean;
+  /** On a Mac, where the text keeps the system's own Ctrl keys (Ctrl+D deletes forward). */
+  onMac?: boolean;
   /** The app is installed and runs in its own window (`isAppWindow`), where Ctrl+W is its own to use. */
   appWindow?: boolean;
 }
@@ -114,10 +118,30 @@ export function resolveShortcut(event: ShortcutKey, ctx: ShortcutContext): Comma
   ) {
     return event.key === 'PageDown' ? 'worksheet.next' : 'worksheet.prev';
   }
+  const cursors = ctx.inCode ? resolveCursors(event, ctx.onMac === true) : null;
+  if (cursors) {
+    return cursors;
+  }
   if (event.altKey) {
     return mod || event.shiftKey ? null : resolveAlt(event);
   }
   return mod ? resolveModified(event, ctx) : resolveFunctionKey(event, ctx);
+}
+
+/** The keys that add cursors to a text, the ones most code editors have. */
+function resolveCursors(event: ShortcutKey, mac: boolean): CommandId | null {
+  if (!(mac ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey)) {
+    return null;
+  }
+  const key = event.key.toLowerCase();
+  if (event.altKey) {
+    const line = key === 'arrowup' ? 'cursors.above' : key === 'arrowdown' ? 'cursors.below' : null;
+    return event.shiftKey ? null : line;
+  }
+  if (event.shiftKey) {
+    return key === 'l' ? 'cursors.allSame' : null;
+  }
+  return key === 'd' ? 'cursors.nextSame' : null;
 }
 
 /**
@@ -441,9 +465,15 @@ export const SHORTCUT_GROUPS: readonly ShortcutGroup[] = [
     ],
   },
   {
-    // Keys of the text sheets' editor (`src/ui/source/code-editor.ts`).
+    // Keys of the text sheets' editor (`src/ui/source/code-editor.ts`, `resolveCursors`).
     titleKey: 'shortcut.group.text',
     items: [
+      { keys: ['Ctrl+D'], descKey: 'shortcut.nextSame' },
+      { keys: ['Ctrl+Shift+L'], descKey: 'shortcut.allSame' },
+      { keys: ['Ctrl+Alt+Up', 'Ctrl+Alt+Down'], descKey: 'shortcut.cursorAboveBelow' },
+      { keys: ['Alt+Click'], descKey: 'shortcut.cursorAtClick' },
+      { keys: ['Alt+Drag'], descKey: 'shortcut.rectangle' },
+      { keys: ['Esc'], descKey: 'shortcut.oneCursor' },
       { keys: ['Alt+Up', 'Alt+Down'], descKey: 'shortcut.moveLines' },
       { keys: ['Alt+Shift+Down'], descKey: 'shortcut.duplicateLines' },
       { keys: ['Ctrl+Shift+K'], descKey: 'shortcut.deleteLines' },
@@ -483,6 +513,10 @@ const MAC_SHORTCUT_OVERRIDES: Readonly<Record<string, string>> = {
   'Alt+W': 'Option+W',
   'Alt+Z': 'Option+Z',
   'Alt+/': 'Option+/',
+  'Ctrl+Alt+Up': 'Cmd+Option+Up',
+  'Ctrl+Alt+Down': 'Cmd+Option+Down',
+  'Alt+Click': 'Option+Click',
+  'Alt+Drag': 'Option+Drag',
   'Alt+Shift+Up': 'Option+Shift+Up',
   'Alt+Shift+Down': 'Option+Shift+Down',
 };

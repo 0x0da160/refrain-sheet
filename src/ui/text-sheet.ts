@@ -33,7 +33,7 @@ export class TextSheetView {
     this.editor = new CodeEditor({
       id: 'text-sheet-source',
       label: t('dialog.textEditor.source'),
-      indentUnit: '\t',
+      indentation: { tabs: true, width: 4 },
     });
     this.element = el('div', { className: 'text-sheet-view' }, [this.editor.field]);
     this.element.hidden = true;
@@ -41,8 +41,10 @@ export class TextSheetView {
     this.editor.field.addEventListener('input', () => this.sync.scheduleCommit());
     this.sync = new SourceSheetSync(state, commands, this.editor, {
       kind: 'text',
-      load: (text, fresh) =>
-        fresh ? this.editor.open(text, codeLanguageOf(this.fileName())) : this.editor.replaceText(text),
+      load: (text, fresh, sheet) =>
+        fresh
+          ? this.editor.open(text, codeLanguageOf(this.fileName()), sheet)
+          : this.editor.replaceText(text),
     });
   }
 

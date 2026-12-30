@@ -17,9 +17,8 @@ export type TextPart = Uint8Array | string;
 const LF = 10;
 const CR = 13;
 
-/** The lines of a file: the text of each, and where it stands in the bytes. */
-interface FileLines {
-  texts: string[];
+/** Where the lines of a file stand in its bytes. */
+interface LineBounds {
   /** Per line, where it starts. */
   starts: number[];
   /** Per line, where its text ends and its line ending starts. */
@@ -31,7 +30,7 @@ interface FileLines {
  * break wherever it stands, also after half a character, so these are the
  * lines the decoded text has.
  */
-function readLines(bytes: Uint8Array, encoding: EncodingId, from: number, decoder: TextDecoder): FileLines {
+function lineBounds(bytes: Uint8Array, encoding: EncodingId, from: number): LineBounds {
   const width = isUtf16(encoding) ? 2 : 1;
   const low = encoding === 'utf-16be' ? 1 : 0;
   const isBreak = (at: number, code: number): boolean =>
@@ -47,7 +46,18 @@ function readLines(bytes: Uint8Array, encoding: EncodingId, from: number, decode
     }
   }
   ends.push(bytes.length);
-  return { texts: decoder.decode(bytes.subarray(from)).split(/\r\n|\r|\n/), starts, ends };
+  return { starts, ends };
+}
+
+/** The lines of a file, with the text of each. */
+function readLines(
+  bytes: Uint8Array,
+  encoding: EncodingId,
+  from: number,
+  decoder: TextDecoder,
+): LineBounds & { texts: string[] } {
+  const texts = decoder.decode(bytes.subarray(from)).split(/\r\n|\r|\n/);
+  return { texts, ...lineBounds(bytes, encoding, from) };
 }
 
 const isBetween = (byte: number, low: number, high: number): boolean => byte >= low && byte <= high;
@@ -108,6 +118,24 @@ function characterLength(
   if (encoding === 'utf-8') return utf8Length(bytes, at, end);
   if (isUtf16(encoding)) return utf16Length(bytes, at, end, encoding);
   return japaneseLength(bytes, at, end, encoding, decoder);
+}
+
+/** The file in `bytes` with each of its line endings written as `ending`. All else stays, bytes that are no character too. */
+export function withLineEndings(bytes: Uint8Array, encoding: EncodingId, ending: string): Uint8Array {
+  const { starts, ends } = lineBounds(bytes, encoding, 0);
+  const encoded = encodeText(ending, encoding);
+  const last = ends.length - 1;
+  const written = new Uint8Array(ends.reduce((sum, end, i) => sum + end - starts[i], last * encoded.length));
+  let at = 0;
+  ends.forEach((end, i) => {
+    written.set(bytes.subarray(starts[i], end), at);
+    at += end - starts[i];
+    if (i < last) {
+      written.set(encoded, at);
+      at += encoded.length;
+    }
+  });
+  return written;
 }
 
 /** A character, and the bytes of the file it was read from (`from` is -1 for new text). */

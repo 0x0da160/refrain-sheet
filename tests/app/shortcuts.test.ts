@@ -201,6 +201,36 @@ describe('resolveShortcut — Ctrl+G on a sheet of text', () => {
   });
 });
 
+describe('resolveShortcut — more cursors in a text', () => {
+  const TEXT: ShortcutContext = { inTextField: true, isComposing: false, onText: true, inCode: true };
+  const on = (partial: Partial<ShortcutKey>, ctx = TEXT) => resolveShortcut(key(partial), ctx);
+
+  it('adds cursors while the keyboard is in the lines of the text', () => {
+    expect(on({ key: 'd', ctrlKey: true })).toBe('cursors.nextSame');
+    expect(on({ key: 'L', ctrlKey: true, shiftKey: true })).toBe('cursors.allSame');
+    expect(on({ key: 'ArrowUp', ctrlKey: true, altKey: true })).toBe('cursors.above');
+    expect(on({ key: 'ArrowDown', ctrlKey: true, altKey: true })).toBe('cursors.below');
+  });
+
+  it('leaves the same keys alone in any other field, and near misses in the text', () => {
+    const find = { ...TEXT, inCode: false };
+    expect(on({ key: 'd', ctrlKey: true }, find)).toBeNull();
+    expect(on({ key: 'L', ctrlKey: true, shiftKey: true }, find)).toBeNull();
+    expect(on({ key: 'D', ctrlKey: true, shiftKey: true })).toBeNull();
+    expect(on({ key: 'l', ctrlKey: true })).toBeNull();
+    expect(on({ key: 'ArrowUp', ctrlKey: true, altKey: true, shiftKey: true })).toBeNull();
+    expect(on({ key: 'd', ctrlKey: true }, { ...TEXT, isComposing: true })).toBeNull();
+  });
+
+  it('takes Cmd on a Mac, where Ctrl+D deletes forward in a text', () => {
+    const mac = { ...TEXT, onMac: true };
+    expect(on({ key: 'd', metaKey: true }, mac)).toBe('cursors.nextSame');
+    expect(on({ key: 'd', ctrlKey: true }, mac)).toBeNull();
+    expect(on({ key: 'ArrowUp', metaKey: true, altKey: true }, mac)).toBe('cursors.above');
+    expect(displayShortcut('Ctrl+Alt+Up', true)).toBe('Cmd+Option+Up');
+  });
+});
+
 describe('displayShortcut', () => {
   it('keeps Windows/Linux labels as written', () => {
     expect(displayShortcut('Ctrl+F', false)).toBe('Ctrl+F');

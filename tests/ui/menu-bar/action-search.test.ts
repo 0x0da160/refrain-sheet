@@ -309,9 +309,9 @@ describe('the action search field', () => {
       .find((b) => b.textContent === t('menu.edit'))!
       .click();
     Array.from(bar.element.querySelectorAll<HTMLButtonElement>('.menu-item'))
-      .find((b) => b.dataset.command === 'edit.selectAll')!
+      .find((b) => b.dataset.command === 'edit.copy')!
       .click();
-    expect(getRecentActions()).toEqual(['edit.selectAll']);
+    expect(getRecentActions()).toEqual(['edit.copy']);
   });
 
   it('speaks the current language', async () => {

@@ -19,6 +19,7 @@ import {
   type StatusItemId,
 } from '../../app/prefs/status-bar';
 import { forEachIndexSliced } from '../../core/scheduler';
+import type { Indentation } from '../../core/source/indentation';
 import type { CaretPosition } from '../../core/text-editing';
 import {
   computeSelectionStats,
@@ -32,11 +33,13 @@ import { ContextMenu } from '../context-menu';
 import { LongPress } from '../grid/touch-gestures';
 import { aggregatesFor, aggregateText, allFigures } from './figures';
 import { detailTable, fileDetails, filteredRows } from './details';
-import { editorSizeText, formatFileSize, textLineEndingLabel } from './format';
+import { editorSizeText, formatFileSize } from './format';
 import {
   csvFormatItem,
   editsItem,
+  indentationItem,
   savedEditsItem,
+  textFormatItem,
   undecodableNote,
   unsavedItem,
   type StatusBarCommands,
@@ -91,6 +94,8 @@ export class StatusBar {
    * show a line/column instead of a figure for the selection.
    */
   editorCaret: (() => CaretPosition | null) | null = null;
+  /** How the text in that editor is indented, or null when none shows its lines. */
+  editorIndentation: (() => Indentation | null) | null = null;
   /**
    * Where that caret is in the structure of a JSON or YAML text (`DataPathBar`),
    * or null for another worksheet. The view keeps it up to date; the bar only
@@ -264,16 +269,7 @@ export class StatusBar {
       placed,
     );
     if (textFile) {
-      // Opened from a text file: Save writes back in this encoding and these line endings.
-      const encoding = `${t(`encoding.${textFile.encoding}`)}${textFile.encoding === 'utf-8' && textFile.bom ? ` ${t('status.bom.yes')}` : ''}`;
-      this.place(
-        'format',
-        el('span', {
-          className: 'status-format',
-          text: t('status.formatText', { encoding, lineEndings: textLineEndingLabel(textFile) }),
-        }),
-        placed,
-      );
+      this.place('format', textFormatItem(textFile, this.commands), placed);
     }
     if (tab.fileSize !== null) {
       this.place('size', el('span', { text: formatFileSize(tab.fileSize) }), placed);
@@ -282,6 +278,10 @@ export class StatusBar {
     if (caret) {
       // An editor worksheet is a text document, not a grid: no rows ×
       // columns, formulas, filter or figure for a selection.
+      const indentation = this.editorIndentation?.() ?? null;
+      if (indentation) {
+        this.place('indentation', indentationItem(indentation, this.commands), placed);
+      }
       const nodes = this.arrange(placed, groups.document);
       if (textFile?.undecodable) {
         groups.document.append(undecodableNote());
@@ -391,7 +391,10 @@ export class StatusBar {
     if (!this.editorPosition || !this.editorSize) {
       return;
     }
-    this.editorPosition.textContent = t('status.editorCaret', { line: caret.line, col: caret.col });
+    this.editorPosition.textContent =
+      caret.cursors > 1
+        ? t('status.cursors', { n: caret.cursors.toLocaleString('en-US') })
+        : t('status.editorCaret', { line: caret.line, col: caret.col });
     this.editorSize.textContent = editorSizeText(caret);
     this.fitSoon();
   }
@@ -538,7 +541,12 @@ export class StatusBar {
           const isGrid = !isWorkbook(tab.doc) || tab.doc.activeSheet.kind === 'grid';
           const caret = isGrid ? null : (this.editorCaret?.() ?? null);
           root.append(
-            detailTable(t('status.details'), fileDetails(this.state, tab, caret), this.commands, close),
+            detailTable(
+              t('status.details'),
+              fileDetails(this.state, tab, caret, this.editorIndentation?.() ?? null),
+              this.commands,
+              close,
+            ),
           );
           // The controls that made way for the rest of the bar.
           const controls = [

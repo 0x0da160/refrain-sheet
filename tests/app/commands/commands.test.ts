@@ -1128,6 +1128,40 @@ describe('opening and saving Markdown, JSON, YAML, and text files', () => {
     expect(tab.doc.isDirty).toBe(false);
   });
 
+  it('File > Save with Options writes a text file in the chosen encoding, and later saves keep it', async () => {
+    const ui = stubUi();
+    const { state, commands } = setup(ui);
+    const disk = diskHandle('app.txt', utf8('設定\r\nb\n'));
+    await commands.openFiles([disk.opened()]);
+    const tab = state.activeTab!;
+    state.setReadOnly(tab, false);
+    state.editCell(tab, 0, 0, '設定\nb😀\n');
+    expect(commands.isEnabled('file.saveOptions')).toBe(true);
+
+    // The question names the encoding that was chosen; Cancel writes nothing.
+    vi.mocked(ui.chooseSaveOptions).mockResolvedValue({ ...KEEP, encoding: 'shift_jis' });
+    vi.mocked(ui.confirmUnrepresentable).mockResolvedValueOnce(false);
+    await commands.run('file.saveOptions');
+    expect(ui.confirmUnrepresentable).toHaveBeenCalledWith(t('encoding.shift_jis'), { chars: ['😀'] });
+    expect(disk.writes()).toBe(0);
+    expect(tab.textFile?.encoding).toBe('utf-8');
+
+    state.editCell(tab, 0, 0, '設定\nb2\n');
+    pauseBetweenPresses();
+    await commands.run('file.saveOptions');
+    expect(decodeBytes(disk.bytes(), 'shift_jis')).toBe('設定\r\nb2\n');
+    expect(tab.doc.isDirty).toBe(false);
+    state.editCell(tab, 0, 0, '設定\nb3\n');
+    expect(await commands.save(tab, KEEP)).toBe(true);
+    expect(decodeBytes(disk.bytes(), 'shift_jis')).toBe('設定\r\nb3\n');
+
+    // With a second sheet, Save writes a new .rsf file, which has no options.
+    if (tab.doc.kind === 'rsf') {
+      tab.doc.insertSheetAt(1, tab.doc.createWorksheet('Sheet2'));
+    }
+    expect(commands.isEnabled('file.saveOptions')).toBe(false);
+  });
+
   it('File > New Markdown / JSON / YAML opens an empty editor that saves as UTF-8 text', async () => {
     const { state, commands } = setup();
     await commands.run('file.newJson');

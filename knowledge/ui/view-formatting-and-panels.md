@@ -792,6 +792,38 @@ numbers says how each one ends (CRLF, LF or CR), the odd ones in bold
 (`lineEndingsOnSave`), so a line just added shows the ending it will get. A
 file with one kind of ending has no such column: the status bar says which.
 
+**Edit > Select** (`cursors.*`, `src/ui/source/cursors.ts`) gives any of these
+texts several cursors, and what is typed, deleted or pasted goes in at each
+one. Select Next Match Too (Ctrl+D) starts with the word at the cursor and then
+adds the next place with the same characters. Select All Matches (Ctrl+Shift+L)
+takes them all. Add Cursor Above and Below (Ctrl+Alt+Up, Ctrl+Alt+Down) and Put
+a Cursor at Each Line End go by lines. A click with Alt or Ctrl adds a cursor, and
+Escape goes back to one. A whole name in code matches only whole names (`id`
+is not in `width`); Japanese, written without spaces, matches anywhere, and its
+words come from `Intl.Segmenter` (`src/core/source/occurrences.ts`). The cursor
+added last is the main one: the input of Japanese happens there, and the
+others follow it. The keys are the app's only while the keyboard is in the
+text (`resolveCursors`, `src/app/shortcuts.ts`); in a grid Ctrl+D fills down
+and Ctrl+Shift+L turns the header filters on. A text has at most
+10,000 cursors (`MAX_CURSORS`); beyond that the command changes nothing and
+names Find and Replace. CodeMirror's own way of making a change at each cursor
+takes time that grows with their square, 10 seconds for a key press with
+10,000; `src/ui/source/change-at-cursors.ts` puts one pass over them, a few
+tenths of a second, in its place. In a protected text the cursors only select, to copy from. The status
+bar says how many there are. Pasting as many lines as there are cursors gives
+each one a line.
+
+A drag with Alt selects a **rectangle**, the same columns of every line, with a
+cursor in each (`src/ui/source/rectangle.ts`); a click with Shift and Alt
+selects the one from the cursor to there, and Edit > Select > Turn Selection
+into Rectangle makes one of what is selected, by keyboard or on a phone. A
+full-width character counts as two columns, and so do the signs Japanese fonts
+draw as wide (`src/core/source/columns.ts`), as in the fixed columns of a log or
+a report. A character that the rectangle's edge cuts through goes to the side
+that has more of it. A line that ends before the rectangle is left out, so
+nothing is typed there, but a rectangle without a width has a cursor in every
+line, at the end of a shorter one. A drag stops at 10,000 lines.
+
 **Edit > Lines** (`lines.*`, `src/ui/source/line-edits.ts`) works on the whole
 lines of any of these texts, each time as one step of Undo. Moving (Alt+Up,
 Alt+Down), duplicating (Alt+Shift+Down) and deleting (Ctrl+Shift+K) take the
@@ -800,7 +832,8 @@ have. Sorting, Remove Duplicate Lines and Remove Spaces at Line Ends
 (`src/core/source/line-operations.ts`) take the lines selected, or every line
 when the selection stays within one, and say how many lines they changed. Lines
 sort as the rows of a column do in Data > Sort: numbers by value, then texts,
-blank lines last. As in Remove Duplicate Rows, blank lines are never
+blank lines last. With several cursors these take the lines from the first
+cursor to the last one, and the others the lines at each cursor. As in Remove Duplicate Rows, blank lines are never
 duplicates. The blanks removed at a line's end are the ones the marks above
 show there; in a Markdown text, two spaces that start a new line stay. The
 commands are greyed in a protected file, on a locked sheet and in the formatted
@@ -812,6 +845,24 @@ comments (CSS, HTML, XML, Markdown), one comment around the lines. Lines that
 are all comments already become plain ones, whichever of the language's marks
 they have. JSON, logs and plain text have no comments: there the command is
 greyed and says so, and Ctrl+/ opens Keyboard Shortcuts, as in a protected file.
+
+Insert Numbers… (`src/ui/dialogs/insert-numbers.ts`) puts a number at each
+cursor, in place of what is selected there, or with one selection over several
+lines at the start of each of them. The first one is typed as it goes in, with
+its zeros and the text around it (`001`, `No.1`), and its last number counts on
+from there (`src/core/source/numbering.ts`).
+
+How a text is indented, by tabs or by spaces and how many, comes from its own
+lines when it opens (`detectIndentation`, `src/core/source/indentation.ts`;
+YAML never by tabs, and a text that does not tell by tabs, JSON and YAML by two
+spaces). Tab, Shift+Tab, Enter, Backspace and Format Document go by it. Edit > Lines >
+Indentation… (`src/ui/dialogs/indentation.ts`), also opened from the status
+bar, changes it for as long as the file is open, and on request the lines that
+are indented already, as one step of Undo. Only text and JSON files offer
+that: in Markdown and YAML the columns of a list item's text have a meaning,
+and YAML has Format Document for it. How wide a tab is shown is no part of any
+file, so it is one choice for all of them, kept in this browser
+(`getTabWidth`), and can be made in a protected file.
 
 A JSON or YAML text also has a box on the bracket pair at the caret (a partner
 more than 256 K characters away is not looked for), and the first syntax
@@ -873,9 +924,11 @@ groups (design system D-55), left to right:
 
 - **The file:** its format, warnings, the filter and sort. A CSV
   file's encoding, delimiter and line endings are one chip ("UTF-8 · Comma
-  · CRLF") that opens File > Save with Options…; a text file's encoding
-  and line endings are plain text. Structure problems and unreadable
-  characters are always here.
+  · CRLF") that opens File > Save with Options…, and so are a text file's
+  encoding and line endings ("UTF-8 · LF"). Where the bar has no room for
+  the chip, the same lines under Details open it. How a text is indented is
+  a chip too ("Spaces: 4"), which opens Edit > Lines > Indentation….
+  Structure problems and unreadable characters are always here.
 - **The selection:** for a range of more than one cell, one figure as a
   chip — the sum until another is chosen. A click steps through sum,
   average, not blank, minimum and maximum and keeps the choice

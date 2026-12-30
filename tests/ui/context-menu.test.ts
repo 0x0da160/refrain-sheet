@@ -321,7 +321,7 @@ describe('closing restores focus without popping the mobile on-screen keyboard (
     ['gives the text back its caret with a mouse', false],
     ['leaves the text for a tap on a touch screen', true],
   ])('%s, from a menu opened over a code editor', (_, coarse) => {
-    const editor = new CodeEditor({ id: 'text', label: 'Text', indentUnit: '\t' });
+    const editor = new CodeEditor({ id: 'text', label: 'Text', indentation: { tabs: true, width: 4 } });
     const listeners = { addEventListener: vi.fn(), removeEventListener: vi.fn() };
     vi.stubGlobal('matchMedia', () => ({ matches: coarse, ...listeners }));
     document.body.append(editor.field);

@@ -1,19 +1,19 @@
 // SPDX-License-Identifier: MIT
 import type { NotifyPort, FileDialogsPort } from '../ports/ui-port';
-import { isCsv, isDelimitedFile, isWorkbook } from '../../core/editor-document';
+import { isCsv, isWorkbook } from '../../core/editor-document';
 import {
   saveTextFile,
   textFileBaseName,
-  textFileFormat,
   textFileSource,
   type TextFileFormat,
 } from '../../core/interchange/text-file';
 import { forEachIndexSliced } from '../../core/scheduler';
 import { RsfDocument, RSF_EXTENSION } from '../../core/rsf/document';
+import type { EncodingId } from '../../core/csv/encoding';
 import { KEEP_SAVE_OPTIONS, type SaveOptions } from '../../core/csv/serializer';
 import type { AppState, Tab } from '../state';
 import { defaultSheetName } from '../state/defaults';
-import { tableFormatOf } from '../table-format';
+import { hasSaveOptions, tableFormatOf } from '../table-format';
 import { editsToSave } from '../state/saved-edits';
 import {
   readFileStamp,
@@ -101,13 +101,13 @@ export class FileIoCommands {
     return this.opening.reopen(tab);
   }
 
-  /** File > Save with Options…: CSV and TSV only (an `.rsf` or `.jsonl` file has no options to choose). */
+  /** File > Save with Options…: for the files that have options to choose (`hasSaveOptions`). */
   async saveWithOptions(tab: Tab): Promise<void> {
-    if (!isDelimitedFile(tab.doc) || tableFormatOf(tab) === 'jsonl') {
+    if (!hasSaveOptions(tab)) {
       return;
     }
-    // Only a new CSV is named in the Save dialog; any other tab without a file downloads.
-    const namesFileInDialog = tab.neverSaved && saveFilePickerAvailable();
+    // A new CSV and a text file are named in the Save dialog; any other tab without a file downloads.
+    const namesFileInDialog = (tab.neverSaved || tab.textFile !== null) && saveFilePickerAvailable();
     const willDownload = tab.handle || namesFileInDialog ? null : t('save.downloadNote', { name: tab.name });
     const options = await this.ui.chooseSaveOptions(tab, willDownload);
     if (!options) {
@@ -136,7 +136,7 @@ export class FileIoCommands {
     if (tab.textFile) {
       const text = textFileSource(tab.doc, tab.textFile);
       if (text !== null) {
-        return this.saveTextFile(tab, tab.textFile, text);
+        return this.saveTextFile(tab, tab.textFile, text, options);
       }
       // A second worksheet (or a different kind) no longer fits the text
       // file. Save a new .rsf file instead; the original file is left as it
@@ -222,8 +222,9 @@ export class FileIoCommands {
 
   /**
    * Save a tab opened from a Markdown, JSON, YAML, or text file back into
-   * that file, copying the bytes of every line that was not edited. Characters a
-   * legacy encoding cannot hold are confirmed first, then written as numeric
+   * that file, copying the bytes of every line that was not edited, or in the
+   * encoding and line endings `options` ask for. Characters a legacy encoding
+   * cannot hold are confirmed first, then written as numeric
    * character references, as a CSV save does.
    *
    * A tab with no file handle — above all a new Markdown, JSON, YAML, or text
@@ -232,9 +233,14 @@ export class FileIoCommands {
    * overwrite it directly, as they do for a file that was opened. Only when
    * the browser has no such dialog is the file downloaded under the tab's name.
    */
-  private async saveTextFile(tab: Tab, format: TextFileFormat, text: string): Promise<boolean> {
-    const { unrepresentable, encode } = saveTextFile(text, format);
-    if (unrepresentable.length > 0 && !(await this.confirmTextLoss(format, unrepresentable))) {
+  private async saveTextFile(
+    tab: Tab,
+    format: TextFileFormat,
+    text: string,
+    options: SaveOptions,
+  ): Promise<boolean> {
+    const { encoding, unrepresentable, encode, written } = saveTextFile(text, format, options);
+    if (unrepresentable.length > 0 && !(await this.confirmTextLoss(encoding, unrepresentable))) {
       return false;
     }
     const isUnchanged = unchangedFromNow(tab);
@@ -249,15 +255,15 @@ export class FileIoCommands {
     if (!(await this.writeTabBytes(tab, bytes, acquired.handle)) || !isUnchanged()) {
       return false;
     }
-    tab.textFile = textFileFormat(format.kind, format.encoding, bytes);
+    tab.textFile = written(bytes);
     this.state.markTabSaved(tab);
     this.state.emit('tabs');
     return true;
   }
 
-  /** Asks before characters the file's encoding cannot hold are written as references. */
-  private confirmTextLoss(format: TextFileFormat, chars: string[]): Promise<boolean> {
-    return this.ui.confirmUnrepresentable(t(`encoding.${format.encoding}`), [{ row: 0, col: 0, chars }]);
+  /** Asks before characters the encoding cannot hold are written as references. */
+  private confirmTextLoss(encoding: EncodingId, chars: string[]): Promise<boolean> {
+    return this.ui.confirmUnrepresentable(t(`encoding.${encoding}`), { chars });
   }
 
   /** The kind of file a "save to a different file" picker offers for this tab. */
@@ -413,13 +419,12 @@ export class FileIoCommands {
     }
     const text = tab.textFile ? textFileSource(tab.doc, tab.textFile) : null;
     if (tab.textFile && text !== null) {
-      const { kind, encoding } = tab.textFile;
-      const { unrepresentable, encode } = saveTextFile(text, tab.textFile);
-      if (unrepresentable.length > 0 && !(await this.confirmTextLoss(tab.textFile, unrepresentable))) {
+      const { encoding, unrepresentable, encode, written } = saveTextFile(text, tab.textFile);
+      if (unrepresentable.length > 0 && !(await this.confirmTextLoss(encoding, unrepresentable))) {
         return null;
       }
       const bytes = encode();
-      const saved = (): void => void (tab.textFile = textFileFormat(kind, encoding, bytes));
+      const saved = (): void => void (tab.textFile = written(bytes));
       return { bytes, mimeType: 'text/plain', saved };
     }
     if (isWorkbook(tab.doc)) {

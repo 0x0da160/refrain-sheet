@@ -8,7 +8,7 @@ import { fileSystemAccessAvailable, pickFiles } from '../../file-access';
 import { getMaxFileSize } from '../../settings';
 import { printAreaToText } from '../../../core/workbook/print-area';
 import { t } from '../../i18n';
-import { tableFormatOf } from '../../table-format';
+import { hasSaveOptions, tableFormatOf } from '../../table-format';
 import { canHoldPrintArea, printAreaOf, selectionPrintArea, setPrintArea } from '../../state/print-area';
 import { hasGridSelection, oncePerPress, withTab, type CommandContext, type CommandSpec } from './types';
 
@@ -71,8 +71,7 @@ export const FILE_COMMANDS = {
   },
   'file.saveOptions': withTab(
     (ctx, tab) => ctx.parts.fileIo.saveWithOptions(tab),
-    // Encoding/EOL/BOM options; an .rsf or .jsonl file has nothing to choose.
-    (_, tab) => tableFormatOf(tab) === 'csv' || tableFormatOf(tab) === 'tsv',
+    (_, tab) => hasSaveOptions(tab),
   ),
   // The edited cells of a CSV file before and after, opened from the status
   // bar's edited-cells count. A new CSV has no original file to compare with.

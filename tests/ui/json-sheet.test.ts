@@ -155,6 +155,19 @@ describe('JsonSheetView', () => {
     expect(tab.doc.kind === 'rsf' ? tab.doc.activeSheet.jsonText : '').toBe(view.editor.text);
   });
 
+  it('formats with the indentation the text has, or the one chosen for it', async () => {
+    const { view, commands, state, tab, data } = setup();
+    state.editCell(tab, 0, 0, '{\n    "a": [1,2]\n}');
+    view.refresh();
+    view.editor.open(data.getValue(0, 0), 'json', data);
+    await commands.run('source.format');
+    expect(view.editor.text).toBe(JSON.stringify({ a: [1, 2] }, null, 4));
+
+    view.editor.changeIndentation({ tabs: true, width: 4 }, false);
+    await commands.run('source.format');
+    expect(view.editor.text).toBe(JSON.stringify({ a: [1, 2] }, null, '\t'));
+  });
+
   it('leaves invalid JSON untouched and reports the parse error via notify, without touching the document', async () => {
     const notify = vi.fn();
     const { view, commands, tab } = setup(stubUi({ notify }));

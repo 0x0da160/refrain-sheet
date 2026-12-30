@@ -8,9 +8,11 @@
  */
 import { selectText } from '../../support/text-layout';
 import { undo } from '@codemirror/commands';
+import { EditorSelection } from '@codemirror/state';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Commands, type CommandId } from '../../../src/app/commands';
 import { t } from '../../../src/app/i18n';
+import type { IndentationChoice } from '../../../src/app/ports/source-port';
 import { AppState } from '../../../src/app/state';
 import type { Dialogs } from '../../../src/ui/dialogs';
 import { createSurfaces } from '../../../src/ui/shell/surfaces';
@@ -54,7 +56,7 @@ function setup() {
     state.setReadOnly(state.activeTab!, false);
   };
   const said = (): unknown => vi.mocked(ui.notify).mock.lastCall?.[0];
-  return { state, commands, surfaces, open, said };
+  return { state, ui, commands, surfaces, open, said };
 }
 
 /** The text with `|` at each end of the selection, or at the caret. */
@@ -194,6 +196,123 @@ describe('removing duplicate lines and blanks at line ends', () => {
     expect(said()).toBe(t('lines.trimmedButBreaks', { n: 2, kept: 1 }));
     await commands.run('lines.trimEnds');
     expect(said()).toBe(t('lines.onlyBreaks', { kept: 1 }));
+  });
+});
+
+describe('inserting numbers', () => {
+  /** Opens `text`, selects `ranges` of it, and answers the dialog with as many letters as there are places. */
+  async function number(text: string, ranges: Array<[from: number, to: number]>) {
+    const page = setup();
+    await page.open('a.txt', text);
+    const { editor } = page.surfaces.textSheetView;
+    editor.view.dispatch({
+      selection: EditorSelection.create(ranges.map(([from, to]) => EditorSelection.range(from, to))),
+    });
+    vi.mocked(page.ui.chooseNumbers).mockImplementation(async ({ count }) =>
+      Array.from({ length: count }, (_, i) => 'xyz'[i]),
+    );
+    await page.commands.run('lines.numbers');
+    return { ...page, editor };
+  }
+
+  it('puts one at each cursor, in place of what is selected, as one step of Undo', async () => {
+    const { ui, editor } = await number('ab\ncd\n', [
+      [0, 1],
+      [4, 4],
+    ]);
+    expect(ui.chooseNumbers).toHaveBeenLastCalledWith({ count: 2, lineStarts: false });
+    expect(editor.text).toBe('xb\ncyd\n');
+    expect(editor.view.state.selection.ranges.map(({ from, to }) => [from, to])).toEqual([
+      [1, 1],
+      [5, 5],
+    ]);
+    undo(editor.view);
+    expect(editor.text).toBe('ab\ncd\n');
+  });
+
+  it('puts one before each line selected, but not one of which only the start is reached', async () => {
+    const { ui, editor } = await number('ab\n\ncd\nef', [[1, 7]]);
+    expect(ui.chooseNumbers).toHaveBeenLastCalledWith({ count: 3, lineStarts: true });
+    expect(editor.text).toBe('xab\ny\nzcd\nef');
+    expect(shown(editor)).toBe('xa|b\ny\nzcd\n|ef');
+  });
+
+  it('needs more than one place, and a text that can be changed', async () => {
+    const { ui, editor, state, commands, said } = await number('ab\ncd', [[0, 1]]);
+    expect(ui.chooseNumbers).not.toHaveBeenCalled();
+    expect(said()).toBe(t('numbers.onePlace'));
+    expect(editor.text).toBe('ab\ncd');
+    state.setReadOnly(state.activeTab!, true);
+    expect(commands.disabledReason('lines.numbers')).toBe(t('menu.source.readOnlyTooltip'));
+  });
+});
+
+describe('changing the indentation', () => {
+  const SPACES = { tabs: false, width: 2 };
+
+  /** Opens `text` and answers the dialog with `choice`. */
+  async function change(text: string, choice: IndentationChoice | null, name = 'a.txt') {
+    const page = setup();
+    await page.open(name, text);
+    vi.mocked(page.ui.chooseIndentation).mockResolvedValue(choice);
+    await page.commands.run('lines.indentation');
+    const view = name.endsWith('.md') ? page.surfaces.markdownSheetView : page.surfaces.textSheetView;
+    return { ...page, editor: view.editor };
+  }
+
+  it('asks with what the text has, and what can be done with it', async () => {
+    const { ui, state, commands } = await change('a\n    b\n    c\n', null);
+    expect(ui.chooseIndentation).toHaveBeenLastCalledWith({
+      current: { tabs: false, width: 4 },
+      kind: 'text',
+      readOnly: false,
+    });
+    state.setReadOnly(state.activeTab!, true);
+    await commands.run('lines.indentation');
+    expect(ui.chooseIndentation).toHaveBeenLastCalledWith(expect.objectContaining({ readOnly: true }));
+  });
+
+  it('indents by it from now on, and leaves the lines as they are', async () => {
+    const { editor, state, said } = await change('a\n    b\n', { indentation: SPACES, convert: false });
+    expect(editor.text).toBe('a\n    b\n');
+    expect(state.activeTab!.doc.isDirty).toBe(false);
+    expect(said()).toBeUndefined();
+    selectText(editor, 0);
+    press(editor, 'Tab', 9, {});
+    expect(editor.text).toBe('  a\n    b\n');
+  });
+
+  it('changes the lines too when asked, as one step of Undo, and says how many', async () => {
+    const text = 'a\n\tb\n\t\tc\n\n';
+    const { editor, said } = await change(text, { indentation: SPACES, convert: true });
+    expect(editor.text).toBe('a\n  b\n    c\n\n');
+    expect(said()).toBe(t('indentation.changed', { n: '2' }));
+    undo(editor.view);
+    expect(editor.text).toBe(text);
+  });
+
+  it('says so when no line needs it', async () => {
+    const { said } = await change('a\n  b\n', { indentation: SPACES, convert: true });
+    expect(said()).toBe(t('indentation.unchanged'));
+  });
+
+  it('is for a protected text too, but does not change its lines', async () => {
+    const { state, commands, editor } = await change('a\n\tb\n', null);
+    state.setReadOnly(state.activeTab!, true);
+    editor.changeIndentation({ tabs: true, width: 8 }, true);
+    expect(editor.text).toBe('a\n\tb\n');
+    expect(editor.view.state.tabSize).toBe(8);
+    expect(commands.isEnabled('lines.indentation')).toBe(true);
+  });
+
+  it('is not for a grid, or a Markdown text shown formatted', async () => {
+    const { commands, surfaces, open } = await change('a\n', null, 'a.md');
+    surfaces.markdownSheetView.setFormatted(false);
+    expect(commands.isEnabled('lines.indentation')).toBe(true);
+    surfaces.markdownSheetView.setFormatted(true);
+    expect(commands.disabledReason('lines.indentation')).toBe(t('menu.markdown.textViewTooltip'));
+    await open('a.csv', 'a,b\n');
+    expect(commands.disabledReason('lines.indentation')).toBe(t('lines.onlyTextTooltip'));
   });
 });
 

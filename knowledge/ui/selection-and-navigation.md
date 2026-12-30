@@ -91,7 +91,7 @@ falling back to 20 rows before the grid has a measurable height.
 
 ## Select All
 
-**Edit > Select All Cells** selects the **used range** of the active
+**Edit > Select > Select All Cells** selects the **used range** of the active
 document — the whole logical grid for a new RSF document, or a clear
 no-data message for an empty CSV. **Ctrl+A / Cmd+A** triggers the same
 command, but **only while the grid itself has focus**: inside text fields,

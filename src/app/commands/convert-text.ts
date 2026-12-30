@@ -51,7 +51,7 @@ export async function convertText(
 
 /** What `options` would change, writing nothing; null once `stop` says that nobody waits for it. */
 async function count(
-  { firstLine, lines }: TextParts,
+  { lines, lineNumber }: TextParts,
   options: CleanUpOptions,
   stop: () => boolean,
 ): Promise<CleanUpPreview | null> {
@@ -68,7 +68,7 @@ async function count(
       if (after !== lines[i]) {
         changes += 1;
         if (sample.length < SAMPLE_SIZE) {
-          sample.push({ cell: number(firstLine + i), ...aroundChange(lines[i], after) });
+          sample.push({ cell: number(lineNumber(i)), ...aroundChange(lines[i], after) });
         }
       }
     },

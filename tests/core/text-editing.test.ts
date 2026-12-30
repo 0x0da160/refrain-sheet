@@ -2,12 +2,11 @@
 /** Pure line-editing operations behind the worksheet source editors (`src/core/text-editing.ts`). */
 import { describe, expect, it } from 'vitest';
 import {
-  indentLines,
+  indentStepBefore,
   insertAtSelection,
   newlineForData,
   newlineKeepingIndent,
-  outdentLines,
-  selectionSpansLines,
+  outdentWidth,
   type TextEdit,
 } from '../../src/core/text-editing';
 
@@ -22,39 +21,20 @@ describe('text editing', () => {
     expect([edit.selectionStart, edit.selectionEnd]).toEqual([2, 2]);
   });
 
-  it('detects a selection that spans lines', () => {
-    expect(selectionSpansLines('a\nb', 0, 3)).toBe(true);
-    expect(selectionSpansLines('a\nb', 0, 1)).toBe(false);
+  it('takes one step of indentation from a line: a tab, or its spaces up to the width', () => {
+    expect(outdentWidth('\t\tone', 4)).toBe(1);
+    expect(outdentWidth('      two', 4)).toBe(4);
+    expect(outdentWidth('  three', 4)).toBe(2);
+    expect(outdentWidth('four', 4)).toBe(0);
   });
 
-  it('indents every selected line and keeps them selected', () => {
-    const text = 'one\ntwo\nthree';
-    const edit = indentLines(text, 1, 6, '  ');
-    expect(apply(text, edit)).toBe('  one\n  two\nthree');
-    expect([edit.selectionStart, edit.selectionEnd]).toEqual([3, 10]);
-  });
-
-  it('does not indent the line a whole-line selection ends at the start of', () => {
-    const text = 'one\ntwo\nthree';
-    expect(apply(text, indentLines(text, 0, 8, '\t'))).toBe('\tone\n\ttwo\nthree');
-  });
-
-  it('outdents a tab or up to one indent of spaces per line', () => {
-    const text = '\tone\n   two\nthree';
-    const edit = outdentLines(text, 0, text.length, '  ')!;
-    expect(apply(text, edit)).toBe('one\n two\nthree');
-    expect([edit.selectionStart, edit.selectionEnd]).toEqual([0, 14]);
-  });
-
-  it('outdents up to four spaces under a tab indent unit, keeping the caret on its character', () => {
-    const text = '      x';
-    const edit = outdentLines(text, 6, 6, '\t')!;
-    expect(apply(text, edit)).toBe('  x');
-    expect(edit.selectionStart).toBe(2);
-  });
-
-  it('returns null when nothing is indented', () => {
-    expect(outdentLines('a\nb', 0, 3, '\t')).toBeNull();
+  it('takes back a whole step of the spaces a line starts with', () => {
+    expect(indentStepBefore('        ', 4)).toBe(4);
+    expect(indentStepBefore('      ', 4)).toBe(2);
+    expect(indentStepBefore('  ', 4)).toBe(2);
+    expect(indentStepBefore('', 4)).toBe(0);
+    expect(indentStepBefore('\t  ', 4)).toBe(0);
+    expect(indentStepBefore('  a ', 4)).toBe(0);
   });
 
   it('keeps the current line indentation on a new line', () => {

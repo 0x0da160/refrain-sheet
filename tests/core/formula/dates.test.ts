@@ -288,9 +288,10 @@ describe('the workbook timezone', () => {
     expect(doc.timezone).toBe(before);
     doc.setTimezone(before);
     expect(doc.timezone).toBe(before);
+    expect(doc.isDirty).toBe(false);
   });
 
-  it('shifts TODAY()/NOW() to the stored zone and recalculates without dirtying the document', () => {
+  it('shifts TODAY()/NOW() to the stored zone, recalculates, and marks the document dirty', () => {
     vi.useFakeTimers();
     // 2026-01-01T23:00:00Z: still Jan 1 in UTC, already Jan 2 in Asia/Tokyo (UTC+9).
     vi.setSystemTime(Date.UTC(2026, 0, 1, 23, 0, 0));
@@ -303,7 +304,7 @@ describe('the workbook timezone', () => {
     doc.markSaved();
     doc.setTimezone('Asia/Tokyo');
     expect(doc.timezone).toBe('Asia/Tokyo');
-    expect(doc.isDirty).toBe(false); // changes no cell input, like Recalculate
+    expect(doc.isDirty).toBe(true); // the zone is stored in the file
     const tokyoToday = partsToSerial(2026, 0 + 1, 2);
     expect(Number(doc.getDisplayValue(0, 0))).toBe(tokyoToday);
   });
@@ -342,7 +343,7 @@ describe('the workbook display language', () => {
     expect(doc.isDirty).toBe(false);
   });
 
-  it("changes TEXT()'s ddd/dddd output and recalculates without dirtying the document", () => {
+  it("changes TEXT()'s ddd/dddd output, recalculates, and marks the document dirty", () => {
     const doc = RsfDocument.empty('t.rsf', 2, 2);
     doc.setCell(0, 0, '=TEXT(DATE(2026,7,25),"dddd")'); // a Saturday
     expect(doc.getDisplayValue(0, 0)).toBe('Saturday');
@@ -350,7 +351,7 @@ describe('the workbook display language', () => {
     doc.markSaved();
     doc.setDisplayLanguage('ja');
     expect(doc.displayLanguage).toBe('ja');
-    expect(doc.isDirty).toBe(false); // changes no cell input, like Recalculate/setTimezone
+    expect(doc.isDirty).toBe(true); // the language is stored in the file
     expect(doc.getDisplayValue(0, 0)).toBe('土曜日');
   });
 

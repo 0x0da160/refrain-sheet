@@ -510,7 +510,11 @@ A date is a **number**, not a separate kind of value:
   (**File > This File > Timezone…**; a new workbook defaults to the browser's local
   zone), so a `.rsf` file still computes the same `TODAY()`/`NOW()`
   wherever it is opened — the timezone travels with the file. Changing it
-  recalculates the workbook immediately. A file saved before this setting
+  recalculates the workbook immediately, is not an undoable step, and waits
+  to be saved like an edit. An `.xlsx` file and a text file have no place for
+  it: the app uses the new timezone until the file is closed, which the dialog
+  says, and does not count the change as unsaved (`changeSetting` in
+  `src/app/commands/catalog/sheet.ts`). A file saved before this setting
   existed has no stored timezone and defaults to UTC, its original
   behavior. `TODAY()`/`NOW()` are volatile: they change only when the
   workbook is edited or **Data > Recalculate** is chosen — there is
@@ -540,10 +544,11 @@ A date is a **number**, not a separate kind of value:
 - **`ddd`/`dddd` render in the workbook's own stored display language**
   (**File > This File > Date and Weekday Language…**; a new workbook defaults to the
   application's current menu language), not the opening machine's UI
-  language, for the same reproducibility reason as the timezone above. It
-  is independent of the application's own English/日本語 menu-language
-  toggle. A file saved before this setting existed has no stored display
-  language and defaults to English.
+  language, for the same reproducibility reason as the timezone above. A
+  change is saved, or lost on closing, as one of the timezone is. It is
+  independent of the application's own English/日本語 menu-language toggle.
+  A file saved before this setting existed has no stored display language
+  and defaults to English.
 - `DATE` rolls month and day overflow into neighbouring months and years,
   so `DATE(2020, 3, 0)` is 29 February 2020 and `DATE(2020, 13, 1)` is
   1 January 2021. A year of 0–1899 means 1900 + year.

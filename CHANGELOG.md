@@ -68,6 +68,8 @@ really is internal, rather than inventing an entry to satisfy it.
 
 - The logotype on the home screen follows a theme chosen in Settings at once. Before, it kept the colours of the theme before it, so that the name could not be read after a change from light to dark or back.
   - ja: 設定でテーマを変えると、ホーム画面のロゴの色もすぐに切り替わるようにしました。以前は変更前のテーマの色のまま残り、ライトとダークを切り替えるとロゴの文字が読めなくなっていました。
+- Changing the timezone, or the date and weekday language, of an RSF file in **File > This File** counts as an unsaved change, so the app asks before you close the file. Before, the setting was lost without a question. XLSX, text, Markdown, JSON and YAML files cannot store these settings, and the dialogs say so.
+  - ja: 「ファイル > このファイル」の「タイムゾーン…」と「日付と曜日の言語…」でRSFファイルの設定を変えると、未保存の変更として扱い、閉じる前に確認するようにしました。以前は確認なしで設定が消えていました。XLSX・テキスト・Markdown・JSON・YAMLのファイルにはこれらの設定を保存できないため、設定を変える画面にそのことを表示します。
 
 ## [0.15.2] - 2026-12-30
 

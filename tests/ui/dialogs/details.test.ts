@@ -3,8 +3,9 @@
 /**
  * Small dialog and panel behaviors: the conditional format panel says what
  * is missing only after a change, the Number Format panel starts with the
- * display language's currency, and a confirmation with three buttons opens
- * at medium width so they fit one row (D-50).
+ * display language's currency, a confirmation with three buttons opens
+ * at medium width so they fit one row (D-50), and a setting of the file that
+ * its format cannot hold says so without being unfolded.
  */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { getLocale, setLocale, t } from '../../../src/app/i18n';
@@ -65,6 +66,30 @@ describe('dialog and panel details', () => {
     dialog.close();
     await promise;
   });
+
+  it.each([
+    ['timezone', (d: Dialogs, lostIn: 'xlsx' | 'text' | null) => d.chooseTimezone('UTC', lostIn)],
+    [
+      'displayLanguage',
+      (d: Dialogs, lostIn: 'xlsx' | 'text' | null) => d.chooseDisplayLanguage('en', lostIn),
+    ],
+  ] as const)(
+    'says at once that closing the file loses its %s, and folds that the file keeps it',
+    (name, open) => {
+      for (const lostIn of ['xlsx', 'text', null] as const) {
+        void open(new Dialogs(), lostIn);
+        const dialog = document.querySelector<HTMLDialogElement>('dialog[open]')!;
+        const inView = dialog.querySelector('.callout-warning .callout-body')?.textContent;
+        const folded = dialog.querySelector('details.dialog-help .dialog-note')?.textContent;
+        expect([inView, folded]).toEqual(
+          lostIn
+            ? [t(`dialog.fileSetting.lost.${lostIn}`), undefined]
+            : [undefined, t(`dialog.${name}.help`)],
+        );
+        dialog.remove();
+      }
+    },
+  );
 
   it.each([
     ['en', '$'],

@@ -134,7 +134,7 @@ describe('a long list of choices', () => {
 
 describe('the time zone list', () => {
   it('finds a zone by its offset, its name, and the city in the reader’s language', async () => {
-    const chosen = new Dialogs().chooseTimezone('UTC');
+    const chosen = new Dialogs().chooseTimezone('UTC', null);
     document.querySelector<HTMLButtonElement>('.searchable-select-button')!.click();
     for (const query of ['tokyo', 'Japan', 'osaka']) {
       search(query);

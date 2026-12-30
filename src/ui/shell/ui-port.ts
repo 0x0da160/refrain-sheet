@@ -140,8 +140,8 @@ export function createUiPort({
     chooseFilesToCompare: (input) => chooseFilesToCompare(input),
     showPivot: (input) => dialogs.showPivot(input),
     chooseSettings: (current) => dialogs.chooseSettings(current),
-    chooseTimezone: (current) => dialogs.chooseTimezone(current),
-    chooseDisplayLanguage: (current) => dialogs.chooseDisplayLanguage(current),
+    chooseTimezone: (current, lostIn) => dialogs.chooseTimezone(current, lostIn),
+    chooseDisplayLanguage: (current, lostIn) => dialogs.chooseDisplayLanguage(current, lostIn),
     chooseVersionHistory: (current, maxOverride, history) =>
       dialogs.chooseVersionHistory(current, maxOverride, history),
     confirmHistoryCapExceeded: (name, max) => dialogs.confirmHistoryCapExceeded(name, max),

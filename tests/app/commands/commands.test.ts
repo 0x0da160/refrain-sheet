@@ -716,7 +716,7 @@ describe('sheet timezone command', () => {
     if (tab.doc.kind !== 'rsf') throw new Error('expected an RSF document');
     const before = tab.doc.timezone;
     await commands.run('sheet.timezone');
-    expect(ui.chooseTimezone).toHaveBeenCalledWith(before);
+    expect(ui.chooseTimezone).toHaveBeenCalledWith(before, null);
     expect(tab.doc.timezone).toBe('Asia/Tokyo');
     expect(ui.notify).toHaveBeenCalledWith(expect.stringContaining('Asia/Tokyo'), 'info');
   });
@@ -751,7 +751,7 @@ describe('sheet display language command', () => {
     if (tab.doc.kind !== 'rsf') throw new Error('expected an RSF document');
     const before = tab.doc.displayLanguage;
     await commands.run('sheet.displayLanguage');
-    expect(ui.chooseDisplayLanguage).toHaveBeenCalledWith(before);
+    expect(ui.chooseDisplayLanguage).toHaveBeenCalledWith(before, null);
     expect(tab.doc.displayLanguage).toBe('ja');
     expect(ui.notify).toHaveBeenCalledWith(expect.any(String), 'info');
   });

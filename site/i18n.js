@@ -386,7 +386,7 @@ export const I18N = {
       '開けます。「データ > JSONを表として読み込む…」か、ホーム画面のボタンから選びます。読み込めるのは、1行分のデータを { } に書き、それを [ ] の中に並べたJSONファイルです。キーの名前が1行目の見出しになります。元のJSONファイルは変更せず、新しいRSFスプレッドシートとして開きます。読み込めない形とその直し方は、「ヘルプ > 表として読み込めるJSON」で確かめられます。JSONのテキストのまま開いて編集することもできます。',
     'faq.q6': 'CSVのまま数式や色を付けられますか？',
     'faq.a6':
-      'CSVのままでは、数式や書式（太字・色・罫線など）は使えません。数式や書式はRSFスプレッドシートの機能で、使うときはRSFに変換します。確認なしに変換することはありません。並べ替え・フィルター・ピボットテーブル、「値を整える」、行の削除と重複する行の削除は、CSVのままでも使えます。変換しても元のCSVファイルは変更されず、書式設定はセルの値・数式の結果・CSVの書き出しを変えません。',
+      'CSVのままでは、数式や書式（太字・色・罫線など）は使えません。使うときは、RSFスプレッドシートに変換します。確認なしに変換することはありません。並べ替え・フィルター・ピボットテーブル、「値を整える」、行の削除と重複する行の削除は、CSVのままでも使えます。変換しても元のCSVファイルは変更されず、書式設定はセルの値・数式の結果・CSVの書き出しを変えません。',
     'faq.q17': 'RSFファイルとは何ですか？',
     'faq.a17':
       'Refrain Sheetの表計算ファイルの形式（Refrain Sheet Format、拡張子は.rsf）です。数式、複数のシート、セルの書式、グラフや画像、バージョン履歴を1つのファイルに保存します。CSVで数式や書式を使いたいときはRSFに変換し、元のCSVファイルはそのまま残ります。パスワードで暗号化して保存することもできます。中身はZstandardで圧縮したJSONで、仕様はGitHubで公開しています。',
@@ -1096,7 +1096,7 @@ export const I18N = {
       'Yes. Choose Data > Import JSON as Table…, or the button on the home screen. The file must be a list in [ ] with the data of each row in { }. The names of the keys become the headings in row 1. The original JSON file is not changed; the table opens as a new RSF spreadsheet. Help > JSON That Opens as a Table shows which shapes do not work and how to fix them. You can also open a JSON file as text and edit it as it is.',
     'faq.q6': 'Can I add formulas or colors while keeping the file a CSV?',
     'faq.a6':
-      'Formulas and formatting (bold, color, borders) need an RSF spreadsheet, and you convert to RSF explicitly when you want them. Sorting, filtering, pivot tables, Clean Up Values, and deleting rows or duplicate rows work on a CSV as it is. Converting does not change the original CSV file, and formatting never changes a cell’s value, formula results or CSV export.',
+      'Not in the CSV itself. To use formulas and formatting (bold, color, borders), you convert it to an RSF spreadsheet, and the app always asks before it does. Sorting, filtering, pivot tables, Clean Up Values, and deleting rows or duplicate rows work on a CSV as it is. Converting does not change the original CSV file, and formatting never changes a cell’s value, formula results or CSV export.',
     'faq.q17': 'What is an RSF file?',
     'faq.a17':
       'RSF (Refrain Sheet Format, with the .rsf extension) is Refrain Sheet’s spreadsheet file format. One file holds formulas, multiple sheets, cell formatting, charts and pictures, and version history. To use formulas or formatting with a CSV file, you convert it to RSF, and the original CSV file stays as it was. An RSF file can also be saved encrypted with a password. Inside, it is JSON compressed with Zstandard, and the specification is published on GitHub.',

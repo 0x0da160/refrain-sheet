@@ -481,14 +481,15 @@ export class FileIoCommands {
     return this.exporting.exportSheetText(tab);
   }
 
-  async closeTab(tab: Tab): Promise<void> {
+  /** Close a tab, asking first about unsaved changes. `save` saves it to where it came from, as File > Save does. */
+  async closeTab(tab: Tab, save: () => Promise<boolean>): Promise<void> {
     if (tab.doc.isDirty) {
       const choice = await this.ui.confirmUnsaved([tab.name]);
       if (choice === 'cancel') {
         return;
       }
       if (choice === 'save') {
-        const saved = await this.save(tab, KEEP_SAVE_OPTIONS);
+        const saved = await save();
         if (!saved) {
           return;
         }

@@ -422,15 +422,14 @@ export interface FileDialogsPort extends ExportDialogsPort {
    */
   chooseXlsxSave(question: XlsxSaveQuestion): Promise<'xlsx' | 'rsf' | null>;
   /**
-   * Warn that saving now will drop the oldest recorded version-history
-   * snapshot because this file's retained-snapshot cap (`max`) has been
-   * reached (Sheet ▸ File Version History…), shown before the save happens.
-   * Carries a "don't show again" checkbox (default off) whose choice is
-   * persisted locally (`app/settings.ts`'s `setSuppressHistoryCapWarning`),
+   * Ask before a save that will drop the oldest `dropped` recorded versions,
+   * because this file keeps `max` at most (File ▸ This File ▸ File Version
+   * History…). Carries a "don't ask again" checkbox (default off) whose choice
+   * is persisted locally (`app/settings.ts`'s `setSuppressHistoryCapWarning`),
    * never written into the file. Resolves true to proceed with the save,
    * false to cancel it.
    */
-  confirmHistoryCapExceeded(name: string, max: number): Promise<boolean>;
+  confirmHistoryCapExceeded(name: string, max: number, dropped: number): Promise<boolean>;
 }
 
 /** Paste, Flash Fill, range moves, replace-all and Go to Cell. */

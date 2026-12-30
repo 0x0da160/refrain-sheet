@@ -7,6 +7,7 @@ import { isCsv, workbookOf } from '../../../core/editor-document';
 import { textFileSource } from '../../../core/interchange/text-file';
 import type { MarkdownTableEdit } from '../../../core/markdown/table-edit';
 import type { RsfDocument } from '../../../core/rsf/document';
+import type { RsfHistorySnapshot } from '../../../core/rsf/history';
 import { formatDateTime, t } from '../../i18n';
 import type { FormatWithoutSettings } from '../../ports/ui-port';
 import type { Tab } from '../../state';
@@ -141,14 +142,35 @@ async function chooseDisplayLanguage(ctx: CommandContext, tab: Tab, doc: RsfDocu
   }
 }
 
-/** Sheet ▸ File Version History…: restore a snapshot, or change the per-file settings. */
+/** Why the file of `tab` has no version history, which only an .rsf file has a place for; null when it can have one. */
+function versionsBlocked(tab: Tab): string | null {
+  const format = isCsv(tab.doc) ? 'csv' : formatWithoutSettings(tab);
+  // Only a file of cells can be converted to one.
+  return format && t(`menu.versionHistory.${format === 'text' ? 'textTooltip' : 'convertTooltip'}`);
+}
+
+/** A command on the versions of the active tab's file. */
+function forVersions(
+  run: (ctx: CommandContext, tab: Tab, doc: RsfDocument) => unknown,
+  enabled?: (doc: RsfDocument) => boolean,
+): CommandSpec {
+  return {
+    ...forWorkbook(run, (doc, tab) => versionsBlocked(tab) === null && (enabled?.(doc) ?? true)),
+    disabledReason: ({ tab }) => tab && versionsBlocked(tab),
+  };
+}
+
+/** File ▸ This File ▸ File Version History…: restore a snapshot, or change the per-file settings. */
 async function versionHistory(ctx: CommandContext, tab: Tab, doc: RsfDocument): Promise<void> {
-  const choice = await ctx.ui.chooseVersionHistory(doc.historyEnabled, doc.historyMaxOverride, doc.history);
+  // The panel stays open beside the sheet, so a save can change the list
+  // before a version is picked: what is picked is one of those it shows.
+  const { history } = doc;
+  const choice = await ctx.ui.chooseVersionHistory(doc.historyEnabled, doc.historyMaxOverride, history);
   if (!choice) {
     return;
   }
   if (choice.kind === 'restore') {
-    await restoreVersion(ctx, tab, doc, choice.index);
+    await restoreVersion(ctx, tab, doc, history[choice.index]);
     return;
   }
   const enabledChanged = choice.enabled !== doc.historyEnabled;
@@ -174,11 +196,12 @@ async function versionHistory(ctx: CommandContext, tab: Tab, doc: RsfDocument): 
   ctx.ui.notify(t(key), 'info');
 }
 
-async function restoreVersion(ctx: CommandContext, tab: Tab, doc: RsfDocument, index: number): Promise<void> {
-  const snapshot = doc.history[index];
-  if (!snapshot) {
-    return;
-  }
+async function restoreVersion(
+  ctx: CommandContext,
+  tab: Tab,
+  doc: RsfDocument,
+  snapshot: RsfHistorySnapshot,
+): Promise<void> {
   const when = formatDateTime(snapshot.timestamp);
   const ok = await ctx.ui.confirm(
     t('dialog.restoreVersion.title'),
@@ -193,7 +216,7 @@ async function restoreVersion(ctx: CommandContext, tab: Tab, doc: RsfDocument, i
   // and the tab's existing undo/redo entries describe edits to the content
   // this call just replaced, so they are cleared rather than left to
   // (mis)apply against the restored content.
-  if (doc.restoreFromSnapshot(index)) {
+  if (doc.restoreFromSnapshot(snapshot)) {
     tab.history.clear();
     // Links to CSV tabs are forgotten. A link saved with a worksheet describes the
     // restored content, and an update checks that before it writes.
@@ -350,10 +373,8 @@ export const SHEET_COMMANDS = {
   // TEXT()'s ddd/dddd tokens, which only a spreadsheet document evaluates.
   'sheet.timezone': forWorkbook(chooseTimezone),
   'sheet.displayLanguage': forWorkbook(chooseDisplayLanguage),
-  // Version history is an RSF-only, per-file setting; a plain CSV or an
-  // .xlsx file has no container to record snapshots in.
-  'sheet.versionHistory': forWorkbook(versionHistory, (_, tab) => !tab.xlsx),
-  'sheet.clearVersionHistory': forWorkbook(clearVersionHistory, (doc) => doc.history.length > 0),
+  'sheet.versionHistory': forVersions(versionHistory),
+  'sheet.clearVersionHistory': forVersions(clearVersionHistory, (doc) => doc.history.length > 0),
   'sheet.exportCsv': withTab(
     (ctx, tab) => ctx.commands.exportCsv(tab),
     // A CSV file is already one; a TSV or JSONL file is not.

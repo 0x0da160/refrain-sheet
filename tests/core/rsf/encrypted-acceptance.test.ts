@@ -215,7 +215,7 @@ describe('an encrypted .rsf file with the required sections in it', () => {
     const reopened = loadOrThrow(opened.plain);
     expect(reopened.sheets[0].objects.map((item) => item.id)).toEqual(['obj-logo', 'obj-chart', 'obj-box']);
     expect(reopened.images.get('img-logo')).toBeDefined();
-    expect(reopened.restoreFromSnapshot(0)).toBe(true);
+    expect(reopened.restoreFromSnapshot(reopened.history[0])).toBe(true);
     expect(reopened.sheets[0].getValue(0, 1)).toBe(MARK.history);
   });
 

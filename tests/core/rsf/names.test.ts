@@ -45,7 +45,7 @@ describe('defined names in the file', () => {
     doc.setNames([]);
     doc.toBytes();
     expect(doc.getDisplayValue(0, 0)).toBe('#NAME?');
-    expect(doc.restoreFromSnapshot(0)).toBe(true);
+    expect(doc.restoreFromSnapshot(doc.history[0])).toBe(true);
     expect(doc.getDisplayValue(0, 0)).toBe('1');
   });
 

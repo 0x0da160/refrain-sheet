@@ -3,7 +3,7 @@
 /**
  * Help, Keyboard Shortcuts, Formula Help, Terms and How It Works and File Version History open as
  * side panels beside the sheet (design system D-46): each only once at a time, Version History
- * answering through its Save Settings and Restore buttons.
+ * answering through its Apply Settings and Restore buttons.
  */
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getLocale, LOCALES, setLocale, t } from '../../../src/app/i18n';
@@ -315,7 +315,7 @@ describe('JSON That Opens as a Table panel', () => {
 describe('File Version History panel', () => {
   const snapshot = new RsfHistorySnapshot(Date.UTC(2026, 0, 1), {});
 
-  it('saves the settings with Save Settings and closes', async () => {
+  it('answers with the settings on Apply Settings and closes', async () => {
     const result = new Dialogs().chooseVersionHistory(false, undefined, [snapshot]);
     const panel = panels()[0];
     const checkbox = panel.querySelector<HTMLInputElement>('.form-check input[type="checkbox"]')!;

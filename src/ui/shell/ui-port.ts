@@ -144,7 +144,7 @@ export function createUiPort({
     chooseDisplayLanguage: (current, lostIn) => dialogs.chooseDisplayLanguage(current, lostIn),
     chooseVersionHistory: (current, maxOverride, history) =>
       dialogs.chooseVersionHistory(current, maxOverride, history),
-    confirmHistoryCapExceeded: (name, max) => dialogs.confirmHistoryCapExceeded(name, max),
+    confirmHistoryCapExceeded: (name, max, dropped) => dialogs.confirmHistoryCapExceeded(name, max, dropped),
     chooseTextColor: (current) => dialogs.chooseTextColor(current),
     chooseBackgroundColor: (current) => dialogs.chooseBackgroundColor(current),
     chooseBorders: (current, currentLineStyle, currentWidth, onApply) =>

@@ -9,6 +9,7 @@ import type { CsvExportOptions, CsvLineEnding } from '../../core/interchange/csv
 import { ENCODING_IDS, WRITTEN_ENCODING_IDS, type EncodingId } from '../../core/csv/encoding';
 import { OPEN_AS_KINDS, type OpenAsKind } from '../../core/interchange/open-kind';
 import { cellLabel } from '../../core/formula';
+import { MAX_RSF_HISTORY_SNAPSHOTS } from '../../core/rsf/codec';
 import { checkNewRsfPassword, PASSWORD_MIN_CHARACTERS } from '../../core/rsf/encryption';
 import { setSuppressHistoryCapWarning } from '../../app/settings';
 import { storageSharedWithOtherLocalFiles } from '../../app/storage';
@@ -412,22 +413,26 @@ export class FileIoDialogs {
   }
 
   /**
-   * Warn, before a save actually happens, that saving now will drop the
-   * oldest recorded version-history snapshot because this file's
-   * retained-snapshot cap (`max`) has been reached. The "don't show again"
-   * checkbox defaults off; when checked and the save is confirmed, the
-   * suppression is persisted locally so future saves (of any file, in this
-   * browser) skip the warning until re-enabled from Sheet ▸ File Version
-   * History…'s own settings are changed again — it is a browser preference,
-   * never written into the file.
+   * Ask, before a save actually happens, whether it may drop the oldest
+   * `dropped` recorded versions, because this file keeps `max` at most. The
+   * "don't ask again" checkbox defaults off; when checked and the save is
+   * confirmed, future saves (of any file, in this browser) drop versions
+   * without asking. It is a browser preference, never written into the file,
+   * and nothing in the app turns the question on again.
    */
-  confirmHistoryCapExceeded(name: string, max: number): Promise<boolean> {
+  confirmHistoryCapExceeded(name: string, max: number, dropped: number): Promise<boolean> {
     return openDialog(t('dialog.historyCapExceeded.title'), false, (body, buttons, close) => {
-      body.append(el('p', { text: t('dialog.historyCapExceeded.message', { name, max }) }));
+      body.append(el('p', { text: t('dialog.historyCapExceeded.message', { name, max, n: dropped }) }));
+      if (max < MAX_RSF_HISTORY_SNAPSHOTS) {
+        body.append(tFormattedParagraph('dialog.historyCapExceeded.where'));
+      }
       const checkbox = el('input', {
         attrs: { type: 'checkbox', id: 'history-cap-exceeded-suppress' },
       }) as HTMLInputElement;
-      body.append(formCheck(checkbox, t('dialog.historyCapExceeded.suppress')));
+      body.append(
+        formCheck(checkbox, t('dialog.historyCapExceeded.suppress')),
+        el('p', { className: 'dialog-note', text: t('dialog.historyCapExceeded.suppressNote') }),
+      );
       buttons.append(
         dialogButton(t('dialog.historyCapExceeded.cancel'), false, true, () => close(false)),
         dialogButton(t('dialog.historyCapExceeded.ok'), true, false, () => {

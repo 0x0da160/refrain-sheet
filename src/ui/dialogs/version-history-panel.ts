@@ -22,7 +22,7 @@ import { textButton } from '../components/button';
 type CapMode = 'default' | 'custom' | 'unlimited';
 
 /**
- * Save Settings closes the panel with `{ kind: 'save' }`; Restore closes it
+ * Apply Settings closes the panel with `{ kind: 'save' }`; Restore closes it
  * with `{ kind: 'restore' }` at once, and the caller confirms and performs
  * the restore, a separate and more consequential decision. Closing with ×
  * or Escape resolves null: nothing changes. Preview opens the version
@@ -61,7 +61,7 @@ export function chooseVersionHistoryPanel(
   );
 }
 
-/** The kept-versions cap: default / an explicit number / unlimited. */
+/** The kept-versions cap: default / an explicit number / as many as a file can have. */
 function capChoices(maxOverride: number | null | undefined): {
   element: HTMLElement;
   read: () => number | null | undefined;
@@ -101,7 +101,7 @@ function capChoices(maxOverride: number | null | undefined): {
       formCheck(customRadio, t('dialog.versionHistory.maxCustom')),
       customInput,
     ]),
-    formCheck(unlimitedRadio, t('dialog.versionHistory.maxUnlimited')),
+    formCheck(unlimitedRadio, t('dialog.versionHistory.maxUnlimited', { n: MAX_RSF_HISTORY_SNAPSHOTS })),
   ]);
   const read = (): number | null | undefined => {
     if (unlimitedRadio.checked) {
@@ -120,8 +120,7 @@ function capChoices(maxOverride: number | null | undefined): {
 
 /**
  * The kept versions, newest first, each with Preview and Restore. `index`
- * still refers to the caller's oldest-first `history`, which is what
- * `restoreFromSnapshot` and the caller's confirmation expect.
+ * still refers to the caller's oldest-first `history`.
  */
 function versionList(history: readonly RsfHistorySnapshot[], restore: (index: number) => void): HTMLElement {
   if (history.length === 0) {

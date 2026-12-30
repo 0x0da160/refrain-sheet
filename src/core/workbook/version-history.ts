@@ -31,10 +31,10 @@ export class VersionHistory {
   /**
    * Per-file override of the retained-snapshot cap. `undefined` uses the
    * default ({@link DEFAULT_HISTORY_SNAPSHOT_LIMIT} — every new workbook and
-   * every file saved before this setting existed); `null` means "unlimited"
-   * (still bounded by the hard technical ceiling {@link MAX_RSF_HISTORY_SNAPSHOTS}
-   * to keep worst-case file growth and decode cost bounded); a number is an
-   * explicit cap. See {@link effectiveMax}.
+   * every file saved before this setting existed); `null` means as many as a
+   * file can have ({@link MAX_RSF_HISTORY_SNAPSHOTS}, which keeps worst-case
+   * file growth and decode cost bounded); a number is an explicit cap. See
+   * {@link effectiveMax}.
    */
   private maxOverrideValue: number | null | undefined;
 
@@ -72,23 +72,11 @@ export class VersionHistory {
   /**
    * The retained-snapshot cap the next save actually enforces: the per-file
    * override, or {@link DEFAULT_HISTORY_SNAPSHOT_LIMIT} when none is set.
-   * `null` means unlimited (still bounded by {@link MAX_RSF_HISTORY_SNAPSHOTS}).
    */
-  get effectiveMax(): number | null {
-    return this.maxOverrideValue === undefined ? DEFAULT_HISTORY_SNAPSHOT_LIMIT : this.maxOverrideValue;
-  }
-
-  /**
-   * True when the next successful save will drop the oldest recorded
-   * snapshot to stay within the retained cap. Always false when history is
-   * off or the cap is unlimited, since neither ever drops a snapshot.
-   */
-  get willDropOldestOnNextSave(): boolean {
-    if (!this.enabledFlag) {
-      return false;
-    }
-    const max = this.effectiveMax;
-    return max !== null && this.snapshots.length >= max;
+  get effectiveMax(): number {
+    return this.maxOverrideValue === undefined
+      ? DEFAULT_HISTORY_SNAPSHOT_LIMIT
+      : (this.maxOverrideValue ?? MAX_RSF_HISTORY_SNAPSHOTS);
   }
 
   /** Turn recording on or off; true when that changed anything. */
@@ -110,8 +98,8 @@ export class VersionHistory {
   }
 
   /**
-   * Change the cap override: `undefined` reverts to the default, `null` is
-   * unlimited, and a finite number is clamped into
+   * Change the cap override: `undefined` reverts to the default, `null` is as
+   * many as a file can have, and a finite number is clamped into
    * `[1, MAX_RSF_HISTORY_SNAPSHOTS]`. True when that changed anything.
    */
   setMaxOverride(value: number | null | undefined): boolean {
@@ -126,34 +114,41 @@ export class VersionHistory {
     return true;
   }
 
+  /** How many of the oldest snapshots {@link record}, given the same, drops. */
+  droppedBy(content: { [key: string]: Json }, settingsKey = ''): number {
+    const over = this.snapshots.length + 1 - this.effectiveMax;
+    return over > 0 && this.adds(content, settingsKey) ? over : 0;
+  }
+
   /**
    * Record one save. While enabled, appends a snapshot of `content`, the JSON
    * tree of this save's document (`rsfContent`; nothing may change it from now
-   * on), and drops the oldest snapshots beyond the retained cap ("unlimited"
-   * still falls back to the hard ceiling). Disabled recording never clears
-   * existing snapshots.
-   *
-   * A save that changes nothing since the newest snapshot adds none: not the
-   * content (cells, styles, each worksheet's own settings…) and not the
-   * file-level `settingsKey`. The save time, the writing release, and which
-   * worksheet is shown do not count as changes. True when a snapshot was added.
+   * on), and drops the oldest snapshots beyond the retained cap. Disabled
+   * recording never clears existing snapshots. True when a snapshot was added.
    */
   record(content: { [key: string]: Json }, timestamp: number, settingsKey = ''): boolean {
-    if (!this.enabledFlag) {
+    if (!this.adds(content, settingsKey)) {
       return false;
     }
     const added = new RsfHistorySnapshot(timestamp, content);
-    const newest = this.snapshots[this.snapshots.length - 1];
-    if (newest) {
-      if (settingsKey === this.settingsKey && sameContent(newest.workbook(), content)) {
-        return false;
-      }
-      newest.tellFrom(added);
-    }
-    const limit = this.effectiveMax ?? MAX_RSF_HISTORY_SNAPSHOTS;
-    this.snapshots = [...this.snapshots, added].slice(-limit);
+    this.snapshots[this.snapshots.length - 1]?.tellFrom(added);
+    this.snapshots = [...this.snapshots, added].slice(-this.effectiveMax);
     this.settingsKey = settingsKey;
     return true;
+  }
+
+  /**
+   * Whether a save adds a snapshot. One that changes nothing since the newest
+   * adds none: not the content (cells, styles, each worksheet's own settings…)
+   * and not the file-level `settingsKey`. The save time, the writing release,
+   * and which worksheet is shown do not count as changes.
+   */
+  private adds(content: { [key: string]: Json }, settingsKey: string): boolean {
+    const newest = this.snapshots[this.snapshots.length - 1];
+    return (
+      this.enabledFlag &&
+      (!newest || settingsKey !== this.settingsKey || !sameContent(newest.workbook(), content))
+    );
   }
 }
 

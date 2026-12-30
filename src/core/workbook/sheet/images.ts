@@ -213,7 +213,7 @@ function sameBytes(a: Uint8Array, b: Uint8Array): boolean {
  * A workbook's pictures by id. Adding never removes: an image object undone
  * away can come back, so a picture stays here for the whole session and the
  * file keeps only the pictures some object still shows (see
- * `RsfDocument.toBytesFromSheetCells`).
+ * `RsfDocument.prepareSave`).
  */
 export class ImageStore {
   private readonly byId = new Map<string, SheetImage>();

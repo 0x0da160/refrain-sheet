@@ -1006,7 +1006,7 @@ describe('version history across the single-sheet/workbook shape change', () => 
     workbook.setCell(0, 0, 'v1');
     workbook.toBytes(); // snapshot 0, recorded as a workbook-shaped body (2 sheets)
     workbook.setCell(0, 0, 'v2');
-    expect(workbook.restoreFromSnapshot(0)).toBe(true);
+    expect(workbook.restoreFromSnapshot(workbook.history[0])).toBe(true);
     expect(workbook.getValue(0, 0)).toBe('v1');
     expect(workbook.sheetCount).toBe(2);
     expect(workbook.sheets[1].name).toBe('Second');
@@ -1019,7 +1019,7 @@ describe('version history across the single-sheet/workbook shape change', () => 
     workbook.insertSheetAt(1, workbook.createWorksheet('Second', 2, 2));
     workbook.setCell(0, 0, 'changed');
 
-    expect(workbook.restoreFromSnapshot(0)).toBe(true);
+    expect(workbook.restoreFromSnapshot(workbook.history[0])).toBe(true);
     // The snapshot only ever held one worksheet, so restoring drops "Second".
     expect(workbook.sheetCount).toBe(1);
     expect(workbook.getValue(0, 0)).toBe('solo');

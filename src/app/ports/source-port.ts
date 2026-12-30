@@ -1,14 +1,15 @@
 // SPDX-License-Identifier: MIT
 /**
- * What the command layer asks of a JSON or YAML sheet's editor: Format >
- * JSON and YAML and the data toolbar run through it. The UI implements it
- * (`ui/shell/surfaces.ts` hands over the JSON and YAML sheet views), so the
- * app layer never imports the views.
+ * What the command layer asks of a text sheet's editor. The UI implements it
+ * (`ui/shell/surfaces.ts` hands over the views), so the app layer never
+ * imports them.
  */
+import type { CaretPosition } from '../../core/text-editing';
 
 /** The kinds of sheet whose text is data: JSON and YAML. */
 export type DataSheetKind = 'json' | 'yaml';
 
+/** A JSON or YAML sheet's editor: Format > JSON and YAML and the data toolbar run through it. */
 export interface SourceSheetPort {
   /**
    * Indent the text the standard way, in place, as one undoable edit. Text
@@ -23,4 +24,11 @@ export interface SourceSheetPort {
   /** Whether the preview panel is open beside the text. */
   previewShown(): boolean;
   setPreviewShown(shown: boolean): void;
+}
+
+/** The editor of a text sheet that shows its lines, for Go to Line. */
+export interface TextLinesPort {
+  caret(): CaretPosition;
+  /** Put the caret at the start of this line (from 1), in view, and give the text the keyboard. */
+  goToLine(line: number): void;
 }

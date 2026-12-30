@@ -130,6 +130,7 @@ export function createUiPort({
     promptMoveTarget: (source, suggestion, validate) =>
       dialogs.promptMoveTarget(source, suggestion, validate),
     promptGoToCell: (suggestion, validate) => dialogs.promptGoToCell(suggestion, validate),
+    promptGoToLine: (caret, validate) => dialogs.promptGoToLine(caret, validate),
     promptRowHeight: (current) => dialogs.promptRowHeight(current),
     showAbout: (section) => void dialogs.showAbout(section),
     showFormulaHelp: () => void dialogs.showFormulaHelp(),

@@ -63,9 +63,13 @@ really is internal, rather than inventing an entry to satisfy it.
   - ja: Markdownのプレビューのコードブロックで、PowerShell、バッチ、VBA、INI、TOMLと、大文字のSQLにも色が付きます。
 - The status bar says when a text, Markdown, JSON or YAML file has mixed line endings, and when it contains unreadable characters, as it does for a CSV file.
   - ja: テキスト・Markdown・JSON・YAMLのファイルでも、CSVファイルと同じように、改行コードが混在しているときと、読み取れない文字があるときに、ステータスバーで知らせます。
+- **Edit > Find and Replace > Go to Line…** goes to a line of a text, Markdown, JSON or YAML file by its number, in a protected file too. Ctrl+G opens it there. On a sheet with cells, Ctrl+G opens Go to Cell as before.
+  - ja: **「編集 > 検索と置換 > 行に移動…」** で、テキスト・Markdown・JSON・YAMLのファイルの、指定した番号の行に移れます。保護されたファイルでも使えます。これらのファイルでは Ctrl+G で開きます。セルのあるシートでは、これまでどおり Ctrl+G で「セルに移動」が開きます。
 
 ### Changed
 
+- In **Go to Cell**, what you type replaces the cell shown at first, without deleting it before. In a text, Markdown, JSON or YAML document, which has no cells, the menu now shows it disabled.
+  - ja: **「セルに移動」** で、最初に表示されているセル参照を消さなくても、そのまま入力すれば置き換わるようになりました。テキスト・Markdown・JSON・YAMLの文書にはセルがないので、メニューで選べないようにしました。
 - Long text, JSON and YAML files open quickly and take typing without a delay, even a log of many megabytes. They are edited in a new code editor, which draws only the lines near the view.
   - ja: 長いテキスト・JSON・YAMLのファイルがすぐに開き、入力も遅れなくなりました。何十メガバイトもあるログでも同じです。編集欄を、見えているあたりの行だけを描く新しいコードエディタに替えました。
 - JSON and YAML files have their colours, line numbers and the marks of brackets and errors at any length. Before, a file over 256 KB had no colours, and one over 1 MB had none of them.

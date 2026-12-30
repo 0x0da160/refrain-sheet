@@ -97,6 +97,7 @@ function noOpUiPort(): UiPort {
     confirmRangeMoveOverwrite: async () => false,
     promptMoveTarget: async () => null,
     promptGoToCell: async () => null,
+    promptGoToLine: async () => null,
     promptRowHeight: async () => null,
     chooseSettings: async () => null,
     chooseTimezone: async () => null,

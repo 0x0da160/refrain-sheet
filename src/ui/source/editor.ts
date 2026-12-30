@@ -4,6 +4,7 @@ import {
   indentLines,
   insertAtSelection,
   newlineKeepingIndent,
+  offsetOfLine,
   outdentLines,
   selectionSpansLines,
   type CaretPosition,
@@ -175,6 +176,26 @@ export class SourceEditor implements SourceSurface {
       ta.scrollTop = Math.max(0, current.offsetTop - ta.clientHeight / 2);
     }
     this.followScroll();
+  }
+
+  goToLine(line: number): void {
+    const { length } = this.text;
+    const start = offsetOfLine(this.text, line);
+    this.focus();
+    // Only the overlay can tell where a line is drawn, so it marks this one
+    // for a moment and then shows again what the find had painted. An empty
+    // last line has nothing to mark but what ends the line above.
+    const painted = this.marks.hidden ? null : [...this.marks.childNodes];
+    const marked = Math.min(start, Math.max(0, length - 1));
+    this.setMatches([{ start: marked, end: marked + 1 }], 0);
+    this.revealMatch(start, start);
+    if (painted) {
+      this.marks.replaceChildren(...painted);
+      this.followScroll();
+    } else {
+      this.clearMarks();
+    }
+    this.reportCaret();
   }
 
   /** Keep the overlay's box, type and scroll position over the textarea's. */

@@ -407,6 +407,30 @@ describe('Enter submits single-line dialog inputs', () => {
     expect(await promise).toBe('B2');
   });
 
+  it('submits the Go to Line prompt on Enter, and only a line it can go to', async () => {
+    const promise = new Dialogs().promptGoToLine({ line: 7, lines: 9 }, (text) =>
+      text === '99' ? 'No.' : null,
+    );
+    const dialog = document.querySelector('dialog')!;
+    const input = dialog.querySelector<HTMLInputElement>('input[type="text"]')!;
+    expect(input.value).toBe('7');
+    expect(input.inputMode).toBe('numeric');
+    expect([input.selectionStart, input.selectionEnd]).toEqual([0, 1]);
+    expect(dialog.textContent).toContain(t('dialog.goToLine.hint', { lines: 9 }));
+    const type = (text: string): void => {
+      input.value = text;
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      enter(input);
+    };
+
+    type('99');
+    expect(document.querySelector('dialog')).toBe(dialog);
+    expect(dialog.textContent).toContain('No.');
+    type('3');
+
+    expect(await promise).toBe('3');
+  });
+
   it('ignores Enter that only ends an IME composition', async () => {
     const promise = new Dialogs().promptGoToCell('A1', () => null);
     const dialog = document.querySelector('dialog')!;

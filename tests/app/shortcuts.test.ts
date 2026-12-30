@@ -192,6 +192,15 @@ describe('resolveShortcut — spreadsheet keys always win over the browser', () 
   }
 });
 
+describe('resolveShortcut — Ctrl+G on a sheet of text', () => {
+  it('goes to a line, not to a cell', () => {
+    const g = key({ key: 'g', ctrlKey: true });
+    expect(resolveShortcut(g, { ...FIELD, onText: true })).toBe('search.goToLine');
+    expect(resolveShortcut(g, { ...GRID, onText: true })).toBe('search.goToLine');
+    expect(resolveShortcut({ ...g, shiftKey: true }, { ...FIELD, onText: true })).toBeNull();
+  });
+});
+
 describe('displayShortcut', () => {
   it('keeps Windows/Linux labels as written', () => {
     expect(displayShortcut('Ctrl+F', false)).toBe('Ctrl+F');

@@ -70,6 +70,7 @@ export function stubUi(overrides: Partial<UiPort> = {}): UiPort {
     confirmRangeMoveOverwrite: vi.fn(async () => true),
     promptMoveTarget: vi.fn(async () => null),
     promptGoToCell: vi.fn(async () => null),
+    promptGoToLine: vi.fn(async () => null),
     promptRowHeight: vi.fn(async () => null),
     confirm: vi.fn(async () => true),
     requestEditing: vi.fn(async () => true),

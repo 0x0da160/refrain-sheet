@@ -63,6 +63,7 @@ const LEFT_OUT = new Set<CommandId>([
   'edit.copyAsBacklogHeaderCol',
   'edit.pasteFormats',
   'edit.moveRange',
+  'search.goToLine',
   'edit.insertCopiedCells',
   'edit.insertCopiedRows',
   'edit.insertCopiedCols',

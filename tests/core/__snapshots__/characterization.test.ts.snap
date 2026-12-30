@@ -513,6 +513,7 @@ exports[`core export surface > keeps every core module exporting the same names 
     "insertAtSelection",
     "newlineForData",
     "newlineKeepingIndent",
+    "offsetOfLine",
     "outdentLines",
     "selectionSpansLines",
   ],

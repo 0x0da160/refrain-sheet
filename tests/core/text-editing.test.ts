@@ -7,6 +7,7 @@ import {
   insertAtSelection,
   newlineForData,
   newlineKeepingIndent,
+  offsetOfLine,
   outdentLines,
   selectionSpansLines,
   type TextEdit,
@@ -69,6 +70,11 @@ describe('text editing', () => {
   it('reports the caret line and column and the text size', () => {
     expect(caretPosition('ab\ncd\n', 4)).toEqual({ line: 2, col: 2, lines: 3, chars: 6 });
     expect(caretPosition('', 0)).toEqual({ line: 1, col: 1, lines: 1, chars: 0 });
+  });
+
+  it('finds where a line starts, and stays in the text', () => {
+    expect([1, 2, 3, 4, 9].map((line) => offsetOfLine('ab\n\ncd\n', line))).toEqual([0, 3, 4, 7, 7]);
+    expect(offsetOfLine('', 1)).toBe(0);
   });
 });
 

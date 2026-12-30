@@ -15,7 +15,8 @@
  * - **Spreadsheet keys win over the browser's.** The conventional
  *   spreadsheet keys that a page *can* take from the browser are always the
  *   app's, wherever focus is (text fields included): Ctrl+F (Find), Ctrl+H
- *   (Replace), F3 / Shift+F3 (Find Next / Previous), Ctrl+G (Go to Cell), and
+ *   (Replace), F3 / Shift+F3 (Find Next / Previous), Ctrl+G (Go to Cell, or
+ *   Go to Line on a sheet of text), and
  *   Ctrl+E (Flash Fill). The grid is virtualized, so the browser's own find
  *   cannot see rows outside the viewport anyway; the browser's find stays
  *   reachable from its own menu.
@@ -67,6 +68,8 @@ export interface ShortcutContext {
    * (default) or only the formatting.
    */
   shiftPaste?: 'formats' | 'values';
+  /** The sheet in front is text: it has lines, not cells, for Ctrl+G to go to. */
+  onText?: boolean;
   /** The app is installed and runs in its own window (`isAppWindow`), where Ctrl+W is its own to use. */
   appWindow?: boolean;
 }
@@ -142,7 +145,7 @@ function resolveAlt(event: ShortcutKey): CommandId | null {
 /** Ctrl/Cmd (never Alt) combinations. */
 function resolveModified(event: ShortcutKey, ctx: ShortcutContext): CommandId | null {
   const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
-  const owned = resolveAlwaysOwned(key, event.shiftKey);
+  const owned = resolveAlwaysOwned(key, event.shiftKey, ctx.onText === true);
   if (owned) {
     return owned;
   }
@@ -186,11 +189,11 @@ function resolveModified(event: ShortcutKey, ctx: ShortcutContext): CommandId | 
 /**
  * Keys that are the app's wherever focus is: Save / Save with Options (widely
  * accepted overrides of "save page"), Open, and Find / Replace (Ctrl+F /
- * Ctrl+H; the older Ctrl+Shift+F / Ctrl+Shift+H still work), Go to Cell
- * (Ctrl+G), and Flash Fill (Ctrl+E), which take precedence over the browser's
+ * Ctrl+H; the older Ctrl+Shift+F / Ctrl+Shift+H still work), Go to Cell or
+ * Line (Ctrl+G), and Flash Fill (Ctrl+E), which take precedence over the browser's
  * find, history, find-next, and search-box keys (see the module note).
  */
-function resolveAlwaysOwned(key: string, shift: boolean): CommandId | null {
+function resolveAlwaysOwned(key: string, shift: boolean, onText: boolean): CommandId | null {
   switch (key) {
     case 's':
       return shift ? 'file.saveOptions' : 'file.save';
@@ -201,7 +204,10 @@ function resolveAlwaysOwned(key: string, shift: boolean): CommandId | null {
     case 'h':
       return 'search.replace';
     case 'g':
-      return shift ? null : 'search.goToCell';
+      if (shift) {
+        return null;
+      }
+      return onText ? 'search.goToLine' : 'search.goToCell';
     case 'e':
       return shift ? null : 'edit.flashFill';
     default:
@@ -372,6 +378,7 @@ export const SHORTCUT_GROUPS: readonly ShortcutGroup[] = [
       { keys: ['PageUp', 'PageDown'], descKey: 'shortcut.page' },
       { keys: ['Ctrl+A'], descKey: 'shortcut.selectAll' },
       { keys: ['Ctrl+G'], descKey: 'shortcut.goToCell' },
+      { keys: ['Ctrl+G'], descKey: 'shortcut.goToLine' },
       { keys: ['Alt+Down'], descKey: 'shortcut.filterMenu' },
       { keys: ['Ctrl+Shift+L'], descKey: 'shortcut.headerFilter' },
     ],

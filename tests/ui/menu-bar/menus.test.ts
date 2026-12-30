@@ -192,6 +192,7 @@ describe('menus by what they act on (design system D-54)', () => {
       'search.findNext',
       'search.findPrev',
       'search.goToCell',
+      'search.goToLine',
     ]);
     expect(commandsIn(submenuOf(edit, 'menu.edit.revert'))).toEqual(['edit.revertCell', 'edit.revertAll']);
   });

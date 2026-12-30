@@ -958,6 +958,7 @@ export const STATES = [
   },
   dialog('replace', 'Find and replace', 'search.replace'),
   dialog('go-to-cell', 'Go to cell', 'search.goToCell'),
+  dialog('go-to-line', 'Go to line of a text sheet', 'search.goToLine', 'json'),
   dialog('filter', 'Filter', 'sheet.filter', 'csv'),
   dialog('sort', 'Sort', 'sheet.sort', 'csv'),
   dialog('timezone', 'Time zone', 'sheet.timezone'),

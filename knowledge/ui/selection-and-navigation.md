@@ -128,7 +128,9 @@ with the current cell, validates on every keystroke, and Enter confirms. It
 works on both CSV and RSF tabs and only moves the selection — nothing is
 written to the document. **Ctrl+G / Cmd+G** opens it from anywhere, taking
 precedence over the browser's "Find Again" (see
-[accessibility.md](accessibility.md)). In a workbook it takes the name of cells
+[accessibility.md](accessibility.md)); on a worksheet of text, which has no
+cells, the key opens Go to Line instead
+([find-replace-and-goto.md](find-replace-and-goto.md#go-to-line)). In a workbook it takes the name of cells
 too (**Insert > Defined Names…**), and shows their worksheet.
 
 ## The cell-reference box

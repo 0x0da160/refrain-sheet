@@ -20,7 +20,7 @@ beforeEach(() => {
   state = new AppState();
   const surfaces = { grid: { isNavigating: () => false } } as unknown as Surfaces;
   const add = vi.spyOn(window, 'addEventListener');
-  installShortcuts(new Commands(state, stubUi(), document), surfaces);
+  installShortcuts(state, new Commands(state, stubUi(), document), surfaces);
   listener = add.mock.calls.find(([type]) => type === 'keydown')![1] as typeof listener;
   add.mockRestore();
 });

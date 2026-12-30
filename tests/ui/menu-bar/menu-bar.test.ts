@@ -136,6 +136,34 @@ describe('menu-bar submenus', () => {
     itemIn(dropDown, t('menu.edit.paste')).dispatchEvent(new MouseEvent('mouseenter'));
     expect(submenus()).toHaveLength(0);
   });
+
+  it('keeps taking keys after the pointer opened or closed a submenu', () => {
+    document.body.textContent = '';
+    const bar = buildBar();
+    const top = (): HTMLButtonElement =>
+      Array.from(bar.element.querySelectorAll<HTMLButtonElement>('.menu-row .menu > button')).find(
+        (b) => b.textContent === t('menu.edit'),
+      )!;
+    const hover = (label: string): void => {
+      const dropDown = bar.element.querySelector('.menu > .menu-list')!;
+      itemIn(dropDown, t(label)).dispatchEvent(new MouseEvent('mouseenter'));
+    };
+    top().click();
+    hover('menu.edit.findReplace');
+    expect(submenus()).toHaveLength(1);
+    expect(document.activeElement?.textContent).toContain(t('menu.edit.findReplace'));
+    hover('menu.edit.copyAs');
+    expect(document.activeElement?.textContent).toContain(t('menu.edit.copyAs'));
+    hover('menu.edit.paste');
+    expect(submenus()).toHaveLength(0);
+    expect(document.activeElement?.textContent).toContain(t('menu.edit.copyAs'));
+
+    hover('menu.edit.findReplace');
+    key(document.activeElement, 'Escape');
+    expect(top().getAttribute('aria-expanded')).toBe('false');
+    expect(submenus()).toHaveLength(0);
+    expect(document.activeElement).toBe(top());
+  });
 });
 
 describe('menu-bar disabled-item tooltips (#293)', () => {

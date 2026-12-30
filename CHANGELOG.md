@@ -115,6 +115,8 @@ really is internal, rather than inventing an entry to satisfy it.
   - ja: ダブルクリックしたとき、キーを押し続けたとき、画面の反応が遅くてもう一度押したときに、同じ操作が2回行われないようにしました。新しいファイル、図形、ダウンロード、ファイルを選ぶ画面、サイドパネルは、1つだけ作られます（開きます）。ダブルクリックの2回目が、開いたばかりのダイアログのボタンを押すこともなくなりました。「元に戻す」、拡大・縮小、行の挿入は、これまでどおり続けて行えます。
 - What you type while a file is being saved stays, and the file still counts as unsaved. Before, a change made in that moment to a CSV, JSON Lines, text or spreadsheet file could be lost or counted as saved. Saving again before the last save has ended no longer writes the file twice.
   - ja: ファイルの保存中に入力した内容が残り、ファイルは未保存のままになるようにしました。以前は、CSV・JSON Lines・テキスト・スプレッドシートのファイルで、保存している間の変更が失われたり、保存済みとして扱われたりすることがありました。保存が終わらないうちにもう一度保存しても、ファイルを2回書き込まなくなりました。
+- The menus take Esc and the arrow keys after the mouse has opened a submenu. Before, Esc did not close the menu then.
+  - ja: マウスでサブメニューを開いたあとも、メニューをEscキーで閉じ、矢印キーで選べるようにしました。以前は、Escキーを押してもメニューが閉じませんでした。
 - A file from Google Drive is saved back to Google Drive when you close it with **Save and Close**, and when its JSON text is saved to be edited as a table. Before, it was downloaded to the device instead, and the file on Google Drive stayed as it was. If the save fails, the file stays open.
   - ja: Google ドライブのファイルを閉じるときに **「保存して閉じる」** を選んだとき、またはJSONのテキストを保存して表として編集するときに、Google ドライブのファイルに保存するようにしました。以前は端末にダウンロードされ、Google ドライブのファイルは元のままでした。保存できなかったときは、ファイルを開いたままにします。
 

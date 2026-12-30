@@ -29,11 +29,17 @@ export class UpdateBanner {
     this.element.hidden = true;
   }
 
-  /** Shows `text` with the reload action. Calling it again replaces the text. */
-  show(text: string): void {
+  /**
+   * Shows `text` with the reload action. Calling it again replaces the text.
+   * `working` is while the action is carried out: neither button can be
+   * pressed again.
+   */
+  show(text: string, working = false): void {
     this.message.textContent = text;
     setButtonLabel(this.action, t('update.reload'));
     nameIconButton(this.dismiss, t('toast.close'));
+    this.action.disabled = working;
+    this.dismiss.disabled = working;
     this.element.hidden = false;
   }
 

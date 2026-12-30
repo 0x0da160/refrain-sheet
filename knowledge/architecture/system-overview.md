@@ -62,6 +62,23 @@ dialogs, notifications, and the busy indicator only through this port, which
 keeps the whole layer unit-testable without a DOM
 (`tests/app/commands/commands.test.ts`, `tests/app/commands/progress.test.ts`).
 
+**One press does one thing.** A double click, a key held down and a press
+repeated on a slow screen all ask twice for what a person wants once. Four
+places take the second as the press already made:
+
+- **A command** that makes a document, an object, a file dialog or a download
+  has `once` in its spec: `Commands.run` ignores the same id for half a second.
+  What is meant to be repeated (Undo, zoom, inserting rows) has none, and an
+  on/off command switches back.
+- **A button whose work ends later** and is not a command gets
+  `oneAtATime` (`src/ui/components/button.ts`). A side panel does the same for
+  its Apply, and opens once for one press (`openSidePanel`).
+- **Input** (`src/ui/shell/press-guard.ts`, `src/ui/shell/input.ts`): the
+  second half of a double click does not press what the first one put under the
+  pointer, and a held key repeats only the commands that go one step further.
+- **A save** (`src/app/commands/one-save.ts`): one at a time for each tab. A
+  file changed while it is written stays unsaved.
+
 ## Data flow and document kinds
 
 Two document kinds share one duck-typed editing surface (`EditorDocument`):

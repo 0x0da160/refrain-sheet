@@ -12,6 +12,7 @@ import type { FilterDialogInput } from '../../../../src/app/commands';
 import { getLocale, setLocale, t } from '../../../../src/app/i18n';
 import { Dialogs } from '../../../../src/ui/dialogs';
 import { dockSidePanel, openSidePanelPlacementMenu } from '../../../support/helpers';
+import { pauseBetweenPresses } from '../../../support/presses';
 import { closeAllContextMenus } from '../../../../src/ui/context-menu';
 
 function filterInput(): FilterDialogInput {
@@ -58,6 +59,7 @@ describe('side panel accordion', () => {
   });
 
   afterEach(() => {
+    vi.restoreAllMocks();
     setLocale(locale);
     document.body.textContent = '';
   });
@@ -66,6 +68,7 @@ describe('side panel accordion', () => {
     const app = mountApp();
     const dialogs = new Dialogs();
     const first = dialogs.chooseFilter(filterInput());
+    pauseBetweenPresses();
     const second = dialogs.chooseFilter(filterInput());
     const [a, b] = panels();
 
@@ -99,10 +102,48 @@ describe('side panel accordion', () => {
     expect(app.style.paddingRight).toBe('');
   });
 
+  it('opens one panel for a double click, and another one for the next press', async () => {
+    mountApp();
+    const dialogs = new Dialogs();
+    const first = dialogs.chooseFilter(filterInput());
+    await expect(dialogs.chooseFilter(filterInput())).resolves.toBeNull();
+    expect(panels()).toHaveLength(1);
+    pauseBetweenPresses();
+    const second = dialogs.chooseFilter(filterInput());
+    expect(panels()).toHaveLength(2);
+    panels().forEach(escape);
+    await Promise.all([first, second]);
+  });
+
+  it('applies once while what was applied is not done', async () => {
+    mountApp();
+    let finish = (): void => {};
+    const apply = vi.fn(
+      () =>
+        new Promise<void>((resolve) => {
+          finish = resolve;
+        }),
+    );
+    const closed = new Dialogs().chooseFilter({ ...filterInput(), hasActiveFilter: true }, apply);
+    const clear = [...panels()[0].querySelectorAll('button')].find(
+      (button) => button.textContent === t('dialog.filter.clearAll'),
+    )!;
+    clear.click();
+    clear.click();
+    expect(apply).toHaveBeenCalledTimes(1);
+    finish();
+    await new Promise((resolve) => setTimeout(resolve));
+    clear.click();
+    expect(apply).toHaveBeenCalledTimes(2);
+    escape(panels()[0]);
+    await closed;
+  });
+
   it('moves every open panel when one of them switches the dock side', async () => {
     mountApp();
     const dialogs = new Dialogs();
     const first = dialogs.chooseFilter(filterInput());
+    pauseBetweenPresses();
     const second = dialogs.chooseFilter(filterInput());
     const [a, b] = panels();
 
@@ -126,6 +167,7 @@ describe('side panel accordion', () => {
     mountApp();
     const dialogs = new Dialogs();
     const first = dialogs.chooseFilter(filterInput());
+    pauseBetweenPresses();
     const second = dialogs.chooseFilter(filterInput());
     const [a, b] = panels();
     const title = a.querySelector<HTMLElement>('.side-panel-title')!;

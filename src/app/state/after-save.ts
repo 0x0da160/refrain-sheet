@@ -52,7 +52,7 @@ export function markWorkbookSaved(state: AppState, tab: Tab): void {
  * (the saved table, or the workbook it was converted to), when they still
  * fit its rows and columns.
  */
-export function keepSortFilter(from: LosslessDocument, to: EditorDocument): void {
+export function keepSortFilter(from: Pick<LosslessDocument, 'filter' | 'sort'>, to: EditorDocument): void {
   const filter = from.filter && validateFilter(from.filter, to.rowCount, to.columnCount) ? from.filter : null;
   const sort = from.sort && validateSort(from.sort, to.rowCount, to.columnCount) ? from.sort : null;
   if (isCsv(to)) {

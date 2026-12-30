@@ -58,7 +58,7 @@ interface DropTarget {
  */
 export function customizeStatusBar(onChange: () => void): Promise<null> {
   return openSidePanel<null>(
-    { title: t('dialog.statusBar.title'), icon: PanelBottom, fallback: null },
+    { title: t('dialog.statusBar.title'), icon: PanelBottom, fallback: null, key: 'customize.statusBar' },
     (body, buttons) => {
       const list = (place: StatusItemPlace): HTMLElement =>
         el('ol', {

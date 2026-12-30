@@ -65,7 +65,7 @@ import type { RecentFileChoice } from '../ports/ui-port';
 const JSON_EXTENSION = '.json';
 
 /** The kind a file opens as: the XLSX importer, or one of the kinds in {@link OpenAsKind}. */
-type OpenChoice = 'xlsx' | OpenAsKind;
+export type OpenChoice = 'xlsx' | OpenAsKind;
 
 /** A document made from a file's bytes as one kind, not yet in a tab. */
 interface LoadedDocument {
@@ -277,9 +277,7 @@ export class FileOpening {
       return;
     }
     const choice = await this.choiceFor(file);
-    if (choice === 'xlsx') {
-      await this.openXlsxFile(file);
-    } else if (choice !== null) {
+    if (choice !== null && !(await this.alreadyOpen(file))) {
       await this.openAs(file, choice);
     }
   }
@@ -309,12 +307,12 @@ export class FileOpening {
     return this.core.ui.chooseFileType(file.name, 'open');
   }
 
-  /** Open `file` as `kind` in a new tab, unless it is already open, in which case that tab is shown. */
-  private async openAs(file: OpenedFile, kind: OpenAsKind): Promise<void> {
-    if (await this.alreadyOpen(file)) {
-      return;
-    }
+  /** Open `file` as `kind` in a new tab, even when a tab already shows it. */
+  async openAs(file: OpenedFile, kind: OpenChoice): Promise<void> {
     switch (kind) {
+      case 'xlsx':
+        await showXlsx(this.core, file);
+        return;
       case 'csv':
         await this.openCsvFile(file);
         return;
@@ -434,12 +432,6 @@ export class FileOpening {
       this.core.ui.notify(t('notify.filterDropped', { name: file.name }), 'warn');
     }
     return { doc: result.doc, encryption: null };
-  }
-
-  private async openXlsxFile(file: OpenedFile): Promise<void> {
-    if (!(await this.alreadyOpen(file))) {
-      await showXlsx(this.core, file);
-    }
   }
 
   /**

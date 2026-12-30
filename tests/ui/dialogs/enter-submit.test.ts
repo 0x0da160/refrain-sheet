@@ -45,6 +45,17 @@ describe('Enter submits single-line dialog inputs', () => {
     expect(document.querySelector('.number-format-popover')).toBeNull();
   });
 
+  it('does not submit while the Enter that opened it is still held down', () => {
+    void new Dialogs().chooseNumberFormat(null);
+    const decimals = document.querySelector<HTMLInputElement>('#format-number-decimals')!;
+    decimals.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Enter', repeat: true, bubbles: true, cancelable: true }),
+    );
+    expect(document.querySelector('.number-format-popover')).not.toBeNull();
+    enter(decimals);
+    expect(document.querySelector('.number-format-popover')).toBeNull();
+  });
+
   it('submits the Number Format popover from the currency symbol input', async () => {
     const promise = new Dialogs().chooseNumberFormat(null);
     const panel = document.querySelector('.number-format-popover')!;

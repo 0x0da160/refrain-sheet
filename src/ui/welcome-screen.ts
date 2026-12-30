@@ -7,7 +7,7 @@ import { formatShortDateTime, t } from '../app/i18n';
 import { APP_VERSION_DISPLAY } from '../app/version';
 import { createAppLogotype } from './app-icon';
 import { el, clearChildren } from './dom';
-import { barButton, iconButton, linkButton, textButton } from './components/button';
+import { barButton, iconButton, linkButton, oneAtATime, textButton } from './components/button';
 import { choiceButton } from './components/choice';
 import { fileIcon, KIND_ICONS } from './kind-icons';
 import { VERSION_COMMAND, versionItem } from './version-item';
@@ -296,7 +296,7 @@ export class WelcomeScreen {
         note: entry.where === 'drive' ? `${t('dialog.recentFiles.drive')} · ${when}` : when,
         icon: fileIcon(entry.name),
         className: 'choice-line welcome-recent-file',
-        onClick: () => void this.commands.openRecentFile(entry.id),
+        onClick: oneAtATime(() => this.commands.openRecentFile(entry.id)),
       });
       list.append(el('li', {}, [button]));
     }

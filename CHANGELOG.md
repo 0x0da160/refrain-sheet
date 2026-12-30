@@ -96,6 +96,8 @@ really is internal, rather than inventing an entry to satisfy it.
   - ja: 行番号の列を、番号の桁数に合わせた幅にしました。これまでは、いつも100万行分の幅を取っていました。
 - In JSON and YAML, the line under the text appears only when there is a syntax error. Where the cursor is in the structure is in the status bar, and Open All and Close All are icons in the title bar of the preview.
   - ja: JSONとYAMLで、テキストの下の行を、文法エラーがあるときだけ表示します。カーソルが構造のどこにあるかはステータスバーに表示し、「すべて開く」と「すべて閉じる」はプレビューのタイトルバーのアイコンにしました。
+- After an update, the web app opens the files again that were open, with the same one in front. Nothing is sent or saved for it. The undo history starts over, a file with a password asks for it again, and files with unsaved changes hold the update back until you save or close them; the message names them.
+  - ja: ウェブアプリを更新したあと、開いていたファイルを開き直し、同じファイルを前に表示するようにしました。このためにファイルを送ったり保存したりはしません。「元に戻す」の履歴はなくなり、パスワード付きのファイルではパスワードをもう一度聞きます。未保存の変更があるファイルは、保存するか閉じるまで更新を止め、その名前を表示します。
 
 ### Fixed
 
@@ -107,6 +109,12 @@ really is internal, rather than inventing an entry to satisfy it.
   - ja: テキスト・JSON・YAMLのファイルで、ツールバーの「元に戻す」「やり直し」と「すべて置換」のあとも、カーソルと表示位置が文章の先頭に戻らず、そのまま残るようにしました。
 - In a protected text, JSON or YAML file, Ctrl+End goes to the end of the text. In some browsers it went to the start.
   - ja: 保護したテキスト・JSON・YAMLのファイルで、Ctrl+Endを押すと文章の末尾に移ります。ブラウザーによっては先頭に移っていました。
+- Pressing **Reload to update** shows at once that the app is updating, and the button cannot be pressed again meanwhile. If the new version does not start, the app says so and stays as it was. Before, nothing on the screen changed for a second or longer.
+  - ja: **「再読み込みして更新」** を押すと、更新中であることをすぐに表示し、その間はボタンを押せないようにしました。新しいバージョンに切り替わらないときは、そのことを知らせ、元の画面のまま使えます。以前は、1秒以上、画面が何も変わりませんでした。
+- A double click, a key held down, or a second press on a slow screen no longer does things twice: one new file, one shape, one download, one file dialog, one side panel. The second half of a double click no longer presses a button of the dialog that has just opened. Undo, zoom and inserting rows still repeat.
+  - ja: ダブルクリックしたとき、キーを押し続けたとき、画面の反応が遅くてもう一度押したときに、同じ操作が2回行われないようにしました。新しいファイル、図形、ダウンロード、ファイルを選ぶ画面、サイドパネルは、1つだけ作られます（開きます）。ダブルクリックの2回目が、開いたばかりのダイアログのボタンを押すこともなくなりました。「元に戻す」、拡大・縮小、行の挿入は、これまでどおり続けて行えます。
+- What you type while a file is being saved stays, and the file still counts as unsaved. Before, a change made in that moment to a CSV, JSON Lines, text or spreadsheet file could be lost or counted as saved. Saving again before the last save has ended no longer writes the file twice.
+  - ja: ファイルの保存中に入力した内容が残り、ファイルは未保存のままになるようにしました。以前は、CSV・JSON Lines・テキスト・スプレッドシートのファイルで、保存している間の変更が失われたり、保存済みとして扱われたりすることがありました。保存が終わらないうちにもう一度保存しても、ファイルを2回書き込まなくなりました。
 
 ## [0.15.1] - 2026-12-29
 

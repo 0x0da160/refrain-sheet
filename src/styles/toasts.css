@@ -47,3 +47,19 @@
   max-width: min(420px, calc(100vw - 2 * var(--space-3)));
   z-index: var(--z-toast);
 }
+
+/* The notice is a few sentences long: on a phone they take the whole width, and the button goes under them. */
+@media (max-width: 43.75em) {
+  .update-banner {
+    flex-wrap: wrap;
+  }
+
+  .update-banner > .toast-message {
+    flex-basis: calc(100% - 5rem);
+  }
+
+  .update-banner > .button {
+    order: 1;
+    margin-inline-start: auto;
+  }
+}

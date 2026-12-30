@@ -10,26 +10,28 @@ import { printAreaToText } from '../../../core/workbook/print-area';
 import { t } from '../../i18n';
 import { tableFormatOf } from '../../table-format';
 import { canHoldPrintArea, printAreaOf, selectionPrintArea, setPrintArea } from '../../state/print-area';
-import { hasGridSelection, withTab, type CommandContext, type CommandSpec } from './types';
+import { hasGridSelection, oncePerPress, withTab, type CommandContext, type CommandSpec } from './types';
 
 const driveAvailable = (ctx: CommandContext): boolean => ctx.commands.driveAvailable();
 
 export const FILE_COMMANDS = {
-  'file.new': { run: (ctx) => ctx.commands.newDocument() },
-  'file.newCsv': { run: (ctx) => ctx.commands.newCsvDocument() },
-  'file.newTsv': { run: (ctx) => ctx.parts.fileIo.creating.newTsvDocument() },
-  'file.newJsonl': { run: (ctx) => ctx.parts.fileIo.creating.newJsonlDocument() },
-  'file.newMarkdown': { run: (ctx) => ctx.commands.newTextDocument('markdown') },
-  'file.newJson': { run: (ctx) => ctx.commands.newTextDocument('json') },
-  'file.newYaml': { run: (ctx) => ctx.commands.newTextDocument('yaml') },
-  'file.newText': { run: (ctx) => ctx.commands.newTextDocument('text') },
+  'file.new': oncePerPress({ run: (ctx) => ctx.commands.newDocument() }),
+  'file.newCsv': oncePerPress({ run: (ctx) => ctx.commands.newCsvDocument() }),
+  'file.newTsv': oncePerPress({ run: (ctx) => ctx.parts.fileIo.creating.newTsvDocument() }),
+  'file.newJsonl': oncePerPress({ run: (ctx) => ctx.parts.fileIo.creating.newJsonlDocument() }),
+  'file.newMarkdown': oncePerPress({ run: (ctx) => ctx.commands.newTextDocument('markdown') }),
+  'file.newJson': oncePerPress({ run: (ctx) => ctx.commands.newTextDocument('json') }),
+  'file.newYaml': oncePerPress({ run: (ctx) => ctx.commands.newTextDocument('yaml') }),
+  'file.newText': oncePerPress({ run: (ctx) => ctx.commands.newTextDocument('text') }),
   'file.open': {
+    once: true,
     run: async (ctx) => {
       const files = await pickFiles(ctx.dom, getMaxFileSize());
       await ctx.commands.openFiles(files);
     },
   },
   'file.importJsonTable': {
+    once: true,
     run: async (ctx) => {
       const files = await pickFiles(ctx.dom, getMaxFileSize());
       await ctx.parts.fileIo.opening.importJsonTables(files);
@@ -52,15 +54,21 @@ export const FILE_COMMANDS = {
   ),
   'file.toggleProtect': withTab((ctx, tab) => ctx.state.setReadOnly(tab, !tab.readOnly)),
   // Turns encryption on with a new password, then saves the file encrypted. A Drive file uploads encrypted.
-  'file.encrypt': withTab(
-    (ctx, tab) =>
-      tab.drive && ctx.parts.drive?.available()
-        ? ctx.parts.drive.encryptAndSave(tab)
-        : ctx.parts.fileIo.encryptAndSave(tab),
-    // An .rsf file that is not encrypted yet; an encrypted file stays encrypted.
-    (_, tab) => isWorkbook(tab.doc) && !tab.encryption && !tab.xlsx,
+  'file.encrypt': oncePerPress(
+    withTab(
+      (ctx, tab) =>
+        tab.drive && ctx.parts.drive?.available()
+          ? ctx.parts.drive.encryptAndSave(tab)
+          : ctx.parts.fileIo.encryptAndSave(tab),
+      // An .rsf file that is not encrypted yet; an encrypted file stays encrypted.
+      (_, tab) => isWorkbook(tab.doc) && !tab.encryption && !tab.xlsx,
+    ),
   ),
-  'file.save': withTab((ctx, tab) => ctx.commands.save(tab, KEEP_SAVE_OPTIONS)),
+  'file.save': {
+    ...withTab((ctx, tab) => ctx.commands.save(tab, KEEP_SAVE_OPTIONS)),
+    // What was typed since the last press is saved, however soon the next one comes.
+    once: ({ tab }) => !tab?.doc.isDirty,
+  },
   'file.saveOptions': withTab(
     (ctx, tab) => ctx.parts.fileIo.saveWithOptions(tab),
     // Encoding/EOL/BOM options; an .rsf or .jsonl file has nothing to choose.

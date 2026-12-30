@@ -7,7 +7,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createContext, Script } from 'node:vm';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   APPLE_TOUCH_ICON_NAME,
   buildServiceWorkerSource,
@@ -233,6 +233,9 @@ function runWorker(
     Request: FakeRequest,
     Response: FakeResponse,
     URL,
+    // The test's own timers, so that fake ones reach the worker.
+    setTimeout: (work: () => void, ms: number) => setTimeout(work, ms),
+    clearTimeout: (timer: ReturnType<typeof setTimeout>) => clearTimeout(timer),
     // The network: an unreachable address fails, and a redirect is followed, as fetch does.
     fetch: async (request: FakeRequest): Promise<FakeResponse> => {
       if (unreachable.has(request.url)) {
@@ -329,6 +332,63 @@ describe('service worker, install and update', () => {
     expect(scope.skipWaiting).not.toHaveBeenCalled();
     dispatch('message', { data: { type: 'SKIP_WAITING' } });
     expect(scope.skipWaiting).toHaveBeenCalledTimes(1);
+  });
+
+  describe('the files of a page that reloads into the update', () => {
+    beforeEach(() => {
+      vi.useFakeTimers();
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    /** Sends the worker a message with a port and returns what it answered there. */
+    function ask({ dispatch }: ReturnType<typeof runWorker>, data: Record<string, unknown>) {
+      const port = { postMessage: vi.fn() };
+      const { settled } = dispatch('message', { data, ports: [port] });
+      return { settled, answers: port.postMessage.mock.calls.map(([answer]) => answer as unknown) };
+    }
+
+    it('keeps the files, and the worker running, until the page takes them back once', async () => {
+      const worker = runWorker();
+      const files = [{ name: 'a.csv' }];
+      const { settled, answers } = ask(worker, { type: 'KEEP_FILES', key: 'k', files });
+      expect(answers).toEqual([true]);
+      const letGo = vi.fn();
+      void settled.then(letGo);
+      await vi.advanceTimersByTimeAsync(30_000);
+      expect(letGo).not.toHaveBeenCalled();
+      expect(ask(worker, { type: 'TAKE_FILES', key: 'k' }).answers).toEqual([files]);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(letGo).toHaveBeenCalledTimes(1);
+      expect(ask(worker, { type: 'TAKE_FILES', key: 'k' }).answers).toEqual([null]);
+    });
+
+    it('gives them only to the page that knows their key', () => {
+      const worker = runWorker();
+      ask(worker, { type: 'KEEP_FILES', key: 'k', files: ['a'] });
+      ask(worker, { type: 'KEEP_FILES', key: 'other', files: ['b'] });
+      expect(ask(worker, { type: 'TAKE_FILES', key: 'x' }).answers).toEqual([null]);
+      expect(ask(worker, { type: 'TAKE_FILES', key: 'other' }).answers).toEqual([['b']]);
+      expect(ask(worker, { type: 'TAKE_FILES', key: 'k' }).answers).toEqual([['a']]);
+    });
+
+    it('lets go of files no page came back for', async () => {
+      const worker = runWorker();
+      const { settled } = ask(worker, { type: 'KEEP_FILES', key: 'k', files: ['a'] });
+      await vi.advanceTimersByTimeAsync(60_000);
+      await settled;
+      expect(ask(worker, { type: 'TAKE_FILES', key: 'k' }).answers).toEqual([null]);
+    });
+
+    it('writes them to no cache', async () => {
+      const worker = runWorker();
+      ask(worker, { type: 'KEEP_FILES', key: 'k', files: ['a'] });
+      ask(worker, { type: 'TAKE_FILES', key: 'k' });
+      await vi.advanceTimersByTimeAsync(0);
+      expect(worker.stores.size).toBe(0);
+    });
   });
 
   it('removes older caches of this app, keeps other caches, and claims open pages on activate', async () => {

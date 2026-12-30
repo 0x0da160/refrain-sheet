@@ -32,7 +32,7 @@ import { formField, formSection } from './dialogs/form-layout';
 import { CheckSheetChooser, type CheckSheetIo } from './import-check-sheets';
 import { clearChildren, el } from './dom';
 import type { Grid } from './grid';
-import { textButton } from './components/button';
+import { oneAtATime, textButton } from './components/button';
 import { resultRow } from './components/result-row';
 
 /** The longest part of a value an entry shows before cutting off with "…". */
@@ -131,7 +131,10 @@ export class ImportCheckPanel {
     this.ruleSelect.addEventListener('change', () => this.render());
     this.ruleField = formField(t('panel.checkImport.rule'), this.ruleSelect);
     this.ruleField.hidden = true;
-    this.fixButton = button(t('panel.checkImport.fix'), () => void this.fixChosen());
+    this.fixButton = button(
+      t('panel.checkImport.fix'),
+      oneAtATime(() => this.fixChosen()),
+    );
     this.fixButton.hidden = true;
     this.fixHint = el('p', { className: 'dialog-note', text: t('panel.checkImport.fixHint') });
     this.fixHint.hidden = true;

@@ -7,8 +7,9 @@
 // the release ZIP free of any worker or manifest (scripts/check/dist.mjs asserts it).
 //
 // The worker runs with the app's origin and answers its requests, so it stays
-// small and does exactly three things: precache this build, serve only this
-// app's own GET requests from that cache, and take over only when the app asks.
+// small and does exactly four things: precache this build, serve only this
+// app's own GET requests from that cache, take over only when the app asks, and
+// hold an updating page's open files in memory until the page has reloaded.
 // knowledge/operations/security-threat-model.md states the policy.
 import { createHash } from 'node:crypto';
 
@@ -85,12 +86,47 @@ self.addEventListener('install', (event) => {
   );
 });
 
+// Only this app's own pages can send the worker a message.
 self.addEventListener('message', (event) => {
+  const message = event.data;
+  if (!message) {
+    return;
+  }
   // Sent by the app when the person chooses to update. Nothing else takes over early.
-  if (event.data && event.data.type === 'SKIP_WAITING') {
+  if (message.type === 'SKIP_WAITING') {
     self.skipWaiting();
   }
+  // The files open in a page that is about to reload into the new version, which asks
+  // for them back with the same key. They are never written anywhere, and let go of
+  // once they are taken, or when the page has not asked within KEEP_MS.
+  if (message.type === 'KEEP_FILES') {
+    event.waitUntil(keepFiles(message.key, message.files));
+    event.ports[0].postMessage(true);
+  }
+  if (message.type === 'TAKE_FILES') {
+    const kept = keptFiles.get(message.key);
+    event.ports[0].postMessage(kept ? kept.files : null);
+    if (kept) {
+      kept.letGo();
+    }
+  }
 });
+
+const KEEP_MS = 60000;
+const keptFiles = new Map();
+
+// Settles once the files are let go of: until then the browser keeps the worker running.
+function keepFiles(key, files) {
+  return new Promise((resolve) => {
+    const letGo = () => {
+      clearTimeout(timer);
+      keptFiles.delete(key);
+      resolve();
+    };
+    const timer = setTimeout(letGo, KEEP_MS);
+    keptFiles.set(key, { files, letGo });
+  });
+}
 
 self.addEventListener('activate', (event) => {
   // Remove the caches of earlier builds. Only caches under this app's prefix are

@@ -9,6 +9,7 @@
 import { Maximize2, PanelBottom, PanelLeft, PanelRight, PanelTop, X, type IconNode } from 'lucide';
 import { isPhonePortrait, isTouchPortrait } from '../../app/phone-layout';
 import { bottomChromeInset, topChromeInset } from './dock-chrome';
+import { isSamePress, noteOpening } from './same-press';
 import { ContextMenu, type ContextMenuEntry } from '../context-menu';
 import { el, focusOnOpen } from '../dom';
 import { makeEdgeResizable, type EdgeResizeAxis } from '../drag-resize';
@@ -16,7 +17,7 @@ import { createIcon } from '../icon';
 import { visualViewportRect } from '../popup';
 import { updateShellLayout } from '../shell/tab-row-fit';
 import { t } from '../../app/i18n';
-import { iconButton, nameIconButton, setButtonIcon } from '../components/button';
+import { iconButton, nameIconButton, oneAtATime, setButtonIcon } from '../components/button';
 
 type SidePanelPosition = 'top' | 'right' | 'bottom' | 'left';
 
@@ -690,9 +691,10 @@ export interface SidePanelOptions<T> {
  * panel can close it as a side effect.
  */
 export function openSidePanel<T>(options: SidePanelOptions<T>, build: SidePanelBuilder<T>): Promise<T> {
-  const open = options.key
-    ? openSidePanels.find((p) => p.isConnected && p.dataset.panelKey === options.key)
-    : null;
+  const { title, key } = options;
+  const open = openSidePanels.find(
+    (panel) => panel.isConnected && (isSamePress(panel, title) || (key && panel.dataset.panelKey === key)),
+  );
   if (open) {
     applySidePanelPosition(open, dockedPosition, dockedSize);
     focusOnOpen(open, open.querySelector<HTMLElement>('[data-autofocus]') ?? open);
@@ -737,14 +739,11 @@ export function openSidePanel<T>(options: SidePanelOptions<T>, build: SidePanelB
       resolve(value);
     }
 
+    const { onApply } = options;
+    const take = onApply ? oneAtATime(async (value: NonNullable<T>) => onApply(value)) : finish;
     const apply = (value: NonNullable<T>): void => {
-      if (settled) {
-        return;
-      }
-      if (options.onApply) {
-        void options.onApply(value);
-      } else {
-        finish(value);
+      if (!settled) {
+        take(value);
       }
     };
 
@@ -763,6 +762,7 @@ export function openSidePanel<T>(options: SidePanelOptions<T>, build: SidePanelB
       panel.tabIndex = -1;
     }
     document.body.append(panel);
+    noteOpening(panel, options.title);
     // Docked once built, so a stack of open panels can measure its title bar.
     const initialPlacement = currentSidePanelPlacement();
     applySidePanelPosition(panel, initialPlacement.position, initialPlacement.size);

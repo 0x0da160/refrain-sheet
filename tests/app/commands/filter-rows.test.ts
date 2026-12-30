@@ -8,7 +8,7 @@
  * counts and the remembered value list behind the column menu and the
  * Filter panel, and the Ctrl+Shift+L shortcut.
  */
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type {
   ColumnMenuInput,
   ColumnMenuResult,
@@ -18,6 +18,7 @@ import type {
 import { resolveShortcut } from '../../../src/app/shortcuts';
 import type { ColumnFilter, SheetFilter } from '../../../src/core/workbook/filter';
 import { editingUi, openRsfSheet } from '../../support/command-sheet';
+import { pauseBetweenPresses } from '../../support/presses';
 
 const values = (col: number, list: string[]): ColumnFilter => ({
   col,
@@ -273,6 +274,8 @@ describe('Reapply', () => {
 });
 
 describe("Filter by / Hide This Cell's Value", () => {
+  afterEach(() => vi.restoreAllMocks());
+
   const data = [
     ['fruit', 'color'],
     ['apple', 'red'],
@@ -302,6 +305,7 @@ describe("Filter by / Hide This Cell's Value", () => {
 
     env.state.setFilter(env.tab, headed(4, 1, [values(0, ['apple', 'banana', 'cherry'])]));
     env.state.setSelection(env.tab, { row: 2, col: 0 }, null);
+    pauseBetweenPresses();
     await env.commands.run('sheet.filterExcludeCell');
     expect(env.doc.filter?.columns).toEqual([values(0, ['apple', 'cherry'])]);
   });

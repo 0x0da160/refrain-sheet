@@ -24,7 +24,7 @@ import { createIcon } from '../../icon';
 import { lineEndingLabel } from '../../status-bar/format';
 import { formSection } from '../form-layout';
 import { dialogButton, openDialog } from '../shared';
-import { linkButton, textButton } from '../../components/button';
+import { linkButton, oneAtATime, textButton } from '../../components/button';
 import { tooltipAttrs } from '../../tooltip';
 
 /** At most this many edited cells are listed; the count above the list is always the full one. */
@@ -195,14 +195,16 @@ export function changeList(
 function exportListRow(doc: LosslessDocument, exportList: () => Promise<string | null>): HTMLElement[] {
   const status = el('p', { className: 'dialog-note', attrs: { role: 'status' } });
   const button = textButton({ label: t('csvChanges.export') });
-  button.addEventListener('click', () => {
+  button.addEventListener(
+    'click',
     // Called inside the click: the browser's save picker needs it.
-    void exportList().then((line) => {
+    oneAtATime(async () => {
+      const line = await exportList();
       if (line !== null) {
         status.textContent = line;
       }
-    });
-  });
+    }),
+  );
   const notListed = (n: number, key: string): string[] => (n > 0 ? [t(key, { n: count(n) })] : []);
   const hint = [
     t('csvChanges.exportHint'),

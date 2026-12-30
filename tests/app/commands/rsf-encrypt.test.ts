@@ -127,7 +127,9 @@ describe('encrypting an open .rsf file', () => {
         createUrl.mockRestore();
         click.mockRestore();
       }
-      expect(ui.notify).toHaveBeenCalledWith(t('notify.permissionDenied'), 'warn');
+      expect(vi.mocked(ui.notify).mock.calls.filter(([text]) => text.includes('book.rsf'))).toEqual([
+        [t('notify.savedDownloadInstead', { name: 'book.rsf' }), 'warn'],
+      ]);
       expect(current.bytes).toBe(original);
       expect(state.activeTab!.encryption).toBeTruthy();
       expect(blobs).toHaveLength(1);

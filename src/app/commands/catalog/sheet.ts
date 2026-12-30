@@ -100,8 +100,8 @@ function forWorkbook(
   };
 }
 
-/** The format of `tab`'s file when closing it loses the timezone and the display language; null when a save keeps them. */
-function formatWithoutSettings(tab: Tab): FormatWithoutSettings | null {
+/** The format of `tab`'s file when closing it loses a setting that {@link changeSetting} changes; null when a save keeps it. */
+export function formatWithoutSettings(tab: Tab): FormatWithoutSettings | null {
   if (tab.xlsx) {
     return 'xlsx';
   }
@@ -109,12 +109,13 @@ function formatWithoutSettings(tab: Tab): FormatWithoutSettings | null {
 }
 
 /**
- * Change the timezone or the display language with `change`, which recomputes
- * what the formulas show. Like the version history settings, it changes no cell
- * input, so there is no history entry. A file that cannot hold the setting has
- * nothing new to save, so `change` leaves it without unsaved changes if it had none.
+ * Change the timezone, the display language or formatting on leaving the editor
+ * (`./source.ts`) with `change`; the first two recompute what the formulas show.
+ * Like the version history settings, it changes no cell input, so there is no
+ * history entry. A file that cannot hold the setting has nothing new to save,
+ * so `change` leaves it without unsaved changes if it had none.
  */
-function changeSetting(ctx: CommandContext, tab: Tab, doc: RsfDocument, change: () => void): void {
+export function changeSetting(ctx: CommandContext, tab: Tab, doc: RsfDocument, change: () => void): void {
   const wasDirty = doc.isDirty;
   change();
   if (!wasDirty && formatWithoutSettings(tab) !== null) {

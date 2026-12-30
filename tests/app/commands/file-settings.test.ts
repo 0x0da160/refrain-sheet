@@ -1,14 +1,15 @@
 // SPDX-License-Identifier: MIT
 // @vitest-environment jsdom
 /**
- * What only an `.rsf` file has a place for. A change of the timezone or the
- * display language is saved with it, and in an `.xlsx` or a text file lasts
- * until the tab is closed. Versions are kept in an `.rsf` file only, and the
- * menu says so for any other.
+ * What only an `.rsf` file has a place for. A change of the timezone, the
+ * display language or formatting on leaving the editor is saved with it, and
+ * in an `.xlsx` or a text file lasts until the tab is closed. Versions are kept
+ * in an `.rsf` file only, and the menu says so for any other.
  */
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { Commands, type UiPort } from '../../../src/app/commands';
 import { t, type LocaleId } from '../../../src/app/i18n';
+import type { SourceSheetPort } from '../../../src/app/ports/source-port';
 import { AppState } from '../../../src/app/state';
 import { isWorkbook } from '../../../src/core/editor-document';
 import { RsfDocument } from '../../../src/core/rsf/document';
@@ -23,6 +24,12 @@ beforeAll(async () => {
   files['a.xlsx'] = await xlsxFile({ sheets: [{ name: 'S', xml: rowsXml([['<c><v>1</v></c>']]) }] });
   files['a.md'] = utf8('# Notes\n');
   files['a.csv'] = utf8('a,b\n1,2\n');
+  files['a.json'] = utf8('{"a":1}\n');
+  const book = RsfDocument.empty('json.rsf', 2, 2, 'UTC', 'en');
+  const data = book.createJsonWorksheet('Data');
+  book.insertSheetAt(1, data);
+  book.setActiveSheetId(data.id);
+  files['json.rsf'] = book.toBytes();
 });
 
 /** The file `name`, open, with `ui`. */
@@ -106,6 +113,38 @@ describe.each([
     await commands.run(command);
     expect(doc.isDirty).toBe(false);
     expect(ui.notify).not.toHaveBeenCalled();
+  });
+});
+
+describe('source.autoFormat', () => {
+  /** The file `name`, whose JSON sheet is in front, with a UI that records what it is told. */
+  async function openJson(name: string) {
+    const opened = await openFile(name, stubUi({ confirmUnsaved: vi.fn(async () => 'cancel' as const) }));
+    const doc = opened.tab.doc as RsfDocument;
+    opened.commands.sourceEditors = { json: {} as SourceSheetPort };
+    opened.state.setReadOnly(opened.tab, false);
+    doc.markSaved();
+    return { ...opened, doc };
+  }
+
+  it('waits to be saved in an .rsf file', async () => {
+    const { ui, commands, tab, doc } = await openJson('json.rsf');
+    await commands.run('source.autoFormat');
+    expect(doc.autoFormatSource).toBe(true);
+    expect(ui.notify).not.toHaveBeenCalled();
+    await commands.closeTab(tab);
+    expect(ui.confirmUnsaved).toHaveBeenCalledWith(['json.rsf']);
+  });
+
+  it('is said to be lost in a JSON file, and leaves nothing to save there', async () => {
+    const { ui, commands, tab, doc } = await openJson('a.json');
+    await commands.run('source.autoFormat');
+    expect(doc.autoFormatSource).toBe(true);
+    await commands.run('source.autoFormat');
+    expect(doc.autoFormatSource).toBe(false);
+    expect(vi.mocked(ui.notify).mock.calls).toEqual([[t('notify.autoFormatUntilClosed'), 'info']]);
+    await commands.closeTab(tab);
+    expect(ui.confirmUnsaved).not.toHaveBeenCalled();
   });
 });
 

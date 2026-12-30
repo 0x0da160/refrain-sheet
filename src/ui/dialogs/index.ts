@@ -52,6 +52,7 @@ import type {
 import type { IndentationChoice, IndentationDialogInput, NumberPlaces } from '../../app/ports/source-port';
 import { CircleHelp, Undo2 } from 'lucide';
 import { t, type LocaleId } from '../../app/i18n';
+import { joinNames } from '../../app/list-text';
 import type { DelimiterId } from '../../core/csv/byte-csv-parser';
 import type {
   BorderDash,
@@ -192,7 +193,7 @@ export class Dialogs {
         body.append(
           names.length === 1
             ? tFormattedParagraph('dialog.unsaved.messageOne', { name: names[0] })
-            : tFormattedParagraph('dialog.unsaved.messageMany', { n: names.length, names: names.join(', ') }),
+            : tFormattedParagraph('dialog.unsaved.messageMany', { n: names.length, names: joinNames(names) }),
         );
         buttons.append(
           atStart(

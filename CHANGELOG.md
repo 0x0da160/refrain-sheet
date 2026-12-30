@@ -73,6 +73,16 @@ really is internal, rather than inventing an entry to satisfy it.
   - ja: 設定でテーマを変えると、ホーム画面のロゴの色もすぐに切り替わるようにしました。以前は変更前のテーマの色のまま残り、ライトとダークを切り替えるとロゴの文字が読めなくなっていました。
 - Changing the timezone, or the date and weekday language, of an RSF file in **File > This File** counts as an unsaved change, so the app asks before you close the file. Before, the setting was lost without a question. XLSX, text, Markdown, JSON and YAML files cannot store these settings, and the dialogs say so.
   - ja: 「ファイル > このファイル」の「タイムゾーン…」と「日付と曜日の言語…」でRSFファイルの設定を変えると、未保存の変更として扱い、閉じる前に確認するようにしました。以前は確認なしで設定が消えていました。XLSX・テキスト・Markdown・JSON・YAMLのファイルにはこれらの設定を保存できないため、設定を変える画面にそのことを表示します。
+- When the app cannot overwrite a file and downloads it instead, one message says so. Before, two messages appeared, and they said that writing was not allowed even when there was another reason, such as a full disk.
+  - ja: ファイルに上書きできず、代わりにダウンロードしたことを、1つの通知で伝えるようにしました。以前は2つの通知が出て、空き容量の不足など別の理由でも「許可されなかった」と表示していました。
+- Messages about characters that an encoding cannot store name the cells as the formula bar does, such as G4. Before, they said R4C7.
+  - ja: 文字コードで表せない文字についてのメッセージで、セルの位置を数式バーと同じ「G4」の形で示すようにしました。以前は「R4C7」のように表示していました。
+- In a JSON or YAML file, **Format When Leaving the Editor** says that it is kept only until you close the file, and no longer counts as an unsaved change. Before, the app asked you to save the file, but the file cannot store the setting. RSF files store it as before.
+  - ja: JSON・YAMLのファイルで「エディタを離れたら整形」をオンにすると、ファイルを閉じるまでの設定であることを知らせ、未保存の変更としては扱わないようにしました。以前は保存を求めましたが、この設定はファイルに保存できません。RSFファイルには、これまでどおり保存します。
+- When the app finds nothing to paste, the message says so and what you can do, on a phone too. Before, it said that the browser did not allow it, also when nothing had been copied.
+  - ja: 貼り付ける内容を読み取れなかったとき、そのことと、できる対処を表示するようにしました。スマートフォンでは、キー操作ではなく画面でできる対処を示します。以前は、何もコピーしていないときも、ブラウザが許可しなかったと表示していました。
+- When unsaved changes hold back an update of the app, the message puts each file name in quotation marks. Before, you could not tell where one name ended when a name had a comma in it.
+  - ja: 未保存の変更があってアプリを更新できないとき、対象のファイル名を1つずつ「」で囲んで表示するようにしました。以前は、名前にカンマが入っていると、どこまでが1つの名前か分かりませんでした。
 - On a small screen, such as a phone held sideways, you can read the whole list of the changes that an XLSX file cannot store before you save. Before, the list could be cut off or not show at all.
   - ja: 横向きのスマホなどの小さい画面でも、XLSXファイルに保存できない変更の一覧を、保存する前に最後まで読めるようにしました。以前は一覧が途中で切れたり、まったく見えなかったりすることがありました。
 - When saving an RSF file would delete old versions from its version history, the app says how many before it saves, and asks only when some would go. Before, it always spoke of the oldest one, even when the save deleted none or several.

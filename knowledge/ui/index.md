@@ -74,8 +74,8 @@ it.
   statements for save/convert/discard/encoding changes, where each kind of
   text goes (always shown, folded, or Help), how explanatory text is
   formatted (emphasis, literals, key caps, menu locations, callouts),
-  recommended terms, and the review checklist for any string change
-  (canonical text in Japanese).
+  recommended terms, how release notes and product pages are written, and
+  the review checklist for any string change (canonical text in Japanese).
 
 Before choosing or changing a keyboard shortcut, the
 [spreadsheet shortcut comparison](../references/spreadsheet-shortcut-comparison.md)

@@ -1,90 +1,117 @@
 ---
 type: ui-concept
 title: UI writing and wording rules
-description: How Refrain Sheet's in-app text is written — action-first labels, calm polite Japanese, full impact statements for save/convert/discard/encoding changes, where each kind of text goes (always shown, folded, or Help), how explanatory text is formatted (emphasis, literals, key caps, menu locations, callouts), recommended terms, and the review checklist for any string change (Japanese UI first; canonical text in Japanese).
+description: How Refrain Sheet's user-facing text is written — the shape of labels, a pattern for each kind of sentence, what may be cut and what must stay (the impact of saving, converting, discarding and encoding changes), where each kind of text goes, how it is formatted, recommended terms, release notes and product pages, and how a string change is reviewed (Japanese UI first; canonical text in Japanese).
 sources:
   - resource: ../../src/locales/ja.json
   - resource: ../../src/locales/en.json
   - resource: ../../site/i18n.js
-  - resource: ../../src/ui/dialogs/shared.ts
+  - resource: ../../src/app/i18n.ts
+  - resource: ../../src/app/file-access.ts
+  - resource: ../../src/app/settings.ts
+  - resource: ../../src/app/commands/file-io.ts
+  - resource: ../../src/app/commands/worksheets.ts
+  - resource: ../../src/app/commands/catalog/sheet.ts
+  - resource: ../../src/core/workbook/version-history.ts
+  - resource: ../../src/ui/callout.ts
+  - resource: ../../src/ui/formatted-text.ts
+  - resource: ../../src/ui/toasts.ts
+  - resource: ../../src/ui/dialogs/file-io.ts
   - resource: ../../src/ui/dialogs/help-panels.ts
   - resource: ../../src/ui/dialogs/index.ts
-  - resource: ../../src/ui/formatted-text.ts
-  - resource: ../../src/app/i18n.ts
-  - resource: ../../src/ui/callout.ts
+  - resource: ../../src/ui/dialogs/shared.ts
+  - resource: ../../scripts/build/landing.mjs
+  - resource: ../../scripts/lib/hosted-page.mjs
+  - resource: ../../scripts/ui-check/catalog.mjs
   - resource: ../../design-system/app/css/components/text.css
+  - resource: ../../docs/next-generation-concept.md
   - resource: ../../.claude/skills/yomiyasu/SKILL.md
+  - resource: https://smarthr.design/products/contents/ui-text/app-writing/
+  - resource: https://smarthr.design/products/design-patterns/delete-dialog/
+  - resource: https://smarthr.design/products/components/checkbox/
   - resource: https://learn.microsoft.com/ja-jp/windows/apps/design/style/writing-style
+  - resource: https://learn.microsoft.com/en-us/windows/win32/uxguide/cmd-menus
+  - resource: https://learn.microsoft.com/en-us/windows/win32/uxguide/ctrl-check-boxes
+  - resource: https://learn.microsoft.com/en-us/windows/win32/uxguide/ctrl-radio-buttons
+  - resource: https://developer.apple.com/design/human-interface-guidelines/menus
+  - resource: https://www.bunka.go.jp/seisaku/bunkashingikai/kokugo/hokoku/pdf/93650001_02.pdf
   - resource: https://design.digital.go.jp/dads/components/input-text/usage/
   - resource: https://design.digital.go.jp/dads/components/input-text/accessibility/
+  - resource: https://www.digitalservice.metro.tokyo.lg.jp/documents/d/digitalservice/user_test
   - resource: https://design-system.service.gov.uk/components/error-message/
+  - resource: https://developers.google.com/tech-writing/one/summary
+  - resource: https://developer.mozilla.org/en-US/docs/Web/API/HTMLAnchorElement/download
   - resource: https://www.w3.org/WAI/WCAG22/Understanding/error-identification.html
+  - resource: https://www.w3.org/WAI/WCAG22/Understanding/error-suggestion.html
+  - resource: https://www.w3.org/WAI/WCAG22/Understanding/error-prevention-legal-financial-data
+  - resource: https://www.w3.org/WAI/WCAG22/Understanding/label-in-name.html
+  - resource: https://www.w3.org/WAI/WCAG22/Understanding/reflow.html
+  - resource: https://www.w3.org/WAI/WCAG22/Understanding/resize-text.html
   - resource: https://www.w3.org/WAI/WCAG22/Understanding/status-messages.html
+  - resource: https://www.w3.org/WAI/WCAG22/Understanding/timing-adjustable
 status: stable
 generated:
-  by: claude-code
-  at: 2026-12-21T16:00:00Z
+  by: perplexity-computer/claude-opus-5-6
+  at: 2026-12-30T12:49:46Z
 ---
 
 # UI writing and wording rules
 
 ## English summary
 
-Every string a user reads in the app — menus, buttons, dialogs,
-notifications, errors, settings, empty states, help, and accessible names —
-must let them tell **what they are operating on, what will happen to their
-file, and what to do next**. For saving, converting, discarding, and
-encoding changes, preventing a wrong decision beats brevity.
+Every string a user reads must let them tell **what they are operating on, what
+will happen to their file, and what to do next**. For saving, converting,
+discarding, and encoding changes, preventing a wrong decision beats brevity.
 
-- **Action first.** Labels are "object + verb" ("Open CSV", "Save As")
-  rather than "OK" / "Run"; a bare verb is fine only when the object is
-  unambiguous on screen.
-- **Calm, polite, blame-free.** Japanese explanations use です・ます; no
-  exclamation-mark enthusiasm, no "Oops", no over-apologising.
-- **Never omit impact on risky operations.** Say the target, what actually
-  happens, and what happens to the original file. "Save" ≠ "download";
-  "reopen with encoding" ≠ "convert".
-- **User data is data.** Cell values, file names, encoding names, formulas,
-  and problem locations are shown exactly, never paraphrased.
-- **Errors state target, problem, next step**, never guess a cause, and never
-  read as success. Confirmation buttons name the resulting action
-  ("Discard changes" / "Keep editing"), not "Yes/No".
-- **Notifications state only what was observed** (a started download is not
-  a finished one; a download is not an in-place save).
-- **Text carries state on its own** (never colour/icon only), and
-  **Japanese and English match in meaning**, not word-for-word.
-- **Point first, one layer at a time** (§3.1). What a user needs in order to
-  act is always shown, starting with the result or the impact; background
-  goes behind "More details"; concepts that many screens share (how a CSV
-  file is saved, encodings, what a file keeps, where settings apply,
-  protection, versions) live once in Help > Terms and How It Works, and
-  formula reference in Formula and Function Help.
-- **Notifications are short and last as long as they need to.** The first
-  sentence says what happened. An error notification stays until it is
-  closed; others stay 7 to 15 seconds by length. Do not say that Ctrl+Z
-  undoes an ordinary edit; say when it cannot, and when one Ctrl+Z undoes
-  a bulk change.
-- **On a phone, name the button, not the key** (§3.3). A text that tells the
-  reader to press Ctrl+Z or Ctrl+S has a `<key>.phone` variant that names
-  the on-screen button instead (下のバーの「元に戻す」, Undo in the bar at
-  the bottom; the toolbar's Save button). `t()` reads it at a phone's
-  width, where the bottom action bar replaces the menus.
-- **Format to be scanned, not to decorate** (§3.2). A catalog value may mark
-  the one point not to miss with `**…**` and a literal or a lone key with
-  `` `…` ``; key combinations (Ctrl+S) and menu locations
-  (「ファイル > 保存」, File > Save) are drawn as key caps and a chip without
-  any mark. Impact, warnings, background and undo tips that sit apart from
-  the running text go in a callout with its icon. What is read never
-  changes: `t()` drops the marks, and a `{param}` value is never formatted.
+- **Compare candidates in this order** (§1.1): true on every path, impact known
+  before the choice, next step clear, natural and accessible, then short. Keep
+  the current wording if a change improves none of these.
+- **A label's form says what it is** (§2.2). A command is "object を + verb"
+  without する (行を削除); a setting, a field or a heading is a noun phrase
+  (行の高さ); a checkbox says what holds while it is on, with する where the
+  verb takes it; a status is a noun or 〜中. A label ends in "…" when input, a
+  choice or a confirmation always follows before anything happens. Do not rename a
+  label for form alone: people look for features by name.
+- **Cut what the reader does not need, never the impact** (§2.3): the scope,
+  the conditions, the original file and "cannot be undone" always stay.
+- **Calm, polite, blame-free** です・ます; no exclamation marks, no "Oops". What
+  the app does is in the active voice; what the browser does names it (§2.1).
+- **User data is data.** Cell values, file names, encoding names, formulas and
+  problem locations are shown exactly, never paraphrased. A cell is named as the
+  formula bar names it (B3).
+- **Ask once, in the title** (§5.1). The body gives the target, the impact and
+  whether it can be undone; the button repeats the action, not "Yes/No".
+- **Errors state the target and the problem**, then a safe next step when one is
+  known (§5.2). Never guess a cause, or suggest a retry that might repeat an
+  action.
+- **Report only what was observed** (§5.3). A started download is not a finished
+  one, and a download is not an in-place save. 保存 is only for what has been
+  written; a change that waits for the next save of the file is 設定, 変更, 追加 or
+  適用 (§4). The tab, the status, the change record and the close behavior must
+  agree with the notification; if they do not, that is a product issue, not
+  something a better sentence fixes.
+- **One layer at a time** (§3.1). What a user needs in order to act is always
+  shown, result or impact first; background is folded; concepts many screens
+  share live once in Help. A notification that goes away is never the only
+  place for a loss, a remedy or an action.
+- **Format to be scanned, not to decorate** (§3.2). `**…**` marks the one point
+  not to miss and `` `…` `` a literal or a lone key; key combinations and menu
+  locations are drawn without any mark. `t()` drops the marks, and a `{param}`
+  value is never formatted.
+- **On a phone, name the button, not the key** (§3.3): a text that says to press
+  a key has a `<key>.phone` variant, read by `t()` at a phone's width. The test
+  covers only Ctrl+Z and Ctrl+S.
+- **Keep a whole sentence in the catalog** (§6.3): brackets, separators and word
+  order are part of the text, so code passes values and never joins the pieces.
+- **Release notes and product pages** (§5.5) say what a reader can now do and
+  where, name menus as the app does, and claim nothing the app does not do.
+- **Text carries state on its own**, never colour or an icon alone, and
+  **Japanese and English match in meaning**, not word for word.
 
-These rules apply to every new or changed string. The owner-requested
-reviews of 2026-09-26, 2026-12-14, 2026-12-15 and 2026-12-21 brought the existing strings in line
-(§7). Japanese wording can be checked with the `yomiyasu` skill (§6).
-Explanations a user does not need in order to act go behind a folded
-"More details" disclosure (§3), never impact on risky operations. Because the primary audience is Japanese office users, the
-canonical text follows in Japanese. It also applies to the landing page's
-product descriptions, whose copy lives in `site/i18n.js`, without mixing
-marketing copy into operational wording.
+Review the whole interaction, not a single string: every caller, cancellation,
+fallback and consecutive message (§6). Past reviews (§7) are not proof of
+current behavior. The canonical text follows in Japanese, for the people who
+use the app at work in Japan are its first readers.
 
 This file complements, and does not override,
 [accessibility.md](accessibility.md) (ARIA, focus, non-colour cues), the
@@ -98,63 +125,185 @@ something we deliberately write ourselves), and
 # Refrain Sheet UIライティング・ワーディングルール
 
 - 制定日：2026年9月26日
+- 改訂日：2026年12月30日
 - 対象：日本のオフィス業務で使う人に向けた日本語UI、および英語UIとの意味の整合
 - 適用範囲：メニュー、ボタン、ダイアログ、通知、エラー、設定、空状態、ヘルプ、
-  アクセシブルな名前。紹介ページ（LP）の説明文も原則を参照できるが、訴求文と
-  操作文言を混同しない。
-- 位置づけ：新しく追加・変更するすべての文言に適用する。既存の文言との差分は
-  §7 に記録し、個別の変更で是正する。
+  アクセシブルな名前、リリースノート。紹介ページ（LP）と README の説明文は §5.5 に従う。
+- 位置づけ：新規・既存の文言に適用する。§7 は過去の記録であり、今の動作の根拠にはしない。
 
-## 1. 目的
+## 1. 目的と使い方
 
-利用者が「何を操作し、ファイルに何が起き、次に何をすればよいか」を迷わず判断
-できる文言を書く。特に保存・変換・破棄・文字コードの変更では、短さよりも
-誤操作の防止を優先する。
+利用者が「何を操作し、ファイルに何が起き、次に何をすればよいか」を迷わず判断できる
+文言を書く。保存・変換・破棄・文字コードの変更では、短さよりも誤操作の防止を優先する。
+CSV の書式とバイト列を保つ編集、RSF への変換、ブラウザによって変わる保存のしかたは、
+[csv-preservation-guarantee.md](../domains/csv-preservation-guarantee.md) と
+[import-export-and-conversion.md](../domains/import-export-and-conversion.md) のとおりに
+正確に伝える。
 
-Refrain Sheet は、書式とバイト列を保持する CSV 編集、RSF への明示的な変換、
-文字コードを指定した開き直し、診断結果を確認したうえでの「このまま開く」、
-ブラウザによって異なる上書き保存／ダウンロード保存を特徴とする
-（[csv-preservation-guarantee.md](../domains/csv-preservation-guarantee.md)、
-[import-export-and-conversion.md](../domains/import-export-and-conversion.md)）。
-文言はこれらの動作を正確に伝えなければならない。
+| したいこと                       | 見る場所                                                                             |
+| -------------------------------- | ------------------------------------------------------------------------------------ |
+| ラベルを書く                     | §2.2 の表で形を選ぶ → §2.3 で短くする → §4 の語、§3 の表記に直す                     |
+| 説明、通知、エラーを書く         | §3.1 の表で型を選ぶ → §2.1 と §2.3 で読み違えと長さを直す → §4 の語、§3 の表記に直す |
+| 確認、保存結果を書く             | §5.1 と §5.3 の文例から始める                                                        |
+| リリースノートや紹介ページを書く | §5.5                                                                                 |
+| 候補で迷う                       | §1.1 の順に比べる                                                                    |
+| 今ある文言を直す                 | §6 で対象と採否を決める                                                              |
+
+### 1.1 候補を選ぶ順序
+
+翻訳キーではなく、利用者が一つの判断をする場面を単位にする。見出し、本文、ボタン、
+進捗、結果の通知を表示順に読み、キャンセルや代替処理も別々に確かめる。候補は次の順に
+比べる。上の条件を満たさない案は、短くても採用しない。
+
+1. **事実**：表示されるすべての経路で、対象、時制、結果、原因が正しい。
+2. **影響**：選択を左右する情報（失うもの、残るもの、保存先、適用範囲、元に戻せるか、
+   外部への送信）が、操作を決める前に分かる。
+3. **行動**：選択肢の違いを予測でき、失敗したときは安全な対処が分かる。
+4. **理解と操作**：日本語が自然で、狭い画面、拡大、読み上げでも同じ判断ができる。
+5. **簡潔さ**：以上を満たす案から、読み返しや画面間の往復が少ないものを選ぶ。今の方が
+   分かりやすい場合や、違いが好みだけの場合は変えない。
+
+§2 以降の決まりのうち、事実、対象、元に戻せない影響、選択肢、アクセシビリティに関わる
+ものは必ず守る。語順、形、用語、表記、置き場所は原則で、例外にするときは防げる誤読を
+記録する。文字数や文数は目安で、上限として機械的に直さない。
+
+### 1.2 文言では解決できない場合
+
+仕様は「どうなるべきか」、実装と実行結果は「実際にどうなるか」を示す。翻訳キーの名前、
+コメント、英語版、過去の文例、将来の構想は、それだけでは動作の証拠にならない。実装が
+想定と違うときは、誤った動作に説明を合わせて解決したことにしない。
+
+通知のほか、タブの未保存表示、ステータスバー、変更票、閉じるときの確認も調べる。同じ
+結果について表示や動作が食い違うなら、「UI・動作変更」として別に追う。
 
 ## 2. 基本原則
 
-1. **操作と結果を先に書く。** メニュー・ボタンは原則「対象＋動詞」にする。
-   「OK」「実行」より「CSVを開く」「別名で保存」を優先する。ただし、対象が
-   画面上で一意なら「保存」「閉じる」のような短い語を使える。
-2. **業務向けの落ち着いた敬体にする。** 説明・通知は「です・ます」、ラベルは
-   体言止めまたは動詞で統一する。「お手数ですが」「正常に処理されました」
-   「Oops」や「！」の多用は避ける。利用者を責めない。
-3. **危険な操作は影響を省略しない。** 保存・上書き・変換・破棄の確認では、
-   対象、実際に起きること、元ファイルへの影響を示す。「保存」と
-   「ダウンロード」、「開き直す」と「変換する」を同義語として扱わない。
-4. **表示名とデータを区別する。** セル値、ファイル名、文字コード名、数式、
-   問題の位置は、ユーザーのデータまたは技術情報である。表示上の都合で
-   言い換えたり、値が変更されたかのように書いたりしない。
-5. **専門語は必要な場所だけで使う。** 日常の操作では「文字コード」「改行コード」
-   を使い、`CP932`、`BOM`、`CRLF`、`RSF` などは選択肢・詳細・ヘルプで正確に
-   示す。技術語だけでは分からない場合は、意味を短く添える。
-6. **エラーは「対象・問題・次の行動」で書く。** 原因を特定できない場合は推測
-   しない。利用者が直せる入力エラーと、アプリ側・環境側の問題を区別する。
-   失敗したのに成功したかのように書かない。
-7. **確認の選択肢を具体化する。** 見出しに判断事項、本文に影響、ボタンに選択後
-   の動作を書く。「はい／いいえ」ではなく「変更を破棄／編集を続ける」のように
-   書く。
-8. **通知は達成した事実だけを書く。** 「保存しました」は保存先と保存方法が
-   明らかな場合に限る。ダウンロードした場合は、実際に観測できた結果に合わせて
-   書く。
-9. **文字だけで状態が伝わるようにする。** 色・アイコン・記号だけでエラーや変更
-   を伝えない。入力欄のラベルとエラーを対応づけ、セル位置は「3行目、B列」の
-   ように文章としても理解できる形にする。読み上げは通知の表示方法に応じて設計
-   し、検証する（[accessibility.md](accessibility.md)）。
-10. **日英UIは意味を揃え、逐語訳しない。** 両言語で操作、結果、危険性を一致
-    させる。文言を追加・変更したら、もう一方の言語、表示幅、アクセシブルな
-    名前も確認する。
+1. **操作と結果を先に書く。** メニューとボタンには、選ぶと何が起きるかを書く（§2.2）。
+2. **業務向けの落ち着いた敬体にする。** 説明と通知は「です・ます」で書く。
+   「お手数ですが」「正常に処理されました」「Oops」や「！」は使わない。利用者を責めない。
+3. **危険な操作は影響を省略しない。** 保存・上書き・変換・破棄では、対象、実際に起きる
+   こと、元のファイルへの影響を示す。「保存」と「ダウンロード」、「開き直す」と
+   「変換する」を同義語として扱わない。
+4. **表示名とデータを区別する。** セル値、ファイル名、文字コード名、数式、問題の位置は、
+   表示の都合で言い換えたり、値が変わったかのように書いたりしない。
+5. **専門語は必要な場所だけで使う。** 日常の操作では「文字コード」「改行コード」を使い、
+   `CP932`、`BOM`、`CRLF`、`RSF` などは選択肢・詳細・ヘルプで正確に示す。技術語だけでは
+   分からないなら、意味を短く添える。
+6. **エラーは対象と問題を示す。** 直せる入力には直し方を、それ以外には確かめた事実と
+   安全な対処だけを書く。原因や復旧方法を推測しない（§5.2）。
+7. **確認は1回だけ、選択肢は具体的にする。** 見出しで尋ね、本文に影響、ボタンに選んだ
+   あとの動作を書く（§5.1）。すぐ元に戻せる通常の操作まで一律に確認しない。
+8. **通知は達成した事実だけを書く。** 「保存しました」は、ファイル、この端末、ブラウザの
+   どれかに書き終えたときだけ使う。ファイルを保存するまで残らない変更には、ボタンでも
+   通知でも「保存」を使わない（§4）。始まったダウンロードは、終わったダウンロードでは
+   ない（§5.3）。
+9. **文字だけで状態が伝わるようにする。** 色・アイコン・記号だけでエラーや変更を
+   伝えない（[accessibility.md](accessibility.md)）。セルの位置は、利用者が探せるように、
+   数式バーと同じ「B3」の形で示す。
+10. **日英UIは意味をそろえ、逐語訳しない。** 操作、結果、危険性を一致させる。文言を
+    変えたら、もう一方の言語、表示幅、アクセシブルな名前も確認する。
+
+### 2.1 日本語で誤読を防ぐ
+
+- **係り受け**：「すべて」「だけ」「〜せずに」は、かかる語の近くに置く。全件を閉じるなら
+  「すべて保存せずに閉じる」より「保存せずにすべて閉じる」。
+- **具体的な動詞**：「選択範囲を削除」では、値だけが消えるのか、行ごと消えるのかが
+  分からない。値だけなら「選択したセルを空にする」、行ごとなら「行を削除」とする。
+  動詞は §4 から選ぶ。
+- **主語**：アプリがすることは「〜します」、利用者がすることは「〜してください」「〜できます」
+  と書き分ける。入力欄の補足と手順は、読む人がすることだと分かるので「〜を入力します」
+  でもよい。ブラウザやほかのアプリがすることは、その名前を主語にする。受け身は
+  性質の説明（「入力規則はファイルに保存されます」）か、利用者の操作の外で起きたこと
+  （「別のタブかアプリでファイルが変更されました」）に使う。利用者の選択で起きる削除や
+  上書きは「適用すると上書きされます」のように、何をすると起きるのかと一緒に書く。
+- **条件と強さ**：操作できるかどうかを決める条件は、動作の近くに書く。「場合があります」を
+  「必ず」に、「できません」を「しません」に変えない。
+- **時制**：「保存します」は予定、「保存中」は途中、「保存しました」は完了。「まだ保存して
+  いません」と「保存できませんでした」を区別する。「3 件目」は今の位置、「3 件完了」は
+  終わった数。
+- **指示語**：元のファイル、編集中の内容、過去の版が並ぶときは「これ」「そのまま」で
+  済ませない。通知は消えるので、「ここに表示されます」ではなく、画面やメニューの名前で
+  場所を書く。過去の版にする「この版に戻す」と、直前の操作を取り消す「元に戻す」を
+  区別する。
+
+### 2.2 ラベルの形
+
+形がそろっていると、選ぶと動く「操作」か、値を持つ「設定」か、今の「状態」かを、説明を
+読まずに見分けられる。
+
+| ラベルの種類                                 | 形                                                                 | 例                                               |
+| -------------------------------------------- | ------------------------------------------------------------------ | ------------------------------------------------ |
+| 操作（メニュー、ボタン）                     | 対象を＋動詞。サ変動詞は「する」を付けず、ほかの動詞は終止形にする | 行を削除、CSVを書き出す、種類を指定して開き直す… |
+| 設定を開くメニュー、入力欄、まとまりの見出し | 名詞。対象は「の」でつなぐ                                         | 行の高さ…、数値の書式…、桁数                     |
+| チェックボックス、スイッチ                   | オンの間に起きること。サ変動詞も「する」まで書く。属性だけなら名詞 | 変更のある列だけを表示する、必須                 |
+| ラジオボタン、選択肢                         | 同じまとまりの中で形をそろえ、違いが分かる語から書く               | ページ数に合わせて縮小する、倍率を指定する       |
+| 状態                                         | 名詞か「〜中」「〜済み」                                           | 保護中、未保存の変更                             |
+| 確認の見出し                                 | 「〜しますか？」                                                   | この版に戻しますか？                             |
+
+- **対象を省いてよい**のは、画面の上で一つに決まるとき（「保存」「閉じる」）だけにする。
+- **名詞だけでよい**のは、動作が親のメニューや場所で決まり、選ぶものの名前だけで分かる
+  とき（「挿入」の中の「四角形」、「太字」「左揃え」）と、操作の名前として定着した語
+  （「切り取り」「貼り付け」「並べ替え」「新規CSV」）。
+- **ボタン**に「OK」「はい」や、対象のない「実行」は使わない。確認のボタンは見出しと同じ動詞にする。
+  やめるボタンは「キャンセル」とし、それでは何が残るか分かりにくいときだけ「編集を続ける」の
+  ように書く。
+- **末尾に「…」を付ける**のは、選ぶと入力・選択・確認が必ず続き、まだ何も実行されない
+  操作だけにする。保存先を選ぶ画面を開く操作（「ファイルに保存…」）にも付ける。その画面が
+  ないブラウザではすぐダウンロードになるが、付けたままでよい。
+- **「…」を付けない**のは、中身があるときだけ確認が出る操作（「行を削除」「ファイルを
+  閉じる」）、説明や一覧を見せるだけの画面、サブメニュー、「…」の操作で開いたダイアログの
+  決定ボタン（「CSVを書き出す」）。見ることも実行もできる画面は、主な使いみちで決める。
+- **ダイアログの見出し**は開いたメニューの名前から「…」を除いたものにする。確認なら、
+  表のとおり尋ねる形にする。アプリが知らせるために開くなら、起きていることを短い文か、
+  見せる中身の名前で書く（「JSONファイルを開けません」「XLSXに含められなかったもの」）。
+- **チェックボックスに「する」を付ける**のは、押すと実行されるボタンと見分けるため。印の付く
+  メニュー項目は、隣の操作に合わせて「する」を付けない（「見えない文字を表示」）。オフの
+  意味が分からないときは、選択肢を2つ並べる。「〜しない」は「次回からこの警告を表示しない」の
+  ような決まり文句に限る。
+- **対になる操作**は対になる語にする（追加と削除、ロックとロックを解除）。1つの操作の
+  ボタン、進捗、結果の通知は、同じ動詞でつなぐ（「書き出す」「書き出し中…」
+  「書き出しました」）。書き終えたかが分からないダウンロードだけは、結果を「ダウンロードを
+  開始しました」に変える（§5.3）。
+- **今あるラベルを変える**のは、誤読を防ぐときか、その画面をほかの理由で直すときだけに
+  する。利用者は名前で機能を探すので、形をそろえるためだけには変えない。名詞形が並ぶ
+  メニュー（「シートの追加」など）に項目を足すときは、その並びをまとめて直す。変えたら、
+  メニュー、見出し、ヘルプ、ショートカット一覧の表記を同じ変更でそろえ、元の名前を
+  操作の検索の別名（`actionSearch.alias.*`）に残す。
+
+### 2.3 短くする
+
+短くするのは読む手間を減らすためで、字数を減らすためではない。次の順に見直し、
+収まったところで止める。
+
+1. 画面に見えている対象をくり返さない。親のメニューや見出しにある語も省く
+   （「挿入」メニューの中は「画像を挿入…」ではなく「画像…」）。
+2. 回りくどい言い方を縮める（下の表）。
+3. 今の判断を変えない理由、仕組み、例は「詳しい説明」かヘルプに移す（§3.1）。
+4. それでも収まらなければ、折り返し、幅、並びを変える。スマホの幅だけで収まらない
+   ラベルには、短い言い換えを置く（§3.3）。必要な情報を削ってレイアウトの問題を隠さない。
+
+省く前に「消すと、対象、選ぶ操作、予想する結果のどれかが変わるか」を問い、変わるなら
+残す。
+
+| 削ってよい                                                             | 残す                                                                       |
+| ---------------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| 「〜処理」「〜を行う」「〜することができる」「正常に」「お手数ですが」 | 対象の範囲（すべて、表示中の行だけ、このシートだけ）と条件（〜のときだけ） |
+| ふつうの編集を知らせる通知の「元に戻せます」                           | 元に戻せないこと、まとめて変えたものを1回で戻せること                      |
+| すぐ上の見出しやボタンと同じ内容の文                                   | 元のファイルが変わるか、どこに保存されるか                                 |
+| アプリの内部の都合（読み込みの順序、内部の名前）                       | 単位の付いた数と上限、「できません」と「しません」の違い                   |
+
+次は直し方を示すための作例である。
+
+| 直す前                                                  | 直したあと                                                                  | 判断                                                       |
+| ------------------------------------------------------- | --------------------------------------------------------------------------- | ---------------------------------------------------------- |
+| 選択されている行の削除を実行                            | 行を削除                                                                    | 選んだ行に働くことは画面で分かる                           |
+| データの保存処理が正常に完了しました。                  | 元のファイルに上書き保存しました。                                          | 「処理」「正常に」は何も伝えない。足りなかった保存先を書く |
+| 40 行を削除しますか？（フィルターで 12 行が隠れている） | 表示されている 40 行を削除しますか？ フィルターで非表示の 12 行は残ります。 | 短いままだと、隠れた行も消えると読める。長くても範囲を書く |
 
 ## 3. 表記の既定値
 
-- ラベルとボタンの末尾には句点を付けない。説明文には「。」を付ける。
+次の3点は `tests/app/i18n.test.ts` が検査する。
+
 - 英字の名前（CSV、RSF、JSON、Markdown、UTF-8、Refrain Sheet など）と和文の
   間には空白を入れない（「CSVファイル」「Markdownの文書」「Refrain Sheetは」）。
   キー名（Ctrl+Z、Enter など）、数値と単位、差し込み（`{name}` など）、数式・
@@ -163,58 +312,77 @@ Refrain Sheet は、書式とバイト列を保持する CSV 編集、RSF への
   （「PDF に保存」）はそのまま書く。関数・数式・SQL の説明（`formula.fn.*`、
   `dialog.formulaHelp.*`、`dialog.sqlQuery.help.*`）とフォント名は対象外。
 - 日本語のラベルと値の区切りは半角のコロンと空白（「数式: {formula}」）。
-- 英語の引用符とアポストロフィはまっすぐな形（`"…"`、`'`）に揃える。
-  以上の 3 点は `tests/app/i18n.test.ts` が検査する。
+- 英語の引用符とアポストロフィはまっすぐな形（`"…"`、`'`）にそろえる。
+
+次は検査がないので、書く人が確かめる。
+
+| 項目         | 決まり                                                                                                                                                                   | 例                                                     |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------ |
+| 句点         | 説明、通知、補足、ツールチップの文に付ける。ラベル、見出し、表のセル、状態の表示には、文の形でも付けない。                                                               | 桁数を指定してください。／桁数                         |
+| 読点         | 節の切れ目（条件、理由、目的、「〜して」）、長い主語、差し込んだ値のあとに打つ。短い主語、目的語、場所、副詞（「先に」など）のあとに、間を取るためだけには打たない。     | 保存せずに閉じると、変更は失われます。                 |
+| 数字         | 差し込む数と数え方の間は半角スペースをあけ、文言に直接書く数は詰める。英字の単位の前は、どちらもあける。                                                                 | `{n} 件`、`{max} 個まで`／1つ、3文字／256 KB           |
+| セル、行、列 | 位置は、セルを `{cell}`、行を `{row} 行目`、列を `{col} 列` と書く。「3 行」「3 列」は数にだけ使う。                                                                     | B3 を選択、12 行目、B 列／コピーした 3 行を挿入        |
+| 名前の引用   | 利用者やアプリが付けた名前（ファイル、シート、ボタン、メニューなど）は、文でもラベルでも「」で囲む。「ラベル: 値」の値と、名前だけの表示は囲まない。『』は使わない。     | 「{name}」を保存できませんでした。／`ファイル: {name}` |
+| 名前の列挙   | 日本語では「、」でつなぎ、文の中では名前を1つずつ「」で囲む。多いときは「ほか 3 件」と続ける。                                                                           | 「売上.csv」、「在庫.csv」、ほか 3 件                  |
+| 「？」「！」 | 「？」は尋ねる文だけに使い、あとに文が続くときは半角スペースをあける。「！」は使わない。                                                                                 | この版に戻しますか？                                   |
+| 「…」        | 進捗と、続きがある操作（§2.2）の末尾に付ける。                                                                                                                           | 印刷…、並べ替え中…                                     |
+| かっこ       | 和文の中は全角にする。ラベルに添えるのは、選択肢の区別、単位、書式の例だけにする。                                                                                       | 営業日誌（JSONL）、サイズ（px）                        |
+| 語末の長音   | 付ける。「ブラウザ」「フォルダ」「エディタ」「メモリ」は付けない。                                                                                                       | フィルター、プリンター、サーバー                       |
+| かなと漢字   | 「ほかに」「ほかの」「かっこ」「〜したあと」「〜のあと」はかなで書く（「その他の色」「変更後」「より後」はそのまま）。動詞は「そろえる」、配置の名前は「左揃え」と書く。 | ほかのシート、桁数をそろえる                           |
+| できない結果 | 「〜できませんでした」と書き、「失敗しました」は使わない。                                                                                                               | 「{name}」を開けませんでした。                         |
+| 移動の行き先 | 「〜へ移動」と書く。「戻る」「戻す」は「〜に」にする。                                                                                                                   | シートを先頭へ移動、元のサイズに戻す                   |
+
 - 実装やファイル形式が定める英数字、拡張子、数式、文字コード名は正確に保つ。
-- 日付、容量、桁数には単位や解釈条件を添える。容量の単位は実装の表示と
-  一致させる。
-- 文字数の一律上限は設けない。狭い画面、拡大表示、日英切り替えで実画面を
-  確認する。
-- 入力欄のプレースホルダーを、常に必要なラベルや説明の代わりにしない。
-- 判断や操作に必要のない補足（保存場所の仕組み、書き出しで含まれないものの
-  一覧、キーの扱いなど）は、ダイアログに常に表示せず「詳しい説明」の折りたたみ
-  （`helpDetails`、`src/ui/dialogs/shared.ts`）に入れる。保存・変換・破棄・
-  文字コード変更の影響（§2-3）は折りたたまない。
+- 日付、容量、桁数には単位や解釈条件を添える。容量の単位は実装の表示と一致させ、
+  角度は「90°」と書く。
+- 文字数の一律上限は設けない。狭い画面、拡大表示、日英切り替えで実画面を確認する。
 - その画面の操作に関係のない説明は書かない（例：ショートカット一覧にテーマや
   表示密度の説明を載せない）。
-- 成功・警告・エラーの強さは実際の影響に合わせる。「必ず」「完全」などの断定
-  は、対応範囲と検証結果が一致する場合だけ使う。
+- 成功・警告・エラーの強さは実際の影響に合わせる。「必ず」「完全」などの断定は、
+  対応範囲と検証結果が一致する場合だけ使う。
 
-### 3.1 情報の置き場所と書き方の目安
+### 3.1 部品ごとの型と、情報の置き場所
 
-説明は、要点を先に、詳細を後に置く。1つの文には1つのことを書く。情報は次の
-3つの層に分け、上の層ほど短くする。
+ラベル（メニュー、ボタン、見出し、チェックボックス、選択肢、状態）は §2.2、確認は §5.1 の
+型で書く。説明や通知などの文は、次の型から書き始める。例はアプリの文言（一部だけを
+引いたものもある）で、`{…}` に値を入れて示した。
 
-1. **常に表示する**：その場で判断し操作するのに必要なこと。結果や影響を最初の
-   文に書く。保存・変換・破棄・文字コード変更の影響は必ずここに置く。
-2. **詳しい説明（折りたたみ）**：その画面だけに関係する理由・仕組み・例外。
-   `helpDetails` で畳む。
+| 部品                   | 型                                                                                                             | 例                                                                    | 注意点                                                                                                                                                                 |
+| ---------------------- | -------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 常に表示する説明       | 1〜2文。最初の文に結果か影響を書く。                                                                           | 元のファイルは変更しません。                                          | 3文以上になるなら、理由や例外を下の層に移せないか見直す。                                                                                                              |
+| 入力欄の補足           | 形式、単位、範囲、初期値。いつも見える場所に置く。                                                             | 1〜30 の整数を入力してください。                                      | プレースホルダーは入力すると消えるので、ラベルや補足の代わりにしない。                                                                                                 |
+| ツールチップ           | 使えない項目は条件を文で、アイコンだけのボタンは名前を書く。                                                   | 結合するセルを2つ以上選択してください。                               | タッチ操作では出ないので、影響や唯一の手順をここだけに置かない。アイコンだけのボタンを文で案内するときは、名前だけでは見つからないので、場所も書く。                   |
+| 成功の通知             | 対象を〜しました。影響や次の操作は、必要なときだけ続ける。                                                     | 手順「住所の整形」をこの端末から削除しました。                        | 60字を超えたら重複を見直す。元に戻せることは、まとめて変えたときか、戻し方がいつもと違うときだけ書く。元に戻せないことは、通知では遅いので、実行の前に伝える（§5.1）。 |
+| 対象外・一部だけの通知 | できなかったことと理由を先に書き、できたことや上限を続ける。選んだばかりの操作が明らかなら、条件だけでもよい。 | 「取引先.csv」は検品表としては大きすぎるため、読み込みませんでした。  | 何もしていない、途中まで行った、失敗した、を区別する。                                                                                                                 |
+| エラーの通知           | 対象を〜できませんでした。元のファイルの状態。分かっている対処。                                               | 「売上.csv」を保存できませんでした。元のファイルは変更していません。  | 原因は、確かで対処に役立つときだけ書く（§5.2）。                                                                                                                       |
+| 入力欄のエラー         | 空欄なら指示を、範囲や形式が違うなら条件を書く。条件まで書いた指示は、どちらにも使える。                       | シート名を入力してください。／桁数は 1〜30 の整数で入力してください。 | 欄のすぐ近くに出す。「不正な値です」で終わらせない。                                                                                                                   |
+| 進捗                   | 今の処理を「〜中…」と書く。不自然なら「〜ています…」にする。                                                   | 重複する行を検索中…／リリースノートを読み込んでいます…                | 検索している間を「削除中」と書かない。                                                                                                                                 |
+| 空状態                 | 〜はありません。最初に取れる操作があれば続ける。                                                               | 「売上」に合う設定はありません。                                      | まだ作っていない、該当がない、読み込めなかった、を区別する。                                                                                                           |
+| ヘルプ                 | 見出しは、用語なら名詞、やりたいことなら「〜する」、困りごとなら本人の言葉で書く。本文は1段落に1つの要点。     | 用語と仕組み／数字を集計する／文字化けしている                        | メニューの場所は「ファイル > このファイル > …」のように、実際の表記で書く。                                                                                            |
+
+情報は次の3つの層に分け、上の層ほど短くする。1つの文には1つのことを書く。
+
+1. **常に表示する**：その場で判断し操作するのに必要なこと。保存・変換・破棄・
+   文字コード変更の影響は必ずここに置く。
+2. **詳しい説明（折りたたみ）**：今の判断を変えない理由、仕組み、例。
+   `helpDetails`（`src/ui/dialogs/shared.ts`）で畳む。書き出しでは形式に共通する
+   制約だけを畳み、このファイルで実際に失う内容と残す方法は常に表示する。実行前の
+   確認を実行後の通知で代用しない。
 3. **ヘルプ・リファレンス**：複数の画面に共通する考え方と用語。「ヘルプ >
    用語と仕組み」（CSVの保存のしかたとRSF、文字コード・BOM・改行コード、
    ファイルに保存されるもの、設定する対象と優先順位、保護とロック、版）と
-   「ヘルプ > 数式・関数ヘルプ」に1か所だけ書き、各画面では繰り返さない。
-   ヘルプの本文は1段落に1つの要点を書き、段落は値の中の改行（`\n`）で分ける
-   （`help-panels.ts` が段落ごとに `<p>` にする）。
+   「ヘルプ > 数式・関数ヘルプ」に集約する。選択に必要な条件は各画面にも残す。
+   段落は値の中の改行（`\n`）で分ける（`help-panels.ts` が段落ごとに `<p>` にする）。
 
-種類ごとの目安は次のとおり。字数は目安であり、必要な情報を削る理由にしない。
-
-| 種類             | 目安                                                                                                                                                      |
-| ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| ラベル・ボタン   | 体言止めか動詞。補足のかっこは、選択肢を区別するか書式の例を示すときだけ使う。                                                                            |
-| 常に表示する説明 | 1〜2文。3文以上になるなら、理由や例外を折りたたみかヘルプへ移せないか検討する。                                                                           |
-| 通知             | 最初の文で結果を書く。60字程度まで。ふつうの編集を Ctrl+Z で戻せることは書かない。書くのは、戻せない操作と、まとめて変えたセルを Ctrl+Z 1回で戻せるとき。 |
-| エラー・確認     | 対象・問題・元のファイルへの影響・次の行動の順。原因の説明は1文にする。                                                                                   |
-| ヘルプ           | 見出しは名詞で、本文は1段落1要点。メニューの場所は「ファイル > このファイル > …」のように実際の表記で書く。                                               |
-
-通知（`notify`）の表示時間は `toastDuration`（`src/ui/toasts.ts`）が
-決める。エラーは閉じるまで残り、情報と警告は字数に応じて7〜15秒表示する。
-長いエラー通知は閉じるまで読めるが、それでも最初の文で結果が分かるように書く。
-まとめて変えた操作の通知には［元に戻す］が付き、10秒以上表示する
-（`src/ui/shell/undo-action.ts`）。
+[通知](../../src/ui/toasts.ts)のうち、操作ボタンのないエラーは閉じるまで残る。情報と警告は
+通常7〜15秒、操作ボタン付きは最低10秒で消え、後から来た通知に置き換わることもある。
+表示時間は読める時間の保証ではない。時間がたつと消える通知だけに、損失、復旧方法、
+唯一の操作手段を置かず、あとからでも確かめて操作できる経路を設ける（§8「Timing
+Adjustable」）。
 
 ### 3.2 書式と装飾
 
-説明文の書式は、読み飛ばしてよい所と読み落としてはいけない所を見分けるために
+説明文の書式は読み飛ばしてよい所と読み落としてはいけない所を見分けるために
 使い、飾りのためには使わない。書式は意味を足さない。書式を外しても同じことが
 伝わる文を書き、そのうえで次の印と部品を使う（デザインシステム D-61）。
 
@@ -244,64 +412,99 @@ Refrain Sheet は、書式とバイト列を保持する CSV 編集、RSF への
 入れる。アイコンと色は種類を早く見分けるためのもので、意味は文字だけで伝わる
 ようにする（§2-9）。
 
-| 種類      | アイコン       | 使う場面                                                                  |
-| --------- | -------------- | ------------------------------------------------------------------------- |
-| `impact`  | ファイルと印   | 操作がファイルに何をするか（「元のCSVは変更しません」）。実行の前に示す。 |
-| `warning` | 三角の注意     | 戻せない、データが失われる、ほかのアプリで開けなくなるなどの影響。        |
-| `info`    | i              | 折りたたまずに見せる背景（書き出しに含まれないもの、並べ替えの範囲）。    |
-| `tip`     | 元に戻す・電球 | 戻し方や次に役立つこと（「Ctrl+Z 1回で…」）。                             |
+| 種類      | アイコン       | 使う場面                                                                       |
+| --------- | -------------- | ------------------------------------------------------------------------------ |
+| `impact`  | ファイルと印   | 操作がファイルに何をするか（「元のファイルは変更しません」）。実行の前に示す。 |
+| `warning` | 三角の注意     | 戻せない、データが失われる、ほかのアプリで開けなくなるなどの影響。             |
+| `info`    | i              | 折りたたまずに見せる背景（書き出しに含まれないもの、並べ替えの範囲）。         |
+| `tip`     | 元に戻す・電球 | 戻し方や次に役立つこと（「Ctrl+Z でまとめて元に戻せます」）。                  |
 
 1つの画面に枠は2つまでを目安にし、エラーは枠ではなく通知か入力欄の下の
 エラー文で示す。
 
 **そのほかの装飾**
 
-- 通知は、種類のアイコンを付け、2文以上のときは最初の文（結果）を太字にする。
+- 通知には種類のアイコンを付け、2文以上のときは最初の文（結果）を太字にする。
 - 「詳しい説明」の折りたたみは、開閉が分かる矢印を付け、開いた本文を左の線で
   まとめる。
 - ヘルプの「用語と仕組み」は見出しごとに話題のアイコンを付け、「はじめに」は
   目的ごとにアイコンと、その場で始めるボタンを付ける。「困ったとき」の見出しは、
   困った人が言いそうな言葉（「文字化けしている」）で書く。キーはキーの形で示す。
-- 「オプションを指定して保存」の「保存したときの変化」は、変わらない項目と
+- 「オプションを指定して保存」の「保存で変わること」は、変わらない項目と
   変わる項目をアイコンと色で分ける（文字でも「変わりません」と書く）。
 
 ### 3.3 スマホの幅での言い換え
 
-スマホにはショートカットのキーがない。「Ctrl+Z でまとめて元に戻せます」の
+スマホの幅では物理キーボードを前提にしない。「Ctrl+Z でまとめて元に戻せます」の
 ようにキーを押すよう書いた文は、スマホの幅では画面のボタンの名前で示す。
 
-- キーの組み合わせ（Ctrl+Z、Ctrl+S）か、キーを差し込む `{undo}`・`{save}` を
-  含む値には、キーの末尾に `.phone` を付けた言い換え（`cleanUp.undoNote.phone`
-  など）を置く。元に戻す操作は「下のバーの「元に戻す」」（英語は Undo in the
-  bar at the bottom）、保存は「ツールバーの保存ボタン」か「「すべての操作」の
-  「保存」」と書く。「戻せません」のように打ち消す文でも同じ名前を使う。
+- 押すキーを書いた値には、翻訳キーの末尾に `.phone` を付けた言い換え
+  （`cleanUp.undoNote.phone` など）を置く。元に戻す操作は「下のバーの「元に戻す」」
+  （英語は Undo in the bar at the bottom）、ほかの操作も画面にあるボタンの名前で書く。
+  「戻せません」のように打ち消す文でも同じ名前を使う。
+- 「スマホの幅」は画面の幅だけで決まり、大きく拡大したパソコンや細くしたウィンドウ
+  でも同じ文が出る。「タップ」「スマホでは」のように、機器を決めつける言葉は書かない。
 - スマホの幅では語の途中で折り返してしまう短い名前にも、`.phone` で短い
   言い換えを置ける（「テキストシート」を「テキスト」とする `sheets.kind.text.phone`）。
-- 言い換えは、スマホの幅（`isPhoneWidth`、下の操作バーがメニューの代わりに
+- 言い換えはスマホの幅（`isPhoneWidth`、下の操作バーがメニューの代わりに
   なる幅。デザインシステム D-56）で `t()` と `markedTemplate`
   （`src/app/i18n.ts`）が元の値の代わりに読む。表示と読み上げは同じ言い換えに
   なる。
-- 言い換えにはキーの組み合わせを書かず、元の値にない差し込みを使わない。
-  Ctrl+Z か Ctrl+S を示す値には、必ず言い換えを置く。どちらも
-  `tests/app/i18n.test.ts` が検査する。
+- 言い換えにはキーの組み合わせを書かず、元の値にない差し込みを使わない
+  （`tests/app/i18n.test.ts` が検査する）。言い換えの置き忘れを検査するのは
+  Ctrl+Z と Ctrl+S だけなので、Ctrl+V や Ctrl+E など、ほかのキーは書く人が確かめる。
 
 ## 4. 推奨用語
 
-| 概念                   | 推奨表記                               | 注意点                                                                           |
-| ---------------------- | -------------------------------------- | -------------------------------------------------------------------------------- |
-| ファイルを読み込む     | CSVを開く                              | 端末外へ送信しないなら「アップロード」は使わない                                 |
-| 解釈だけを変更する     | 文字コードを指定して開き直す           | 出力ファイルを変える「変換」と区別する                                           |
-| 保存形式を選ぶ         | オプションを指定して保存               | 選択で変わる文字コード・BOM・改行コードを明示する                                |
-| 元の場所へ書き込む     | 元のファイルに上書き保存               | ダウンロード保存を一律に「上書き保存」と書かない                                 |
-| 別形式にする           | RSFスプレッドシートに変換              | 元のCSVを変更しない場合は、その点を確認画面で示す                                |
-| 診断付きで続行する     | このまま開く                           | 自動修復しないこと、問題の位置を併記する                                         |
-| 保存できない文字を示す | この文字コードで表せない文字があります | 「不正な文字」「保存エラー」だけで終わらせない                                   |
-| 一致しない行を隠す     | フィルター                             | 「絞り込み」と混ぜない（同じ機能）                                               |
-| 記録したファイルの状態 | 版                                     | バージョン履歴に記録した内容。機能名は「バージョン履歴」                         |
-| アプリの新しさ         | バージョン                             | アプリの更新や対応状況には「版」を使わない                                       |
-| バージョンごとの変更   | リリースノート                         | 「変更履歴」「更新履歴」と書かない（「バージョン履歴」「変更票」と混ざる）       |
-| Webブラウザ            | ブラウザ                               | 「ブラウザー」と混ぜない                                                         |
-| 解釈できないバイト     | 読み取れない文字                       | 「読めない文字」「文字化け」と混ぜない（文字化けは利用者の見え方を言うときだけ） |
+同じ物や動作には、いつも同じ語を使う。動詞は、何がなくなり、何が残るかで選ぶ。
+
+**ファイルと保存**
+
+| 概念                     | 推奨表記                     | 注意点                                                                                                                                                   |
+| ------------------------ | ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| ファイルを読み込む       | 開く                         | 端末の外へ送信しないなら「アップロード」は使わない                                                                                                       |
+| 解釈だけを変更する       | 文字コードを指定して開き直す | 出力ファイルを変える「変換」と区別する                                                                                                                   |
+| 診断付きで続行する       | このまま開く                 | 自動修復しないこと、問題の位置を併記する                                                                                                                 |
+| 書き込んで残す           | 保存                         | 閉じても残るときだけ使う。ファイルを保存するまで残らない変更（コメント、名前の定義、ページ設定、タイムゾーン）は、「設定」「変更」「追加」「適用」と書く |
+| 元の場所へ書き込む       | 元のファイルに上書き保存     | ダウンロードには使わない                                                                                                                                 |
+| 別の名前や場所に保存する | 名前を付けて保存             | 「別名で保存」と書かない                                                                                                                                 |
+| 保存のしかたを選ぶ       | オプションを指定して保存     | 選択で変わる文字コード・BOM・改行コードを明示する                                                                                                        |
+| ブラウザに渡して保存する | ダウンロードを開始しました   | 「ダウンロードしました」「ダウンロードし始めました」「保存しました」と書かない（§5.3）                                                                   |
+| 別の形式のファイルを作る | 書き出す                     | 開いているファイルの形式は変わらない。形式そのものを変える「変換」と区別する。画像は「画像として保存」、手順と検品表は「ファイルに保存」とする           |
+| 編集の形式を変える       | RSFスプレッドシートに変換    | 元のCSVを変更しない場合は、その点を確認画面で示す                                                                                                        |
+| まだ保存していない編集   | 未保存の変更                 | 「保存していない変更」「保存していない編集」と混ぜない                                                                                                   |
+| 保存できない文字         | この文字コードで表せない文字 | 「不正な文字」「保存エラー」だけで終わらせない。代わりの表記にするときは「数値文字参照に置き換える」                                                     |
+| 解釈できないバイト       | 読み取れない文字             | 「読めない文字」「文字化け」と混ぜない（文字化けは利用者の見え方を言うときだけ）                                                                         |
+| 記録したファイルの状態   | 版                           | バージョン履歴に記録した内容。機能名は「バージョン履歴」。過去の版にする操作は「この版に戻す」で、「復元」と混ぜない                                     |
+
+**なくす・やめる・戻す動詞**
+
+| 動作                           | 推奨表記     | 使う対象と、混ぜない語                                                                             |
+| ------------------------------ | ------------ | -------------------------------------------------------------------------------------------------- |
+| 物やデータをなくす             | 削除         | 行、列、シート、オブジェクト、コメント、版、手順。「クリア」は使わない                             |
+| セルを残して値だけをなくす     | 空にする     | セル。行や列ごとなくす「削除」と区別する                                                           |
+| 働いている設定や状態をやめる   | 解除         | 選択、保護、ロック、結合、フィルター、並べ替え、印刷範囲、入力規則、条件付き書式。元の値は消えない |
+| チェックやリンクを取りはずす   | 外す         | チェック、リンク、ツールバーの項目、列の指定。対象そのものは残る                                   |
+| 一覧や表示をまとめて消す       | 消去         | 最近使ったファイル、クエリの履歴、スパークライン                                                   |
+| 保存していない編集を捨てる     | 破棄         | 未保存の変更。ファイルは変わらない                                                                 |
+| 直前の操作をなかったことにする | 元に戻す     | できないときは「元に戻せません」。「取り消せません」と混ぜない                                     |
+| 対象に含めない                 | 除く         | 見出し行、比べない列、非表示の行。何も消えない。空白や改行を値からなくすときは「削除」と書く       |
+| 編集できないようにする         | 保護、ロック | ファイルは「保護」、シートとオブジェクトは「ロック」                                               |
+
+**機能と物の名前**
+
+| 概念                     | 推奨表記         | 注意点                                                                                                                     |
+| ------------------------ | ---------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| 一致しない行を隠す       | フィルター       | 機能の名前に「絞り込み」を使わない。動作を言う「絞り込む」は使ってよい                                                     |
+| 文字列を探して変える     | 置換             | 「検索と置換」の機能だけに使う。ほかの場面では「置き換える」                                                               |
+| 検品表の条件             | 決まり           | 入力規則と条件付き書式の条件は「規則」                                                                                     |
+| アプリの新しさ           | バージョン       | アプリの更新や対応状況には「版」を使わない                                                                                 |
+| バージョンごとの変更     | リリースノート   | 「変更履歴」「更新履歴」と書かない（「バージョン履歴」「変更票」と混ざる）                                                 |
+| ブラウザで動くアプリ     | Webアプリ        | 「ウェブアプリ」と混ぜない。Webを見るソフトは「ブラウザ」で、「ブラウザー」と混ぜない                                      |
+| 何も入っていないセルや値 | 空のセル、空の値 | 「空白」は、スペースやタブの文字と、それだけのセルも含める条件（フィルターの「が空白」）に使う。「空欄」は入力欄にだけ使う |
+| CSVの1行の中の値         | 値、列数         | 表に見えている言葉を使い、「フィールド」「項目数」と混ぜない                                                               |
+| セルの境目の線           | 目盛り線         | 印刷の設定でも同じ名前にする。「罫線」は利用者がセルに引く線、「枠線」は図形やグラフの外側の線                             |
+| ファイルやシートの入れ物 | フォルダ         | 「フォルダー」と混ぜない                                                                                                   |
 
 「アップロード」は、Google ドライブ同期のように実際に端末外へ送信する場合に
 限って使う。
@@ -311,7 +514,7 @@ Refrain Sheet は、書式とバイト列を保持する CSV 編集、RSF への
 だけ使い、CSVファイルやファイル全般には「ファイル」を使う。
 
 公開済みのラベルと異なる表記を採用するときは、メニュー、ダイアログ、ヘルプ、
-ショートカット一覧の表記を同じ変更で揃える。
+ショートカット一覧の表記を同じ変更でそろえる。
 
 ## 5. 状況別の書き方と文例
 
@@ -320,33 +523,77 @@ Refrain Sheet は、書式とバイト列を保持する CSV 編集、RSF への
 
 ### 5.1 操作と確認
 
-- メニュー：「CSVを開く」「文字コードを指定して開き直す」
-  「オプションを指定して保存」
-- 未保存で閉じる：見出し「変更を保存せずに閉じますか？」、本文「変更は保存
-  されません。」、ボタン「変更を破棄」「編集を続ける」
-- CSV から RSF へ：見出し「RSFスプレッドシートに変換しますか？」、本文
-  「RSFスプレッドシートとして保存します。元のCSVは変更しません。」、ボタン
-  「変換して保存」「キャンセル」
+見出しで1回だけ尋ね、本文は「何が起きるか → 何が失われるか → 何が残るか →
+元に戻せるか」の順に、判断を左右するものだけを書く。見出しで分かることは本文でくり返さない。
+名前や件数など、対象を見分ける値を入れる。ボタンは見出しの動詞をくり返す。
+
+| 場面                         | 見出し                                         | 本文                                                                                                                                                 | ボタン                                         |
+| ---------------------------- | ---------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------- |
+| 未保存のまま閉じる           | 閉じる前に変更を保存しますか？                 | 「売上.csv」に未保存の変更があります。保存せずに閉じると、変更は失われます。                                                                         | 保存して閉じる／保存せずに閉じる／編集を続ける |
+| 新しいタブで RSF に変換する  | RSFスプレッドシートに変換しますか？            | 変換したスプレッドシートは新しいタブで開き、保存すると `.rsf` ファイルを作ります。元のタブとファイルは変更しません。                                 | RSFに変換／キャンセル                          |
+| このタブを RSF に変換する    | RSFスプレッドシートに変換しますか？            | このタブがRSFスプレッドシートになり、保存すると `.rsf` ファイルを作ります。元のファイルは変更しません。このタブの「元に戻す」の履歴は消えます。      | RSFに変換／キャンセル                          |
+| 記録した版に戻す             | この版に戻しますか？                           | 未保存の変更も含めて、今の内容を 2026/12/28 17:05 に記録した版に置き換えます。ファイルは保存するまで変わりません。置き換えは Ctrl+Z では戻せません。 | この版に戻す／キャンセル                       |
+| 履歴の上限で古い版を削除する | 上限を超える古い版を削除して保存しますか？     | 「売上.rsf」に記録できる版は 10 件までです。新しい版を記録すると、上限を超えた分を古い順に削除します。削除した版は元に戻せません。                   | 古い版を削除して保存／キャンセル               |
+| 端末に残した手順を削除する   | 手順「住所の整形」をこの端末から削除しますか？ | 保存した手順ファイルと、開いているCSVファイルは変わりません。削除した手順は元に戻せません。                                                          | 手順を削除／キャンセル                         |
+
+- **閉じる確認**：[3つの選択肢](../../src/ui/dialogs/index.ts)を二択に縮めない。
+- **RSF への変換**：[変換の理由](../../src/ui/dialogs/file-io.ts)で本文を分ける。変換と
+  保存は別の操作なので「変換して保存」と書かない。元のパスワードが引き継がれないときは、
+  常に見える場所で知らせる。
+- **版**：[戻す処理](../../src/app/commands/catalog/sheet.ts)は、今の内容と「元に戻す」の
+  履歴を消し、ファイルに記録した版は残す。ファイルそのものも、保存するまで変わらない。
+  ほかの版を選べないという意味に読める書き方をしない。
+- **履歴の上限**：[事前の判定と記録の処理](../../src/core/workbook/version-history.ts)は
+  同じではない。上限に達していても、内容と対象の設定が前の版と同じなら新しい版は増えず、
+  上限を下げたあとは古い版が複数消えることもある。削除する件数を画面に渡すまでは、
+  「最も古い版を削除します」「{n} 件を削除します」と断定せず、見出しも「上限を超える」と
+  条件を付ける。0件のときに尋ねないようにするのも、実装の変更になる。
+- **警告を隠す選択**：「次回からこの警告を表示しない」には、このブラウザで開くほかの
+  ファイルでも出なくなること、版の上限は変わらないことを添える。
+  [設定](../../src/app/settings.ts)は続行を選んだ時点で変わり、保存に成功したかどうかには
+  よらない。
+- **元に戻せる削除**（行、列、シートなど）：消える値がないなら確認しない。確認するときは、
+  元に戻す方法を本文の最後に書く。
 
 ### 5.2 エラーと診断
 
-- 保存できない文字：「B4の文字『①』は、選択した文字コードでは保存できません。
-  文字を変更するか、別の文字コードを選んでください。」
-- 列数が異なるCSV：「12行目は、ほかの行と列数が異なります。内容を確認するか、
-  このまま開いてください。ファイルは自動修復しません。」
-- 原因が特定できない失敗：「ファイルを保存できませんでした。保存先と空き容量を
-  確認して、もう一度お試しください。」――確認事項は、実際に起こり得る原因に
-  限る。
+| 場面                       | 文例                                                                                                                                                                |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 文字コードで表せない文字   | 選んだ文字コード（Shift_JIS）で表せない文字があるため、まだ保存していません。その文字を変えるか、別の文字コードを選ぶか、数値文字参照に置き換えて保存してください。 |
+| 列数が違う行               | 12 行目は、列数がほかの行と違います。このまま開いても修復はしません。                                                                                               |
+| 理由が分からない保存の失敗 | 「売上.csv」を保存できませんでした。元のファイルは変更していません。詳細: {error}                                                                                   |
+| 許可されていない読み取り   | 「売上.csv」を開けませんでした。ブラウザが読み取りを許可しませんでした。                                                                                            |
+
+- 対象のセルや行を示し、画面にある選択肢だけを対処として案内する。
+- 空き容量や権限が原因だと決めつけない。返ってきたエラーの内容は「詳細: 」のあとに
+  そのまま示す。
+- 「元のファイルは変更していません」は、確かめた経路だけに書く。編集した内容を残せる
+  別の保存方法があれば、その操作名を続ける。
+- 「もう一度お試しください」は、くり返しても二重に実行されず、結果が変わる見込みが
+  あるときだけ書く。
 
 ### 5.3 保存結果とブラウザ差
 
-- 上書きできずダウンロードする場合：「このブラウザでは元のファイルに直接上書き
-  できません。変更後のファイルをダウンロードします。」
-- ダウンロード完了を確認できる場合：「変更後のファイルをダウンロードしました。」
-  ――完了を確認できない場合は「ダウンロードを開始しました」など、観測できた
-  状態に合わせる。
-- 上書き保存を確認できる場合：「元のファイルに保存しました。」――ダウンロード
-  保存では使わない。
+始まったダウンロードは終わったダウンロードではなく、元の場所への保存でもない。
+[保存処理](../../src/app/file-access.ts)が知っているのは、ブラウザにファイルを渡した
+ことまでで、受け取りの完了、保存名、保存場所は分からない。
+
+| 分かっていること                             | 文例                                                                                                             |
+| -------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| 元のファイルに書き終えた                     | 元のファイルに上書き保存しました。                                                                               |
+| ダウンロードとしてブラウザに渡した           | 「売上.csv」のダウンロードを開始しました。元のファイルは上書きしていません。保存先はブラウザの設定で決まります。 |
+| 上書きできず、代わりにダウンロードを渡した   | 「売上.csv」に上書きできなかったため、ダウンロードを開始しました。保存先はブラウザの設定で決まります。           |
+| 保存する前から、上書きできないと分かっている | このブラウザは元のファイルに書き込めないため、保存すると新しいファイルをダウンロードします。                     |
+| 利用者が保存をやめた                         | 通知しない。未保存の変更の表示は残す。                                                                           |
+
+- 3行目は、今は2つの通知（`notify.permissionDenied` と `notify.savedDownload`）に分かれて
+  いる。`saveBytes` は許可以外のエラー（空き容量の不足など）でも代わりのダウンロードに
+  進むので、「許可されなかったため」と原因を書かない。
+- 書いている間に続けて編集した内容まで、保存済みとして扱わない。
+- [通知とタブの更新](../../src/app/commands/file-io.ts)が同じ事実を伝えるかを照合する。
+  [次世代構想の問題1・2・8](../../docs/next-generation-concept.md)は、通知と未保存表示・
+  閉じる動作・変更票の食い違いを報告している。提案中の機能を、今ある手順として案内
+  しない。実装が変わったら、この表と関連する表示を確かめ直す。
 
 ### 5.4 注意書き
 
@@ -354,148 +601,208 @@ CSV インジェクションなどの注意書きは、該当する条件、想�
 取れる対処を具体的に書く。注意文を理由にセル値を自動で書き換えるかのような
 表現は避ける（Refrain Sheet はセル値を自動で書き換えない）。
 
+### 5.5 リリースノート、紹介ページ、README
+
+リリースノート（`CHANGELOG.md` の `- ja:` の行）は、アプリの「ヘルプ > リリースノート」に
+そのまま表示される。読む人は、自分に関係があるかと、何が変わったかを探している。
+
+- **最初の文**に、どこで何ができるか、何が変わったかを書く。背景や例外は後に置く。
+- **追加**は「〜できます」、**変更**は「〜するようにしました」「〜になりました」と書く。
+  **修正**は今の動作を先に書き、「以前は〜」で起きていた問題を続ける。同じ問題に
+  困っていた人が自分のことだと分かるようにする。
+
+  | 種類 | 作例                                                                                                         |
+  | ---- | ------------------------------------------------------------------------------------------------------------ |
+  | 追加 | **「編集 > 検索と置換 > 行に移動…」** で、テキスト・Markdown・JSON・YAMLのファイル内を行番号で移動できます。 |
+  | 変更 | 「前後の空白を除く…」の名前を「前後の空白を削除…」に変えました。動作は変わりません。                         |
+  | 修正 | 結合したセルを含む表も、すべての列を印刷するようにしました。以前は、右端の列が切れることがありました。       |
+
+- メニューの場所はアプリの表記どおりに「」で書き、太字は1項目に1か所までにする。名前が
+  変わったときは元の名前も書く。
+- 利用者に見える結果だけを書く。内部の部品名や実装の説明は、使い方が変わるときだけ
+  添える。保存する内容や、開けるファイルが変わるときは、今あるファイルへの影響を書く。
+- 1つの項目に複数の変更があるなら、項目を分けるか、下の階層に1つずつ書く。
+
+紹介ページ（`site/i18n.js`）と `README.md` は、初めて読む人が「自分の仕事に使えるか」を
+判断するために読む。訴求文でも、できること、できないこと、対応ブラウザ、数
+（関数の数など）はアプリの実際に合わせ、「完全」「必ず」は確かめた範囲だけで使う。
+機能の名前とメニューの表記は、アプリの文言にそろえる。
+
 ## 6. 文言変更時のレビュー
 
-文言を追加・変更する PR では、次の観点を確認する。
+### 6.1 対象と採否
 
-- **事実**：表示条件、保存先、元ファイルへの影響が実装・テストと一致するか。
-- **判断**：実行前に必要な情報があり、選択肢から結果を予測できるか。
-- **復旧**：エラーの対象・位置・次の行動が分かり、入力内容が不用意に失われ
-  ないか。
-- **一貫性**：同じ概念に同じ語を使い、日本語と英語で意味が一致するか。
-- **表示と操作**：狭い画面、拡大表示、キーボード、日本語 IME、スクリーン
-  リーダーで意味が伝わるか。
+事実の誤りや重大な損失の見落とし、操作の取り違え、理解や検索のしにくさ、表記だけの
+違いの順に調べる。過去の PR で未変更のキーを未精査とみなさず、変更済みでも関連する
+画面は確認する。現行と候補を同じ表示条件で並べ、§1.1 の順に比べる。
 
-日本語の文言は、リポジトリに入れた `yomiyasu` スキル
-（`.claude/skills/yomiyasu/`、`skills-lock.json` で固定）の検査を参考にできる。
+| 観点       | 確かめること                                                                                                                                                                                                                                                                             |
+| ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 事実       | 通常・例外・中止・代替処理のどの経路でも、表示条件、保存先、元のファイルへの影響が実装とテストに一致するか。違うなら、共通する事実に絞るか、経路ごとに文言を分ける。                                                                                                                     |
+| 判断       | 実行前に必要な情報があり、選択肢から結果を予測できるか。                                                                                                                                                                                                                                 |
+| 復旧       | エラーの対象と位置、分かっている安全な対処が示されているか。入力した内容が不用意に失われないか。                                                                                                                                                                                         |
+| 一貫性     | 同じ概念に同じ語を使い、日本語と英語で意味が一致するか。メニュー、見出し、ヘルプの名前がそろうか。英語が同じで日本語が違うラベルを抜き出すと、食い違いが見つかる。                                                                                                                       |
+| 表示と操作 | 1件と複数件、末尾だけ違う長い名前、スマホの幅で崩れず、見出しが語の途中で折り返さないか。高さの足りない画面でも、失うものの一覧まで読めるか。幅320 CSS px相当と文字の200%拡大は別々に試す。キーボード、日本語IME、読み上げで意味が伝わるか。表示ラベルがアクセシブルな名前に含まれるか。 |
+
+自動の検査が見るのは次の範囲だけで、**事実の正しさと分かりやすさは、どの検査も判定
+しない**。
+
+| 検査                                  | 見つかるもの                                                                                                                                    |
+| ------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `tests/app/i18n.test.ts`              | 日英で違うキー・差し込み・印、§3 の最初の3点、Ctrl+Z か Ctrl+S を書いた文の、スマホの幅での言い換えの不足（§3.3）                               |
+| `tests/ui/formatted-text.test.ts`     | 実際のメニューと合わない「ファイル > …」の表記                                                                                                  |
+| `tests/tooling/release-notes.test.ts` | 日本語のないリリースノートの項目                                                                                                                |
+| `tests/site/guide-pages.test.ts`      | 実際の動作と合わない使い方ガイドの手順                                                                                                          |
+| `npm run ui:catalog`                  | 画面ごとの切れた文字、はみ出し、訳し忘れ。「…」で縮んだラベルの多く、つぶれて読めない一覧、語の途中の折り返しは見つからないので、画像も目で見る |
+| `yomiyasu` の検査                     | 読みにくい書き方の候補。§4 の用語への指摘は、定義どおりなら残してよい                                                                           |
 
 ```bash
 python3 -I .claude/skills/yomiyasu/scripts/yomiyasu_lint.py --doc-type manual --reader general - < 文言.txt
 ```
 
-結果は直す候補であり、自動では直さない。意味、主張の強さ、文の役割を変えない
-範囲で直す。§4 で決めた用語（「版」など）への指摘は、その用語の定義どおりに
-使っていれば残してよい。
+### 6.2 記録
 
-影響の大きい文言（保存・変換・破棄・文字コード）の提案では、可能な範囲で
-「表示条件／日本語／英語／押した後の動作／元ファイルへの影響」を PR 本文に
-記録する。
+**対応**（維持／文言修正／UI・動作変更／仕様確認）と、**確認状況**（実行確認／コード
+確認のみ／表示経路未確認／未検証）を別々に記録し、確認した範囲を添える。1つの経路で
+動いたことは、ほかの経路の保証にならない。
 
-文言の編集元は次のとおり。
+保存・変換・破棄・文字コードなど影響の大きい文言では、PR 本文に「表示条件／防ぐ誤読／
+日本語と英語／操作後の結果と元のファイルへの影響／検証結果と未確認事項」を書く。保存
+なら、上書き、失敗、中止、ダウンロードを止めた場合、保存中に続けた編集を含める。
 
-- アプリ：`src/locales/ja.json` と `src/locales/en.json`。両者のキー集合は
-  一致させる（`tests/app/i18n.test.ts` が検査する）。
-- 紹介ページ：`site/i18n.js`。`npm run build:landing` が生成する
-  `landing/index.html` と `landing/en/index.html` は直接編集しない。
-- 使い方ガイド：本文は言語ごとのテンプレート（`site/guides/` の
-  `<slug>.ja.html` と `<slug>.en.html`）、サンプルファイルは
-  `site/guides/catalog.js`。本文に出るアプリのメニュー名やボタン名は直接
-  書かず、`data-app-i18n` でアプリの文言から取る。手順とサンプルが実際の
-  動作に合っていることは `tests/site/guide-pages.test.ts` が検査する。
+影響の大きい変更は、できれば3〜5人に試してもらう。操作名も手順も教えずに課題だけを
+示し、「何が変わりますか」「どこに残りますか」と尋ね、予想と選択を記録してから理由を
+聞く。重大な誤解は多数決で打ち消さず、直したあとに同じ条件で確かめる。
 
-## 7. 見直しの記録
+### 6.3 文言の編集元
 
-本ルール制定時に `src/locales/ja.json` と照合して見つかった次の差分は、同日、
-オーナーの依頼による全文言の見直しで是正した。
+1つの文は1つの値に、まるごと書く。かっこ、名前の区切り、語順も文の一部なので、コードで
+つながず、差し込みで値だけを渡す（`{label}（{pct}%）`）。コードに書いた記号は日本語でも
+「, 」や半角かっこのまま出る。名前の区切りは `csvSteps.listSeparator` のように文言に置く。
 
-| キー                                               | 見直し前                        | 見直し後                                                       |
-| -------------------------------------------------- | ------------------------------- | -------------------------------------------------------------- |
-| `dialog.unsaved.title`                             | 未保存の変更                    | 閉じる前に変更を保存しますか？                                 |
-| `dialog.unsaved.discard` / `dialog.unsaved.cancel` | 破棄 / キャンセル               | 保存せずに閉じる / 編集を続ける（保存は「保存して閉じる」）    |
-| `dialog.unrepresentable.message`                   | …表現できない文字が…            | 保存していないことと、次に取れる3つの行動を示す                |
-| `notify.saveFailed`                                | 保存に失敗しました: {error}     | ファイル名、元のファイルは変更されていないこと、次の行動を示す |
-| `notify.savedDownload`                             | ダウンロードとして…保存しました | 観測できる「ダウンロードを開始しました」に合わせた             |
-| `dialog.sheetName.ok` / `dialog.ok`                | OK                              | 追加／名前を変更／複製、閉じる                                 |
-| `diag.text-after-quote` / `find.invalidRegex` など | 「不正な」「不正です」          | 「余分な文字」「書き方に誤りがあります」                       |
+- アプリ：`src/locales/ja.json` と `src/locales/en.json`。
+- 紹介ページ、プライバシーポリシー、導入審査のための資料：`site/i18n.js`。`site/partials/` と
+  `site/*.html` に見える日本語は、ビルドのときに `site/i18n.js` の文言で置き換わるので、
+  HTML だけを直しても反映されない。`npm run build:landing` が生成する `landing/` も直接
+  編集しない。
+- 使い方ガイド：本文は `site/guides/` の `<slug>.ja.html` と `<slug>.en.html`、サンプルは
+  `site/guides/catalog.js`。アプリのメニュー名やボタン名は直接書かず、`data-app-i18n` で
+  アプリの文言から取る。
+- リリースノート：`CHANGELOG.md`（書き方は §5.5）。
+- 検索結果、インストール画面、広告に出る文：Web版の題名と説明は
+  `scripts/lib/hosted-page.mjs`、アプリの説明は
+  `design-system/foundations/icons/site.webmanifest`、検索エンジンに渡す機能の一覧は
+  `scripts/build/landing.mjs` の `FEATURES`、広告の画像は `scripts/build/ad-banners.mjs`。
+  カタログの外にあって見落としやすいので、機能の名前を変えたら一緒に確かめる。
 
-同じ見直しで、「ドキュメント」「文書」をファイルに、「クリア」を削除・解除・
-消去に、「スナップショット」を版に、「アクティブ」を選択中・表示中に揃え、
-「ファイル > ドキュメント」サブメニューを「ファイル > このファイル」とした。
-メニューの場所が変わっていた案内文（「ファイル > 書き出し > CSVとして書き出す…」
-など）も実際のメニューに合わせた。
+## 7. 改訂の記録
 
-2026年12月8日の見直し（UI 全面改善の段階 5-5）では、保護とロックの使い分け
-（ファイルは「保護」、シートとオブジェクトは「ロック」）、説明文が引くボタン名・
-メニューの場所、日英の差し込みと省略記号がすべて実際の表記と合っていることを
-確かめ、§3 の英字と和文の間の空白、コロン、英語の引用符を揃えた。JSON・YAML
-の構造の表示では「文章」を「テキスト」に、「ドキュメント」を「文書」にした。
-同じ日の段階 5-7 で、紹介ページの説明文（`site/i18n.js`）の日本語も §3 の空白と
-コロンに揃えた。プライバシーポリシーと利用規約（`privacy.*` と `terms.*`）は
-法的な文書なので、この見直しの対象外とした。「Google アカウント」は「Google
-ドライブ」と同じく、正式な名前の空白を残す。
+過去の見直しで決めたことの記録であり、今の動作の根拠にはしない。変えた文言の一覧は
+git の履歴で確かめる。
 
-2026年12月14日、オーナーの依頼で全文言を「簡潔・端的・明瞭・平易か」の観点で
-見直し、§3.1（情報の置き場所と種類ごとの目安）と §4 の用語（版とバージョン、
-ブラウザ、読み取れない文字）を加えた。主な変更は次のとおり。
+### 2026年12月30日
 
-- 常に表示する3文以上の説明を42件から23件に減らした。残りは、結果・元の
-  ファイルへの影響・次の行動を順に書くエラーと確認の文である。
-- 60字を超える通知を21件から8件に減らし、最長を116字から98字にした。残りの
-  多くはエラーで、閉じるまで表示される。ふつうの編集の通知から「Ctrl+Z で元に戻せます」を外した。残したのは、戻せない操作（並べ替え、条件付き書式）と、多くのセルをまとめて変える操作（値を整える、重複する行の削除、フラッシュフィル）を Ctrl+Z 1回で戻せると伝える通知である。
-- エラー通知は閉じるまで残し、情報と警告は字数に応じて7〜15秒表示するように
-  した（それまでは種類にかかわらず7秒）。
-- 設定画面の「現在の値」の行は、より狭い対象の設定が優先されるときだけ表示
-  する。
-- 数式・関数ヘルプの長い説明を、1段落1要点に分けた。複数の画面にまたがる
-  考え方は、新しい「ヘルプ > 用語と仕組み」にまとめた。
-- ラベルの補足のかっこ（100件から93件）は、選択肢を区別するもの、書式の例、状態の
-  表示がほとんどで、外すと情報が減るため、和文の中の半角かっこを全角に揃える
-  にとどめた。
-- AI アシスタント（`aiAssistant.*`）は機能を外す作業が別に進んでいたため、
-  プライバシーポリシーと利用規約、見本ファイル（`sample.*`）、紹介ページと
-  あわせて対象外とした。紹介ページのうち IT 審査向けページ
-  （`site/it-review.html`）は、アプリの文言を引用している1か所だけ合わせた。
+オーナーの依頼で、公開されている指針とアプリの全文言・実装を照合し、ルールを組み直した。
+合わせて直したのは次の2つだけで、**ほかのアプリの文言は変えていない**。1つはタイムゾーンと
+「日付と曜日の言語」の設定で、ボタンが「保存」なのにファイルには書かず、そのまま閉じると
+確認なしで消えていた。ボタンを「変更」にし、変えたら未保存として扱い、保存できない形式では
+閉じると消えることを画面に書いた。もう1つはXLSXファイルに保存できない変更の一覧で、小さい
+画面ではつぶれて読めなかったので、最後まで読めるようにした。
 
-2026年12月15日、オーナーの依頼で、説明文を「書式・装飾・色・強調・アイコン」
-で読みやすくする見直しをし、§3.2 を加えた。文言は変えず、次のように表示を
-変えた。
+- 候補を比べる順序（§1.1）、ラベルの形と「…」（§2.2）、短くする手順（§2.3）、部品ごとの
+  型（§3.1）、リリースノートと紹介ページの書き方（§5.5）を加えた。ラベルの形はアプリで
+  すでに多く使っている形（メニューの操作は「〜を＋動詞」、設定は「〜の＋名詞」）を
+  基準にし、少ない方の形を例外として列挙しない。
+- できた規約を2つのやり方で試した。どちらも判定したのは書いた者だけなので、別の人が
+  迷ったときは、文言ではなくルールの側を先に見直す。
+  - **判定**：種類ごとに無作為に選んだ文言へ、5回に分けて当てはめ（計308件）、採否を
+    決められない点が出るたびに決まりを足した。5回目の60件は、43件が規約どおりで、13件は
+    今の文言が規約と違い、4件は決められなかったので、読点、「あと」、「空」の決まりを
+    足した（§3、§4）。あとからアプリに加わった77件では、「先に」のあとの読点を決められ
+    なかったので、副詞の決まりを足した（§3）。足したあとの規約と違うのは11件で、意味を
+    取り違えるものはないので直していない。まだ決められない文言が残っている前提で使う。
+  - **作文**：無作為に選んだ40件を、今の日本語を見ずに英語と翻訳キーだけから書き、今の
+    文言と比べた。10件は同じで、16件はどちらも規約に合う言い方の違い、8件は今の文言が
+    規約と違い、1件は場面が分からないと書けなかった。残る5件は規約で決まらなかったので、
+    「〜へ移動」「除く」「列数」と角度の書き方を決めた（§3、§4）。SmartHR の指針は場所に
+    「に」、方向に「へ」を使うが、どちらでも読み違えないので、迷わず書ける形を1つ選んだ。
+- 確認の見出しは「〜しますか？」とした。SmartHR の指針は本文で尋ねるが、アプリの確認の
+  多くが見出しで尋ねており、見出しとボタンだけでも選べるため。行・列・シート・フォルダの
+  削除は本文で尋ねているので、次に直すときに合わせる。
+- 次の文言は実装を動かすかコードを読んで、実際と合わないと分かった。直すのは別の変更で
+  行う。
 
-- 49件の説明文に、読み落としてはいけない所の太字と、入力どおりの文字列・
-  単独のキーのコード表記を付けた。キーの組み合わせとメニューの場所は、印を
-  付けずに表示で見分けるようにした。
-- ダイアログの注意書き（それまでの `.dialog-warning` と、常に表示する注記）
-  を、影響・注意・背景・戻し方の4種類の枠にした（23か所）。
-- 通知にアイコンと最初の文の太字を、ヘルプの話題にアイコンを、「はじめに」に
-  番号付きの手順を、「保存したときの変化」に状態のアイコンを付けた。
-- 印を外した読み上げと検索の文字列は、すべてのキーで見直し前の `t()` と
-  一致することを確かめた（`tests/ui/formatted-text.test.ts`）。
+  | キー                                                                                                                     | 合わない点                                                                                                                                        |
+  | ------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+  | `dialog.historyCapExceeded.*`                                                                                            | 版が1つ消えるように読めるが、1つも消えないことも、複数消えることもある（§5.1）                                                                    |
+  | `dialog.restoreVersion.message`                                                                                          | 未保存の変更も失われることと、ファイルは保存するまで変わらないことを書いていない                                                                  |
+  | `notify.versionRestored`                                                                                                 | 「このファイルを選んだ版に戻しました」と書くが、変わったのはタブの内容だけで、ファイルは保存するまで変わらない                                    |
+  | `dialog.versionHistory.label`、`dialog.versionHistory.note`                                                              | テキストやMarkdownのファイルでも開けて、有効と表示し「ファイル内に記録します」と書くが、保存しても版は1つも残らない                               |
+  | `csvSteps.delete.message`、`checkLearn.delete.message`                                                                   | 端末から直接消えるので Ctrl+Z では戻らないが、そのことを書いていない（§5.1）                                                                      |
+  | `notify.permissionDenied`                                                                                                | 空き容量の不足など、許可以外の理由でも「許可されなかった」と書く（§5.3）                                                                          |
+  | `csvSteps.batchResult.introDownloads`                                                                                    | 始めただけのダウンロードを「ダウンロードしました」と書く                                                                                          |
+  | `notify.pasteBlocked`                                                                                                    | クリップボードが空のときも、ブラウザが読み取りを許可しなかったと書く。スマホの幅でも Ctrl+V を押すよう書く（§3.3）                                |
+  | `dialog.unrepresentable.list`、`dialog.undecodableEdit.message`、`dialog.ncrDone.message`                                | セルを「R4C7」の形で示すので、数式バーの「G4」と結び付かない（§3）                                                                                |
+  | `update.unsaved`                                                                                                         | ファイル名を「, 」でつなぐので、名前にカンマがあると区切りが分からない（§3）。`dialog.unsaved.messageMany` も同じ作りだが、今は表示する場面がない |
+  | `notify.pageSetupKept`、`dialog.print.keep`、`dialog.cellComment.apply`、`dialog.names.save`、`dialog.versionHistory.ok` | 「保存」と書くが、ファイルを保存するまで残らない                                                                                                  |
 
-2026年12月21日、初めて使う人の体験の点検で、スマホの幅でも「Ctrl+Z で
-まとめて元に戻せます」などのキーの案内が出ていたため、オーナーの選択で §3.3 を
-加えた。値を整える、チェック、保存した手順、並べ替え、行・列・シート・フォルダ
-の削除、フラッシュフィル、版に戻す、ヘルプ（「はじめに」の5つの手順と「用語と
-仕組み」）など29件の文に言い換えを置いた。
+### 2026年9月〜12月21日
 
-同じ日、オーナーの依頼で、アプリの日本語の文言（見本ファイル `sample.*` を
-除く）、紹介ページ（`site/i18n.js`。プライバシーポリシーと利用規約を除く）、
-使い方ガイドを `yomiyasu` スキル（v3.6.0）で推敲した。言っていることと強さは
-変えず、英語の文言も変えていない。主な変更は次のとおり。
+いずれもオーナーの依頼による。
 
-- 短い主題・主語・目的語のすぐあとで間を作るだけの読点を外した（アプリ78件、
-  紹介ページ11件、ガイド1件）。条件（「〜ときは、」）、目的（「〜するには、」）、
-  差し込み（`{name}` など）や長い主語のあと、別の主語や場面の枠が続く所の読点は
-  残した。
-- 進行状況の表示のダッシュ（—）を、ラベルと値のコロンにした（8件）。検索の
-  位置の表示（「— 2 / 5」）は、件数と位置の区切りなので残した。
-- 誰が何をするかが読み取りにくい文（取り込み前の検品の案内、ツールバーの紹介、
-  FAQ の「仕様を…ご確認ください」と上書き保存の説明など）と、「書式保持」の
-  ような詰まった漢語を直した。
-- 紹介ページの導入審査の資料で、アプリの新しさを指す「版」を §4 のとおり
-  「バージョン」にした。バージョン履歴に記録した状態を指す「版」は残した。
+- **9月26日**：ルールを定め、全文言を照合した。「OK」「不正な」「ダウンロードとして保存
+  しました」などをやめ、「ドキュメント」「文書」をファイルに、「クリア」を削除・解除・消去に、
+  「スナップショット」を版に、「アクティブ」を選択中・表示中にした。「ファイル >
+  ドキュメント」サブメニューは「ファイル > このファイル」にした。
+- **12月8日**：保護とロックの使い分け、文中で引くボタン名とメニューの場所を実際の表記と
+  照合し、§3 の空白・コロン・引用符をそろえた。プライバシーポリシーと利用規約
+  （`privacy.*`、`terms.*`）は法的な文書なので、対象から外した。
+- **12月14日**：「簡潔・端的・明瞭・平易か」の観点で全文言を見直し、情報の置き場所
+  （§3.1）と用語（版とバージョン、ブラウザ、読み取れない文字）を定めた。ふつうの編集の
+  通知から「Ctrl+Z で元に戻せます」を外し、戻せない操作と、まとめて変える操作にだけ
+  残した。エラー通知は閉じるまで残し、情報と警告は7〜15秒にした。ラベルの補足のかっこは、
+  外すと情報が減るため残した。複数の画面にまたがる考え方は「ヘルプ > 用語と仕組み」に
+  まとめた。
+- **12月15日**：文言を変えずに、強調、コード表記、注意書きの枠、アイコンを加えた（§3.2）。
+- **12月21日**：スマホの幅での言い換え（§3.3）を加えた。同じ日に `yomiyasu` で推敲し、
+  短い主題や目的語のあとで間を作るだけの読点を外した。条件、目的、差し込みや長い主語の
+  あとの読点は残した。進捗の表示のダッシュはコロンにした。
 
 ## 8. 参考資料
 
-- [Microsoft Learn「記述スタイル」](https://learn.microsoft.com/ja-jp/windows/apps/design/style/writing-style)：
-  分かりやすい表現と、利用者を責めないエラーの考え方。
-- [デジタル庁デザインシステム「インプットテキスト（使い方）」](https://design.digital.go.jp/dads/components/input-text/usage/)・
-  [同「アクセシビリティ」](https://design.digital.go.jp/dads/components/input-text/accessibility/)：
-  入力ラベル、補助説明、エラー表示、プレースホルダーの扱い。
-- [GOV.UK Design System「Error message」](https://design-system.service.gov.uk/components/error-message/)：
-  問題と修正方法を伝えるエラー文。
-- [W3C WCAG 2.2「Error Identification」](https://www.w3.org/WAI/WCAG22/Understanding/error-identification.html)・
-  [「Status Messages」](https://www.w3.org/WAI/WCAG22/Understanding/status-messages.html)：
-  エラーの識別と状態通知のアクセシビリティ。
+ルールを検討するための資料であり、各組織の表記や部品をそのまま採るものではない。文言
+そのものは Refrain Sheet 独自に書く（[IP リスク方針](../decisions/ip-risk-policy.md) §3.2）。
 
-これらはルールを検討するための参考資料であり、各組織の表記や実装パターンを
-そのまま製品に適用するものではない。文言そのものは Refrain Sheet 独自に書く
-（[IP リスク方針](../decisions/ip-risk-policy.md) §3.2）。
+- **ラベル、確認、部品**：SmartHR
+  [「その他のUIテキスト」](https://smarthr.design/products/contents/ui-text/app-writing/)、
+  [「削除ダイアログ」](https://smarthr.design/products/design-patterns/delete-dialog/)、
+  [「Checkbox」](https://smarthr.design/products/components/checkbox/)。Microsoft
+  [「Menus」](https://learn.microsoft.com/en-us/windows/win32/uxguide/cmd-menus)、
+  [「Check Boxes」](https://learn.microsoft.com/en-us/windows/win32/uxguide/ctrl-check-boxes)、
+  [「Radio Buttons」](https://learn.microsoft.com/en-us/windows/win32/uxguide/ctrl-radio-buttons)
+  （Windows 7 向けに書かれた資料）。「…」は Apple の
+  [「Menus」](https://developer.apple.com/design/human-interface-guidelines/menus)と、確認が
+  毎回出るときだけ付けるとしていた以前の
+  [OS X Human Interface Guidelines（2013年版の保存版）](https://aresluna.org/ui-style-guides/Apple%20Mac/OS%20X%20Human%20Interface%20Guidelines%20%282013%29.pdf)。
+- **入力欄とエラー**：デジタル庁デザインシステム「インプットテキスト」の
+  [使い方](https://design.digital.go.jp/dads/components/input-text/usage/)と
+  [アクセシビリティ](https://design.digital.go.jp/dads/components/input-text/accessibility/)、
+  GOV.UK [「Error message」](https://design-system.service.gov.uk/components/error-message/)、
+  Microsoft [「記述スタイル」](https://learn.microsoft.com/ja-jp/windows/apps/design/style/writing-style)。
+- **文章**：文化審議会
+  [「公用文作成の考え方」](https://www.bunka.go.jp/seisaku/bunkashingikai/kokugo/hokoku/pdf/93650001_02.pdf)、
+  [Google Technical Writing](https://developers.google.com/tech-writing/one/summary)。
+- **ダウンロード**：MDN
+  [「HTMLAnchorElement.download」](https://developer.mozilla.org/en-US/docs/Web/API/HTMLAnchorElement/download)。
+- **アクセシビリティ**（WCAG 2.2 の解説）：
+  [Error Identification](https://www.w3.org/WAI/WCAG22/Understanding/error-identification.html)、
+  [Error Suggestion](https://www.w3.org/WAI/WCAG22/Understanding/error-suggestion.html)、
+  [Error Prevention](https://www.w3.org/WAI/WCAG22/Understanding/error-prevention-legal-financial-data)
+  （すべての保存に確認を求めるものではない）、
+  [Label in Name](https://www.w3.org/WAI/WCAG22/Understanding/label-in-name.html)、
+  [Reflow](https://www.w3.org/WAI/WCAG22/Understanding/reflow.html)、
+  [Resize Text](https://www.w3.org/WAI/WCAG22/Understanding/resize-text.html)、
+  [Status Messages](https://www.w3.org/WAI/WCAG22/Understanding/status-messages.html)、
+  [Timing Adjustable](https://www.w3.org/WAI/WCAG22/Understanding/timing-adjustable)。
+- **利用者による確認**：東京都
+  [「ユーザーテスト実施手順書」](https://www.digitalservice.metro.tokyo.lg.jp/documents/d/digitalservice/user_test)。

@@ -15,7 +15,8 @@ repository-meta issues with no user-visible effect) do not need an entry.
 The app shows this file under Help > Release Notes, so write each entry in
 both languages: the English text, and right under it, indented by two spaces,
 `- ja: ` and the same text in Japanese. An entry with points under it has the
-Japanese line before the points, and one for each point. A test
+Japanese line before the points, and one for each point. How to word an entry is in
+[the writing rules](knowledge/ui/ui-writing-and-wording.md) §5.5. A test
 (`tests/tooling/release-notes.test.ts`) fails while an entry has none. The
 hosted app goes online with every merge, before the version number goes up, so
 it shows the entries under `Unreleased` first, and puts a `+` behind its

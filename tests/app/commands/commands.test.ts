@@ -950,7 +950,7 @@ describe('the question before a save that deletes old versions', () => {
     doc.setHistoryMaxOverride(max);
     doc.setCell(0, 0, 'changed');
     const saved = fake.written();
-    return { ui, doc, name: tab.name, save, wrote: () => fake.written() !== saved };
+    return { ui, commands, doc, name: tab.name, save, wrote: () => fake.written() !== saved };
   }
 
   it('says how many go, and Cancel writes nothing and keeps them all', async () => {
@@ -996,6 +996,18 @@ describe('the question before a save that deletes old versions', () => {
     expect(await save()).toBe(true);
     expect(ui.confirmHistoryCapExceeded).not.toHaveBeenCalled();
     expect(doc.history).toHaveLength(2);
+  });
+
+  it('is asked again once File > Settings… turns it on again', async () => {
+    setSuppressHistoryCapWarning(true);
+    const { ui, commands, save } = await changedFile(2, 2, false);
+    vi.mocked(ui.chooseSettings).mockImplementation(async (current) => {
+      expect(current.askBeforeDroppingVersions).toBe(false);
+      return { ...current, askBeforeDroppingVersions: true };
+    });
+    await commands.run('app.settings');
+    expect(await save()).toBe(false);
+    expect(ui.confirmHistoryCapExceeded).toHaveBeenCalledOnce();
   });
 });
 

@@ -60,8 +60,8 @@ Before a save that drops snapshots, a confirmation says how many.
 cancelling keeps them all. A save that adds no snapshot drops none, even at
 the cap, and does not ask. After the cap was lowered, the next save that adds
 one drops all that are over it. "Don't show this question again" is saved
-locally in the browser and applies to every file; nothing in the app turns
-the question on again.
+locally in the browser and applies to every file; File > Settings… (Files)
+turns the question on again.
 
 ## Restore and Preview
 

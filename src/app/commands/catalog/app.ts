@@ -10,6 +10,7 @@ import {
   getEditHints,
   getMaxFileSize,
   getShiftPasteMode,
+  getSuppressHistoryCapWarning,
   setAutoFitOnOpen,
   setAutoGrowCells,
   setBrowserWrap,
@@ -17,6 +18,7 @@ import {
   setEditHints,
   setMaxFileSize,
   setShiftPasteMode,
+  setSuppressHistoryCapWarning,
 } from '../../settings';
 import { getTheme, setTheme } from '../../theme';
 import { GRID_LOOK_KEYS } from '../../../core/grid-look';
@@ -45,6 +47,7 @@ async function settings(ctx: CommandContext): Promise<void> {
     editHints: getEditHints(),
     autoFitOnOpen: getAutoFitOnOpen(),
     maxFileSize: getMaxFileSize(),
+    askBeforeDroppingVersions: !getSuppressHistoryCapWarning(),
     shiftPaste: getShiftPasteMode(),
     showToolbar: getToolbarShown(),
     autoGrowCells: getAutoGrowCells(),
@@ -71,6 +74,7 @@ async function settings(ctx: CommandContext): Promise<void> {
   setEditHints(chosen.editHints);
   setAutoFitOnOpen(chosen.autoFitOnOpen);
   const applied = setMaxFileSize(chosen.maxFileSize);
+  setSuppressHistoryCapWarning(!chosen.askBeforeDroppingVersions);
   setShiftPasteMode(chosen.shiftPaste);
   setToolbarShown(chosen.showToolbar);
   setAutoGrowCells(chosen.autoGrowCells);

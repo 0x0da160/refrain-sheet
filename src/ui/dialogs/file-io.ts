@@ -417,8 +417,8 @@ export class FileIoDialogs {
    * `dropped` recorded versions, because this file keeps `max` at most. The
    * "don't ask again" checkbox defaults off; when checked and the save is
    * confirmed, future saves (of any file, in this browser) drop versions
-   * without asking. It is a browser preference, never written into the file,
-   * and nothing in the app turns the question on again.
+   * without asking. It is a browser preference, never written into the file;
+   * File > Settings… turns the question on again.
    */
   confirmHistoryCapExceeded(name: string, max: number, dropped: number): Promise<boolean> {
     return openDialog(t('dialog.historyCapExceeded.title'), false, (body, buttons, close) => {
@@ -431,7 +431,7 @@ export class FileIoDialogs {
       }) as HTMLInputElement;
       body.append(
         formCheck(checkbox, t('dialog.historyCapExceeded.suppress')),
-        el('p', { className: 'dialog-note', text: t('dialog.historyCapExceeded.suppressNote') }),
+        tFormattedParagraph('dialog.historyCapExceeded.suppressNote', undefined, 'dialog-note'),
       );
       buttons.append(
         dialogButton(t('dialog.historyCapExceeded.cancel'), false, true, () => close(false)),

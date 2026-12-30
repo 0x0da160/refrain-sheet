@@ -187,6 +187,7 @@ describe('Enter submits single-line dialog inputs', () => {
       shiftPaste: 'values',
       showToolbar: true,
       autoGrowCells: true,
+      askBeforeDroppingVersions: true,
       browserDisplay: { zoom: undefined, wrap: undefined, font: undefined, look: {} },
       fileDisplay: null,
     });
@@ -207,6 +208,7 @@ describe('Enter submits single-line dialog inputs', () => {
       shiftPaste: 'values',
       showToolbar: true,
       autoGrowCells: true,
+      askBeforeDroppingVersions: true,
       browserDisplay: { zoom: undefined, wrap: undefined, font: undefined, look: {} },
       fileDisplay: null,
       sheetDisplay: null,
@@ -223,6 +225,7 @@ describe('Enter submits single-line dialog inputs', () => {
       shiftPaste: 'values',
       showToolbar: true,
       autoGrowCells: true,
+      askBeforeDroppingVersions: true,
       browserDisplay: { zoom: undefined, wrap: undefined, font: undefined, look: {} },
       fileDisplay: null,
     });
@@ -247,6 +250,7 @@ describe('Enter submits single-line dialog inputs', () => {
       shiftPaste: 'values',
       showToolbar: true,
       autoGrowCells: true,
+      askBeforeDroppingVersions: true,
       browserDisplay: { zoom: undefined, wrap: undefined, font: undefined, look: {} },
       fileDisplay: null,
     });
@@ -264,6 +268,7 @@ describe('Enter submits single-line dialog inputs', () => {
       shiftPaste: 'formats',
       showToolbar: true,
       autoGrowCells: true,
+      askBeforeDroppingVersions: true,
       browserDisplay: { zoom: undefined, wrap: undefined, font: undefined, look: {} },
       fileDisplay: null,
       sheetDisplay: null,
@@ -280,6 +285,7 @@ describe('Enter submits single-line dialog inputs', () => {
       shiftPaste: 'values',
       showToolbar: true,
       autoGrowCells: true,
+      askBeforeDroppingVersions: true,
       browserDisplay: { zoom: undefined, wrap: true, font: 'ms', look: {} },
       fileDisplay: { zoom: 133, wrap: undefined, font: undefined, look: {} },
     });
@@ -311,6 +317,7 @@ describe('Enter submits single-line dialog inputs', () => {
       shiftPaste: 'values',
       showToolbar: true,
       autoGrowCells: true,
+      askBeforeDroppingVersions: true,
       browserDisplay: { zoom: undefined, wrap: undefined, font: undefined, look: { bandLevel: 3 } },
       fileDisplay: { zoom: undefined, wrap: undefined, font: undefined, look: {} },
     });
@@ -348,6 +355,7 @@ describe('Enter submits single-line dialog inputs', () => {
       shiftPaste: 'values',
       showToolbar: true,
       autoGrowCells: true,
+      askBeforeDroppingVersions: true,
       browserDisplay: {
         zoom: undefined,
         wrap: undefined,
@@ -385,6 +393,7 @@ describe('Enter submits single-line dialog inputs', () => {
       shiftPaste: 'values',
       showToolbar: true,
       autoGrowCells: true,
+      askBeforeDroppingVersions: true,
       browserDisplay: { zoom: undefined, wrap: undefined, font: undefined, look: {} },
       fileDisplay: null,
     });

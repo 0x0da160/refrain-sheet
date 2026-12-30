@@ -85,7 +85,10 @@ describe('confirmation dialogs default to the safe action', () => {
     expect(dialog.textContent).toContain(
       '"sales.rsf" keeps up to 20 version(s). Saving deletes 3 old version(s), oldest first. This cannot be undone.',
     );
-    expect(dialog.textContent).toContain(t('dialog.historyCapExceeded.where'));
+    expect([...dialog.querySelectorAll('.fmt-path')].map((path) => path.textContent)).toEqual([
+      'File > This File > File Version History…',
+      'File > Settings…',
+    ]);
     dialog.querySelector<HTMLInputElement>('input[type="checkbox"]')!.checked = true;
 
     const [cancelButton] = dialog.querySelectorAll<HTMLButtonElement>('.dialog-buttons button');

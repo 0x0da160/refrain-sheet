@@ -60,6 +60,7 @@ import type { RsfHistorySnapshot } from '../../core/rsf/history';
 import type { NcrCellReport, SaveOptions, UnrepresentableCell } from '../../core/csv/serializer';
 import type { ValidationSummary } from '../../core/csv/validation';
 import type { AddSheetKind } from '../../core/workbook/grid-paper';
+import type { CaretPosition } from '../../core/text-editing';
 import type {
   CsvChangesChoice,
   FolderPickerInput,
@@ -509,6 +510,14 @@ export class Dialogs {
 
   promptGoToCell(suggestion: string, validate: (text: string) => string | null): Promise<string | null> {
     return this.sheetOps.promptGoToCell(suggestion, validate);
+  }
+
+  /** See `SheetOpsDialogs.promptGoToLine`. */
+  promptGoToLine(
+    caret: Pick<CaretPosition, 'line' | 'lines'>,
+    validate: (text: string) => string | null,
+  ): Promise<string | null> {
+    return this.sheetOps.promptGoToLine(caret, validate);
   }
 
   confirmReplaceAllWorkbook(input: WorkbookReplaceConfirmInput): Promise<boolean> {

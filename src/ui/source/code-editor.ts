@@ -42,6 +42,7 @@ import {
   type TextEdit,
 } from '../../core/text-editing';
 import styles from '../../styles/code-editor.css?inline';
+import { isCoarsePointer } from '../../app/phone-layout';
 import { el } from '../dom';
 import type { TextRange } from '../find/marks';
 import { codeColors } from './code-colors';
@@ -358,6 +359,17 @@ export class CodeEditor implements SourceSurface {
   goTo(from: number, to = from): void {
     this.focus();
     this.view.dispatch({ selection: EditorSelection.range(from, to), effects: this.reveal(from) });
+  }
+
+  /** On a touch screen the line is marked instead, so the on-screen keyboard does not cover the text. */
+  goToLine(line: number): void {
+    const { doc } = this.view.state;
+    const { from } = doc.line(Math.max(1, Math.min(line, doc.lines)));
+    if (isCoarsePointer() && !this.view.hasFocus) {
+      this.pointTo(from);
+    } else {
+      this.goTo(from);
+    }
   }
 
   /**

@@ -8,6 +8,7 @@ import type { CommandId, Commands } from '../../app/commands';
 import { getShiftPasteMode } from '../../app/settings';
 import { resolveShortcut } from '../../app/shortcuts';
 import type { AppState, Tab } from '../../app/state';
+import { isWorkbook } from '../../core/editor-document';
 import { codeEditorAt } from '../source/code-editor';
 import type { DropOverlay } from './drop-overlay';
 import type { Surfaces } from './surfaces';
@@ -48,7 +49,7 @@ const REPEATED_BY_KEY: readonly CommandId[] = [
  * preventDefault only when a command is resolved and the event is cancelable,
  * so browser/OS/AT shortcuts are never suppressed.
  */
-export function installShortcuts(commands: Commands, s: Surfaces): void {
+export function installShortcuts(state: AppState, commands: Commands, s: Surfaces): void {
   window.addEventListener('keydown', (event) => {
     const target = event.target as HTMLElement | null;
     // The grid's hidden IME sink is a textarea, but while the grid is merely
@@ -60,6 +61,7 @@ export function installShortcuts(commands: Commands, s: Surfaces): void {
         codeEditorAt(target) !== null ||
         target?.isContentEditable === true) &&
       !s.grid.isNavigating();
+    const doc = state.activeTab?.doc;
     const command = resolveShortcut(
       {
         key: event.key,
@@ -76,6 +78,7 @@ export function installShortcuts(commands: Commands, s: Surfaces): void {
         // text field or the rest of the page — the browser keeps Ctrl+A there).
         inGrid: s.grid.isNavigating(),
         shiftPaste: getShiftPasteMode(),
+        onText: isWorkbook(doc) && doc.activeSheet.kind !== 'grid',
         appWindow: isAppWindow(),
       },
     );

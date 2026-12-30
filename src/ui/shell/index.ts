@@ -88,7 +88,7 @@ export function startApp(): void {
   const refreshAll = subscribeSurfaces(state, surfaces, app);
   state.subscribe(() => toasts.refresh());
   installClipboardEvents(surfaces);
-  installShortcuts(commands, surfaces);
+  installShortcuts(state, commands, surfaces);
   installFileDrop(state, commands, drop);
   installLeaveConfirmation(state, surfaces);
   // The hosted build's offline support and its "new version is ready" notice.

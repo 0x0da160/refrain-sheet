@@ -18,6 +18,7 @@ import type { NcrCellReport, SaveOptions, UnrepresentableCell } from '../../core
 import type { ValidationSummary } from '../../core/csv/validation';
 import type { RsfHistorySnapshot } from '../../core/rsf/history';
 import type { AddSheetKind } from '../../core/workbook/grid-paper';
+import type { CaretPosition } from '../../core/text-editing';
 import type { Tab } from '../state';
 import type { LocaleId } from '../i18n';
 import type { ConditionalFormatDialogInput, ConditionalFormatDialogResult } from './conditional-format-port';
@@ -464,6 +465,11 @@ export interface EditDialogsPort {
    * cancelled.
    */
   promptGoToCell(suggestion: string, validate: (text: string) => string | null): Promise<string | null>;
+  /** "Go to Line…": the same for a line number of a text sheet, seeded with the caret's. */
+  promptGoToLine(
+    caret: Pick<CaretPosition, 'line' | 'lines'>,
+    validate: (text: string) => string | null,
+  ): Promise<string | null>;
   /**
    * Format > Row Height…: ask for a row height in px (at 100% zoom),
    * seeded with `current`. Resolves with the height, `'auto'` for the

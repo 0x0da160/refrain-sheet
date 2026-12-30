@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 import type { CaretPosition } from '../../core/text-editing';
+import type { TextLinesPort } from '../../app/ports/source-port';
 import type { FindSurface } from '../find/occurrences';
 
 /**
@@ -7,7 +8,7 @@ import type { FindSurface } from '../find/occurrences';
  * worksheet, whichever way it is made: a textarea (`SourceEditor`) or a code
  * editor (`CodeEditor`).
  */
-export interface SourceSurface extends FindSurface {
+export interface SourceSurface extends FindSurface, TextLinesPort {
   /**
    * The element the page sees as the text field: it has the keyboard while
    * the text is edited, and sends `input`, `keydown` and `blur`.

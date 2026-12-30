@@ -157,6 +157,10 @@ export function createSurfaces(
     commands,
   );
   showCaretInStatusBar(statusBar, sourceSheetViews);
+  commands.textLines = () => {
+    const view = sourceSheetViews.find((v) => v.active);
+    return view && !(view instanceof MarkdownSheetView && view.formatted()) ? view.editor : null;
+  };
   // A clicked worksheet tab hands the keyboard straight to the sheet, so
   // typing reaches the selected cell (or the text) without another click. A
   // touch never focuses a text editor here: that would pop the on-screen keyboard.

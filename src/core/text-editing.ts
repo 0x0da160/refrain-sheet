@@ -216,6 +216,19 @@ export interface CaretPosition {
   readonly chars: number;
 }
 
+/** Where line `line` (from 1) of `text` starts; the last line's start when there are fewer. */
+export function offsetOfLine(text: string, line: number): number {
+  let from = 0;
+  for (let at = 1; at < line; at += 1) {
+    const end = text.indexOf('\n', from);
+    if (end < 0) {
+      break;
+    }
+    from = end + 1;
+  }
+  return from;
+}
+
 /** Where `offset` sits in `text`, for the status bar. Columns count UTF-16 code units, like the textarea. */
 export function caretPosition(text: string, offset: number): CaretPosition {
   const clamped = Math.max(0, Math.min(offset, text.length));

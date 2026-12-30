@@ -70,6 +70,7 @@ const COMMAND_IDS: readonly CommandId[] = [
   'search.findNext',
   'search.findPrev',
   'search.goToCell',
+  'search.goToLine',
   'sheet.convert',
   'sheet.insertRowAbove',
   'sheet.insertRowBelow',

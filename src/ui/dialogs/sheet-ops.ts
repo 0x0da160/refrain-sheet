@@ -3,6 +3,7 @@ import type { RangeMoveConfirmInput, WorkbookReplaceConfirmInput } from '../../a
 import type { ColorDialogResult, SheetNameResult } from '../../app/ports/ui-port';
 import { t } from '../../app/i18n';
 import { MAX_SHEET_NAME_LENGTH } from '../../core/formula';
+import type { CaretPosition } from '../../core/text-editing';
 import type { AddSheetKind } from '../../core/workbook/grid-paper';
 import { MAX_ROW_HEIGHT, MIN_ROW_HEIGHT } from '../../core/workbook/row-heights';
 import { openFormPopover, popoverPlacement } from '../anchored-popover';
@@ -352,16 +353,55 @@ export class SheetOpsDialogs {
    * cancels, and neither fires while an IME composition is in progress.
    */
   promptGoToCell(suggestion: string, validate: (text: string) => string | null): Promise<string | null> {
+    return this.promptPlace(
+      {
+        title: t('dialog.goToCell.title'),
+        id: 'go-to-cell-input',
+        label: t('dialog.goToCell.label'),
+        hint: t('dialog.goToCell.hint'),
+      },
+      suggestion,
+      validate,
+    );
+  }
+
+  /** "Go to Line…": the same for a line number of a text sheet. */
+  promptGoToLine(
+    caret: Pick<CaretPosition, 'line' | 'lines'>,
+    validate: (text: string) => string | null,
+  ): Promise<string | null> {
+    return this.promptPlace(
+      {
+        title: t('dialog.goToLine.title'),
+        id: 'go-to-line-input',
+        label: t('dialog.goToLine.label'),
+        hint: t('dialog.goToLine.hint', { lines: caret.lines }),
+        numeric: true,
+      },
+      String(caret.line),
+      validate,
+    );
+  }
+
+  private promptPlace(
+    place: { title: string; id: string; label: string; hint: string; numeric?: boolean },
+    suggestion: string,
+    validate: (text: string) => string | null,
+  ): Promise<string | null> {
     return openDialog<string | null>(
-      t('dialog.goToCell.title'),
+      place.title,
       null,
       (body, buttons, close) => {
-        const inputId = 'go-to-cell-input';
         const input = el('input', {
           className: 'move-target-input',
-          attrs: { type: 'text', id: inputId, 'data-autofocus': 'true', autocomplete: 'off' },
+          attrs: { type: 'text', id: place.id, 'data-autofocus': 'true', autocomplete: 'off' },
         }) as HTMLInputElement;
+        if (place.numeric) {
+          input.inputMode = 'numeric';
+        }
         input.value = suggestion;
+        // Typing replaces the place shown, which is only where the caret is now.
+        input.addEventListener('focus', () => input.select(), { once: true });
         const error = el('p', {
           className: 'dialog-error',
           attrs: { role: 'status', 'aria-live': 'polite' },
@@ -388,7 +428,7 @@ export class SheetOpsDialogs {
           if (!composing) refresh();
         });
         submitOnEnter(input, submit);
-        body.append(formFieldWithStatus(t('dialog.goToCell.label'), input, error, t('dialog.goToCell.hint')));
+        body.append(formFieldWithStatus(place.label, input, error, place.hint));
         buttons.append(
           dialogButton(t('dialog.goToCell.cancel'), false, true, () => close(null)),
           ok,

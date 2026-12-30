@@ -4,6 +4,7 @@
 // src/ui/shell/input.ts), whatever comes to be under the pointer or the keys.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Commands } from '../../../src/app/commands';
+import { AppState } from '../../../src/app/state';
 import { installShortcuts } from '../../../src/ui/shell/input';
 import { installPressGuard } from '../../../src/ui/shell/press-guard';
 import type { Surfaces } from '../../../src/ui/shell/surfaces';
@@ -120,7 +121,7 @@ describe('a key held down', () => {
   it('runs a command once, but goes on with Undo and with the next match', () => {
     const run = vi.fn(async () => {});
     const surfaces = { grid: { isNavigating: () => true } } as unknown as Surfaces;
-    installed(() => installShortcuts({ run } as unknown as Commands, surfaces));
+    installed(() => installShortcuts(new AppState(), { run } as unknown as Commands, surfaces));
     // The browser must not take the key it was not given: Ctrl+S is its own Save Page.
     expect(hold('s', document.body, { ctrlKey: true }).defaultPrevented).toBe(true);
     hold('b', document.body, { ctrlKey: true });

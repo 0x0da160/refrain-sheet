@@ -641,7 +641,7 @@ function pasteSpecialItems(): Array<MenuItemDef | 'separator'> {
   ];
 }
 
-/** Edit > Find and Replace, and Go to Cell. */
+/** Edit > Find and Replace, Go to Cell, and Go to Line (one key: the sheet in front has cells or lines). */
 function findItems(): Array<MenuItemDef | 'separator'> {
   return [
     { labelKey: 'menu.search.find', command: 'search.find', shortcut: 'Ctrl+F' },
@@ -651,6 +651,7 @@ function findItems(): Array<MenuItemDef | 'separator'> {
     { labelKey: 'menu.search.findPrev', command: 'search.findPrev', shortcut: 'Shift+F3' },
     'separator',
     { labelKey: 'menu.search.goToCell', command: 'search.goToCell', shortcut: 'Ctrl+G' },
+    { labelKey: 'menu.search.goToLine', command: 'search.goToLine', shortcut: 'Ctrl+G' },
   ];
 }
 

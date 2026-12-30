@@ -39,8 +39,9 @@ it.
 - [Tables](tables.md) — the look a table gives its cells, part by part and under
   their own formatting, how one is made, changed and removed, what changes to the
   sheet do with it, and how files keep it.
-- [Find, Replace, and Go to Cell](find-replace-and-goto.md) — the Find/Replace
-  bar, match case, bounded regex mode, and RSF's workbook-wide search scope.
+- [Find, Replace, Go to Cell, and Go to Line](find-replace-and-goto.md) — the
+  Find/Replace bar, match case, bounded regex mode, RSF's workbook-wide search
+  scope, and Ctrl+G in a text worksheet.
 - [Comparing two files](comparing-two-files.md) — two files dropped together,
   the comparison's own tab, how rows are matched, what counts as a change, and
   the ways to show it on a computer and on a phone.

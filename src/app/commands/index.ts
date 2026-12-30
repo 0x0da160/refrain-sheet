@@ -53,7 +53,7 @@ import { RangeOpsCommands, type ReplaceAllReport } from './range-ops';
 import { isGridSurface, LARGE_OP_CELLS, waitsForEditing } from './shared';
 import type { ColumnMenuInput, ConvertReason, RecentFileChoice, UiPort } from '../ports/ui-port';
 import type { MarkdownEditorPort } from '../ports/markdown-port';
-import type { DataSheetKind, SourceSheetPort } from '../ports/source-port';
+import type { DataSheetKind, SourceSheetPort, TextLinesPort } from '../ports/source-port';
 import { sceneOfDocument } from '../scene';
 
 export { isGridSurface, LARGE_OP_CELLS };
@@ -116,6 +116,9 @@ export class Commands {
 
   /** Set by the app shell so Format > JSON and YAML can drive the JSON and YAML sheets' editors. */
   sourceEditors: Partial<Record<DataSheetKind, SourceSheetPort>> = {};
+
+  /** Set by the app shell for Go to Line: the editor of the text sheet in front, null when it shows no lines (formatted Markdown). */
+  textLines: (() => TextLinesPort | null) | null = null;
 
   /** Set by the app shell so commands can line objects up by where the grid draws them. */
   objectGeometry: ObjectGeometry | null = null;

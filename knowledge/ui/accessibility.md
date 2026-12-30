@@ -51,8 +51,8 @@ editing, find/replace, and dialogs. Concretely:
 - **Spreadsheet keys win over the browser's.** The conventional
   spreadsheet keys a page can take are always the app's, wherever focus is:
   **Ctrl+F** Find, **Ctrl+H** Replace (Cmd+Shift+H on macOS), **F3 /
-  Shift+F3** Find Next / Previous, **Ctrl+G** Go to Cell, and **Ctrl+E**
-  Flash Fill (Cmd on macOS). The virtualized grid does not render rows
+  Shift+F3** Find Next / Previous, **Ctrl+G** Go to Cell (Go to Line on a
+  worksheet of text), and **Ctrl+E** Flash Fill (Cmd on macOS). The virtualized grid does not render rows
   outside the viewport, so the browser's find could not search the sheet
   anyway. The browser's own page find stays reachable from the browser's
   menu, and every one of these commands is also on the app's menus.

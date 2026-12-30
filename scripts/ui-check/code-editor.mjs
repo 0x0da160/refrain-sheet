@@ -9,8 +9,9 @@
 // in the sheet, the toolbar's Cut and Paste act on the selection, and Find
 // marks a match far down and brings it into view. In a long JSON file Go to
 // Error brings the marked error into view, the mark goes with the error, and
-// Enter between two brackets opens them. Its page needs clipboard access (see
-// index.mjs).
+// Enter between two brackets opens them. Ctrl+G brings a line far down into
+// view, in Markdown text too, whose editor is a textarea
+// (src/ui/source/editor.ts). Its page needs clipboard access (see index.mjs).
 
 /* The page.evaluate() callbacks below run in the browser, not in Node. */
 /* global DataTransfer, DragEvent, File, document, getComputedStyle, localStorage, window */
@@ -30,11 +31,17 @@ function look() {
   probe.remove();
   const box = root.host.getBoundingClientRect();
   const mark = root.querySelector('mark.find-hit-current');
+  const caretLine = root.querySelector('.cm-activeLineGutter');
   return {
     drawn: root.querySelectorAll('.cm-line').length,
     lines: state.doc.lines,
     start: state.doc.sliceString(0, 40),
     hasKeyboard: document.activeElement === root.host,
+    caretLine:
+      caretLine?.getBoundingClientRect().top > box.top &&
+      caretLine.getBoundingClientRect().bottom < box.bottom
+        ? caretLine.textContent
+        : null,
     sameFont: getComputedStyle(content).fontFamily === getComputedStyle(root.host).fontFamily,
     keysColored: getComputedStyle(root.querySelector('.syn-key')).color === keyColor,
     marked:
@@ -71,6 +78,30 @@ function lookAtJson() {
     brackets: [...root.querySelectorAll('.code-bracket')].map((mark) => mark.textContent).join(''),
     start: state.doc.sliceString(0, 12),
   };
+}
+
+/** Runs in the page: which of the Markdown text's lines, all of one length, the caret is on, and whether it shows. */
+function lookAtMarkdown() {
+  const text = document.querySelector('#markdown-sheet-source');
+  const lines = text.value.split('\n').length;
+  const line = text.value.slice(0, text.selectionStart).split('\n').length;
+  const tall = text.scrollHeight / lines;
+  const middle = (line - 0.5) * tall - text.scrollTop;
+  return {
+    line,
+    inView: middle > 0 && middle < text.clientHeight,
+    wrapped: tall > 1.5 * parseFloat(getComputedStyle(text).lineHeight),
+    hasKeyboard: document.activeElement === text,
+  };
+}
+
+/** Goes to a line as a person would: Ctrl+G, its number, Enter. */
+async function goToLine(page, line) {
+  await page.keyboard.press('Control+g');
+  await page.locator('#go-to-line-input').waitFor({ timeout: 5_000 });
+  await page.keyboard.type(String(line));
+  await page.keyboard.press('Enter');
+  await page.waitForTimeout(300);
 }
 
 /** Opens a file as if it were dropped on the page. */
@@ -135,6 +166,13 @@ export async function checkCodeEditor(page) {
   );
   expect(seen.hasKeyboard, 'the toolbar took the keyboard from the text');
 
+  await goToLine(page, LINES / 2);
+  seen = await page.evaluate(look);
+  expect(
+    seen.caretLine === String(LINES / 2) && seen.hasKeyboard,
+    `Ctrl+G to line ${LINES / 2} shows line ${seen.caretLine}`,
+  );
+
   await page.keyboard.press('Control+f');
   await page.keyboard.type(LAST);
   await page.keyboard.press('Enter');
@@ -173,5 +211,14 @@ export async function checkCodeEditor(page) {
   await page.keyboard.press('Enter');
   seen = await page.evaluate(lookAtJson);
   expect(seen.start.startsWith('[\n  \n], '), `Enter between brackets left ${JSON.stringify(seen.start)}`);
+
+  await drop(page, 'notes.md', Array(2_000).fill('word '.repeat(100)).join('\n'));
+  await page.click('.app-toolbar-button[data-command="markdown.source"]');
+  await goToLine(page, 1_500);
+  seen = await page.evaluate(lookAtMarkdown);
+  expect(
+    seen.line === 1_500 && seen.inView && seen.wrapped && seen.hasKeyboard,
+    `Ctrl+G to line 1500 of a Markdown text: ${JSON.stringify(seen)}`,
+  );
   return errors;
 }

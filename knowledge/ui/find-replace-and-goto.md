@@ -1,7 +1,7 @@
 ---
 type: ui-concept
-title: Find, Replace, and Go to Cell
-description: The small find bar Ctrl+F opens, the Find and Replace side panel it widens into, Find Next / Find All with its result list, match case, bounded regex mode, Replace vs Replace All, occurrence search and highlights in text worksheets, and RSF's workbook-wide search scope.
+title: Find, Replace, Go to Cell, and Go to Line
+description: The small find bar Ctrl+F opens, the Find and Replace side panel it widens into, Find Next / Find All with its result list, match case, bounded regex mode, Replace vs Replace All, occurrence search and highlights in text worksheets, RSF's workbook-wide search scope, and Go to Line in text worksheets.
 sources:
   - resource: ../../src/core/search.ts
   - resource: ../../src/ui/find/bar.ts
@@ -13,7 +13,7 @@ generated:
   at: 2026-09-22T16:27:14Z
 ---
 
-# Find, Replace, and Go to Cell
+# Find, Replace, Go to Cell, and Go to Line
 
 ## Opening Find and Replace
 
@@ -160,3 +160,21 @@ reference (e.g. `B12`); **Ctrl+G / Cmd+G** opens it from anywhere. See
 [selection-and-navigation.md](selection-and-navigation.md) for its full
 behavior — it is covered there alongside the cell-reference box it shares a
 row with, rather than duplicated here.
+
+## Go to Line
+
+**Edit > Find and Replace > Go to Line…** puts the caret at the start of a line
+of a text, JSON, YAML or Markdown worksheet, in view, and nothing is written, so
+a protected file takes it too. **Ctrl+G / Cmd+G** opens the command that applies
+to the worksheet in front: Go to Line on one of text, Go to Cell on one with
+cells. The other stays on the menu, disabled, and its tooltip names the one to
+use.
+
+- The dialog is Go to Cell's (`promptPlace`, `src/ui/dialogs/sheet-ops.ts`),
+  seeded with the caret's line and saying how many lines there are. Full-width
+  digits count; anything but a line of the text leaves OK disabled.
+- It works on the text itself. The formatted view of a Markdown document shows
+  no lines, so there the command is disabled and Ctrl+G says how to switch.
+- In the code editor on a touch screen the line is marked and the text does not
+  take the keyboard, so the on-screen keyboard does not cover it. The Markdown
+  text has no such mark, only its caret, so it takes the keyboard.

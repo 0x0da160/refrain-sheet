@@ -85,6 +85,8 @@ really is internal, rather than inventing an entry to satisfy it.
     - ja: **「数値の書式」** のように、選んだ内容によって縦に伸びる小さい画面は、はみ出さない位置に動くようにしました。以前は、ボタンが画面の外に出ることがありました。
   - In **All Actions** on a narrow phone, a long title no longer runs under **Back** and the close button. Before, it could keep **Back** from working.
     - ja: 幅の狭いスマートフォンの **「すべての操作」** で、長い見出しが **「戻る」** と閉じるボタンに重ならないようにしました。以前は、**「戻る」** を押せないことがありました。
+  - In **Keyboard Shortcuts** on a phone, a long combination of keys no longer covers what it does.
+    - ja: スマートフォンの **「キーボードショートカット」** で、長いキーの組み合わせが説明の文字に重ならないようにしました。
   - Long names in the right-click menu, in **Customize Status Bar** and in the bar at the bottom are no longer cut off.
     - ja: 右クリックメニュー、**「ステータスバーを変更」**、画面下のバーで、長い名前が途中で切れないようにしました。
 - When saving an RSF file would delete old versions from its version history, the app says how many before it saves, and asks only when some would go. Before, it always spoke of the oldest one, even when the save deleted none or several.

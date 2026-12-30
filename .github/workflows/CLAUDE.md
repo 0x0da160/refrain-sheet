@@ -16,7 +16,8 @@ permissions, triggers, or secrets is high-risk: get human approval first.**
   `wasm.yml` (Rust/WASM changes), `scheduled-checks.yml` (weekly: full audit,
   EOL gate, full SBOM, static security scan), `manual-release.yml` → `release.yml`
   (releases; the release commit also files the CHANGELOG.md section and the
-  README code statistics). Don't add
+  README code statistics, and `release.yml` ends by deleting the GitHub
+  Releases of all but the newest versions, never a tag). Don't add
   a workflow that runs on every push or merge unless it gates something; a
   rarely useful job belongs in a manual (`workflow_dispatch`) workflow or in
   the release.

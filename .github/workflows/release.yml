@@ -1,6 +1,7 @@
 name: Release
 
-# Publishes the GitHub Release and the GitHub Pages site for one version tag. It
+# Publishes the GitHub Release and the GitHub Pages site for one version tag, then
+# deletes the GitHub Releases of old versions (scripts/release/retention.mjs). It
 # starts when a vMAJOR.MINOR.PATCH tag is pushed, or when manual-release.yml, its
 # only caller, passes the tag it made. Every step reads
 # `inputs.tag || github.ref_name`, which is that tag either way. See
@@ -425,3 +426,55 @@ jobs:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v5
+
+  # Old Releases go only after the new one is published and deployed. Which ones
+  # is decided here with a token that can only read, and the next job, which can
+  # write, runs no code of the repository.
+  #
+  # The release itself is complete by now, so a failure in these two jobs does not
+  # fail the run; the next release deletes what is left.
+  old-releases:
+    name: List old GitHub Releases
+    needs: deploy-pages
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    continue-on-error: true
+    permissions:
+      contents: read
+    outputs:
+      tags: ${{ steps.list.outputs.tags }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.tag || github.ref_name }}
+          persist-credentials: false
+          sparse-checkout: scripts/release/retention.mjs
+          sparse-checkout-cone-mode: false
+
+      - name: List the Releases to delete
+        id: list
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag || github.ref_name }}
+        run: node scripts/release/retention.mjs
+
+  delete-old-releases:
+    name: Delete old GitHub Releases
+    needs: old-releases
+    if: needs.old-releases.outputs.tags != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    continue-on-error: true
+    permissions:
+      contents: write # delete GitHub Releases; the Git tags stay
+    steps:
+      - name: Delete the listed Releases and keep their tags
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAGS: ${{ needs.old-releases.outputs.tags }}
+        run: |
+          set -euo pipefail
+          for tag in $TAGS; do
+            gh release delete "$tag" --repo "$GITHUB_REPOSITORY" --yes
+            echo "Deleted the GitHub Release of $tag"
+          done

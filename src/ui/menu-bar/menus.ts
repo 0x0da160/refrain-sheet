@@ -661,6 +661,7 @@ function lineItems(): Array<MenuItemDef | 'separator'> {
     { labelKey: 'menu.lines.moveDown', command: 'lines.moveDown', shortcut: 'Alt+Down' },
     { labelKey: 'menu.lines.duplicate', command: 'lines.duplicate', shortcut: 'Alt+Shift+Down' },
     { labelKey: 'menu.lines.delete', command: 'lines.delete', shortcut: 'Ctrl+Shift+K' },
+    { labelKey: 'menu.lines.toggleComment', command: 'lines.toggleComment', shortcut: 'Ctrl+/' },
     'separator',
     { labelKey: 'menu.lines.sortAscending', command: 'lines.sortAscending' },
     { labelKey: 'menu.lines.sortDescending', command: 'lines.sortDescending' },

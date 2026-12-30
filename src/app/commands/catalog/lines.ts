@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT
 /**
  * Edit > Lines (`lines.*`): moving, duplicating and deleting the lines of a
- * text sheet, sorting them, and removing the ones that repeat and the blanks
- * at their ends. The text's editor makes the change (`TextLinesPort`), as one
- * step of Undo.
+ * text sheet, making them comments, sorting them, and removing the ones that
+ * repeat and the blanks at their ends. The text's editor makes the change
+ * (`TextLinesPort`), as one step of Undo.
  */
 import { isWorkbook } from '../../../core/editor-document';
 import { t } from '../../i18n';
@@ -24,11 +24,14 @@ const isMarkdown = ({ tab }: CommandContext): boolean =>
 
 /** A command that runs `edit`; `report` words what it came to, for an edit that is not plain to see. */
 function lineCommand(edit: LineEdit, report?: (done: LinesEdited) => string): CommandSpec {
+  const reason = (ctx: CommandContext): string | null =>
+    blocked(ctx) ??
+    (edit === 'toggleComment' && linesOf(ctx)?.hasComments === false ? t('lines.noCommentsTooltip') : null);
   return {
-    enabled: (ctx) => blocked(ctx) === null,
-    disabledReason: blocked,
+    enabled: (ctx) => reason(ctx) === null,
+    disabledReason: reason,
     run: (ctx) => {
-      if (blocked(ctx) !== null) {
+      if (reason(ctx) !== null) {
         return;
       }
       const done = linesOf(ctx)?.editLines(edit, isMarkdown(ctx));
@@ -61,6 +64,7 @@ export const LINE_COMMANDS = {
   'lines.moveDown': lineCommand('moveDown'),
   'lines.duplicate': lineCommand('duplicate'),
   'lines.delete': lineCommand('delete'),
+  'lines.toggleComment': lineCommand('toggleComment'),
   'lines.sortAscending': lineCommand('sortAscending', sorted),
   'lines.sortDescending': lineCommand('sortDescending', sorted),
   'lines.removeDuplicates': lineCommand('removeDuplicates', withoutRepeats),

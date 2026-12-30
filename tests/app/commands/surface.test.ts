@@ -69,6 +69,7 @@ const COMMAND_IDS: readonly CommandId[] = [
   'lines.moveDown',
   'lines.duplicate',
   'lines.delete',
+  'lines.toggleComment',
   'lines.sortAscending',
   'lines.sortDescending',
   'lines.removeDuplicates',

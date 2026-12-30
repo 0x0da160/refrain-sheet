@@ -797,6 +797,13 @@ show there; in a Markdown text, two spaces that start a new line stay. The
 commands are greyed in a protected file, on a locked sheet and in the formatted
 view of a Markdown document.
 
+Toggle Comment (Ctrl+/) goes by the file's name (`src/core/source/comments.ts`):
+a mark in front of each line, in one column, or, where the language has no such
+comments (CSS, HTML, XML, Markdown), one comment around the lines. Lines that
+are all comments already become plain ones, whichever of the language's marks
+they have. JSON, logs and plain text have no comments: there the command is
+greyed and says so, and Ctrl+/ opens Keyboard Shortcuts, as in a protected file.
+
 A JSON or YAML text also has a box on the bracket pair at the caret (a partner
 more than 256 K characters away is not looked for), and the first syntax
 error's line number in the danger colours with a wavy line under the error

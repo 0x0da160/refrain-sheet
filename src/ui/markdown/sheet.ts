@@ -14,6 +14,7 @@ import { markdownMeasure, type MarkdownThemeSettings } from '../../core/markdown
 import type { MarkdownEditorPort, MarkdownMark, MarkdownPickedBlock } from '../../app/ports/markdown-port';
 import type { MarkdownBlockKind } from '../../core/markdown/block-kinds';
 import type { MarkdownTableEdit, MarkdownTablePlace } from '../../core/markdown/table-edit';
+import { MARKDOWN_COMMENTS } from '../../core/source/comments';
 import { noteInvoker } from '../anchored-popover';
 import { openMarkdownThemeEditor } from '../dialogs/markdown-theme-editor';
 import { setDockedPanelShown } from '../dialogs/side-panel';
@@ -107,6 +108,7 @@ export class MarkdownSheetView implements MarkdownEditorPort, SourceFindView {
       label: t('dialog.markdownEditor.source'),
       indentUnit: '\t',
     });
+    this.editor.comments = MARKDOWN_COMMENTS;
     this.sourcePane = el('div', { className: 'markdown-editor-pane' }, [this.editor.field]);
     const visualPane = el('div', { className: 'markdown-editor-pane markdown-visual-pane' }, [
       this.visual.element,

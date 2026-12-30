@@ -6,8 +6,9 @@
 // only the lines near the view, so what jsdom cannot show is checked here with
 // a real layout, keyboard and Content-Security-Policy: a long file has a few
 // lines on the page, its look and its colours are the app's, what is typed is
-// in the sheet, the toolbar's Cut and Paste act on the selection, and Find
-// marks a match far down and brings it into view. In a long JSON file Go to
+// in the sheet, the toolbar's Cut and Paste act on the selection, Ctrl+/ makes
+// a line a comment instead of opening Keyboard Shortcuts, and Find marks a
+// match far down and brings it into view. In a long JSON file Go to
 // Error brings the marked error into view, the mark goes with the error, and
 // Enter between two brackets opens them. Ctrl+G brings a line far down into
 // view, in a Markdown text of long wrapped lines too, and the preview beside
@@ -197,6 +198,12 @@ export async function checkCodeEditor(page) {
     `typing, Cut and Paste left ${JSON.stringify(seen.start)}`,
   );
   expect(seen.hasKeyboard, 'the toolbar took the keyboard from the text');
+  await page.keyboard.press('Control+/');
+  seen = await page.evaluate(look);
+  expect(
+    seen.start.startsWith('-- with -- select 1\n') && seen.hasKeyboard,
+    `Ctrl+/ on the first line of a SQL file left ${JSON.stringify(seen.start)}`,
+  );
 
   await goToLine(page, LINES / 2);
   seen = await page.evaluate(look);

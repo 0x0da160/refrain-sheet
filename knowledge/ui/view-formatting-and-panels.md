@@ -873,9 +873,10 @@ groups (design system D-55), left to right:
 
 - **The file:** its format, warnings, the filter and sort. A CSV
   file's encoding, delimiter and line endings are one chip ("UTF-8 · Comma
-  · CRLF") that opens File > Save with Options…; a text file's encoding
-  and line endings are plain text. Structure problems and unreadable
-  characters are always here.
+  · CRLF") that opens File > Save with Options…, and so are a text file's
+  encoding and line endings ("UTF-8 · LF"). Where the bar has no room for
+  the chip, the same lines under Details open it. Structure problems and
+  unreadable characters are always here.
 - **The selection:** for a range of more than one cell, one figure as a
   chip — the sum until another is chosen. A click steps through sum,
   average, not blank, minimum and maximum and keeps the choice

@@ -55,6 +55,8 @@ really is internal, rather than inventing an entry to satisfy it.
 
 - **Data > Clean Up Values > Full-width and Half-width…** and **Uppercase or Lowercase…** work in a text, Markdown, JSON or YAML file too. They change the text you selected, or all of it when you selected none, and show the lines that will change first.
   - ja: **「データ > 値を整える」** の **「全角と半角をそろえる…」** と **「大文字と小文字をそろえる…」** を、テキスト・Markdown・JSON・YAMLのファイルでも使えるようにしました。選択した部分だけを変えます。何も選択していないときは、テキスト全体が対象です。変わる行を、実行する前に確認できます。
+- **File > Save with Options…** works for text, Markdown, JSON and YAML files too: it changes the encoding, the BOM and the line endings. Press the encoding and line endings in the status bar to open it, such as "UTF-8 · LF". When you change only the BOM or the line endings, everything else in the file stays as it is.
+  - ja: **「ファイル > オプションを指定して保存…」** を、テキスト・Markdown・JSON・YAMLのファイルでも使えるようにしました。文字コード、BOM、改行コードを変えて保存できます。ステータスバーの「UTF-8・LF」のような表示を押しても開きます。BOMや改行コードだけを変えたときは、ファイルのほかの部分は変わりません。
 
 ### Fixed
 

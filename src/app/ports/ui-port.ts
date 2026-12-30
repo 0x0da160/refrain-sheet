@@ -380,7 +380,11 @@ export interface FileDialogsPort extends ExportDialogsPort {
    * password as typed (not trimmed), or null when cancelled.
    */
   promptNewRsfPassword(name: string): Promise<string | null>;
-  confirmUnrepresentable(encodingLabel: string, cells: UnrepresentableCell[]): Promise<boolean>;
+  /** Lists the cells with characters the encoding cannot hold, or for a text file the characters alone. */
+  confirmUnrepresentable(
+    encodingLabel: string,
+    cells: UnrepresentableCell[] | { chars: string[] },
+  ): Promise<boolean>;
   notifyNcr(reports: NcrCellReport[]): Promise<void>;
   confirmUndecodableEdit(cells: Array<{ row: number; col: number }>): Promise<boolean>;
   /**

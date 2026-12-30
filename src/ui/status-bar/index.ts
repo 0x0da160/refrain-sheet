@@ -32,11 +32,12 @@ import { ContextMenu } from '../context-menu';
 import { LongPress } from '../grid/touch-gestures';
 import { aggregatesFor, aggregateText, allFigures } from './figures';
 import { detailTable, fileDetails, filteredRows } from './details';
-import { editorSizeText, formatFileSize, textLineEndingLabel } from './format';
+import { editorSizeText, formatFileSize } from './format';
 import {
   csvFormatItem,
   editsItem,
   savedEditsItem,
+  textFormatItem,
   undecodableNote,
   unsavedItem,
   type StatusBarCommands,
@@ -264,16 +265,7 @@ export class StatusBar {
       placed,
     );
     if (textFile) {
-      // Opened from a text file: Save writes back in this encoding and these line endings.
-      const encoding = `${t(`encoding.${textFile.encoding}`)}${textFile.encoding === 'utf-8' && textFile.bom ? ` ${t('status.bom.yes')}` : ''}`;
-      this.place(
-        'format',
-        el('span', {
-          className: 'status-format',
-          text: t('status.formatText', { encoding, lineEndings: textLineEndingLabel(textFile) }),
-        }),
-        placed,
-      );
+      this.place('format', textFormatItem(textFile, this.commands), placed);
     }
     if (tab.fileSize !== null) {
       this.place('size', el('span', { text: formatFileSize(tab.fileSize) }), placed);

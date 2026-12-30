@@ -13,13 +13,15 @@ import {
   detectEncoding,
   encodeText,
   findUnrepresentableChars,
+  isUtf16,
   replaceUnrepresentableChars,
   startsWithBom,
   UTF8_BOM,
   type EncodingId,
 } from '../csv/encoding';
+import { KEEP_SAVE_OPTIONS, type SaveOptions } from '../csv/serializer';
 import { CODE_EXTENSIONS } from '../source/code-language';
-import { textParts, type TextPart } from './text-save';
+import { textParts, withLineEndings, type TextPart } from './text-save';
 
 /** The worksheet kinds a plain-text file can open as. */
 export type TextFileKind = Exclude<WorksheetKind, 'grid'>;
@@ -31,7 +33,7 @@ export interface TextFileFormat {
   kind: TextFileKind;
   encoding: EncodingId;
   bom: boolean;
-  /** The line ending most lines have. */
+  /** The line ending most lines have, or the one to give new lines while the file has a single line. */
   lineEnding: LineEnding;
   /** Whether other lines end in another way. */
   mixedLineEndings: boolean;
@@ -74,6 +76,9 @@ export function textFileBaseName(name: string): string {
   return name;
 }
 
+/** What the byte-order mark is as a character. */
+const BOM = '\ufeff';
+
 const LINE_BREAKS: Record<LineEnding, string> = { lf: '\n', crlf: '\r\n', cr: '\r' };
 
 function forEachLineEnding(text: string, see: (ending: LineEnding) => void): void {
@@ -92,18 +97,24 @@ function forEachLineEnding(text: string, see: (ending: LineEnding) => void): voi
   }
 }
 
-/** What `bytes` are as a text file in `encoding`. */
-export function textFileFormat(kind: TextFileKind, encoding: EncodingId, bytes: Uint8Array): TextFileFormat {
+/** What `bytes` are as a text file in `encoding`. A file with a single line has no line ending to tell, so it is `unseen`. */
+export function textFileFormat(
+  kind: TextFileKind,
+  encoding: EncodingId,
+  bytes: Uint8Array,
+  unseen: LineEnding = 'lf',
+): TextFileFormat {
   // Decoding leaves out the BOM.
   const raw = decodeBytes(bytes, encoding);
   const counts = { lf: 0, crlf: 0, cr: 0 };
   forEachLineEnding(raw, (ending) => counts[ending]++);
   const { lf, crlf, cr } = counts;
+  const most = crlf > lf && crlf >= cr ? 'crlf' : cr > lf && cr > crlf ? 'cr' : 'lf';
   return {
     kind,
     encoding,
     bom: startsWithBom(bytes, encoding),
-    lineEnding: crlf > lf && crlf >= cr ? 'crlf' : cr > lf && cr > crlf ? 'cr' : 'lf',
+    lineEnding: lf + crlf + cr > 0 ? most : unseen,
     mixedLineEndings: Math.max(lf, crlf, cr) < lf + crlf + cr,
     undecodable: !decodesCleanly(bytes, encoding),
     savedText: raw.replace(/\r\n?/g, '\n'),
@@ -123,17 +134,90 @@ export function decodeTextFile(
 
 /** A text ready to be written into its file. */
 export interface TextFileSave {
-  /** Characters of the edited text that the file's encoding cannot hold. */
+  /** The encoding the file is written in. */
+  encoding: EncodingId;
+  /** Characters of the edited text that this encoding cannot hold. */
   unrepresentable: string[];
   /** The bytes to write; those characters become numeric character references. */
   encode(): Uint8Array;
+  /** What the file is once `bytes`, which `encode` gave, are written. */
+  written(bytes: Uint8Array): TextFileFormat;
 }
 
 /**
  * Prepares `text` (with `\n` line breaks) for the file in `format`. Every line
- * that was not edited keeps its bytes.
+ * that was not edited keeps its bytes, and with another line ending or BOM in
+ * `options` still does, those apart. Another encoding writes the whole file
+ * anew; bytes that are no character are then written as U+FFFD.
  */
-export function saveTextFile(text: string, format: TextFileFormat): TextFileSave {
+export function saveTextFile(
+  text: string,
+  format: TextFileFormat,
+  options: SaveOptions = KEEP_SAVE_OPTIONS,
+): TextFileSave {
+  const encoding = options.encoding === 'keep' ? format.encoding : options.encoding;
+  const lineEnding = options.lineEnding === 'keep' ? format.lineEnding : options.lineEnding;
+  return {
+    encoding,
+    ...(encoding === format.encoding
+      ? patched(text, format, options)
+      : reencoded(text, format, encoding, options)),
+    written: (bytes) => textFileFormat(format.kind, encoding, bytes, lineEnding),
+  };
+}
+
+type Encoded = Pick<TextFileSave, 'unrepresentable' | 'encode'>;
+
+/** The whole text in another encoding. */
+function reencoded(
+  text: string,
+  format: TextFileFormat,
+  encoding: EncodingId,
+  options: SaveOptions,
+): Encoded {
+  const hasBom = options.bom === 'keep' ? format.bom : options.bom === 'add';
+  // UTF-16 is told by its BOM. Without one, the text cannot start with a BOM either: it would be read as the file's.
+  const body =
+    isUtf16(encoding) || (encoding === 'utf-8' && hasBom) ? BOM + text : text.replace(/^\ufeff+/, '');
+  const unrepresentable = findUnrepresentableChars(body, encoding);
+  const withBreaks = (): string => {
+    if (options.lineEnding !== 'keep') {
+      return body.replaceAll('\n', LINE_BREAKS[options.lineEnding]);
+    }
+    const endings = lineEndingsOnSave(text, format);
+    let line = 0;
+    return body.replace(/\n/g, () => LINE_BREAKS[endings[line++]]);
+  };
+  return { unrepresentable, encode: () => joinParts([withBreaks()], encoding, new Set(unrepresentable)) };
+}
+
+/** The file with what was edited, and the BOM and line endings `options` ask for. */
+function patched(text: string, format: TextFileFormat, { bom, lineEnding }: SaveOptions): Encoded {
+  const { encoding } = format;
+  const { unrepresentable, encode } = edited(text, format);
+  return {
+    unrepresentable,
+    encode: () => {
+      const bytes = encoding === 'utf-8' && bom !== 'keep' ? withBom(encode(), bom === 'add') : encode();
+      return lineEnding === 'keep' ? bytes : withLineEndings(bytes, encoding, LINE_BREAKS[lineEnding]);
+    },
+  };
+}
+
+/** A UTF-8 file with a BOM, or without any. */
+function withBom(bytes: Uint8Array, wanted: boolean): Uint8Array {
+  let from = 0;
+  while (startsWithBom(bytes.subarray(from), 'utf-8')) {
+    from += UTF8_BOM.length;
+  }
+  if (!wanted) {
+    return bytes.subarray(from);
+  }
+  return from > 0 ? bytes : joinParts([UTF8_BOM, bytes], 'utf-8', new Set());
+}
+
+/** The file with nothing but what was edited changed. */
+function edited(text: string, format: TextFileFormat): Encoded {
   const { savedBytes, encoding } = format;
   if (text === format.savedText) {
     return { unrepresentable: [], encode: () => savedBytes };
@@ -148,7 +232,7 @@ export function saveTextFile(text: string, format: TextFileFormat): TextFileSave
 /** How the lines of `text` end in the file a save would write, from the first; the last one ends with the file. */
 export function lineEndingsOnSave(text: string, format: TextFileFormat): LineEnding[] {
   const endings: LineEnding[] = [];
-  const written = decodeBytes(saveTextFile(text, format).encode(), format.encoding);
+  const written = decodeBytes(edited(text, format).encode(), format.encoding);
   forEachLineEnding(written, (ending) => endings.push(ending));
   return endings;
 }

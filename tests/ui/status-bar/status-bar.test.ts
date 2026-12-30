@@ -335,6 +335,12 @@ describe('StatusBar items, zoom, full screen and protection', () => {
     statusBar.render();
     const documentGroup = statusBar.element.querySelector('.status-group-document')!;
     expect(documentGroup.textContent).toContain('UTF-8 · Mixed');
+    const chip = documentGroup.querySelector<HTMLButtonElement>('button.status-format')!;
+    expect(chip.dataset.tooltip).toContain(t('status.format.change'));
+    expect(chip.dataset.tooltip).not.toContain('Delimiter');
+    chip.click();
+    expect(run).toHaveBeenCalledExactlyOnceWith('file.saveOptions');
+    run.mockClear();
     expect(documentGroup.querySelector('.warn')?.textContent).toBe(t('status.undecodable'));
     expect(statusBar.element.querySelector('.status-unsaved')).toBeNull();
 
@@ -363,6 +369,21 @@ describe('StatusBar items, zoom, full screen and protection', () => {
     expect(chip.dataset.tooltip).toContain('Delimiter: Comma');
     chip.click();
     expect(run).toHaveBeenCalledWith('file.saveOptions');
+
+    // So do the lines under Details, where a narrow window has them; the delimiter is not chosen there.
+    const lines = (): HTMLButtonElement[] => {
+      statusBar.element.querySelector<HTMLButtonElement>('.status-more')!.click();
+      return [
+        ...document.querySelectorAll<HTMLButtonElement>('.status-details-popover .status-table-action'),
+      ].filter((button) => button.dataset.tooltip === t('status.format.change'));
+    };
+    const found = lines();
+    expect(found.map((button) => button.closest('tr')!.textContent)).toEqual([
+      'EncodingUTF-8 (No BOM)',
+      'Line endingsLF',
+    ]);
+    found[0].click();
+    expect(run).toHaveBeenCalledTimes(2);
   });
 
   it('lists the edited cells from their count, in the bar or under Details', () => {
@@ -373,7 +394,10 @@ describe('StatusBar items, zoom, full screen and protection', () => {
     statusBar.render();
     // Under Details by default (design system D-55): the line there opens the list.
     statusBar.element.querySelector<HTMLButtonElement>('.status-more')!.click();
-    const action = document.querySelector<HTMLButtonElement>('.status-details-popover .status-table-action')!;
+    const actions = [
+      ...document.querySelectorAll<HTMLButtonElement>('.status-details-popover .status-table-action'),
+    ];
+    const action = actions.find((button) => button.closest('tr')!.textContent.startsWith('Edited cells'))!;
     expect(action.closest('tr')!.textContent).toBe('Edited cells1');
     expect(action.dataset.tooltip).toBe(t('status.edits.review'));
     action.click();

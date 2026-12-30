@@ -70,7 +70,7 @@ A reader rejects the file when:
 ## Compression: Zstandard only
 
 There is one compression method, Zstandard, and no choice to make: File >
-Save with Options… applies to CSV only.
+Save with Options… applies to CSV and text files only.
 
 - **With the WASM engine** (the normal case), the writer compresses with
   `ruzstd` at its `Fastest` level (≈ zstd level 1 — its higher levels are

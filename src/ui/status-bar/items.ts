@@ -1,17 +1,25 @@
 // SPDX-License-Identifier: MIT
 /**
  * The status bar's file items that open something (design system D-55):
- * the CSV format chip, which opens File > Save with Options…, and the count
+ * the chip with a file's format, which opens File > Save with Options…, and the count
  * of edited cells, which lists them before and after. Each is a chip while
  * its command can run, and plain text otherwise.
  */
 import { Check, FileDiff } from 'lucide';
 import type { CommandId } from '../../app/commands';
 import { t } from '../../app/i18n';
+import type { EncodingId } from '../../core/csv/encoding';
 import type { LosslessDocument } from '../../core/csv/lossless-document';
+import type { TextFileFormat } from '../../core/interchange/text-file';
 import { el } from '../dom';
 import { createIcon } from '../icon';
-import { csvFormatRows, delimiterKey, lineEndingLabel } from './format';
+import {
+  csvFormatRows,
+  delimiterKey,
+  lineEndingLabel,
+  textLineEndingLabel,
+  type WrittenFormat,
+} from './format';
 import { barButton, iconButton } from '../components/button';
 import { tooltipAttrs } from '../tooltip';
 
@@ -46,32 +54,55 @@ function commandItem(
   return chip;
 }
 
+/** An encoding as the status bar gives it: a UTF-8 file's BOM is worth a word. */
+function encodingLabel(encoding: EncodingId, bom: boolean): string {
+  const mark = encoding === 'utf-8' && bom ? ` ${t('status.bom.yes')}` : '';
+  return `${t(`encoding.${encoding}`)}${mark}`;
+}
+
+/** Choosing the encoding and line endings a file is saved with. */
+export function saveOptionsAction(): DetailAction {
+  return { command: 'file.saveOptions', hint: t('status.format.change') };
+}
+
+/** The format of a file as a chip that opens File > Save with Options…, where it is chosen for saving. */
+function formatChip(
+  text: string,
+  file: LosslessDocument | WrittenFormat,
+  commands: StatusBarCommands | null,
+): HTMLElement {
+  const { command, hint } = saveOptionsAction();
+  const rows = csvFormatRows(file).map(([name, value]) => `${name}: ${value}`);
+  return commandItem(text, 'status-format', { command, hint: [...rows, hint].join('\n') }, commands);
+}
+
 /**
- * The CSV format as one chip, such as "UTF-8 · Comma · CRLF": a click opens
- * File > Save with Options…, where the encoding, delimiter and line endings
- * for saving are chosen. A JSONL or JSON file (`json`) has no such choice, and no delimiter.
+ * The CSV format as one chip, such as "UTF-8 · Comma · CRLF". A JSONL or JSON
+ * file (`json`) has no choice of format, and no delimiter.
  */
 export function csvFormatItem(
   doc: LosslessDocument,
   json: boolean,
   commands: StatusBarCommands | null,
 ): HTMLElement {
-  const encoding = `${t(`encoding.${doc.encoding}`)}${doc.encoding === 'utf-8' && doc.bomLength > 0 ? ` ${t('status.bom.yes')}` : ''}`;
+  const encoding = encodingLabel(doc.encoding, doc.bomLength > 0);
+  const lineEndings = lineEndingLabel(doc, false);
   if (json) {
     return el('span', {
       className: 'status-format',
-      text: t('status.formatText', { encoding, lineEndings: lineEndingLabel(doc, false) }),
+      text: t('status.formatText', { encoding, lineEndings }),
     });
   }
-  const text = t('status.format', {
-    encoding,
-    delimiter: t(delimiterKey(doc.delimiter)),
-    lineEndings: lineEndingLabel(doc, false),
-  });
-  const hint = `${csvFormatRows(doc)
-    .map(([name, value]) => `${name}: ${value}`)
-    .join('\n')}\n${t('status.format.change')}`;
-  return commandItem(text, 'status-format', { command: 'file.saveOptions', hint }, commands);
+  const text = t('status.format', { encoding, delimiter: t(delimiterKey(doc.delimiter)), lineEndings });
+  return formatChip(text, doc, commands);
+}
+
+/** The format of a text file as one chip, such as "UTF-8 · LF"; plain text where Save no longer writes that file. */
+export function textFormatItem(file: TextFileFormat, commands: StatusBarCommands | null): HTMLElement {
+  const { encoding, bom } = file;
+  const lineEnding = textLineEndingLabel(file);
+  const text = t('status.formatText', { encoding: encodingLabel(encoding, bom), lineEndings: lineEnding });
+  return formatChip(text, { encoding, bom, lineEnding }, commands);
 }
 
 /** Listing the edited cells, before and after, with what a save keeps. */

@@ -45,7 +45,7 @@ export function textLineEndingLabel(file: TextFileFormat): string {
 }
 
 /** How a file is written, as far as {@link csvFormatRows} tells: a CSV file has a delimiter too. */
-interface WrittenFormat {
+export interface WrittenFormat {
   encoding: LosslessDocument['encoding'];
   bom: boolean;
   lineEnding: string;

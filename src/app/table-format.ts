@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: MIT
 /**
  * The table format of a CSV-kind tab: what its file is called in the
- * interface, and which type the browser's Save dialog offers for it.
+ * interface, and which type the browser's Save dialog offers for it. And
+ * which files, text files among them, can be written in another encoding.
  */
 import { isCsv } from '../core/editor-document';
 import { isJsonlName } from '../core/interchange/open-kind';
+import { textFileSource } from '../core/interchange/text-file';
 import type { Tab } from './state';
 
 /** A file format that holds one plain table. */
@@ -38,6 +40,18 @@ export function tableFormatOf(tab: Tab): TableFormat | null {
 /** Whether a format holds JSON records, which a save writes back into, and so has no delimiter or quoting. */
 export function isJsonFormat(format: TableFormat | null): boolean {
   return format === 'jsonl' || format === 'json';
+}
+
+/**
+ * Whether File > Save with Options… has an encoding and line endings to offer
+ * for `tab`: a CSV or TSV file, or a text file that Save writes back into. A
+ * table of JSON records and a spreadsheet file are always written one way.
+ */
+export function hasSaveOptions(tab: Tab): boolean {
+  const format = tableFormatOf(tab);
+  return tab.textFile === null
+    ? format === 'csv' || format === 'tsv'
+    : textFileSource(tab.doc, tab.textFile) !== null;
 }
 
 /** The media type of `tab`'s file, for a download or an upload; undefined when the tab holds a workbook. */

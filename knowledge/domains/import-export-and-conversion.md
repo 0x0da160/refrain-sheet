@@ -54,7 +54,12 @@ does, and the app says what a conversion leaves out.
   (`src/core/interchange/text-save.ts`): the lines are matched with the
   file's, and one that is still there is copied as bytes, with its own line
   ending and any bytes that are no character. A new line ends as the line
-  above it. **File > This File > Compare with Saved File** shows the lines that differ
+  above it. **File > Save with Options…** writes the file in another encoding,
+  with or without a BOM, or with one line ending, as it does for
+  [CSV](csv-preservation-guarantee.md): with another line ending or BOM the
+  rest of the file still keeps its bytes, and another encoding writes all of it
+  anew. Later saves keep what was chosen.
+  **File > This File > Compare with Saved File** shows the lines that differ
   from the file as it was last opened or saved. Once the workbook no
   longer fits the file (a second worksheet, or a different kind), Save
   writes a new `.rsf` file instead and leaves the original untouched.

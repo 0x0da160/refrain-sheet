@@ -52,17 +52,33 @@
  */
 
 /**
- * The four widths the UI plan measures. Tablet and phone emulate touch, which
- * turns on the `(pointer: coarse)` rules; the phone layout starts below 700 px.
+ * The four widths the UI plan measures, and two that a run takes only when
+ * `--size` names them: a phone of the smallest width, and one held sideways
+ * (which is also a 1280×720 window at 200% zoom). Tablet and phones emulate
+ * touch, which turns on the `(pointer: coarse)` rules; the phone layout starts
+ * below 700 px.
  *
- * @type {Record<'desktop' | 'laptop' | 'tablet' | 'phone', SizeOptions>}
+ * @type {Record<'desktop' | 'laptop' | 'tablet' | 'phone' | 'phone-narrow' | 'phone-low', SizeOptions>}
  */
 export const SIZES = {
   desktop: { viewport: { width: 1400, height: 900 } },
   laptop: { viewport: { width: 1024, height: 768 } },
   tablet: { viewport: { width: 820, height: 1180 }, isMobile: true, hasTouch: true },
   phone: { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true },
+  'phone-narrow': { viewport: { width: 320, height: 640 }, isMobile: true, hasTouch: true },
+  'phone-low': { viewport: { width: 640, height: 360 }, isMobile: true, hasTouch: true },
 };
+
+/** The sizes of a run that names none. */
+const DEFAULT_SIZES = ['desktop', 'laptop', 'tablet', 'phone'];
+
+/**
+ * The layout a size shows, which is what the states and the driver go by: every
+ * size of phone has the one of `phone`.
+ *
+ * @param {string} size
+ */
+export const layoutOf = (size) => size.replace(/^phone-.*/, 'phone');
 
 /** App language → the browser's own locale, so number and date formats agree with it. */
 export const LOCALES = { en: 'en-US', ja: 'ja-JP' };
@@ -86,7 +102,8 @@ the images, report.json and index.html to <out>/<label>/.
 
   --state <ids>      states or groups to capture, comma-separated; a trailing *
                      matches a prefix (e.g. menu-*, dialogs). Default: all
-  --size <list>      ${Object.keys(SIZES).join(', ')} (default: all)
+  --size <list>      ${Object.keys(SIZES).join(', ')}
+                     (default: ${DEFAULT_SIZES.join(', ')})
   --locale <list>    ${Object.keys(LOCALES).join(', ')} (default: all)
   --look <list>      ${Object.keys(LOOKS).join(', ')} (default: all)
   --label <name>     the run's folder name (default: current)
@@ -129,7 +146,7 @@ function choose(option, value, allowed) {
 export function parseArgs(argv) {
   const options = {
     states: [],
-    sizes: Object.keys(SIZES),
+    sizes: DEFAULT_SIZES,
     locales: Object.keys(LOCALES),
     looks: Object.keys(LOOKS),
     label: 'current',
@@ -249,7 +266,8 @@ export function captureName(stateId, size, locale, look) {
 
 /**
  * Every capture of a run: each state at each chosen size, language and look,
- * except the sizes a state leaves out (`sizes` on the state, e.g. a phone-only menu).
+ * except the sizes a state leaves out (`sizes` on the state, e.g. a phone-only
+ * menu, which every size of phone has).
  *
  * @template {CatalogState} S
  * @param {S[]} states
@@ -260,7 +278,7 @@ export function expandMatrix(states, { sizes, locales, looks }) {
   const captures = [];
   for (const state of states) {
     for (const size of sizes) {
-      if (state.sizes && !state.sizes.includes(size)) {
+      if (state.sizes && !state.sizes.includes(layoutOf(size))) {
         continue;
       }
       for (const locale of locales) {

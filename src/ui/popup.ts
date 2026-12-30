@@ -383,6 +383,7 @@ export function positionPopup(node: HTMLElement, placement: PopupPlacement): Pla
  * CSS chose stays put and the surface keeps following its anchor.
  */
 export function keepInViewport(node: HTMLElement): void {
+  const { scrollTop } = node;
   endOpening(node);
   node.style.maxHeight = '';
   node.style.overflowY = '';
@@ -406,6 +407,7 @@ export function keepInViewport(node: HTMLElement): void {
   if (dx !== 0 || dy !== 0) {
     node.style.translate = `${Math.round(dx)}px ${Math.round(dy)}px`;
   }
+  node.scrollTop = scrollTop; // lost while the height was measured
 }
 
 /** How far a span from `start` to `end` must move to lie within `min`..`max`; 0 when it already does. */

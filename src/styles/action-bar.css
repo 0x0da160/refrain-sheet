@@ -58,9 +58,11 @@
   background: var(--bg-raised);
 }
 
+/* The title is centered while there is room. A long one takes two lines
+   between the buttons, and never runs under them. */
 .all-actions-header {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  grid-template-columns: minmax(max-content, 1fr) auto minmax(max-content, 1fr);
   align-items: center;
   min-height: calc(var(--target-touch) + 4px);
   padding: 0 var(--space-1);
@@ -72,6 +74,8 @@
   font-size: var(--text-body);
   font-weight: var(--weight-bold);
   text-align: center;
+  text-wrap: balance;
+  word-break: auto-phrase;
   outline: none;
 }
 

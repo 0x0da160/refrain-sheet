@@ -19,6 +19,19 @@
   overflow-wrap: anywhere;
 }
 
+/* Keys that need more room than the column has, such as Ctrl+Alt+PageDown on a
+   phone, take a second line rather than run into the description. */
+.shortcut-table .fmt-keys {
+  white-space: normal;
+}
+
+@media (max-width: 43.75em) {
+  /* Room for Ctrl+Shift+S on one line. */
+  .shortcut-table td:first-child {
+    width: 50%;
+  }
+}
+
 /* A topic's heading: its icon on a small tile, then its title. */
 .help-topic-title {
   display: flex;

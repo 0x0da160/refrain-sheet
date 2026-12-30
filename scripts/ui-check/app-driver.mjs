@@ -113,9 +113,10 @@ export function createDriver(page, size, { record } = {}) {
   const phone = size === 'phone';
   const allActions = page.locator('dialog.all-actions');
   const allItem = (attr, key) => allActions.locator(`.all-actions-item[data-${attr}="${key}"]`).first();
+  // Without those that do not open here: a click on one would only wait for it.
   const pageKeys = () =>
     allActions
-      .locator('.all-actions-item[data-submenu]')
+      .locator('.all-actions-item[data-submenu]:not([aria-disabled="true"])')
       .evaluateAll((els) => els.map((el) => el.dataset.submenu));
   let quiet = 0;
 

@@ -90,6 +90,17 @@
   gap: var(--space-0-5);
 }
 
+/* The narrowest phones have no room for nine of a finger's size: a row keeps all nine, each a little narrower. */
+@media (max-width: 24em) {
+  .color-picker-swatches {
+    grid-template-columns: repeat(9, minmax(var(--target-min), 1fr));
+  }
+
+  .color-picker-swatches .color-swatch {
+    min-width: 0;
+  }
+}
+
 /* One color, in the picker and in the cell's text tools. */
 .color-swatch {
   flex: none;

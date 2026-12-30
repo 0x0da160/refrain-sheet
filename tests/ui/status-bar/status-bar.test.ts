@@ -171,7 +171,7 @@ describe('StatusBar groups and Details (design system D-55)', () => {
     expect(statusBar.element.textContent).not.toContain('Engine');
     expect(statusBar.element.textContent).not.toContain('bytes');
     // The version is in Details and About, not in the bar.
-    expect(statusBar.element.querySelector('.status-version')).toBeNull();
+    expect(statusBar.element.textContent).not.toContain(APP_VERSION_DISPLAY);
   });
 
   it('keeps to one line: the zoom, then the file items from the right make way, and Details offers the zoom', async () => {
@@ -240,14 +240,13 @@ describe('StatusBar groups and Details (design system D-55)', () => {
     }
   });
 
-  it('shows the version on its own when no document is open', () => {
+  it('leaves the version to the home screen when no document is open', () => {
     const statusBar = new StatusBar(
       new AppState(),
       () => undefined,
       () => undefined,
     );
-    expect(statusBar.element.querySelector('.status-version')).not.toBeNull();
-    expect(statusBar.element.querySelector('.status-more')).toBeNull();
+    expect(statusBar.element.childElementCount).toBe(0);
   });
 });
 

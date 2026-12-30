@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /**
- * The app's version, wherever it stands (the home screen, the status bar and
- * its Details, About): pressing it opens Help ▸ Release Notes. The CSV-only
+ * The app's version, wherever it stands (the home screen, the status
+ * bar's Details, About): pressing it opens Help ▸ Release Notes. The CSV-only
  * edition has no release notes, so there it is plain text.
  */
 import { isCommandAvailable } from '../app/edition';

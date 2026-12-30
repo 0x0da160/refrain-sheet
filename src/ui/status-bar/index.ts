@@ -18,7 +18,6 @@ import {
   setStatusAggregate,
   type StatusItemId,
 } from '../../app/prefs/status-bar';
-import { APP_VERSION_DISPLAY } from '../../app/version';
 import { forEachIndexSliced } from '../../core/scheduler';
 import type { CaretPosition } from '../../core/text-editing';
 import {
@@ -44,7 +43,6 @@ import {
 } from './items';
 import { barButton, iconButton, textButton } from '../components/button';
 import { tooltipAttrs } from '../tooltip';
-import { VERSION_COMMAND, versionItem } from '../version-item';
 
 /**
  * Selections up to this many cells compute their statistics synchronously
@@ -167,12 +165,12 @@ export class StatusBar {
     clearChildren(this.element);
     const tab = this.state.activeTab;
     if (!tab) {
-      // With no document open, the version is all the bar shows.
-      const end = el('span', { className: 'status-group status-group-edit' }, [this.versionNode()]);
+      // With no document open, full screen is all the bar has; the home screen shows the version.
       if (this.commands?.isEnabled('view.fullscreen')) {
-        end.append(this.fullscreenButton());
+        this.element.append(
+          el('span', { className: 'status-group status-group-edit' }, [this.fullscreenButton()]),
+        );
       }
-      this.element.append(end);
       return;
     }
     const group = (name: keyof Groups): HTMLElement =>
@@ -461,21 +459,6 @@ export class StatusBar {
       tooltip: `${t('status.editing')}\n${t('status.editingTitle')} ${t('status.protect.protectTitle')}`,
       onClick: this.onToggleProtect,
     });
-  }
-
-  /** "Version v1.2.3", or a bare "v1.2.3" on a phone (CSS picks one, #478). */
-  private versionNode(): HTMLElement {
-    return versionItem(
-      'status-chip status-version',
-      [
-        el('span', {
-          className: 'status-version-full',
-          text: t('dialog.about.version', { version: APP_VERSION_DISPLAY }),
-        }),
-        el('span', { className: 'status-version-short', text: APP_VERSION_DISPLAY }),
-      ],
-      () => void this.commands?.run(VERSION_COMMAND),
-    );
   }
 
   /** − , a list of the zoom levels (and the current one when it is not a level), + . */

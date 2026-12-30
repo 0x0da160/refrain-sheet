@@ -19,7 +19,7 @@ export function displayVersion(version: string, unreleased: number): string {
 /**
  * The application version formatted for display. The raw identity
  * (`APP_NAME`, `APP_VERSION`) lives in `src/core/app-identity.ts`, the single
- * source that the About dialog, the status bar, and the metadata written into
+ * source that the About dialog, the home screen, and the metadata written into
  * saved `.rsf` documents all read from.
  */
 export const APP_VERSION_DISPLAY = displayVersion(APP_VERSION, UNRELEASED_CHANGES);

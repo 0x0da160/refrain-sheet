@@ -53,8 +53,8 @@ really is internal, rather than inventing an entry to satisfy it.
 
 ### Added
 
-- Help > Release Notes shows what changed in each version, back to 0.1.0, in the language of the app. Pressing the app's version opens it too: on the home screen, in the status bar, in Details and in Help > About. The CSV-only edition does not have it.
-  - ja: 「ヘルプ > リリースノート」で、初版（0.1.0）からの変更点をバージョンごとに確認できます。表示言語はアプリの設定に従います。ホーム画面、ステータスバー、「詳細」、「ヘルプ > このアプリについて」のバージョンを押しても開きます。CSV専用版にはありません。
+- Help > Release Notes shows what changed in each version, back to 0.1.0, in the language of the app. Pressing the app's version opens it too: on the home screen, in Details and in Help > About. The CSV-only edition does not have it.
+  - ja: 「ヘルプ > リリースノート」で、初版（0.1.0）からの変更点をバージョンごとに確認できます。表示言語はアプリの設定に従います。ホーム画面、「詳細」、「ヘルプ > このアプリについて」のバージョンを押しても開きます。CSV専用版にはありません。
 - The web app gets changes before the next version is released. While it has some, its version is followed by a "+", as in v0.15.1+, and the release notes list them first.
   - ja: ウェブアプリでは、次のバージョンが出る前の変更も使えます。未リリースの変更があるときは、バージョン番号の末尾に「+」が付きます（例：v0.15.1+）。変更内容はリリースノートの先頭に表示されます。
 - **File > This File > Compare with Saved File** shows what you changed in a text, Markdown, JSON or YAML file since it was last opened or saved. An icon in the status bar opens it too, and so does "Unsaved changes" in Details.
@@ -78,6 +78,8 @@ really is internal, rather than inventing an entry to satisfy it.
 
 - Japanese progress messages are shorter. Save and update notices explain what happened to the file and what to do next.
   - ja: 日本語の進捗表示を短くしました。保存や更新のお知らせでは、ファイルの状態と次の操作をわかりやすく説明します。
+- The home screen shows the app's version under the logo only. It is no longer at the bottom right too.
+  - ja: ホーム画面のバージョンは、ロゴの下だけに表示するようにしました。右下には表示しません。
 - **Sheet Tabs on the Left** is in **View > Toolbar, Tabs & Status Bar** now.
   - ja: **「シートタブを左に表示」** を、「表示 > ツールバー・タブ・ステータスバー」の中に移しました。
 - **Move Selected Cells** is in **Edit > Fill & Move Cells** now. It is still in the right-click menu of a cell.

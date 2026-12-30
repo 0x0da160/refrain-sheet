@@ -28,6 +28,7 @@ function settings(overrides: Partial<LocalSettings> = {}): LocalSettings {
     shiftPaste: 'values',
     showToolbar: true,
     autoGrowCells: true,
+    askBeforeDroppingVersions: true,
     browserDisplay: { zoom: undefined, wrap: undefined, font: undefined, look: {} },
     fileDisplay: null,
     ...overrides,

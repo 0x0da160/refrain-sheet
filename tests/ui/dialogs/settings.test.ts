@@ -22,6 +22,7 @@ function settings(overrides: Partial<LocalSettings> = {}): LocalSettings {
     shiftPaste: 'values',
     showToolbar: true,
     autoGrowCells: true,
+    askBeforeDroppingVersions: true,
     browserDisplay: { zoom: undefined, wrap: undefined, font: undefined, look: {} },
     fileDisplay: null,
     ...overrides,
@@ -120,6 +121,18 @@ describe('Settings in categories', () => {
     expect(dialog().querySelector<HTMLInputElement>('#settings-search')!.value).toBe('');
     expect(dialog().open).toBe(true);
     expect(shownItems().some((item) => item.querySelector('#settings-language'))).toBe(true);
+  });
+
+  it('turns the question before a save that deletes old versions on again, in Files', async () => {
+    const result = new Dialogs().chooseSettings(settings({ askBeforeDroppingVersions: false }));
+    const box = dialog().querySelector<HTMLInputElement>('#settings-ask-versions')!;
+    expect(box.checked).toBe(false);
+    expect(box.closest('[role="tabpanel"]')!.id).toBe('settings-page-files');
+    typeSearch('version history');
+    expect(shownItems()).toEqual([box.closest('.settings-item')]);
+    box.click();
+    save();
+    expect((await result)?.askBeforeDroppingVersions).toBe(true);
   });
 });
 

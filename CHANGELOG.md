@@ -64,6 +64,8 @@ really is internal, rather than inventing an entry to satisfy it.
   - ja: **テキストで、複数のカーソルを使えるようにしました。** 同じ単語を、何か所もまとめて書き換えられます。Ctrl+Dで次の同じ文字も選択し、Ctrl+Shift+Lですべて選択してから、入力します。Ctrl+Alt+↑とCtrl+Alt+↓は上下の行に、Altキーを押しながらのクリックはその位置に、カーソルを追加します。Escで1つに戻ります。操作は、新しいメニュー **「編集 > 選択」** にまとめました。 **「すべてのセルを選択」** もここに移りました。テキスト・Markdown・JSON・YAMLのファイルで使えます。Macでは、Ctrlの代わりにCmd、Altの代わりにOptionを使います。
 - **Select a rectangle in a text, and number its lines.** Drag with Alt held down to select the same columns of several lines, such as one column of a log, and then type, delete, copy or paste there. Full-width characters count as two columns, so columns stay in line after Japanese. By keyboard or on a phone, select some lines and choose **Edit > Select > Turn Selection into Rectangle**. **Edit > Lines > Insert Numbers…** puts 1, 2, 3 or 001, 002, 003 at each cursor, or at the start of each line selected.
   - ja: **テキストを縦に四角く選択（矩形選択）して編集できるようにし、連番も入力できるようにしました。** Altキー（MacではOptionキー）を押しながらドラッグすると、ログの1つの項目のように、何行かの同じ桁をまとめて選択できます。そのまま、入力、削除、コピー、貼り付けができます。全角文字は2桁と数えるので、日本語の後ろでも桁がそろいます。キーボードやスマートフォンでは、行を選択してから **「編集 > 選択 > 選択範囲を矩形にする」** を選びます。**「編集 > 行の操作 > 連番を入力…」** は、カーソルのある場所や、選択した各行の先頭に、1、2、3や001、002、003のような番号を入れます。
+- The question before a save deletes old versions of an RSF file can be turned on again in **File > Settings…**, under Files. Before, nothing brought the question back after choosing "Don't show this question again".
+  - ja: RSFファイルの保存で古い版を削除する前の確認は、非表示にしたあとでも、**「ファイル > 設定…」** の「ファイル」でまた表示できます。これまでは、「次回からこの確認を表示しない」を選ぶと、確認をまた表示する方法がありませんでした。
 
 ### Fixed
 

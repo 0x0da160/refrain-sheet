@@ -1064,13 +1064,13 @@ instead of separate popup layouts:
 - **Settings dialog.** File > Settings… (`src/ui/dialogs/app-settings.ts`)
   is one large dialog in four categories, tabs down the left (a row on a
   phone) with a search field above them (`settings-pages.ts`): General
-  (language, theme, toolbar), Display, Editing (tips,
-  Ctrl+Shift+V, growing rows while typing) and Files (fitting columns on
-  open, the maximum size). The search leaves only the settings whose label,
-  choices or category contain every typed word, from all categories at once;
-  Esc clears it before it closes the dialog. The window keeps one height
-  whatever the category or the search shows (design system D-76); only the
-  settings scroll. Display (`settings-display.ts`)
+  (language, theme, toolbar), Display, Editing (tips, Ctrl+Shift+V, growing
+  rows while typing) and Files (fitting columns on open, the maximum size, the
+  question before a save deletes old versions). The search leaves only the
+  settings whose label, choices or category contain every typed word, from all
+  categories at once; Esc clears it before it closes the dialog. The window
+  keeps one height whatever the category or the search shows (design system
+  D-76); only the settings scroll. Display (`settings-display.ts`)
   shows one level at a time behind a This browser / This file / This sheet
   switch (the file and the sheet for an RSF file, the sheet for a grid
   sheet; it opens on the most specific one). Each setting is a row, its name

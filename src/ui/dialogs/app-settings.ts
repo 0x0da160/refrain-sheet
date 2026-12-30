@@ -34,9 +34,9 @@ export class AppSettingsDialogs {
    * font and the grid look for this browser, the RSF file and its sheet:
    * `settings-display.ts`), Editing (tips, what Ctrl+Shift+V pastes,
    * growing rows while typing) and Files (fitting columns on open, the
-   * maximum file size in MiB). Returns the chosen settings, or null when
-   * cancelled. The size is clamped into the supported range before being
-   * returned.
+   * maximum file size in MiB, asking before a save drops recorded versions).
+   * Returns the chosen settings, or null when cancelled. The size is clamped
+   * into the supported range before being returned.
    */
   async chooseSettings(current: LocalSettings): Promise<LocalSettings | null> {
     const chosen = await openDialog<LocalSettings | null>(
@@ -77,6 +77,7 @@ export class AppSettingsDialogs {
         const hints = check('settings-edit-hints', current.editHints);
         const autoFit = check('settings-auto-fit', current.autoFitOnOpen);
         const growCheck = check('settings-auto-grow', current.autoGrowCells);
+        const askVersions = check('settings-ask-versions', current.askBeforeDroppingVersions);
 
         const general = generalSettings(current);
         const display = displaySettings({
@@ -112,6 +113,7 @@ export class AppSettingsDialogs {
             content: [
               item(formCheck(autoFit, t('dialog.settings.autoFitOnOpen'))),
               item(maxSizeField(input, minMiB, maxMiB)),
+              item(formCheck(askVersions, t('dialog.settings.askBeforeDroppingVersions'))),
             ],
           },
         ]);
@@ -130,6 +132,7 @@ export class AppSettingsDialogs {
           close({
             ...general.read(),
             maxFileSize: clampMaxFileSize(miBToBytes(mib)),
+            askBeforeDroppingVersions: askVersions.checked,
             shiftPaste: pasteSelect.value === 'formats' ? 'formats' : 'values',
             editHints: hints.checked,
             autoFitOnOpen: autoFit.checked,

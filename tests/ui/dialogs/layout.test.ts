@@ -74,6 +74,7 @@ describe('dialog layout', () => {
       shiftPaste: 'values',
       showToolbar: true,
       autoGrowCells: true,
+      askBeforeDroppingVersions: true,
       browserDisplay: { zoom: undefined, wrap: undefined, font: undefined, look: {} },
       fileDisplay: null,
     });

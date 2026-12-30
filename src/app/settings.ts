@@ -391,9 +391,9 @@ const SUPPRESS_HISTORY_CAP_WARNING_KEY = 'refrain-csv-html.suppressHistoryCapWar
  * Whether the question before a save that will drop the oldest recorded
  * versions (File ▸ This File ▸ File Version History…) is suppressed.
  * **Default: off** (it asks) — the user opts out via the dialog's own
- * "don't show again" checkbox. This is a browser-local preference, not part
- * of any file's saved bytes: it applies to every file this browser saves,
- * not just the one that first asked.
+ * "don't show again" checkbox, and in again in File > Settings…. This is a
+ * browser-local preference, not part of any file's saved bytes: it applies to
+ * every file this browser saves, not just the one that first asked.
  */
 export function getSuppressHistoryCapWarning(): boolean {
   return safeStorageGet(SUPPRESS_HISTORY_CAP_WARNING_KEY) === '1';
@@ -486,6 +486,8 @@ export interface LocalSettings {
   autoFitOnOpen: boolean;
   /** Maximum file size to open, in bytes. */
   maxFileSize: number;
+  /** Whether a save asks before it drops recorded versions (see {@link getSuppressHistoryCapWarning}, its opposite). */
+  askBeforeDroppingVersions: boolean;
   shiftPaste: ShiftPasteMode;
   /** Whether the toolbar under the menu bar is shown (also View > Show Toolbar). */
   showToolbar: boolean;

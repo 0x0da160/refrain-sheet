@@ -51,6 +51,11 @@ really is internal, rather than inventing an entry to satisfy it.
 
 ## [Unreleased]
 
+### Fixed
+
+- The logotype on the home screen follows a theme chosen in Settings at once. Before, it kept the colours of the theme before it, so that the name could not be read after a change from light to dark or back.
+  - ja: 設定でテーマを変えると、ホーム画面のロゴの色もすぐに切り替わるようにしました。以前は変更前のテーマの色のまま残り、ライトとダークを切り替えるとロゴの文字が読めなくなっていました。
+
 ## [0.15.2] - 2026-12-30
 
 ### Added

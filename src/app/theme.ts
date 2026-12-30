@@ -95,6 +95,14 @@ export function onResolvedThemeChange(fn: (resolved: 'light' | 'dark') => void):
 }
 
 /**
+ * The resolved theme on screen. Not always the stored one: Settings shows a
+ * theme before it is saved. Before the first {@link applyTheme}, the stored one.
+ */
+export function shownTheme(): 'light' | 'dark' {
+  return lastNotified ?? resolveTheme(getTheme());
+}
+
+/**
  * Put `choice` on the document root, and return what it resolves to. That is
  * all src/boot.ts needs, before anything is drawn: {@link applyTheme}, which
  * the app calls once it runs, also follows later changes of the system's theme.

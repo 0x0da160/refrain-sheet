@@ -27,7 +27,7 @@
  * is the opposite — wherever it's used it is the *only* conveyor of the
  * product name, so it carries a real accessible name instead.
  */
-import { getTheme, onResolvedThemeChange, resolveTheme } from '../app/theme';
+import { onResolvedThemeChange, shownTheme } from '../app/theme';
 import { t } from '../app/i18n';
 import { el } from './dom';
 // Bundled at build time (relative, hashed URLs): all four variants ship in
@@ -48,13 +48,13 @@ const APP_LOGOTYPE_ATTR = 'data-app-logotype';
 /** The logotype master's fixed width:height ratio (573.37 × 120). */
 const LOGOTYPE_ASPECT = 573.37 / 120;
 
-/** The icon asset URL for a resolved theme (defaults to the current one). */
-export function appIconUrl(resolved: 'light' | 'dark' = resolveTheme(getTheme())): string {
+/** The icon asset URL for a resolved theme (defaults to the one on screen). */
+export function appIconUrl(resolved: 'light' | 'dark' = shownTheme()): string {
   return resolved === 'dark' ? iconDarkUrl : iconUrl;
 }
 
-/** The logotype asset URL for a resolved theme (defaults to the current one). */
-export function appLogotypeUrl(resolved: 'light' | 'dark' = resolveTheme(getTheme())): string {
+/** The logotype asset URL for a resolved theme (defaults to the one on screen). */
+export function appLogotypeUrl(resolved: 'light' | 'dark' = shownTheme()): string {
   return resolved === 'dark' ? logotypeDarkUrl : logotypeUrl;
 }
 

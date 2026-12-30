@@ -158,8 +158,8 @@ describe('menus by what they act on (design system D-54)', () => {
       'edit.paste',
       '▸ menu.edit.pasteSpecial',
       'edit.selectAll',
-      '▸ menu.edit.fill',
-      'edit.moveRange',
+      '▸ menu.edit.fillAndMove',
+      '▸ menu.lines',
       '▸ menu.edit.findReplace',
       '▸ menu.edit.revert',
     ]);
@@ -180,11 +180,22 @@ describe('menus by what they act on (design system D-54)', () => {
       'edit.insertCopiedRows',
       'edit.insertCopiedCols',
     ]);
-    expect(commandsIn(submenuOf(edit, 'menu.edit.fill'))).toEqual([
+    expect(commandsIn(submenuOf(edit, 'menu.edit.fillAndMove'))).toEqual([
       'edit.fillDown',
       'edit.flashFill',
       'edit.insertDate',
       'edit.insertTime',
+      'edit.moveRange',
+    ]);
+    expect(commandsIn(submenuOf(edit, 'menu.lines'))).toEqual([
+      'lines.moveUp',
+      'lines.moveDown',
+      'lines.duplicate',
+      'lines.delete',
+      'lines.sortAscending',
+      'lines.sortDescending',
+      'lines.removeDuplicates',
+      'lines.trimEnds',
     ]);
     expect(commandsIn(submenuOf(edit, 'menu.edit.findReplace'))).toEqual([
       'search.find',

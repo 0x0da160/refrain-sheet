@@ -38,6 +38,7 @@ import {
   Shapes,
   ShieldCheck,
   SwatchBook,
+  TextAlignJustify,
   Rows3,
   Type as TypeIcon,
   ZoomIn,
@@ -186,7 +187,7 @@ function editMenu(): MenuDef {
       { labelKey: 'menu.edit.selectAll', command: 'edit.selectAll', shortcut: 'Ctrl+A' },
       'separator',
       {
-        labelKey: 'menu.edit.fill',
+        labelKey: 'menu.edit.fillAndMove',
         icon: ArrowDownToLine,
         submenu: [
           { labelKey: 'menu.edit.fillDown', command: 'edit.fillDown', shortcut: 'Ctrl+D' },
@@ -194,13 +195,15 @@ function editMenu(): MenuDef {
           'separator',
           { labelKey: 'menu.edit.insertDate', command: 'edit.insertDate', shortcut: 'Ctrl+;' },
           { labelKey: 'menu.edit.insertTime', command: 'edit.insertTime', shortcut: 'Ctrl+Shift+;' },
+          'separator',
+          // Move Selected Cells is the keyboard-accessible equivalent of dragging
+          // the selection border; RSF-only (the command explains the required
+          // conversion on a CSV tab). No shortcut by design — it opens a
+          // target-entry dialog rather than acting in place.
+          { labelKey: 'menu.edit.moveRange', command: 'edit.moveRange' },
         ],
       },
-      // Move Selected Cells is the keyboard-accessible equivalent of dragging
-      // the selection border; RSF-only (the command explains the required
-      // conversion on a CSV tab). No shortcut by design — it opens a
-      // target-entry dialog rather than acting in place.
-      { labelKey: 'menu.edit.moveRange', command: 'edit.moveRange' },
+      { labelKey: 'menu.lines', icon: TextAlignJustify, submenu: lineItems() },
       { labelKey: 'menu.edit.findReplace', icon: Search, submenu: findItems() },
       { labelKey: 'menu.edit.revert', icon: History, submenu: revertItems() },
     ],
@@ -648,6 +651,22 @@ function findItems(): Array<MenuItemDef | 'separator'> {
     'separator',
     { labelKey: 'menu.search.goToCell', command: 'search.goToCell', shortcut: 'Ctrl+G' },
     { labelKey: 'menu.search.goToLine', command: 'search.goToLine', shortcut: 'Ctrl+G' },
+  ];
+}
+
+/** Edit > Lines: the lines of a text, Markdown, JSON or YAML sheet. The editor has the keys (`src/ui/source/code-editor.ts`). */
+function lineItems(): Array<MenuItemDef | 'separator'> {
+  return [
+    { labelKey: 'menu.lines.moveUp', command: 'lines.moveUp', shortcut: 'Alt+Up' },
+    { labelKey: 'menu.lines.moveDown', command: 'lines.moveDown', shortcut: 'Alt+Down' },
+    { labelKey: 'menu.lines.duplicate', command: 'lines.duplicate', shortcut: 'Alt+Shift+Down' },
+    { labelKey: 'menu.lines.delete', command: 'lines.delete', shortcut: 'Ctrl+Shift+K' },
+    'separator',
+    { labelKey: 'menu.lines.sortAscending', command: 'lines.sortAscending' },
+    { labelKey: 'menu.lines.sortDescending', command: 'lines.sortDescending' },
+    'separator',
+    { labelKey: 'menu.lines.removeDuplicates', command: 'lines.removeDuplicates' },
+    { labelKey: 'menu.lines.trimEnds', command: 'lines.trimEnds' },
   ];
 }
 

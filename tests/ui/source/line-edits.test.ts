@@ -1,0 +1,206 @@
+// SPDX-License-Identifier: MIT
+// @vitest-environment jsdom
+/**
+ * Edit > Lines in the text sheets' editors: which lines each command takes,
+ * where it leaves the caret, and what it says. How lines are compared and
+ * sorted is in `tests/core/source/line-operations.test.ts`.
+ */
+import { selectText } from '../../support/text-layout';
+import { undo } from '@codemirror/commands';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { Commands, type CommandId } from '../../../src/app/commands';
+import { t } from '../../../src/app/i18n';
+import { AppState } from '../../../src/app/state';
+import type { Dialogs } from '../../../src/ui/dialogs';
+import { createSurfaces } from '../../../src/ui/shell/surfaces';
+import type { CodeEditor } from '../../../src/ui/source/code-editor';
+import type { Toasts } from '../../../src/ui/toasts';
+import { utf8 } from '../../support/helpers';
+import { stubUi } from '../../support/stub-ui';
+
+let coarse = false;
+
+beforeEach(() => {
+  document.body.textContent = '';
+  localStorage.clear();
+  coarse = false;
+  vi.stubGlobal('matchMedia', (query: string) => ({
+    ...{ matches: query === '(pointer: coarse)' && coarse, media: query },
+    ...{ addEventListener: () => {}, removeEventListener: () => {} },
+  }));
+});
+
+afterEach(() => vi.unstubAllGlobals());
+
+function setup() {
+  const state = new AppState();
+  const ui = stubUi();
+  const commands = new Commands(state, ui, document);
+  const stub = new Proxy({}, { get: () => vi.fn() });
+  const surfaces = createSurfaces(state, commands, stub as Dialogs, stub as Toasts);
+  document.body.append(surfaces.textSheetView.element, surfaces.markdownSheetView.element);
+  state.subscribe(() => surfaces.refreshSourceSheetViews());
+  const open = async (name: string, text: string): Promise<void> => {
+    const bytes = utf8(text);
+    await commands.openFiles([{ name, bytes, handle: null, size: bytes.length }]);
+    state.setReadOnly(state.activeTab!, false);
+  };
+  const said = (): unknown => vi.mocked(ui.notify).mock.lastCall?.[0];
+  return { state, commands, surfaces, open, said };
+}
+
+/** The text with `|` at each end of the selection, or at the caret. */
+function shown({ text, view }: CodeEditor): string {
+  const { from, to, empty } = view.state.selection.main;
+  return empty
+    ? `${text.slice(0, from)}|${text.slice(from)}`
+    : `${text.slice(0, from)}|${text.slice(from, to)}|${text.slice(to)}`;
+}
+
+/** Runs `command` on a text whose selection is where `|` stands in it, and gives the text that way. */
+async function run(command: CommandId, marked: string): Promise<{ shown: string; said: unknown }> {
+  const { commands, surfaces, open, said } = setup();
+  await open('a.txt', marked.replaceAll('|', ''));
+  const { editor } = surfaces.textSheetView;
+  const from = marked.indexOf('|');
+  const to = marked.lastIndexOf('|');
+  selectText(editor, from, to === from ? from : to - 1);
+  await commands.run(command);
+  return { shown: shown(editor), said: said() };
+}
+
+describe('moving, duplicating and deleting lines', () => {
+  it.each<[CommandId, string, string]>([
+    ['lines.moveUp', 'a\nb|b\nc', 'b|b\na\nc'],
+    ['lines.moveUp', 'a|\nb', 'a|\nb'],
+    ['lines.moveDown', 'a\n|b\nc|\nd', 'a\nd\n|b\nc|'],
+    ['lines.duplicate', 'a|\nb', 'a\na|\nb'],
+    ['lines.duplicate', '|a\nb\n|c', 'a\nb\n|a\nb\n|c'],
+    ['lines.delete', 'a\n|b\nc|\nd', 'a\nd|'],
+    ['lines.delete', '|a', '|'],
+  ])('%s: %j', async (command, before, after) => {
+    const done = await run(command, before);
+    expect(done).toEqual({ shown: after, said: undefined });
+  });
+});
+
+describe('sorting lines', () => {
+  it('sorts all of them when the selection stays in one line, and the end of the text stays the end', async () => {
+    const { shown: text, said } = await run('lines.sortAscending', 'c|c\n10\n9\na\n');
+    expect(text).toBe('9|\n10\na\ncc\n');
+    expect(said).toBe(t('lines.sorted', { n: 4 }));
+    expect((await run('lines.sortDescending', 'a\nb\n|c|')).shown).toBe('c\nb\na|');
+  });
+
+  it('sorts only the lines the selection reaches into, and leaves them selected', async () => {
+    const { shown: text, said } = await run('lines.sortAscending', 'z\nc|c\nb\n|a\n');
+    expect(text).toBe('z\n|b\ncc|\na\n');
+    expect(said).toBe(t('lines.sorted', { n: 2 }));
+  });
+
+  it('says so when there is nothing to do', async () => {
+    const { shown: text, said } = await run('lines.sortAscending', '|a\nb');
+    expect(text).toBe('|a\nb');
+    expect(said).toBe(t('lines.alreadySorted'));
+  });
+});
+
+describe('removing duplicate lines and blanks at line ends', () => {
+  it('removes them from all lines, or from the ones selected', async () => {
+    expect(await run('lines.removeDuplicates', 'a\nb\na\n|b')).toEqual({
+      shown: 'a\nb|',
+      said: t('lines.duplicatesRemoved', { n: 2 }),
+    });
+    expect((await run('lines.removeDuplicates', 'a\n|a\na|\na')).shown).toBe('a\n|a|\na');
+    expect((await run('lines.trimEnds', 'a \nb |c \n')).shown).toBe('a\nb |c\n');
+    expect((await run('lines.trimEnds', 'a \n|b \nc |\nd ')).shown).toBe('a \n|b\nc|\nd ');
+  });
+
+  it('says so when there are none', async () => {
+    expect((await run('lines.removeDuplicates', '|a\nb')).said).toBe(t('lines.noDuplicates'));
+    expect((await run('lines.trimEnds', '|a\nb')).said).toBe(t('lines.nothingToTrim'));
+  });
+
+  it('keeps the line breaks made with two spaces in Markdown, and says how many', async () => {
+    const { commands, surfaces, open, said } = setup();
+    await open('a.md', 'one  \ntwo \n\nend  \n');
+    surfaces.markdownSheetView.setFormatted(false);
+    await commands.run('lines.trimEnds');
+    expect(surfaces.markdownSheetView.editor.text).toBe('one  \ntwo\n\nend\n');
+    expect(said()).toBe(t('lines.trimmedButBreaks', { n: 2, kept: 1 }));
+    await commands.run('lines.trimEnds');
+    expect(said()).toBe(t('lines.onlyBreaks', { kept: 1 }));
+  });
+});
+
+describe('Edit > Lines', () => {
+  it('is one step of Undo, apart from what was typed before it', async () => {
+    const { state, commands, surfaces, open } = setup();
+    await open('a.txt', 'b\na\nb');
+    const { editor } = surfaces.textSheetView;
+    selectText(editor, 1);
+    editor.replaceSelection('!');
+    await commands.run('lines.sortAscending');
+    expect(editor.text).toBe('a\nb\nb!');
+    undo(editor.view);
+    expect(editor.text).toBe('b!\na\nb');
+    surfaces.textSheetView.flushCommit();
+    await commands.run('lines.removeDuplicates');
+    await commands.run('lines.sortAscending');
+    surfaces.textSheetView.flushCommit();
+    expect(editor.text).toBe('a\nb\nb!');
+    state.undo(state.activeTab!);
+    expect(editor.text).toBe('b!\na\nb');
+  });
+
+  it('has keys in the editor', async () => {
+    const { surfaces, open } = setup();
+    await open('a.txt', 'a\nb');
+    const { editor } = surfaces.textSheetView;
+    const press = (key: string, keyCode: number, held: KeyboardEventInit): boolean =>
+      !editor.view.contentDOM.dispatchEvent(
+        new KeyboardEvent('keydown', { key, keyCode, bubbles: true, cancelable: true, ...held }),
+      );
+    expect(press('ArrowDown', 40, { altKey: true })).toBe(true);
+    expect(shown(editor)).toBe('b\n|a');
+    press('ArrowUp', 38, { altKey: true });
+    expect(shown(editor)).toBe('|a\nb');
+    press('ArrowDown', 40, { altKey: true, shiftKey: true });
+    expect(shown(editor)).toBe('a\n|a\nb');
+    press('K', 75, { ctrlKey: true, shiftKey: true });
+    expect(editor.text).toBe('a\nb');
+    editor.readOnly = true;
+    press('ArrowDown', 40, { altKey: true });
+    press('K', 75, { ctrlKey: true, shiftKey: true });
+    expect(editor.text).toBe('a\nb');
+  });
+
+  it('gives the text the keyboard, but not on a touch screen', async () => {
+    const { commands, surfaces, open } = setup();
+    await open('a.txt', 'b\na');
+    const { editor } = surfaces.textSheetView;
+    editor.field.blur();
+    coarse = true;
+    await commands.run('lines.sortAscending');
+    expect(editor.view.hasFocus).toBe(false);
+    coarse = false;
+    await commands.run('lines.sortDescending');
+    expect(editor.view.hasFocus).toBe(true);
+  });
+
+  it('is for a text that can be changed, shown as its lines', async () => {
+    const { state, commands, surfaces, open } = setup();
+    expect(commands.isEnabled('lines.duplicate')).toBe(false);
+    await open('a.csv', 'a,b\n');
+    expect(commands.disabledReason('lines.duplicate')).toBe(t('lines.onlyTextTooltip'));
+    await open('a.md', 'a\n');
+    surfaces.markdownSheetView.setFormatted(true);
+    expect(commands.disabledReason('lines.duplicate')).toBe(t('menu.markdown.textViewTooltip'));
+    surfaces.markdownSheetView.setFormatted(false);
+    expect(commands.isEnabled('lines.duplicate')).toBe(true);
+    state.setReadOnly(state.activeTab!, true);
+    expect(commands.disabledReason('lines.duplicate')).toBe(t('menu.source.readOnlyTooltip'));
+    await commands.run('lines.duplicate');
+    expect(surfaces.markdownSheetView.editor.text).toBe('a\n');
+  });
+});

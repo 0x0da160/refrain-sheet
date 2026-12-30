@@ -10,6 +10,7 @@ import { EDIT_COMMANDS } from './edit';
 import { FILE_COMMANDS } from './file';
 import { FORMAT_COMMANDS } from './format';
 import { INSERT_COMMANDS } from './insert';
+import { LINE_COMMANDS } from './lines';
 import { MARKDOWN_COMMANDS } from './markdown';
 import { PREVIEW_COMMANDS } from './preview';
 import { SEARCH_COMMANDS } from './search';
@@ -22,6 +23,7 @@ import { WORKSHEET_COMMANDS } from './worksheet';
 const CATALOG = {
   ...FILE_COMMANDS,
   ...EDIT_COMMANDS,
+  ...LINE_COMMANDS,
   ...SEARCH_COMMANDS,
   ...SHEET_COMMANDS,
   ...INSERT_COMMANDS,

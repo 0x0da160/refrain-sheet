@@ -441,6 +441,15 @@ export const SHORTCUT_GROUPS: readonly ShortcutGroup[] = [
     ],
   },
   {
+    // Keys of the text sheets' editor (`src/ui/source/code-editor.ts`).
+    titleKey: 'shortcut.group.text',
+    items: [
+      { keys: ['Alt+Up', 'Alt+Down'], descKey: 'shortcut.moveLines' },
+      { keys: ['Alt+Shift+Down'], descKey: 'shortcut.duplicateLines' },
+      { keys: ['Ctrl+Shift+K'], descKey: 'shortcut.deleteLines' },
+    ],
+  },
+  {
     // Keys of the Markdown sheet's formatted view (`src/ui/markdown/visual.ts`);
     // Bold and Italic are under Formatting.
     titleKey: 'shortcut.group.markdown',
@@ -466,6 +475,7 @@ const MAC_SHORTCUT_OVERRIDES: Readonly<Record<string, string>> = {
   'Ctrl+Shift+5': 'Ctrl+Shift+5',
   // The Mac keyboard names the Alt key Option.
   'Alt+Enter': 'Option+Enter',
+  'Alt+Up': 'Option+Up',
   'Alt+Down': 'Option+Down',
   'Alt+↓': 'Option+↓',
   'Alt+↑': 'Option+↑',

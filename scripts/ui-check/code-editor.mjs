@@ -118,6 +118,12 @@ function lookAtBlanks() {
   };
 }
 
+/** Runs in the page: the lines of a short text. */
+function lineTexts() {
+  const { shadowRoot: root } = document.querySelector('#text-sheet-source');
+  return [...root.querySelectorAll('.cm-line')].map((line) => line.textContent).join();
+}
+
 /** Goes to a line as a person would: Ctrl+G, its number, Enter. */
 async function goToLine(page, line) {
   await page.keyboard.press('Control+g');
@@ -153,7 +159,7 @@ export async function checkCodeEditor(page) {
   await page.evaluate(() =>
     localStorage.setItem(
       'refrain-csv-html.toolbarItems.text',
-      JSON.stringify(['edit.cut', 'edit.paste', 'view.invisibles']),
+      JSON.stringify(['edit.cut', 'edit.paste', 'view.invisibles', 'lines.sortAscending']),
     ),
   );
   await page.reload();
@@ -235,6 +241,19 @@ export async function checkCodeEditor(page) {
     return shown.map((ending) => ending.textContent).join();
   });
   expect(endings === 'CRLF,LF,CRLF', `a file with mixed line endings shows ${JSON.stringify(endings)}`);
+
+  await page.click('.start-editing');
+  await text.click({ position: { x: 60, y: 14 } });
+  await page.keyboard.press('Control+Home');
+  await page.keyboard.press('Alt+ArrowDown');
+  const moved = await page.evaluate(lineTexts);
+  await page.click('.app-toolbar-button[data-command="lines.sortAscending"]');
+  await page.waitForTimeout(300);
+  const sorted = await page.evaluate(lineTexts);
+  expect(moved === 'two,one,three,', `Alt+Down on the first line left ${JSON.stringify(moved)}`);
+  expect(sorted === 'one,three,two,', `Sort Lines Ascending left ${JSON.stringify(sorted)}`);
+  const keyboardAt = await page.evaluate(() => document.activeElement?.id);
+  expect(keyboardAt === 'text-sheet-source', 'Sort Lines Ascending took the keyboard from the text');
 
   await drop(page, 'items.json', brokenJson());
   const goToError = page.locator('.json-sheet-view .source-problem-goto');

@@ -783,6 +783,20 @@ numbers says how each one ends (CRLF, LF or CR), the odd ones in bold
 (`lineEndingsOnSave`), so a line just added shows the ending it will get. A
 file with one kind of ending has no such column: the status bar says which.
 
+**Edit > Lines** (`lines.*`, `src/ui/source/line-edits.ts`) works on the whole
+lines of any of these texts, each time as one step of Undo. Moving (Alt+Up,
+Alt+Down), duplicating (Alt+Shift+Down) and deleting (Ctrl+Shift+K) take the
+caret's line or the lines selected; the keys are the ones most code editors
+have. Sorting, Remove Duplicate Lines and Remove Spaces at Line Ends
+(`src/core/source/line-operations.ts`) take the lines selected, or every line
+when the selection stays within one, and say how many lines they changed. Lines
+sort as the rows of a column do in Data > Sort: numbers by value, then texts,
+blank lines last. As in Remove Duplicate Rows, blank lines are never
+duplicates. The blanks removed at a line's end are the ones the marks above
+show there; in a Markdown text, two spaces that start a new line stay. The
+commands are greyed in a protected file, on a locked sheet and in the formatted
+view of a Markdown document.
+
 A JSON or YAML text also has a box on the bracket pair at the caret (a partner
 more than 256 K characters away is not looked for), and the first syntax
 error's line number in the danger colours with a wavy line under the error

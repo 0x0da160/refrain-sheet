@@ -34,7 +34,11 @@ function quietUi(known: Partial<UiPort> = {}): UiPort {
 }
 
 const entries = (): ActionEntry[] => actionEntries(defaultMenus(stubMenuChecks()));
-const ids = (query: string): string[] => searchActions(entries(), query).map((e) => e.command);
+/** With a sheet of cells in front: the commands for the lines of a text cannot run. */
+const onCells = (command: string): boolean => !command.startsWith('lines.');
+const onText = (command: string): boolean => !command.startsWith('sheet.');
+const ids = (query: string, enabled = onCells): string[] =>
+  searchActions(entries(), query, enabled).map((e) => e.command);
 
 describe('what the action search finds', () => {
   const before = getLocale();
@@ -58,7 +62,7 @@ describe('what the action search finds', () => {
   });
 
   it('gathers the matches under their menus, the best match first', () => {
-    const found = searchActions(entries(), 'sort');
+    const found = searchActions(entries(), 'sort', onCells);
     const groups = groupByMenu(found);
     expect(groups[0].menuKey).toBe('menu.data');
     expect(groups[0].entries[0]).toBe(found[0]);
@@ -82,6 +86,16 @@ describe('what the action search finds', () => {
   it('puts a name that starts with the query first', () => {
     expect(ids('sort')[0]).toBe('sheet.sort');
     expect(ids('number format')[0]).toBe('format.numberFormat');
+  });
+
+  it('puts a command that can run now before an equally good one that cannot', () => {
+    expect(ids('sort')[0]).toBe('sheet.sort');
+    expect(ids('sort', onText)[0]).toBe('lines.sortAscending');
+    setLocale('ja');
+    expect(ids('行を削除')[0]).toBe('sheet.deleteRows');
+    expect(ids('行を削除', onText)[0]).toBe('lines.delete');
+    // A better match still comes first, greyed or not.
+    expect(ids('行を複製')[0]).toBe('lines.duplicate');
   });
 
   it('finds a command by its name in the other language', () => {

@@ -50,7 +50,7 @@ function sourceCommand(run: (editor: SourceSheetPort, ctx: CommandContext) => vo
  * Why the file cannot be changed here, or null: a protected file refuses
  * every change, a locked sheet only changes to its text (`sheetToo`).
  */
-function readOnlyReason(ctx: CommandContext, sheetToo: boolean): string | null {
+export function readOnlyReason(ctx: CommandContext, sheetToo: boolean): string | null {
   const doc = ctx.tab?.doc;
   const locked = isWorkbook(doc) && doc.activeSheet.locked;
   if (sheetToo) {

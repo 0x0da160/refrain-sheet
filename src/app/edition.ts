@@ -35,6 +35,7 @@ const LEFT_OUT_GROUPS = [
   'drive.',
   'format.',
   'insert.',
+  'lines.',
   'markdown.',
   'object.',
   'source.',

@@ -8,6 +8,7 @@ import type { Commands } from '../../app/commands';
 import { getShiftPasteMode } from '../../app/settings';
 import { resolveShortcut } from '../../app/shortcuts';
 import type { AppState } from '../../app/state';
+import { codeEditorAt } from '../source/code-editor';
 import type { DropOverlay } from './drop-overlay';
 import type { Surfaces } from './surfaces';
 
@@ -46,6 +47,7 @@ export function installShortcuts(commands: Commands, s: Surfaces): void {
     const inTextField =
       (target instanceof HTMLInputElement ||
         target instanceof HTMLTextAreaElement ||
+        codeEditorAt(target) !== null ||
         target?.isContentEditable === true) &&
       !s.grid.isNavigating();
     const command = resolveShortcut(

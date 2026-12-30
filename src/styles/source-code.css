@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: MIT */
 
-/* ---------- The JSON, YAML and text worksheets' code editor (`src/ui/source/editor.ts`
+/* ---------- The JSON and YAML worksheets' code editor (`src/ui/source/editor.ts`
    with a language, `src/ui/source/code-layer.ts`) ----------
    One scrolling box holds a stack of three: the find highlights at the
    bottom, the drawn text (colours, line numbers, the caret's line, the
@@ -54,7 +54,7 @@
 /* The editor and its preview follow the shell colours (the owner's choice,
    see `.source-editor`), and under the hybrid theme the shell is dark while
    the canvas tokens stay light: both take the dark syntax colours. */
-[data-theme='hybrid'] :is(.source-code-stack, .json-preview-panel, .data-path) {
+[data-theme='hybrid'] :is(.source-code-stack, .code-editor, .json-preview-panel, .data-path) {
   --syntax-key: var(--blue-300);
   --syntax-string: var(--green-300);
   --syntax-number: var(--amber-300);
@@ -270,45 +270,6 @@
   background: color-mix(in srgb, var(--accent) 18%, transparent);
 }
 
-/* Syntax colours (design system: `--syntax-*`, checked against the editor's
-   surface by `npm run check:contrast`). The layout carries the structure,
-   so the text reads the same without them. */
-.syn-key {
-  color: var(--syntax-key);
-}
-
-.syn-string {
-  color: var(--syntax-string);
-}
-
-.syn-number {
-  color: var(--syntax-number);
-}
-
-.syn-literal,
-.syn-anchor {
-  color: var(--syntax-literal);
-}
-
-.syn-punct {
-  color: var(--syntax-punct);
-}
-
-.syn-comment {
-  color: var(--syntax-punct);
-  font-style: italic;
-}
-
-.syn-marker {
-  color: var(--syntax-punct);
-  font-weight: var(--weight-bold);
-}
-
-/* An error's level in a log. */
-.syn-alert {
-  color: var(--danger-text);
-}
-
 /* Wrap off (Alt+Z): the stack is as wide as its longest line, so the
    textarea never scrolls sideways by itself either; the line numbers stay
    put while the box scrolls. */
@@ -360,6 +321,18 @@
 
 .text-sheet-nowrap .source-code-stack.is-plain {
   width: auto;
+}
+
+/* ---------- The text worksheet's code editor (`src/ui/source/code-editor.ts`) ----------
+   The host only: its text is in a shadow root, which takes the font from here
+   and its look from `code-editor.css`. */
+.code-editor {
+  flex: 1;
+  min-height: 0;
+  background: var(--bg-surface);
+  color: var(--fg-default);
+  font-family: var(--text-sheet-font, var(--font-code));
+  font-size: calc(var(--text-body) * var(--sheet-zoom, 1));
 }
 
 /* ---------- Where the caret is (`ui/data-path-bar.ts`) ----------

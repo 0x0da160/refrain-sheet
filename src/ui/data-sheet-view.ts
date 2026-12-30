@@ -146,7 +146,7 @@ export class DataSheetView implements SourceSheetPort {
       this.formatPending = true;
       this.sync.scheduleCommit();
     });
-    this.sync = new SourceSheetSync(state, commands, this.textarea, {
+    this.sync = new SourceSheetSync(state, commands, this.editor, {
       kind: dataFormat.kind,
       load: (text, fresh) => {
         if (fresh) {

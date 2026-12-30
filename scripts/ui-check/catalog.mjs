@@ -164,7 +164,9 @@ function inspectPage({ keys, foreign, typing }) {
   if (
     !typing &&
     matchMedia('(pointer: coarse)').matches &&
-    (focused.matches('input:not([type="checkbox"], [type="radio"], [type="range"]), textarea, select') ||
+    (focused.matches(
+      'input:not([type="checkbox"], [type="radio"], [type="range"]), textarea, select, .code-editor',
+    ) ||
       focused.isContentEditable) &&
     focused.getAttribute('inputmode') !== 'none'
   ) {

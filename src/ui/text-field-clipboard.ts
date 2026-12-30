@@ -10,10 +10,12 @@
  * typing). The toolbar keeps focus in the editor while clicked; a menu takes
  * it, so the editor last used is remembered ({@link rememberTextEditors}) and
  * focused again, which brings back its selection. A Markdown sheet's formatted
- * view edits in editable blocks rather than a text field, so those count too.
+ * view edits in editable blocks rather than a text field, and a text sheet in a
+ * code editor (`CodeEditor`), so those count too.
  */
+import { codeEditorAt } from './source/code-editor';
 
-/** The source-sheet text editor that last had focus: a text field, or an editable block. */
+/** The source-sheet text editor that last had focus: a text field, a code editor, or an editable block. */
 let lastEditor: HTMLElement | null = null;
 
 /** Remember the last text editor focused inside `roots` (the source-sheet views). */
@@ -21,9 +23,11 @@ export function rememberTextEditors(doc: Document, roots: readonly HTMLElement[]
   doc.addEventListener('focusin', (event) => {
     const target = event.target;
     if (
+      target instanceof HTMLElement &&
       (target instanceof HTMLTextAreaElement ||
         target instanceof HTMLInputElement ||
-        (target instanceof HTMLElement && target.isContentEditable)) &&
+        codeEditorAt(target) !== null ||
+        target.isContentEditable) &&
       roots.some((root) => root.contains(target))
     ) {
       lastEditor = target;
@@ -36,13 +40,13 @@ function rememberedEditor(): HTMLElement | null {
   return lastEditor?.isConnected && lastEditor.getClientRects().length > 0 ? lastEditor : null;
 }
 
-/** The focused text editor (a textarea, text input, or editable region), or null. */
+/** The focused text editor (a textarea, text input, code editor, or editable region), or null. */
 function focusedTextField(doc: Document): HTMLElement | null {
   const active = doc.activeElement;
   if (!(active instanceof HTMLElement)) {
     return null;
   }
-  if (active instanceof HTMLTextAreaElement) {
+  if (active instanceof HTMLTextAreaElement || codeEditorAt(active)) {
     return active;
   }
   if (active instanceof HTMLInputElement) {
@@ -56,6 +60,10 @@ function selectedText(doc: Document, field: HTMLElement): string {
   if (field instanceof HTMLTextAreaElement || field instanceof HTMLInputElement) {
     return field.value.slice(field.selectionStart ?? 0, field.selectionEnd ?? 0);
   }
+  const code = codeEditorAt(field);
+  if (code) {
+    return code.selectedText;
+  }
   // An editable block's selection is the document's: only a selection inside the block is its text.
   const selection = doc.getSelection();
   return selection && field.contains(selection.anchorNode) ? selection.toString() : '';
@@ -65,8 +73,24 @@ function isReadOnly(field: HTMLElement): boolean {
   if (field instanceof HTMLTextAreaElement || field instanceof HTMLInputElement) {
     return field.readOnly || field.disabled;
   }
+  const code = codeEditorAt(field);
+  if (code) {
+    return code.readOnly;
+  }
   // An editable block stops being editable when its sheet is locked or the file is protected.
   return !field.isContentEditable;
+}
+
+/** Puts `text` in place of the field's selection, keeping the editor's own undo and firing `input`, like typing. */
+function replaceSelected(doc: Document, field: HTMLElement, text: string): void {
+  const code = codeEditorAt(field);
+  if (code) {
+    code.replaceSelection(text);
+  } else if (text === '') {
+    doc.execCommand('delete');
+  } else {
+    doc.execCommand('insertText', false, text);
+  }
 }
 
 /**
@@ -84,8 +108,7 @@ export async function textFieldClipboard(doc: Document, action: 'cut' | 'copy' |
       return true;
     }
     const text = await navigator.clipboard.readText();
-    // insertText keeps the editor's own undo and fires `input`, like typing.
-    doc.execCommand('insertText', false, text);
+    replaceSelected(doc, field, text);
     return true;
   }
   const text = selectedText(doc, field);
@@ -94,7 +117,7 @@ export async function textFieldClipboard(doc: Document, action: 'cut' | 'copy' |
   }
   await navigator.clipboard.writeText(text);
   if (action === 'cut' && !isReadOnly(field)) {
-    doc.execCommand('delete');
+    replaceSelected(doc, field, '');
   }
   return true;
 }

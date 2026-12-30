@@ -27,6 +27,7 @@ import { noteInvoker } from './anchored-popover';
 import { Check, ChevronLeft } from 'lucide';
 import type { IconNode } from 'lucide';
 import { t } from '../app/i18n';
+import { isCoarsePointer } from '../app/phone-layout';
 import { displayShortcut, isMacPlatform } from '../app/shortcuts';
 import { el } from './dom';
 import { createIcon } from './icon';
@@ -34,6 +35,7 @@ import { allUnavailable } from './menu-availability';
 import { playOpening } from './opening-motion';
 import { onViewportResize, positionPopup, rectOf, type AnchorRect } from './popup';
 import { iconButton, partButton } from './components/button';
+import { codeEditorAt } from './source/code-editor';
 import { setTooltip } from './tooltip';
 
 export interface ContextMenuItem {
@@ -244,7 +246,9 @@ export class ContextMenu {
     // happened to open from a focused text input (e.g. the grid's touch
     // keyboard-sink, see `Grid.focusGrid`). For text inputs, restore focus
     // the same read-only-around-the-focus-call way that sink uses, so a
-    // dismissed menu never pops the mobile on-screen keyboard back up.
+    // dismissed menu never pops the mobile on-screen keyboard back up. A code
+    // editor cannot be made read-only for a moment, so there a touch screen
+    // waits for a tap.
     const restoreFocus = this.restoreFocus;
     if (restoreFocus && restoreFocus.isConnected) {
       if (restoreFocus instanceof HTMLInputElement || restoreFocus instanceof HTMLTextAreaElement) {
@@ -252,7 +256,7 @@ export class ContextMenu {
         restoreFocus.readOnly = true;
         restoreFocus.focus();
         restoreFocus.readOnly = wasReadOnly;
-      } else {
+      } else if (codeEditorAt(restoreFocus) === null || !isCoarsePointer()) {
         restoreFocus.focus();
       }
     }

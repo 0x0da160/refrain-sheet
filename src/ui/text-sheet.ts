@@ -5,53 +5,44 @@ import { t } from '../app/i18n';
 import { codeLanguageOf } from '../core/source/code-language';
 import type { CodeLanguage } from '../core/source/code-syntax';
 import { el } from './dom';
-import { SourceEditor } from './source/editor';
+import { CodeEditor } from './source/code-editor';
 import { SourceSheetSync } from './source/sheet';
 
 /**
  * The docked source surface for a plain-text worksheet (see
  * `Worksheet.kind`), hosted in the spreadsheet area in place of the grid
  * while such a worksheet is active. A stripped-down `JsonSheetView`/
- * `MarkdownSheetView`: the same debounced, undoable source textarea whose
- * text lives in cell (0, 0), but with **no preview panel and no Format
- * action** — unstructured text has nothing to render beyond the source
- * itself, and nothing to pretty-print. The name of a code, settings or log
- * file says which language it is coloured by (`codeLanguageOf`).
+ * `MarkdownSheetView`: the same debounced, undoable editing of a text that
+ * lives in cell (0, 0), but with **no preview panel and no Format action** —
+ * unstructured text has nothing to render beyond the source itself, and
+ * nothing to pretty-print. The name of a code, settings or log file says
+ * which language it is coloured by (`codeLanguageOf`).
  *
  * Unlike `JsonSheetView`/`YamlSheetView`/`MarkdownSheetView`, this view has
  * no `panelElement` — there is no side panel to host.
  */
 export class TextSheetView {
   readonly element: HTMLElement;
-  /** The editing surface (see `SourceEditor`); `textarea` is its element. */
-  readonly editor: SourceEditor;
-  private readonly textarea: HTMLTextAreaElement;
+  readonly editor: CodeEditor;
   private readonly sync: SourceSheetSync;
 
   constructor(
     private readonly state: AppState,
     commands: Commands,
   ) {
-    this.editor = new SourceEditor({
+    this.editor = new CodeEditor({
       id: 'text-sheet-source',
-      className: 'text-sheet-source',
       label: t('dialog.textEditor.source'),
       indentUnit: '\t',
-      language: null,
     });
-    this.textarea = this.editor.textarea;
-    const sourcePane = el('div', { className: 'markdown-editor-pane source-editor-pane' }, [
-      this.editor.element ?? this.textarea,
-    ]);
-    const panes = el('div', { className: 'markdown-editor-panes' }, [sourcePane]);
-
-    this.element = el('div', { className: 'text-sheet-view' }, [panes]);
+    this.element = el('div', { className: 'text-sheet-view' }, [this.editor.field]);
     this.element.hidden = true;
 
-    this.textarea.addEventListener('input', () => this.sync.scheduleCommit());
-    this.sync = new SourceSheetSync(state, commands, this.textarea, {
+    this.editor.field.addEventListener('input', () => this.sync.scheduleCommit());
+    this.sync = new SourceSheetSync(state, commands, this.editor, {
       kind: 'text',
-      load: (text) => this.editor.setValue(text, this.language()),
+      load: (text, fresh) =>
+        fresh ? this.editor.open(text, this.language()) : this.editor.replaceText(text),
     });
   }
 
@@ -61,7 +52,7 @@ export class TextSheetView {
   }
 
   /** Find marks its matches in the text (`SourceFindView`). */
-  get findSurface(): SourceEditor {
+  get findSurface(): CodeEditor {
     return this.editor;
   }
 
@@ -74,7 +65,7 @@ export class TextSheetView {
   refresh(): void {
     const shown = this.sync.refresh();
     if (shown !== null) {
-      this.textarea.readOnly = shown.readOnly;
+      this.editor.readOnly = shown.readOnly;
       this.editor.setLanguage(this.language()); // Save As may have given the file another name.
     }
     this.element.hidden = shown === null;

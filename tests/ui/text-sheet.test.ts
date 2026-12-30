@@ -2,10 +2,11 @@
 // @vitest-environment jsdom
 /**
  * The docked plain-text worksheet view (`TextSheetView`, #557): a stripped-
- * down `JsonSheetView`/`YamlSheetView` with just the source textarea — no
+ * down `JsonSheetView`/`YamlSheetView` with just the text's editor — no
  * preview panel, no Format action, since unstructured text has nothing to
  * render or pretty-print.
  */
+import '../support/text-layout';
 import { describe, expect, it } from 'vitest';
 import { AppState, type Tab } from '../../src/app/state';
 import { Commands, type UiPort } from '../../src/app/commands';
@@ -35,23 +36,42 @@ function setup(ui: UiPort = stubUi()): {
   return { view, state, tab, workbook, data, ui };
 }
 
+/** Presses a key in the text, and returns its event. */
+function press(view: TextSheetView, key: string, init: KeyboardEventInit = {}): KeyboardEvent {
+  const event = new KeyboardEvent('keydown', {
+    key,
+    bubbles: true,
+    cancelable: true,
+    composed: true,
+    ...init,
+  });
+  view.editor.view.contentDOM.dispatchEvent(event);
+  return event;
+}
+
+/** Selects from one offset of the text to another, or puts the caret at the first. */
+function select(view: TextSheetView, anchor: number, head = anchor): void {
+  view.editor.view.dispatch({ selection: { anchor, head } });
+}
+
 describe('TextSheetView', () => {
   it('is read-only while its worksheet is locked, so nothing typed is refused later', () => {
     const { view, state, tab, data } = setup();
     state.setSheetLocked(tab, data.id, true);
     view.refresh();
-    const textarea = view.element.querySelector('textarea') as HTMLTextAreaElement;
-    expect(textarea.readOnly).toBe(true);
+    expect(view.editor.readOnly).toBe(true);
+    expect(view.editor.view.contentDOM.getAttribute('contenteditable')).toBe('false');
 
     state.setSheetLocked(tab, data.id, false);
     view.refresh();
-    expect(textarea.readOnly).toBe(false);
+    expect(view.editor.readOnly).toBe(false);
+    expect(view.editor.view.contentDOM.getAttribute('contenteditable')).toBe('true');
   });
 
-  it('gives the source textarea the shared flex-sizing style class, not just its own id-scoped class', () => {
+  it('gives the editor the style class that lets it fill the sheet', () => {
     const { view } = setup();
-    const textarea = view.element.querySelector('textarea')!;
-    expect(textarea.classList.contains('markdown-editor-source')).toBe(true);
+    expect(view.element.firstElementChild).toBe(view.editor.field);
+    expect([...view.editor.field.classList]).toEqual(['code-editor']);
   });
 
   it('has no preview panel and no Format button', () => {
@@ -69,7 +89,7 @@ describe('TextSheetView', () => {
     expect(view.active).toBe(false);
   });
 
-  it('loads the worksheet plain text into the textarea on refresh', () => {
+  it('loads the worksheet plain text into the editor on refresh', () => {
     const state = new AppState();
     const commands = new Commands(state, stubUi(), document);
     const workbook = RsfDocument.empty('book.rsf', 8, 4, 'Sheet1');
@@ -83,16 +103,14 @@ describe('TextSheetView', () => {
 
     expect(view.element.hidden).toBe(false);
     expect(view.active).toBe(true);
-    const textarea = view.element.querySelector('textarea') as HTMLTextAreaElement;
-    expect(textarea.value).toBe('hello world');
+    expect(view.editor.text).toBe('hello world');
   });
 
   it('commits an edit to cell (0, 0) as an undoable operation, debounced then flushed on blur', () => {
     const { view, tab } = setup();
-    const textarea = view.element.querySelector('textarea') as HTMLTextAreaElement;
-    textarea.value = 'some free-form text';
-    textarea.dispatchEvent(new Event('input', { bubbles: true }));
-    textarea.dispatchEvent(new Event('blur'));
+    view.editor.replaceSelection('some free-form text');
+    expect(tab.doc.getValue(0, 0)).toBe('');
+    view.editor.field.dispatchEvent(new Event('blur'));
 
     expect(tab.doc.kind === 'rsf' ? tab.doc.activeSheet.plainText : '').toBe('some free-form text');
   });
@@ -111,10 +129,8 @@ describe('TextSheetView', () => {
     const { view, tab } = setup();
     // A text worksheet wraps by default; switch it off so a change would show.
     tab.wrapCells = false;
-    const textarea = view.element.querySelector('textarea') as HTMLTextAreaElement;
-    textarea.value = 'line one\nline two';
-    textarea.dispatchEvent(new Event('input', { bubbles: true }));
-    textarea.dispatchEvent(new Event('blur'));
+    view.editor.replaceSelection('line one\nline two');
+    view.editor.field.dispatchEvent(new Event('blur'));
 
     expect(tab.doc.kind === 'rsf' ? tab.doc.activeSheet.plainText : '').toBe('line one\nline two');
     expect(tab.wrapCells).toBe(false);
@@ -124,39 +140,35 @@ describe('TextSheetView', () => {
 
   it('types a tab character on Tab instead of moving focus, and indents selected lines', () => {
     const { view } = setup();
-    const textarea = view.element.querySelector('textarea') as HTMLTextAreaElement;
-    textarea.value = 'ab';
-    textarea.setSelectionRange(1, 1);
-    const tab = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true });
-    textarea.dispatchEvent(tab);
-    expect(tab.defaultPrevented).toBe(true);
-    expect(textarea.value).toBe('a\tb');
+    view.editor.replaceSelection('ab');
+    select(view, 1);
+    expect(press(view, 'Tab').defaultPrevented).toBe(true);
+    expect(view.editor.text).toBe('a\tb');
 
-    textarea.value = 'one\ntwo';
-    textarea.setSelectionRange(0, 7);
-    textarea.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true }));
-    expect(textarea.value).toBe('\tone\n\ttwo');
-    textarea.dispatchEvent(
-      new KeyboardEvent('keydown', { key: 'Tab', shiftKey: true, bubbles: true, cancelable: true }),
-    );
-    expect(textarea.value).toBe('one\ntwo');
+    select(view, 0, 3);
+    view.editor.replaceSelection('one\ntwo');
+    select(view, 0, 7);
+    press(view, 'Tab');
+    expect(view.editor.text).toBe('\tone\n\ttwo');
+    press(view, 'Tab', { shiftKey: true });
+    expect(view.editor.text).toBe('one\ntwo');
   });
 
   it('lets Tab move focus on after Escape, so the keyboard is never trapped', () => {
     const { view } = setup();
-    const textarea = view.element.querySelector('textarea') as HTMLTextAreaElement;
-    textarea.value = 'ab';
-    textarea.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
-    const tab = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true });
-    textarea.dispatchEvent(tab);
-    expect(tab.defaultPrevented).toBe(false);
-    expect(textarea.value).toBe('ab');
+    view.editor.replaceSelection('ab');
+    press(view, 'Escape');
+    expect(press(view, 'Tab').defaultPrevented).toBe(false);
+    expect(view.editor.text).toBe('ab');
+    // Only the Tab right after it: the next one types again.
+    expect(press(view, 'Tab').defaultPrevented).toBe(true);
+    expect(view.editor.text).toBe('ab\t');
   });
 
   it('has no visible form label: the editor is named by aria-label', () => {
     const { view } = setup();
     expect(view.element.querySelector('label')).toBeNull();
-    expect(view.element.querySelector('textarea')!.getAttribute('aria-label')).toBeTruthy();
+    expect(view.editor.view.contentDOM.getAttribute('aria-label')).toBeTruthy();
   });
 });
 
@@ -167,14 +179,19 @@ describe('TextSheetView shows a file of code', () => {
     const tab = state.addTab(name, RsfDocument.fromSourceText(name, 'text', text, 'Text', 'en'), null);
     view.refresh();
     const colours = (): string[] =>
-      [...view.element.querySelectorAll('[class^="syn-"]')].map((each) => each.textContent ?? '');
+      [...view.editor.view.contentDOM.querySelectorAll('[class^="syn-"]')].map(
+        (each) => each.textContent ?? '',
+      );
     return { view, tab, colours };
   }
 
   it('numbers the lines of any text, and marks the line with the caret', () => {
     const { view, colours } = open('memo.txt', 'select\nfrom');
-    expect(view.element.querySelectorAll('.source-code-line')).toHaveLength(2);
-    expect(view.element.querySelectorAll('.source-code-line.is-current')).toHaveLength(1);
+    const numbers = [...view.editor.view.dom.querySelectorAll('.cm-lineNumbers .cm-gutterElement')]
+      .filter((each) => (each as HTMLElement).style.visibility !== 'hidden')
+      .map((each) => each.textContent);
+    expect(numbers).toEqual(['1', '2']);
+    expect(view.editor.view.contentDOM.querySelector('.cm-activeLine')?.textContent).toBe('select');
     expect(colours()).toEqual([]);
   });
 
@@ -191,19 +208,17 @@ describe('TextSheetView shows a file of code', () => {
 
   it('keeps the indentation on Enter, and does not guess one from the text', () => {
     const { view } = open('a.py', '  if x:');
-    const textarea = view.element.querySelector('textarea') as HTMLTextAreaElement;
-    textarea.setSelectionRange(7, 7);
-    textarea.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
-    expect(textarea.value).toBe('  if x:\n  ');
+    select(view, 7);
+    press(view, 'Enter');
+    expect(view.editor.text).toBe('  if x:\n  ');
   });
 });
 
 describe('TextSheetView follows edits made elsewhere', () => {
-  it('shows a change made elsewhere, such as Undo or Replace All, in the textarea', () => {
+  it('shows a change made elsewhere, such as Undo or Replace All, in the editor', () => {
     const { view, state, tab } = setup();
-    const textarea = view.element.querySelector('textarea') as HTMLTextAreaElement;
     expect(state.editCell(tab, 0, 0, 'changed elsewhere')).toBe(true);
     view.refresh();
-    expect(textarea.value).toBe('changed elsewhere');
+    expect(view.editor.text).toBe('changed elsewhere');
   });
 });

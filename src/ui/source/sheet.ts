@@ -13,6 +13,7 @@ import type { AppState, Tab } from '../../app/state';
 import type { Commands } from '../../app/commands';
 import { buildSidePanelChrome } from '../dialogs/side-panel';
 import { el } from '../dom';
+import type { SourceSurface } from './surface';
 
 /** How long to wait after the last keystroke before committing an undoable edit. */
 const COMMIT_DEBOUNCE_MS = 600;
@@ -47,7 +48,7 @@ export interface SourceSheetSyncOptions {
  * editor moves to another worksheet or tab.
  *
  * Construct it where the view would otherwise add its own blur and keydown
- * listeners: it adds them to `textarea`.
+ * listeners: it adds them to the editor's `field`.
  */
 export class SourceSheetSync {
   /** The (tab, sheetId) the editor currently reflects, so a pending debounced edit commits to the right place. */
@@ -57,12 +58,12 @@ export class SourceSheetSync {
   constructor(
     private readonly state: AppState,
     private readonly commands: Commands,
-    private readonly textarea: HTMLTextAreaElement,
+    private readonly editor: SourceSurface,
     private readonly options: SourceSheetSyncOptions,
   ) {
-    textarea.addEventListener('blur', () => this.flushCommit());
+    editor.field.addEventListener('blur', () => this.flushCommit());
     // Flush before the global shortcut handler (`src/ui/shell/input.ts`) runs a command (Save,
-    // Close Tab, Undo, …) off a keydown fired from this textarea, so a
+    // Close Tab, Undo, …) off a keydown fired from this editor, so a
     // shortcut triggered mid-debounce never misses the last burst of
     // keystrokes or silently discards it (e.g. closing the tab before the
     // debounce would otherwise fire). This listener runs first because it is
@@ -70,7 +71,7 @@ export class SourceSheetSync {
     // sees the same event only after it bubbles there. Every accelerator this
     // app recognizes is Ctrl/Cmd-modified (see `resolveShortcut`), so that is
     // the cheap, sufficient signal — plain typing never sets these modifiers.
-    textarea.addEventListener('keydown', (event) => {
+    editor.field.addEventListener('keydown', (event) => {
       if (event.ctrlKey || event.metaKey) {
         this.flushCommit();
       }
@@ -110,7 +111,7 @@ export class SourceSheetSync {
       this.flushCommit();
       this.bound = { tab, sheetId: sheet.id };
       this.options.load(sheet.getValue(0, 0), true);
-    } else if (this.commitTimer === null && sheet.getValue(0, 0) !== this.textarea.value) {
+    } else if (this.commitTimer === null && sheet.getValue(0, 0) !== this.editor.text) {
       // Changed from elsewhere (Undo, Redo, Replace All) with no edit of ours
       // pending: show it, or a later commit would write the old text back.
       this.options.load(sheet.getValue(0, 0), false);
@@ -135,7 +136,7 @@ export class SourceSheetSync {
       return;
     }
     this.options.beforeCommit?.(tab.doc, typing);
-    const text = this.textarea.value;
+    const text = this.editor.text;
     if (tab.doc.activeSheet.getValue(0, 0) !== text) {
       void this.commands.commitCellEdit(tab, 0, 0, text);
     }

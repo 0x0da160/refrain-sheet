@@ -1,0 +1,82 @@
+/* SPDX-License-Identifier: MIT */
+
+/* ---------- The text in a code editor (`src/ui/source/code-editor.ts`) ----------
+   Not part of the page's stylesheet: the editor takes this one into its shadow
+   root, over the styles CodeMirror writes there itself. The tokens and the
+   font come in from the host (`.code-editor` in `source-code.css`). The
+   selectors are as long as CodeMirror's own, so that these win. */
+@import './syntax.css';
+@import './found-text.css';
+
+.cm-editor {
+  height: 100%;
+}
+
+/* No ring while typing (design system D-62): the caret and its line's band say
+   where the keyboard is. A high-contrast setting gets the ring back. */
+.cm-editor.cm-focused {
+  outline: none;
+}
+
+@media (prefers-contrast: more), (forced-colors: active) {
+  .cm-editor.cm-focused {
+    outline: var(--focus-width) solid var(--focus-ring);
+    outline-offset: var(--focus-inset);
+  }
+}
+
+.cm-editor .cm-scroller {
+  overscroll-behavior: contain;
+  font-family: inherit;
+  line-height: 1.6;
+}
+
+.cm-editor .cm-content {
+  padding-block: var(--space-2);
+  caret-color: var(--fg-default);
+}
+
+.cm-editor .cm-line {
+  padding-inline: var(--space-3);
+}
+
+.cm-editor .cm-cursor,
+.cm-editor .cm-dropCursor {
+  border-inline-start-color: var(--fg-default);
+}
+
+.cm-editor.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground,
+.cm-editor > .cm-scroller > .cm-selectionLayer .cm-selectionBackground {
+  background: color-mix(in srgb, var(--accent) 28%, transparent);
+}
+
+/* The line numbers stay put while the text scrolls sideways, with room for two
+   digits at least. */
+.cm-editor .cm-gutters {
+  border-inline-end: var(--stroke-thin) solid var(--border-shell);
+  background: var(--bg-surface);
+  color: var(--fg-subtle);
+}
+
+.cm-editor .cm-lineNumbers .cm-gutterElement {
+  min-width: calc(2ch + 2 * var(--space-2));
+  padding-inline: var(--space-2);
+  font-variant-numeric: tabular-nums;
+}
+
+/* The caret's line, while the editor has the caret: a quiet band, and its
+   number in the text colour. */
+.cm-editor .cm-activeLine,
+.cm-editor .cm-activeLineGutter {
+  background: none;
+}
+
+.cm-editor.cm-focused .cm-activeLine {
+  background: color-mix(in srgb, var(--fg-default) 5%, transparent);
+}
+
+.cm-editor.cm-focused .cm-activeLineGutter {
+  background: color-mix(in srgb, var(--fg-default) 5%, transparent);
+  color: var(--fg-default);
+  font-weight: var(--weight-bold);
+}

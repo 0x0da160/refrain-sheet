@@ -123,12 +123,13 @@ describe('Go to Line', () => {
   it('leaves what Find has marked in the Markdown text', async () => {
     const { commands, surfaces } = setup(async () => '3');
     await open(commands, 'a.md', 'one\ntwo\nthree one\n');
-    const view = surfaces.markdownSheetView;
-    view.setFormatted(false);
-    const marked = () => [...view.editor.marks.querySelectorAll('mark')].map((mark) => mark.className);
-    view.editor.goToLine(2);
-    expect([marked(), view.editor.marks.hidden]).toEqual([[], true]);
-    view.editor.setMatches(
+    const { editor } = surfaces.markdownSheetView;
+    surfaces.markdownSheetView.setFormatted(false);
+    const marked = () =>
+      [...editor.view.contentDOM.querySelectorAll('mark')].map((mark) => [mark.textContent, mark.className]);
+    editor.goToLine(2);
+    expect(marked()).toEqual([]);
+    editor.setMatches(
       [
         { start: 0, end: 3 },
         { start: 14, end: 17 },
@@ -136,9 +137,10 @@ describe('Go to Line', () => {
       1,
     );
     const before = marked();
-    expect(before).toHaveLength(2);
+    expect(before.map(([text]) => text)).toEqual(['one', 'one']);
     await commands.run('search.goToLine');
-    expect([marked(), view.editor.marks.hidden]).toEqual([before, false]);
+    expect(editor.caret().line).toBe(3);
+    expect(marked()).toEqual(before);
   });
 
   it('takes a line of the text only, in half-width or full-width digits', async () => {

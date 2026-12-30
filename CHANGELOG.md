@@ -57,8 +57,8 @@ really is internal, rather than inventing an entry to satisfy it.
   - ja: **「ファイル > このファイル > 保存済みのファイルと比較」** で、テキスト・Markdown・JSON・YAMLのファイルについて、開いたとき、または最後に保存したときから変えたところを見られます。ステータスバーのアイコンと、「詳細」の「未保存の変更」からも開きます。
 - Code, settings and log files open as text at once, without the question of what kind they are: SQL, Python, JavaScript, TypeScript, HTML, XML, CSS, shell, PowerShell, batch, VBA, Rust, Go, INI, TOML and `.log` files. Each is coloured by its language, and a log shows its errors and warnings in colour.
   - ja: コード・設定・ログのファイルが、種類を聞かれずにテキストとして開くようになりました。SQL、Python、JavaScript、TypeScript、HTML、XML、CSS、シェル、PowerShell、バッチ、VBA、Rust、Go、INI、TOML、`.log`のファイルです。それぞれの言語に合わせて色分けし、ログではエラーと警告に色が付きます。
-- Text files of any length have line numbers, and the line with the caret is marked, as in JSON and YAML files.
-  - ja: JSONやYAMLのファイルと同じように、テキストのファイルにも、長さにかかわらず行番号が付き、カーソルのある行に印が付きます。
+- Text files of any length, and Markdown files shown as Markdown text, have line numbers, and the line with the caret is marked, as in JSON and YAML files.
+  - ja: JSONやYAMLのファイルと同じように、テキストのファイルと、Markdownテキストで表示したMarkdownのファイルにも、長さにかかわらず行番号が付き、カーソルのある行に印が付きます。
 - Code blocks in a Markdown preview are coloured for PowerShell, batch, VBA, INI and TOML too, and for SQL in capital letters.
   - ja: Markdownのプレビューのコードブロックで、PowerShell、バッチ、VBA、INI、TOMLと、大文字のSQLにも色が付きます。
 - The status bar says when a text, Markdown, JSON or YAML file has mixed line endings, and when it contains unreadable characters, as it does for a CSV file.
@@ -74,8 +74,8 @@ really is internal, rather than inventing an entry to satisfy it.
   - ja: 長いテキスト・JSON・YAMLのファイルがすぐに開き、入力も遅れなくなりました。何十メガバイトもあるログでも同じです。編集欄を、見えているあたりの行だけを描く新しいコードエディタに替えました。
 - JSON and YAML files have their colours, line numbers and the marks of brackets and errors at any length. Before, a file over 256 KB had no colours, and one over 1 MB had none of them.
   - ja: JSONとYAMLのファイルで、色分け、行番号、括弧の対とエラーの印が、長さにかかわらず付くようになりました。以前は、256 KBを超えると色が付かず、1 MBを超えるとどれも付きませんでした。
-- In a text, JSON or YAML file, the Home key goes to the first character after the line's indentation, and once more to the start of the line.
-  - ja: テキスト・JSON・YAMLのファイルで、Homeキーを押すと、字下げの次の最初の文字に移ります。もう一度押すと行の先頭に移ります。
+- In a text, Markdown, JSON or YAML file shown as text, the Home key goes to the first character after the line's indentation, and once more to the start of the line.
+  - ja: テキスト・JSON・YAMLのファイルとMarkdownテキストで、Homeキーを押すと、字下げの次の最初の文字に移ります。もう一度押すと行の先頭に移ります。
 - Text files are shown in a fixed-pitch font, so columns and indentation line up. **View > Spreadsheet Font** chooses another one.
   - ja: テキストのファイルを等幅のフォントで表示し、桁や字下げがそろって見えるようにしました。**「表示 > スプレッドシートのフォント」** で、ほかのフォントを選べます。
 - Every button on the toolbar is an icon alone, on a computer too. The names that stood beside some of them, such as Sort, Filter and Customize Toolbar, took room; a tooltip still gives the name and the shortcut.

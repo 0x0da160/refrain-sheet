@@ -753,13 +753,14 @@ Format Document; a locked sheet still allows the file setting, which is not
 an edit of its text. Edit as Table is for a `.json` file only
 ([JSON arrays as tables](../domains/csv-preservation-guarantee.md#json-arrays-as-tables)).
 
-**JSON, YAML and text sheets share a code editor** (design system D-60), made
-with CodeMirror 6 (`src/ui/source/code-editor.ts`; why:
+**Markdown, JSON, YAML and text sheets share a code editor** (design system
+D-60), made with CodeMirror 6 (`src/ui/source/code-editor.ts`; why:
 [code-editor-component.md](../decisions/code-editor-component.md)): text
 coloured by kind, line numbers (a wrapped line's further rows carry none), and
 a band on the caret's line while the editor has the keyboard. A text sheet is
 coloured when the file's name tells a language
-(`src/core/source/code-language.ts`). Only the lines near the view are drawn,
+(`src/core/source/code-language.ts`); a Markdown text has no colours, and reads
+in the app's own font. Only the lines near the view are drawn,
 read and coloured, so the length does not matter. `src/ui/source/line-reader.ts`
 reads them, with the tokens of `src/core/source/data-syntax.ts` and
 `src/core/source/code-syntax.ts` (which the Markdown preview's code blocks use
@@ -771,8 +772,8 @@ A JSON or YAML text also has a box on the bracket pair at the caret (a partner
 more than 256 K characters away is not looked for), and the first syntax
 error's line number in the danger colours with a wavy line under the error
 (`src/ui/source/data-marks.ts`). There Enter indents the new line by the
-structure (`newlineForData`, `src/core/text-editing.ts`); in a text sheet it
-keeps the indentation of the line above. A protected text takes the keyboard
+structure (`newlineForData`, `src/core/text-editing.ts`); in a Markdown or
+text sheet it keeps the indentation of the line above. A protected text takes the keyboard
 but is not editable, so its caret moves and it can be copied, and a phone's
 keyboard stays down. The text is in a shadow root: its look is in
 `src/styles/code-editor.css`, not in the page's stylesheet. Under the hybrid

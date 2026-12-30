@@ -52,7 +52,7 @@ export type ProtectedScope = 'book' | 'sheet';
  * Two callers: `AppState`'s own `refuseReadOnlyWrite`/`refuseLockedSheetWrite`
  * guards (wired through `AppState.warnBlocked`, since `AppState` holds no
  * `UiPort` of its own — this is what covers *every* blocked entry point,
- * including the Markdown/JSON worksheet textareas) and the commands that
+ * including the text worksheets' editors) and the commands that
  * guard a protected file themselves (`FileIoCommands.ensureRsf`,
  * `reopenAs`), which already have direct `UiPort`/`AppState` access.
  */

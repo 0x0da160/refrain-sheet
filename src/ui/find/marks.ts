@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
 /**
- * Painting the matched substrings of a find. A grid cell's text, the overlay
- * behind a source editor, and a Find All row all mark their matches the same
- * way, so the markup and its classes live here once.
+ * Painting the matched substrings of a find. A grid cell's text and a Find All
+ * row mark their matches the same way, so the markup and its classes live here
+ * once.
  */
 import type { CompiledQuery } from '../../core/search';
 import { el } from '../dom';

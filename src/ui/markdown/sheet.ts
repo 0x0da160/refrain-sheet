@@ -19,7 +19,7 @@ import { openMarkdownThemeEditor } from '../dialogs/markdown-theme-editor';
 import { setDockedPanelShown } from '../dialogs/side-panel';
 import { el } from '../dom';
 import type { FindSurface, SourceFindView } from '../find/occurrences';
-import { SourceEditor } from '../source/editor';
+import { CodeEditor } from '../source/code-editor';
 import { syncScroll } from '../editor-preview-perf';
 import { renderMarkdownDocument } from './render';
 import { TableLayout } from './table-layout';
@@ -61,9 +61,9 @@ type MarkdownMode = 'source' | 'visual';
  * keystroke, and always flushed immediately on blur or before this view
  * hands off to a different worksheet/tab (`SourceSheetSync`).
  *
- * Visual mode (`MarkdownVisualEditor`) swaps the textarea for the formatted
+ * Visual mode (`MarkdownVisualEditor`) swaps the text's editor for the formatted
  * document, edited in place; each edit writes the Markdown text back into
- * the textarea and commits through the same debounce, so what is saved is
+ * that editor and commits through the same debounce, so what is saved is
  * always the Markdown text. The preview panel is hidden while it is on.
  * A sheet opens in visual mode (見たまま), and the user's own choice of mode
  * holds until the page reloads. Find works in whichever is shown
@@ -73,7 +73,7 @@ type MarkdownMode = 'source' | 'visual';
  * lays its tables out (`TableLayout`, `WidthHandles`): the preview is a panel
  * with an edge of its own to drag.
  *
- * The source textarea and the preview pane keep their scroll positions in
+ * The text's editor and the preview pane keep their scroll positions in
  * sync proportionally in both directions (`syncScroll`, see
  * `editor-preview-perf.ts`) — unlike the JSON/YAML source views, the preview
  * render itself is not coalesced/size-gated here, since re-parsing Markdown
@@ -82,9 +82,8 @@ type MarkdownMode = 'source' | 'visual';
 export class MarkdownSheetView implements MarkdownEditorPort, SourceFindView {
   readonly element: HTMLElement;
   readonly panelElement: HTMLElement;
-  /** The editing surface (see `SourceEditor`); `textarea` is its element. */
-  readonly editor: SourceEditor;
-  private readonly textarea: HTMLTextAreaElement;
+  /** The editor of the Markdown text. */
+  readonly editor: CodeEditor;
   private readonly preview: HTMLElement;
   private readonly sourcePane: HTMLElement;
   private readonly visual = new MarkdownVisualEditor();
@@ -103,17 +102,12 @@ export class MarkdownSheetView implements MarkdownEditorPort, SourceFindView {
     private readonly state: AppState,
     private readonly commands: Commands,
   ) {
-    this.editor = new SourceEditor({
+    this.editor = new CodeEditor({
       id: 'markdown-sheet-source',
-      className: 'markdown-sheet-source',
       label: t('dialog.markdownEditor.source'),
       indentUnit: '\t',
     });
-    this.textarea = this.editor.textarea;
-    this.sourcePane = el('div', { className: 'markdown-editor-pane source-editor-pane' }, [
-      this.editor.marks,
-      this.textarea,
-    ]);
+    this.sourcePane = el('div', { className: 'markdown-editor-pane' }, [this.editor.field]);
     const visualPane = el('div', { className: 'markdown-editor-pane markdown-visual-pane' }, [
       this.visual.element,
     ]);
@@ -155,7 +149,7 @@ export class MarkdownSheetView implements MarkdownEditorPort, SourceFindView {
     }).observe(this.element, { attributeFilter: ['style', 'class'] });
 
     this.visual.onChange = (source) => {
-      this.editor.setValue(source);
+      this.editor.replaceText(source);
       this.renderPreview();
       this.sync.scheduleCommit();
     };
@@ -172,16 +166,16 @@ export class MarkdownSheetView implements MarkdownEditorPort, SourceFindView {
         this.sync.flushCommit();
       }
     });
-    // Same early flush as the textarea's (`SourceSheetSync`), for shortcuts pressed while editing visually.
+    // Same early flush as the text editor's (`SourceSheetSync`), for shortcuts pressed while editing visually.
     this.visual.element.addEventListener('keydown', (event) => {
       if (event.ctrlKey || event.metaKey) {
         this.sync.flushCommit();
       }
     });
     this.applyMode();
-    syncScroll(this.textarea, this.preview);
+    syncScroll(this.editor.view.scrollDOM, this.preview);
 
-    this.textarea.addEventListener('input', () => {
+    this.editor.field.addEventListener('input', () => {
       this.renderPreview();
       this.sync.scheduleCommit();
     });
@@ -246,7 +240,7 @@ export class MarkdownSheetView implements MarkdownEditorPort, SourceFindView {
   }
 
   source(): string {
-    return this.textarea.value;
+    return this.editor.text;
   }
 
   refreshTables(): void {
@@ -306,12 +300,12 @@ export class MarkdownSheetView implements MarkdownEditorPort, SourceFindView {
     this.findSurface.setMatches([], -1, '');
     this.mode = mode;
     if (mode === 'visual') {
-      this.visual.load(this.textarea.value);
-      this.visual.setReadOnly(this.textarea.readOnly);
+      this.visual.load(this.editor.text);
+      this.visual.setReadOnly(this.editor.readOnly);
     }
     this.applyMode();
     this.updatePanelVisibility();
-    (mode === 'visual' ? this.visual.element : this.textarea).focus();
+    (mode === 'visual' ? this.visual.element : this.editor).focus();
     this.onFindSurfaceChange?.();
   }
 
@@ -342,7 +336,7 @@ export class MarkdownSheetView implements MarkdownEditorPort, SourceFindView {
     if (this.mode === 'visual') {
       this.visual.focusStart();
     } else {
-      this.textarea.focus({ preventScroll: true });
+      this.editor.focus();
     }
   }
 
@@ -354,10 +348,10 @@ export class MarkdownSheetView implements MarkdownEditorPort, SourceFindView {
       this.updatePanelVisibility();
       return;
     }
-    if (this.textarea.readOnly !== shown.readOnly) {
+    if (this.editor.readOnly !== shown.readOnly) {
       this.visual.setReadOnly(shown.readOnly);
     }
-    this.textarea.readOnly = shown.readOnly;
+    this.editor.readOnly = shown.readOnly;
     this.element.hidden = false;
     this.updatePanelVisibility();
   }
@@ -369,11 +363,15 @@ export class MarkdownSheetView implements MarkdownEditorPort, SourceFindView {
 
   /** Show `text`; `fresh` when it is another document's, not this one's changed elsewhere (Undo, Replace). */
   private load(text: string, fresh: boolean): void {
-    this.editor.setValue(text);
+    if (fresh) {
+      this.editor.open(text, null);
+    } else {
+      this.editor.replaceText(text);
+    }
     this.renderPreview();
     if (this.mode === 'visual') {
       this.visual.load(text);
-      this.visual.setReadOnly(this.textarea.readOnly);
+      this.visual.setReadOnly(this.editor.readOnly);
     }
     if (fresh) {
       this.visual.find.forgetPlace();
@@ -384,6 +382,6 @@ export class MarkdownSheetView implements MarkdownEditorPort, SourceFindView {
   private renderPreview(): void {
     const frontmatterOpen =
       this.preview.querySelector<HTMLDetailsElement>(':scope > .md-frontmatter')?.open ?? false;
-    this.preview.replaceChildren(...renderMarkdownDocument(this.textarea.value, frontmatterOpen));
+    this.preview.replaceChildren(...renderMarkdownDocument(this.editor.text, frontmatterOpen));
   }
 }

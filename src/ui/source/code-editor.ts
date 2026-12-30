@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /**
- * The editor of the JSON, YAML and text worksheets, made with CodeMirror 6
+ * The editor of the Markdown, JSON, YAML and text worksheets, made with CodeMirror 6
  * (why: `knowledge/decisions/code-editor-component.md`). CodeMirror draws only
  * the lines near the view, so a log of many megabytes opens and takes typing
  * as a short note does.

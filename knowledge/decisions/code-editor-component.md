@@ -1,7 +1,7 @@
 ---
 type: decision-concept
-title: Why the JSON, YAML and text worksheets' editor is CodeMirror 6
-description: Why JSON, YAML and text worksheets are edited in CodeMirror 6 instead of a textarea the app draws under, what was measured before the change, what it costs, and the rules that keep it inside the offline and dependency policies.
+title: Why the text worksheets' editor is CodeMirror 6
+description: Why Markdown, JSON, YAML and text worksheets are edited in CodeMirror 6 instead of a textarea the app draws under, what was measured before the change, what it costs, and the rules that keep it inside the offline and dependency policies.
 sources:
   - resource: ../../src/ui/source/code-editor.ts
   - resource: ../../src/ui/source/line-reader.ts
@@ -17,7 +17,7 @@ generated:
   at: 2026-12-30T04:15:00Z
 ---
 
-# Why the JSON, YAML and text worksheets' editor is CodeMirror 6
+# Why the text worksheets' editor is CodeMirror 6
 
 ## The decision
 
@@ -25,11 +25,12 @@ On 2026-12-30 the maintainer chose to edit JSON, YAML and text worksheets
 (code, settings and log files among them) with
 [CodeMirror 6](https://codemirror.net/) on every device, after trying a
 prototype. Before, the editor was a transparent textarea over a layer that drew
-the same text with colours and line numbers. Markdown's source still has a
-plain textarea (`src/ui/source/editor.ts`); the page talks to either kind
-through `SourceSurface` (`src/ui/source/surface.ts`).
+the same text with colours and line numbers. The text of a Markdown worksheet,
+a plain textarea until then, followed, so that what is added to the editor
+works in every kind of text. The page talks to it through `SourceSurface`
+(`src/ui/source/surface.ts`).
 
-日本語の要約：2026-12-30 に、JSON・YAML・テキストのシートの編集欄を、すべての端末で CodeMirror 6 に替えることを決めました。textarea のままでは、長いファイルで入力が追いつかず、複数カーソルや折りたたみも作れません。試作で、日本語入力、保存した内容、速さ、画面の動き、オフラインでの動作を確かめてから替えました。
+日本語の要約：2026-12-30 に、JSON・YAML・テキストのシートの編集欄を、すべての端末で CodeMirror 6 に替えることを決めました。textarea のままでは、長いファイルで入力が追いつかず、複数カーソルや折りたたみも作れません。試作で、日本語入力、保存した内容、速さ、画面の動き、オフラインでの動作を確かめてから替えました。続けて、Markdownのテキストの編集欄も同じエディタにしました。
 
 ## Why not the textarea
 

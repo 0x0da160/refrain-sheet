@@ -1,11 +1,14 @@
 /* SPDX-License-Identifier: MIT */
 
-/* ---------- The JSON, YAML and text worksheets' code editor (`src/ui/source/code-editor.ts`) ----------
+/* ---------- The text worksheets' code editor (`src/ui/source/code-editor.ts`) ----------
    The host only: its text is in a shadow root, which takes the font from here
    and its look from `code-editor.css`. Design system D-60. */
 .code-editor {
   flex: 1;
   min-height: 0;
+  /* Unlike the grid, a text editor follows the shell colours, so under the
+     hybrid theme it goes dark with the OS instead of staying on paper (the
+     owner's choice: the hybrid theme keeps only the spreadsheet grid light). */
   background: var(--bg-surface);
   color: var(--fg-default);
   /* The face on its own: a line's height never depends on the font chosen
@@ -14,9 +17,14 @@
   font-size: calc(var(--text-body) * var(--sheet-zoom, 1));
 }
 
-/* The editor and its preview follow the shell colours (the owner's choice,
-   see `.source-editor`), and under the hybrid theme the shell is dark while
-   the canvas tokens stay light: both take the dark syntax colours. */
+/* A Markdown text is mostly prose, so it reads in the app's own font. */
+.markdown-sheet-view .code-editor {
+  font-family: var(--text-sheet-font, var(--font-ui));
+}
+
+/* The editor and its preview follow the shell colours, and under the hybrid
+   theme the shell is dark while the canvas tokens stay light: both take the
+   dark syntax colours. */
 [data-theme='hybrid'] :is(.code-editor, .json-preview-panel, .data-path) {
   --syntax-key: var(--blue-300);
   --syntax-string: var(--green-300);

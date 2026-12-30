@@ -23,7 +23,7 @@ generated:
   and `yaml` (a pure-JavaScript YAML 1.1/1.2 parser/stringifier behind the
   YAML worksheet kind's auto-format action; a hand-rolled parser was
   rejected as a correctness/maintenance risk). The fifth is CodeMirror 6, the
-  editor of the JSON, YAML and text worksheets
+  editor of the Markdown, JSON, YAML and text worksheets
   ([why](../decisions/code-editor-component.md)): the app names
   `@codemirror/state`, `@codemirror/view` and `@codemirror/commands`, which
   bring nine small packages of the same author (`@codemirror/language` and

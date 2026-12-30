@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// The code editor of the text, JSON and YAML sheets, run by
+// The code editor of the text, JSON, YAML and Markdown sheets, run by
 // scripts/ui-check/index.mjs in headless Chromium against the built app.
 //
 // The editor (src/ui/source/code-editor.ts) lives in a shadow root and draws
@@ -10,8 +10,8 @@
 // marks a match far down and brings it into view. In a long JSON file Go to
 // Error brings the marked error into view, the mark goes with the error, and
 // Enter between two brackets opens them. Ctrl+G brings a line far down into
-// view, in Markdown text too, whose editor is a textarea
-// (src/ui/source/editor.ts). Its page needs clipboard access (see index.mjs).
+// view, in a Markdown text of long wrapped lines too, and the preview beside
+// it follows. Its page needs clipboard access (see index.mjs).
 
 /* The page.evaluate() callbacks below run in the browser, not in Node. */
 /* global DataTransfer, DragEvent, File, document, getComputedStyle, localStorage, window */
@@ -80,18 +80,23 @@ function lookAtJson() {
   };
 }
 
-/** Runs in the page: which of the Markdown text's lines, all of one length, the caret is on, and whether it shows. */
+/** Runs in the page: where the Markdown text's caret is, whether it shows, and how far the preview has scrolled. */
 function lookAtMarkdown() {
-  const text = document.querySelector('#markdown-sheet-source');
-  const lines = text.value.split('\n').length;
-  const line = text.value.slice(0, text.selectionStart).split('\n').length;
-  const tall = text.scrollHeight / lines;
-  const middle = (line - 0.5) * tall - text.scrollTop;
+  const { shadowRoot: root } = document.querySelector('#markdown-sheet-source');
+  const box = root.host.getBoundingClientRect();
+  const { state } = root.querySelector('.cm-content').cmTile.root.view;
+  const line = root.querySelector('.cm-activeLine');
+  const { top, bottom, height } = line.getBoundingClientRect();
+  const preview = document.querySelector(
+    '.side-panel:not([hidden]) .markdown-editor-preview:not(.markdown-visual)',
+  );
   return {
-    line,
-    inView: middle > 0 && middle < text.clientHeight,
-    wrapped: tall > 1.5 * parseFloat(getComputedStyle(text).lineHeight),
-    hasKeyboard: document.activeElement === text,
+    drawn: root.querySelectorAll('.cm-line').length,
+    line: state.doc.lineAt(state.selection.main.head).number,
+    inView: top > box.top && bottom < box.bottom,
+    wrapped: height > 1.5 * parseFloat(getComputedStyle(line).lineHeight),
+    hasKeyboard: document.activeElement === root.host,
+    previewAt: preview.scrollTop / (preview.scrollHeight - preview.clientHeight),
   };
 }
 
@@ -217,8 +222,12 @@ export async function checkCodeEditor(page) {
   await goToLine(page, 1_500);
   seen = await page.evaluate(lookAtMarkdown);
   expect(
-    seen.line === 1_500 && seen.inView && seen.wrapped && seen.hasKeyboard,
+    seen.line === 1_500 && seen.inView && seen.wrapped && seen.hasKeyboard && seen.drawn < 500,
     `Ctrl+G to line 1500 of a Markdown text: ${JSON.stringify(seen)}`,
+  );
+  expect(
+    seen.previewAt > 0.7 && seen.previewAt < 0.8,
+    `the preview is at ${seen.previewAt} of a Markdown text that shows line 1500 of 2000`,
   );
   return errors;
 }

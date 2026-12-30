@@ -24,9 +24,8 @@ describe('mobile focus-zoom prevention', () => {
   });
 
   it("floors the docked worksheets' editors to 16px too (#486), while following their zoom above it", () => {
-    const match = /\.markdown-sheet-view \.markdown-editor-source,[^{]*\{([^}]*)\}/.exec(css);
+    const match = /\n {2}\.code-editor \{([^}]*)\}/.exec(css);
     expect(match, 'missing the worksheet source 16px-floor rule').not.toBeNull();
-    expect(match![0]).toMatch(/\.code-editor \{/);
     expect(match![1]).toMatch(
       /font-size:\s*max\(16px,\s*calc\(var\(--text-body\)\s*\*\s*var\(--sheet-zoom,\s*1\)\)\)/,
     );

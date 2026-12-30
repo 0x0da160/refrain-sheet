@@ -8,7 +8,7 @@ import type { AppState } from '../../app/state';
  * A refused edit against a protected book or a locked worksheet
  * (`WriteGuards.refuseReadOnlyWrite`/`refuseLockedSheetWrite`) offers the way
  * in, rather than a passive toast — this covers every entry point uniformly,
- * including the Markdown/JSON worksheet textareas, since it is wired at the
+ * including the text worksheets' editors, since it is wired at the
  * AppState layer those already go through. A protected book asks in the
  * protection banner, never a dialog; a newer refusal replaces the one it
  * was asking about (design system D-57). A locked worksheet asks in a

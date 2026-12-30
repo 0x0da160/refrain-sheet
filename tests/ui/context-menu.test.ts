@@ -8,8 +8,10 @@
  */
 import { Bold, Italic, Grid3x3, PaintBucket } from 'lucide';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import '../support/text-layout';
 import { positionPopup } from '../../src/ui/popup';
 import { ContextMenu, closeAllContextMenus } from '../../src/ui/context-menu';
+import { CodeEditor } from '../../src/ui/source/code-editor';
 import { defaultMenus, type MenuDef, type MenuItemDef } from '../../src/ui/menu-bar/menus';
 import { stubMenuChecks } from '../support/stub-menu-checks';
 
@@ -313,6 +315,23 @@ describe('closing restores focus without popping the mobile on-screen keyboard (
     closeAllContextMenus();
     expect(focusSpy).toHaveBeenCalled();
     focusSpy.mockRestore();
+  });
+
+  it.each([
+    ['gives the text back its caret with a mouse', false],
+    ['leaves the text for a tap on a touch screen', true],
+  ])('%s, from a menu opened over a code editor', (_, coarse) => {
+    const editor = new CodeEditor({ id: 'text', label: 'Text', indentUnit: '\t' });
+    const listeners = { addEventListener: vi.fn(), removeEventListener: vi.fn() };
+    vi.stubGlobal('matchMedia', () => ({ matches: coarse, ...listeners }));
+    document.body.append(editor.field);
+    editor.focus();
+    ContextMenu.open([{ label: 'Copy', onSelect: vi.fn() }], 10, 10);
+    expect(document.activeElement).not.toBe(editor.field);
+    closeAllContextMenus();
+    expect(document.activeElement === editor.field).toBe(!coarse);
+    editor.view.destroy();
+    vi.unstubAllGlobals();
   });
 });
 

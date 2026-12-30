@@ -23,10 +23,10 @@ describe('mobile focus-zoom prevention', () => {
     expect(match![2]).toMatch(/font-size:\s*max\(16px,/);
   });
 
-  it('floors the docked worksheet source textareas to 16px too (#486), while following their zoom above it', () => {
+  it("floors the docked worksheets' editors to 16px too (#486), while following their zoom above it", () => {
     const match = /\.markdown-sheet-view \.markdown-editor-source,[^{]*\{([^}]*)\}/.exec(css);
     expect(match, 'missing the worksheet source 16px-floor rule').not.toBeNull();
-    expect(match![0]).toMatch(/\.text-sheet-view \.markdown-editor-source/);
+    expect(match![0]).toMatch(/\.code-editor \{/);
     expect(match![1]).toMatch(
       /font-size:\s*max\(16px,\s*calc\(var\(--text-body\)\s*\*\s*var\(--sheet-zoom,\s*1\)\)\)/,
     );

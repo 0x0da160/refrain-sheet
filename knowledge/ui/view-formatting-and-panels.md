@@ -13,6 +13,7 @@ sources:
   - resource: ../../src/app/scene.ts
   - resource: ../../src/app/prefs/toolbar.ts
   - resource: ../../src/ui/source/code-layer.ts
+  - resource: ../../src/ui/source/code-editor.ts
   - resource: ../../src/ui/data-tree-view.ts
   - resource: ../../src/core/clean-up.ts
   - resource: ../../src/app/commands/clean-up.ts
@@ -769,12 +770,19 @@ new line by the structure (`newlineForData`, `src/core/text-editing.ts`).
 Under the hybrid theme the editor follows the dark shell, so the syntax
 colours take the dark palette inside it (`src/styles/source-code.css`).
 
-The **text worksheet has the same editor** (`src/ui/text-sheet.ts`): line
-numbers and the band for any text, and the colours when the file's name tells
-a language (`src/core/source/code-language.ts`, tokens from
+The **text worksheet looks the same, and is made with CodeMirror 6**
+(`src/ui/source/code-editor.ts`, hosted by `src/ui/text-sheet.ts`; why:
+[code-editor-component.md](../decisions/code-editor-component.md)): line
+numbers and the band for any text of any length, and the colours when the
+file's name tells a language (`src/core/source/code-language.ts`, tokens from
 `src/core/source/code-syntax.ts`, which the Markdown preview's code blocks
-use too). It has no bracket pair, error mark or line under the editor, and
-Enter keeps the indentation of the line above.
+use too). Only the lines near the view are drawn and coloured; past 20,000
+lines not read yet, colouring starts 500 lines above the view, so a comment
+opened before that is missed. It has no bracket pair, error mark or line under
+the editor, and Enter keeps the indentation of the line above. A protected
+text takes the keyboard but is not editable, so its caret moves and it can be
+copied, and a phone's keyboard stays down. The text is in a shadow root: the
+look is in `src/styles/code-editor.css`, not in the page's stylesheet.
 
 The line under the editor (`src/ui/source/problem-bar.ts`) shows only while
 the check finds an error, with a Go to Error chip (design system D-100); a

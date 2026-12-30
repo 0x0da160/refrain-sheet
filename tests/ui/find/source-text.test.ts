@@ -4,6 +4,7 @@
  * Its whole text is one cell, so each occurrence is a match: it is selected in
  * the worksheet's editor, marked there, and replaced one at a time or all at once.
  */
+import '../../support/text-layout';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { t } from '../../../src/app/i18n';
 import { AppState, type Tab } from '../../../src/app/state';
@@ -25,7 +26,6 @@ interface Harness {
   findBar: FindBar;
   findInput: HTMLInputElement;
   replaceInput: HTMLInputElement;
-  textarea: HTMLTextAreaElement;
   click(selector: string): void;
 }
 
@@ -58,11 +58,22 @@ function setup(text: string): Harness {
     findBar,
     findInput: inputs[0],
     replaceInput: inputs[1],
-    textarea: view.element.querySelector('textarea') as HTMLTextAreaElement,
     click(selector) {
       findBar.element.querySelector<HTMLButtonElement>(selector)!.click();
     },
   };
+}
+
+/** Types at the end of the text. */
+function type(h: Harness, text: string): void {
+  const { view } = h.view.editor;
+  view.dispatch({ selection: { anchor: view.state.doc.length } });
+  h.view.editor.replaceSelection(text);
+}
+
+/** The occurrences marked in the text. */
+function marks(h: Harness): Element[] {
+  return [...h.view.editor.view.contentDOM.querySelectorAll('mark.find-hit')];
 }
 
 function search(h: Harness, query: string, options: { regex?: boolean } = {}): void {
@@ -77,7 +88,8 @@ function search(h: Harness, query: string, options: { regex?: boolean } = {}): v
 }
 
 function selection(h: Harness): [number, number] {
-  return [h.textarea.selectionStart, h.textarea.selectionEnd];
+  const { start, end } = h.view.editor.findSelection;
+  return [start, end];
 }
 
 beforeEach(() => {
@@ -105,11 +117,8 @@ describe('FindBar on a source-text worksheet', () => {
     search(h, 'cat');
     h.findBar.next(1);
 
-    const marks = Array.from(h.view.element.querySelectorAll('mark.find-hit'));
-    expect(marks.map((m) => m.textContent)).toEqual(['cat', 'cat']);
-    expect(h.view.element.querySelectorAll('mark.find-hit-current')).toHaveLength(1);
-    expect(h.view.element.querySelector('mark.find-hit-current')?.previousSibling).toBeNull();
-    expect(h.textarea.classList.contains('find-matches')).toBe(true);
+    expect(marks(h).map((mark) => mark.textContent)).toEqual(['cat', 'cat']);
+    expect(marks(h).map((mark) => mark.classList.contains('find-hit-current'))).toEqual([true, false]);
   });
 
   it('replaces the selected occurrence, then selects the next one', () => {
@@ -122,7 +131,7 @@ describe('FindBar on a source-text worksheet', () => {
     h.click('.find-replace');
 
     expect(h.tab.doc.getValue(0, 0)).toBe('bird dog cat');
-    expect(h.textarea.value).toBe('bird dog cat');
+    expect(h.view.editor.text).toBe('bird dog cat');
     expect(selection(h)).toEqual([9, 12]);
   });
 
@@ -135,7 +144,7 @@ describe('FindBar on a source-text worksheet', () => {
     h.replaceInput.value = 'y$1';
     h.click('.find-replace');
 
-    expect(h.textarea.value).toBe('y1 x2');
+    expect(h.view.editor.text).toBe('y1 x2');
   });
 
   it('leaves the text alone when the selection is not on a match', () => {
@@ -143,7 +152,7 @@ describe('FindBar on a source-text worksheet', () => {
     h.findBar.open(false);
     search(h, 'cat');
     h.findBar.next(1);
-    h.textarea.setSelectionRange(4, 7);
+    h.view.editor.view.dispatch({ selection: { anchor: 4, head: 7 } });
 
     h.replaceInput.value = 'bird';
     h.click('.find-replace');
@@ -161,19 +170,18 @@ describe('FindBar on a source-text worksheet', () => {
     await vi.runAllTimersAsync();
 
     expect(h.tab.doc.getValue(0, 0)).toBe('bird dog bird');
-    expect(h.textarea.value).toBe('bird dog bird');
+    expect(h.view.editor.text).toBe('bird dog bird');
 
     // One undoable step: a single undo restores the text, and the editor shows it.
     h.state.undo(h.tab);
     expect(h.tab.doc.getValue(0, 0)).toBe('cat dog cat');
-    expect(h.textarea.value).toBe('cat dog cat');
+    expect(h.view.editor.text).toBe('cat dog cat');
   });
 
   it('includes typing that has not committed yet in Replace All', async () => {
     const h = setup('cat dog cat');
     h.findBar.open(false);
-    h.textarea.value = 'cat dog cat cat';
-    h.textarea.dispatchEvent(new Event('input'));
+    type(h, ' cat');
     search(h, 'cat');
 
     h.replaceInput.value = 'bird';
@@ -181,7 +189,7 @@ describe('FindBar on a source-text worksheet', () => {
     await vi.runAllTimersAsync();
 
     expect(h.tab.doc.getValue(0, 0)).toBe('bird dog bird bird');
-    expect(h.textarea.value).toBe('bird dog bird bird');
+    expect(h.view.editor.text).toBe('bird dog bird bird');
   });
 
   it('lists each occurrence by its line and column, with its line marked', () => {
@@ -208,7 +216,7 @@ describe('FindBar on a source-text worksheet', () => {
     const h = setup('cat dog cat');
     h.findBar.open(false);
     search(h, 'cat');
-    h.textarea.setSelectionRange(5, 5);
+    h.view.editor.view.dispatch({ selection: { anchor: 5, head: 5 } });
 
     h.findBar.next(-1);
     expect(selection(h)).toEqual([0, 3]);
@@ -223,7 +231,7 @@ describe('FindBar on a source-text worksheet', () => {
     h.findBar.next(1);
     expect(selection(h)).toEqual([0, 3]);
 
-    h.textarea.setSelectionRange(9, 9);
+    h.view.editor.view.dispatch({ selection: { anchor: 9, head: 9 } });
     h.findBar.next(1);
 
     expect(selection(h)).toEqual([16, 19]);
@@ -235,13 +243,12 @@ describe('FindBar on a source-text worksheet', () => {
     search(h, 'cat');
     h.findBar.next(1);
 
-    h.textarea.value = 'cat dog cat!';
-    h.textarea.dispatchEvent(new Event('input'));
-    expect(h.view.element.querySelectorAll('mark.find-hit')).toHaveLength(0);
+    type(h, '!');
+    expect(marks(h)).toHaveLength(0);
 
     // The 600 ms commit debounce, then the find's 120 ms recompute.
     vi.advanceTimersByTime(800);
-    expect(h.view.element.querySelectorAll('mark.find-hit')).toHaveLength(2);
+    expect(marks(h)).toHaveLength(2);
   });
 
   it('removes the marks when the panel closes', () => {
@@ -249,12 +256,11 @@ describe('FindBar on a source-text worksheet', () => {
     h.findBar.open(false);
     search(h, 'cat');
     h.findBar.next(1);
-    expect(h.view.element.querySelectorAll('mark.find-hit').length).toBeGreaterThan(0);
+    expect(marks(h).length).toBeGreaterThan(0);
 
     h.findBar.close();
 
-    expect(h.view.element.querySelectorAll('mark.find-hit')).toHaveLength(0);
-    expect(h.textarea.classList.contains('find-matches')).toBe(false);
+    expect(marks(h)).toHaveLength(0);
   });
 });
 

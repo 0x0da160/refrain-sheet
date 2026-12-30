@@ -1,13 +1,11 @@
 // SPDX-License-Identifier: MIT
 /**
- * What the JSON, YAML and text worksheets' editor draws under its text: the
- * text again, with a line number before each line and a band on the caret's
- * line, coloured by its language (`src/core/source/data-syntax.ts`,
- * `src/core/source/code-syntax.ts`), and for JSON and YAML the bracket beside
- * the caret and its partner, and a wavy line under the syntax error. The
- * textarea above it (`SourceEditor`) keeps doing all the typing, selecting,
- * IME composition and undo; its own text is transparent, so what the reader
- * sees is this layer.
+ * What the JSON and YAML worksheets' editor draws under its text: the text
+ * again, coloured by `src/core/source/data-syntax.ts`, with a line number before each
+ * line, a band on the caret's line, the bracket beside the caret and its
+ * partner, and a wavy line under the syntax error. The textarea above it
+ * (`SourceEditor`) keeps doing all the typing, selecting, IME composition and
+ * undo; its own text is transparent, so what the reader sees is this layer.
  *
  * Both lay the text out the same way (the same font, padding and wrapping;
  * see `source-code.css`), and both sit in one scrolling box, so they never
@@ -17,7 +15,6 @@
  * caret move only the lines whose marks moved. Text is only ever set as
  * text (`textContent`).
  */
-import { tokenizeCodeLine, type CodeLanguage } from '../../core/source/code-syntax';
 import {
   matchBracket,
   START_STATE,
@@ -25,7 +22,6 @@ import {
   type DataBracket,
   type DataLanguage,
   type DataLineState,
-  type DataLineTokens,
   type DataToken,
 } from '../../core/source/data-syntax';
 import { el } from '../dom';
@@ -44,8 +40,8 @@ interface LineMark {
   readonly className: string;
 }
 
-/** The class of each kind of token (colours in `source-code.css`). */
-const TOKEN_CLASS: Record<DataToken['kind'], string> = {
+/** The class of each kind of token (colours in `syntax.css`). */
+export const TOKEN_CLASS: Record<DataToken['kind'], string> = {
   key: 'syn-key',
   string: 'syn-string',
   number: 'syn-number',
@@ -60,18 +56,6 @@ const TOKEN_CLASS: Record<DataToken['kind'], string> = {
   variable: 'syn-anchor',
   alert: 'syn-alert',
 };
-
-/** The languages the layer colours; null draws the text without colours. */
-export type SourceLanguage = DataLanguage | CodeLanguage | null;
-
-function tokenizeLine(language: SourceLanguage, line: string, state: DataLineState): DataLineTokens {
-  if (language === null) {
-    return { tokens: [], state };
-  }
-  return language === 'json' || language === 'yaml'
-    ? tokenizeDataLine(language, line, state)
-    : tokenizeCodeLine(language, line, state);
-}
 
 export class SourceCodeLayer {
   readonly element: HTMLElement;
@@ -95,26 +79,9 @@ export class SourceCodeLayer {
   /** Lines that carry a mark now (bracket or error), so a change re-renders the old ones too. */
   private marked = new Set<number>();
 
-  constructor(private language: SourceLanguage) {
+  constructor(private readonly language: DataLanguage) {
     this.element = el('div', { className: 'source-code-layer', attrs: { 'aria-hidden': 'true' } });
     this.blocks = new LineBlocks(this.element);
-  }
-
-  /** Colour the text by `language` from the next `update` on. Returns whether that draws every line anew. */
-  setLanguage(language: SourceLanguage): boolean {
-    if (language === this.language) {
-      return false;
-    }
-    this.language = language;
-    this.forget();
-    return true;
-  }
-
-  /** Have the next `update` draw every line anew. */
-  private forget(): void {
-    this.lines = [];
-    this.elements = [];
-    this.blocks.clear();
   }
 
   /** The text shown now. */
@@ -186,7 +153,9 @@ export class SourceCodeLayer {
     if (colored !== this.colored) {
       // Colours on or off: every line is drawn anew.
       this.colored = colored;
-      this.forget();
+      this.lines = [];
+      this.elements = [];
+      this.blocks.clear();
     }
     const next = text.split('\n');
     const prev = this.lines;
@@ -214,7 +183,7 @@ export class SourceCodeLayer {
         }
       }
       const result = this.colored
-        ? tokenizeLine(this.language, next[i], state)
+        ? tokenizeDataLine(this.language, next[i], state)
         : { tokens: [] as readonly DataToken[], state };
       tokens.push(result.tokens);
       states.push(result.state);

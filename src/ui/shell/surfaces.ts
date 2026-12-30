@@ -44,6 +44,7 @@ import { sceneBands, sceneOfDocument, type Scene } from '../../app/scene';
 import { SheetBar } from '../sheet-bar';
 import { StatusBar } from '../status-bar';
 import { TabBar } from '../tab-bar';
+import type { SourceSurface } from '../source/surface';
 import { TextSheetView } from '../text-sheet';
 import { WelcomeScreen } from '../welcome-screen';
 import { YamlSheetView } from '../yaml-sheet';
@@ -171,7 +172,7 @@ export function createSurfaces(
       if (view instanceof MarkdownSheetView) {
         view.focusEditor();
       } else {
-        view.editor.textarea.focus({ preventScroll: true });
+        view.editor.focus();
       }
     }
   };
@@ -277,7 +278,7 @@ function claimKeyboardForNewSource(
     if (view instanceof MarkdownSheetView) {
       view.focusEditor();
     } else {
-      view.editor.textarea.focus();
+      view.editor.focus();
     }
   }
   shownSources.set(state, sheet);
@@ -325,7 +326,7 @@ function createActionBar(
       const tab = state.activeTab;
       const view = sourceSheetViews.find((v) => v.active);
       if (view instanceof MarkdownSheetView) view.focusEditor();
-      else if (view) view.editor.textarea.focus({ preventScroll: true });
+      else if (view) view.editor.focus();
       else if (tab) {
         const at = tab.selection ?? { row: 0, col: 0 };
         grid.openEditor(tab, at.row, at.col, null);
@@ -567,7 +568,7 @@ function createFormulaBar(state: AppState, commands: Commands, grid: Grid): Form
  */
 function applyTextSheetDisplay(
   roots: readonly HTMLElement[],
-  textarea: HTMLTextAreaElement,
+  editor: SourceSurface,
   display: { zoom: number; wrap: boolean; font: string | undefined } | null,
 ): void {
   const font = display?.font !== undefined && isSheetFontId(display.font) ? sheetFontCss(display.font) : '';
@@ -579,8 +580,9 @@ function applyTextSheetDisplay(
       root.style.removeProperty('--text-sheet-font');
     }
   }
-  textarea.wrap = display && !display.wrap ? 'off' : 'soft';
-  roots[0]?.classList.toggle('text-sheet-nowrap', display !== null && !display.wrap);
+  const wrap = display?.wrap ?? true;
+  roots[0]?.classList.toggle('text-sheet-nowrap', !wrap);
+  editor.setWrap(wrap);
 }
 
 type SourceSheetView = MarkdownSheetView | JsonSheetView | YamlSheetView | TextSheetView;
@@ -616,7 +618,7 @@ function wireSourceSheetDisplay(
     for (const view of sourceSheetViews) {
       applyTextSheetDisplay(
         'panelElement' in view ? [view.element, view.panelElement] : [view.element],
-        view.editor.textarea,
+        view.editor,
         sheet && tab ? { zoom: tab.zoom, wrap: tab.wrapCells, font: sheet.displayFont } : null,
       );
     }

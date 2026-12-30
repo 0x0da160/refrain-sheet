@@ -13,8 +13,8 @@ import {
 } from '../../core/text-editing';
 import { el } from '../dom';
 import { markedText, type TextRange } from '../find/marks';
-import type { FindSurface } from '../find/occurrences';
-import { SourceCodeLayer, type SourceLanguage } from './code-layer';
+import { SourceCodeLayer } from './code-layer';
+import type { SourceSurface } from './surface';
 
 /**
  * Past this many matches only the current one is painted: an overlay with
@@ -43,17 +43,17 @@ export interface SourceEditorOptions {
    */
   readonly indentUnit: string;
   /**
-   * Set for a code editor: its text is drawn with line numbers and colours by
-   * a layer under the textarea (`SourceCodeLayer`). JSON and YAML are given
-   * here, and Enter indents by their structure (`newlineForData`); null is a
-   * text whose language `setValue` tells. Unset for Markdown.
+   * The language of a code editor (JSON, YAML): its text is drawn coloured,
+   * with line numbers, by a layer under the textarea (`SourceCodeLayer`), and
+   * Enter indents by the language's structure (`newlineForData`). Unset for
+   * the Markdown worksheet.
    */
-  readonly language?: DataLanguage | null;
+  readonly language?: DataLanguage;
 }
 
 /**
- * The editing surface shared by the Markdown, JSON, YAML and plain-text
- * worksheets. It is a document editor, not a cell: Tab types an indent (or
+ * The editing surface shared by the Markdown, JSON and YAML worksheets (a
+ * plain-text one has a `CodeEditor`). It is a document editor, not a cell: Tab types an indent (or
  * indents the selected lines; Shift+Tab outdents), Enter keeps the current
  * line's indentation, and the caret's line and column are reported for the
  * status bar. Escape followed by Tab still moves focus out, so keyboard
@@ -64,7 +64,7 @@ export interface SourceEditorOptions {
  * working exactly as for typed text; where that is unavailable the text is
  * spliced directly and an `input` event dispatched instead.
  */
-export class SourceEditor implements FindSurface {
+export class SourceEditor implements SourceSurface {
   readonly textarea: HTMLTextAreaElement;
   /**
    * The find highlights behind the text (see `setMatches`). A sibling of the
@@ -104,7 +104,7 @@ export class SourceEditor implements FindSurface {
       },
     }) as HTMLTextAreaElement;
     this.marks.hidden = true;
-    if (options.language !== undefined) {
+    if (options.language) {
       this.code = new SourceCodeLayer(options.language);
       this.textarea.classList.add('source-code-input');
       this.stack = el('div', { className: 'source-code-stack' }, [
@@ -139,27 +139,38 @@ export class SourceEditor implements FindSurface {
     }
   }
 
+  get field(): HTMLElement {
+    return this.textarea;
+  }
+
+  get text(): string {
+    return this.textarea.value;
+  }
+
+  get readOnly(): boolean {
+    return this.textarea.readOnly;
+  }
+
+  set readOnly(readOnly: boolean) {
+    this.textarea.readOnly = readOnly;
+  }
+
+  focus(): void {
+    this.textarea.focus({ preventScroll: true });
+  }
+
+  setWrap(wrap: boolean): void {
+    this.textarea.wrap = wrap ? 'soft' : 'off';
+  }
+
   /** The caret's current line/column and the text's size. */
   caret(): CaretPosition {
     return caretPosition(this.textarea.value, this.textarea.selectionStart);
   }
 
-  /** Colour the text shown by `language` (its file got another name). */
-  setLanguage(language: SourceLanguage): void {
-    if (this.code?.setLanguage(language)) {
-      this.drawCode();
-    }
-  }
-
-  /**
-   * Replace the whole text (loading another worksheet), resetting the caret to
-   * the start. `language` colours it, when it may be another than before.
-   */
-  setValue(value: string, language?: SourceLanguage): void {
+  /** Replace the whole text (loading another worksheet), resetting the caret to the start. */
+  setValue(value: string): void {
     this.clearMarks();
-    if (language !== undefined) {
-      this.code?.setLanguage(language);
-    }
     this.textarea.value = value;
     this.textarea.setSelectionRange(0, 0);
     this.drawCode();

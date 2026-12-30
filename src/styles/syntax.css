@@ -1,0 +1,42 @@
+/* SPDX-License-Identifier: MIT */
+
+/* ---------- Syntax colours ----------
+   The kinds of token in a code editor, a preview's code block and a tree
+   (design system: `--syntax-*`, checked against the editor's surface by
+   `npm run check:contrast`). The layout carries the structure, so the text
+   reads the same without them. */
+.syn-key {
+  color: var(--syntax-key);
+}
+
+.syn-string {
+  color: var(--syntax-string);
+}
+
+.syn-number {
+  color: var(--syntax-number);
+}
+
+.syn-literal,
+.syn-anchor {
+  color: var(--syntax-literal);
+}
+
+.syn-punct {
+  color: var(--syntax-punct);
+}
+
+.syn-comment {
+  color: var(--syntax-punct);
+  font-style: italic;
+}
+
+.syn-marker {
+  color: var(--syntax-punct);
+  font-weight: var(--weight-bold);
+}
+
+/* An error's level in a log. */
+.syn-alert {
+  color: var(--danger-text);
+}

@@ -57,8 +57,8 @@ really is internal, rather than inventing an entry to satisfy it.
   - ja: **「ファイル > このファイル > 保存済みのファイルと比較」** で、テキスト・Markdown・JSON・YAMLのファイルについて、開いたとき、または最後に保存したときから変えたところを見られます。ステータスバーのアイコンと、「詳細」の「未保存の変更」からも開きます。
 - Code, settings and log files open as text at once, without the question of what kind they are: SQL, Python, JavaScript, TypeScript, HTML, XML, CSS, shell, PowerShell, batch, VBA, Rust, Go, INI, TOML and `.log` files. Each is coloured by its language, and a log shows its errors and warnings in colour.
   - ja: コード・設定・ログのファイルが、種類を聞かれずにテキストとして開くようになりました。SQL、Python、JavaScript、TypeScript、HTML、XML、CSS、シェル、PowerShell、バッチ、VBA、Rust、Go、INI、TOML、`.log`のファイルです。それぞれの言語に合わせて色分けし、ログではエラーと警告に色が付きます。
-- Text files have line numbers, and the line with the caret is marked, as in JSON and YAML files.
-  - ja: JSONやYAMLのファイルと同じように、テキストのファイルにも行番号が付き、カーソルのある行に印が付きます。
+- Text files of any length have line numbers, and the line with the caret is marked, as in JSON and YAML files.
+  - ja: JSONやYAMLのファイルと同じように、テキストのファイルにも、長さにかかわらず行番号が付き、カーソルのある行に印が付きます。
 - Code blocks in a Markdown preview are coloured for PowerShell, batch, VBA, INI and TOML too, and for SQL in capital letters.
   - ja: Markdownのプレビューのコードブロックで、PowerShell、バッチ、VBA、INI、TOMLと、大文字のSQLにも色が付きます。
 - The status bar says when a text, Markdown, JSON or YAML file has mixed line endings, and when it contains unreadable characters, as it does for a CSV file.
@@ -66,6 +66,10 @@ really is internal, rather than inventing an entry to satisfy it.
 
 ### Changed
 
+- Long text files open quickly and take typing without a delay, even a log of many megabytes. They are edited in a new code editor, which draws only the lines near the view.
+  - ja: 長いテキストファイルがすぐに開き、入力も遅れなくなりました。何十メガバイトもあるログでも同じです。編集欄を、見えているあたりの行だけを描く新しいコードエディタに替えました。
+- In a text file, the Home key goes to the first character after the line's indentation, and once more to the start of the line.
+  - ja: テキストのファイルで、Homeキーを押すと、字下げの次の最初の文字に移ります。もう一度押すと行の先頭に移ります。
 - Text files are shown in a fixed-pitch font, so columns and indentation line up. **View > Spreadsheet Font** chooses another one.
   - ja: テキストのファイルを等幅のフォントで表示し、桁や字下げがそろって見えるようにしました。**「表示 > スプレッドシートのフォント」** で、ほかのフォントを選べます。
 - Every button on the toolbar is an icon alone, on a computer too. The names that stood beside some of them, such as Sort, Filter and Customize Toolbar, took room; a tooltip still gives the name and the shortcut.
@@ -91,6 +95,10 @@ really is internal, rather than inventing an entry to satisfy it.
 
 - Saving a text, Markdown, JSON or YAML file changes only the lines you edited. Before, a file with mixed line endings got one kind throughout, and characters that could not be read were written back as `�`. Lines you did not touch now keep their bytes, also when they are moved.
   - ja: テキスト・Markdown・JSON・YAMLのファイルを保存しても、編集した行だけが変わるようにしました。以前は、改行コードが混在するファイルではすべて同じ改行コードになり、読み取れない文字は `�` として書き込まれていました。これからは、触っていない行は、移動したときも元のバイト列のまま残ります。
+- In a text file, Undo and Redo from the toolbar and Replace All keep the caret and the view where they were, instead of going back to the start of the text.
+  - ja: テキストのファイルで、ツールバーの「元に戻す」「やり直し」と「すべて置換」のあとも、カーソルと表示位置が文章の先頭に戻らず、そのまま残るようにしました。
+- In a protected text file, Ctrl+End goes to the end of the text. In some browsers it went to the start.
+  - ja: 保護したテキストのファイルで、Ctrl+Endを押すと文章の末尾に移ります。ブラウザーによっては先頭に移っていました。
 
 ## [0.15.1] - 2026-12-29
 

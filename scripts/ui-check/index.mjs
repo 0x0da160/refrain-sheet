@@ -24,9 +24,12 @@
 // they mean something. A sixth runs the opening check
 // (scripts/ui-check/opening.mjs): a menu can be used while it is appearing. A
 // seventh runs the code-lines check (scripts/ui-check/code-lines.mjs): the
-// drawn lines of a long JSON document stay under the typed ones. A last page
-// runs the comparison check (scripts/ui-check/comparison.mjs): the two sides of
-// a comparison stay at the same place while it is scrolled. The home-width check
+// drawn lines of a long JSON document stay under the typed ones. An eighth,
+// with clipboard access, runs the code-editor check
+// (scripts/ui-check/code-editor.mjs): a long text file is drawn, typed in, cut,
+// pasted and searched. A last page runs the comparison check
+// (scripts/ui-check/comparison.mjs): the two sides of a comparison stay at the
+// same place while it is scrolled. The home-width check
 // (scripts/ui-check/home-width.mjs) opens phone pages of its own: the home
 // screen does not scroll sideways. So does the Markdown tables check
 // (scripts/ui-check/markdown-tables.mjs), for a desktop, a tablet and a phone:
@@ -48,6 +51,7 @@ import { checkTextSheetClipboard } from './text-sheet-clipboard.mjs';
 import { checkScenes } from './scenes.mjs';
 import { checkOpening } from './opening.mjs';
 import { checkCodeLines } from './code-lines.mjs';
+import { checkCodeEditor } from './code-editor.mjs';
 import { checkComparison } from './comparison.mjs';
 import { checkHomeWidth } from './home-width.mjs';
 import { checkMarkdownTables } from './markdown-tables.mjs';
@@ -118,6 +122,14 @@ try {
     await codePage.goto(pathToFileURL(indexHtml).href);
     await codePage.waitForSelector('.menu-bar', { state: 'attached', timeout: 10_000 });
     errors.push(...(await checkCodeLines(codePage)));
+    const editorPage = await clipboardContext.newPage();
+    editorPage.on('pageerror', (error) => errors.push(`page error: ${error.message}`));
+    editorPage.on('console', (message) => {
+      if (message.type() === 'error') errors.push(`console error: ${message.text()}`);
+    });
+    await editorPage.goto(pathToFileURL(indexHtml).href);
+    await editorPage.waitForSelector('.menu-bar', { state: 'attached', timeout: 10_000 });
+    errors.push(...(await checkCodeEditor(editorPage)));
     const comparePage = await browser.newPage({ viewport: { width: 1400, height: 900 } });
     comparePage.on('pageerror', (error) => errors.push(`page error: ${error.message}`));
     await comparePage.goto(pathToFileURL(indexHtml).href);

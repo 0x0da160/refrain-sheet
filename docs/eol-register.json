@@ -80,6 +80,21 @@
       "support": "Rolling; Argon2id key derivation for the encrypted .rsf container. Pinned to 0.6.0; the crate audit is a human-review item.",
       "plan": null
     },
+    "npm:@codemirror/commands@6": {
+      "eol": null,
+      "support": "Runtime dependency (text worksheet editor); actively maintained, frequent small releases. Move the three @codemirror packages together.",
+      "plan": null
+    },
+    "npm:@codemirror/state@6": {
+      "eol": null,
+      "support": "Runtime dependency (text worksheet editor); see npm:@codemirror/commands@6.",
+      "plan": null
+    },
+    "npm:@codemirror/view@6": {
+      "eol": null,
+      "support": "Runtime dependency (text worksheet editor); see npm:@codemirror/commands@6. Browser fixes (IME, Safari, Android) land here first.",
+      "plan": null
+    },
     "npm:encoding-japanese@2": {
       "eol": null,
       "support": "Runtime dependency; single-maintainer, actively released (2.4.0, 2026-09).",

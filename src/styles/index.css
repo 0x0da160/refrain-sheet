@@ -27,6 +27,7 @@
 @import './sheet-bar.css';
 @import './tab-overflow.css';
 @import './find-bar.css';
+@import './found-text.css';
 @import './edit-row.css';
 @import './app-toolbar.css';
 @import './formula-bar.css';
@@ -43,6 +44,7 @@
 @import './text-sheet.css';
 @import './compare.css';
 @import './source-code.css';
+@import './syntax.css';
 @import './markdown-sheet.css';
 @import './markdown-panes.css';
 @import './markdown-themes.css';

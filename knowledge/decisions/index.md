@@ -14,6 +14,9 @@ that aren't already anchored to one of those files.
 - [Why no UI framework](no-ui-framework.md) — why the UI layer is
   hand-written TypeScript/DOM rather than React, Vue, or similar, and what
   that decision is actually grounded in.
+- [Why the text worksheet's editor is CodeMirror 6](code-editor-component.md)
+  — why text files are edited in a component instead of a textarea, what was
+  measured first, what it costs, and the rules that keep it offline and small.
 - [Familiar operation, original expression — IP risk policy](ip-risk-policy.md)
   — how the app pursues an Excel-familiar feel without reproducing Excel's
   visual expression, assets, or branding, the design boundary that follows,

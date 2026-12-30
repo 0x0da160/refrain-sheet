@@ -3,8 +3,9 @@
 /* ---------- Find and Replace ----------
    The panel (`.side-panel`, src/ui/find/bar.ts) is a form and a list of
    results, both the design system's; the small bar above the table
-   (src/ui/find/strip.ts) is a bar. Here are only the marks on the text that
-   was found and what is where on the bar. */
+   (src/ui/find/strip.ts) is a bar. Here are only what is where on the bar
+   and the marks a Markdown sheet's formatted view has; the marks on found
+   text are in `found-text.css`. */
 
 /* The results run edge to edge. */
 .find-results {
@@ -12,22 +13,7 @@
   border-top: var(--stroke-thin) solid var(--border-shell);
 }
 
-/* Matched text, wherever a match is shown (a grid cell, a source editor's
-   overlay, a Find All row): every match is marked, the current one with the
-   accent. Both pairs are checked by `npm run check:contrast`. */
-mark.find-hit {
-  background: var(--warning-subtle);
-  color: var(--fg-default);
-  border-radius: var(--radius-xs);
-}
-
-mark.find-hit-current {
-  background: var(--accent-subtle);
-  color: var(--accent-subtle-text);
-  box-shadow: inset 0 0 0 1px var(--accent);
-}
-
-/* The same in a Markdown sheet's formatted view, painted over text that is
+/* The marks on found text in a Markdown sheet's formatted view, painted over text that is
    being edited (src/ui/markdown/formatted-find.ts). A highlight cannot have an
    outline, so the current match is a solid fill, plain to see on a page. */
 ::highlight(markdown-find) {

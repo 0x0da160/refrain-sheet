@@ -130,9 +130,13 @@ async function probe(page, canary) {
 function hasSettled({ opens, shows }) {
   if (!opens) return document.querySelector('dialog[open]') !== null;
   const fields = [...document.querySelectorAll('textarea, input')].map((field) => field.value);
+  // A text document's editor is in a shadow root, which the body's own text leaves out.
+  const editors = [...document.querySelectorAll('.code-editor')].map(
+    (editor) => editor.shadowRoot.textContent,
+  );
   return (
     document.querySelector('.tab-bar .tab') !== null &&
-    [document.body.innerText, ...fields].some((text) => text.includes(shows))
+    [document.body.innerText, ...fields, ...editors].some((text) => text.includes(shows))
   );
 }
 
@@ -140,14 +144,16 @@ function hasSettled({ opens, shows }) {
 function auditPage() {
   const found = [];
   if (window.__breached !== undefined) found.push(`ran a script (${window.__breached})`);
+  const roots = [document, ...[...document.querySelectorAll('*')].flatMap((node) => node.shadowRoot ?? [])];
+  const all = (selector) => roots.flatMap((root) => [...root.querySelectorAll(selector)]);
   const active = 'iframe, object, embed, base, meta[http-equiv="refresh"], form[action]';
-  for (const node of document.querySelectorAll(active)) found.push(`added a <${node.localName}> element`);
-  if (document.querySelectorAll('script').length !== window.__scripts) found.push('added a <script> element');
-  for (const node of document.querySelectorAll('*')) {
+  for (const node of all(active)) found.push(`added a <${node.localName}> element`);
+  if (all('script').length !== window.__scripts) found.push('added a <script> element');
+  for (const node of all('*')) {
     const handler = node.getAttributeNames().find((name) => name.startsWith('on'));
     if (handler) found.push(`added an ${handler} attribute`);
   }
-  for (const link of document.querySelectorAll('a[href], area[href]')) {
+  for (const link of all('a[href], area[href]')) {
     if (!['http:', 'https:', 'mailto:'].includes(link.protocol)) found.push(`made a ${link.protocol} link`);
   }
   if (Object.keys(Object.prototype).length > 0) found.push('changed Object.prototype');

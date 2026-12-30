@@ -110,24 +110,6 @@ describe('SourceCodeLayer', () => {
     expect(textOf(layer)).toBe('{"<b>x</b>": "<img src=x onerror=alert(1)>"}');
   });
 
-  it('draws a text without a language plain, and colours it once it has one', () => {
-    const layer = new SourceCodeLayer(null);
-    layer.update("SELECT 'a' -- b\nFROM t");
-    expect(runs(layer, 0)).toEqual([]);
-    expect(layer.lineCount).toBe(2);
-
-    expect(layer.setLanguage('sql')).toBe(true);
-    layer.update("SELECT 'a' -- b\nFROM t");
-    expect(runs(layer, 0)).toEqual([
-      ['syn-key', 'SELECT'],
-      ['syn-string', "'a'"],
-      ['syn-comment', '-- b'],
-    ]);
-    expect(layer.element.querySelectorAll('.source-code-line')).toHaveLength(2);
-    expect(layer.element.querySelectorAll('.is-current')).toHaveLength(1);
-    expect(layer.setLanguage('sql')).toBe(false);
-  });
-
   it('draws a very long text plain, still line by line', () => {
     const layer = new SourceCodeLayer('json');
     const text = `[\n${'1,\n'.repeat(MAX_COLORED_SOURCE / 3 + 10)}1\n]`;

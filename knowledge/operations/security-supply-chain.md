@@ -14,7 +14,7 @@ generated:
 
 - **Keep the count minimal.** Do not add a dependency for convenience;
   prefer a platform/browser API or a small local implementation. The
-  production runtime has four dependencies, all with **zero transitive
+  production runtime has five. Four have **zero transitive
   dependencies**: `encoding-japanese` (Shift_JIS/EUC-JP encoding, which
   `TextEncoder` cannot produce), `lucide` (UI icons; only the individual
   icon modules actually imported are bundled, nothing is fetched at
@@ -22,8 +22,15 @@ generated:
   Query… — see [system-overview.md](../architecture/system-overview.md)),
   and `yaml` (a pure-JavaScript YAML 1.1/1.2 parser/stringifier behind the
   YAML worksheet kind's auto-format action; a hand-rolled parser was
-  rejected as a correctness/maintenance risk). Every one of them has a
-  section in `THIRD-PARTY-NOTICES.md` (enforced by
+  rejected as a correctness/maintenance risk). The fifth is CodeMirror 6, the
+  text worksheet's editor
+  ([why](../decisions/code-editor-component.md)): the app names
+  `@codemirror/state`, `@codemirror/view` and `@codemirror/commands`, which
+  bring nine small packages of the same author (`@codemirror/language` and
+  `streamparser`, `@lezer/common`, `highlight` and `lr`, `style-mod`,
+  `w3c-keyname`, `crelt`, `@marijn/find-cluster-break`). None has an install
+  script or asks for the network. Every
+  dependency the app names has a section in `THIRD-PARTY-NOTICES.md` (enforced by
   `tests/tooling/third-party-notices.test.ts`). Everything else is dev-only
   build/test tooling.
 - **Keep current.** Patch weekly, review end of life quarterly — see

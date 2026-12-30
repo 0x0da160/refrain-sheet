@@ -16,7 +16,9 @@
 //   3. Tests live in tests/<area>/ for a known area and their shared helpers in
 //      tests/support/; the top level holds only those folders.
 //   4. Every src/styles/*.css is imported by src/styles/index.css, and every
-//      import there names an existing file.
+//      import there names an existing file. One for a shadow root, which the
+//      page's stylesheet does not reach, is imported by its component instead
+//      (SHADOW_STYLES).
 //   5. Scripts live in a role directory under scripts/, never at its top level.
 //   6. No TypeScript source file under src/ is longer than MAX_SOURCE_LINES,
 //      except the files in LINE_BUDGET, each capped at its recorded size. The
@@ -42,6 +44,9 @@ const NAMED_DIRS = ['src/', 'tests/', 'scripts/', 'site/', 'bench/', 'docs/', 'k
 const EXEMPT = ['src/generated/', 'tests/fixtures/'];
 
 const MAX_SAME_PREFIX = 5;
+
+/** The stylesheets of shadow roots, and the component that brings each in with `?inline`. */
+const SHADOW_STYLES = { 'src/styles/code-editor.css': 'src/ui/source/code-editor.ts' };
 
 const MAX_SOURCE_LINES = 800;
 /**
@@ -101,6 +106,10 @@ for (const [key, names] of samePrefix) {
 
 const loader = readFileSync(join(root, 'src/styles/index.css'), 'utf8');
 const imported = new Set([...loader.matchAll(/^@import '\.\/(.+?)';$/gm)].map((m) => `src/styles/${m[1]}`));
+for (const [file, component] of Object.entries(SHADOW_STYLES)) {
+  if (readFileSync(join(root, component), 'utf8').includes(`/${basename(file)}?inline'`)) imported.add(file);
+  else errors.push(`${file}: not imported by ${component}`);
+}
 for (const file of files) {
   if (/^src\/styles\/[^/]+\.css$/.test(file) && file !== 'src/styles/index.css' && !imported.has(file)) {
     errors.push(`${file}: not imported by src/styles/index.css`);

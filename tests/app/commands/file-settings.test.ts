@@ -112,13 +112,25 @@ describe.each([
 describe('the version history', () => {
   const COMMANDS = ['sheet.versionHistory', 'sheet.clearVersionHistory'] as const;
 
+  /** `a.rsf`, open and protected: its one version holds `v1`, and its first cell `v2` since. */
+  async function openVersioned(ui: UiPort) {
+    const opened = await openFile('a.rsf', ui);
+    const doc = opened.tab.doc as RsfDocument;
+    doc.clearHistory();
+    doc.setCell(0, 0, 'v1');
+    doc.toBytes();
+    doc.setCell(0, 0, 'v2');
+    return { ...opened, doc };
+  }
+
   it.each([
     ['a.rsf', true, null],
     ['a.csv', false, 'menu.versionHistory.convertTooltip'],
     ['a.xlsx', false, 'menu.versionHistory.convertTooltip'],
     ['a.md', false, 'menu.versionHistory.textTooltip'],
   ] as const)('of %s is offered: %s', async (name, offered, reason) => {
-    const { commands, tab } = await openFile(name, stubUi());
+    const { state, commands, tab } = await openFile(name, stubUi());
+    state.setReadOnly(tab, false);
     if (isWorkbook(tab.doc)) {
       tab.doc.toBytes(); // keeps a version, also of a sheet whose own file has no place for it
     }
@@ -126,6 +138,60 @@ describe('the version history', () => {
       expect(commands.isEnabled(command)).toBe(offered);
       expect(commands.disabledReason(command)).toBe(reason && t(reason));
     }
+  });
+
+  it.each([
+    ['a.rsf', 'menu.versionHistory.protectedTooltip'],
+    ['a.csv', 'menu.versionHistory.convertTooltip'],
+  ] as const)('of the protected %s cannot be deleted, and says why', async (name, reason) => {
+    const { ui, commands, tab } = await openFile(name, stubUi());
+    expect(tab.readOnly).toBe(true);
+    expect(commands.isEnabled('sheet.clearVersionHistory')).toBe(false);
+    expect(commands.disabledReason('sheet.clearVersionHistory')).toBe(t(reason));
+    await commands.run('sheet.clearVersionHistory');
+    expect(ui.confirm).not.toHaveBeenCalled();
+  });
+
+  it('gives no reason to unprotect a file that has no version to delete', async () => {
+    const { commands, tab } = await openFile('a.rsf', stubUi());
+    (tab.doc as RsfDocument).clearHistory();
+    expect(commands.isEnabled('sheet.clearVersionHistory')).toBe(false);
+    expect(commands.disabledReason('sheet.clearVersionHistory')).toBeNull();
+  });
+
+  it('does not replace the contents of a protected file', async () => {
+    const ui = stubUi({
+      chooseVersionHistory: vi.fn(async () => ({ kind: 'restore' as const, index: 0 })),
+      confirm: vi.fn(async () => true),
+    });
+    const { state, commands, tab, doc } = await openVersioned(ui);
+    await commands.run('sheet.versionHistory');
+    expect(ui.confirm).not.toHaveBeenCalled();
+    expect(doc.getValue(0, 0)).toBe('v2');
+
+    state.setReadOnly(tab, false);
+    await commands.run('sheet.versionHistory');
+    expect(doc.getValue(0, 0)).toBe('v1');
+  });
+
+  it('gives its panel the protection of its own file, whichever file is shown', async () => {
+    const ui = stubUi();
+    const { state, commands, tab } = await openVersioned(ui);
+    await commands.run('sheet.versionHistory');
+    const [, , , protection] = vi.mocked(ui.chooseVersionHistory).mock.calls[0];
+    const heard = vi.fn();
+    const stop = protection.onChange(heard);
+    await commands.openFiles([{ name: 'b.csv', bytes: files['a.csv'], handle: null, size: 8 }]);
+    const other = state.activeTab!;
+    heard.mockClear();
+
+    expect(protection.isOn()).toBe(true);
+    protection.turnOff();
+    expect([tab.readOnly, other.readOnly, protection.isOn()]).toEqual([false, true, false]);
+    expect(heard).toHaveBeenCalledTimes(1);
+    stop();
+    state.setReadOnly(tab, true);
+    expect(heard).toHaveBeenCalledTimes(1);
   });
 
   it('is offered once a second sheet makes a text file an .rsf file', async () => {

@@ -12,6 +12,7 @@ import type { RsfWorkbookData } from '../../../src/core/rsf/codec';
 import { RsfHistorySnapshot } from '../../../src/core/rsf/history';
 import { versionOf } from '../../support/rsf-data';
 import { shimDialogElement } from '../../support/dialog-shim';
+import { fileProtection } from '../../support/file-protection';
 
 beforeEach(() => {
   setLocale('en');
@@ -61,7 +62,12 @@ function cellText(dialog: HTMLElement, row: number, col: number): string | null 
 describe('Version history: Preview action', () => {
   it('adds a Preview action alongside Restore for each entry', async () => {
     const { Dialogs } = await import('../../../src/ui/dialogs');
-    void new Dialogs().chooseVersionHistory(true, undefined, [snapshotWith([[0, 0, 'hello']])]);
+    void new Dialogs().chooseVersionHistory(
+      true,
+      undefined,
+      [snapshotWith([[0, 0, 'hello']])],
+      fileProtection(),
+    );
 
     const labels = Array.from(document.querySelectorAll('.version-history-entry-actions button')).map(
       (b) => b.textContent,
@@ -71,12 +77,17 @@ describe('Version history: Preview action', () => {
 
   it('opens a full-screen, read-only book UI showing the snapshot content, without closing the version-history panel', async () => {
     const { Dialogs } = await import('../../../src/ui/dialogs');
-    void new Dialogs().chooseVersionHistory(true, undefined, [
-      snapshotWith([
-        [0, 0, 'hello'],
-        [1, 2, '42'],
-      ]),
-    ]);
+    void new Dialogs().chooseVersionHistory(
+      true,
+      undefined,
+      [
+        snapshotWith([
+          [0, 0, 'hello'],
+          [1, 2, '42'],
+        ]),
+      ],
+      fileProtection(),
+    );
 
     clickPreviewButton();
 
@@ -96,7 +107,12 @@ describe('Version history: Preview action', () => {
 
   it('is not bounded to any row/column cap — a far-away cell renders, unlike the old table preview', async () => {
     const { Dialogs } = await import('../../../src/ui/dialogs');
-    void new Dialogs().chooseVersionHistory(true, undefined, [snapshotWith([[250, 20, 'far']])]);
+    void new Dialogs().chooseVersionHistory(
+      true,
+      undefined,
+      [snapshotWith([[250, 20, 'far']])],
+      fileProtection(),
+    );
 
     clickPreviewButton();
 
@@ -110,12 +126,17 @@ describe('Version history: Preview action', () => {
 
   it('shows a worksheet-switcher tab per sheet, and switching tabs shows that sheet’s content', async () => {
     const { Dialogs } = await import('../../../src/ui/dialogs');
-    void new Dialogs().chooseVersionHistory(true, undefined, [
-      snapshotWithSheets([
-        { name: 'Costs', cells: [[0, 0, 'a']] },
-        { name: 'Revenue', cells: [[0, 0, 'b']] },
-      ]),
-    ]);
+    void new Dialogs().chooseVersionHistory(
+      true,
+      undefined,
+      [
+        snapshotWithSheets([
+          { name: 'Costs', cells: [[0, 0, 'a']] },
+          { name: 'Revenue', cells: [[0, 0, 'b']] },
+        ]),
+      ],
+      fileProtection(),
+    );
 
     clickPreviewButton();
 
@@ -131,7 +152,7 @@ describe('Version history: Preview action', () => {
   it('reports a decode failure for a version that is not a workbook', async () => {
     const { Dialogs } = await import('../../../src/ui/dialogs');
     const corrupt = new RsfHistorySnapshot(Date.UTC(2026, 0, 1), [1, 2, 3]);
-    void new Dialogs().chooseVersionHistory(true, undefined, [corrupt]);
+    void new Dialogs().chooseVersionHistory(true, undefined, [corrupt], fileProtection());
 
     clickPreviewButton();
 
@@ -143,7 +164,12 @@ describe('Version history: Preview action', () => {
 
   it('closes and tears down its resources when the close button is clicked', async () => {
     const { Dialogs } = await import('../../../src/ui/dialogs');
-    void new Dialogs().chooseVersionHistory(true, undefined, [snapshotWith([[0, 0, 'hello']])]);
+    void new Dialogs().chooseVersionHistory(
+      true,
+      undefined,
+      [snapshotWith([[0, 0, 'hello']])],
+      fileProtection(),
+    );
 
     clickPreviewButton();
     expect(document.querySelector('.version-preview-dialog')).not.toBeNull();
@@ -158,10 +184,12 @@ describe('Version history: Preview action', () => {
 
   it('can be reopened after being closed, without leaking state across opens', async () => {
     const { Dialogs } = await import('../../../src/ui/dialogs');
-    void new Dialogs().chooseVersionHistory(true, undefined, [
-      snapshotWith([[0, 0, 'first']]),
-      snapshotWith([[0, 0, 'second']]),
-    ]);
+    void new Dialogs().chooseVersionHistory(
+      true,
+      undefined,
+      [snapshotWith([[0, 0, 'first']]), snapshotWith([[0, 0, 'second']])],
+      fileProtection(),
+    );
 
     const buttons = () => Array.from(document.querySelectorAll('.version-history-entry-actions button'));
     // Newest snapshot listed first (see the version-history panel's own
@@ -229,7 +257,7 @@ describe('Version history: Preview compares with the version saved before it', (
   it('passes the previous snapshot from the history list', async () => {
     const { Dialogs } = await import('../../../src/ui/dialogs');
     const history = [snapshotWith([[0, 0, 'a']]), snapshotWith([[0, 0, 'b']])];
-    void new Dialogs().chooseVersionHistory(true, undefined, history);
+    void new Dialogs().chooseVersionHistory(true, undefined, history, fileProtection());
     clickPreviewButton(); // the newest entry is listed first
     const dialog = previewDialog();
     expect(dialog.querySelector('[data-row="0"][data-col="0"]')?.classList.contains('diff-value')).toBe(true);

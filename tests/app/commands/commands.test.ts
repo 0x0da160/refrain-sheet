@@ -802,7 +802,7 @@ describe('sheet version history commands', () => {
     if (tab.doc.kind !== 'rsf') throw new Error('expected an RSF document');
     expect(tab.doc.historyEnabled).toBe(true);
     await commands.run('sheet.versionHistory');
-    expect(ui.chooseVersionHistory).toHaveBeenCalledWith(true, undefined, []);
+    expect(ui.chooseVersionHistory).toHaveBeenCalledWith(true, undefined, [], expect.anything());
     expect(tab.doc.historyEnabled).toBe(false);
     expect(ui.notify).toHaveBeenCalledWith(expect.any(String), 'info');
   });

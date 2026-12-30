@@ -21,7 +21,15 @@ import type { Tab } from '../state';
 import { broughtFormats, formatIn, styleOps } from '../state/entered';
 import { growTable } from '../state/table-growth';
 import { t } from '../i18n';
-import { csvCellChange, fitsInCsv, growOps, LARGE_OP_CELLS, offerEditAccess, pct, withBusy } from './shared';
+import {
+  csvCellChange,
+  fitsInCsv,
+  growOps,
+  LARGE_OP_CELLS,
+  offerEditAccess,
+  showProgress,
+  withBusy,
+} from './shared';
 
 import type { PasteFillCommands } from './paste-fill';
 
@@ -341,8 +349,7 @@ export class FillCommands {
     if (rowCount > LARGE_OP_CELLS) {
       const completed = await withBusy(this.core.ui, label, () =>
         forEachIndexSliced(rowCount, scanRow, {
-          onProgress: (done, total) =>
-            this.core.ui.setBusy(`${label} (${pct(done, total)}%)`, pct(done, total)),
+          onProgress: (done, total) => showProgress(this.core.ui, label, done, total),
           shouldStop: () => tab.doc !== doc || conflict !== null,
         }),
       );

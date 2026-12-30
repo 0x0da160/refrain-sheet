@@ -420,7 +420,7 @@ describe('JsonSheetView', () => {
     const text = view.editor.view.dom;
     const bar = view.element.querySelector('.source-problem-bar')!;
     expect(bar.querySelector('.source-problem-text')?.textContent).toBe(
-      '2 行目, 8 列目: 最後の項目のあとに余分なカンマ（,）があります。カンマを削除してください。',
+      '2 行目、8 列目: 最後の項目のあとに余分なカンマ（,）があります。カンマを削除してください。',
     );
     expect(text.querySelector('.code-problem')?.textContent).toBe(',');
     expect(text.querySelector('.cm-gutterElement.has-problem')?.textContent).toBe('2');

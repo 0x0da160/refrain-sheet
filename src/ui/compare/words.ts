@@ -2,6 +2,7 @@
 /** What a comparison says in words: the result, one change, and remarks about the files. */
 import { writtenAs } from '../../app/commands/compare/content';
 import { getLocale, t } from '../../app/i18n';
+import { joinList, withNote } from '../../app/list-text';
 import { aroundDifference } from '../../core/compare/lines';
 import { numericChange, withSpacesShown } from '../../core/compare/loose';
 import type { ComparedColumn, Step, StepKind, TableComparison } from '../../core/compare/tables';
@@ -32,7 +33,13 @@ export function columnTitle(column: ComparedColumn): string {
   return t('compare.columnNoName', { col: columnLabel(Math.max(column.left, column.right)) });
 }
 
-const titles = (columns: readonly ComparedColumn[]): string => columns.map(columnTitle).join(', ');
+/** The columns in one line, the heading of each in quotation marks. */
+const titles = (columns: readonly ComparedColumn[]): string =>
+  joinList(
+    columns.map((column) =>
+      column.name === '' ? columnTitle(column) : t('list.name', { name: column.name }),
+    ),
+  );
 
 /** A value with its hidden characters and outer spaces drawn, or a word for an empty one. */
 export const shownValue = (value: string): string => withSpacesShown(value) || t('compare.empty');
@@ -106,7 +113,7 @@ export function describeChange(session: CompareSession, at: number): string {
   if (cells.length > CELLS_TOLD) {
     told.push(t('compare.moreColumns', { n: number(cells.length - CELLS_TOLD) }));
   }
-  return t('compare.change', { place, what: told.join(', ') });
+  return t('compare.change', { place, what: joinList(told) });
 }
 
 /** Differences of the files as a whole, which no row shows. */
@@ -131,7 +138,7 @@ export function fileDifferences({ comparison, result }: CompareSession): string[
   const right = writtenAs(comparison.right);
   if (left && right) {
     const encoding = ({ encoding, bom }: typeof left): string =>
-      t(`encoding.${encoding}`) + (bom ? ` (${t('compare.withBom')})` : '');
+      bom ? withNote(t(`encoding.${encoding}`), t('compare.withBom')) : t(`encoding.${encoding}`);
     if (encoding(left) !== encoding(right)) {
       tell('encoding', { left: encoding(left), right: encoding(right) });
     }
@@ -157,7 +164,8 @@ export function verdict(session: CompareSession): string {
   if (!result) return '';
   if (result.identical) return t('compare.verdict.identical');
   const skipped = skippedColumns(session);
-  const but = skipped === '' ? '' : ` ${t('compare.verdict.skipped', { names: skipped })}`;
+  const told = (text: string): string =>
+    skipped === '' ? text : withNote(text, t('compare.verdict.skipped', { names: skipped }));
   if (changes > 0) {
     const parts = [t('compare.verdict.changes', { n: number(changes - counts.style) })];
     if (counts.style > 0) parts.push(t('compare.verdict.style', { n: number(counts.style) }));
@@ -165,16 +173,16 @@ export function verdict(session: CompareSession): string {
     if (result.as === 'table' && result.table.keys.length > 0) {
       parts.push(t('compare.verdict.keys', { names: titles(result.table.keys) }));
     }
-    return parts.join(' · ') + but;
+    return told(parts.join(' · '));
   }
   if (result.as === 'text') return t('compare.verdict.linesSame');
   const { columns, changedNotes } = result.table;
   const columnsDiffer = columns.some(
     ({ left, right, formerName, moved }) => left < 0 || right < 0 || formerName !== undefined || moved,
   );
-  if (columnsDiffer) return t('compare.verdict.columns') + but;
-  if (changedNotes > 0) return t('compare.verdict.notes') + but;
-  return t(session.ways.includes('text') ? 'compare.verdict.valuesSame' : 'compare.verdict.cellsSame') + but;
+  if (columnsDiffer) return told(t('compare.verdict.columns'));
+  if (changedNotes > 0) return told(t('compare.verdict.notes'));
+  return told(t(session.ways.includes('text') ? 'compare.verdict.valuesSame' : 'compare.verdict.cellsSame'));
 }
 
 /** Something about the files that changes how to read the result, with what to do about it. */

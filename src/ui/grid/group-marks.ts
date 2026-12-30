@@ -6,6 +6,7 @@
  */
 import { ChevronDown, ChevronRight } from 'lucide';
 import { t } from '../../app/i18n';
+import { joinList } from '../../app/list-text';
 import type { Tab } from '../../app/state';
 import { hiddenSpansOf } from '../../app/state/hidden-lines';
 import { groupButtons, groupsOf } from '../../app/state/line-groups';
@@ -23,9 +24,9 @@ const MESSAGES = {
 } as const;
 
 /** `3–5` for rows and `C–E` for columns, as the headers name them. */
-function nameOf(axis: 'row' | 'col', { from, to }: LineGroup): string {
+export function nameOf(axis: 'row' | 'col', { from, to }: { from: number; to: number }): string {
   const name = (line: number): string => (axis === 'row' ? String(line + 1) : columnLabel(line));
-  return from === to ? name(from) : `${name(from)}–${name(to)}`;
+  return from === to ? name(from) : t('list.range', { from: name(from), to: name(to) });
 }
 
 /** The groups drawn beside the rows, or over the columns: none beside rows that a sort shows in another order. */
@@ -41,7 +42,7 @@ function groupButton(
 ): HTMLButtonElement {
   const [{ folded, level }] = groups;
   const label = t(MESSAGES[axis][folded ? 'open' : 'fold'], {
-    lines: groups.map((group) => nameOf(axis, group)).join(', '),
+    lines: joinList(groups.map((group) => nameOf(axis, group))),
   });
   const button = partButton('group-button', {
     attrs: {

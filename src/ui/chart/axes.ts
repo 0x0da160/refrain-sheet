@@ -224,8 +224,7 @@ const titleOf = (
   text: string | undefined,
   { unit }: ChartAxis = {},
   words: ChartWords,
-): string | undefined =>
-  unit === undefined ? text : [text, `(${words.unit(unit)})`].filter(Boolean).join(' ');
+): string | undefined => (unit === undefined ? text : words.note(text ?? '', words.unit(unit)).trim());
 
 /** How the names of the categories stand below the plot, and the room they take. */
 interface Names {

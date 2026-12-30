@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MIT
+import { joinList } from '../list-text';
 import type { NotifyPort, RangeDialogsPort } from '../ports/ui-port';
 import { validateConditionalFormat } from '../../core/workbook/conditional/check';
 import {
@@ -74,7 +75,7 @@ export class ConditionalFormatCommands {
       rules: {
         entries: () =>
           sheet.conditionalFormats.map((cf) => ({
-            rangeLabel: areasOf(cf).map(labelOf).join(', '),
+            rangeLabel: joinList(areasOf(cf).map(labelOf)),
             rule: cf.rule,
             stop: cf.stop,
             current: isOnRange(cf, range),

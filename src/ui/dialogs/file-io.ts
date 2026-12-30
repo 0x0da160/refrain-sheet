@@ -3,6 +3,7 @@ import { isCsv } from '../../core/editor-document';
 import type { Tab } from '../../app/state';
 import type { ConvertReason } from '../../app/commands';
 import { formatShortDateTime, t } from '../../app/i18n';
+import { withNote } from '../../app/list-text';
 import type { PasswordRefusal, RecentFileChoice, XlsxExportChoice } from '../../app/ports/ui-port';
 import type { DelimiterId } from '../../core/csv/byte-csv-parser';
 import type { CsvExportOptions, CsvLineEnding } from '../../core/interchange/csv-export';
@@ -503,7 +504,7 @@ export class FileIoDialogs {
           : makeSelect(t('dialog.exportCsv.delimiter'), [
               {
                 value: 'keep',
-                label: `${t('dialog.saveOptions.keep')} (${delimiterLabels[currentDelimiter]})`,
+                label: withNote(t('dialog.saveOptions.keep'), delimiterLabels[currentDelimiter]),
               },
               { value: ',', label: t('status.delimiter.comma') },
               { value: ';', label: t('status.delimiter.semicolon') },

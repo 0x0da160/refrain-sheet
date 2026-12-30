@@ -33,7 +33,7 @@ function open(more: Partial<DataValidationDialogInput> = {}) {
     rangeLabel: 'B2:B20',
     firstCell: 'B2',
     existing: null,
-    columns: { label: 'B:B', checked: false, headerRow: true },
+    columns: { label: 'B', checked: false, headerRow: true },
     ...more,
   });
   const panel = document.querySelector<HTMLElement>('.side-panel')!;
@@ -138,7 +138,7 @@ describe('the other kinds of rule', () => {
     panel.fill('value1', '1');
     panel.tick('required');
     panel.tick('columns');
-    expect(panel.lead()).toBe(text('columnsRange', { columns: 'B:B' }));
+    expect(panel.lead()).toBe(text('columnsRange', { columns: 'B' }));
     expect(await panel.applied()).toEqual({
       action: 'apply',
       settings: { rule: { kind: 'integer', operator: 'greaterThanOrEqual', value1: '1' }, required: true },
@@ -254,7 +254,7 @@ describe('an existing rule', () => {
   it('is offered for its columns when it is a column rule', async () => {
     const panel = open({
       existing: { rule: { kind: 'textLength', operator: 'lessThan', value1: '2' }, required: true },
-      columns: { label: 'B:B', checked: true, headerRow: false },
+      columns: { label: 'B', checked: true, headerRow: false },
     });
     expect(panel.field('header').checked).toBe(false);
     expect((await panel.applied()).scope).toEqual({ headerRow: false });

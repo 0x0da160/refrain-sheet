@@ -28,6 +28,7 @@ import {
   sourceText,
 } from '../../core/workbook/sparkline/source';
 import type { Worksheet } from '../../core/workbook/worksheet';
+import { joinList } from '../list-text';
 import { t } from '../i18n';
 import type {
   ConvertReason,
@@ -70,7 +71,7 @@ export class SparklineCommands {
         : known
           ? null
           : rangesFor(doc, sheet, range),
-      where: known ? areasOf(known).map(textOf).join(', ') : null,
+      where: known ? joinList(areasOf(known).map(textOf)) : null,
       look: known ?? null,
       check: (ranges: SparklineRanges) => {
         const placed = place(doc, sheet, ranges);

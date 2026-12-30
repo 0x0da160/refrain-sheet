@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** Several names or places in one line, as the language sets them apart. */
+/** Several names or places in one line, and a note after a text, with the marks of the language. */
 import { t } from './i18n';
 
 /** `items` in one line; when they are only the first of `total`, how many more there are follows. */
@@ -15,4 +15,9 @@ export function joinNames(names: readonly string[], total?: number): string {
     names.map((name) => t('list.name', { name })),
     total,
   );
+}
+
+/** `text` with `note` after it in brackets. */
+export function withNote(text: string, note: string): string {
+  return t('list.note', { text, note });
 }

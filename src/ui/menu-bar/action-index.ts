@@ -6,8 +6,8 @@
  * shortcut and its icon, plus the commands offered only on a right-click
  * menu. A query matches an entry's name in either language, its aliases
  * (`actionSearch.alias.<command>` in each locale: other words people use for
- * it) and the names of its place, ignoring case, width, and hiragana versus
- * katakana.
+ * it) and the names of its place, ignoring case, width, hiragana versus
+ * katakana, and the particles that join the words of a Japanese name.
  */
 import type { IconNode } from 'lucide';
 import type { CommandId } from '../../app/commands';
@@ -120,9 +120,18 @@ export function entryPlace(entry: ActionEntry, from = 0): string {
 
 interface Field {
   text: string;
+  /** The same without its particles. */
+  bare: string;
   /** How well a match here counts: lower is better. */
   weight: number;
 }
+
+/**
+ * Without the particles を, の, に and へ after a word, which people leave out
+ * or mix up: シート追加 for シートを追加. To be used before folding, which
+ * makes the ノ of ノート a の too.
+ */
+const withoutParticles = (text: string): string => text.replace(/(?<=[\p{L}\p{N}])[をのにへ]/gu, '');
 
 /** How well `token` matches `text`: a prefix, the start of a word, anywhere, or not at all. */
 function matchRank(text: string, token: string): number | null {
@@ -134,33 +143,38 @@ function matchRank(text: string, token: string): number | null {
 function fieldsOf(entry: ActionEntry): Field[] {
   const current = getLocale();
   const label = keyOf(entry.labelKey);
-  const fields: Field[] = [{ text: foldForSearch(textOf(label, current)), weight: 0 }];
+  const field = (text: string, weight: number): Field => ({
+    text: foldForSearch(text),
+    bare: foldForSearch(withoutParticles(text)),
+    weight,
+  });
+  const fields = [field(textOf(label, current), 0)];
   for (const locale of LOCALES) {
-    if (locale !== current) fields.push({ text: foldForSearch(textOf(label, locale)), weight: 1 });
+    if (locale !== current) fields.push(field(textOf(label, locale), 1));
     const aliases = CATALOGS[locale][`actionSearch.alias.${entry.command}`];
     if (aliases) {
-      for (const alias of aliases.split(/[,、]/)) fields.push({ text: foldForSearch(alias), weight: 2 });
+      for (const alias of aliases.split(/[,、]/)) fields.push(field(alias, 2));
     }
-    for (const key of entry.place) fields.push({ text: foldForSearch(textOf(key, locale)), weight: 4 });
+    for (const key of entry.place) fields.push(field(textOf(key, locale), 4));
   }
-  return fields.filter((field) => field.text !== '');
+  return fields.filter(({ text }) => text !== '');
 }
 
-/** A lower score is a better match; null when some word of the query matches nothing. */
-function scoreOf(entry: ActionEntry, tokens: readonly string[], whole: string): number | null {
+/** A lower score is a better match; null when some word of the query matches nothing, with its particles or without. */
+function scoreOf(entry: ActionEntry, tokens: readonly string[], bare: readonly string[]): number | null {
   const fields = fieldsOf(entry);
   let score = 0;
-  for (const token of tokens) {
+  for (const [i, token] of tokens.entries()) {
     let best: number | null = null;
     for (const field of fields) {
-      const rank = matchRank(field.text, token);
+      const rank = matchRank(field.text, token) ?? matchRank(field.bare, bare[i]);
       if (rank !== null && (best === null || field.weight + rank < best)) best = field.weight + rank;
     }
     if (best === null) return null;
     score += best;
   }
   // The whole query at the start of the name, spaces included, leads.
-  return fields[0].text.startsWith(whole) ? score - 1 : score;
+  return fields[0].text.startsWith(tokens.join(' ')) ? score - 1 : score;
 }
 
 /**
@@ -176,8 +190,10 @@ export function searchActions(
   const whole = foldForSearch(query);
   if (whole === '') return [];
   const tokens = whole.split(' ');
+  // As many as there are tokens: the first letter of each stays.
+  const bare = foldForSearch(withoutParticles(query)).split(' ');
   const hits = entries.filter(isOffered).flatMap((entry) => {
-    const score = scoreOf(entry, tokens, whole);
+    const score = scoreOf(entry, tokens, bare);
     return score === null ? [] : [{ entry, score, greyed: enabled(entry.command) ? 0 : 1 }];
   });
   return hits.sort((a, b) => a.score - b.score || a.greyed - b.greyed).map((hit) => hit.entry);

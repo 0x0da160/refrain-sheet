@@ -69,6 +69,28 @@ describe('locale catalogs', () => {
       expect(offending.map(([key]) => key)).toEqual([]);
     });
 
+    it('Japanese writes the same word, bracket, comma and count the same way everywhere', () => {
+      const drift = [
+        /フォルダー|ブラウザー|エディター|メモリー/,
+        /(?:フィルタ|サーバ|プリンタ|ヘッダ|フッタ|ユーザ|ポインタ)(?!ー)/,
+        new RegExp(`${JA}\\(|\\)${JA}`), // full-width brackets
+        new RegExp(`${JA}」?, |, 「?${JA}`), // 「、」 between names
+        /[『』！]/,
+        /\{\w+\}(?:件|個|行|列|文字|セル)/, // a space after a number that is filled in
+      ];
+      const offending: string[] = [];
+      for (const [key, value] of Object.entries(CATALOGS.ja)) {
+        // What people type into the search keeps the other spellings, and a sample is a document of its own.
+        if (REFERENCE.test(key) || /^(actionSearch\.alias|sample)\./.test(key)) continue;
+        const text = value.replace(/`[^`]*`/g, '');
+        for (const pattern of drift) {
+          const found = pattern.exec(text);
+          if (found) offending.push(`${key}: …${found[0]}…`);
+        }
+      }
+      expect(offending).toEqual([]);
+    });
+
     it('English uses straight quotes and apostrophes', () => {
       const offending = Object.entries(CATALOGS.en).filter(([, v]) => /[“”’]/.test(v));
       expect(offending.map(([key]) => key)).toEqual([]);

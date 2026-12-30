@@ -282,7 +282,7 @@ export interface DataValidationDialogInput {
   existing: ValidationSettings | null;
   /** The ranges of that rule, when it is not for exactly the selected one, and whether they take that in. */
   all?: { label: string; checked: boolean };
-  /** The selected columns' label (e.g. "B:C"), whether the rule is for all of them, and whether it skips a header row. */
+  /** The selected columns' label (e.g. "B–C"), whether the rule is for all of them, and whether it skips a header row. */
   columns: { label: string; checked: boolean; headerRow: boolean };
 }
 

@@ -8,26 +8,23 @@
  */
 import { ChevronsLeftRight, ChevronsUpDown } from 'lucide';
 import { t } from '../../app/i18n';
+import { joinList } from '../../app/list-text';
 import type { Tab } from '../../app/state';
 import { hiddenBeside, hiddenSpansOf } from '../../app/state/hidden-lines';
 import { outsideFolds } from '../../app/state/line-groups';
-import { columnLabel } from '../../core/formula';
 import type { HiddenSpans } from '../../core/workbook/hidden-lines';
 import { partButton } from '../components/button';
 import { createIcon } from '../icon';
 import type { GridCore } from './core';
-import { drawnGroups } from './group-marks';
+import { drawnGroups, nameOf } from './group-marks';
 
 /** As many hidden blocks as a mark's label names; more are only counted. */
 const NAMED_BLOCKS = 3;
 
 /** `3–5, 9` for rows and `C–E` for columns, as the headers name them. */
 function namesOf(axis: 'row' | 'col', lines: HiddenSpans): string {
-  const name = (line: number): string => (axis === 'row' ? String(line + 1) : columnLabel(line));
-  const named = lines
-    .slice(0, NAMED_BLOCKS)
-    .map(({ from, to }) => (from === to ? name(from) : `${name(from)}–${name(to)}`));
-  return [...named, ...(lines.length > NAMED_BLOCKS ? ['…'] : [])].join(', ');
+  const named = lines.slice(0, NAMED_BLOCKS).map((block) => nameOf(axis, block));
+  return joinList(named, lines.length);
 }
 
 function markButton(core: GridCore, tab: Tab, axis: 'row' | 'col', lines: HiddenSpans): HTMLButtonElement {

@@ -90,6 +90,7 @@ const draw = (spec: Partial<ChartSpec>, data = DATA): SVGElement =>
     noData: 'Nothing',
     trend: (kind, name) => `${kind} ${name}`,
     unit: String,
+    note: (text, note) => `${text} (${note})`,
   });
 const textsOf = (svg: SVGElement): string[] =>
   [...svg.querySelectorAll('text')].map((own) => own.textContent!);

@@ -5,6 +5,7 @@
  */
 import type { Tab } from '../../app/state';
 import { t } from '../../app/i18n';
+import { withNote } from '../../app/list-text';
 import { WRITTEN_ENCODING_IDS } from '../../core/csv/encoding';
 import type { LosslessDocument } from '../../core/csv/lossless-document';
 import { KEEP_SAVE_OPTIONS, type SaveOptions } from '../../core/csv/serializer';
@@ -60,13 +61,13 @@ export function chooseSaveOptions(tab: Tab, downloadNote: string | null): Promis
 
     const keep = t('dialog.saveOptions.keep');
     const encoding = makeSelect(t('dialog.saveOptions.encoding'), [
-      { value: 'keep', label: `${keep} (${t(`encoding.${file.encoding}`)})` },
+      { value: 'keep', label: withNote(keep, t(`encoding.${file.encoding}`)) },
       ...WRITTEN_ENCODING_IDS.map((id) => ({ value: id, label: t(`encoding.${id}`) })),
     ]);
     const bom = makeSelect(t('dialog.saveOptions.bom'), [
       {
         value: 'keep',
-        label: `${keep} (${t(file.bom ? 'status.bom.yes' : 'status.bom.no')})`,
+        label: withNote(keep, t(file.bom ? 'status.bom.yes' : 'status.bom.no')),
       },
       { value: 'add', label: t('dialog.saveOptions.bom.add') },
       { value: 'remove', label: t('dialog.saveOptions.bom.remove') },

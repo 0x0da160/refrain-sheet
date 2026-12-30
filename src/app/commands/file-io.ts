@@ -29,7 +29,7 @@ import { ensureWritePermission, recordRecentFile } from '../recent-files';
 import { getLocale, t } from '../i18n';
 import type { ConvertReason } from '../commands';
 import { type Upload, XlsxSaving } from './xlsx-save';
-import { LARGE_OP_CELLS, pct, warnProtectedAndOfferUnlock, withBusy } from './shared';
+import { LARGE_OP_CELLS, showProgress, warnProtectedAndOfferUnlock, withBusy } from './shared';
 import type { XlsxExportOptions } from '../../core/interchange/xlsx/export';
 import { FileOpening, type RecentDriveOpener } from './file-open';
 import { NewDocuments } from './new-documents';
@@ -569,9 +569,15 @@ export class FileIoCommands {
       },
       {
         onProgress: (done, total) =>
-          this.ui.setBusy(
-            `${label} (${pct(done, total)}% — ${t('loading.rowsOf', { done: done.toLocaleString('en-US'), total: total.toLocaleString('en-US') })})`,
-            pct(done, total),
+          showProgress(
+            this.ui,
+            label,
+            done,
+            total,
+            t('loading.rowsOf', {
+              done: done.toLocaleString('en-US'),
+              total: total.toLocaleString('en-US'),
+            }),
           ),
         shouldStop: () => tab.doc !== doc,
       },

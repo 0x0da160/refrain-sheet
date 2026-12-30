@@ -22,7 +22,13 @@ import { entryAddedSince, logStep } from '../csv-step-log';
 import { t } from '../i18n';
 import type { AppState, Tab } from '../state';
 import type { CsvStepsDialogsPort, NotifyPort } from '../ports/ui-port';
-import { headingsOf, LARGE_OP_CELLS, pct, warnProtectedAndOfferUnlock, withBusyIfLarge } from './shared';
+import {
+  headingsOf,
+  LARGE_OP_CELLS,
+  showProgress,
+  warnProtectedAndOfferUnlock,
+  withBusyIfLarge,
+} from './shared';
 
 /** One failing rule of the Check Import panel, to fix. */
 export interface ImportFixRequest {
@@ -119,7 +125,7 @@ async function planFix(
     const scan = new ImportFixScan(doc, request.sheet, request.columnRule, request.kind, request.col);
     const done = await forEachIndexSliced(doc.rowCount, (row) => scan.scanRow(row), {
       shouldStop: () => !unchanged(),
-      onProgress: large ? (n, total) => ui.setBusy(`${label} (${pct(n, total)}%)`, pct(n, total)) : undefined,
+      onProgress: large ? (n, total) => showProgress(ui, label, n, total) : undefined,
     });
     return done ? scan.plan() : null;
   });

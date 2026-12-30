@@ -67,6 +67,25 @@ really is internal, rather than inventing an entry to satisfy it.
 - The question before a save deletes old versions of an RSF file can be turned on again in **File > Settings…**, under Files. Before, nothing brought the question back after choosing "Don't show this question again".
   - ja: RSFファイルの保存で古い版を削除する前の確認は、非表示にしたあとでも、**「ファイル > 設定…」** の「ファイル」でまた表示できます。これまでは、「次回からこの確認を表示しない」を選ぶと、確認をまた表示する方法がありませんでした。
 
+### Changed
+
+- **The same thing has the same name everywhere in the app.** Some menus, buttons and settings have a new name. What they do has not changed:
+  - ja: **同じものを、アプリのどこでも同じ名前で呼ぶようにしました。** 次のメニュー・ボタン・設定は名前が変わりましたが、動作は変わりません。
+  - The kind of sheet called RSF sheet is now **Spreadsheet**, because XLSX files have it too.
+    - ja: シートの種類の「RSFシート」を「表計算シート」に変えました。XLSXファイルにもあるためです。
+  - A button says Save only when what it saves stays after you close the file. **Save to Sheet** in Print is now **Apply to Sheet**, **Save Comment** is **Set Comment**, and **Save Changes** in Defined Names is **Apply Changes**. In the comparison, **Save Changes as CSV…** is **Export Changes as CSV…**, because it makes a new file.
+    - ja: 「保存」と書くのは、ファイルを閉じても残るときだけにしました。印刷の「シートに保存」は「シートに適用」、「コメントを保存」は「コメントを設定」、名前の定義の「変更を保存」は「変更を適用」に変えました。比較の「変更をCSVで保存…」は、新しいファイルを作るので「変更をCSVで書き出す…」にしました。
+  - The questions before rows, columns, sheets and folders are deleted ask in the title, such as "Delete Rows?", and say below it what goes.
+    - ja: 行・列・シート・フォルダを削除する前の確認は、「行を削除しますか？」のように見出しで尋ね、なくなるものをその下に示します。
+  - In Japanese, the commands in the menus end in a verb, such as シートを追加 (before: シートの追加), シート名を変更… (シート名の変更…) and 列幅を自動調整 (列幅の自動調整).
+    - ja: メニューの操作の名前を「〜を＋動詞」の形にそろえました。「シートの追加」は「シートを追加」、「シート名の変更…」は「シート名を変更…」、「列幅の自動調整」は「列幅を自動調整」のように変わります。
+  - In Japanese, these commands have a new name too: 前後の空白を削除… (before: 前後の空白を除く…), セル内の改行を削除… (セル内の改行を除く…), セルへ移動… (セルに移動…), 行へ移動… (行に移動…), 文法を確認 (文法を確かめる) and しま模様の行 (縞模様の行). The submenu ほかの形式でコピー was 他の形式でコピー, and the button リンクを設定 was リンクにする.
+    - ja: 次の操作も名前を変えました（かっこの中は以前の名前）。「前後の空白を削除…」（前後の空白を除く…）、「セル内の改行を削除…」（セル内の改行を除く…）、「セルへ移動…」（セルに移動…）、「行へ移動…」（行に移動…）、「文法を確認」（文法を確かめる）、「しま模様の行」（縞模様の行）。サブメニューの「他の形式でコピー」は「ほかの形式でコピー」、ボタンの「リンクにする」は「リンクを設定」に変えました。
+  - The search of actions finds a command by the name it had before. In Japanese it also takes a name with another particle, or with none: シートの追加 and シート追加 find シートを追加.
+    - ja: 操作は、以前の名前で検索しても見つかります。助詞が違っていても、なくても構いません。「シートの追加」や「シート追加」で「シートを追加」が見つかります。
+- **Messages say what happened first, then what you can do.** Before a check sheet or steps are deleted from this device, the app says that they cannot be brought back. After you discard all edits, it says how to undo that. When a download has only started, it no longer says "downloaded".
+  - ja: **メッセージは、起きたこと、できることの順に書くようにしました。** 端末に保存した検品表や手順を削除する前には、元に戻せないことを示します。すべての編集を破棄したあとは、元に戻す方法を知らせます。始まっただけのダウンロードを「ダウンロードしました」とは書きません。
+
 ### Fixed
 
 - The logotype on the home screen follows a theme chosen in Settings at once. Before, it kept the colours of the theme before it, so that the name could not be read after a change from light to dark or back.
@@ -75,6 +94,10 @@ really is internal, rather than inventing an entry to satisfy it.
   - ja: 「ファイル > このファイル」の「タイムゾーン…」と「日付と曜日の言語…」でRSFファイルの設定を変えると、未保存の変更として扱い、閉じる前に確認するようにしました。以前は確認なしで設定が消えていました。XLSX・テキスト・Markdown・JSON・YAMLのファイルにはこれらの設定を保存できないため、設定を変える画面にそのことを表示します。
 - When the app cannot overwrite a file and downloads it instead, one message says so. Before, two messages appeared, and they said that writing was not allowed even when there was another reason, such as a full disk.
   - ja: ファイルに上書きできず、代わりにダウンロードしたことを、1つの通知で伝えるようにしました。以前は2つの通知が出て、空き容量の不足など別の理由でも「許可されなかった」と表示していました。
+- Help, tooltips and messages say that formulas, formatting, shapes and pictures work in XLSX files too. Before, some of them named RSF files only.
+  - ja: 数式・書式・図形・画像がXLSXファイルでも使えることを、ヘルプやメッセージに書きました。以前は、RSFファイルだけで使えるように書いていたところがありました。
+- What the app says about swapping the two files of a comparison, about the conditions of a filter and about the preview of a document is right on every screen. Before, it named places, such as "between the two file names", that were wrong on a phone or in the menu of a heading.
+  - ja: 比較する2つのファイルの入れ替え、フィルターの条件、文書のプレビューについての説明が、どの画面でも合うようにしました。以前は「2つのファイル名の間」のように、スマートフォンや見出しのメニューでは合わない場所を示していました。
 - Messages about characters that an encoding cannot store name the cells as the formula bar does, such as G4. Before, they said R4C7.
   - ja: 文字コードで表せない文字についてのメッセージで、セルの位置を数式バーと同じ「G4」の形で示すようにしました。以前は「R4C7」のように表示していました。
 - In a JSON or YAML file, **Format When Leaving the Editor** says that it is kept only until you close the file, and no longer counts as an unsaved change. Before, the app asked you to save the file, but the file cannot store the setting. RSF files store it as before.
@@ -86,7 +109,7 @@ really is internal, rather than inventing an entry to satisfy it.
 - When unsaved changes hold back an update of the app, the message puts each file name in quotation marks. Before, you could not tell where one name ended when a name had a comma in it.
   - ja: 未保存の変更があってアプリを更新できないとき、対象のファイル名を1つずつ「」で囲んで表示するようにしました。以前は、名前にカンマが入っていると、どこまでが1つの名前か分かりませんでした。
 - On a small screen, such as a phone held sideways, you can read the whole list of the changes that an XLSX file cannot store before you save. Before, the list could be cut off or not show at all.
-  - ja: 横向きのスマホなどの小さい画面でも、XLSXファイルに保存できない変更の一覧を、保存する前に最後まで読めるようにしました。以前は一覧が途中で切れたり、まったく見えなかったりすることがありました。
+  - ja: 横向きのスマートフォンなどの小さい画面でも、XLSXファイルに保存できない変更の一覧を、保存する前に最後まで読めるようにしました。以前は一覧が途中で切れたり、まったく見えなかったりすることがありました。
 - More fits on a small screen, such as a phone:
   - ja: スマートフォンなどの小さい画面で、見切れたり重なったりしていたものを、次のように直しました。
   - On a phone held sideways, **Settings** and the filter of a column scroll as a whole. Before, there was only a line or two of room for the settings, or for the values to choose from.

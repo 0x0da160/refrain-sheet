@@ -5,6 +5,7 @@ import type { RsfDocument } from '../../core/rsf/document';
 import type { CellChange, Operation } from '../../core/workbook/history';
 import type { AppState, Tab } from '../state';
 import type { NotifyPort } from '../ports/ui-port';
+import { joinList, withNote } from '../list-text';
 
 /** The file extension of a CSV document. */
 export const CSV_EXTENSION = '.csv';
@@ -182,6 +183,19 @@ export const LARGE_OPEN_BYTES = 200_000;
  */
 export function pct(done: number, total: number): number {
   return total > 0 ? Math.min(100, Math.floor((done / total) * 100)) : 0;
+}
+
+/** Show with `label` how much of the work is done, and `detail` after it. */
+export function showProgress(
+  ui: NotifyPort,
+  label: string,
+  done: number,
+  total: number,
+  detail?: string,
+): void {
+  const percent = pct(done, total);
+  const parts = [`${percent}%`, ...(detail === undefined ? [] : [detail])];
+  ui.setBusy(withNote(label, joinList(parts)), percent);
 }
 
 /**

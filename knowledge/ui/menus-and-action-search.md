@@ -112,7 +112,9 @@ a `listbox` in `document.body`, so the arrow keys move a highlight
   fields: the label in the current language, the label in the other
   language, the aliases in either language (`actionSearch.alias.<command>`
   in the locale files, comma-separated: other words a person would type,
-  such as "dark mode" for Settings or "ソート" for Sort), and the place. Each word scores its best
+  such as "dark mode" for Settings or "ソート" for Sort), and the place. A word
+  that matches nowhere is tried again without the particles を, の, に and へ
+  after a letter, so "シートの追加" and "シート追加" find シートを追加. Each word scores its best
   field: the label in the current language before the other language's,
   then an alias, then the place; and within a field, a match at its start
   before one at the start of a word, before one inside a word. A label that
@@ -148,4 +150,5 @@ a `listbox` in `document.body`, so the arrow keys move a highlight
 
 Adding a menu command needs nothing more for the search to find it; an alias
 is worth adding only when people would look for it under a word its label
-does not contain. Both locale files must keep the same keys.
+does not contain, such as the one it had before it was renamed. Both locale
+files must keep the same keys.

@@ -597,7 +597,7 @@ describe('selection and keyboard interaction', () => {
     expect(tab.selection).toEqual({ row: 2, col: 1 });
   });
 
-  it('Ctrl+Home jumps to A1 and Ctrl+End jumps to the last used cell', () => {
+  it('Ctrl+Home jumps to A1 and Ctrl+End jumps to the last cell of the sheet', () => {
     const { grid, tab } = setup(bigCsv(20));
     grid.element.focus();
     grid.element.dispatchEvent(
@@ -627,7 +627,7 @@ describe('selection and keyboard interaction', () => {
     expect(home.defaultPrevented).toBe(true);
   });
 
-  it('Ctrl+Shift+End extends the selection to the last used cell', () => {
+  it('Ctrl+Shift+End extends the selection to the last cell of the sheet', () => {
     const { state, grid, tab } = setup(bigCsv(20));
     grid.element.focus();
     grid.element.dispatchEvent(

@@ -32,7 +32,7 @@ export type SheetOpId =
   | 'sheet.insertColLeft'
   | 'sheet.insertColRight'
   | 'sheet.deleteCols';
-import { LARGE_OP_CELLS, offerEditAccess, pct, withBusy } from './shared';
+import { LARGE_OP_CELLS, offerEditAccess, showProgress, withBusy } from './shared';
 
 /**
  * Worksheet lifecycle within an RSF workbook — add, rename, duplicate, delete,
@@ -328,7 +328,7 @@ export class WorksheetCommands {
           return null;
         }
         const completed = await forEachIndexSliced(source.rowCount, (r) => source.copyRowInto(r, shell), {
-          onProgress: (done, total) => this.ui.setBusy(`${label} (${pct(done, total)}%)`, pct(done, total)),
+          onProgress: (done, total) => showProgress(this.ui, label, done, total),
           shouldStop: () => tab.doc !== doc,
         });
         // An abandoned copy is simply discarded: nothing was inserted.

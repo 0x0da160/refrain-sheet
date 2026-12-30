@@ -14,6 +14,7 @@ import { noteInvoker } from './anchored-popover';
 import { Settings2, type IconNode } from 'lucide';
 import type { CommandId, Commands } from '../app/commands';
 import { t } from '../app/i18n';
+import { withNote } from '../app/list-text';
 import type { DocumentScene, Scene } from '../app/scene';
 import { getToolbarItems, getToolbarShown } from '../app/prefs/toolbar';
 import { CHECKABLE_ICONS, ICON_BY_COMMAND } from './command-icons';
@@ -155,7 +156,7 @@ export class AppToolbar {
     const reason = enabled ? null : this.commands.disabledReason(command.id);
     // The app's quick tooltip (tooltip.ts) rather than a slow `title`; a
     // disabled command says why on its second line, and to screen readers.
-    const tooltip = [shortcut ? `${label} (${shortcut})` : label, reason].filter(Boolean).join('\n');
+    const tooltip = [shortcut ? withNote(label, shortcut) : label, reason].filter(Boolean).join('\n');
     nameIconButton(button, label, tooltip);
     if (reason) {
       button.setAttribute('aria-description', reason);

@@ -71,12 +71,38 @@
   background: none;
 }
 
-.cm-editor.cm-focused .cm-activeLine {
+/* `is-pointed`: a row of the JSON or YAML tree was tapped, and the text has no
+   keyboard. */
+:is(.cm-editor.cm-focused, :host(.is-pointed) .cm-editor) .cm-activeLine {
   background: color-mix(in srgb, var(--fg-default) 5%, transparent);
 }
 
-.cm-editor.cm-focused .cm-activeLineGutter {
+:is(.cm-editor.cm-focused, :host(.is-pointed) .cm-editor) .cm-activeLineGutter {
   background: color-mix(in srgb, var(--fg-default) 5%, transparent);
   color: var(--fg-default);
   font-weight: var(--weight-bold);
+}
+
+/* The line with the syntax error: its number in the danger colours (with the
+   wavy line under the text and the line under the editor saying what it is,
+   colour is never the only sign). */
+.cm-editor .cm-lineNumbers .cm-gutterElement.has-problem {
+  background: var(--danger-subtle);
+  color: var(--danger-text);
+  font-weight: var(--weight-bold);
+}
+
+.code-problem {
+  text-decoration: underline wavy var(--danger-text);
+  text-decoration-skip-ink: none;
+  text-underline-offset: 3px;
+}
+
+/* The bracket beside the caret and its partner, while the editor has the
+   caret: boxed, not only coloured. */
+.cm-editor.cm-focused .code-bracket {
+  border-radius: var(--radius-xs);
+  outline: var(--stroke-thin) solid var(--fg-subtle);
+  outline-offset: -1px;
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
 }

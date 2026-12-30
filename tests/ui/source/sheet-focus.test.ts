@@ -7,6 +7,7 @@
  * the text is left alone, so the on-screen keyboard stays down,
  * and a sheet tab tapped to another sheet never raises it either.
  */
+import '../../support/text-layout';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Commands, type UiPort } from '../../../src/app/commands';
 import { AppState } from '../../../src/app/state';
@@ -63,7 +64,7 @@ describe('a new text worksheet takes the keyboard', () => {
   it('puts the keyboard in a new JSON document', () => {
     const { commands, surfaces } = setup();
     commands.newTextDocument('json');
-    expect(document.activeElement).toBe(surfaces.jsonSheetView.editor.textarea);
+    expect(document.activeElement).toBe(surfaces.jsonSheetView.editor.field);
   });
 
   it('leaves the keyboard where it is when something already holds it', () => {
@@ -117,7 +118,7 @@ describe('a tapped sheet tab leaves the on-screen keyboard down', () => {
   it('does not put the keyboard in a text sheet tapped to', () => {
     coarse = true;
     const { surfaces, sheetTab } = workbook();
-    const focus = vi.spyOn(surfaces.jsonSheetView.editor.textarea, 'focus');
+    const focus = vi.spyOn(surfaces.jsonSheetView.editor.field, 'focus');
     tap(sheetTab('Data'));
     expect(surfaces.jsonSheetView.active).toBe(true);
     expect(focus).not.toHaveBeenCalled();
@@ -139,6 +140,6 @@ describe('a tapped sheet tab leaves the on-screen keyboard down', () => {
     const data = sheetTab('Data');
     data.dispatchEvent(new PointerEvent('pointerdown', { pointerType: 'mouse', bubbles: true }));
     data.dispatchEvent(new PointerEvent('click', { pointerType: 'mouse', bubbles: true }));
-    expect(document.activeElement).toBe(surfaces.jsonSheetView.editor.textarea);
+    expect(document.activeElement).toBe(surfaces.jsonSheetView.editor.field);
   });
 });

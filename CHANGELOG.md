@@ -66,10 +66,12 @@ really is internal, rather than inventing an entry to satisfy it.
 
 ### Changed
 
-- Long text files open quickly and take typing without a delay, even a log of many megabytes. They are edited in a new code editor, which draws only the lines near the view.
-  - ja: 長いテキストファイルがすぐに開き、入力も遅れなくなりました。何十メガバイトもあるログでも同じです。編集欄を、見えているあたりの行だけを描く新しいコードエディタに替えました。
-- In a text file, the Home key goes to the first character after the line's indentation, and once more to the start of the line.
-  - ja: テキストのファイルで、Homeキーを押すと、字下げの次の最初の文字に移ります。もう一度押すと行の先頭に移ります。
+- Long text, JSON and YAML files open quickly and take typing without a delay, even a log of many megabytes. They are edited in a new code editor, which draws only the lines near the view.
+  - ja: 長いテキスト・JSON・YAMLのファイルがすぐに開き、入力も遅れなくなりました。何十メガバイトもあるログでも同じです。編集欄を、見えているあたりの行だけを描く新しいコードエディタに替えました。
+- JSON and YAML files have their colours, line numbers and the marks of brackets and errors at any length. Before, a file over 256 KB had no colours, and one over 1 MB had none of them.
+  - ja: JSONとYAMLのファイルで、色分け、行番号、括弧の対とエラーの印が、長さにかかわらず付くようになりました。以前は、256 KBを超えると色が付かず、1 MBを超えるとどれも付きませんでした。
+- In a text, JSON or YAML file, the Home key goes to the first character after the line's indentation, and once more to the start of the line.
+  - ja: テキスト・JSON・YAMLのファイルで、Homeキーを押すと、字下げの次の最初の文字に移ります。もう一度押すと行の先頭に移ります。
 - Text files are shown in a fixed-pitch font, so columns and indentation line up. **View > Spreadsheet Font** chooses another one.
   - ja: テキストのファイルを等幅のフォントで表示し、桁や字下げがそろって見えるようにしました。**「表示 > スプレッドシートのフォント」** で、ほかのフォントを選べます。
 - Every button on the toolbar is an icon alone, on a computer too. The names that stood beside some of them, such as Sort, Filter and Customize Toolbar, took room; a tooltip still gives the name and the shortcut.
@@ -95,10 +97,12 @@ really is internal, rather than inventing an entry to satisfy it.
 
 - Saving a text, Markdown, JSON or YAML file changes only the lines you edited. Before, a file with mixed line endings got one kind throughout, and characters that could not be read were written back as `�`. Lines you did not touch now keep their bytes, also when they are moved.
   - ja: テキスト・Markdown・JSON・YAMLのファイルを保存しても、編集した行だけが変わるようにしました。以前は、改行コードが混在するファイルではすべて同じ改行コードになり、読み取れない文字は `�` として書き込まれていました。これからは、触っていない行は、移動したときも元のバイト列のまま残ります。
-- In a text file, Undo and Redo from the toolbar and Replace All keep the caret and the view where they were, instead of going back to the start of the text.
-  - ja: テキストのファイルで、ツールバーの「元に戻す」「やり直し」と「すべて置換」のあとも、カーソルと表示位置が文章の先頭に戻らず、そのまま残るようにしました。
-- In a protected text file, Ctrl+End goes to the end of the text. In some browsers it went to the start.
-  - ja: 保護したテキストのファイルで、Ctrl+Endを押すと文章の末尾に移ります。ブラウザーによっては先頭に移っていました。
+- In a long JSON or YAML file, the keyboard stays in the text while the preview follows the cursor. Before, it could go to the preview when you stopped typing past the 100th item of a list, and what you typed next was lost.
+  - ja: 長いJSONやYAMLのファイルで、プレビューがカーソルを追うときも、キー入力がテキストに残るようにしました。以前は、101件目より後ろの項目で入力の手を止めると、キー入力がプレビューに移り、続けて入力した文字が入らないことがありました。
+- In a text, JSON or YAML file, Undo and Redo from the toolbar and Replace All keep the caret and the view where they were, instead of going back to the start of the text.
+  - ja: テキスト・JSON・YAMLのファイルで、ツールバーの「元に戻す」「やり直し」と「すべて置換」のあとも、カーソルと表示位置が文章の先頭に戻らず、そのまま残るようにしました。
+- In a protected text, JSON or YAML file, Ctrl+End goes to the end of the text. In some browsers it went to the start.
+  - ja: 保護したテキスト・JSON・YAMLのファイルで、Ctrl+Endを押すと文章の末尾に移ります。ブラウザーによっては先頭に移っていました。
 
 ## [0.15.1] - 2026-12-29
 

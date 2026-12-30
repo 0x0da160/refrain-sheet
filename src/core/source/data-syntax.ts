@@ -1,19 +1,18 @@
 // SPDX-License-Identifier: MIT
 /**
  * Syntax colours for the JSON and YAML worksheets' editor
- * (`src/ui/source/code-layer.ts`): each line of the text split into tokens —
+ * (`src/ui/source/line-reader.ts`): each line of the text split into tokens —
  * keys, strings, numbers, literals (true, false, null), punctuation,
  * comments, YAML anchors, aliases and tags, and document markers — so the
  * editor can colour them. DOM-free and side-effect free; it never builds
- * HTML: a token is a kind and a span of offsets into its line, and the UI
- * sets the text with `textContent`.
+ * HTML: a token is a kind and a span of offsets into its line.
  *
  * It reads one line at a time and carries a small state from line to line
  * (a YAML block scalar, a quoted string or a flow collection that runs on),
- * so an edit re-reads only the lines from the edit down to the first line
- * whose state did not change. It is a highlighter, not a parser: it never
- * refuses text, and text with a syntax error is still coloured as well as it
- * reads; the syntax check (`validation.ts`) says what is wrong.
+ * so only the lines on the screen, and those above them, need to be read. It
+ * is a highlighter, not a parser: it never refuses text, and text with a
+ * syntax error is still coloured as well as it reads; the syntax check
+ * (`validation.ts`) says what is wrong.
  */
 
 /** The languages the editor colours. */
@@ -426,40 +425,28 @@ export interface DataBracket {
 
 const PARTNER: Record<DataBracket['char'], DataBracket['char']> = { '{': '}', '}': '{', '[': ']', ']': '[' };
 
+/** Whether `bracket` begins an object or list. */
+export function opensPair(bracket: DataBracket): boolean {
+  return bracket.char === '{' || bracket.char === '[';
+}
+
 /**
- * The bracket beside the caret and its partner, as offsets: the bracket just
- * after the caret first, then the one just before it. `brackets` are every
- * bracket the tokens hold, in order (a bracket inside a string or comment is
- * not one). Null when the caret is beside no bracket, or its partner is
+ * The offset of the partner of `bracket` among `others`: the brackets that
+ * follow an opening one, or those before a closing one, the nearest first. A
+ * bracket inside a string or comment is not one. Null when the partner is
  * missing or of the other kind.
  */
-export function matchBracket(
-  brackets: readonly DataBracket[],
-  caret: number,
-): { readonly at: number; readonly partner: number } | null {
-  let index = brackets.findIndex((bracket) => bracket.offset === caret);
-  if (index < 0) {
-    index = brackets.findIndex((bracket) => bracket.offset === caret - 1);
-  }
-  if (index < 0) {
-    return null;
-  }
-  const { char, offset } = brackets[index];
-  const opens = char === '{' || char === '[';
-  const step = opens ? 1 : -1;
+export function partnerOf(bracket: DataBracket, others: Iterable<DataBracket>): number | null {
+  const opens = opensPair(bracket);
   let depth = 0;
-  for (let i = index + step; i >= 0 && i < brackets.length; i += step) {
-    const other = brackets[i];
-    const otherOpens = other.char === '{' || other.char === '[';
-    if (otherOpens === opens) {
+  for (const other of others) {
+    if (opensPair(other) === opens) {
       depth += 1;
-      continue;
-    }
-    if (depth > 0) {
+    } else if (depth > 0) {
       depth -= 1;
-      continue;
+    } else {
+      return other.char === PARTNER[bracket.char] ? other.offset : null;
     }
-    return other.char === PARTNER[char] ? { at: offset, partner: other.offset } : null;
   }
   return null;
 }

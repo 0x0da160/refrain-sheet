@@ -82,17 +82,17 @@
     },
     "npm:@codemirror/commands@6": {
       "eol": null,
-      "support": "Runtime dependency (text worksheet editor); actively maintained, frequent small releases. Move the three @codemirror packages together.",
+      "support": "Runtime dependency (JSON, YAML and text worksheets' editor); actively maintained, frequent small releases. Move the three @codemirror packages together.",
       "plan": null
     },
     "npm:@codemirror/state@6": {
       "eol": null,
-      "support": "Runtime dependency (text worksheet editor); see npm:@codemirror/commands@6.",
+      "support": "Runtime dependency (JSON, YAML and text worksheets' editor); see npm:@codemirror/commands@6.",
       "plan": null
     },
     "npm:@codemirror/view@6": {
       "eol": null,
-      "support": "Runtime dependency (text worksheet editor); see npm:@codemirror/commands@6. Browser fixes (IME, Safari, Android) land here first.",
+      "support": "Runtime dependency (JSON, YAML and text worksheets' editor); see npm:@codemirror/commands@6. Browser fixes (IME, Safari, Android) land here first.",
       "plan": null
     },
     "npm:encoding-japanese@2": {

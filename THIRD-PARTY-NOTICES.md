@@ -143,8 +143,8 @@ THIS SOFTWARE.
 
 ## CodeMirror
 
-The text worksheet's code editor (`src/ui/source/code-editor.ts`) is made with
-CodeMirror 6: three packages the app names, each with its own entry below, and
+The code editor of the JSON, YAML and text worksheets
+(`src/ui/source/code-editor.ts`) is made with CodeMirror 6: three packages the app names, each with its own entry below, and
 the nine they bring. All are pure JavaScript, bundled into the build output; no
 runtime network access.
 

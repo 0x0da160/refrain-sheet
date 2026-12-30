@@ -1,13 +1,15 @@
 // SPDX-License-Identifier: MIT
 // @vitest-environment jsdom
 /**
- * The text worksheet's editor (`CodeEditor`) as the page sees it: its text,
- * caret and selection, the keys it takes, a protected text, its undo, the
- * colours of code, and the marks of Find.
+ * The editor of the JSON, YAML and text worksheets (`CodeEditor`) as the page
+ * sees it: its text, caret and selection, the keys it takes, a protected text,
+ * its undo, the colours of code and data, the marks of Find, the pair of a
+ * bracket, and the syntax error.
  */
 import '../../support/text-layout';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CodeEditor, codeEditorAt } from '../../../src/ui/source/code-editor';
+import { readerOf } from '../../../src/ui/source/line-reader';
 
 let editor: CodeEditor;
 /** How often the page was told that somebody changed the text. */
@@ -274,12 +276,144 @@ describe('CodeEditor colours code', () => {
     ]);
   });
 
-  it('leaves a very long line plain', () => {
-    const comment = `-- ${'x'.repeat(19_997)}`;
+  it('knows a line far down by what the lines above it leave open', () => {
+    const lines = Array.from({ length: 3_000 }, (_, n) => `line ${n}`);
+    editor.open(`note: |\n  ${lines.join('\n  ')}\nlast: 1`, 'yaml');
+    expect(colours().slice(0, 3)).toEqual([
+      ['syn-key', 'note'],
+      ['syn-punct', ':'],
+      ['syn-punct', '|'],
+    ]);
+    // `line 0` and the ones after it are the note's text, down to the end.
+    expect(readerOf(editor.view).tokens(3_001)).toMatchObject([{ kind: 'string' }]);
+    expect(
+      readerOf(editor.view)
+        .tokens(3_002)
+        .map(({ kind }) => kind),
+    ).toEqual(['key', 'punct', 'number']);
+  });
+
+  it('starts a little above a line that is very far down', () => {
+    editor.open(`/*\n${'select 1\n'.repeat(40_000)}`, 'sql');
+    const reader = readerOf(editor.view);
+    expect(reader.tokens(10_000)).toMatchObject([{ kind: 'comment' }]);
+    // As if nothing were open there: the comment opened in the first line is not known.
+    expect(reader.tokens(39_000).map(({ kind }) => kind)).toEqual(['keyword', 'number']);
+    expect(reader.first).toBe(38_500);
+    expect(reader.tokens(10_000)).toMatchObject([{ kind: 'comment' }]);
+    // A change above where it started counts too.
+    reader.tokens(39_000);
+    editor.view.dispatch({ changes: { from: 2, insert: ' */' } });
+    expect(reader.first).toBe(1);
+    expect(reader.tokens(10_000).map(({ kind }) => kind)).toEqual(['keyword', 'number']);
+  });
+
+  it('leaves a line of more than 256 K characters plain', () => {
+    const comment = `-- ${'x'.repeat(256 * 1024 - 3)}`;
     editor.open(comment, 'sql');
-    expect(colours()[0][0]).toBe('syn-comment');
+    expect(readerOf(editor.view).tokens(1)).toHaveLength(1);
     editor.open(`${comment}x`, 'sql');
+    expect(readerOf(editor.view).tokens(1)).toEqual([]);
     expect(colours()).toEqual([]);
+  });
+});
+
+describe('CodeEditor with a JSON or YAML text', () => {
+  const brackets = (): Array<string | null> => elements('.code-bracket').map((each) => each.textContent);
+  const problems = (): Array<string | null> => elements('.code-problem').map((each) => each.textContent);
+  const problemLines = (): Array<string | null> =>
+    [...editor.view.dom.querySelectorAll('.cm-gutterElement.has-problem')].map((each) => each.textContent);
+
+  it('indents a new line by the structure around it', () => {
+    editor.open('{}', 'json');
+    select(1);
+    press('Enter');
+    expect(editor.text).toBe('{\n\t\n}');
+    expect(editor.caretOffset).toBe(3);
+
+    editor.open('list:', 'yaml');
+    select(5);
+    press('Enter');
+    expect(editor.text).toBe('list:\n\t');
+
+    // Nothing of the kind in another text.
+    editor.open('{}', 'sql');
+    select(1);
+    press('Enter');
+    expect(editor.text).toBe('{\n}');
+  });
+
+  it('marks the bracket beside the caret and its partner, and moves the marks with the caret', () => {
+    editor.open('{"a": [1, "]"]}', 'json');
+    expect(brackets()).toEqual(['{', '}']);
+    select(6);
+    expect(brackets()).toEqual(['[', ']']);
+    // After the closing one; the bracket inside the string is text.
+    select(14);
+    expect(brackets()).toEqual(['{', '}']);
+    select(3);
+    expect(brackets()).toEqual([]);
+  });
+
+  it('marks no bracket without a partner, and none in a text that is not data', () => {
+    editor.open('[1', 'json');
+    expect(brackets()).toEqual([]);
+    editor.open('[1]', 'yaml');
+    expect(brackets()).toEqual(['[', ']']);
+    editor.setLanguage('sql');
+    expect(brackets()).toEqual([]);
+  });
+
+  it('marks the syntax error and its line number until there is none', () => {
+    editor.open('{\n  "a": nope\n}', 'json');
+    editor.setProblem(9);
+    expect(problems()).toEqual(['nope']);
+    expect(problemLines()).toEqual(['2']);
+    editor.setProblem(null);
+    expect(problems()).toEqual([]);
+    expect(problemLines()).toEqual([]);
+  });
+
+  it('marks the last character of the line for an error at its end, and nothing in an empty text', () => {
+    editor.open('[1,', 'json');
+    editor.setProblem(3);
+    expect(problems()).toEqual([',']);
+    editor.open('', 'json');
+    editor.setProblem(0);
+    expect(problems()).toEqual([]);
+    expect(problemLines()).toEqual(['1']);
+  });
+
+  it('keeps the error on its text while it is typed above, and within a text that got shorter', () => {
+    editor.open('{\n  "a": nope\n}', 'json');
+    editor.setProblem(9);
+    editor.replaceSelection('\n\n');
+    expect(problems()).toEqual(['nope']);
+    expect(problemLines()).toEqual(['4']);
+    editor.replaceText('{');
+    expect(problemLines()).toEqual(['1']);
+  });
+
+  it('goes to a place with the keyboard, or points to its line without', () => {
+    editor.open('{\n  "a": 1\n}', 'json');
+    editor.pointTo(4);
+    expect(editor.caretOffset).toBe(4);
+    expect(document.activeElement).toBe(document.body);
+    expect(editor.field.classList.contains('is-pointed')).toBe(true);
+
+    editor.goTo(4, 7);
+    expect(document.activeElement).toBe(editor.field);
+    expect(editor.field.classList.contains('is-pointed')).toBe(false);
+    expect(editor.selectedText).toBe('"a"');
+  });
+
+  it('tells where the caret is when it moves, and when another text is opened', () => {
+    const offsets: number[] = [];
+    editor.onCaretOffset = (offset) => offsets.push(offset);
+    editor.open('[1]', 'json');
+    select(2);
+    editor.replaceSelection('0');
+    expect(offsets).toEqual([0, 2, 3]);
   });
 });
 

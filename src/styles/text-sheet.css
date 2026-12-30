@@ -73,7 +73,7 @@
 }
 
 /* ---------- Worksheet source editors (`src/ui/source/editor.ts`) ----------
-   The Markdown/JSON/YAML/text worksheets are edited as documents, so their
+   A Markdown worksheet's text is edited as a document, so its
    textarea is drawn as an editing surface filling the sheet area rather than
    as a form field: no box, resize grip or focus ring, tab stops of four
    columns, and roomier lines. */
@@ -104,14 +104,6 @@
     outline: var(--focus-width) solid var(--focus-ring);
     outline-offset: var(--focus-inset);
   }
-}
-
-/* JSON and YAML are code: indentation must line up, so they use the design
-   system's fixed-pitch code face (system fonts only — the app stays
-   offline). */
-.json-sheet-source.source-editor,
-.yaml-sheet-source.source-editor {
-  font-family: var(--text-sheet-font, var(--font-code));
 }
 
 /* Wrap off (Alt+Z): each line stays on one line and scrolls sideways. */

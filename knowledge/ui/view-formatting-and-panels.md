@@ -12,8 +12,9 @@ sources:
   - resource: ../../design-system/docs/decisions.md
   - resource: ../../src/app/scene.ts
   - resource: ../../src/app/prefs/toolbar.ts
-  - resource: ../../src/ui/source/code-layer.ts
   - resource: ../../src/ui/source/code-editor.ts
+  - resource: ../../src/ui/source/line-reader.ts
+  - resource: ../../src/ui/source/data-marks.ts
   - resource: ../../src/ui/data-tree-view.ts
   - resource: ../../src/core/clean-up.ts
   - resource: ../../src/app/commands/clean-up.ts
@@ -752,37 +753,31 @@ Format Document; a locked sheet still allows the file setting, which is not
 an edit of its text. Edit as Table is for a `.json` file only
 ([JSON arrays as tables](../domains/csv-preservation-guarantee.md#json-arrays-as-tables)).
 
-**Their editor is a code editor** (design system D-60): one scrolling box
-holds the textarea over a layer that draws the same text coloured by kind
-(`src/ui/source/code-layer.ts`, tokens from `src/core/source/data-syntax.ts`),
-with a line-number gutter sized to the digits (wrapped continuation rows
-carry no number), a band on the caret's line and a box on the bracket pair
-at the caret while the editor has focus, and the first syntax error's line
-number in the danger colours with a wavy line under the error. The
-textarea's own text is transparent and only its caret and selection show,
-except while an IME composes, when its text shows and the colours go. Only
-the lines an edit changed are redrawn (and those below whose state it
-changed, such as an opened quote), and only the lines near the view are laid
-out (`src/ui/source/line-blocks.ts`, which must keep the drawn text exactly
-as tall as the textarea's); above 256 KB the text is drawn without
-colours and above 1 MB the textarea goes back to plain. Enter indents the
-new line by the structure (`newlineForData`, `src/core/text-editing.ts`).
-Under the hybrid theme the editor follows the dark shell, so the syntax
-colours take the dark palette inside it (`src/styles/source-code.css`).
+**JSON, YAML and text sheets share a code editor** (design system D-60), made
+with CodeMirror 6 (`src/ui/source/code-editor.ts`; why:
+[code-editor-component.md](../decisions/code-editor-component.md)): text
+coloured by kind, line numbers (a wrapped line's further rows carry none), and
+a band on the caret's line while the editor has the keyboard. A text sheet is
+coloured when the file's name tells a language
+(`src/core/source/code-language.ts`). Only the lines near the view are drawn,
+read and coloured, so the length does not matter. `src/ui/source/line-reader.ts`
+reads them, with the tokens of `src/core/source/data-syntax.ts` and
+`src/core/source/code-syntax.ts` (which the Markdown preview's code blocks use
+too), and keeps what each line leaves open for the next. Past 20,000 lines not
+read yet it starts 500 lines above the view, so a comment or string opened
+before that is missed.
 
-The **text worksheet looks the same, and is made with CodeMirror 6**
-(`src/ui/source/code-editor.ts`, hosted by `src/ui/text-sheet.ts`; why:
-[code-editor-component.md](../decisions/code-editor-component.md)): line
-numbers and the band for any text of any length, and the colours when the
-file's name tells a language (`src/core/source/code-language.ts`, tokens from
-`src/core/source/code-syntax.ts`, which the Markdown preview's code blocks
-use too). Only the lines near the view are drawn and coloured; past 20,000
-lines not read yet, colouring starts 500 lines above the view, so a comment
-opened before that is missed. It has no bracket pair, error mark or line under
-the editor, and Enter keeps the indentation of the line above. A protected
-text takes the keyboard but is not editable, so its caret moves and it can be
-copied, and a phone's keyboard stays down. The text is in a shadow root: the
-look is in `src/styles/code-editor.css`, not in the page's stylesheet.
+A JSON or YAML text also has a box on the bracket pair at the caret (a partner
+more than 256 K characters away is not looked for), and the first syntax
+error's line number in the danger colours with a wavy line under the error
+(`src/ui/source/data-marks.ts`). There Enter indents the new line by the
+structure (`newlineForData`, `src/core/text-editing.ts`); in a text sheet it
+keeps the indentation of the line above. A protected text takes the keyboard
+but is not editable, so its caret moves and it can be copied, and a phone's
+keyboard stays down. The text is in a shadow root: its look is in
+`src/styles/code-editor.css`, not in the page's stylesheet. Under the hybrid
+theme the editor follows the dark shell, so the syntax colours take the dark
+palette inside it (`src/styles/source-code.css`).
 
 The line under the editor (`src/ui/source/problem-bar.ts`) shows only while
 the check finds an error, with a Go to Error chip (design system D-100); a

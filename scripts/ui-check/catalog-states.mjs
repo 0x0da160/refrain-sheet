@@ -11,6 +11,7 @@
 //   app.openAllActions()       the phone: open All Actions from the bottom action bar
 //   app.select(r0, c0, r1, c1) select cells (rows and columns count from 0)
 //   app.cell(r, c)             the locator of a cell
+//   app.sourceText(doc)        the locator of a Markdown, JSON, YAML or text sheet's text
 //   app.rightClick(target)     open a context menu on a selector or locator
 //   app.click(target)          click a selector or locator
 //   app.press(keys), app.type(text), app.paste(text)
@@ -577,7 +578,7 @@ export const STATES = [
     doc: 'json',
     typing: true,
     act: async (app) => {
-      await app.page.locator('#json-sheet-source').fill('{\n  "region": "North",\n  "units" 12\n}\n');
+      await app.sourceText('json').fill('{\n  "region": "North",\n  "units" 12\n}\n');
       await app.toolbar('source.checkSyntax');
     },
   },

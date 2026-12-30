@@ -6,7 +6,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import {
-  matchBracket,
+  partnerOf,
   tokenizeData,
   tokenizeDataLine,
   START_STATE,
@@ -285,32 +285,25 @@ describe('YAML tokens', () => {
   });
 });
 
-describe('matchBracket', () => {
-  const brackets: DataBracket[] = [
-    { offset: 0, char: '{' },
-    { offset: 5, char: '[' },
-    { offset: 9, char: ']' },
-    { offset: 12, char: '}' },
-  ];
+describe('partnerOf', () => {
+  // {  [ ]  [ {} ] }
+  const brackets: DataBracket[] = [...'{[][{}]}'].map((char, offset) => ({
+    offset,
+    char: char as DataBracket['char'],
+  }));
+  const partner = (at: number): number | null => {
+    const others = '{['.includes(brackets[at].char)
+      ? brackets.slice(at + 1)
+      : brackets.slice(0, at).reverse();
+    return partnerOf(brackets[at], others);
+  };
 
-  it('pairs the bracket after the caret first, then the one before it', () => {
-    expect(matchBracket(brackets, 0)).toEqual({ at: 0, partner: 12 });
-    expect(matchBracket(brackets, 13)).toEqual({ at: 12, partner: 0 });
-    expect(matchBracket(brackets, 6)).toEqual({ at: 5, partner: 9 });
-    expect(matchBracket(brackets, 9)).toEqual({ at: 9, partner: 5 });
+  it('pairs each bracket with the one that ends or begins it, past those nested between', () => {
+    expect(brackets.map((_, at) => partner(at))).toEqual([7, 2, 1, 6, 5, 4, 3, 0]);
   });
 
-  it('finds no pair away from a bracket, or for an unbalanced or mismatched one', () => {
-    expect(matchBracket(brackets, 3)).toBeNull();
-    expect(matchBracket([{ offset: 0, char: '{' }], 0)).toBeNull();
-    expect(
-      matchBracket(
-        [
-          { offset: 0, char: '{' },
-          { offset: 1, char: ']' },
-        ],
-        0,
-      ),
-    ).toBeNull();
+  it('finds none for a bracket that is alone, or ended by the other kind', () => {
+    expect(partnerOf({ offset: 0, char: '{' }, [])).toBeNull();
+    expect(partnerOf({ offset: 0, char: '{' }, [{ offset: 1, char: ']' }])).toBeNull();
   });
 });

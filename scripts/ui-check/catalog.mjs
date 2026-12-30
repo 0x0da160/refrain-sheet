@@ -369,7 +369,7 @@ async function openDoc(app, doc) {
   // (the toolbar's Markdown Text and Formatted buttons).
   const mode = (id) => press(page.locator(`.app-toolbar [data-command="${id}"]`));
   if (doc === 'markdown') await mode('markdown.source');
-  await page.locator(`#${doc}-sheet-source`).fill(SAMPLE_TEXT[doc]);
+  await app.sourceText(doc).fill(SAMPLE_TEXT[doc]);
   if (doc === 'markdown') await mode('markdown.formatted');
   await settle(page, 300);
 }

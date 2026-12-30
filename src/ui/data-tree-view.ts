@@ -53,7 +53,7 @@ export interface DataTreeTarget {
   readonly keyTo: number | null;
 }
 
-/** A plain value's colour: the editor's syntax colours (`source-code.css`), so both read alike. */
+/** A plain value's colour: the editor's syntax colours (`syntax.css`), so both read alike. */
 const VALUE_CLASS: Record<string, string> = {
   string: 'syn-string',
   number: 'syn-number',
@@ -115,6 +115,8 @@ export class DataTreeView {
   /** Rows the reader opened (true) or closed (false), by path. */
   private readonly chosen = new Map<string, boolean>();
   private readonly rows = new WeakMap<HTMLElement, RowInfo>();
+  /** Puts the next rows in a Show More button's place, and gives the first of them. */
+  private readonly nextPages = new WeakMap<HTMLElement, () => HTMLElement | undefined>();
   /** The roots on show, to open everything or follow the caret. */
   private roots: readonly DataTreeRoot[] = [];
   /** Whether a tree is showing, to keep while the text has an error. */
@@ -237,11 +239,13 @@ export class DataTreeView {
         label: rest > PAGE ? t('dataTree.showMore', { n: PAGE, rest }) : t('dataTree.showRest', { n: rest }),
         className: 'data-tree-more',
       });
-      more.addEventListener('click', () => {
+      const showNext = (): HTMLElement | undefined => {
         const next = this.rowsFor(children, root, path, depth, end);
         more.replaceWith(...next);
-        next[0]?.focus();
-      });
+        return next[0];
+      };
+      this.nextPages.set(more, showNext);
+      more.addEventListener('click', () => showNext()?.focus());
       rows.push(more);
     }
     return rows;
@@ -414,7 +418,10 @@ export class DataTreeView {
     return item;
   }
 
-  /** The row `key` directly in `level`, pressing Show More until it is built. */
+  /**
+   * The row `key` directly in `level`, with as many more pages as it takes. The
+   * keyboard stays where it is: the tree may be following the caret in the text.
+   */
   private findRow(level: HTMLElement, key: string): HTMLElement | null {
     for (;;) {
       const found = Array.from(level.children).find(
@@ -423,11 +430,11 @@ export class DataTreeView {
       if (found) {
         return found;
       }
-      const more = level.querySelector<HTMLButtonElement>(':scope > .data-tree-more');
+      const more = level.querySelector<HTMLElement>(':scope > .data-tree-more');
       if (!more) {
         return null;
       }
-      more.click();
+      this.nextPages.get(more)?.();
     }
   }
 

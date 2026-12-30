@@ -41,6 +41,7 @@ import {
   type CaretPosition,
   type TextEdit,
 } from '../../core/text-editing';
+import { lineEndingsOnSave, type TextFileFormat } from '../../core/interchange/text-file';
 import styles from '../../styles/code-editor.css?inline';
 import { isCoarsePointer } from '../../app/phone-layout';
 import { el } from '../dom';
@@ -48,6 +49,8 @@ import type { TextRange } from '../find/marks';
 import { codeColors } from './code-colors';
 import { dataMarks, setProblem } from './data-marks';
 import { foundMarks, setFound } from './found-marks';
+import { invisibleMarks } from './invisible-marks';
+import { lineEndingGutter, setLineEndings } from './line-ending-gutter';
 import { lineReader, setSourceLanguage, type SourceLanguage } from './line-reader';
 import type { SourceSurface } from './surface';
 
@@ -104,9 +107,14 @@ export class CodeEditor implements SourceSurface {
   onCaretOffset: ((offset: number) => void) | null = null;
   private readonly editing = new Compartment();
   private readonly wrapping = new Compartment();
+  private readonly blanks = new Compartment();
+  private readonly endings = new Compartment();
   private readonly undoing = new Compartment();
   private locked = false;
   private wrap = true;
+  private invisibles = false;
+  /** What the line endings on show were worked out from. */
+  private endingsFrom: { readonly doc: EditorState['doc']; readonly file: TextFileFormat } | null = null;
   private language: SourceLanguage | null = null;
   /** The text as one string, made when it is asked for: joining a long one takes a while. */
   private joined: { readonly doc: EditorState['doc']; readonly text: string } | null = null;
@@ -135,6 +143,7 @@ export class CodeEditor implements SourceSurface {
       doc,
       extensions: [
         lineNumbers(),
+        this.endings.of([]),
         highlightActiveLineGutter(),
         highlightActiveLine(),
         drawSelection(),
@@ -147,6 +156,7 @@ export class CodeEditor implements SourceSurface {
         this.undoing.of(history()),
         this.editing.of(this.editable()),
         this.wrapping.of(this.wrapped()),
+        this.blanks.of(this.marked()),
         EditorView.contentAttributes.of({
           'aria-label': this.options.label,
           autocapitalize: 'off',
@@ -195,6 +205,10 @@ export class CodeEditor implements SourceSurface {
 
   private wrapped(): Extension {
     return this.wrap ? EditorView.lineWrapping : [];
+  }
+
+  private marked(): Extension {
+    return this.invisibles ? invisibleMarks : [];
   }
 
   /** Tells the page of a change, as a textarea does. */
@@ -299,6 +313,7 @@ export class CodeEditor implements SourceSurface {
   /** Show another worksheet's text, coloured by `language`, from its start. */
   open(text: string, language: SourceLanguage | null): void {
     this.language = null;
+    this.endingsFrom = null;
     this.view.setState(this.newState(text));
     this.view.scrollDOM.scrollTo?.(0, 0);
     this.setLanguage(language);
@@ -402,6 +417,36 @@ export class CodeEditor implements SourceSurface {
     }
     // The font or the zoom may have changed with it, and so how tall the lines are.
     this.view.requestMeasure();
+  }
+
+  /** Mark the characters that cannot be seen (`invisible-marks.ts`), or not. */
+  setInvisibles(shown: boolean): void {
+    if (shown !== this.invisibles) {
+      this.invisibles = shown;
+      this.view.dispatch({ effects: this.blanks.reconfigure(this.marked()) });
+    }
+  }
+
+  /** Show how each line ends in `file`, as a save would write it, or no longer (null). */
+  setLineEndings(file: TextFileFormat | null): void {
+    const { doc } = this.view.state;
+    const before = this.endingsFrom;
+    if (!file) {
+      if (before) {
+        this.endingsFrom = null;
+        this.view.dispatch({ effects: this.endings.reconfigure([]) });
+      }
+      return;
+    }
+    if (before?.doc === doc && before.file === file) {
+      return;
+    }
+    if (!before) {
+      this.view.dispatch({ effects: this.endings.reconfigure(lineEndingGutter) });
+    }
+    this.endingsFrom = { doc, file };
+    const each = lineEndingsOnSave(this.text, file);
+    this.view.dispatch({ effects: setLineEndings.of({ each, usual: file.lineEnding }) });
   }
 
   // ----- Cut, Copy and Paste from the toolbar and the menus -----

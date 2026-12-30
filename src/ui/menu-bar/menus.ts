@@ -228,16 +228,12 @@ function viewMenu(checks: MenuChecks): MenuDef {
         shortcut: 'Alt+Z',
         checked: checks.wrap,
       },
+      { labelKey: 'menu.view.invisibles', command: 'view.invisibles', checked: checks.invisibles },
       'separator',
       { labelKey: 'menu.markdown', submenu: markdownViewItems(checks) },
       { labelKey: 'menu.view.preview', command: 'view.preview', checked: () => checks.preview?.() ?? false },
       'separator',
       { labelKey: 'menu.view.bars', submenu: barItems(checks) },
-      {
-        labelKey: 'menu.view.sheetTabsVertical',
-        command: 'view.sheetTabsVertical',
-        checked: checks.sheetTabsVertical,
-      },
       { labelKey: 'menu.view.commentsPanel', command: 'view.commentsPanel' },
       // Menu only: F11 stays the browser's own full screen, which a page
       // cannot reliably take over in every browser.

@@ -205,10 +205,10 @@ describe('menus by what they act on (design system D-54)', () => {
       '▸ menu.view.freeze',
       '▸ menu.view.hiddenLines',
       'view.wrap',
+      'view.invisibles',
       '▸ menu.markdown',
       'view.preview',
       '▸ menu.view.bars',
-      'view.sheetTabsVertical',
       'view.commentsPanel',
       'view.fullscreen',
     ]);
@@ -244,6 +244,7 @@ describe('menus by what they act on (design system D-54)', () => {
     ]);
     expect(commandsIn(submenuOf(view, 'menu.view.bars'))).toEqual([
       'view.toolbar',
+      'view.sheetTabsVertical',
       'view.customizeToolbar',
       'view.customizeStatusBar',
     ]);

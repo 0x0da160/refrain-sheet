@@ -307,6 +307,22 @@ export function setTypeColors(on: boolean): void {
   safeStorageSet(TYPE_COLORS_KEY, on ? '1' : '0');
 }
 
+const INVISIBLES_KEY = 'refrain-csv-html.invisibles';
+
+/**
+ * Whether the invisible characters of a text (tabs, full-width spaces, blanks
+ * at line ends, line endings that differ) are marked (off by default). A way to
+ * look at a text, so it is a choice of this browser and never written into a file.
+ */
+export function getInvisiblesShown(): boolean {
+  return safeStorageGet(INVISIBLES_KEY) === '1';
+}
+
+/** Persist whether invisible characters are marked. */
+export function setInvisiblesShown(shown: boolean): void {
+  safeStorageSet(INVISIBLES_KEY, shown ? '1' : '0');
+}
+
 const SHEET_TABS_WIDTH_KEY = 'refrain-csv-html.sheetTabsWidth';
 
 /** The standard, narrowest and widest width of the sheet list down the left side, in CSS pixels. */

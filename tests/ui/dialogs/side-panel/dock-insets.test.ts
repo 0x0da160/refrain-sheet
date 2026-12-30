@@ -177,7 +177,7 @@ describe('side panel dock insets and app-edge reservation', () => {
 
   it('a worksheet tab strip standing beside the grid takes no bottom inset and follows the reservation', async () => {
     const { app, footRow } = mountAppShell();
-    // View > Sheet Tabs on the Left: foot-row.css gives the row no box of its own.
+    // Sheet Tabs on the Left: foot-row.css gives the row no box of its own.
     footRow.style.display = 'contents';
     stubHeight(footRow, 0);
     const promise = new Dialogs().chooseFilter(filterInput());

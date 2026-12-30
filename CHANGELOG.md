@@ -69,9 +69,13 @@ really is internal, rather than inventing an entry to satisfy it.
   - ja: テキスト・Markdown・JSON・YAMLのファイルでも、CSVファイルと同じように、改行コードが混在しているときと、読み取れない文字があるときに、ステータスバーで知らせます。
 - **Edit > Find and Replace > Go to Line…** goes to a line of a text, Markdown, JSON or YAML file by its number, in a protected file too. Ctrl+G opens it there. On a sheet with cells, Ctrl+G opens Go to Cell as before.
   - ja: **「編集 > 検索と置換 > 行に移動…」** で、テキスト・Markdown・JSON・YAMLのファイルの、指定した番号の行に移れます。保護されたファイルでも使えます。これらのファイルでは Ctrl+G で開きます。セルのあるシートでは、これまでどおり Ctrl+G で「セルに移動」が開きます。
+- **View > Show Invisible Characters** marks what cannot be seen in a text, Markdown, JSON or YAML file: full-width spaces, tabs, spaces at the end of a line, and characters such as a zero-width space, which show their name. When a file has mixed line endings, it also shows how each line ends, beside the line numbers. It changes nothing in the file.
+  - ja: **「表示 > 見えない文字を表示」** で、テキスト・Markdown・JSON・YAMLのファイルの、全角スペース、タブ、行末の空白に印を付けます。ゼロ幅スペースのように何も見えない文字は、名前で示します。改行コードが混在しているファイルでは、それぞれの行の改行コードを行番号の横に示します。ファイルの内容は変わりません。
 
 ### Changed
 
+- **Sheet Tabs on the Left** is in **View > Toolbar, Tabs & Status Bar** now.
+  - ja: **「シートタブを左に表示」** を、「表示 > ツールバー・タブ・ステータスバー」の中に移しました。
 - In **Go to Cell**, what you type replaces the cell shown at first, without deleting it before. In a text, Markdown, JSON or YAML document, which has no cells, the menu now shows it disabled.
   - ja: **「セルに移動」** で、最初に表示されているセル参照を消さなくても、そのまま入力すれば置き換わるようになりました。テキスト・Markdown・JSON・YAMLの文書にはセルがないので、メニューで選べないようにしました。
 - Long text, JSON and YAML files open quickly and take typing without a delay, even a log of many megabytes. They are edited in a new code editor, which draws only the lines near the view.

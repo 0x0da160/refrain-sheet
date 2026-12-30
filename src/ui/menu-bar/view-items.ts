@@ -72,11 +72,16 @@ export function gridLookItems(checks: MenuChecks): Array<MenuItemDef | 'separato
   ];
 }
 
-/** View > Toolbar & Status Bar: showing the toolbar and choosing what both bars hold. */
+/** View > Toolbar, Tabs & Status Bar: whether the toolbar shows, where the sheet tabs are, and what both bars hold. */
 export function barItems(checks: MenuChecks): Array<MenuItemDef | 'separator'> {
   return [
     { labelKey: 'menu.view.toolbar', command: 'view.toolbar', checked: checks.toolbar },
-    // The toggle has a check, so it is a group of its own (D-58).
+    {
+      labelKey: 'menu.view.sheetTabsVertical',
+      command: 'view.sheetTabsVertical',
+      checked: checks.sheetTabsVertical,
+    },
+    // The toggles have a check, so they are a group of their own (D-58).
     'separator',
     { labelKey: 'menu.view.customizeToolbar', command: 'view.customizeToolbar' },
     { labelKey: 'menu.view.customizeStatusBar', command: 'view.customizeStatusBar' },

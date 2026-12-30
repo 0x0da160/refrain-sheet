@@ -82,7 +82,7 @@ const BIT: Record<CharIssueKind, number> = {
 const REPLACEMENT_CHARACTER = 0xfffd;
 
 /** Characters that show as nothing or as a plain space (TAB, LF and CR are a cell's own). */
-function isInvisible(cp: number): boolean {
+export function isInvisible(cp: number): boolean {
   if (cp < 0x20) {
     return cp !== 0x09 && cp !== 0x0a && cp !== 0x0d;
   }

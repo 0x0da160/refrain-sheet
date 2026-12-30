@@ -4,8 +4,7 @@ import { isWorkbook } from '../../../core/editor-document';
 import { cellLabel, columnLabel, parseRef } from '../../../core/formula';
 import { t } from '../../i18n';
 import type { Tab } from '../../state';
-import type { TextLinesPort } from '../../ports/source-port';
-import { hasTab, sceneOf, withTab, type CommandContext, type CommandSpec } from './types';
+import { hasTab, linesOf, sceneOf, withTab, type CommandContext, type CommandSpec } from './types';
 
 /**
  * "Go to Cell…": jump the selection straight to any cell reference (e.g.
@@ -45,11 +44,6 @@ async function promptAndGoToCell(ctx: CommandContext, tab: Tab): Promise<void> {
   } else {
     ctx.parts.names.goTo(tab, answer);
   }
-}
-
-/** The lines of the text sheet in front, or null when there is none, or a Markdown one that shows no lines. */
-function linesOf(ctx: CommandContext): TextLinesPort | null {
-  return sceneOf(ctx.tab) === 'text' ? (ctx.commands.textLines?.() ?? null) : null;
 }
 
 /** Why Go to Line does not apply here, or null when no file is open. */

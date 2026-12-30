@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 import { describe, expect, it } from 'vitest';
 import { encodeText, type EncodingId } from '../../../src/core/csv/encoding';
-import { saveTextFile, textFileFormat } from '../../../src/core/interchange/text-file';
+import { lineEndingsOnSave, saveTextFile, textFileFormat } from '../../../src/core/interchange/text-file';
 
 const latin1 = (text: string): Uint8Array => Uint8Array.from(text, (char) => char.charCodeAt(0));
 const shown = (bytes: Uint8Array): string => String.fromCharCode(...bytes);
@@ -51,6 +51,15 @@ describe('saving an edited text file: line endings', () => {
     expect(format('a\r\nb\r\n')).toMatchObject({ lineEnding: 'crlf', mixedLineEndings: false });
     expect(format('a\rb\r')).toMatchObject({ lineEnding: 'cr', mixedLineEndings: false });
     expect(format('a')).toMatchObject({ lineEnding: 'lf', mixedLineEndings: false });
+  });
+
+  it('tells how each line will end before the file is written', () => {
+    const format = textFileFormat('text', 'shift_jis', latin1('a\r\n\x82\xa0\nc\r\n\rd'));
+    expect(lineEndingsOnSave(format.savedText, format)).toEqual(['crlf', 'lf', 'crlf', 'cr']);
+    expect(lineEndingsOnSave(format.savedText.replace('あ', 'あ\nい'), format)).toEqual([
+      ...['crlf', 'lf', 'lf', 'crlf', 'cr'],
+    ]);
+    expect(lineEndingsOnSave('a', format)).toEqual([]);
   });
 });
 

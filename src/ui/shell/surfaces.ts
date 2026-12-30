@@ -6,14 +6,15 @@
 import { ClipboardController } from '../../app/clipboard-controller';
 import type { Commands } from '../../app/commands';
 import type { SourceSheetPort } from '../../app/ports/source-port';
-import { getSheetTabsVertical, getSheetZoom, getTypeColors } from '../../app/settings';
-import type { AppState } from '../../app/state';
+import { getInvisiblesShown, getSheetTabsVertical, getSheetZoom, getTypeColors } from '../../app/settings';
+import type { AppState, Tab } from '../../app/state';
 import { isCoarsePointer } from '../../app/phone-layout';
 import { displayedSheetFont, resolveGridLook } from '../../app/state/view-layers';
 import { getMarkdownThemeId } from '../../app/markdown-theme';
 import { isSheetFontId, sheetFontCss } from '../../app/sheet-font';
 import { isCsv, isWorkbook } from '../../core/editor-document';
 import { validateDocument } from '../../core/csv/validation';
+import { textFileSource, type TextFileFormat } from '../../core/interchange/text-file';
 import { CompareView } from '../compare';
 import { CommentsPanel } from '../comments-panel';
 import { ValidationCheckPanel } from '../validation-check-panel';
@@ -488,6 +489,7 @@ function menuChecks(state: AppState, commands: Commands, markdown: MarkdownSheet
     preview: () =>
       markdown.active ? markdown.previewShown() : (sourceEditor(state, commands)?.previewShown() ?? false),
     wrap: () => state.wrapCells,
+    invisibles: () => getInvisiblesShown(),
     stickyFirstRow: () => state.stickyFirstRowShown,
     stickyFirstColumn: () => state.stickyFirstColumnShown,
     freezeAtSelection: () => state.activeTab?.freeze != null,
@@ -573,7 +575,13 @@ function createFormulaBar(state: AppState, commands: Commands, grid: Grid): Form
 function applyTextSheetDisplay(
   roots: readonly HTMLElement[],
   editor: SourceSurface,
-  display: { zoom: number; wrap: boolean; font: string | undefined } | null,
+  display: {
+    zoom: number;
+    wrap: boolean;
+    font: string | undefined;
+    /** The file it saves back to, when its lines end in more than one way. */
+    mixedFile: TextFileFormat | null;
+  } | null,
 ): void {
   const font = display?.font !== undefined && isSheetFontId(display.font) ? sheetFontCss(display.font) : '';
   for (const root of roots) {
@@ -587,13 +595,21 @@ function applyTextSheetDisplay(
   const wrap = display?.wrap ?? true;
   roots[0]?.classList.toggle('text-sheet-nowrap', !wrap);
   editor.setWrap(wrap);
+  editor.setInvisibles(getInvisiblesShown());
+  editor.setLineEndings(getInvisiblesShown() ? (display?.mixedFile ?? null) : null);
+}
+
+/** The text file `tab` saves back to, when its lines end in more than one way. */
+function mixedFileOf({ doc, textFile }: Tab): TextFileFormat | null {
+  return textFile?.mixedLineEndings && textFileSource(doc, textFile) !== null ? textFile : null;
 }
 
 type SourceSheetView = MarkdownSheetView | JsonSheetView | YamlSheetView | TextSheetView;
 
 /**
  * Ctrl/Cmd + mouse wheel zoom on the text worksheets' views; returns the
- * function that applies the active text worksheet's zoom, wrap and font.
+ * function that applies the active text worksheet's zoom, wrap and font, and
+ * whether invisible characters are marked.
  */
 function wireSourceSheetDisplay(
   state: AppState,
@@ -623,7 +639,14 @@ function wireSourceSheetDisplay(
       applyTextSheetDisplay(
         'panelElement' in view ? [view.element, view.panelElement] : [view.element],
         view.editor,
-        sheet && tab ? { zoom: tab.zoom, wrap: tab.wrapCells, font: sheet.displayFont } : null,
+        sheet && tab
+          ? {
+              zoom: tab.zoom,
+              wrap: tab.wrapCells,
+              font: sheet.displayFont,
+              mixedFile: view.active ? mixedFileOf(tab) : null,
+            }
+          : null,
       );
     }
   };

@@ -654,7 +654,7 @@ no tool moves when it goes. Every button is an icon alone, at every width
 a check mark instead); its tooltip, shortcut and pressed state come from the
 command's menu item, a divider separates commands from different menus, and
 an unavailable command is `aria-disabled` with its reason in the tooltip.
-View > Toolbar & Status Bar > Show Toolbar hides it; **View > Toolbar & Status Bar > Customize Toolbar…** (also its
+View > Toolbar, Tabs & Status Bar > Show Toolbar hides it; **View > Toolbar, Tabs & Status Bar > Customize Toolbar…** (also its
 trailing Customize Toolbar button) opens a dockable panel to reorder, remove and add
 commands, and Reset Toolbar restores the default set. Every change applies
 at once. The list and visibility are stored in this browser's `localStorage`
@@ -768,6 +768,21 @@ too), and keeps what each line leaves open for the next. Past 20,000 lines not
 read yet it starts 500 lines above the view, so a comment or string opened
 before that is missed.
 
+**View > Show Invisible Characters** (`view.invisibles`, a browser setting, off
+at first) marks what cannot be seen in any of these texts
+(`src/core/source/invisibles.ts`, `src/ui/source/invisible-marks.ts`): a
+full-width space gets a box, a tab an arrow to where it ends, a blank at the
+end of a line a dot, and a character that shows as nothing, or passes for a
+plain space, gives way to its short name (`NBSP`, `ZWSP`, `BOM`) or its code.
+The spaces between words stay unmarked, so that the few that matter stand
+out. The marks are drawn over the text: the text, what is copied and what is
+saved stay the same. The formatted view of a Markdown document has none.
+In a file whose lines end in more than one way, a column beside the line
+numbers says how each one ends (CRLF, LF or CR), the odd ones in bold
+(`src/ui/source/line-ending-gutter.ts`). It tells what a save would write
+(`lineEndingsOnSave`), so a line just added shows the ending it will get. A
+file with one kind of ending has no such column: the status bar says which.
+
 A JSON or YAML text also has a box on the bracket pair at the caret (a partner
 more than 256 K characters away is not looked for), and the first syntax
 error's line number in the danger colours with a wavy line under the error
@@ -869,7 +884,7 @@ version is otherwise only on the home screen and in Help > About, and alone in
 the bar when no file is open. Wherever it stands, pressing it opens Help >
 Release Notes (`src/ui/version-item.ts`, design system D-95).
 
-**View > Toolbar & Status Bar > Customize Status Bar…** (also a
+**View > Toolbar, Tabs & Status Bar > Customize Status Bar…** (also a
 right-click on the bar) places each information item — kind, format,
 filter, sort, rows × columns, formula count, edited cells, size, CSV
 engine, the selection's figure, and the selected cell — in the bar, in

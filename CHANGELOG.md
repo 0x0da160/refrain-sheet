@@ -51,6 +51,11 @@ really is internal, rather than inventing an entry to satisfy it.
 
 ## [Unreleased]
 
+### Fixed
+
+- The logotype on the home screen follows a theme chosen in Settings at once. Before, it kept the colours of the theme before it, so that the name could not be read after a change from light to dark or back.
+  - ja: 設定でテーマを変えると、ホーム画面のロゴの色もすぐに切り替わるようにしました。以前は変更前のテーマの色のまま残り、ライトとダークを切り替えるとロゴの文字が読めなくなっていました。
+
 ## [0.15.2] - 2026-12-30
 
 ### Added
@@ -121,8 +126,6 @@ really is internal, rather than inventing an entry to satisfy it.
 
 ### Fixed
 
-- The logotype on the home screen follows a theme chosen in Settings at once. Before, it kept the colours of the theme before it, so that the name could not be read after a change from light to dark or back.
-  - ja: 設定でテーマを変えると、ホーム画面のロゴの色もすぐに切り替わるようにしました。以前は変更前のテーマの色のまま残り、ライトとダークを切り替えるとロゴの文字が読めなくなっていました。
 - Saving a text, Markdown, JSON or YAML file changes only the lines you edited. Before, a file with mixed line endings got one kind throughout, and characters that could not be read were written back as `�`. Lines you did not touch now keep their bytes, also when they are moved.
   - ja: テキスト・Markdown・JSON・YAMLのファイルを保存しても、編集した行だけが変わるようにしました。以前は、改行コードが混在するファイルではすべて同じ改行コードになり、読み取れない文字は `�` として書き込まれていました。これからは、触っていない行は、移動したときも元のバイト列のまま残ります。
 - In a long JSON or YAML file, the keyboard stays in the text while the preview follows the cursor. Before, it could go to the preview when you stopped typing past the 100th item of a list, and what you typed next was lost.

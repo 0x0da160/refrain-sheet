@@ -7,9 +7,9 @@
  * panel never covers the grid.
  */
 import { Maximize2, PanelBottom, PanelLeft, PanelRight, PanelTop, X, type IconNode } from 'lucide';
-import { SAME_PRESS_MS } from '../../app/commands';
 import { isPhonePortrait, isTouchPortrait } from '../../app/phone-layout';
 import { bottomChromeInset, topChromeInset } from './dock-chrome';
+import { isSamePress, noteOpening } from './same-press';
 import { ContextMenu, type ContextMenuEntry } from '../context-menu';
 import { el, focusOnOpen } from '../dom';
 import { makeEdgeResizable, type EdgeResizeAxis } from '../drag-resize';
@@ -673,22 +673,6 @@ export interface SidePanelOptions<T> {
   key?: string;
 }
 
-/** What each open panel was asked for as, and when. */
-const openings = new WeakMap<HTMLElement, { title: string; at: number }>();
-
-/**
- * The open panel a request for one with `title` and `key` is for: the one with
- * that key, or one the same press has just opened, as a double click asks for
- * it twice. Undefined for a new one.
- */
-function panelAskedForAgain({ title, key }: { title: string; key?: string }): HTMLElement | undefined {
-  return openSidePanels.find((panel) => {
-    const opening = openings.get(panel);
-    const isSamePress = opening?.title === title && performance.now() - opening.at < SAME_PRESS_MS;
-    return panel.isConnected && (isSamePress || (key !== undefined && panel.dataset.panelKey === key));
-  });
-}
-
 /**
  * A dockable, resizable panel with the same `.dialog-title`/`.dialog-body`/
  * `.dialog-buttons` structure/CSS as `openDialog`, but anchored to an edge of
@@ -707,7 +691,10 @@ function panelAskedForAgain({ title, key }: { title: string; key?: string }): HT
  * panel can close it as a side effect.
  */
 export function openSidePanel<T>(options: SidePanelOptions<T>, build: SidePanelBuilder<T>): Promise<T> {
-  const open = panelAskedForAgain(options);
+  const { title, key } = options;
+  const open = openSidePanels.find(
+    (panel) => panel.isConnected && (isSamePress(panel, title) || (key && panel.dataset.panelKey === key)),
+  );
   if (open) {
     applySidePanelPosition(open, dockedPosition, dockedSize);
     focusOnOpen(open, open.querySelector<HTMLElement>('[data-autofocus]') ?? open);
@@ -753,15 +740,10 @@ export function openSidePanel<T>(options: SidePanelOptions<T>, build: SidePanelB
     }
 
     const { onApply } = options;
-    const applyWhileOpen = onApply && oneAtATime(async (value: NonNullable<T>) => onApply(value));
+    const take = onApply ? oneAtATime(async (value: NonNullable<T>) => onApply(value)) : finish;
     const apply = (value: NonNullable<T>): void => {
-      if (settled) {
-        return;
-      }
-      if (applyWhileOpen) {
-        applyWhileOpen(value);
-      } else {
-        finish(value);
+      if (!settled) {
+        take(value);
       }
     };
 
@@ -780,7 +762,7 @@ export function openSidePanel<T>(options: SidePanelOptions<T>, build: SidePanelB
       panel.tabIndex = -1;
     }
     document.body.append(panel);
-    openings.set(panel, { title: options.title, at: performance.now() });
+    noteOpening(panel, options.title);
     // Docked once built, so a stack of open panels can measure its title bar.
     const initialPlacement = currentSidePanelPlacement();
     applySidePanelPosition(panel, initialPlacement.position, initialPlacement.size);

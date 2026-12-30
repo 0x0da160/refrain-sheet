@@ -37,7 +37,11 @@ into `docs/changelog/<MAJOR.MINOR>.md` (see "Older versions" at the end);
 were cut after the fact, from the `Unreleased` section as it stood at each
 release tag, and earlier ones were reconstructed from the merged pull
 request and tag history — a best-effort backfill rather than something
-written at release time.
+written at release time. For v0.1.0 through v0.6.1, the archives cover every
+tag, including the distribution-only v0.2.3. Dates are the tagged commits'
+committer dates in their recorded time zones. Each version links to the initial
+source or the changes since the preceding tag; early commits with no useful
+message were checked against the code, tests and documentation at each tag.
 
 CI enforces the per-pull-request half: a pull request that changes `src/` or
 `wasm/src/` fails unless it also changes this file. Because "touched `src/`"
@@ -294,4 +298,9 @@ Earlier series are archived, unchanged, one file per minor version:
 [0.9.x](docs/changelog/0.9.md) ·
 [0.8.x](docs/changelog/0.8.md) ·
 [0.7.x](docs/changelog/0.7.md) ·
-[0.6.x](docs/changelog/0.6.md).
+[0.6.x](docs/changelog/0.6.md) ·
+[0.5.x](docs/changelog/0.5.md) ·
+[0.4.x](docs/changelog/0.4.md) ·
+[0.3.x](docs/changelog/0.3.md) ·
+[0.2.x](docs/changelog/0.2.md) ·
+[0.1.x](docs/changelog/0.1.md).

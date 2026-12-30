@@ -25,7 +25,15 @@ export type RowDeletionCheck =
   | { ok: true; records: Uint32Array }
   | { ok: false; reason: 'empty' | 'out-of-range' | 'all-rows' | 'line-ending-fusion' | 'new-bom' };
 
-/** Why `bytes` without the records flagged in `deleted` would read as other rows than the ones that remain, or null. */
+/** The flag of a record that is asked to be deleted, next to 1 for one that already is. */
+export const TO_DELETE = 2;
+
+/**
+ * Why `bytes` without the records flagged in `deleted` would read as other rows
+ * than the ones that remain, or null. Line endings that meet without a record
+ * flagged {@link TO_DELETE} between them are no reason: Undo past a save brought
+ * them together, and a save sees to it (`emptyLinesNeedingQuotes` in `serializer.ts`).
+ */
 export function deletionProblem(
   bytes: Uint8Array,
   hasBom: boolean,
@@ -34,16 +42,21 @@ export function deletionProblem(
 ): 'line-ending-fusion' | 'new-bom' | null {
   let first = -1;
   let prev = -1;
+  let opens = false;
   for (let record = 0; record < deleted.length; record++) {
-    if (deleted[record] !== 0) continue;
+    if (deleted[record] !== 0) {
+      opens ||= deleted[record] === TO_DELETE;
+      continue;
+    }
     if (first < 0) first = record;
-    if (prev >= 0 && record > prev + 1) {
+    if (prev >= 0 && opens) {
       const before = spanOf(prev);
       const start = spanOf(record).start;
       if (before.termEnd - before.termStart === 1 && bytes[before.termStart] === CR && bytes[start] === LF) {
         return 'line-ending-fusion';
       }
     }
+    opens = false;
     prev = record;
   }
   if (first > 0 && !hasBom) {

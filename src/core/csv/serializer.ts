@@ -95,6 +95,30 @@ function emptyRowNeedsQuotes(doc: LosslessDocument, row: number, options: SaveOp
   );
 }
 
+/**
+ * The rows without an edit that need `""` all the same. Undo past a save can
+ * bring back a row that ends in a lone CR in front of an empty line ending in
+ * LF, while the rows between the two, which an earlier save left out, stay out.
+ * A deletion that would bring the two together is refused (`deletionProblem`).
+ */
+function emptyLinesNeedingQuotes(doc: LosslessDocument, options: SaveOptions): Set<number> {
+  const rows = new Set<number>();
+  const deletedSince = doc.deletedRecords();
+  let at = 0;
+  doc.leftOutRecords().forEach((record, i) => {
+    if (record === deletedSince[at]) {
+      at += 1;
+      return;
+    }
+    const row = record - i; // The first one after `record` that shows, or none.
+    const span = doc.recordSpan(row);
+    if (span && span.start === span.end && !doc.isEdited(row, 0) && emptyRowNeedsQuotes(doc, row, options)) {
+      rows.add(row);
+    }
+  });
+  return rows;
+}
+
 /** How many UTF-8 BOMs follow one another in the table bytes from `at`, up to `end`. */
 function bomsAt(bytes: Uint8Array, at: number, end = bytes.length): number {
   let n = 0;
@@ -417,6 +441,12 @@ function serializePatched(doc: LosslessDocument, options: SaveOptions, allowNcr:
     return { ok: false, unrepresentable };
   }
 
+  const quoted = emptyLinesNeedingQuotes(doc, options);
+  for (const row of quoted) {
+    const { start, end } = doc.recordSpan(row)!;
+    replacements.push({ start, end, bytes: QUOTED_EMPTY });
+  }
+
   if (options.lineEnding !== 'keep') {
     addLineEndingReplacements(replacements, doc, LINE_ENDING_BYTES[options.lineEnding], dropLast);
   }
@@ -428,7 +458,7 @@ function serializePatched(doc: LosslessDocument, options: SaveOptions, allowNcr:
   if (doc.leavesRowsOut) {
     const bomBytes =
       options.bom === 'remove' ? 0 : options.bom === 'add' && encoding === 'utf-8' ? 3 : doc.bomLength;
-    const written = new Set(edits.map((edit) => edit.row));
+    const written = new Set([...edits.map((edit) => edit.row), ...quoted]);
     if (rewriteFirst) {
       written.add(0);
     }
@@ -501,6 +531,7 @@ function serializeReencoded(
   const ncrReplacements: NcrCellReport[] = [];
   const parts: string[] = [];
   const dropLast = doc.dropsLastLineEnding;
+  const quoted = emptyLinesNeedingQuotes(doc, options);
 
   for (let r = 0; r < doc.rowCount; r++) {
     const record = doc.recordSpan(r);
@@ -524,7 +555,7 @@ function serializeReencoded(
       // row that had bytes an empty line.
       if (
         text === '' &&
-        (doc.isEdited(r, c) || field.end > field.start) &&
+        (doc.isEdited(r, c) || field.end > field.start || quoted.has(r)) &&
         emptyRowNeedsQuotes(doc, r, options)
       ) {
         text = '""';

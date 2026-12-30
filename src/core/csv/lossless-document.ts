@@ -25,7 +25,7 @@ import {
 import { countLeadingNoteRows } from './leading-notes';
 import { readRecords, type JsonlEdit, type JsonlProblem, type JsonlTable } from './jsonl';
 import { ReplacedFields } from './replaced-fields';
-import { deletedRanges, deletionProblem, type RowDeletionCheck } from './row-deletion';
+import { deletedRanges, deletionProblem, TO_DELETE, type RowDeletionCheck } from './row-deletion';
 import { RowOverlay } from './row-overlay';
 import { TableProblems } from './table-problems';
 import { utf16ToTableBytes } from './utf16';
@@ -720,7 +720,7 @@ export class LosslessDocument {
       }
       const record = this.rows.recordOf(row);
       if (combined[record] === 0) {
-        combined[record] = 1;
+        combined[record] = TO_DELETE;
         picked.push(record);
       }
     }

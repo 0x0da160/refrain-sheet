@@ -130,6 +130,14 @@ the BOM and the line endings are not part of the history. After a save that
 changed the encoding or the BOM, a value from before it is written anew, as an
 edited one is, since its old bytes would be wrong in the file as it is now.
 
+Going back only part of the way can bring together two rows that never met in a
+file: a row ending in a lone CR, brought back by Undo, and an emptied row ending
+in LF, while the rows between the two stay deleted. The emptied row is then
+written as `""`, as it would be after an edit (`emptyLinesNeedingQuotes` in
+`serializer.ts`), since the two line endings would read as one CRLF. Other rows
+can still be deleted: a deletion is refused only for line endings that it brings
+together itself.
+
 `tests/app/state/undo-past-save.test.ts` tries random edits, deletions, saves,
 undos and redos, and compares both what is shown and what is written with a
 model that keeps every state.

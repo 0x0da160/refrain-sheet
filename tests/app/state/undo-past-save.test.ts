@@ -164,6 +164,22 @@ describe('undo past a save of a CSV file', () => {
     expect([book.now, book.undo().now, book.doc.encoding]).toEqual(['a,い\n', 'a,あ\n', 'utf-8']);
   });
 
+  it('writes the file when Undo brings a row that ends in a lone CR back in front of an emptied one', () => {
+    // Without the quotes, the CR and the LF of the emptied row would read as one line ending.
+    const back = (): Open => open('\r\r\na\nb\n').deleteRow(1).edit(1, 0, '').deleteRow(0).save().undo();
+    const book = back();
+    expect([rowsOf(book.doc), book.now]).toEqual([[[''], [''], ['b']], '\r""\nb\n']);
+    // In another encoding or with other line endings, the file is written as a whole.
+    const save = (options: Partial<SaveOptions>): string =>
+      text(saved(back().doc, { ...KEEP_SAVE_OPTIONS, ...options }));
+    expect(save({ encoding: 'shift_jis' })).toBe('\r""\nb\n');
+    expect(save({ lineEnding: 'lf' })).toBe('\n\nb\n');
+    expect([book.save().doc.isDirty, book.now]).toEqual([false, '\r""\nb\n']);
+    // Other rows can still be deleted, and everything undone.
+    expect(book.deleteRow(2).save().now).toBe('\r""\n');
+    expect(book.undo(3).save().now).toBe('\r\r\na\nb\n');
+  });
+
   it('starts anew when the file is read another way', () => {
     const book = open('a,b\n').edit(0, 0, 'x').save();
     book.state.setBaseline(book.tab, book.doc.reinterpret({ encoding: 'shift_jis' }));

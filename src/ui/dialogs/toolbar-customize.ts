@@ -28,7 +28,7 @@ export function customizeToolbar(
     { title: t('dialog.toolbar.title'), icon: Settings2, fallback: null, key: `customize.toolbar.${scene}` },
     (body, buttons) => {
       const list = el('ol', {
-        className: 'tool-list',
+        className: 'tool-list toolbar-customize-list',
         attrs: { 'aria-label': t('dialog.toolbar.items') },
       });
       const addSelect = el('select', { attrs: { id: 'toolbar-customize-add' } }) as HTMLSelectElement;

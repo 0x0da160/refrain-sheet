@@ -78,6 +78,13 @@
   }
 }
 
+/* The narrowest phones: less room beside the names, so the four categories fit in English too. */
+@media (max-width: 24em) {
+  .settings-tab {
+    padding-inline: var(--space-1);
+  }
+}
+
 /* One picker per row: a choice names where its value comes from, and the
    line under each says which is used now; two columns would cut both. */
 .settings-level-block .form-grid {

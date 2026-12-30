@@ -23,11 +23,10 @@
 // shows its own toolbar, and the formula bar and worksheet tabs only where
 // they mean something. A sixth runs the opening check
 // (scripts/ui-check/opening.mjs): a menu can be used while it is appearing. A
-// seventh runs the code-lines check (scripts/ui-check/code-lines.mjs): the
-// drawn lines of a long JSON document stay under the typed ones. An eighth,
-// with clipboard access, runs the code-editor check
+// seventh, with clipboard access, runs the code-editor check
 // (scripts/ui-check/code-editor.mjs): a long text file is drawn, typed in, cut,
-// pasted and searched. A last page runs the comparison check
+// pasted and searched, and the error in a long JSON file is found and
+// corrected. A last page runs the comparison check
 // (scripts/ui-check/comparison.mjs): the two sides of a comparison stay at the
 // same place while it is scrolled. The home-width check
 // (scripts/ui-check/home-width.mjs) opens phone pages of its own: the home
@@ -50,7 +49,6 @@ import { checkTypeAfterUnlock } from './type-after-unlock.mjs';
 import { checkTextSheetClipboard } from './text-sheet-clipboard.mjs';
 import { checkScenes } from './scenes.mjs';
 import { checkOpening } from './opening.mjs';
-import { checkCodeLines } from './code-lines.mjs';
 import { checkCodeEditor } from './code-editor.mjs';
 import { checkComparison } from './comparison.mjs';
 import { checkHomeWidth } from './home-width.mjs';
@@ -117,11 +115,6 @@ try {
     await scenePage.goto(pathToFileURL(indexHtml).href);
     await scenePage.waitForSelector('.menu-bar', { state: 'attached', timeout: 10_000 });
     errors.push(...(await checkScenes(scenePage)));
-    const codePage = await browser.newPage({ viewport: { width: 1400, height: 900 } });
-    codePage.on('pageerror', (error) => errors.push(`page error: ${error.message}`));
-    await codePage.goto(pathToFileURL(indexHtml).href);
-    await codePage.waitForSelector('.menu-bar', { state: 'attached', timeout: 10_000 });
-    errors.push(...(await checkCodeLines(codePage)));
     const editorPage = await clipboardContext.newPage();
     editorPage.on('pageerror', (error) => errors.push(`page error: ${error.message}`));
     editorPage.on('console', (message) => {

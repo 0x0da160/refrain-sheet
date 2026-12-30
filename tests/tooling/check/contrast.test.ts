@@ -130,7 +130,7 @@ describe('hybridEditorSyntax', () => {
     const css = `
 .syn-key { color: var(--syntax-key); }
 /* [data-theme='hybrid'] { --syntax-key: var(--not-this); } */
-[data-theme='hybrid'] :is(.source-code-stack, .data-path) {
+[data-theme='hybrid'] :is(.code-editor, .data-path) {
   --syntax-key: var(--blue-300);
   --syntax-punct: var(--ink-150);
 }`;

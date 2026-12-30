@@ -173,7 +173,7 @@ text field) should:
   treated as keyboard-safe rather than assumed to be a mouse user.
 - **Text sheets** open without the focus on a touch screen, and a tap on a
   row of the JSON or YAML tree marks the place in the text
-  (`SourceEditor.pointTo`) without focusing the editor: selecting text in a
+  (`CodeEditor.pointTo`) without focusing the editor: selecting text in a
   field can focus it in Safari.
 - **The catalog checks it.** `npm run ui:catalog` reports `keyboard-up` for a
   touch capture whose focus is in a text field or a list, except in the

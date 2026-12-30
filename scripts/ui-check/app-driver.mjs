@@ -283,6 +283,9 @@ export function createDriver(page, size, { record } = {}) {
       await act({ kind: 'click', target: id }, () => press(item));
     },
     cell: (row, col) => page.locator(`.vcell[data-row="${row}"][data-col="${col}"]`).first(),
+    // Markdown's is a textarea; the others' is inside the code editor.
+    sourceText: (doc) =>
+      page.locator(doc === 'markdown' ? '#markdown-sheet-source' : `#${doc}-sheet-source .cm-content`),
     async select(r0, c0, r1 = r0, c1 = c0) {
       await act({ kind: 'click', target: `cell ${r0},${c0}` }, () => app.cell(r0, c0).click(), 0);
       if (r1 !== r0 || c1 !== c0) {

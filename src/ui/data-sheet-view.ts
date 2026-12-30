@@ -9,7 +9,7 @@ import type { SourceProblem } from '../core/source/validation';
 import { setDockedPanelShown } from './dialogs/side-panel';
 import { el } from './dom';
 import { DataPathBar } from './data-path-bar';
-import { SourceEditor } from './source/editor';
+import { CodeEditor } from './source/code-editor';
 import { SourceProblemBar } from './source/problem-bar';
 import { CoalescedRenderer, isLargePreviewSource } from './editor-preview-perf';
 import { DataTreeView, type DataTreeRoot, type DataTreeTarget } from './data-tree-view';
@@ -18,7 +18,7 @@ import { buildPreviewPanel, SourceSheetSync } from './source/sheet';
 /** What a data format's sheet reads, checks and prints its text with (see `JsonSheetView`, `YamlSheetView`). */
 export interface DataSheetFormat {
   kind: 'json' | 'yaml';
-  /** The editor's id and class (`<kind>-sheet-source`), and the view's class (`<kind>-sheet-view`). */
+  /** The editor's id (`<kind>-sheet-source`), and the view's class (`<kind>-sheet-view`). */
   name: string;
   /** Message keys: the editor's label, the preview's title and × label, the too-large note, and the invalid-text error (given `error`). */
   keys: { source: string; preview: string; hidePreview: string; previewTooLarge: string; invalid: string };
@@ -38,8 +38,8 @@ export interface DataSheetFormat {
  * The docked source surface for a JSON or YAML worksheet (see
  * `Worksheet.kind`), hosted in the spreadsheet area in place of the grid
  * while such a worksheet is active. Like `MarkdownSheetView` (#481/#502) —
- * a docked, dockable preview panel plus a debounced, undoable source
- * textarea whose text lives in cell (0, 0) (`SourceSheetSync`) — but the
+ * a docked, dockable preview panel plus the debounced, undoable editing of a
+ * text that lives in cell (0, 0) (`SourceSheetSync`) — but the
  * preview is the text's structure as a tree (`DataTreeView`, read by
  * `src/core/source/data-tree.ts`) rather than a rendered document. Its tools are
  * commands (`SourceSheetPort`, Format > JSON and YAML and the data toolbar,
@@ -63,11 +63,9 @@ export interface DataSheetFormat {
 export class DataSheetView implements SourceSheetPort {
   readonly element: HTMLElement;
   readonly panelElement: HTMLElement;
-  /** The editing surface (see `SourceEditor`); `textarea` is its element. */
-  readonly editor: SourceEditor;
+  readonly editor: CodeEditor;
   /** The syntax-check line under the editor (see `SourceProblemBar`). */
   readonly problemBar: SourceProblemBar;
-  private readonly textarea: HTMLTextAreaElement;
   /** The preview's content: the text's structure as a tree (see `DataTreeView`). */
   private readonly tree = new DataTreeView();
   /** Where the caret is in the structure, for the status bar to show (see `DataPathBar`). */
@@ -93,25 +91,12 @@ export class DataSheetView implements SourceSheetPort {
     private readonly dataFormat: DataSheetFormat,
   ) {
     const { name, keys } = dataFormat;
-    this.editor = new SourceEditor({
+    this.editor = new CodeEditor({
       id: `${name}-sheet-source`,
-      className: `${name}-sheet-source`,
       label: t(keys.source),
       indentUnit: '  ',
-      language: dataFormat.kind,
     });
-    this.textarea = this.editor.textarea;
-    this.problemBar = new SourceProblemBar(this.textarea, dataFormat.validate, dataFormat.validKey, {
-      // The error is marked in the text too: its line number and a wavy line under it.
-      onCheck: (problem) => {
-        this.editor.setProblem(problem?.offset ?? null);
-        // The line about it has just taken room from the text, maybe where it is being typed.
-        if (problem && document.activeElement === this.textarea) {
-          this.editor.keepCaretInView();
-        }
-      },
-      reveal: (offset) => this.editor.revealOffset(offset),
-    });
+    this.problemBar = new SourceProblemBar(this.editor, dataFormat.validate, dataFormat.validKey);
     this.path.onCopied = (copied) =>
       commands.notify(
         copied === null ? t('dataPath.copyFailed') : t('dataPath.copied', { path: copied }),
@@ -119,13 +104,10 @@ export class DataSheetView implements SourceSheetPort {
       );
     this.editor.onCaretOffset = (offset) => this.followCaret(offset);
     this.tree.onReveal = (target) => this.reveal(target);
-    const sourcePane = el('div', { className: 'markdown-editor-pane source-editor-pane' }, [
-      this.editor.element ?? this.textarea,
+    this.element = el('div', { className: `${name}-sheet-view` }, [
+      this.editor.field,
+      this.problemBar.element,
     ]);
-
-    const panes = el('div', { className: 'markdown-editor-panes' }, [sourcePane]);
-
-    this.element = el('div', { className: `${name}-sheet-view` }, [panes, this.problemBar.element]);
     this.element.hidden = true;
 
     this.tooLarge = el('p', { className: 'dialog-note', text: t(keys.previewTooLarge) });
@@ -141,7 +123,7 @@ export class DataSheetView implements SourceSheetPort {
       },
     });
 
-    this.textarea.addEventListener('input', () => {
+    this.editor.field.addEventListener('input', () => {
       this.previewRenderer.schedule();
       this.formatPending = true;
       this.sync.scheduleCommit();
@@ -151,10 +133,10 @@ export class DataSheetView implements SourceSheetPort {
       load: (text, fresh) => {
         if (fresh) {
           this.tree.reset();
-        }
-        this.editor.setValue(text);
-        if (fresh) {
+          this.editor.open(text, dataFormat.kind);
           this.formatPending = false;
+        } else {
+          this.editor.replaceText(text);
         }
         this.renderPreview();
       },
@@ -168,7 +150,7 @@ export class DataSheetView implements SourceSheetPort {
       // text is left exactly as typed and its parse error reported, but the
       // edit itself is never blocked on that, so the raw text still commits.
       beforeCommit: (doc, typing) => {
-        if (doc.autoFormatSource && !typing && this.formatPending && !this.textarea.readOnly) {
+        if (doc.autoFormatSource && !typing && this.formatPending && !this.editor.readOnly) {
           this.formatPending = false;
           this.tryFormat();
         }
@@ -193,7 +175,7 @@ export class DataSheetView implements SourceSheetPort {
   }
 
   /** Find marks its matches in the text (`SourceFindView`). */
-  get findSurface(): SourceEditor {
+  get findSurface(): CodeEditor {
     return this.editor;
   }
 
@@ -206,7 +188,7 @@ export class DataSheetView implements SourceSheetPort {
   refresh(): void {
     const shown = this.sync.refresh();
     if (shown !== null) {
-      this.textarea.readOnly = shown.readOnly;
+      this.editor.readOnly = shown.readOnly;
     }
     this.element.hidden = shown === null;
     this.updatePanelVisibility();
@@ -231,7 +213,7 @@ export class DataSheetView implements SourceSheetPort {
     // Keeps the syntax check in step with loads and Format, which replace
     // the text without an `input` event (typing is checked by the bar itself).
     this.problemBar.check();
-    const text = this.textarea.value;
+    const { text } = this.editor;
     const large = isLargePreviewSource(text);
     this.tooLarge.hidden = !large;
     this.tree.element.hidden = large;
@@ -244,7 +226,7 @@ export class DataSheetView implements SourceSheetPort {
     }
     this.roots = this.dataFormat.tree(text);
     this.tree.update(this.roots);
-    this.followCaret(this.textarea.selectionStart);
+    this.followCaret(this.editor.caretOffset);
   }
 
   /**
@@ -254,7 +236,7 @@ export class DataSheetView implements SourceSheetPort {
    * nothing is shown.
    */
   private followCaret(offset: number): void {
-    if (this.rootsText !== this.textarea.value) {
+    if (this.rootsText !== this.editor.text) {
       return;
     }
     const roots = this.roots;
@@ -282,8 +264,7 @@ export class DataSheetView implements SourceSheetPort {
    * closes first; the on-screen keyboard is not opened for this.
    */
   private reveal(target: DataTreeTarget): void {
-    const ta = this.textarea;
-    if (this.rootsText !== ta.value || this.roots === null) {
+    if (this.rootsText !== this.editor.text || this.roots === null) {
       return; // the tree is from text that has since changed (it shows dimmed)
     }
     const { node, keyFrom, keyTo } = target;
@@ -298,13 +279,11 @@ export class DataSheetView implements SourceSheetPort {
       this.editor.pointTo(from);
       return;
     }
-    ta.focus({ preventScroll: true });
-    ta.setSelectionRange(from, to);
-    this.editor.revealOffset(from);
+    this.editor.goTo(from, to);
   }
 
   /**
-   * Try to pretty-print the textarea's current text in place, updating the
+   * Try to pretty-print the editor's current text in place, updating the
    * preview when the text actually changes. Returns whether the text could
    * be formatted (regardless of whether reformatting changed anything) —
    * invalid text is left completely untouched and its parse error reported
@@ -313,14 +292,13 @@ export class DataSheetView implements SourceSheetPort {
    * apply the identical "never guess at invalid input" rule (issue #529).
    */
   private tryFormat(): boolean {
-    const result = this.dataFormat.format(this.textarea.value);
+    const result = this.dataFormat.format(this.editor.text);
     if (!result.ok) {
       this.commands.notify(t(this.dataFormat.keys.invalid, { error: result.error }), 'error');
       return false;
     }
-    if (result.text !== this.textarea.value) {
-      this.textarea.value = result.text;
-      this.editor.textReplaced();
+    if (result.text !== this.editor.text) {
+      this.editor.replaceText(result.text);
       this.renderPreview();
     }
     return true;
@@ -333,11 +311,11 @@ export class DataSheetView implements SourceSheetPort {
    * spurious dirty mark).
    */
   format(): void {
-    if (!this.sync.isBound || this.textarea.readOnly) {
+    if (!this.sync.isBound || this.editor.readOnly) {
       return;
     }
-    const before = this.textarea.value;
-    if (this.tryFormat() && this.textarea.value !== before) {
+    const before = this.editor.text;
+    if (this.tryFormat() && this.editor.text !== before) {
       this.flushCommit();
     }
   }

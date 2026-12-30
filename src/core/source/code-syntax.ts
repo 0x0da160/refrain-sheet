@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /**
  * Syntax colours for code: SQL, scripts, settings files, markup and logs, in
- * the text worksheet's editor (`src/ui/source/code-layer.ts`) and, through
+ * the text worksheet's editor (`src/ui/source/line-reader.ts`) and, through
  * `syntax-highlight.ts`, in the Markdown preview's code blocks. Like
  * `data-syntax.ts` it reads one line at a time with a small state between
  * lines, never builds HTML and never refuses text.

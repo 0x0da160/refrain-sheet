@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /**
- * The text worksheet's editor, made with CodeMirror 6 (why, and why only
- * here: `knowledge/decisions/code-editor-component.md`). CodeMirror draws only
+ * The editor of the JSON, YAML and text worksheets, made with CodeMirror 6
+ * (why: `knowledge/decisions/code-editor-component.md`). CodeMirror draws only
  * the lines near the view, so a log of many megabytes opens and takes typing
  * as a short note does.
  *
@@ -12,7 +12,14 @@
  * `src/styles/code-editor.css`, the host's in `src/styles/source-code.css`.
  */
 import { emacsStyleKeymap, history, insertNewline, redo, standardKeymap, undo } from '@codemirror/commands';
-import { Annotation, Compartment, EditorSelection, EditorState, type Extension } from '@codemirror/state';
+import {
+  Annotation,
+  Compartment,
+  EditorSelection,
+  EditorState,
+  type Extension,
+  type StateEffect,
+} from '@codemirror/state';
 import {
   drawSelection,
   dropCursor,
@@ -24,10 +31,10 @@ import {
   type KeyBinding,
   type ViewUpdate,
 } from '@codemirror/view';
-import type { CodeLanguage } from '../../core/source/code-syntax';
 import {
   indentLines,
   insertAtSelection,
+  newlineForData,
   newlineKeepingIndent,
   outdentLines,
   selectionSpansLines,
@@ -37,8 +44,10 @@ import {
 import styles from '../../styles/code-editor.css?inline';
 import { el } from '../dom';
 import type { TextRange } from '../find/marks';
-import { codeColors, setCodeLanguage } from './code-colors';
+import { codeColors } from './code-colors';
+import { dataMarks, setProblem } from './data-marks';
 import { foundMarks, setFound } from './found-marks';
+import { lineReader, setSourceLanguage, type SourceLanguage } from './line-reader';
 import type { SourceSurface } from './surface';
 
 export interface CodeEditorOptions {
@@ -46,7 +55,11 @@ export interface CodeEditorOptions {
   readonly id: string;
   /** Accessible name — there is no visible form label on an editor surface. */
   readonly label: string;
-  /** What Tab inserts, and one indent step. */
+  /**
+   * What Tab inserts, and one indent step: a tab character for free text,
+   * spaces where the format forbids or discourages tabs (YAML's indentation,
+   * JSON's pretty-printed style).
+   */
   readonly indentUnit: string;
 }
 
@@ -86,12 +99,14 @@ export class CodeEditor implements SourceSurface {
   /** CodeMirror's own view, inside the host. */
   readonly view: EditorView;
   onCaretChange: ((position: CaretPosition) => void) | null = null;
+  /** Also called then, with the caret's offset in the text (the JSON and YAML views follow it). */
+  onCaretOffset: ((offset: number) => void) | null = null;
   private readonly editing = new Compartment();
   private readonly wrapping = new Compartment();
   private readonly undoing = new Compartment();
   private locked = false;
   private wrap = true;
-  private language: CodeLanguage | null = null;
+  private language: SourceLanguage | null = null;
   /** The text as one string, made when it is asked for: joining a long one takes a while. */
   private joined: { readonly doc: EditorState['doc']; readonly text: string } | null = null;
   /** Set by Escape: the next Tab leaves the editor instead of indenting. */
@@ -124,7 +139,9 @@ export class CodeEditor implements SourceSurface {
         drawSelection(),
         dropCursor(),
         EditorState.tabSize.of(4),
+        lineReader,
         codeColors,
+        dataMarks,
         foundMarks,
         this.undoing.of(history()),
         this.editing.of(this.editable()),
@@ -184,16 +201,29 @@ export class CodeEditor implements SourceSurface {
     if (update.docChanged && !update.transactions.some((step) => step.annotation(fromOutside))) {
       this.field.dispatchEvent(new Event('input', { bubbles: true }));
     }
+    if (update.focusChanged && this.view.hasFocus) {
+      this.field.classList.remove('is-pointed');
+    }
     if (update.docChanged || update.selectionSet || update.focusChanged) {
-      this.onCaretChange?.(this.caret());
+      this.reportCaret();
     }
   }
 
+  private reportCaret(): void {
+    this.onCaretChange?.(this.caret());
+    this.onCaretOffset?.(this.caretOffset);
+  }
+
+  /** Keeps the line being typed on in sight when the editor gets shorter from below. */
   private resized(height: number): void {
-    const shorter = height < this.height;
+    const before = this.height;
     this.height = height;
-    if (shorter && this.view.hasFocus) {
-      this.view.dispatch({ effects: EditorView.scrollIntoView(this.view.state.selection.main.head) });
+    if (height < before && this.view.hasFocus) {
+      const { top } = this.view.lineBlockAt(this.caretOffset);
+      const from = this.view.scrollDOM.scrollTop;
+      if (top >= from && top < from + before) {
+        this.view.dispatch({ effects: EditorView.scrollIntoView(this.caretOffset) });
+      }
     }
   }
 
@@ -223,9 +253,19 @@ export class CodeEditor implements SourceSurface {
     return true;
   }
 
-  /** Enter keeps the line's indentation. */
+  /** Enter indents a JSON or YAML text by its structure, and keeps the line's indentation in any other. */
   private breakLine(): boolean {
-    return !this.locked && (this.edit(newlineKeepingIndent) || insertNewline(this.view));
+    if (this.locked) {
+      return false;
+    }
+    const { language } = this;
+    const newline =
+      language === 'json' || language === 'yaml'
+        ? this.edit((lines, start, end) =>
+            newlineForData(language, lines, start, end, this.options.indentUnit),
+          )
+        : this.edit(newlineKeepingIndent);
+    return newline || insertNewline(this.view);
   }
 
   /** Makes a change worked out from the selected lines alone, the text's length aside; false when there is none. */
@@ -256,12 +296,12 @@ export class CodeEditor implements SourceSurface {
   }
 
   /** Show another worksheet's text, coloured by `language`, from its start. */
-  open(text: string, language: CodeLanguage | null): void {
+  open(text: string, language: SourceLanguage | null): void {
     this.language = null;
     this.view.setState(this.newState(text));
     this.view.scrollDOM.scrollTo?.(0, 0);
     this.setLanguage(language);
-    this.onCaretChange?.(this.caret());
+    this.reportCaret();
   }
 
   /**
@@ -280,10 +320,10 @@ export class CodeEditor implements SourceSurface {
   }
 
   /** Colour the text by `language` (its file may have got another name). */
-  setLanguage(language: CodeLanguage | null): void {
+  setLanguage(language: SourceLanguage | null): void {
     if (language !== this.language) {
       this.language = language;
-      this.view.dispatch({ effects: setCodeLanguage.of(language) });
+      this.view.dispatch({ effects: setSourceLanguage.of(language) });
     }
   }
 
@@ -305,8 +345,42 @@ export class CodeEditor implements SourceSurface {
     return { line: line.number, col: head - line.from + 1, lines: doc.lines, chars: doc.length };
   }
 
+  /** Where the caret is in the text. */
+  get caretOffset(): number {
+    return this.view.state.selection.main.head;
+  }
+
   focus(): void {
     this.view.focus();
+  }
+
+  /** Give the text the keyboard, with `from` to `to` selected and in view. */
+  goTo(from: number, to = from): void {
+    this.focus();
+    this.view.dispatch({ selection: EditorSelection.range(from, to), effects: this.reveal(from) });
+  }
+
+  /**
+   * Show the line holding `offset` as the current one, without the keyboard
+   * and so without the on-screen one. Its band goes when the text is next focused.
+   */
+  pointTo(offset: number): void {
+    this.field.classList.add('is-pointed');
+    this.view.dispatch({ selection: { anchor: offset }, effects: this.reveal(offset) });
+  }
+
+  /** Scrolls so that `offset` shows: a third of the way down when it was out of view. */
+  private reveal(offset: number): StateEffect<unknown> | [] {
+    const { top, bottom, height } = this.view.scrollDOM.getBoundingClientRect();
+    const at = this.view.coordsAtPos(offset);
+    return at && at.top >= top && at.bottom <= bottom
+      ? []
+      : EditorView.scrollIntoView(offset, { y: 'start', yMargin: height / 3 });
+  }
+
+  /** Mark the syntax error at `offset`, or none (null). */
+  setProblem(offset: number | null): void {
+    this.view.dispatch({ effects: setProblem.of(offset) });
   }
 
   setWrap(wrap: boolean): void {

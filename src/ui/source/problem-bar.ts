@@ -5,6 +5,7 @@ import type { SourceProblem } from '../../core/source/validation';
 import { el } from '../dom';
 import { createIcon } from '../icon';
 import { textButton } from '../components/button';
+import type { CodeEditor } from './code-editor';
 
 /**
  * The syntax-check line under a JSON or YAML worksheet's editor: the first
@@ -20,14 +21,6 @@ import { textButton } from '../components/button';
 
 /** How long after the last keystroke the text is re-checked. */
 const CHECK_DEBOUNCE_MS = 150;
-
-/** What the editor does with each check's result. */
-export interface SourceProblemHooks {
-  /** Called after every check, with the error found or null. */
-  readonly onCheck?: (problem: SourceProblem | null) => void;
-  /** Scroll the editor so `offset` shows; without it the textarea is scrolled by an estimate. */
-  readonly reveal?: (offset: number) => void;
-}
 
 /** What an error says, in the user's language when it is one this app recognises (else the parser's own words). */
 function problemMessage(problem: SourceProblem): string {
@@ -57,11 +50,10 @@ export class SourceProblemBar {
   private checkTimer: ReturnType<typeof setTimeout> | null = null;
 
   constructor(
-    private readonly textarea: HTMLTextAreaElement,
+    private readonly editor: CodeEditor,
     private readonly validate: (text: string) => SourceProblem | null,
     /** Locale key of the "no syntax errors" message, e.g. `sourceCheck.validJson`. */
     private readonly validKey: string,
-    private readonly hooks: SourceProblemHooks = {},
   ) {
     const icon = el('span', { className: 'source-problem-icon' }, [
       createIcon(CircleAlert, 'source-problem-glyph', 14),
@@ -75,8 +67,8 @@ export class SourceProblemBar {
       el('span', { className: 'source-problem-status', attrs: { role: 'status' } }, [icon, this.text]),
       this.goTo,
     ]);
-    this.textarea.addEventListener('input', () => this.scheduleCheck());
-    this.textarea.addEventListener('blur', () => {
+    this.editor.field.addEventListener('input', () => this.scheduleCheck());
+    this.editor.field.addEventListener('blur', () => {
       if (this.checkTimer !== null) {
         this.check();
       }
@@ -96,13 +88,13 @@ export class SourceProblemBar {
     this.checkTimer = setTimeout(() => this.check(), CHECK_DEBOUNCE_MS);
   }
 
-  /** Re-check the textarea's current text now and update the line. */
+  /** Check the text as it is now, update the line, and mark the error in the text. */
   check(): void {
     if (this.checkTimer !== null) {
       clearTimeout(this.checkTimer);
       this.checkTimer = null;
     }
-    const problem = this.validate(this.textarea.value);
+    const problem = this.validate(this.editor.text);
     this.problem = problem;
     this.element.classList.toggle('has-problem', problem !== null);
     this.element.classList.toggle('visually-hidden', problem === null);
@@ -116,30 +108,13 @@ export class SourceProblemBar {
       this.text.textContent = t(this.validKey);
       delete this.text.dataset.tooltip;
     }
-    this.hooks.onCheck?.(problem);
+    this.editor.setProblem(problem?.offset ?? null);
   }
 
   /** Put the caret on the error and bring it into view (Go to Error, and Check Syntax). */
   revealProblem(): void {
-    if (!this.problem) {
-      return;
-    }
-    const offset = Math.min(this.problem.offset, this.textarea.value.length);
-    this.textarea.focus();
-    this.textarea.setSelectionRange(offset, offset);
-    if (this.hooks.reveal) {
-      this.hooks.reveal(offset);
-      return;
-    }
-    // Scroll the caret's line into view: textareas do not always do it on a
-    // programmatic selection change.
-    const lineHeight = Number.parseFloat(getComputedStyle(this.textarea).lineHeight) || 20;
-    const top = (this.problem.line - 1) * lineHeight;
-    if (
-      top < this.textarea.scrollTop ||
-      top > this.textarea.scrollTop + this.textarea.clientHeight - lineHeight
-    ) {
-      this.textarea.scrollTop = Math.max(0, top - this.textarea.clientHeight / 3);
+    if (this.problem) {
+      this.editor.goTo(Math.min(this.problem.offset, this.editor.text.length));
     }
   }
 }

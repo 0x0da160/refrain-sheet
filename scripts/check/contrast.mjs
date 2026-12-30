@@ -138,7 +138,7 @@ export function extractBlockTokens(css, selector) {
 }
 
 /**
- * The syntax colours the JSON and YAML editor re-points under the hybrid
+ * The syntax colours the code editor re-points under the hybrid
  * theme (src/styles/source-code.css): there the editor sits on the dark
  * shell while the canvas tokens stay light, so `--syntax-*` take the dark
  * palette's primitives. A map from each `syntax-*` token to the primitive it

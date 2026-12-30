@@ -2,6 +2,8 @@
 import type { AppState } from '../app/state';
 import type { Commands } from '../app/commands';
 import { t } from '../app/i18n';
+import { codeLanguageOf } from '../core/source/code-language';
+import type { CodeLanguage } from '../core/source/code-syntax';
 import { el } from './dom';
 import { SourceEditor } from './source/editor';
 import { SourceSheetSync } from './source/sheet';
@@ -13,7 +15,8 @@ import { SourceSheetSync } from './source/sheet';
  * `MarkdownSheetView`: the same debounced, undoable source textarea whose
  * text lives in cell (0, 0), but with **no preview panel and no Format
  * action** — unstructured text has nothing to render beyond the source
- * itself, and nothing to pretty-print.
+ * itself, and nothing to pretty-print. The name of a code, settings or log
+ * file says which language it is coloured by (`codeLanguageOf`).
  *
  * Unlike `JsonSheetView`/`YamlSheetView`/`MarkdownSheetView`, this view has
  * no `panelElement` — there is no side panel to host.
@@ -25,17 +28,20 @@ export class TextSheetView {
   private readonly textarea: HTMLTextAreaElement;
   private readonly sync: SourceSheetSync;
 
-  constructor(state: AppState, commands: Commands) {
+  constructor(
+    private readonly state: AppState,
+    commands: Commands,
+  ) {
     this.editor = new SourceEditor({
       id: 'text-sheet-source',
       className: 'text-sheet-source',
       label: t('dialog.textEditor.source'),
       indentUnit: '\t',
+      language: null,
     });
     this.textarea = this.editor.textarea;
     const sourcePane = el('div', { className: 'markdown-editor-pane source-editor-pane' }, [
-      this.editor.marks,
-      this.textarea,
+      this.editor.element ?? this.textarea,
     ]);
     const panes = el('div', { className: 'markdown-editor-panes' }, [sourcePane]);
 
@@ -45,8 +51,13 @@ export class TextSheetView {
     this.textarea.addEventListener('input', () => this.sync.scheduleCommit());
     this.sync = new SourceSheetSync(state, commands, this.textarea, {
       kind: 'text',
-      load: (text) => this.editor.setValue(text),
+      load: (text) => this.editor.setValue(text, this.language()),
     });
+  }
+
+  /** The language the open file's name tells; a workbook's name tells none. */
+  private language(): CodeLanguage | null {
+    return codeLanguageOf(this.state.activeTab?.name ?? '');
   }
 
   /** Find marks its matches in the text (`SourceFindView`). */
@@ -64,6 +75,7 @@ export class TextSheetView {
     const shown = this.sync.refresh();
     if (shown !== null) {
       this.textarea.readOnly = shown.readOnly;
+      this.editor.setLanguage(this.language()); // Save As may have given the file another name.
     }
     this.element.hidden = shown === null;
   }

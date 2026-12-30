@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MIT
+import { CODE_EXTENSIONS } from '../core/source/code-language';
 import { SHEET_IMAGE_TYPES } from '../core/workbook/sheet/images';
 import { isMinimalEdition } from './edition';
 
@@ -98,13 +99,13 @@ export async function readFileObject(
  * spreadsheet format; `.rcsv` is the legacy name, still accepted so existing
  * files open (then re-save as `.rsf`). `.jsonl` and `.ndjson` open as a table,
  * as `.csv` and `.tsv` do. `.xlsx` imports as a new `.rsf` tab;
- * Markdown, JSON, YAML, and text files open in their editors (see
- * `FileOpening.openFile`).
+ * Markdown, JSON, YAML and text files, and those of code, settings and logs,
+ * open in their editors (see `FileOpening.openFile`).
  */
 function openableAccept(): string {
   return isMinimalEdition()
     ? '.csv,.tsv,.txt,text/csv,text/tab-separated-values,text/plain'
-    : '.csv,.tsv,.txt,.jsonl,.ndjson,.rsf,.rcsv,.xlsx,.json,.md,.markdown,.yaml,.yml,text/csv,text/tab-separated-values,text/plain,text/markdown,application/json,application/jsonl,application/x-ndjson,application/yaml,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+    : `.csv,.tsv,.txt,.jsonl,.ndjson,.rsf,.rcsv,.xlsx,.json,.md,.markdown,.yaml,.yml,${CODE_EXTENSIONS.join(',')},text/csv,text/tab-separated-values,text/plain,text/markdown,application/json,application/jsonl,application/x-ndjson,application/yaml,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet`;
 }
 
 /**
@@ -322,7 +323,7 @@ const SAVE_PICKER_TYPES = {
   text: [
     {
       description: 'Text',
-      accept: { 'text/plain': ['.txt'] },
+      accept: { 'text/plain': ['.txt', ...CODE_EXTENSIONS] },
     },
   ],
   png: [

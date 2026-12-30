@@ -208,8 +208,8 @@ export function iconLocation(src) {
  *
  * .rsf has no registered media type; it is named by an unregistered one of its
  * own, so the operating system does not take every binary file for it. XLSX
- * (an import into a new workbook), plain .txt (too broad) and the legacy .rcsv
- * name are left out; File > Open still opens them.
+ * (an import into a new workbook), plain .txt and code files (too broad) and
+ * the legacy .rcsv name are left out; File > Open still opens them.
  */
 const FILE_HANDLERS = [
   {

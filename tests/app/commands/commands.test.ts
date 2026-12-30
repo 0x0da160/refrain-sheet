@@ -1058,6 +1058,8 @@ describe('opening and saving Markdown, JSON, YAML, and text files', () => {
     ['data.json', 'json'],
     ['ci.yml', 'yaml'],
     ['memo.txt', 'text'],
+    ['query.sql', 'text'],
+    ['app.log', 'text'],
   ] as const)('opens %s in the %s editor with its own name and handle', async (name, kind) => {
     const ui = stubUi();
     const { state, commands } = setup(ui);

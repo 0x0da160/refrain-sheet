@@ -93,12 +93,13 @@ bundle:
 - **JSON Lines and JSON as tables.** A `.jsonl` or `.ndjson` file opens with
   one row for each line, and a JSON file that lists objects can be edited as
   a table too. A save rewrites only the values you edited.
-- **Markdown, JSON, YAML, and text files.** They open directly in their
-  editors and save back to the same file. Markdown can be edited as it looks,
+- **Markdown, JSON, YAML, text, code, and log files.** They open directly in
+  their editors and save back to the same file. Markdown can be edited as it looks,
   with find and replace in that view, display themes, and a line spacing and
   text width of your own, and its tables can be copied into a spreadsheet;
   JSON and YAML have colored keys and values, marked syntax errors, and a
-  tree view.
+  tree view; SQL, Python, PowerShell, VBA, INI, log, and other code files have
+  line numbers and their language's colors.
 - **Import and export.** CSV, TSV, JSON, JSON Lines, and XLSX import and
   export. XLSX files keep formulas, formatting, comments, pictures, and
   charts in both directions, and a list says what could not be kept; the

@@ -1,19 +1,15 @@
 // SPDX-License-Identifier: MIT
 /**
- * A small, hand-written, dependency-free syntax highlighter for fenced code
- * blocks in the Markdown preview (#486). Like `src/core/markdown/index.ts`, it
- * never produces an HTML string — it tokenizes source text into a flat list
- * of `{ type, text }` tokens; the renderer (`src/ui/markdown/render.ts`)
- * turns each token into a DOM node via `textContent`, so highlighted code
- * gets the same "never render untrusted text as anything but literal text"
- * guarantee as the rest of the Markdown preview.
+ * Colours for the fenced code blocks of the Markdown preview (#486). It never
+ * produces an HTML string: it cuts the source into a flat list of
+ * `{ type, text }` tokens, and the renderer (`src/ui/markdown/render.ts`) sets
+ * each one's text as text, so code in a document is never read as markup.
  *
- * This recognizes a fixed set of common languages via a shared, generic
- * scanner driven by a per-language `LangSpec` (line/block comment markers,
- * string-quote characters, and a keyword set) rather than a full grammar per
- * language — good enough for readable highlighting, not a real lexer/parser.
- * An unrecognized or missing `lang` renders as a single unhighlighted token.
+ * The languages are those of the text worksheet's editor (`code-syntax.ts`).
+ * A block with no language, or one that is not known, is one plain token.
  */
+import { tokenizeCodeLine } from './code-syntax';
+import { START_STATE, type DataToken } from './data-syntax';
 
 type CodeTokenType = 'keyword' | 'string' | 'comment' | 'number' | 'text';
 
@@ -22,355 +18,68 @@ export interface CodeToken {
   text: string;
 }
 
-interface LangSpec {
-  lineComments: string[];
-  blockComments: Array<[string, string]>;
-  stringQuotes: string[];
-  keywords: Set<string>;
-}
+/** The names a block may give its language. */
+const LANGUAGES: ReadonlyMap<string, Parameters<typeof tokenizeCodeLine>[0]> = new Map([
+  ...(['json', 'css', 'html', 'python', 'bash', 'sql', 'yaml', 'rust', 'go'] as const).map(
+    (name) => [name, name] as const,
+  ),
+  ...(['ini', 'toml', 'log', 'powershell', 'batch', 'vba'] as const).map((name) => [name, name] as const),
+  ...(['javascript', 'js', 'jsx', 'mjs', 'cjs'] as const).map((name) => [name, 'javascript'] as const),
+  ...(['typescript', 'ts', 'tsx'] as const).map((name) => [name, 'typescript'] as const),
+  ...(['sh', 'shell', 'zsh'] as const).map((name) => [name, 'bash'] as const),
+  ...(['htm', 'xml'] as const).map((name) => [name, 'html'] as const),
+  ...(['ps1', 'pwsh'] as const).map((name) => [name, 'powershell'] as const),
+  ...(['bat', 'cmd'] as const).map((name) => [name, 'batch'] as const),
+  ...(['vb', 'vbs', 'vbnet'] as const).map((name) => [name, 'vba'] as const),
+  ['py', 'python'],
+  ['yml', 'yaml'],
+  ['rs', 'rust'],
+  ['properties', 'ini'],
+] as const);
 
-const NUMBER_RE = /^\d+(\.\d+)?([eE][+-]?\d+)?/;
-const IDENTIFIER_RE = /^[A-Za-z_][A-Za-z0-9_]*/;
-
-const C_LIKE_KEYWORDS = [
-  'break',
-  'case',
-  'catch',
-  'class',
-  'const',
-  'continue',
-  'default',
-  'delete',
-  'do',
-  'else',
-  'enum',
-  'export',
-  'extends',
-  'false',
-  'finally',
-  'for',
-  'function',
-  'if',
-  'implements',
-  'import',
-  'in',
-  'instanceof',
-  'interface',
-  'let',
-  'new',
-  'null',
-  'of',
-  'private',
-  'protected',
-  'public',
-  'return',
-  'static',
-  'super',
-  'switch',
-  'this',
-  'throw',
-  'true',
-  'try',
-  'typeof',
-  'undefined',
-  'var',
-  'void',
-  'while',
-  'yield',
-  'async',
-  'await',
-  'type',
-  'as',
-  'from',
-  'namespace',
-  'readonly',
-];
-
-const PYTHON_KEYWORDS = [
-  'and',
-  'as',
-  'assert',
-  'async',
-  'await',
-  'break',
-  'class',
-  'continue',
-  'def',
-  'del',
-  'elif',
-  'else',
-  'except',
-  'False',
-  'finally',
-  'for',
-  'from',
-  'global',
-  'if',
-  'import',
-  'in',
-  'is',
-  'lambda',
-  'None',
-  'nonlocal',
-  'not',
-  'or',
-  'pass',
-  'raise',
-  'return',
-  'True',
-  'try',
-  'while',
-  'with',
-  'yield',
-];
-
-const SQL_KEYWORDS = [
-  'select',
-  'from',
-  'where',
-  'insert',
-  'into',
-  'values',
-  'update',
-  'set',
-  'delete',
-  'create',
-  'table',
-  'drop',
-  'alter',
-  'join',
-  'inner',
-  'left',
-  'right',
-  'outer',
-  'on',
-  'group',
-  'by',
-  'order',
-  'having',
-  'limit',
-  'and',
-  'or',
-  'not',
-  'null',
-  'as',
-  'distinct',
-  'union',
-  'case',
-  'when',
-  'then',
-  'else',
-  'end',
-];
-
-const SHELL_KEYWORDS = [
-  'if',
-  'then',
-  'else',
-  'elif',
-  'fi',
-  'for',
-  'while',
-  'do',
-  'done',
-  'case',
-  'esac',
-  'function',
-  'return',
-  'export',
-  'local',
-  'echo',
-  'in',
-];
-
-const RUST_KEYWORDS = [
-  ...C_LIKE_KEYWORDS,
-  'fn',
-  'let',
-  'mut',
-  'match',
-  'struct',
-  'impl',
-  'trait',
-  'pub',
-  'use',
-  'mod',
-  'crate',
-  'self',
-  'Self',
-  'loop',
-  'ref',
-  'move',
-  'unsafe',
-  'dyn',
-];
-
-const GO_KEYWORDS = [
-  'break',
-  'case',
-  'chan',
-  'const',
-  'continue',
-  'default',
-  'defer',
-  'else',
-  'fallthrough',
-  'for',
-  'func',
-  'go',
-  'goto',
-  'if',
-  'import',
-  'interface',
-  'map',
-  'package',
-  'range',
-  'return',
-  'select',
-  'struct',
-  'switch',
-  'type',
-  'var',
-  'true',
-  'false',
-  'nil',
-];
-
-function spec(overrides: Partial<LangSpec>): LangSpec {
-  return {
-    lineComments: [],
-    blockComments: [],
-    stringQuotes: ["'", '"'],
-    keywords: new Set(),
-    ...overrides,
-  };
-}
-
-const LANG_SPECS: Record<string, LangSpec> = {
-  javascript: spec({
-    lineComments: ['//'],
-    blockComments: [['/*', '*/']],
-    keywords: new Set(C_LIKE_KEYWORDS),
-  }),
-  typescript: spec({
-    lineComments: ['//'],
-    blockComments: [['/*', '*/']],
-    keywords: new Set(C_LIKE_KEYWORDS),
-  }),
-  json: spec({ keywords: new Set(['true', 'false', 'null']) }),
-  css: spec({ blockComments: [['/*', '*/']] }),
-  html: spec({ blockComments: [['<!--', '-->']] }),
-  python: spec({ lineComments: ['#'], keywords: new Set(PYTHON_KEYWORDS) }),
-  bash: spec({ lineComments: ['#'], keywords: new Set(SHELL_KEYWORDS) }),
-  sql: spec({ lineComments: ['--'], blockComments: [['/*', '*/']], keywords: new Set(SQL_KEYWORDS) }),
-  yaml: spec({ lineComments: ['#'] }),
-  rust: spec({ lineComments: ['//'], blockComments: [['/*', '*/']], keywords: new Set(RUST_KEYWORDS) }),
-  go: spec({ lineComments: ['//'], blockComments: [['/*', '*/']], keywords: new Set(GO_KEYWORDS) }),
+/** What each kind of token is drawn as; a kind not here is plain text. */
+const TYPES: Partial<Record<DataToken['kind'], CodeTokenType>> = {
+  keyword: 'keyword',
+  key: 'keyword',
+  literal: 'keyword',
+  string: 'string',
+  comment: 'comment',
+  number: 'number',
 };
-
-const LANG_ALIASES: Record<string, string> = {
-  js: 'javascript',
-  jsx: 'javascript',
-  mjs: 'javascript',
-  cjs: 'javascript',
-  ts: 'typescript',
-  tsx: 'typescript',
-  py: 'python',
-  sh: 'bash',
-  shell: 'bash',
-  zsh: 'bash',
-  yml: 'yaml',
-  htm: 'html',
-  xml: 'html',
-  rs: 'rust',
-};
-
-function resolveLangSpec(lang: string | null): LangSpec | null {
-  if (lang === null) {
-    return null;
-  }
-  const key = lang.trim().toLowerCase();
-  return LANG_SPECS[LANG_ALIASES[key] ?? key] ?? null;
-}
 
 /** Tokenize fenced code block text for highlighting. An unrecognized `lang` yields one plain `text` token. */
 export function tokenizeCode(code: string, lang: string | null): CodeToken[] {
-  const langSpec = resolveLangSpec(lang);
-  if (langSpec === null) {
-    return code === '' ? [] : [{ type: 'text', text: code }];
-  }
-
+  const language = LANGUAGES.get((lang ?? '').trim().toLowerCase());
   const tokens: CodeToken[] = [];
-  let plain = '';
-  const flushPlain = (): void => {
-    if (plain !== '') {
-      tokens.push({ type: 'text', text: plain });
-      plain = '';
+  /** `joins`: the piece goes on with the token before it. */
+  const add = (type: CodeTokenType, text: string, joins: boolean): void => {
+    const last = tokens[tokens.length - 1];
+    if (joins && last?.type === type) {
+      last.text += text;
+    } else if (text !== '') {
+      tokens.push({ type, text });
     }
   };
-
-  let i = 0;
-  while (i < code.length) {
-    const rest = code.slice(i);
-
-    const lineComment = langSpec.lineComments.find((marker) => rest.startsWith(marker));
-    if (lineComment !== undefined) {
-      const end = code.indexOf('\n', i);
-      const text = end === -1 ? rest : code.slice(i, end);
-      flushPlain();
-      tokens.push({ type: 'comment', text });
-      i += text.length;
-      continue;
-    }
-
-    const blockComment = langSpec.blockComments.find(([open]) => rest.startsWith(open));
-    if (blockComment !== undefined) {
-      const [open, close] = blockComment;
-      const closeIndex = code.indexOf(close, i + open.length);
-      const end = closeIndex === -1 ? code.length : closeIndex + close.length;
-      flushPlain();
-      tokens.push({ type: 'comment', text: code.slice(i, end) });
-      i = end;
-      continue;
-    }
-
-    const quote = langSpec.stringQuotes.find((q) => rest.startsWith(q));
-    if (quote !== undefined) {
-      let end = i + quote.length;
-      while (end < code.length && !code.startsWith(quote, end)) {
-        end += code[end] === '\\' ? 2 : 1;
-      }
-      end = Math.min(end + quote.length, code.length);
-      flushPlain();
-      tokens.push({ type: 'string', text: code.slice(i, end) });
-      i = end;
-      continue;
-    }
-
-    const numberMatch = NUMBER_RE.exec(rest);
-    if (numberMatch !== null && !/[A-Za-z_]/.test(code[i - 1] ?? '')) {
-      flushPlain();
-      tokens.push({ type: 'number', text: numberMatch[0] });
-      i += numberMatch[0].length;
-      continue;
-    }
-
-    const identifierMatch = IDENTIFIER_RE.exec(rest);
-    if (identifierMatch !== null) {
-      const word = identifierMatch[0];
-      if (langSpec.keywords.has(word)) {
-        flushPlain();
-        tokens.push({ type: 'keyword', text: word });
-      } else {
-        plain += word;
-      }
-      i += word.length;
-      continue;
-    }
-
-    plain += code[i];
-    i++;
+  if (language === undefined) {
+    add('text', code, false);
+    return tokens;
   }
-  flushPlain();
+  let state = START_STATE;
+  code.split('\n').forEach((line, index) => {
+    const open = state !== START_STATE;
+    if (index > 0) {
+      add(open ? (tokens[tokens.length - 1]?.type ?? 'text') : 'text', '\n', true);
+    }
+    const read = tokenizeCodeLine(language, line, state);
+    let at = 0;
+    for (const { kind, from, to } of read.tokens) {
+      add('text', line.slice(at, from), true);
+      const type = TYPES[kind] ?? 'text';
+      add(type, line.slice(from, to), type === 'text' || (open && from === 0));
+      at = to;
+    }
+    add('text', line.slice(at), true);
+    state = read.state;
+  });
   return tokens;
 }

@@ -55,11 +55,19 @@ really is internal, rather than inventing an entry to satisfy it.
   - ja: ウェブアプリでは、次のバージョンが出る前の変更も使えます。そのような変更があるときは、バージョンに「v0.15.1+」のように「+」が付き、リリースノートの最初に並びます。
 - **File > This File > Compare with Saved File** shows what you changed in a text, Markdown, JSON or YAML file since it was last opened or saved. An icon in the status bar opens it too, and so does "Unsaved changes" in Details.
   - ja: **「ファイル > このファイル > 保存済みのファイルと比較」** で、テキスト・Markdown・JSON・YAMLのファイルについて、開いたとき、または最後に保存したときから変えたところを見られます。ステータスバーのアイコンと、「詳細」の「未保存の変更」からも開きます。
+- Code, settings and log files open as text at once, without the question of what kind they are: SQL, Python, JavaScript, TypeScript, HTML, XML, CSS, shell, PowerShell, batch, VBA, Rust, Go, INI, TOML and `.log` files. Each is coloured by its language, and a log shows its errors and warnings in colour.
+  - ja: コード・設定・ログのファイルが、種類を聞かれずにテキストとして開くようになりました。SQL、Python、JavaScript、TypeScript、HTML、XML、CSS、シェル、PowerShell、バッチ、VBA、Rust、Go、INI、TOML、`.log`のファイルです。それぞれの言語に合わせて色分けし、ログではエラーと警告に色が付きます。
+- Text files have line numbers, and the line with the caret is marked, as in JSON and YAML files.
+  - ja: JSONやYAMLのファイルと同じように、テキストのファイルにも行番号が付き、カーソルのある行に印が付きます。
+- Code blocks in a Markdown preview are coloured for PowerShell, batch, VBA, INI and TOML too, and for SQL in capital letters.
+  - ja: Markdownのプレビューのコードブロックで、PowerShell、バッチ、VBA、INI、TOMLと、大文字のSQLにも色が付きます。
 - The status bar says when a text, Markdown, JSON or YAML file has mixed line endings, and when it contains unreadable characters, as it does for a CSV file.
   - ja: テキスト・Markdown・JSON・YAMLのファイルでも、CSVファイルと同じように、改行コードが混在しているときと、読み取れない文字があるときに、ステータスバーで知らせます。
 
 ### Changed
 
+- Text files are shown in a fixed-pitch font, so columns and indentation line up. **View > Spreadsheet Font** chooses another one.
+  - ja: テキストのファイルを等幅のフォントで表示し、桁や字下げがそろって見えるようにしました。**「表示 > スプレッドシートのフォント」** で、ほかのフォントを選べます。
 - Every button on the toolbar is an icon alone, on a computer too. The names that stood beside some of them, such as Sort, Filter and Customize Toolbar, took room; a tooltip still gives the name and the shortcut.
   - ja: パソコンでも、ツールバーのボタンをすべてアイコンだけにしました。並べ替え、フィルター、「ツールバーを変更」などに添えていた名前は、場所を取っていました。名前とショートカットは、これまでどおりツールチップで分かります。
 - The sheet has more room: about two and a half more rows in a laptop's window. The formula bar and the toolbar share one row, with the formula bar on the left. In a narrow window the toolbar has a row of its own, as before.

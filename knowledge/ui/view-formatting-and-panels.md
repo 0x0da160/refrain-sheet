@@ -769,6 +769,13 @@ new line by the structure (`newlineForData`, `src/core/text-editing.ts`).
 Under the hybrid theme the editor follows the dark shell, so the syntax
 colours take the dark palette inside it (`src/styles/source-code.css`).
 
+The **text worksheet has the same editor** (`src/ui/text-sheet.ts`): line
+numbers and the band for any text, and the colours when the file's name tells
+a language (`src/core/source/code-language.ts`, tokens from
+`src/core/source/code-syntax.ts`, which the Markdown preview's code blocks
+use too). It has no bracket pair, error mark or line under the editor, and
+Enter keeps the indentation of the line above.
+
 The line under the editor (`src/ui/source/problem-bar.ts`) shows only while
 the check finds an error, with a Go to Error chip (design system D-100); a
 right text needs no line to say so, and only a screen reader is told. As the

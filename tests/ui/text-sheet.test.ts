@@ -160,6 +160,44 @@ describe('TextSheetView', () => {
   });
 });
 
+describe('TextSheetView shows a file of code', () => {
+  /** A view on the file `name` holding `text`, opened as text. */
+  function open(name: string, text: string): { view: TextSheetView; tab: Tab; colours: () => string[] } {
+    const { view, state } = setup();
+    const tab = state.addTab(name, RsfDocument.fromSourceText(name, 'text', text, 'Text', 'en'), null);
+    view.refresh();
+    const colours = (): string[] =>
+      [...view.element.querySelectorAll('[class^="syn-"]')].map((each) => each.textContent ?? '');
+    return { view, tab, colours };
+  }
+
+  it('numbers the lines of any text, and marks the line with the caret', () => {
+    const { view, colours } = open('memo.txt', 'select\nfrom');
+    expect(view.element.querySelectorAll('.source-code-line')).toHaveLength(2);
+    expect(view.element.querySelectorAll('.source-code-line.is-current')).toHaveLength(1);
+    expect(colours()).toEqual([]);
+  });
+
+  it('colours the text by the language the file name tells, also after another name is given', () => {
+    const { view, tab, colours } = open('query.sql', 'select 1 # a');
+    expect(colours()).toEqual(['select', '1']);
+    tab.name = 'query.py';
+    view.refresh();
+    expect(colours()).toEqual(['1', '# a']);
+    tab.name = 'query.txt';
+    view.refresh();
+    expect(colours()).toEqual([]);
+  });
+
+  it('keeps the indentation on Enter, and does not guess one from the text', () => {
+    const { view } = open('a.py', '  if x:');
+    const textarea = view.element.querySelector('textarea') as HTMLTextAreaElement;
+    textarea.setSelectionRange(7, 7);
+    textarea.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+    expect(textarea.value).toBe('  if x:\n  ');
+  });
+});
+
 describe('TextSheetView follows edits made elsewhere', () => {
   it('shows a change made elsewhere, such as Undo or Replace All, in the textarea', () => {
     const { view, state, tab } = setup();

@@ -105,8 +105,8 @@ View menu, the zoom keys, or Ctrl/Cmd + mouse wheel), **wrap** (on until
 turned off with View > Wrap Long Lines or Alt+Z; off keeps each line on
 one line and scrolls sideways, and is stored as `wrap: false`, which a grid
 worksheet never stores), and **font** (View > Spreadsheet Font, grouped
-into monospace and proportional). With no font chosen, JSON and YAML
-show the fixed-pitch code face and Markdown and text the interface font.
+into monospace and proportional). With no font chosen, JSON, YAML
+and text show the fixed-pitch code face and Markdown the interface font.
 Changing these on a text worksheet never changes the grid's last-used zoom
 or wrap.
 

@@ -88,8 +88,10 @@ dialog[data-maximized] > .dialog-title-bar {
   font-size: var(--text-title);
   font-weight: var(--weight-title);
   line-height: var(--leading-title);
-  /* No line with a last character or two of its own. */
+  /* No line with a last character or two of its own, and in Japanese no break
+     within a word (where the browser knows how; elsewhere it breaks anywhere). */
   text-wrap: balance;
+  word-break: auto-phrase;
   user-select: none;
   touch-action: none;
 }

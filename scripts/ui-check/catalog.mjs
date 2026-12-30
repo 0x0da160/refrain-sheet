@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MIT
 // The screen catalog: captures every screen state of the built app at four
-// sizes, in English and Japanese, in the light, dark and hybrid looks, checks
-// each capture for layout problems, and compares a run with an earlier one.
+// sizes (two more on request), in English and Japanese, in the light, dark and
+// hybrid looks, checks each capture for layout problems, and compares a run
+// with an earlier one.
 //
 //   npm run build
 //   npm run ui:catalog -- --label before                 # the whole matrix
@@ -21,6 +22,7 @@
 //   - page-overflow   the page is wider than the screen
 //   - off-screen      a dialog, menu, list or tooltip reaches past the screen edge
 //   - clipped         text cut off by its box with no ellipsis
+//   - collapsed       a list or a page that scrolls, squeezed to less than two lines
 //   - raw-key         a translation key shown instead of its text
 //   - untranslated    a label of the other language shown (outside the cells and editors)
 //   - keyboard-up     on a touch screen, a field or list has the focus, so the on-screen keyboard
@@ -28,7 +30,8 @@
 //   - ring-cut        a control whose focus ring would be cut by the box around it, which leaves
 //                     a sliver of the ring at each of the control's corners
 // and, as a note that does not count as a problem:
-//   - truncated       text shortened with an ellipsis and no tooltip that shows it whole
+//   - truncated       text shortened with an ellipsis and no tooltip that shows it whole (a touch
+//                     screen shows no tooltips)
 //
 // The exit code is 1 when a capture could not reach its state (or, with
 // --fail-on-problems, when one has a problem), so a broken state is never
@@ -45,6 +48,7 @@ import { chromium } from 'playwright';
 import { createDriver, press, settle } from './app-driver.mjs';
 import {
   expandMatrix,
+  layoutOf,
   LOCALES,
   LOOKS,
   lintStates,
@@ -70,6 +74,7 @@ const PROBLEM_KINDS = [
   'page-overflow',
   'off-screen',
   'clipped',
+  'collapsed',
   'raw-key',
   'untranslated',
   'keyboard-up',
@@ -190,6 +195,12 @@ function inspectPage({ keys, foreign, typing }) {
       problems.push({ kind: 'off-screen', where: describe(el), detail: `${box} on a ${vw}×${vh} screen` });
     }
   }
+  for (const el of document.querySelectorAll('body *')) {
+    if (el.clientHeight === 0 || el.clientHeight >= 40 || el.scrollHeight < 2 * el.clientHeight) continue;
+    if (!/auto|scroll/.test(getComputedStyle(el).overflowY) || el.matches('textarea') || !shown(el)) continue;
+    const room = `${el.clientHeight}px for ${el.scrollHeight}px`;
+    problems.push({ kind: 'collapsed', where: describe(el), detail: room });
+  }
   // The ring lies --focus-offset outside its control and is --focus-width wide. One cut by more
   // than its own width belongs to a control that is scrolled partly out of sight. A separator
   // that is dragged shows its focus on its grip instead.
@@ -237,12 +248,9 @@ function inspectPage({ keys, foreign, typing }) {
     el.closest(
       '.vgrid-rows, textarea, input, select, [contenteditable="true"], [contenteditable=""], [aria-hidden="true"]',
     );
-  const titled = (el) => {
-    for (let e = el; e && e !== document.body; e = e.parentElement) {
-      if (e.title || e.getAttribute('aria-label') || e.getAttribute('data-tooltip')) return true;
-    }
-    return false;
-  };
+  const tooltips = !matchMedia('(pointer: coarse)').matches;
+  const toldWhole = (el, text) =>
+    tooltips && Boolean(el.closest('[data-tooltip]')?.getAttribute('data-tooltip').includes(text));
   const clipSeen = new Set();
   const textSeen = new Set();
   const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
@@ -279,7 +287,7 @@ function inspectPage({ keys, foreign, typing }) {
       clipSeen.add(box);
       const sample = text.length > 40 ? `${text.slice(0, 40)}…` : text;
       if (style.textOverflow === 'ellipsis') {
-        if (!titled(box)) problems.push({ kind: 'truncated', where: describe(box), detail: sample });
+        if (!toldWhole(el, text)) problems.push({ kind: 'truncated', where: describe(box), detail: sample });
       } else {
         problems.push({
           kind: 'clipped',
@@ -415,7 +423,7 @@ async function capture(browser, item, texts) {
     await page.goto(pathToFileURL(indexHtml).href);
     await page.waitForSelector('.menu-bar', { state: 'attached', timeout: 15_000 });
     await page.waitForSelector('#launch', { state: 'detached' });
-    const app = createDriver(page, size);
+    const app = createDriver(page, layoutOf(size));
     try {
       await openDoc(app, state.doc);
       if (state.act) await state.act(app);

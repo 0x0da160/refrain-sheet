@@ -127,3 +127,17 @@ dialog:has(.settings-frame) > .dialog-body {
     grid-template-rows: auto minmax(0, 1fr);
   }
 }
+
+/* On a low screen (a phone held sideways, a large zoom) the search field and
+   the categories would leave the settings a line or two of room, so they
+   scroll with them. */
+@media (max-height: 30em) {
+  dialog:has(.settings-frame) > .dialog-body {
+    display: block;
+    overflow: auto;
+  }
+
+  .settings-pages {
+    overflow-y: visible;
+  }
+}

@@ -59,9 +59,13 @@
   height: var(--control-h);
 }
 
-/* A phone has no room to spare: the item's name comes first. */
+/* A phone has no room to spare: the item's name comes first, and takes a second line before it is cut. */
 @media (max-width: 43.75em) {
   .status-customize-list select {
     width: auto;
+  }
+
+  .status-customize-list .tool-row-name {
+    white-space: normal;
   }
 }

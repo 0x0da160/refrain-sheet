@@ -45,6 +45,33 @@ afterEach(() => {
   document.body.textContent = '';
 });
 
+describe('a popover whose content changes', () => {
+  /** 150px high, 550px from the top, so it has 100px of the screen left under it. */
+  function openPopover(): { surface: HTMLElement; change: (to: number) => Promise<void> } {
+    height = 150;
+    const opened = openWindow(false);
+    opened.surface.getBoundingClientRect = () => {
+      const moved = Number.parseFloat(opened.surface.style.translate.split(' ')[1] ?? '0');
+      return new DOMRect(8, 550 + moved, 200, height);
+    };
+    return opened;
+  }
+
+  it('stays where it is while it fits', async () => {
+    const { surface, change } = openPopover();
+    await change(230);
+    expect(surface.style.translate).toBe('');
+  });
+
+  it('moves up as far as its last line needs, and back when it shrinks', async () => {
+    const { surface, change } = openPopover();
+    await change(400);
+    expect(surface.style.translate).toMatch(/^0px -15\dpx$/);
+    await change(150);
+    expect(surface.style.translate).toBe('');
+  });
+});
+
 describe('a dialog whose content changes', () => {
   it('eases from the old height to the new one and keeps its top edge', async () => {
     const { surface, change } = openWindow(true);

@@ -128,6 +128,14 @@ const submenu =
 /** Runs one command from the menus. */
 const command = (id) => (app) => app.command(id);
 
+/** Inserts a chart, with its settings open: a phone held upright opens them from the bar under it. */
+async function insertChart(app) {
+  await app.command('insert.chart');
+  if (!(await app.page.locator('[data-focus-key="chart:type"]').isVisible())) {
+    await app.click(app.page.locator('.sheet-object-bar').getByRole('button'), 'Settings');
+  }
+}
+
 /** Adds a grid-paper sheet, accepting the suggested name. */
 async function addPaperSheet(app) {
   await app.command('worksheet.addPaper');
@@ -746,7 +754,7 @@ export const STATES = [
     ['submenu-file-document', 'File > This file', 'menu.file', 'menu.file.document'],
     ['submenu-edit-copy-as', 'Edit > Copy as', 'menu.edit', 'menu.edit.copyAs'],
     ['submenu-edit-paste-special', 'Edit > Paste special', 'menu.edit', 'menu.edit.pasteSpecial'],
-    ['submenu-edit-fill', 'Edit > Fill', 'menu.edit', 'menu.edit.fill'],
+    ['submenu-edit-fill', 'Edit > Fill and move', 'menu.edit', 'menu.edit.fillAndMove'],
     ['submenu-edit-find-replace', 'Edit > Find and replace', 'menu.edit', 'menu.edit.findReplace'],
     ['submenu-view-zoom', 'View > Zoom', 'menu.view', 'menu.view.zoom'],
     [
@@ -978,6 +986,10 @@ export const STATES = [
       await field('kind').selectOption('bars');
       await field('high-enable').check();
       await app.click('.side-panel .dialog-buttons button.primary:visible');
+      if (app.size === 'phone') {
+        // Held sideways, the panel leaves two columns of the sheet in sight: the new one is further on.
+        await app.page.locator('.grid-container').evaluate((grid) => grid.scrollTo(600, 0));
+      }
       await app.page.locator('.cell-sparkline').first().waitFor({ state: 'attached' });
     },
   },
@@ -1014,10 +1026,7 @@ export const STATES = [
     title: 'Chart of bars that lie in stacks, each a share of its row, with the legend at the top',
     doc: 'rsf',
     act: async (app) => {
-      await app.command('insert.chart');
-      if (app.size === 'phone') {
-        await app.click(app.page.locator('.sheet-object-bar').getByRole('button'), 'Settings');
-      }
+      await insertChart(app);
       for (const [key, value] of [
         ['type', 'horizontalBar'],
         ['stacked', 'percent'],
@@ -1033,10 +1042,7 @@ export const STATES = [
     title: 'Chart of two ranges, with a line by an axis of its own at the right',
     doc: 'rsf',
     act: async (app) => {
-      await app.command('insert.chart');
-      if (app.size === 'phone') {
-        await app.click(app.page.locator('.sheet-object-bar').getByRole('button'), 'Settings');
-      }
+      await insertChart(app);
       const field = (key) => app.page.locator(`[data-focus-key="chart:${key}"]`);
       await field('range').fill('A1:A7,D1:E7');
       await field('range').press('Tab');
@@ -1051,10 +1057,7 @@ export const STATES = [
     title: 'Looks of the lines of a chart that leaves out hidden cells',
     doc: 'rsf',
     act: async (app) => {
-      await app.command('insert.chart');
-      if (app.size === 'phone') {
-        await app.click(app.page.locator('.sheet-object-bar').getByRole('button'), 'Settings');
-      }
+      await insertChart(app);
       const field = (key) => app.page.locator(`[data-focus-key="chart:${key}"]`);
       await field('range').fill('A1:A7,D1:E7');
       await field('range').press('Tab');
@@ -1077,10 +1080,7 @@ export const STATES = [
     title: 'A scatter chart, with limits for both of its axes',
     doc: 'rsf',
     act: async (app) => {
-      await app.command('insert.chart');
-      if (app.size === 'phone') {
-        await app.click(app.page.locator('.sheet-object-bar').getByRole('button'), 'Settings');
-      }
+      await insertChart(app);
       const field = (key) => app.page.locator(`[data-focus-key="chart:${key}"]`);
       await field('type').selectOption('scatter');
       await field('range').fill('D1:D7,E1:E7,D1:D7');
@@ -1101,10 +1101,7 @@ export const STATES = [
     title: 'Limits and numbers of the axes of a chart, and its labels',
     doc: 'rsf',
     act: async (app) => {
-      await app.command('insert.chart');
-      if (app.size === 'phone') {
-        await app.click(app.page.locator('.sheet-object-bar').getByRole('button'), 'Settings');
-      }
+      await insertChart(app);
       const field = (key) => app.page.locator(`[data-focus-key="chart:${key}"]`);
       await field('range').fill('A1:A7,D1:E7');
       await field('range').press('Tab');
@@ -1135,7 +1132,7 @@ export const STATES = [
       await app.click(popover.locator('.segment').nth(1));
       await popover.locator('input[type="text"]:visible').first().fill('B5');
       await app.click(popover.locator('button.primary'));
-      await app.click(bar.getByRole('button').nth(app.size === 'phone' ? -3 : -2));
+      await app.click(bar.locator('.cell-link-goal + button'));
       await popover.waitFor();
     },
   },

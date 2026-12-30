@@ -4,9 +4,10 @@
  * when a choice shows more or fewer fields, the window eases to its new
  * height instead of jumping, and a dialog keeps its top edge, so what was
  * just pressed stays under the pointer. A window the user has moved, sized or
- * maximized keeps the size they gave it.
+ * maximized keeps the size they gave it. A popover that grew past the edge of
+ * the screen moves back in, so its buttons can always be reached.
  */
-import { visualViewportRect } from './popup';
+import { keepInViewport, visualViewportRect } from './popup';
 
 /** `--duration-base` and `--ease-out`: the Web Animations API cannot read a custom property. */
 const DURATION_MS = 200;
@@ -25,7 +26,8 @@ function prefersReducedMotion(): boolean {
 
 /**
  * Follow `surface`, already open, until it leaves the page. `keepTop` is for
- * a window centered in the screen, which would otherwise grow both ways.
+ * a window centered in the screen, which would otherwise grow both ways; a
+ * surface without it was placed next to what opened it.
  */
 export function easeHeightChanges(surface: HTMLElement, keepTop: boolean): void {
   let height = surface.offsetHeight;
@@ -42,6 +44,9 @@ export function easeHeightChanges(surface: HTMLElement, keepTop: boolean): void 
     // Where it is now: part of the way, when a change is still running.
     const from = motion ? surface.getBoundingClientRect().height : height;
     motion?.cancel();
+    if (!keepTop && surface.offsetHeight !== height) {
+      keepInViewport(surface);
+    }
     const to = surface.offsetHeight;
     height = to;
     if (placedByUser() || from === 0 || Math.abs(to - from) < MIN_CHANGE) {

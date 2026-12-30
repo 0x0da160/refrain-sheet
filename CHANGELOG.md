@@ -85,6 +85,8 @@ really is internal, rather than inventing an entry to satisfy it.
   - ja: バージョン履歴の説明に、ファイルがいつ変わるかを書きました。版に戻したときも、履歴を削除したときも、ファイルが変わるのは保存したときです。「無制限」は、もともと500件が上限だったため、「最大（500）」に改めました。
 - In a protected file, Restore… and Clear Version History… cannot be chosen until you unprotect the file, since neither can be undone. Previewing a version still works, and you can unprotect the file in File Version History… too. Before, you could restore a version or delete the history while the file was protected.
   - ja: 保護中のファイルでは、保護を解除するまで「この版に戻す…」と「バージョン履歴を削除…」を選べないようにしました。どちらも元に戻せない操作だからです。版のプレビューは保護中でも使えます。保護は「ファイルのバージョン履歴…」の画面でも解除できます。以前は、保護中でも版に戻したり履歴を削除したりできました。
+- A CSV file can be saved again whichever deleted rows Undo brings back after a save. Before, the app could refuse the save, in rare cases, when the file had old line breaks (CR only) and an emptied row.
+  - ja: CSVファイルを保存したあと、削除した行を「元に戻す」でどこまで戻しても、続けて保存できるようにしました。以前は、古い形式の改行（CRのみ）と空にした行があると、まれに保存できないことがありました。
 
 ## [0.15.2] - 2026-12-30
 

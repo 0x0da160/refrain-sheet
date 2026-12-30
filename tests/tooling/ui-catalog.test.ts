@@ -48,7 +48,7 @@ describe('screen catalog states', () => {
 describe('screen catalog matrix', () => {
   it('captures four sizes, two languages and three looks by default', () => {
     const options = parseArgs([]);
-    expect(options.sizes).toEqual(Object.keys(SIZES));
+    expect(Object.keys(SIZES)).toEqual(expect.arrayContaining(options.sizes));
     expect(options.locales).toEqual(Object.keys(LOCALES));
     expect(Object.keys(LOOKS)).toEqual(expect.arrayContaining(options.looks));
     expect(options.sizes).toEqual(['desktop', 'laptop', 'tablet', 'phone']);
@@ -70,6 +70,19 @@ describe('screen catalog matrix', () => {
       looks: ['light'],
     }).map((capture) => capture.name);
     expect(names).toEqual(['a--desktop-en-light', 'a--phone-en-light', 'b--phone-en-light']);
+  });
+
+  it('takes the states of a phone at the other sizes of phone too', () => {
+    const { sizes } = parseArgs(['--size', 'phone-narrow,phone-low']);
+    const states = [
+      { id: 'a', group: 'menus', doc: 'rsf', title: 'a', sizes: ['phone'] },
+      { id: 'b', group: 'menus', doc: 'rsf', title: 'b', sizes: ['desktop', 'tablet'] },
+    ];
+    const captures = expandMatrix(states, { sizes, locales: ['en'], looks: ['light'] });
+    expect(captures.map(({ state, size }) => `${state.id} ${size}`)).toEqual([
+      'a phone-narrow',
+      'a phone-low',
+    ]);
   });
 
   it('selects states by id, group or prefix, and refuses a pattern that matches nothing', () => {

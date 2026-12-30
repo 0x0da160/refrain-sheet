@@ -39,6 +39,13 @@
   white-space: nowrap;
 }
 
+/* On the narrowest phones the longest name takes a second line instead of losing its end. */
+@media (max-width: 43.75em) {
+  .context-menu .menu-item .label {
+    white-space: normal;
+  }
+}
+
 /* Quick formatting above the item list (#240): the toolbar's own icons. */
 .context-menu-toolbar {
   display: flex;

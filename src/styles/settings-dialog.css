@@ -78,6 +78,13 @@
   }
 }
 
+/* The narrowest phones: less room beside the names, so the four categories fit in English too. */
+@media (max-width: 24em) {
+  .settings-tab {
+    padding-inline: var(--space-1);
+  }
+}
+
 /* One picker per row: a choice names where its value comes from, and the
    line under each says which is used now; two columns would cut both. */
 .settings-level-block .form-grid {
@@ -125,5 +132,19 @@ dialog:has(.settings-frame) > .dialog-body {
 @media (max-width: 43.75em) {
   .settings-layout {
     grid-template-rows: auto minmax(0, 1fr);
+  }
+}
+
+/* On a low screen (a phone held sideways, a large zoom) the search field and
+   the categories would leave the settings a line or two of room, so they
+   scroll with them. */
+@media (max-height: 30em) {
+  dialog:has(.settings-frame) > .dialog-body {
+    display: block;
+    overflow: auto;
+  }
+
+  .settings-pages {
+    overflow-y: visible;
   }
 }

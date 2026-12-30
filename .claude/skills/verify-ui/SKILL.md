@@ -141,6 +141,11 @@ laptop 1024×768, tablet 820×1180 and phone 390×844, both with touch), in both
 dark and hybrid looks. The whole matrix is about 2,900 images and takes about 25 minutes; narrow it with
 `--state`, `--size`, `--locale` and `--look` (`--help` and `--list` say how).
 
+`--size phone-narrow,phone-low` takes the two sizes a run leaves out unless you name them: the narrowest
+phone (320×640) and a phone held sideways (640×360, also a 1280×720 window at 200% zoom). Take them for a
+change to a dialog, a panel, a bar or a long label: that is where a list has no room left and a name
+loses its end.
+
 ```sh
 npm run build && npm run ui:catalog -- --label before   # on main
 # … make the change …
@@ -151,10 +156,11 @@ Each run writes `ui-catalog/<label>/` (ignored by git): the images, `report.json
 gallery) and, with `--compare`, `compare-<label>.html` with each changed image before, after and its
 changed pixels in red. Two runs of the same build on the same machine match pixel for pixel; compare
 runs from one machine only, since fonts differ between machines. Every capture is also checked for
-console errors, a page wider than the screen, a dialog or menu past the screen edge, clipped text, a
-focus ring its box would cut, a raw translation key and a label of the other language; truncated text
-without a tooltip is listed as a note. A state it cannot reach makes it exit 1 and leaves
-`<name>--failed.png`.
+console errors, a page wider than the screen, a dialog or menu past the screen edge, clipped text, a list
+squeezed to less than two lines, a focus ring its box would cut, a raw translation key and a label of the
+other language; text shortened with "…" that no tooltip shows whole is listed as a note (on a touch
+screen nothing shows it). A line that breaks within a Japanese word is not found: look for it in the
+images. A state it cannot reach makes it exit 1 and leaves `<name>--failed.png`.
 
 The catalog finds commands in the menus by id (`data-command`) and menus by label key (`data-menu`,
 `data-submenu`), so it keeps working when the menus move. Add a state there when you add a screen.

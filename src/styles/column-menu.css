@@ -71,6 +71,14 @@
   width: min(300px, calc(100vw - 8px));
 }
 
+/* On a low screen (a phone held sideways, a large zoom) the menu scrolls as a
+   whole: beside the rest of it the values would have a line of room. */
+@media (max-height: 30em) {
+  .column-menu > .check-list {
+    flex: none;
+  }
+}
+
 .column-menu-title {
   display: flex;
   align-items: baseline;

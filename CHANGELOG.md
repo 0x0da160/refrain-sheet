@@ -87,6 +87,20 @@ really is internal, rather than inventing an entry to satisfy it.
   - ja: 未保存の変更があってアプリを更新できないとき、対象のファイル名を1つずつ「」で囲んで表示するようにしました。以前は、名前にカンマが入っていると、どこまでが1つの名前か分かりませんでした。
 - On a small screen, such as a phone held sideways, you can read the whole list of the changes that an XLSX file cannot store before you save. Before, the list could be cut off or not show at all.
   - ja: 横向きのスマホなどの小さい画面でも、XLSXファイルに保存できない変更の一覧を、保存する前に最後まで読めるようにしました。以前は一覧が途中で切れたり、まったく見えなかったりすることがありました。
+- More fits on a small screen, such as a phone:
+  - ja: スマートフォンなどの小さい画面で、見切れたり重なったりしていたものを、次のように直しました。
+  - On a phone held sideways, **Settings** and the filter of a column scroll as a whole. Before, there was only a line or two of room for the settings, or for the values to choose from.
+    - ja: 横向きのスマートフォンで、**「設定」** と列のフィルターは、全体をスクロールできるようにしました。以前は、設定の項目やフィルターの値が、1〜2行分しか見えませんでした。
+  - On a narrow phone, the color list shows every color. Before, the last ones in each row were cut off.
+    - ja: 幅の狭いスマートフォンで、色の一覧のすべての色を選べるようにしました。以前は、右端の色が切れていました。
+  - A small window that gets taller with what you choose, such as **Number Format**, moves back into the screen. Before, its buttons could end up below the edge.
+    - ja: **「数値の書式」** のように、選んだ内容によって縦に伸びる小さい画面は、はみ出さない位置に動くようにしました。以前は、ボタンが画面の外に出ることがありました。
+  - In **All Actions** on a narrow phone, a long title no longer runs under **Back** and the close button. Before, it could keep **Back** from working.
+    - ja: 幅の狭いスマートフォンの **「すべての操作」** で、長い見出しが **「戻る」** と閉じるボタンに重ならないようにしました。以前は、**「戻る」** を押せないことがありました。
+  - In **Keyboard Shortcuts** on a phone, a long combination of keys no longer covers what it does.
+    - ja: スマートフォンの **「キーボードショートカット」** で、長いキーの組み合わせが説明の文字に重ならないようにしました。
+  - Long names in the right-click menu, in **Customize Toolbar**, in **Customize Status Bar** and in the bar at the bottom are no longer cut off.
+    - ja: 右クリックメニュー、**「ツールバーを変更」**、**「ステータスバーを変更」**、画面下のバーで、長い名前が途中で切れないようにしました。
 - When saving an RSF file would delete old versions from its version history, the app says how many before it saves, and asks only when some would go. Before, it always spoke of the oldest one, even when the save deleted none or several.
   - ja: RSFファイルの保存でバージョン履歴の古い版が消えるときは、保存する前に、消える件数を示して確認するようにしました。以前は、1件も消えないときや何件も消えるときにも、最も古い版が消えると表示していました。
 - Restoring a version in **File > This File > File Version History…** always goes back to the one you pick, also when you saved the file while the list was open. Before, it could go back to another version.

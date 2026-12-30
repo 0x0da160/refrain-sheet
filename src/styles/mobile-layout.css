@@ -50,8 +50,9 @@
   .action-bar {
     display: grid;
     grid-row: 2;
-    /* Five even columns; on the narrowest phones the last keeps the width of すべての操作. */
-    grid-template-columns: repeat(4, minmax(0, 1fr)) minmax(max-content, 1fr);
+    /* Five even columns. Where they are narrow (the smallest phones, or beside a
+       panel) a longer name, such as すべての操作, takes room from the shorter ones. */
+    grid-template-columns: repeat(5, minmax(max-content, 1fr));
     background-color: var(--bg-shell);
   }
 

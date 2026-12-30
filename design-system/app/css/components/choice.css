@@ -27,6 +27,17 @@
   border-radius: var(--radius-md);
   padding: 0 var(--space-3);
   text-align: center;
+  /* A name that needs two lines breaks between words, in Japanese too where the
+     browser knows how. No choice gets narrower than its longest word. */
+  text-wrap: balance;
+  word-break: auto-phrase;
+}
+
+/* The narrowest phones: less room beside the names, so more of them keep one line. */
+@media (max-width: 24em) {
+  .segments .segment {
+    padding-inline: var(--space-2);
+  }
 }
 
 /* The radio stays for the keyboard and screen readers; the segment shows its state. */

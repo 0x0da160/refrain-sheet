@@ -19,10 +19,13 @@
   overflow-wrap: anywhere;
 }
 
-/* Keys that need more room than the column has, such as Ctrl+Alt+PageDown on a
-   phone, take a second line rather than run into the description. */
+/* A combination stays together where it fits on a line. One that needs more room
+   than the column has, such as Ctrl+Alt+PageDown on a phone, takes a second line
+   rather than run into the description, which stays beside the first. */
 .shortcut-table .fmt-keys {
-  white-space: normal;
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
 }
 
 @media (max-width: 43.75em) {

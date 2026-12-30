@@ -1,11 +1,14 @@
 // SPDX-License-Identifier: MIT
+// @vitest-environment jsdom
 // Guards the hosted build's update flow in the page (src/app/offline-support.ts)
 // without a browser. The service worker container, the registration and the
 // workers are small EventTarget fakes that fire the events a browser fires.
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  KEPT_FILES_KEY,
   SERVICE_WORKER_URL,
   startOfflineSupport,
+  takeKeptFiles,
   type OfflineSupportOptions,
 } from '../../src/app/offline-support';
 
@@ -126,29 +129,148 @@ describe('startOfflineSupport', () => {
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(registration.update).toHaveBeenCalledTimes(1);
   });
+});
 
-  it('asks the waiting version to take over, and reloads once it has', async () => {
-    const waiting = new FakeWorker();
-    const { container, reload, starting } = start({ controlled: true, waiting });
-    const support = await starting;
+/** A worker of a version that holds files, as the one scripts/lib/pwa.mjs makes does. */
+class KeepingWorker extends FakeWorker {
+  readonly kept = new Map<string, unknown>();
+  override state: ServiceWorkerState = 'installed';
+  override readonly postMessage = vi.fn((message: Record<string, unknown>, ports?: MessagePort[]) => {
+    if (message.type === 'KEEP_FILES') {
+      this.kept.set(message.key as string, message.files);
+      ports?.[0].postMessage(true);
+    }
+    if (message.type === 'TAKE_FILES') {
+      ports?.[0].postMessage(this.kept.get(message.key as string) ?? null);
+    }
+  });
+
+  /** The kinds of message it was sent, in order. */
+  get asked(): unknown[] {
+    return this.postMessage.mock.calls.map(([message]) => message.type);
+  }
+}
+
+describe('applyUpdate', () => {
+  beforeEach(() => {
+    sessionStorage.clear();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  async function startWith(waiting: FakeWorker | null) {
+    const started = start({ controlled: true, waiting });
+    const support = await started.starting;
     if (!support) {
       throw new Error('offline support did not start');
     }
-    support.applyUpdate();
-    expect(waiting.postMessage).toHaveBeenCalledWith({ type: 'SKIP_WAITING' });
+    return { ...started, support };
+  }
+
+  it('asks the waiting version to take over, and reloads once it has', async () => {
+    const waiting = new KeepingWorker();
+    const { container, reload, support } = await startWith(waiting);
+    const applied = support.applyUpdate([]);
+    expect(waiting.asked).toEqual(['SKIP_WAITING']);
     expect(reload).not.toHaveBeenCalled();
     container.dispatchEvent(new Event('controllerchange'));
     container.dispatchEvent(new Event('controllerchange'));
+    await expect(applied).resolves.toBe(true);
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
+
+  it('reloads when the waiting version starts, should this page not be told of its new controller', async () => {
+    const waiting = new KeepingWorker();
+    const { reload, support } = await startWith(waiting);
+    const applied = support.applyUpdate([]);
+    waiting.state = 'activating';
+    waiting.dispatchEvent(new Event('statechange'));
+    await expect(applied).resolves.toBe(true);
     expect(reload).toHaveBeenCalledTimes(1);
   });
 
   it('reloads at once when no newer version is waiting', async () => {
-    const { reload, starting } = start({ controlled: true });
-    const support = await starting;
-    if (!support) {
-      throw new Error('offline support did not start');
-    }
-    support.applyUpdate();
+    const { reload, support } = await startWith(null);
+    await expect(support.applyUpdate([])).resolves.toBe(true);
     expect(reload).toHaveBeenCalledTimes(1);
+  });
+
+  it('hands the open files to the new version before it takes over, and the reloaded page gets them once', async () => {
+    const waiting = new KeepingWorker();
+    const { container, reload, support } = await startWith(waiting);
+    const files = [{ name: 'a.csv' }, { name: 'b.csv' }];
+    const applied = support.applyUpdate(files);
+    await vi.waitFor(() => expect(waiting.asked).toEqual(['KEEP_FILES', 'SKIP_WAITING']));
+    expect(reload).not.toHaveBeenCalled();
+    container.dispatchEvent(new Event('controllerchange'));
+    await expect(applied).resolves.toBe(true);
+
+    container.controller = waiting;
+    const page = container as unknown as ServiceWorkerContainer;
+    await expect(takeKeptFiles(page)).resolves.toEqual({ files, count: 2 });
+    await expect(takeKeptFiles(page)).resolves.toBeNull();
+  });
+
+  it('leaves the page alone when the new version does not take the files', async () => {
+    vi.useFakeTimers();
+    const waiting = new FakeWorker(); // an older version, which answers nothing
+    waiting.state = 'installed';
+    const { reload, support } = await startWith(waiting);
+    const applied = support.applyUpdate([{ name: 'a.csv' }]);
+    await vi.advanceTimersByTimeAsync(10_000);
+    await expect(applied).resolves.toBe(false);
+    expect(waiting.postMessage).toHaveBeenCalledTimes(1); // never asked to take over
+    expect(reload).not.toHaveBeenCalled();
+    expect(sessionStorage.getItem(KEPT_FILES_KEY)).toBeNull();
+  });
+
+  it('gives up when the new version never takes over, and can be tried again', async () => {
+    vi.useFakeTimers();
+    const waiting = new KeepingWorker();
+    const { container, reload, support } = await startWith(waiting);
+    const applied = support.applyUpdate([]);
+    await vi.advanceTimersByTimeAsync(15_000);
+    await expect(applied).resolves.toBe(false);
+    container.dispatchEvent(new Event('controllerchange'));
+    expect(reload).not.toHaveBeenCalled();
+
+    const again = support.applyUpdate([]);
+    container.dispatchEvent(new Event('controllerchange'));
+    await expect(again).resolves.toBe(true);
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
+
+  it('gives up when a still newer version replaced the waiting one', async () => {
+    const waiting = new KeepingWorker();
+    const { reload, support } = await startWith(waiting);
+    const applied = support.applyUpdate([]);
+    waiting.state = 'redundant';
+    waiting.dispatchEvent(new Event('statechange'));
+    await expect(applied).resolves.toBe(false);
+    expect(reload).not.toHaveBeenCalled();
+  });
+});
+
+describe('takeKeptFiles', () => {
+  beforeEach(() => {
+    sessionStorage.clear();
+  });
+
+  it('asks nothing when no update reloaded the page', async () => {
+    const worker = new KeepingWorker();
+    const container = fakeContainer(worker, async () => null) as unknown as ServiceWorkerContainer;
+    await expect(takeKeptFiles(container)).resolves.toBeNull();
+    expect(worker.postMessage).not.toHaveBeenCalled();
+  });
+
+  it('says how many files there were when the worker no longer has them', async () => {
+    sessionStorage.setItem(KEPT_FILES_KEY, 'gone 3');
+    const container = fakeContainer(new KeepingWorker(), async () => null);
+    await expect(takeKeptFiles(container as unknown as ServiceWorkerContainer)).resolves.toEqual({
+      files: [],
+      count: 3,
+    });
   });
 });

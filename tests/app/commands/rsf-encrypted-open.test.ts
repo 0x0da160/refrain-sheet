@@ -8,6 +8,7 @@
  */
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppState, type Tab } from '../../../src/app/state';
+import { openAgain, packOpenFiles } from '../../../src/app/commands/open-again';
 import { Commands, type UiPort } from '../../../src/app/commands';
 import type { PasswordRefusal } from '../../../src/app/ports/ui-port';
 import { setLocale } from '../../../src/app/i18n';
@@ -26,6 +27,7 @@ import {
   fileHandle,
   contains,
 } from '../../support/encrypted-book';
+import { stubUi } from '../../support/stub-ui';
 
 function setup(ui: UiPort) {
   const state = new AppState();
@@ -146,5 +148,20 @@ describe('opening an encrypted .rsf file', () => {
     expect(promptFilePassword).not.toHaveBeenCalled();
     expect(state.activeTab!.encryption).toBeNull();
     expect(firstCell(state.activeTab!)).toBe(MARKER);
+  });
+
+  it('asks for the password again when an update reloaded the page, and leaves out a file not unlocked', async () => {
+    const { state, commands } = setup(spyUi({ promptFilePassword: vi.fn(async () => PASSWORD) }));
+    await commands.openFiles([openedFile('book.rsf', await encryptedBook())]);
+    const packed = await packOpenFiles(spyUi(), state);
+
+    const [unlocked, cancelled] = [new AppState(), new AppState()];
+    const answering = stubUi({ promptFilePassword: vi.fn(async () => PASSWORD) });
+    expect(await openAgain(answering, unlocked, document, packed)).toBe(1);
+    expect(answering.promptFilePassword).toHaveBeenCalledWith('book.rsf', null);
+    expect(firstCell(unlocked.activeTab!)).toBe(MARKER);
+    expect(unlocked.activeTab!.encryption).toBeTruthy(); // so that a save stays encrypted
+    expect(await openAgain(stubUi(), cancelled, document, packed)).toBe(0);
+    expect(cancelled.tabs).toHaveLength(0);
   });
 });

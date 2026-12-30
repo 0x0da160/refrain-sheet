@@ -58,6 +58,22 @@ describe('UpdateBanner', () => {
     expect(banner.element.hidden).toBe(false);
   });
 
+  it('cannot be pressed again while the update is under way, and can once it is over', () => {
+    const onAction = vi.fn();
+    const banner = new UpdateBanner(onAction);
+    banner.show(t('update.applying'), true);
+    const action = part<HTMLButtonElement>(banner, '.button');
+    const dismiss = part<HTMLButtonElement>(banner, '.icon-button');
+    action.click();
+    dismiss.click();
+    expect(onAction).not.toHaveBeenCalled();
+    expect(banner.element.hidden).toBe(false);
+    banner.show(t('update.failed'));
+    action.click();
+    expect(onAction).toHaveBeenCalledTimes(1);
+    expect(dismiss.disabled).toBe(false);
+  });
+
   it('hides when dismissed, without running the action', () => {
     const onAction = vi.fn();
     const banner = new UpdateBanner(onAction);

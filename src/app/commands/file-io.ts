@@ -25,7 +25,7 @@ import {
   type SaveOutcome,
   type SavePickerKind,
 } from '../file-access';
-import { recordRecentFile } from '../recent-files';
+import { ensureWritePermission, recordRecentFile } from '../recent-files';
 import { getLocale, t } from '../i18n';
 import type { ConvertReason } from '../commands';
 import { type Upload, XlsxSaving } from './xlsx-save';
@@ -657,6 +657,9 @@ export class FileIoCommands {
     if (!handle || handle !== tab.handle || !tab.diskStamp) {
       return { ok: true, handle };
     }
+    // A handle that came through a reload of the page may have lost its permission,
+    // without which the file cannot be looked at, and the change would go unnoticed.
+    await ensureWritePermission(handle);
     const current = await readFileStamp(handle);
     if (current === null || sameFileStamp(current, tab.diskStamp)) {
       return { ok: true, handle };

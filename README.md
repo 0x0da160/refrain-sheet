@@ -25,11 +25,11 @@ through **RSF (Refrain Sheet Format)**. The exact byte-preservation
 guarantee and its documented exceptions are in
 [`knowledge/domains/csv-preservation-guarantee.md`](knowledge/domains/csv-preservation-guarantee.md).
 
-ローカルで動く、書式保持CSV・スプレッドシートエディタです。
-CSVのフィールド値だけを編集し、区切り文字、引用符、空白、改行コード、文字コード、
-BOM、不正なCSV領域などを可能な限り保持します。
+Refrain Sheetは、CSVやスプレッドシートをブラウザ上で編集できるアプリです。ファイルはお使いの端末で処理します。
+CSVでは、編集したセルの値だけを書き換えます。区切り文字、引用符、空白、改行コード、文字コード、
+BOMのほか、CSVの形式に合わない部分も可能な限り元のまま残します。
 XLSXファイルも、変更したところだけを書き換えて同じファイルに保存できます。
-数式（508の関数）、ピボットテーブル、グラフ、条件付き書式、印刷にも対応し、
+数式（508種類の関数）、ピボットテーブル、グラフ、条件付き書式、印刷にも対応し、
 Markdown、JSON、JSON Lines、YAML、テキストのファイルもそのまま開いて編集できます。
 
 [`CHANGELOG.md`](CHANGELOG.md) tracks notable user-visible changes by version.

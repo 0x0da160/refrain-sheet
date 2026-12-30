@@ -53,14 +53,14 @@ really is internal, rather than inventing an entry to satisfy it.
 
 ### Added
 
-- Help > Release Notes shows what changed in each version, back to 0.6.2, in the language of the app. Pressing the app's version opens it too: on the home screen, in the status bar, in Details and in Help > About. The CSV-only edition does not have it.
-  - ja: 「ヘルプ > リリースノート」で、バージョンごとの変更を0.6.2までさかのぼって読めます。アプリの言語で表示します。ホーム画面、ステータスバー、「詳細」、「ヘルプ > このアプリについて」のバージョンを押しても開きます。CSV専用版にはありません。
+- Help > Release Notes shows what changed in each version, back to 0.1.0, in the language of the app. Pressing the app's version opens it too: on the home screen, in the status bar, in Details and in Help > About. The CSV-only edition does not have it.
+  - ja: 「ヘルプ > リリースノート」で、初版（0.1.0）からの変更点をバージョンごとに確認できます。表示言語はアプリの設定に従います。ホーム画面、ステータスバー、「詳細」、「ヘルプ > このアプリについて」のバージョンを押しても開きます。CSV専用版にはありません。
 - The web app gets changes before the next version is released. While it has some, its version is followed by a "+", as in v0.15.1+, and the release notes list them first.
-  - ja: ウェブアプリでは、次のバージョンが出る前の変更も使えます。そのような変更があるときは、バージョンに「v0.15.1+」のように「+」が付き、リリースノートの最初に並びます。
+  - ja: ウェブアプリでは、次のバージョンが出る前の変更も使えます。未リリースの変更があるときは、バージョン番号の末尾に「+」が付きます（例：v0.15.1+）。変更内容はリリースノートの先頭に表示されます。
 - **File > This File > Compare with Saved File** shows what you changed in a text, Markdown, JSON or YAML file since it was last opened or saved. An icon in the status bar opens it too, and so does "Unsaved changes" in Details.
-  - ja: **「ファイル > このファイル > 保存済みのファイルと比較」** で、テキスト・Markdown・JSON・YAMLのファイルについて、開いたとき、または最後に保存したときから変えたところを見られます。ステータスバーのアイコンと、「詳細」の「未保存の変更」からも開きます。
+  - ja: **「ファイル > このファイル > 保存済みのファイルと比較」** で、テキスト・Markdown・JSON・YAMLのファイルを開いた後、または最後に保存した後の変更点を確認できます。ステータスバーのアイコンと、「詳細」の「未保存の変更」からも開きます。
 - Code, settings and log files open as text at once, without the question of what kind they are: SQL, Python, JavaScript, TypeScript, HTML, XML, CSS, shell, PowerShell, batch, VBA, Rust, Go, INI, TOML and `.log` files. Each is coloured by its language, and a log shows its errors and warnings in colour.
-  - ja: コード・設定・ログのファイルが、種類を聞かれずにテキストとして開くようになりました。SQL、Python、JavaScript、TypeScript、HTML、XML、CSS、シェル、PowerShell、バッチ、VBA、Rust、Go、INI、TOML、`.log`のファイルです。それぞれの言語に合わせて色分けし、ログではエラーと警告に色が付きます。
+  - ja: コード・設定・ログのファイルは、種類を選ばずにテキストとして開けるようになりました。SQL、Python、JavaScript、TypeScript、HTML、XML、CSS、シェル、PowerShell、バッチ、VBA、Rust、Go、INI、TOML、`.log`のファイルです。それぞれの言語に合わせて色分けし、ログではエラーと警告に色が付きます。
 - Text files of any length, and Markdown files shown as Markdown text, have line numbers, and the line with the caret is marked, as in JSON and YAML files.
   - ja: JSONやYAMLのファイルと同じように、テキストのファイルと、Markdownテキストで表示したMarkdownのファイルにも、長さにかかわらず行番号が付き、カーソルのある行に印が付きます。
 - Code blocks in a Markdown preview are coloured for PowerShell, batch, VBA, INI and TOML too, and for SQL in capital letters.
@@ -68,20 +68,22 @@ really is internal, rather than inventing an entry to satisfy it.
 - The status bar says when a text, Markdown, JSON or YAML file has mixed line endings, and when it contains unreadable characters, as it does for a CSV file.
   - ja: テキスト・Markdown・JSON・YAMLのファイルでも、CSVファイルと同じように、改行コードが混在しているときと、読み取れない文字があるときに、ステータスバーで知らせます。
 - **Edit > Find and Replace > Go to Line…** goes to a line of a text, Markdown, JSON or YAML file by its number, in a protected file too. Ctrl+G opens it there. On a sheet with cells, Ctrl+G opens Go to Cell as before.
-  - ja: **「編集 > 検索と置換 > 行に移動…」** で、テキスト・Markdown・JSON・YAMLのファイルの、指定した番号の行に移れます。保護されたファイルでも使えます。これらのファイルでは Ctrl+G で開きます。セルのあるシートでは、これまでどおり Ctrl+G で「セルに移動」が開きます。
+  - ja: **「編集 > 検索と置換 > 行に移動…」** で、テキスト・Markdown・JSON・YAMLのファイル内で、行番号を指定して移動できます。保護されたファイルでも使えます。これらのファイルでは Ctrl+G で開きます。セルのあるシートでは、これまでどおり Ctrl+G で「セルに移動」が開きます。
 - **View > Show Invisible Characters** marks what cannot be seen in a text, Markdown, JSON or YAML file: full-width spaces, tabs, spaces at the end of a line, and characters such as a zero-width space, which show their name. When a file has mixed line endings, it also shows how each line ends, beside the line numbers. It changes nothing in the file.
-  - ja: **「表示 > 見えない文字を表示」** で、テキスト・Markdown・JSON・YAMLのファイルの、全角スペース、タブ、行末の空白に印を付けます。ゼロ幅スペースのように何も見えない文字は、名前で示します。改行コードが混在しているファイルでは、それぞれの行の改行コードを行番号の横に示します。ファイルの内容は変わりません。
+  - ja: **「表示 > 見えない文字を表示」** で、テキスト・Markdown・JSON・YAMLのファイル内にある全角スペース、タブ、行末の空白に印を付けます。ゼロ幅スペースなど、目に見えない文字は名前で示します。改行コードが混在しているファイルでは、それぞれの行の改行コードを行番号の横に示します。ファイルの内容は変わりません。
 - **Edit > Lines** works on whole lines of a text, Markdown, JSON or YAML file: move them up or down (Alt+Up, Alt+Down), duplicate them (Alt+Shift+Down), delete them (Ctrl+Shift+K), sort them, remove duplicate lines, and remove spaces at line ends. The last three take the lines you selected, or all lines when you selected none. In a Markdown file, two spaces that start a new line stay.
   - ja: **「編集 > 行の操作」** で、テキスト・Markdown・JSON・YAMLのファイルの行を、まとめて編集できます。上下への移動（Alt+↑、Alt+↓）、複製（Alt+Shift+↓）、削除（Ctrl+Shift+K）、並べ替え、重複する行の削除、行末の空白の削除があります。並べ替えと、重複する行や行末の空白の削除は、選択した行が対象です。選択していないときは、すべての行が対象になります。Markdownのファイルでは、改行を表す行末の空白2つは残します。
 
 ### Changed
 
+- Japanese progress messages are shorter. Save and update notices explain what happened to the file and what to do next.
+  - ja: 日本語の進捗表示を短くしました。保存や更新のお知らせでは、ファイルの状態と次の操作をわかりやすく説明します。
 - **Sheet Tabs on the Left** is in **View > Toolbar, Tabs & Status Bar** now.
   - ja: **「シートタブを左に表示」** を、「表示 > ツールバー・タブ・ステータスバー」の中に移しました。
 - **Move Selected Cells** is in **Edit > Fill & Move Cells** now. It is still in the right-click menu of a cell.
   - ja: **「選択セルを移動」** を、「編集 > フィルとセルの移動」の中に移しました。セルの右クリックメニューからは、これまでどおり使えます。
 - When you search for an action by name, the ones you can use now come first among equally good matches.
-  - ja: 操作を名前で検索したとき、同じくらい合う操作の中では、今使えるものを先に並べます。
+  - ja: 操作を名前で検索すると、検索語との一致度が同じ場合は、今使える操作を先に表示します。
 - In **Go to Cell**, what you type replaces the cell shown at first, without deleting it before. In a text, Markdown, JSON or YAML document, which has no cells, the menu now shows it disabled.
   - ja: **「セルに移動」** で、最初に表示されているセル参照を消さなくても、そのまま入力すれば置き換わるようになりました。テキスト・Markdown・JSON・YAMLの文書にはセルがないので、メニューで選べないようにしました。
 - Long text, JSON and YAML files open quickly and take typing without a delay, even a log of many megabytes. They are edited in a new code editor, which draws only the lines near the view.
@@ -226,7 +228,7 @@ really is internal, rather than inventing an entry to satisfy it.
 - A Markdown table that is wider than the text can be fitted to it, widened and scrolled sideways, or enlarged in a window: choose Table View… above the table, on the toolbar or in View > Markdown.
   - ja: 文章より幅の広いMarkdownの表を、幅に収めるか、広げて横にスクロールするか、ウィンドウで拡大するかを選べます。表の上、ツールバー、「表示 > Markdown」の「表の見せ方…」を使います。
 - Password-protected .xlsx files can be opened: type the password when the app asks. Saving writes your changes into the same file, which keeps its password. The password itself is not stored.
-  - ja: パスワードで保護された.xlsxファイルを開けます。尋ねられたらパスワードを入力します。保存すると同じファイルに変更を書き込み、パスワードはそのまま残ります。パスワード自体は保存しません。
+  - ja: パスワードで保護された.xlsxファイルは、画面の案内に従ってパスワードを入力すると開けます。同じファイルに変更を保存しても、パスワード保護は維持されます。アプリはパスワードを記録しません。
 - When you change cells that a pivot table of an .xlsx file summarizes and save the file, Excel refreshes the pivot table the next time it opens the file. In the app the pivot table still shows the values it had.
   - ja: .xlsxファイルのピボットテーブルが集計しているセルを変えて保存すると、次にExcelで開いたときにピボットテーブルが更新されます。このアプリでは、ピボットテーブルに元の値を表示します。
 - .xlsx files that count dates from 1904, as files from old versions for the Mac do, are saved into directly. Before, they opened as a new .rsf file.
@@ -289,7 +291,7 @@ really is internal, rather than inventing an entry to satisfy it.
 - Data > Import JSON as Table… keeps values as the file has them. A whole number with 16 digits or more, such as a long ID, no longer ends in zeros, a code in quotes such as "00123" keeps its zeros in front, text that starts with = is no longer run as a formula, and columns whose names are numbers, such as years, stay where the file has them.
   - ja: 「データ > JSONを表として読み込む…」で、ファイルにある値をそのまま保ちます。16桁以上の整数（長いIDなど）の末尾が0にならず、"00123"のように引用符で囲まれたコードの先頭の0も残ります。=で始まる文字列を数式として実行することもなく、年のように名前が数字の列もファイルの順に並びます。
 - Text you type in the formula bar is no longer lost when you click another cell, a row number or a column letter without pressing Enter first. It goes into the cell you typed it for, as text typed in the cell itself does. On a protected file, the bar that asks whether to start editing keeps it for that cell.
-  - ja: 数式バーに入力してEnterを押さずに別のセル・行番号・列記号をクリックしても、入力が消えなくなりました。セルに直接入力したときと同じように、入力していたセルに入ります。保護されたファイルでは、編集を始めるか尋ねるバーが、そのセルの入力を預かります。
+  - ja: 数式バーに入力してEnterを押さずに別のセル・行番号・列記号をクリックしても、入力が消えなくなりました。セルに直接入力したときと同じように、入力していたセルに入ります。保護されたファイルでは、編集を始めるかどうかを確認するバーが表示され、その間も入力内容は保持されます。
 - A UTF-8 file in which a few characters are broken, such as one cut in half by another tool, opens as UTF-8. Before, one such character made the whole file open as Shift_JIS, with every Japanese character garbled. Only the broken character now shows as �, and its bytes stay in the file unless its cell is edited.
   - ja: 数文字だけ壊れたUTF-8のファイル（ほかのツールで文字の途中で切れたものなど）を、UTF-8として開きます。これまでは、1文字壊れているだけで全体をShift_JISとして開き、日本語がすべて文字化けしていました。壊れた文字だけを�と表示し、そのセルを編集しないかぎり元のバイトを保ちます。
 - Entering a formula in the formula bar of a CSV file asks once, not twice, whether to convert the file to a spreadsheet.

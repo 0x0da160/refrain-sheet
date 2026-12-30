@@ -107,10 +107,10 @@ export const I18N = {
       '必要な行だけを絞り込み、最大8つの列を組み合わせて並べ替えられます。今月や過去7日などの日付、上位10件でも絞り込めます。CSVのままでも使え、保存すると元と同じバイト列になります。',
     'feat.f3h': '入力規則と条件付き書式',
     'feat.f3p':
-      '一覧から選ばせる、日付や数値の範囲を決めるなど、入力できる値を制限できます。条件に合うセルに色をつけたり、数値の大きさをバーやアイコンで示したりもできます。規則は一覧で確かめて、順番を変えられます。',
+      '入力できる値を一覧から選ぶ形式にしたり、日付や数値の範囲を指定したりできます。条件に合うセルに色をつけたり、数値の大きさをバーやアイコンで示したりもできます。規則は一覧で確かめて、順番を変えられます。',
     'feat.f4h': 'SQLで集計',
     'feat.f4p':
-      '表にSQLで問い合わせて、結果を読み取り専用で表示します。SQLを書かずに、列・条件・グループを選んで問い合わせを作ることもできます。',
+      'SQLで表を検索し、結果を読み取り専用で表示します。SQLを書かなくても、列・条件・グループを選んでクエリを作れます。',
     'feat.f5h': '2つの表の比較',
     'feat.f5p': 'タブを並べて、どこが違うかを確かめられます。',
     'feat.f6h': 'コメントと版の履歴',
@@ -120,7 +120,7 @@ export const I18N = {
       'JSONLファイルは表として開き、直した値だけを書き換えて保存します。JSONファイルも、オブジェクトを並べた形なら表のまま編集できます。表は、CSV・TSV・JSON・JSONL・XLSXに書き出せます。',
     'feat.f8h': 'Markdownのメモ',
     'feat.f8p':
-      'Markdownやテキストを、ファイルのまま開いて保存できます。Markdownは見たまま編集でき、検索と置換もその表示のままで行えます。チェックリストはクリックで印をつけられます。5つの表示テーマと行間から選べ、書体や色を変えた自分のテーマも作れます。',
+      'Markdownやテキストのファイルを開いて保存できます。Markdownでは、見出しや箇条書きなどの書式を表示したまま、編集や検索、置換ができます。チェックリストはクリックで印をつけられます。表示テーマは5種類から選べます。行間を調整したり、書体や色を変えて自分のテーマを作ったりもできます。',
     'feat.f9h': 'ピボットテーブル',
     'feat.f9p':
       '行の項目を3段まで重ね、合計・件数・平均・中央値・重複なしの件数などを並べて集計できます。日付は年や月でまとめられ、総計に対する割合も出せます。CSVのままでも使え、元の表は変わりません。',
@@ -132,13 +132,13 @@ export const I18N = {
       '印刷範囲、用紙、余白、倍率を選んで印刷できます。見出しの行を各ページに繰り返したり、ヘッダーとフッターにページ番号や日付を入れたりもできます。何ページになるかは、プレビューで確かめられます。PDFにするときは、印刷画面で「PDFとして保存」を選びます。',
     'feat.f13h': 'JSON・YAMLの設定ファイル',
     'feat.f13p':
-      'JSONやYAMLも、ファイルのまま開いて保存できます。キーや値は色分けされ、行番号が付きます。文法の誤りがあると、その行に印が付き、何が誤りでどう直せばよいかを示します。構造は木の形でも見られます。',
+      'JSONやYAMLのファイルも開いて保存できます。キーや値は色分けされ、行番号が付きます。文法に誤りがある行には印を付け、誤りの内容と直し方を示します。データの階層はツリー表示でも確認できます。',
     'feat.f14h': '操作を名前で探せる',
     'feat.f14p':
       '「操作を検索」に名前や別の言い方（「ソート」など）を入れると、メニューのどの操作も見つかります。よく使う作業はキーボードだけでもできます。',
     'feat.f15h': '「はじめに」と見本',
     'feat.f15p':
-      '「ヘルプ > はじめに」で、最初に知っておきたいことを6つの手順で確かめられます。保存のしかたや文字コードは「用語と仕組み」にまとめてあり、喫茶店の売上表や常連名簿など、すぐに試せる見本もあります。',
+      '「ヘルプ > はじめに」では、CSVの修正や集計、ファイルの比較など、目的に合った操作方法を確認できます。保存方法や文字コードについては「用語と仕組み」で確認できます。喫茶店の売上表や常連名簿などの見本で、すぐに操作を試せます。',
     'feat.f16h': 'ファイルに合ったツールバー',
     'feat.f16p':
       '表計算・CSV・Markdown・JSONとYAML・テキストのそれぞれで、ツールバーはそこで使える操作から並びます。並びは種類ごとに変えられます。',
@@ -152,7 +152,7 @@ export const I18N = {
     'csv.p':
       '文字化けしない、先頭ゼロが消えない。会計や給与、受発注のシステムに取り込み直すCSVも、開いたときのまま保存します。何も変えずに保存すれば、元のファイルとバイト単位で同じです。',
     'csv.p2':
-      '内部では、編集したフィールドのバイト範囲だけを書き直し、それ以外は元のファイルのバイトをそのまま書き戻しています。',
+      '保存時に書き換えるのは、編集したフィールドに対応するバイトだけです。それ以外は元のファイルのバイト列をそのまま使います。',
     'csv.k1': '先頭ゼロ: そのまま',
     'csv.k2': '文字コード: そのまま',
     'csv.k3': '改行コード: そのまま',
@@ -179,7 +179,7 @@ export const I18N = {
       '既存のファイルは保護された状態で開くので、うっかり書き換えません。直すときは、上の「編集を始める」を押します。そのまま入力して Enter キーを押しても、編集を始められます。',
     'csv.f6h': '日本語入力とキーボード操作',
     'csv.f6p':
-      '変換中の Enter や矢印キーは日本語入力のほうで使われ、確定してからセルに入ります。メニューのどの操作も、Alt+/（Macでは Option+/）で名前から探して、キーボードだけで実行できます。',
+      '日本語の変換中は、Enter や矢印キーは文字の変換に使います。入力を確定すると、文字がセルに入ります。メニューのどの操作も、Alt+/（Macでは Option+/）で名前から探して、キーボードだけで実行できます。',
     'csv.more.h3': 'まとめて直しても、書き換わるのは直したセルだけ。',
     'csv.more.p':
       '毎月届くCSVの手直しも、Refrain Sheetだけで済みます。列の値をまとめて整え、重複した行を消し、保存の前に変更を一覧で確かめられます。どの操作でも文字コードや改行コードは変わらず、手を付けていない行とセルは元のバイト列のまま保存します。',
@@ -192,7 +192,7 @@ export const I18N = {
       '「データ > 値を整える」で、前後の空白、全角と半角、大文字と小文字、セル内の改行、ゼロ埋め、列の中の置換を、列ごとにまとめて直せます。変わるセルの数と前後の値を確かめてから実行し、元に戻すときは Ctrl+Z を1回押すだけです。',
     'csv.m2h': '行の削除と、重複する行の削除',
     'csv.m2p':
-      'CSVのまま行を削除できます。「重複する行を削除」は、選んだ列の値が前の行と同じ行を、最初の1行を残して削除します。保存すると、削除した行のバイト列だけがなくなります。',
+      'CSVのまま行を削除できます。「重複する行を削除」は、選んだ列の値が同じ行のうち、最初の1行だけを残してほかを削除します。保存すると、削除した行のバイト列だけがなくなります。',
     'csv.m3h': '毎月の作業を、手順にして繰り返す',
     'csv.m3p':
       '「値を整える」と「重複する行を削除」で行った操作を「手順として保存」しておけば、来月の同じ形のCSVにも「手順を実行」で一度に行えます。列は見出しで探すので、列の順番が変わっても使えます。',
@@ -240,7 +240,7 @@ export const I18N = {
     'use.c2t': '人事・給与',
     'use.c2h': '社員番号や時刻が、勝手に数値や日付に変わる',
     'use.c2p':
-      '値を型推論で変換しないので、社員番号・郵便番号の先頭ゼロや「HH:mm」の時刻も、書かれたとおりの文字のままです。',
+      '数字や時刻に見える値も自動変換しないので、社員番号・郵便番号の先頭ゼロや「HH:mm」の時刻も、書かれたとおりの文字のままです。',
     'use.c3t': '受発注・EC',
     'use.c3h': 'JANコードが 4.9E+12 のような表記になる',
     'use.c3p':
@@ -364,19 +364,19 @@ export const I18N = {
       'はい、無料です。MITライセンスのオープンソースで、アカウントの登録もいりません。ブラウザで開くWebアプリと、ダウンロードして使うオフライン版があります。',
     'faq.q2': 'Excelの代わりになりますか？',
     'faq.a2':
-      '目的が違います。Refrain Sheetは手元のデータを壊さずに扱うための軽い表計算ソフトで、Excel互換を保証するものではありません。CSVはそのまま編集し、数式や書式を使うときはRSFスプレッドシートに変換します。XLSXファイルは、変更したところだけを書き換えて保存します。',
+      '用途によります。Refrain Sheetは元のデータをできるだけ保って編集するための軽量な表計算ソフトです。Excelとの互換性は保証していません。CSVはそのまま編集し、数式や書式を使うときはRSFスプレッドシートに変換します。XLSXファイルは、変更したところだけを書き換えて保存します。',
     'faq.q8': 'CSVの先頭の0が消えないようにできますか？',
     'faq.a8':
-      'はい。値を型推論で変換しないため、「0123」や16桁以上の番号は書かれたとおりの文字列として扱われ、保存時もそのまま書き戻されます。ただし、取り込み先のシステムがその値を受け付けるかどうかは、取り込み先の仕様で事前にご確認ください。',
+      'はい。「0123」や16桁以上の番号を数値に変換せず、文字列のまま読み込んで保存します。ほかのシステムに取り込む場合は、そのシステムがこうした値を受け付けるか、事前にご確認ください。',
     'faq.q4': 'Shift_JISのCSVが文字化けしませんか？',
     'faq.a4':
-      '開くときに文字コードを判定し、保存するときも同じ文字コードで書き戻します。判定と違う場合は、文字コードを指定して開き直せます。対応しているのはUTF-8（BOMあり／なし）、UTF-16、Shift_JIS / CP932、EUC-JPです。UTF-32とISO-2022-JPには対応しておらず、該当しそうなファイルは警告を表示したうえでベストエフォートで開きます（元のバイトは変更されません）。',
+      '開くときに文字コードを判定し、保存するときも同じ文字コードで書き戻します。文字化けした場合は、文字コードを指定して開き直せます。対応しているのはUTF-8（BOMあり／なし）、UTF-16、Shift_JIS / CP932、EUC-JPです。UTF-32とISO-2022-JPには対応していません。これらの形式と推定した場合は、警告を表示してから読み取れる範囲で開きます。元のバイト列は変更しません。',
     'faq.q19': 'タブ区切り（TSV）やセミコロン区切りのファイルも開けますか？',
     'faq.a19':
       '開けます。区切り文字はカンマ・セミコロン・タブから判定し、違っていたら区切り文字を指定して開き直せます。保存するときも、元の区切り文字のまま書き戻します。拡張子が.tsvのファイルも、CSVと同じように開きます。1行に1つのJSONオブジェクトを書いたJSONL（.jsonl、.ndjson）も、表として開いて編集できます。',
     'faq.q18': 'XLSXファイルを開けますか？',
     'faq.a18':
-      '開いて編集し、同じファイルに保存できます。数式、書式、セルの結合、テーブル、リンク、条件付き書式、入力規則、コメント、画像、図形、グラフ、印刷の設定などを読み込みます。ChromeやEdgeでは元のファイルに上書きし、FirefoxやSafariではダウンロードとして保存します。表示できないものがあるファイルでは、開いたときに一覧でお知らせします。パスワードで保護されたファイルと、古い形式（.xls）のファイルは開けません。表をXLSXファイルとして書き出すこともできます。',
+      '開いて編集し、同じファイルに保存できます。数式、書式、セルの結合、テーブル、リンク、条件付き書式、入力規則、コメント、画像、図形、グラフ、印刷の設定などを読み込みます。ChromeやEdgeでは元のファイルに上書きし、FirefoxやSafariではダウンロードとして保存します。表示できないものがあるファイルでは、開いたときに一覧でお知らせします。パスワードで保護されたXLSXファイルは、パスワードを入力すると開けます。保存後もパスワード保護は維持されます。古い形式（.xls）のファイルは開けません。表をXLSXファイルとして書き出すこともできます。',
     'faq.q25': 'XLSXファイルを編集して保存しても、ピボットテーブルやマクロは残りますか？',
     'faq.a25':
       '残ります。保存するときに書き換えるのは、変更したところと、それを使う数式の結果だけです。ピボットテーブルやマクロ、グラフの影のように、このアプリで編集できないものもファイルに残ります。マクロは読み込まないので、実行されることはありません。XLSXファイルに保存できない変更があるときは、保存する前に一覧でお知らせします。その変更も残したいときは、新しいRSFファイルとして保存できます。',
@@ -400,13 +400,13 @@ export const I18N = {
       'Chrome・Edge・Firefox・Safariで動きます。ブラウザで開くので、Windows・Mac・Linuxのパソコンで使え、スマートフォンやタブレットのブラウザでも使えます。元のファイルへの上書き保存ができるのはChromium系のブラウザ（Chrome・Edgeなど）で、ほかのブラウザではダウンロードとして保存します。',
     'faq.q3': '大きなCSVを開けますか？',
     'faq.a3':
-      '既定の上限は512MiBで、設定で16MiB〜2GiBに変更できます。上限を超えるファイルは読み込む前に拒否されます。表示は仮想化されていますが、数百MB級のファイルは環境によって描画・編集が重くなることがあります。RSFスプレッドシートは、変更したセルに関係する数式を中心に再計算します。当方のベンチマーク（100万行・数式200万個）では、変更後の再計算が約0.1秒でした。',
+      'ファイルサイズの上限は初期設定で512MiBです。設定で16MiB〜2GiBの範囲に変更できます。上限を超えるファイルは読み込みません。画面に表示する範囲を中心に描画しますが、数百MBのファイルでは、環境によって表示や編集に時間がかかることがあります。RSFスプレッドシートは、変更したセルに関係する数式を中心に再計算します。当方のベンチマーク（100万行・数式200万個）では、変更後の再計算が約0.1秒でした。',
     'faq.q9': '壊れたCSVでも開けますか？',
     'faq.a9':
       '開けます。閉じていない引用符やフィールド数の不一致などを行・列つきで示したうえで、自動修復せずに開くかどうかを選べます。不正な箇所は編集しない限りバイト単位で保持されますが、壊れたままのデータを取り込み先のシステムが受け付けるとは限りません。',
     'faq.q5': '元のファイルに上書き保存できますか？',
     'faq.a5':
-      'Chromium系のブラウザ（Chrome・Edgeなど）では、元のファイルに直接上書きできます。Firefox・Safariではダウンロードでの保存になり、その旨が通知されます。',
+      'Chromium系のブラウザ（Chrome・Edgeなど）では、元のファイルに直接上書きできます。Firefox・Safariでは、元のファイルを上書きせずにダウンロードして保存します。ダウンロードが始まると通知が表示されます。',
     'faq.q7': 'この紹介ページにアクセス解析は入っていますか？',
     'faq.a7':
       'この紹介ページ（refrain-sheet.com）のみ、訪問数を把握するためにGoogle Analyticsを使う場合があります。読み込まれるのは、ページ下部の同意バナーで「同意する」を選んだ場合のみで、フッターの「Cookie設定」からいつでも選び直せます。CSVを編集するアプリ本体（app.refrain-sheet.com）はこの紹介ページとは別に配信されており、アクセス解析は含まれません。',
@@ -436,11 +436,12 @@ export const I18N = {
       'パソコンのChromeかEdgeでWebアプリをインストールすれば、できます。CSVファイルを右クリックしてRefrain Sheetで開くか、Refrain SheetをCSVの既定のアプリにすれば、ダブルクリックで開きます。初めてのときは、ファイルを開いてよいかをブラウザが確かめます。アプリが開いているときは、そのウィンドウの新しいタブとして開きます。TSV・RSF・Markdown・JSON・YAMLのファイルも同じです。オフライン版（index.html）では使えません。',
     'start.h2': '使いはじめは、3ステップ。',
     'start.s1h': 'ブラウザで開く',
-    'start.s1p': 'インストールも、ログインやアカウント登録もいりません。',
+    'start.s1p': 'インストールもアカウント登録も不要です。ログインせずに使えます。',
     'start.s2h': 'CSVをドラッグ＆ドロップ',
     'start.s2p': '文字コードを確かめて開きます。ファイルはパソコンの外に送られません。',
     'start.s3h': '直して、保存',
-    'start.s3p': '上の「編集を始める」を押してから直します。変わるのは、直したところだけです。',
+    'start.s3p':
+      '画面上部の「編集を始める」を押し、セルの値を直して保存します。書き換わるのは、編集したセルだけです。',
     'start.cta1': 'ブラウザで開いてみる',
     'start.cta2': 'オフライン版をダウンロード',
     'start.cta3': 'GitHubでソースコードを見る',
@@ -615,7 +616,7 @@ export const I18N = {
     'review.data.li4':
       'Webアプリだけにあるもの：オフラインでも開くためのアプリ自身のファイル、Google ドライブで最近使ったファイルの名前とファイルID。',
     'review.data.fileUrl':
-      '配布版を index.html から開いたときは、最近使ったファイルの一覧、SQLクエリの履歴、保存した手順を保存せず、ページを閉じると消えます。ブラウザによっては、ほかのローカルのHTMLファイルと保存場所を共有するためです。',
+      '配布版を index.html から開いたときは、最近使ったファイルの一覧、SQLクエリの履歴、保存した手順は、ページを閉じると消えます。ブラウザによっては、ほかのローカルのHTMLファイルと保存場所を共有するためです。',
     'review.data.token':
       'Google ドライブのアクセストークンは、メモリの上にだけ置きます（有効期間は約1時間）。ページを再読み込みすると消え、localStorage・Cookie・IndexedDBには保存しません。長く使える更新用のトークンは求めません。',
     'review.data.history':
@@ -846,7 +847,7 @@ export const I18N = {
       'Type a name, or another word for it such as "dark mode", into Search Actions to find any menu command. Common tasks can be done with the keyboard alone.',
     'feat.f15h': 'Getting Started and samples',
     'feat.f15p':
-      'Help > Getting Started walks through the first things to know in six short steps, Terms and How It Works explains saving and encodings in one place, and there are samples to try things on, such as the sales and the regulars of a café.',
+      'In Help > Getting Started, choose a task such as editing a CSV, summarizing data or comparing files. Terms and How It Works explains saving and encodings. Try the sample files, including a café’s sales and customer lists.',
     'feat.f16h': 'A toolbar for each kind of file',
     'feat.f16p':
       'Spreadsheets, CSV files, Markdown, JSON and YAML, and plain text each get a toolbar that starts with what works there. Rearrange each one to suit you.',
@@ -1085,7 +1086,7 @@ export const I18N = {
       'Yes. The delimiter is detected among comma, semicolon and tab, and if the guess is wrong you can reopen the file with a chosen delimiter. Saving writes the file back with its original delimiter. Files named .tsv open the same way as CSV files. JSONL files (.jsonl and .ndjson, one JSON object on each line) also open as a table you can edit.',
     'faq.q18': 'Can it open XLSX files?',
     'faq.a18':
-      'Yes, and you can edit it and save it to the same file. It opens with its formulas, formatting, merged cells, tables, links, conditional formatting, data validation, comments, pictures, shapes, charts, print settings and more. Chrome and Edge save over the original file; Firefox and Safari save by downloading. If a file has something the app cannot show, a list says so when it opens. Files protected with a password and files in the older .xls format cannot be opened. You can also export a table as an XLSX file.',
+      'Yes, and you can edit it and save it to the same file. It opens with its formulas, formatting, merged cells, tables, links, conditional formatting, data validation, comments, pictures, shapes, charts, print settings and more. Chrome and Edge save over the original file; Firefox and Safari save by downloading. If a file has something the app cannot show, a list says so when it opens. Enter the password to open a protected XLSX file. Saving keeps the password protection. Files in the older .xls format cannot be opened. You can also export a table as an XLSX file.',
     'faq.q25': 'Do pivot tables and macros survive when I edit and save an XLSX file?',
     'faq.a25':
       'Yes. Saving rewrites only what you changed and the results of the formulas that use it. What the app cannot edit, such as pivot tables, macros or the shadow of a chart, stays in the file. Macros are never loaded, so they never run. Changes an XLSX file cannot hold are listed before you save; to keep those too, save everything as a new RSF file.',

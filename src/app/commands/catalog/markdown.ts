@@ -220,6 +220,6 @@ export const MARKDOWN_COMMANDS = {
   // theme files hold only this browser's themes, so they move from any sheet
   // (the editor's own buttons keep working when another tab comes up).
   'markdown.themeEditor': markdownView((editor) => editor.editThemes()),
-  'markdown.exportTheme': { run: (ctx) => exportMarkdownTheme(ctx) },
-  'markdown.importTheme': { run: (ctx) => importMarkdownThemes(ctx) },
+  'markdown.exportTheme': { once: true, run: (ctx) => exportMarkdownTheme(ctx) },
+  'markdown.importTheme': { once: true, run: (ctx) => importMarkdownThemes(ctx) },
 } satisfies Record<string, CommandSpec>;

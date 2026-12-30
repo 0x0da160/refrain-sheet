@@ -16,6 +16,7 @@ import { asCsv, enc, utf8 } from '../../support/helpers';
 import type { RsfDocument } from '../../../src/core/rsf/document';
 import { isWorkbook } from '../../../src/core/editor-document';
 import { stubUi as sharedStubUi, PLAIN_CSV_EXPORT } from '../../support/stub-ui';
+import { pauseBetweenPresses } from '../../support/presses';
 
 // Simulates a hosted build with Drive sync configured and a cached access
 // token, without going through the real Google Identity Services sign-in.
@@ -590,6 +591,7 @@ describe('new document', () => {
   it('gives successive new documents distinct default names', async () => {
     const { state, commands } = setup();
     await commands.run('file.new');
+    pauseBetweenPresses();
     await commands.run('file.new');
     expect(state.tabs.map((t) => t.name)).toEqual(['untitled.rsf', 'untitled-2.rsf']);
   });
@@ -1134,6 +1136,7 @@ describe('opening and saving Markdown, JSON, YAML, and text files', () => {
     expect(tab.textFile).toMatchObject({ kind: 'json', encoding: 'utf-8', bom: false, lineEnding: 'lf' });
     expect(tab.doc.isDirty).toBe(false);
     expect(tab.fileSize).toBeNull();
+    pauseBetweenPresses();
     await commands.run('file.newJson');
     expect(state.activeTab!.name).toBe('untitled-2.json');
     await commands.run('file.newMarkdown');

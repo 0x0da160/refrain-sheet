@@ -25,7 +25,7 @@ export function customizeToolbar(
   onChange: () => void,
 ): Promise<null> {
   return openSidePanel<null>(
-    { title: t('dialog.toolbar.title'), icon: Settings2, fallback: null },
+    { title: t('dialog.toolbar.title'), icon: Settings2, fallback: null, key: `customize.toolbar.${scene}` },
     (body, buttons) => {
       const list = el('ol', {
         className: 'tool-list',

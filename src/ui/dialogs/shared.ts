@@ -206,7 +206,10 @@ export function submitOnEnter(input: HTMLElement, submit: () => void): void {
     const isField = target === input || (target instanceof HTMLInputElement && target.type === 'text');
     if (isField && keyboardEvent.key === 'Enter' && !isComposingKey(keyboardEvent, composing)) {
       event.preventDefault();
-      submit();
+      // Enter held down since what opened the dialog is not an answer to it.
+      if (!keyboardEvent.repeat) {
+        submit();
+      }
     }
   });
 }

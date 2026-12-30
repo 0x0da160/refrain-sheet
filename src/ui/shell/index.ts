@@ -24,10 +24,11 @@ import { installTouchFocus } from '../touch-focus';
 import { installClipboardEvents, installFileDrop, installLeaveConfirmation, installShortcuts } from './input';
 import { mountLayout } from './layout';
 import { installProtectedWarning } from './protected-warning';
+import { installPressGuard } from './press-guard';
 import { applyInitialPreferences, startEngines } from './preferences';
 import { subscribeSurfaces } from './refresh';
 import { createSurfaces } from './surfaces';
-import { installUpdateFlow } from './update-flow';
+import { installUpdateFlow, openFilesAfterUpdate } from './update-flow';
 import { createUiPort } from './ui-port';
 import { undoAction } from './undo-action';
 import { installWindowTitle } from './window-title';
@@ -40,6 +41,7 @@ export function startApp(): void {
   startEngines();
   installTooltips();
   installTouchFocus();
+  installPressGuard(window);
 
   const state = new AppState();
   installWindowTitle(state);
@@ -92,17 +94,22 @@ export function startApp(): void {
   // The hosted build's offline support and its "new version is ready" notice.
   // The offline file:// build compiles this out.
   if (__HOSTED_PWA__) {
-    document.body.append(installUpdateFlow(state, surfaces).element);
+    document.body.append(installUpdateFlow(state, surfaces, ui).element);
   }
 
   refreshAll(true);
-  void endLaunch(surfaces.welcome);
-  // Files opened from the operating system into the installed hosted app
-  // (double-click, Open With). Taken once the app is drawn, so they open as
-  // tabs over the home screen. The offline file:// build compiles this out.
   if (__HOSTED_PWA__) {
-    installLaunchFiles(launchQueueOf(window), commands);
+    // First the files that were open before an update reloaded the page, which
+    // the launch screen waits for: the page goes from one version to the next
+    // without the home screen between. Then those opened from the operating
+    // system into the installed app (double-click, Open With).
+    void openFilesAfterUpdate(state, ui).finally(() => {
+      void endLaunch(surfaces.welcome);
+      installLaunchFiles(launchQueueOf(window), commands);
+    });
     // The removed AI assistant's downloaded model, if this browser still has one.
     void removeAiModelLeftovers();
+  } else {
+    void endLaunch(surfaces.welcome);
   }
 }

@@ -5,6 +5,8 @@ description: The offline-by-design guarantee, the Google Drive sync exception's 
 sources:
   - resource: ../../src/app/recent-files.ts
   - resource: ../../src/app/launch-files.ts
+  - resource: ../../src/app/offline-support.ts
+  - resource: ../../src/app/commands/open-again.ts
   - resource: ../../src/ui/shell/window-title.ts
 status: stable
 generated:
@@ -151,6 +153,16 @@ worker: a service worker cannot be registered from `file://` at all.
 - **Versions.** Each build has a content version, so the worker file changes
   whenever a precached file changes. A newer version waits until the person
   chooses to update. The worker deletes only caches under this app's prefix.
+- **Open files across an update.** The page that updates hands its open files
+  to the version about to take over, and the reloaded page takes them back
+  (`KEEP_FILES` and `TAKE_FILES` in `scripts/lib/pwa.mjs`,
+  `src/app/commands/open-again.ts`). They stay in the worker's memory: neither
+  the page nor the worker writes them to a cache, IndexedDB or
+  `sessionStorage`, which holds only a random key and their number. The worker
+  lets go of them when they are taken, once, or after 60 seconds. Only a page
+  of this origin can send the worker a message. An encrypted file
+  crosses as the encrypted bytes and its password is asked for again. A file
+  with unsaved changes is not handed over: it holds the update back.
 - **Opening files from the operating system.** The manifest's `file_handlers`
   (`scripts/lib/pwa.mjs`) list the app, once installed, as an opener for
   `.csv`, `.tsv`, `.rsf`, Markdown, JSON and YAML files: Open With, or a

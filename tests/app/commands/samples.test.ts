@@ -22,6 +22,7 @@ import en from '../../../src/locales/en.json';
 import ja from '../../../src/locales/ja.json';
 import { asCsv } from '../../support/helpers';
 import { stubUi } from '../../support/stub-ui';
+import { pauseBetweenPresses } from '../../support/presses';
 
 const KINDS = Object.keys(SAMPLE_FORMATS) as SampleKind[];
 
@@ -108,6 +109,7 @@ describe('every sample', () => {
 
   it.each(KINDS)('%s gets a name of its own when it is opened again', async (kind) => {
     const { state, commands, tab } = await open(kind);
+    pauseBetweenPresses();
     await commands.run(commandOf(kind));
     expect(state.tabs).toHaveLength(2);
     const extension = EXTENSIONS[SAMPLE_FORMATS[kind]];

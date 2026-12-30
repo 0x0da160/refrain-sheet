@@ -78,6 +78,9 @@ import type { CommandContext, CommandParts } from './catalog/types';
 export type { CommandId } from './catalog';
 export { COMMAND_IDS } from './catalog';
 
+/** Within this long, the same command again is the same press (see `CommandSpec.once`): a double click takes no longer. */
+export const SAME_PRESS_MS = 500;
+
 /**
  * The command layer's facade: every user-visible action is a `CommandId`
  * looked up in the command catalog (`./catalog/`), which owns each command's
@@ -152,6 +155,9 @@ export class Commands {
    * conversion is always offered the same way.
    */
   private readonly parts: CommandParts;
+
+  /** When each command was last asked for, to tell a press that repeats (see `CommandSpec.once`). */
+  private readonly pressedAt = new Map<CommandId, number>();
 
   constructor(
     private readonly state: AppState,
@@ -234,7 +240,18 @@ export class Commands {
     if (!isCommandAvailable(id)) {
       return; // not in this edition (see src/app/edition.ts)
     }
-    await commandSpec(id).run(this.context());
+    const spec = commandSpec(id);
+    const context = this.context();
+    const now = performance.now();
+    const sincePress = now - (this.pressedAt.get(id) ?? -Infinity);
+    this.pressedAt.set(id, now);
+    if (sincePress < SAME_PRESS_MS && (typeof spec.once === 'function' ? spec.once(context) : spec.once)) {
+      return;
+    }
+    const running = spec.run(context);
+    // A second press made while this kept the page busy arrives only now.
+    this.pressedAt.set(id, performance.now());
+    await running;
   }
 
   /** What a catalog entry sees: this facade, its parts, and the active tab right now. */

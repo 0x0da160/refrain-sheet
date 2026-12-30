@@ -4,10 +4,10 @@
  * and drop, and the leave-page confirmation.
  */
 import { isAppWindow } from '../../app/app-window';
-import type { Commands } from '../../app/commands';
+import type { CommandId, Commands } from '../../app/commands';
 import { getShiftPasteMode } from '../../app/settings';
 import { resolveShortcut } from '../../app/shortcuts';
-import type { AppState } from '../../app/state';
+import type { AppState, Tab } from '../../app/state';
 import { codeEditorAt } from '../source/code-editor';
 import type { DropOverlay } from './drop-overlay';
 import type { Surfaces } from './surfaces';
@@ -30,6 +30,16 @@ export function installClipboardEvents(s: Surfaces): void {
     }
   });
 }
+
+/** The commands a key held down keeps running: each goes one step further. */
+const REPEATED_BY_KEY: readonly CommandId[] = [
+  'edit.undo',
+  'edit.redo',
+  'search.findNext',
+  'search.findPrev',
+  'worksheet.next',
+  'worksheet.prev',
+];
 
 /**
  * Keyboard shortcuts through the shared command layer. Routing lives in the
@@ -79,7 +89,9 @@ export function installShortcuts(commands: Commands, s: Surfaces): void {
     if (event.cancelable) {
       event.preventDefault();
     }
-    void commands.run(command);
+    if (!event.repeat || REPEATED_BY_KEY.includes(command)) {
+      void commands.run(command);
+    }
   });
 }
 
@@ -195,16 +207,16 @@ function droppedFiles(event: DragEvent): {
 }
 
 /**
- * Whether any open document has unsaved changes. The pending debounced
+ * The open documents with unsaved changes. The pending debounced
  * Markdown/JSON/YAML/text-sheet edits are flushed first, so an edit made in the
  * last moment is neither lost nor missed by this check.
  */
-export function hasUnsavedChanges(state: AppState, s: Surfaces): boolean {
+export function unsavedTabs(state: AppState, s: Surfaces): Tab[] {
   s.markdownSheetView.flushCommit();
   s.jsonSheetView.flushCommit();
   s.yamlSheetView.flushCommit();
   s.textSheetView.flushCommit();
-  return state.tabs.some((tab) => tab.doc.isDirty);
+  return state.tabs.filter((tab) => tab.doc.isDirty);
 }
 
 /**
@@ -213,7 +225,7 @@ export function hasUnsavedChanges(state: AppState, s: Surfaces): boolean {
  */
 export function installLeaveConfirmation(state: AppState, s: Surfaces): void {
   window.addEventListener('beforeunload', (event) => {
-    if (hasUnsavedChanges(state, s)) {
+    if (unsavedTabs(state, s).length > 0) {
       event.preventDefault();
       event.returnValue = '';
     }

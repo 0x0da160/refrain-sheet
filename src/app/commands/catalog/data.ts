@@ -11,12 +11,15 @@ import { getLocale, t } from '../../i18n';
 import { pivotLinkOn, setPivotLinkOn } from '../../state/pivot-links';
 import type { Tab } from '../../state';
 import type { PivotCreateOutcome, PivotPreviewOutcome } from '../../ports/ui-port';
+import { convertText } from '../convert-text';
 import { CsvStepsCommands } from '../csv/steps';
 import { CsvStepsBatchCommands } from '../csv/steps-batch';
 import type { PivotSheet, PivotSource } from '../pivot';
+import { textReason } from './source';
 import {
   hasCellSelection,
   hasSelection,
+  linesOf,
   sceneOf,
   withTab,
   type CommandContext,
@@ -230,6 +233,22 @@ function cleanUp(tool: CleanUpTool): CommandSpec {
   };
 }
 
+/** One of the tools that change characters whatever they stand for: on a text sheet too. */
+function convertCharacters(tool: 'width' | 'case'): CommandSpec {
+  const isText = (ctx: CommandContext): boolean => sceneOf(ctx.tab) === 'text';
+  return {
+    enabled: (ctx) => (isText(ctx) ? textReason(ctx) === null : hasCellSelection(ctx)),
+    disabledReason: (ctx) => (isText(ctx) ? textReason(ctx) : null),
+    run: (ctx) => {
+      if (!isText(ctx)) {
+        return ctx.tab && ctx.parts.cleanUp.open(ctx.tab, tool);
+      }
+      const editor = linesOf(ctx);
+      return editor && textReason(ctx) === null && convertText(ctx.ui, editor, tool);
+    },
+  };
+}
+
 /**
  * Saved steps on the active tab; a routine's run saves through File > Save
  * with Options…'s save and opens Check Import with its check sheet.
@@ -252,8 +271,8 @@ function csvSteps(run: (ctx: CommandContext, tab: Tab) => unknown): CommandSpec 
 
 export const DATA_COMMANDS = {
   'data.trimSpaces': cleanUp('trim'),
-  'data.convertWidth': cleanUp('width'),
-  'data.changeCase': cleanUp('case'),
+  'data.convertWidth': convertCharacters('width'),
+  'data.changeCase': convertCharacters('case'),
   'data.removeLineBreaks': cleanUp('lineBreaks'),
   // CSV only: a spreadsheet sheet shows a value of only digits as a number,
   // so the zeros it would add would not show there.

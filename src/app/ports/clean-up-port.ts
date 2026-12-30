@@ -34,7 +34,9 @@ export type CleanUpPreview =
  */
 export interface CleanUpDialogInput {
   tool: CleanUpTool;
-  /** The cells the tool works on, in words: "Column B (1,201 rows)" or "Range B2:D40". */
+  /** What the preview counts: cells, or the lines of a text, which its `cells` and `cell` then are. */
+  counts: 'cells' | 'lines';
+  /** The cells the tool works on, in words: "Column B (1,201 rows)" or "Range B2:D40"; on a text, a whole sentence. */
   targetLabel: string;
   /** True when the target starts at row 1 of whole columns, so the dialog offers to leave that row (the headings) as it is. */
   offerKeepFirstRow: boolean;

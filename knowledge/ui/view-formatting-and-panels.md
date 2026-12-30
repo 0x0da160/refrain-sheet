@@ -18,6 +18,7 @@ sources:
   - resource: ../../src/ui/data-tree-view.ts
   - resource: ../../src/core/clean-up.ts
   - resource: ../../src/app/commands/clean-up.ts
+  - resource: ../../src/app/commands/convert-text.ts
   - resource: ../../src/core/csv/char-check.ts
   - resource: ../../src/ui/char-check-panel.ts
   - resource: ../../src/core/csv/import-check.ts
@@ -174,6 +175,14 @@ decides the target and applies the result.
 - **Replace in Column** uses Find & Replace's matching
   (`src/core/search.ts`): match case, regex with `$1` templates, and the
   same pattern-length limit.
+- **On a text sheet** (text, code, Markdown text, JSON, YAML), Full-width and
+  Half-width and Uppercase or Lowercase work too, since they change characters
+  whatever they stand for (`src/app/commands/convert-text.ts`,
+  `src/ui/source/convert-text.ts`). They take the text selected, or all of it,
+  and the same dialog counts lines instead of cells. As with Edit > Lines, the
+  commands are greyed in a protected file, on a locked sheet and in the
+  formatted view of a Markdown document. The other four tools need values, so
+  they stay with cells.
 
 After a separator the submenu also holds **Remove Duplicate Rows…**
 (`sheet.removeDuplicateRows`, CSV only), which deletes whole rows rather

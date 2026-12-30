@@ -5,7 +5,8 @@
  * count and a short before-and-after list of the cells the options would
  * change. Nothing is written until the button that names the count is
  * pressed; the command layer counts (`CleanUpDialogInput.preview`) and
- * applies. Every value is shown as text, never as HTML.
+ * applies. On a text sheet the dialog counts lines instead of cells. Every
+ * value is shown as text, never as HTML.
  */
 import type { CleanUpChoice, CleanUpDialogInput, CleanUpPreview } from '../../app/ports/ui-port';
 import { t } from '../../app/i18n';
@@ -207,14 +208,25 @@ function valueCell(value: string): { cell: HTMLElement; marked: boolean } {
   return { cell, marked: lead !== '' || trail !== '' };
 }
 
+/** The words of the dialog that name what it counts. */
+function wordsFor(
+  counts: CleanUpDialogInput['counts'],
+): (name: string, values?: Record<string, string | number>) => string {
+  const group = counts === 'lines' ? 'cleanUp.lines' : 'cleanUp';
+  return (name, values) => t(`${group}.${name}`, values);
+}
+
 /**
- * The first cells a change makes, before and after, with a note on the rest
- * and on the shading of spaces; Fix Cells shows its examples this way too.
+ * The first cells a change makes (on a text, lines), before and after, with a
+ * note on the rest and on the shading of spaces; Fix Cells shows its examples
+ * this way too.
  */
 export function sampleTable(
   sample: ReadonlyArray<{ cell: string; before: string; after: string }>,
   changes: number,
+  counts: CleanUpDialogInput['counts'] = 'cells',
 ): HTMLElement[] {
+  const words = wordsFor(counts);
   const body = el('tbody');
   let marked = false;
   for (const change of sample) {
@@ -225,7 +237,7 @@ export function sampleTable(
       el('tr', {}, [el('th', { text: change.cell, attrs: { scope: 'row' } }), before.cell, after.cell]),
     );
   }
-  const caption = t('cleanUp.sampleCaption', { n: sample.length });
+  const caption = words('sampleCaption', { n: sample.length });
   const nodes: HTMLElement[] = [
     el(
       'div',
@@ -238,7 +250,10 @@ export function sampleTable(
           el('caption', { className: 'visually-hidden', text: caption }),
           el('thead', {}, [
             el('tr', {}, [
-              el('th', { text: t('csvChanges.cell'), attrs: { scope: 'col' } }),
+              el('th', {
+                text: t(counts === 'lines' ? 'cleanUp.lines.line' : 'csvChanges.cell'),
+                attrs: { scope: 'col' },
+              }),
               el('th', { text: t('csvChanges.before'), attrs: { scope: 'col' } }),
               el('th', { text: t('csvChanges.after'), attrs: { scope: 'col' } }),
             ]),
@@ -252,12 +267,12 @@ export function sampleTable(
     nodes.push(
       el('p', {
         className: 'dialog-note',
-        text: t('cleanUp.sampleMore', { n: number(changes - sample.length) }),
+        text: words('sampleMore', { n: number(changes - sample.length) }),
       }),
     );
   }
   if (marked) {
-    nodes.push(el('p', { className: 'dialog-note', text: t('cleanUp.spaceLegend') }));
+    nodes.push(el('p', { className: 'dialog-note', text: words('spaceLegend') }));
   }
   return nodes;
 }
@@ -269,7 +284,8 @@ export function sampleTable(
  * for the options on screen is in and something would change.
  */
 export function chooseCleanUp(input: CleanUpDialogInput): Promise<CleanUpChoice | null> {
-  const { tool } = input;
+  const { tool, counts } = input;
+  const words = wordsFor(counts);
   return openDialog<CleanUpChoice | null>(
     t(`cleanUp.${tool}.title`),
     null,
@@ -280,19 +296,26 @@ export function chooseCleanUp(input: CleanUpDialogInput): Promise<CleanUpChoice 
       const status = el('p', { attrs: { role: 'status', 'aria-live': 'polite' } });
       const notes = el('div');
       const sample = el('div');
-      const apply = dialogButton(t('cleanUp.applyIdle'), true, false, () => commit());
+      const apply = dialogButton(words('applyIdle'), true, false, () => commit());
       apply.disabled = true;
 
       body.append(
         el('p', { text: t(`cleanUp.${tool}.intro`) }),
-        el('p', { text: t('cleanUp.target', { target: input.targetLabel }) }),
+        el('p', {
+          text: counts === 'lines' ? input.targetLabel : t('cleanUp.target', { target: input.targetLabel }),
+        }),
       );
       if (input.offerKeepFirstRow) {
         body.append(formCheck(keepFirstRow, t('cleanUp.keepFirstRow')));
       }
       body.append(...fields.nodes, status, notes, sample);
       body.append(callout('tip', tFormatted('cleanUp.undoNote'), Undo2));
-      body.append(helpDetails(tFormatted(`cleanUp.${tool}.help`), tFormatted('cleanUp.help.common')));
+      body.append(
+        helpDetails(
+          tFormatted(`cleanUp.${tool}.help`),
+          tFormatted(counts === 'lines' ? 'cleanUp.lines.help' : 'cleanUp.help.common'),
+        ),
+      );
 
       let ready: CleanUpChoice | null = null;
       let sequence = 0;
@@ -310,13 +333,13 @@ export function chooseCleanUp(input: CleanUpDialogInput): Promise<CleanUpChoice 
         status.className = '';
         status.textContent =
           preview.changes === 0
-            ? t('cleanUp.none')
-            : t('cleanUp.summary', { n: number(preview.changes), cells: number(preview.cells) });
+            ? words('none')
+            : words('summary', { n: number(preview.changes), cells: number(preview.cells) });
         const note = (text: string): void => void notes.append(el('p', { className: 'dialog-note', text }));
         if (input.hiddenRows > 0) note(t('cleanUp.hiddenRows', { n: number(input.hiddenRows) }));
         if (preview.formulas > 0) note(t('cleanUp.formulas', { n: number(preview.formulas) }));
         if (preview.notDigits > 0) note(t('cleanUp.notDigits', { n: number(preview.notDigits) }));
-        if (preview.changes > 0) sample.append(...sampleTable(preview.sample, preview.changes));
+        if (preview.changes > 0) sample.append(...sampleTable(preview.sample, preview.changes, counts));
       };
 
       /** Take the count for the options on screen; the newest call wins. */
@@ -329,9 +352,9 @@ export function chooseCleanUp(input: CleanUpDialogInput): Promise<CleanUpChoice 
         const choice: CleanUpChoice = { options: fields.options(), keepFirstRow: keepFirstRow.checked };
         ready = null;
         apply.disabled = true;
-        apply.textContent = t('cleanUp.applyIdle');
+        apply.textContent = words('applyIdle');
         status.className = '';
-        status.textContent = t('cleanUp.counting');
+        status.textContent = words('counting');
         const preview = await input.preview(choice.options, choice.keepFirstRow);
         if (mine !== sequence || preview === null) {
           return;
@@ -340,7 +363,7 @@ export function chooseCleanUp(input: CleanUpDialogInput): Promise<CleanUpChoice 
         if (preview.ok && preview.changes > 0) {
           ready = choice;
           apply.disabled = false;
-          apply.textContent = t('cleanUp.apply', { n: number(preview.changes) });
+          apply.textContent = words('apply', { n: number(preview.changes) });
         }
       };
 
@@ -349,7 +372,7 @@ export function chooseCleanUp(input: CleanUpDialogInput): Promise<CleanUpChoice 
         sequence += 1;
         ready = null;
         apply.disabled = true;
-        apply.textContent = t('cleanUp.applyIdle');
+        apply.textContent = words('applyIdle');
         if (timer !== null) clearTimeout(timer);
         timer = setTimeout(() => void refresh(), TYPING_DELAY_MS);
       };

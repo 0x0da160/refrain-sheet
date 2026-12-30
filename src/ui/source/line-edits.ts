@@ -15,7 +15,7 @@ import { blanksAtLineEnds, repeatedLines, sortLines } from '../../core/source/li
 const NOTHING: LinesEdited = { lines: 0, kept: 0 };
 
 /** Undo takes the change back alone, apart from what was typed just before or after it. */
-const ONE_STEP = { annotations: isolateHistory.of('full'), userEvent: 'input' } as const;
+export const ONE_STEP = { annotations: isolateHistory.of('full'), userEvent: 'input' } as const;
 
 const AT_THE_CARET: Partial<Record<LineEdit, Command>> = {
   moveUp: moveLineUp,

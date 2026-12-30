@@ -43,7 +43,7 @@ import {
 } from '../../core/text-editing';
 import type { CommentStyle } from '../../core/source/comments';
 import { lineEndingsOnSave, type TextFileFormat } from '../../core/interchange/text-file';
-import type { LineEdit, LinesEdited } from '../../app/ports/source-port';
+import type { LineEdit, LinesEdited, TextParts } from '../../app/ports/source-port';
 import styles from '../../styles/code-editor.css?inline';
 import { isCoarsePointer } from '../../app/phone-layout';
 import { el } from '../dom';
@@ -53,6 +53,7 @@ import { dataMarks, setProblem } from './data-marks';
 import { foundMarks, setFound } from './found-marks';
 import { invisibleMarks } from './invisible-marks';
 import { lineEndingGutter, setLineEndings } from './line-ending-gutter';
+import { convertParts, partsToConvert } from './convert-text';
 import { editLines, toggleCommentLines } from './line-edits';
 import { lineReader, setSourceLanguage, type SourceLanguage } from './line-reader';
 import type { SourceSurface } from './surface';
@@ -320,16 +321,13 @@ export class CodeEditor implements SourceSurface {
     return edit !== null;
   }
 
-  // ----- Edit > Lines -----
+  // ----- Edit > Lines, and Data > Clean Up Values -----
 
   editLines(edit: LineEdit, markdown: boolean): LinesEdited {
     if (this.locked) {
       return { lines: 0, kept: 0 };
     }
-    // On a touch screen that would bring up the on-screen keyboard.
-    if (!isCoarsePointer()) {
-      this.focus();
-    }
+    this.focusUnlessTouch();
     if (edit !== 'toggleComment') {
       return editLines(this.view, edit, markdown);
     }
@@ -337,6 +335,25 @@ export class CodeEditor implements SourceSurface {
       toggleCommentLines(this.view, this.comments);
     }
     return { lines: 0, kept: 0 };
+  }
+
+  partsToConvert(): TextParts {
+    return partsToConvert(this.view.state);
+  }
+
+  convertParts(convert: (part: string) => string): number {
+    if (this.locked) {
+      return 0;
+    }
+    this.focusUnlessTouch();
+    return convertParts(this.view, convert);
+  }
+
+  /** Gives the text the keyboard; on a touch screen that would bring up the on-screen one. */
+  private focusUnlessTouch(): void {
+    if (!isCoarsePointer()) {
+      this.focus();
+    }
   }
 
   get hasComments(): boolean {

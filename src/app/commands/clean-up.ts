@@ -118,6 +118,7 @@ export class CleanUpCommands {
     }
     const choice = await this.ui.chooseCleanUp({
       tool,
+      counts: 'cells',
       targetLabel: targetLabel(target),
       offerKeepFirstRow,
       hiddenRows,

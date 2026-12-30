@@ -51,6 +51,11 @@ really is internal, rather than inventing an entry to satisfy it.
 
 ## [Unreleased]
 
+### Added
+
+- **Data > Clean Up Values > Full-width and Half-width…** and **Uppercase or Lowercase…** work in a text, Markdown, JSON or YAML file too. They change the text you selected, or all of it when you selected none, and show the lines that will change first.
+  - ja: **「データ > 値を整える」** の **「全角と半角をそろえる…」** と **「大文字と小文字をそろえる…」** を、テキスト・Markdown・JSON・YAMLのファイルでも使えるようにしました。選択した部分だけを変えます。何も選択していないときは、テキスト全体が対象です。変わる行を、実行する前に確認できます。
+
 ### Fixed
 
 - The logotype on the home screen follows a theme chosen in Settings at once. Before, it kept the colours of the theme before it, so that the name could not be read after a change from light to dark or back.

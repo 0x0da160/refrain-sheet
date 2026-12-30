@@ -46,7 +46,16 @@ export interface LinesEdited {
   readonly kept: number;
 }
 
-/** The editor of a text sheet that shows its lines, for Go to Line and Edit > Lines. */
+/** The characters selected in a text, or all of them when none are, as the part in each line. */
+export interface TextParts {
+  /** False when nothing is selected, and this is the whole text. */
+  readonly selected: boolean;
+  /** The number of the first line, from 1. */
+  readonly firstLine: number;
+  readonly lines: readonly string[];
+}
+
+/** The editor of a text sheet that shows its lines, for Go to Line, Edit > Lines and Clean Up Values. */
 export interface TextLinesPort {
   caret(): CaretPosition;
   /** Put the caret at the start of this line (from 1), in view, and give the text the keyboard. */
@@ -59,4 +68,7 @@ export interface TextLinesPort {
    * within one. `markdown` says that the text is Markdown.
    */
   editLines(edit: LineEdit, markdown: boolean): LinesEdited;
+  partsToConvert(): TextParts;
+  /** Put `convert`'s text in place of each of those parts, as one step of Undo; says how many changed. */
+  convertParts(convert: (part: string) => string): number;
 }

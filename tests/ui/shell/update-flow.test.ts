@@ -112,7 +112,7 @@ describe('installUpdateFlow', () => {
   it('shows the notice once a newer version is waiting', async () => {
     const { banner } = await start(stateWith({}));
     expect(banner.element.hidden).toBe(false);
-    expect(noticeText(banner.element)).toBe(t('update.ready'));
+    expect(noticeText(banner.element)).toBe(t('update.offer', { ready: t('update.ready') }));
   });
 
   it('says that it is updating, and takes no more input, from the moment the action is used', async () => {

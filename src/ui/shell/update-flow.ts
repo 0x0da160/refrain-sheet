@@ -63,7 +63,7 @@ export function installUpdateFlow(state: AppState, surfaces: Surfaces, ui: UiPor
       reload: () => window.location.reload(),
       onUpdateReady: () => {
         if (!updating) {
-          banner.show(t('update.ready'));
+          banner.show(t('update.offer', { ready: t('update.ready') }));
         }
       },
     }).then((started) => {

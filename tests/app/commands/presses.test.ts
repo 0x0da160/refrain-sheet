@@ -92,6 +92,13 @@ describe('a command asked for twice by one press', () => {
     expect(picker).toHaveBeenCalledTimes(1);
   });
 
+  it('hides the rows of the selected value, not those of the next one too', async () => {
+    const { commands, state, tab } = await open('a.csv', utf8('name\nx\ny\nz\n'));
+    state.setSelection(tab, { row: 1, col: 0 }, null);
+    await twice(commands, 'sheet.filterExcludeCell');
+    expect(commands.hiddenRows(tab)).toEqual(new Set([1]));
+  });
+
   it('inserts one shape', async () => {
     const { commands, tab } = await openBook();
     await twice(commands, 'insert.rectangle');

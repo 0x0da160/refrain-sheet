@@ -8,6 +8,7 @@
  * (`../../ports/source-port.ts`); the preview is the shared `view.preview` (see
  * `./preview.ts`). The data toolbar is built from these (design system D-52).
  */
+import { KEEP_SAVE_OPTIONS } from '../../../core/csv/serializer';
 import { isWorkbook } from '../../../core/editor-document';
 import { t } from '../../i18n';
 import type { DataSheetKind, SourceSheetPort } from '../../ports/source-port';
@@ -89,8 +90,9 @@ export const SOURCE_COMMANDS = {
     enabled: isJsonFile,
     disabledReason: () => t('menu.source.onlyJsonFileTooltip'),
     run: async (ctx) => {
-      if (ctx.tab && isJsonFile(ctx)) {
-        await ctx.parts.fileIo.opening.editJsonAsTable(ctx.tab);
+      const { tab, commands, parts } = ctx;
+      if (tab && isJsonFile(ctx)) {
+        await parts.fileIo.opening.editJsonAsTable(tab, () => commands.save(tab, KEEP_SAVE_OPTIONS));
       }
     },
   },

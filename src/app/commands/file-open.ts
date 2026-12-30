@@ -11,7 +11,6 @@
 import { isMinimalEdition } from '../edition';
 import { isCsv, isDelimitedFile, isWorkbook, type EditorDocument } from '../../core/editor-document';
 import { initCsvEngine } from '../../core/csv/engine';
-import { KEEP_SAVE_OPTIONS } from '../../core/csv/serializer';
 import { detectEncoding, type EncodingDetection } from '../../core/csv/encoding';
 import {
   decodeTextFile,
@@ -689,20 +688,21 @@ export class FileOpening {
    * Format > JSON and YAML > Edit as Table: show the JSON file of a text tab
    * as a table, in the same tab and over the same file. The table is read
    * from the file, so text that is not saved yet is saved first, which the
-   * dialog says. Reopen as… brings the text back.
+   * dialog says; `save` saves it to where it came from, as File > Save does.
+   * Reopen as… brings the text back.
    */
-  async editJsonAsTable(tab: Tab): Promise<void> {
+  async editJsonAsTable(tab: Tab, save: () => Promise<boolean>): Promise<void> {
     if (tab.readOnly && !(await warnProtectedAndOfferUnlock(this.core.ui, this.core.state, tab, 'book'))) {
       return;
     }
     if (tab.doc.isDirty) {
-      const save = await this.core.ui.confirm(
+      const isAgreed = await this.core.ui.confirm(
         t('dialog.editJsonAsTable.title'),
         t('dialog.editJsonAsTable.message', { name: tab.name }),
         t('dialog.editJsonAsTable.save'),
         t('dialog.editJsonAsTable.cancel'),
       );
-      if (!save || !(await this.core.save(tab, KEEP_SAVE_OPTIONS))) {
+      if (!isAgreed || !(await save())) {
         return;
       }
     }

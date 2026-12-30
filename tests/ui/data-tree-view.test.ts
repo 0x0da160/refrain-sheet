@@ -188,6 +188,20 @@ describe('DataTreeView', () => {
     expect(selected()).toEqual([]);
   });
 
+  it('takes the keyboard to the rows Show More brings, and leaves it in the text when it follows the caret', () => {
+    const view = new DataTreeView();
+    const text = document.createElement('textarea');
+    document.body.append(text, view.element);
+    show(view, JSON.stringify(Array.from({ length: 350 }, (_, i) => i)));
+    text.focus();
+    view.showPath(0, [{ key: '120', index: true }]);
+    expect(view.element.querySelectorAll('.data-tree-item')).toHaveLength(200);
+    expect(document.activeElement).toBe(text);
+
+    view.element.querySelector<HTMLElement>('.data-tree-more')!.click();
+    expect(document.activeElement).toBe(view.element.querySelectorAll('.data-tree-item')[200]);
+  });
+
   it('opens and closes every row at once', () => {
     const view = new DataTreeView();
     show(view, '{"a": {"b": {"c": {"d": 1}}}, "e": [[1]]}');

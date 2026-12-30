@@ -620,7 +620,7 @@ export const I18N = {
     'review.data.token':
       'Google ドライブのアクセストークンは、メモリの上にだけ置きます（有効期間は約1時間）。ページを再読み込みすると消え、localStorage・Cookie・IndexedDBには保存しません。長く使える更新用のトークンは求めません。',
     'review.data.history':
-      'RSFファイル（このアプリの表計算の形式）は、変更して保存するたびに、前の版をファイルの中に記録します（バージョン履歴。既定で有効）。RSFファイルを人に渡すと、前の版も一緒に渡ります。渡す前に消すには「ファイル > このファイル > バージョン履歴を削除」を使います。CSVファイルには、こうした情報は加わりません。',
+      'RSFファイル（このアプリの表計算の形式）は、変更して保存するたびに、前の版をファイルの中に記録します（バージョン履歴。既定で有効）。RSFファイルを人に渡すと、前の版も一緒に渡ります。渡す前に消すには「ファイル > このファイル > バージョン履歴を削除…」を選び、保存してください。CSVファイルには、こうした情報は加わりません。',
     'review.data.encrypt':
       'RSFファイルは、パスワードで暗号化して保存することもできます（AES-256-GCM、鍵の導出はArgon2id）。パスワードを忘れると、ファイルは開けません。',
     'review.data.clear':
@@ -1330,7 +1330,7 @@ export const I18N = {
     'review.data.token':
       'The Google Drive access token is kept in memory only (it lasts about an hour). It is gone when the page reloads and is never stored in localStorage, cookies or IndexedDB. No long-lived refresh token is requested.',
     'review.data.history':
-      "An RSF file (the app's spreadsheet format) records the previous version inside the file each time it is changed and saved (version history, on by default). If you give an RSF file to someone, the earlier versions go with it. To remove them first, use File > This File > Clear Version History. Nothing of this kind is added to CSV files.",
+      "An RSF file (the app's spreadsheet format) records the previous version inside the file each time it is changed and saved (version history, on by default). If you give an RSF file to someone, the earlier versions go with it. To remove them first, choose File > This File > Clear Version History… and save. Nothing of this kind is added to CSV files.",
     'review.data.encrypt':
       'RSF files can also be saved encrypted with a password (AES-256-GCM, with the key derived by Argon2id). If the password is forgotten, the file cannot be opened.',
     'review.data.clear':

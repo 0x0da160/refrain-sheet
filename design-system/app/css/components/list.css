@@ -133,8 +133,10 @@
   cursor: grabbing;
 }
 
+/* The actions go under the name when the two do not fit side by side. */
 .entry-row {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-2);
@@ -148,7 +150,8 @@
 
 .entry-row-text {
   display: grid;
-  flex: 1;
+  /* At least the width of a date, so that it never breaks in the middle. */
+  flex: 1 1 10ch;
   min-width: 0;
   overflow-wrap: anywhere;
 }

@@ -73,6 +73,14 @@ really is internal, rather than inventing an entry to satisfy it.
   - ja: 「ファイル > このファイル」の「タイムゾーン…」と「日付と曜日の言語…」でRSFファイルの設定を変えると、未保存の変更として扱い、閉じる前に確認するようにしました。以前は確認なしで設定が消えていました。XLSX・テキスト・Markdown・JSON・YAMLのファイルにはこれらの設定を保存できないため、設定を変える画面にそのことを表示します。
 - On a small screen, such as a phone held sideways, you can read the whole list of the changes that an XLSX file cannot store before you save. Before, the list could be cut off or not show at all.
   - ja: 横向きのスマホなどの小さい画面でも、XLSXファイルに保存できない変更の一覧を、保存する前に最後まで読めるようにしました。以前は一覧が途中で切れたり、まったく見えなかったりすることがありました。
+- When saving an RSF file would delete old versions from its version history, the app says how many before it saves, and asks only when some would go. Before, it always spoke of the oldest one, even when the save deleted none or several.
+  - ja: RSFファイルの保存でバージョン履歴の古い版が消えるときは、保存する前に、消える件数を示して確認するようにしました。以前は、1件も消えないときや何件も消えるときにも、最も古い版が消えると表示していました。
+- Restoring a version in **File > This File > File Version History…** always goes back to the one you pick, also when you saved the file while the list was open. Before, it could go back to another version.
+  - ja: 「ファイル > このファイル > ファイルのバージョン履歴…」では、一覧を開いたままファイルを保存しても、選んだ版に戻すようにしました。以前は、別の版に戻ることがありました。
+- Text, Markdown, JSON and YAML files cannot store versions, so **File Version History…** no longer opens for them. For a file that is not an RSF file, the menu says why. Before, the panel said that versions were kept, though none were.
+  - ja: テキスト・Markdown・JSON・YAMLのファイルには版を保存できないため、「ファイルのバージョン履歴…」を開けないようにしました。RSF以外のファイルでは、開けない理由をメニューに表示します。以前は、版が1つも残らないのに、記録すると表示していました。
+- The version history texts say what happens to the file: restoring a version, or deleting the history, changes the file only when you save it. **Unlimited** is now **Maximum (500)**, the number of versions a file could always have at most.
+  - ja: バージョン履歴の説明に、ファイルがいつ変わるかを書きました。版に戻したときも、履歴を削除したときも、ファイルが変わるのは保存したときです。「無制限」は、もともと500件が上限だったため、「最大（500）」に改めました。
 
 ## [0.15.2] - 2026-12-30
 

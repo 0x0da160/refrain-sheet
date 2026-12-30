@@ -856,6 +856,34 @@ describe('sheet version history commands', () => {
     expect(ui.notify).toHaveBeenCalledWith(expect.any(String), 'info');
   });
 
+  it.each([
+    ['v1', 0],
+    ['v2', 1],
+  ])(
+    'goes back to %s when it is picked, though the file was saved since the list was shown',
+    async (picked, index) => {
+      const ui = stubUi({
+        chooseVersionHistory: vi.fn(async () => {
+          // The panel stays open beside the sheet. This save deletes v1, the oldest of the two it shows.
+          doc.setCell(0, 0, 'v3');
+          doc.toBytes();
+          return { kind: 'restore' as const, index };
+        }),
+        confirm: vi.fn(async () => true),
+      });
+      const { state, commands } = setup(ui);
+      await commands.run('file.new');
+      const doc = state.activeTab!.doc as RsfDocument;
+      doc.setHistoryMaxOverride(2);
+      for (const value of ['v1', 'v2']) {
+        doc.setCell(0, 0, value);
+        doc.toBytes();
+      }
+      await commands.run('sheet.versionHistory');
+      expect(doc.getValue(0, 0)).toBe(picked);
+    },
+  );
+
   it('declining the restore confirmation changes nothing', async () => {
     const ui = stubUi({
       chooseVersionHistory: vi.fn(async () => ({ kind: 'restore' as const, index: 0 })),
@@ -900,80 +928,74 @@ describe('sheet version history commands', () => {
   });
 });
 
-describe('pre-save retained-snapshot cap warning', () => {
+describe('the question before a save that deletes old versions', () => {
   beforeEach(() => {
     setSuppressHistoryCapWarning(false);
   });
 
-  it('warns before saving when the save would drop the oldest snapshot, and cancelling aborts the save', async () => {
+  /** An RSF file that keeps `max` versions and has `kept` of them, with one change since the newest. */
+  async function changedFile(max: number | null, kept: number, answer: boolean) {
     const fake = fakeHandle();
-    const ui = stubUi({ confirmHistoryCapExceeded: vi.fn(async () => false) });
+    const ui = stubUi({ confirmHistoryCapExceeded: vi.fn(async () => answer) });
     const { state, commands } = setup(ui);
     await commands.run('file.new');
     const tab = state.activeTab!;
-    if (tab.doc.kind !== 'rsf') throw new Error('expected an RSF document');
+    const doc = tab.doc as RsfDocument;
     tab.handle = fake.handle;
-    tab.doc.setHistoryMaxOverride(1);
-    tab.doc.toBytes(); // fills the cap (1 snapshot)
-    expect(tab.doc.willDropOldestOnNextSave).toBe(true);
+    const save = () => commands.save(tab, KEEP);
+    for (let version = 1; version <= kept; version++) {
+      doc.setCell(0, 0, `v${version}`);
+      await save();
+    }
+    doc.setHistoryMaxOverride(max);
+    doc.setCell(0, 0, 'changed');
+    const saved = fake.written();
+    return { ui, doc, name: tab.name, save, wrote: () => fake.written() !== saved };
+  }
 
-    const ok = await commands.save(tab, KEEP);
-    expect(ok).toBe(false);
-    expect(ui.confirmHistoryCapExceeded).toHaveBeenCalledWith(tab.name, 1);
-    expect(fake.written()).toBeNull();
+  it('says how many go, and Cancel writes nothing and keeps them all', async () => {
+    const { ui, doc, name, save, wrote } = await changedFile(2, 2, false);
+    const before = doc.history;
+    expect(await save()).toBe(false);
+    expect(ui.confirmHistoryCapExceeded).toHaveBeenCalledExactlyOnceWith(name, 2, 1);
+    expect(wrote()).toBe(false);
+    expect(doc.history).toBe(before);
+    expect(doc.isDirty).toBe(true);
   });
 
-  it('proceeds with the save once the warning is confirmed', async () => {
-    const fake = fakeHandle();
-    const ui = stubUi({ confirmHistoryCapExceeded: vi.fn(async () => true) });
-    const { state, commands } = setup(ui);
-    await commands.run('file.new');
-    const tab = state.activeTab!;
-    if (tab.doc.kind !== 'rsf') throw new Error('expected an RSF document');
-    tab.handle = fake.handle;
-    tab.doc.setHistoryMaxOverride(1);
-    tab.doc.toBytes();
-    expect(tab.doc.willDropOldestOnNextSave).toBe(true);
-
-    const ok = await commands.save(tab, KEEP);
-    expect(ok).toBe(true);
-    expect(ui.confirmHistoryCapExceeded).toHaveBeenCalled();
-    expect(fake.written()).not.toBeNull();
+  it('deletes that many once it is confirmed: several after the limit was lowered', async () => {
+    const { ui, doc, name, save, wrote } = await changedFile(2, 5, true);
+    expect(await save()).toBe(true);
+    expect(ui.confirmHistoryCapExceeded).toHaveBeenCalledExactlyOnceWith(name, 2, 4);
+    expect(doc.history).toHaveLength(2);
+    expect(wrote()).toBe(true);
   });
 
-  it('skips the warning once suppressed, without ever asking', async () => {
+  it('is not asked when the save adds no version, and so deletes none', async () => {
+    const { ui, doc, save, wrote } = await changedFile(2, 2, false);
+    doc.setCell(0, 0, 'v2');
+    expect(doc.isDirty).toBe(true);
+    expect(await save()).toBe(true);
+    expect(ui.confirmHistoryCapExceeded).not.toHaveBeenCalled();
+    expect(doc.history).toHaveLength(2);
+    expect(wrote()).toBe(true);
+  });
+
+  it.each([
+    ['there is room for one more', 3],
+    ['the limit is the most a file can have', null],
+  ])('is not asked while %s', async (_, max) => {
+    const { ui, save } = await changedFile(max, 2, false);
+    expect(await save()).toBe(true);
+    expect(ui.confirmHistoryCapExceeded).not.toHaveBeenCalled();
+  });
+
+  it('is not asked again in this browser once it is turned off', async () => {
     setSuppressHistoryCapWarning(true);
-    const fake = fakeHandle();
-    const ui = stubUi({ confirmHistoryCapExceeded: vi.fn(async () => false) });
-    const { state, commands } = setup(ui);
-    await commands.run('file.new');
-    const tab = state.activeTab!;
-    if (tab.doc.kind !== 'rsf') throw new Error('expected an RSF document');
-    tab.handle = fake.handle;
-    tab.doc.setHistoryMaxOverride(1);
-    tab.doc.toBytes();
-    expect(tab.doc.willDropOldestOnNextSave).toBe(true);
-
-    const ok = await commands.save(tab, KEEP);
-    expect(ok).toBe(true);
+    const { ui, doc, save } = await changedFile(2, 2, false);
+    expect(await save()).toBe(true);
     expect(ui.confirmHistoryCapExceeded).not.toHaveBeenCalled();
-  });
-
-  it('never warns when the retained-snapshot cap is unlimited', async () => {
-    const fake = fakeHandle();
-    const ui = stubUi({ confirmHistoryCapExceeded: vi.fn(async () => false) });
-    const { state, commands } = setup(ui);
-    await commands.run('file.new');
-    const tab = state.activeTab!;
-    if (tab.doc.kind !== 'rsf') throw new Error('expected an RSF document');
-    tab.handle = fake.handle;
-    tab.doc.setHistoryMaxOverride(null);
-    tab.doc.toBytes();
-    expect(tab.doc.willDropOldestOnNextSave).toBe(false);
-
-    const ok = await commands.save(tab, KEEP);
-    expect(ok).toBe(true);
-    expect(ui.confirmHistoryCapExceeded).not.toHaveBeenCalled();
+    expect(doc.history).toHaveLength(2);
   });
 });
 

@@ -268,7 +268,7 @@ describe('sheet images: the file', () => {
     if (!reread.ok) return;
     const latest = reread.doc;
     expect(latest.images.get(id)).toBeUndefined();
-    expect(latest.restoreFromSnapshot(0)).toBe(true);
+    expect(latest.restoreFromSnapshot(latest.history[0])).toBe(true);
     expect(latest.objects[0].image).toBe(id);
     expect(latest.images.get(id)?.bytes).toEqual(PNG);
   });

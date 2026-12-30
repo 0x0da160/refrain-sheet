@@ -78,6 +78,14 @@ export type RsfParseError = RsfDecodeError;
 
 export type RsfLoadResult = { ok: true; doc: RsfDocument } | { ok: false; error: RsfParseError };
 
+/** A save that is worked out but not made (see `RsfDocument.prepareSave`). */
+export interface PreparedSave {
+  /** How many of the oldest versions it drops to stay within the cap. */
+  droppedVersions: number;
+  /** Records the version and returns the `.rsf` file. */
+  encode(): Uint8Array;
+}
+
 /**
  * The names worksheets named `names` in another file get here: each kept
  * when it is a valid worksheet name, and numbered (`Sales (2)`) when it is
@@ -487,22 +495,14 @@ export class RsfDocument extends Workbook {
     this.bumpIf(this.versions.clear());
   }
 
-  /** The per-file cap override: `undefined` = default, `null` = unlimited, or a number. */
+  /** The per-file cap override: `undefined` = default, `null` = as many as a file can have, or a number. */
   get historyMaxOverride(): number | null | undefined {
     return this.versions.maxOverride;
   }
 
-  /** The retained-snapshot cap the next save enforces (`null` = unlimited). */
-  get effectiveHistoryMax(): number | null {
+  /** The retained-snapshot cap the next save enforces. */
+  get effectiveHistoryMax(): number {
     return this.versions.effectiveMax;
-  }
-
-  /**
-   * True when the next successful save will drop the oldest snapshot — the
-   * trigger for the pre-save confirmation (see `encodeRsfTabBytes`).
-   */
-  get willDropOldestOnNextSave(): boolean {
-    return this.versions.willDropOldestOnNextSave;
   }
 
   /** Change the cap override (a number is clamped into `[1, MAX_RSF_HISTORY_SNAPSHOTS]`). */
@@ -545,14 +545,9 @@ export class RsfDocument extends Workbook {
    * rather than an editing operation, and the caller clears the tab's
    * undo/redo history (see `Commands`'s `sheet.versionHistory` handling)
    * since its entries describe edits to content this call just replaced.
-   * Returns false without changing anything when `index` is out of range or
-   * the snapshot fails to decode.
+   * Returns false without changing anything when the snapshot fails to decode.
    */
-  restoreFromSnapshot(index: number): boolean {
-    const snapshot = this.versions.list[index];
-    if (!snapshot) {
-      return false;
-    }
+  restoreFromSnapshot(snapshot: RsfHistorySnapshot): boolean {
     const decoded = decodeRsfHistorySnapshot(snapshot);
     if (!decoded.ok) {
       return false;
@@ -583,7 +578,7 @@ export class RsfDocument extends Workbook {
 
   /** Serialize the whole workbook to a `.rsf` file (Zstandard-compressed JSON). */
   toBytes(): Uint8Array {
-    return this.toBytesFromSheetCells(this.sheets.map((sheet) => sheet.collectCells()));
+    return this.prepareSave().encode();
   }
 
   /**
@@ -638,9 +633,12 @@ export class RsfDocument extends Workbook {
     }
   }
 
-  /** Encode the workbook from per-worksheet prepared cell lists (compresses). */
-  toBytesFromSheetCells(perSheet: Array<Array<[number, number, string]>>): Uint8Array {
-    this.updatedAt = Date.now();
+  /**
+   * Work out the next save of what the workbook holds now, so that a person can
+   * be asked before it drops versions: nothing changes until `encode` is called.
+   * `perSheet` is each worksheet's cells, when they are already collected.
+   */
+  prepareSave(perSheet: Array<Array<[number, number, string]>> = []): PreparedSave {
     const folderIds = new Set(this.folders.map((folder) => folder.id));
     const sheets = this.sheets.map((sheet, index) => {
       const entry = worksheetToData(sheet, perSheet[index] ?? sheet.collectCells());
@@ -658,7 +656,6 @@ export class RsfDocument extends Workbook {
       appName: APP_NAME,
       appVersion: APP_VERSION,
       createdAt: this.createdAt,
-      updatedAt: this.updatedAt,
       docId: this.docId,
       activeSheetId: this.activeSheetId,
       timezone: this.timezoneId,
@@ -680,24 +677,28 @@ export class RsfDocument extends Workbook {
             ...(!isEmptyGridLook(this.fileLook) ? { look: { ...this.fileLook } } : {}),
           }
         : undefined;
-    // Version history: while enabled, a save that changed something since
-    // the newest snapshot appends one of exactly the content being saved
-    // (see `VersionHistory.record`).
     const written = rsfSheets(content);
-    this.versions.record(
-      rsfContent(content, written),
-      this.updatedAt,
-      fileSettingsKey(display, this.autoFormatSourceFlag),
-    );
-    const payload: RsfWorkbookData = {
-      ...content,
-      historyEnabled: this.versions.enabled,
-      history: [...this.versions.list],
-      historyMaxOverride: this.versions.maxOverride,
-      autoFormatSource: this.autoFormatSourceFlag,
-      ...(display ? { display } : {}),
+    const settingsKey = fileSettingsKey(display, this.autoFormatSourceFlag);
+    return {
+      droppedVersions: this.versions.droppedBy(rsfContent(content, written), settingsKey),
+      encode: () => {
+        this.updatedAt = Date.now();
+        const saved = { ...content, updatedAt: this.updatedAt };
+        // Version history: while enabled, a save that changed something since
+        // the newest snapshot appends one of exactly the content being saved
+        // (see `VersionHistory.record`).
+        this.versions.record(rsfContent(saved, written), this.updatedAt, settingsKey);
+        const payload: RsfWorkbookData = {
+          ...saved,
+          historyEnabled: this.versions.enabled,
+          history: [...this.versions.list],
+          historyMaxOverride: this.versions.maxOverride,
+          autoFormatSource: this.autoFormatSourceFlag,
+          ...(display ? { display } : {}),
+        };
+        return encodeRsfWorkbook(payload, written);
+      },
     };
-    return encodeRsfWorkbook(payload, written);
   }
 
   /**

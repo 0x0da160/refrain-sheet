@@ -619,8 +619,8 @@ export class Dialogs {
     return chooseVersionHistoryPanel(current, maxOverride, history);
   }
 
-  confirmHistoryCapExceeded(name: string, max: number): Promise<boolean> {
-    return this.fileIo.confirmHistoryCapExceeded(name, max);
+  confirmHistoryCapExceeded(name: string, max: number, dropped: number): Promise<boolean> {
+    return this.fileIo.confirmHistoryCapExceeded(name, max, dropped);
   }
 
   /**

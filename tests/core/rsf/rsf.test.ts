@@ -1,10 +1,13 @@
 // SPDX-License-Identifier: MIT
 import { describe, expect, it } from 'vitest';
 import {
+  decodeRsfHistorySnapshot,
   DEFAULT_HISTORY_SNAPSHOT_LIMIT,
   MAX_RSF_HISTORY_SNAPSHOTS,
   RSF_FORMAT_VERSION,
 } from '../../../src/core/rsf/codec';
+import { RsfHistorySnapshot } from '../../../src/core/rsf/history';
+import { VersionHistory } from '../../../src/core/workbook/version-history';
 import { decodeRsf, encodeRsf, rsfFromTree, rsfTree } from '../../support/rsf-single-sheet';
 import { NEW_DOC_COLS, NEW_DOC_ROWS, RsfDocument } from '../../../src/core/rsf/document';
 import { APP_NAME, APP_VERSION } from '../../../src/core/app-identity';
@@ -361,7 +364,6 @@ describe('version history (snapshots)', () => {
     const sheet = rcsvFromCells([[0, 0, 'v']]);
     expect(sheet.historyMaxOverride).toBeUndefined();
     expect(sheet.effectiveHistoryMax).toBe(DEFAULT_HISTORY_SNAPSHOT_LIMIT);
-    expect(sheet.willDropOldestOnNextSave).toBe(false);
   });
 
   it('setHistoryMaxOverride lowers the retained cap and clamps into range', () => {
@@ -385,28 +387,80 @@ describe('version history (snapshots)', () => {
   it('setHistoryMaxOverride(null) is unlimited, still bounded by the hard ceiling', () => {
     const sheet = rcsvFromCells([[0, 0, 'v']]);
     sheet.setHistoryMaxOverride(null);
-    expect(sheet.effectiveHistoryMax).toBeNull();
+    expect(sheet.effectiveHistoryMax).toBe(MAX_RSF_HISTORY_SNAPSHOTS);
     for (let i = 0; i < DEFAULT_HISTORY_SNAPSHOT_LIMIT + 3; i++) {
       sheet.setCell(0, 0, `v${i}`);
       sheet.toBytes();
     }
-    // Past the default limit, since it is unlimited...
+    // Past the default limit, since it is unlimited.
     expect(sheet.history.length).toBe(DEFAULT_HISTORY_SNAPSHOT_LIMIT + 3);
-    // ...but a save never drops anything while unlimited, so no warning.
-    expect(sheet.willDropOldestOnNextSave).toBe(false);
   });
 
-  it('willDropOldestOnNextSave is true only once a finite cap is reached', () => {
-    const sheet = rcsvFromCells([[0, 0, 'v']]);
-    sheet.setHistoryMaxOverride(2);
-    expect(sheet.willDropOldestOnNextSave).toBe(false);
-    sheet.toBytes();
-    expect(sheet.willDropOldestOnNextSave).toBe(false);
-    sheet.setCell(0, 0, 'w');
-    sheet.toBytes();
-    // At the cap: the *next* save would drop the oldest.
-    expect(sheet.history.length).toBe(2);
-    expect(sheet.willDropOldestOnNextSave).toBe(true);
+  describe('the versions a save drops', () => {
+    /** A sheet with a version of each of `values`, and what the newest version holds. */
+    const withVersions = (...values: string[]): RsfDocument => {
+      const sheet = rcsvFromCells([[0, 0, '']]);
+      for (const value of values) {
+        sheet.setCell(0, 0, value);
+        sheet.toBytes();
+      }
+      return sheet;
+    };
+    const kept = (sheet: RsfDocument): string[] =>
+      sheet.history.map((version) => {
+        const decoded = decodeRsfHistorySnapshot(version);
+        return decoded.ok ? decoded.data.sheets[0].cells[0][2] : 'damaged';
+      });
+
+    it('are none below the cap, and one at it', () => {
+      const sheet = withVersions('a');
+      sheet.setHistoryMaxOverride(2);
+      sheet.setCell(0, 0, 'b');
+      expect(sheet.prepareSave().droppedVersions).toBe(0);
+      sheet.toBytes();
+      sheet.setCell(0, 0, 'c');
+      expect(sheet.prepareSave().droppedVersions).toBe(1);
+    });
+
+    it('are none when the save adds no version, or none is recorded', () => {
+      const sheet = withVersions('a', 'b');
+      sheet.setHistoryMaxOverride(2);
+      expect(sheet.prepareSave().droppedVersions).toBe(0);
+      sheet.setCell(0, 0, 'c');
+      sheet.setHistoryEnabled(false);
+      expect(sheet.prepareSave().droppedVersions).toBe(0);
+    });
+
+    it('are all that are over a lowered cap, and go only once the save is encoded', () => {
+      const sheet = withVersions('a', 'b', 'c', 'd');
+      sheet.setHistoryMaxOverride(2);
+      sheet.setCell(0, 0, 'e');
+      const { updatedAt } = sheet;
+      const save = sheet.prepareSave();
+      expect(save.droppedVersions).toBe(3);
+      expect(kept(sheet)).toEqual(['a', 'b', 'c', 'd']);
+      expect(sheet.updatedAt).toBe(updatedAt);
+      const saved = RsfDocument.fromBytes(save.encode(), 'again.rsf');
+      expect(kept(sheet)).toEqual(['d', 'e']);
+      expect(saved.ok && kept(saved.doc)).toEqual(['d', 'e']);
+    });
+
+    it('are counted at the most a file can have too, where "unlimited" ends', () => {
+      const full = Array.from({ length: MAX_RSF_HISTORY_SNAPSHOTS }, (_, i) => new RsfHistorySnapshot(i, {}));
+      expect(new VersionHistory(true, full, null).droppedBy({ changed: true })).toBe(1);
+      expect(new VersionHistory(true, full.slice(1), null).droppedBy({ changed: true })).toBe(0);
+    });
+
+    it('stay in the file after the history is cleared, until it is saved', () => {
+      const sheet = withVersions('secret', 'b');
+      const before = sheet.toBytes();
+      sheet.clearHistory();
+      expect(kept(sheet)).toEqual([]);
+      const inFile = RsfDocument.fromBytes(before, 'again.rsf');
+      expect(inFile.ok && kept(inFile.doc)).toEqual(['secret', 'b']);
+      const saved = RsfDocument.fromBytes(sheet.toBytes(), 'again.rsf');
+      expect(saved.ok && kept(saved.doc)).toEqual(['b']);
+    });
   });
 
   it('round-trips a numeric and an unlimited retained-snapshot cap override', () => {
@@ -478,7 +532,7 @@ describe('version history (snapshots)', () => {
     sheet.setCell(0, 0, 'v3');
     expect(sheet.getValue(0, 0)).toBe('v3');
 
-    const restored = sheet.restoreFromSnapshot(0);
+    const restored = sheet.restoreFromSnapshot(sheet.history[0]);
     expect(restored).toBe(true);
     expect(sheet.getValue(0, 0)).toBe('v1');
     expect(sheet.isDirty).toBe(true);
@@ -487,11 +541,11 @@ describe('version history (snapshots)', () => {
     expect(sheet.history.length).toBe(2);
   });
 
-  it('restoreFromSnapshot returns false for an out-of-range index without changing anything', () => {
+  it('restoreFromSnapshot returns false for a version that cannot be read, without changing anything', () => {
     const sheet = rcsvFromCells([[0, 0, 'v1']]);
-    sheet.toBytes();
-    expect(sheet.restoreFromSnapshot(5)).toBe(false);
+    expect(sheet.restoreFromSnapshot(new RsfHistorySnapshot(0, { sheets: 'damaged' }))).toBe(false);
     expect(sheet.getValue(0, 0)).toBe('v1');
+    expect(sheet.isDirty).toBe(false);
   });
 
   it("restoreFromSnapshot keeps this file's own settings — history retention, cap override, and auto-format — as they are now", () => {
@@ -501,7 +555,7 @@ describe('version history (snapshots)', () => {
     sheet.setAutoFormatSource(true);
     sheet.setCell(0, 0, 'v2');
 
-    sheet.restoreFromSnapshot(0);
+    sheet.restoreFromSnapshot(sheet.history[0]);
     expect(sheet.getValue(0, 0)).toBe('v1');
     expect(sheet.historyMaxOverride).toBe(5);
     expect(sheet.autoFormatSource).toBe(true);

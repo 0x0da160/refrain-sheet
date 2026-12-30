@@ -10,7 +10,9 @@
  * this relative to its sibling `confirmUndecodableEdit`; it now matches too.
  */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { getLocale, setLocale } from '../../../src/app/i18n';
+import { getLocale, setLocale, t } from '../../../src/app/i18n';
+import { getSuppressHistoryCapWarning, setSuppressHistoryCapWarning } from '../../../src/app/settings';
+import { MAX_RSF_HISTORY_SNAPSHOTS } from '../../../src/core/rsf/codec';
 import { Dialogs } from '../../../src/ui/dialogs';
 import { shimDialogElement } from '../../support/dialog-shim';
 
@@ -74,5 +76,34 @@ describe('confirmation dialogs default to the safe action', () => {
     expect(cancelButton.hasAttribute('data-autofocus')).toBe(true);
     saveButton.click();
     expect(await promise).toBe(true);
+  });
+
+  it('counts the versions a save deletes in confirmHistoryCapExceeded, and Cancel keeps it asking', async () => {
+    setSuppressHistoryCapWarning(false);
+    const promise = new Dialogs().confirmHistoryCapExceeded('sales.rsf', 20, 3);
+    const dialog = document.querySelector('dialog')!;
+    expect(dialog.textContent).toContain(
+      '"sales.rsf" keeps up to 20 version(s). Saving deletes 3 old version(s), oldest first. This cannot be undone.',
+    );
+    expect(dialog.textContent).toContain(t('dialog.historyCapExceeded.where'));
+    dialog.querySelector<HTMLInputElement>('input[type="checkbox"]')!.checked = true;
+
+    const [cancelButton] = dialog.querySelectorAll<HTMLButtonElement>('.dialog-buttons button');
+    expect(cancelButton.hasAttribute('data-autofocus')).toBe(true);
+    cancelButton.click();
+    expect(await promise).toBe(false);
+    expect(getSuppressHistoryCapWarning()).toBe(false);
+  });
+
+  it('does not say where to raise the limit in confirmHistoryCapExceeded when it is the highest', async () => {
+    const promise = new Dialogs().confirmHistoryCapExceeded('sales.rsf', MAX_RSF_HISTORY_SNAPSHOTS, 1);
+    const dialog = document.querySelector('dialog')!;
+    expect(dialog.textContent).not.toContain(t('dialog.historyCapExceeded.where'));
+
+    dialog.querySelector<HTMLInputElement>('input[type="checkbox"]')!.checked = true;
+    dialog.querySelectorAll<HTMLButtonElement>('.dialog-buttons button')[1].click();
+    expect(await promise).toBe(true);
+    expect(getSuppressHistoryCapWarning()).toBe(true);
+    setSuppressHistoryCapWarning(false);
   });
 });

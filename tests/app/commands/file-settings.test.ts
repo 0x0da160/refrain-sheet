@@ -1,14 +1,16 @@
 // SPDX-License-Identifier: MIT
 // @vitest-environment jsdom
 /**
- * The timezone and the display language of a file: in an `.rsf` file a change
- * of them is saved with the file, and in an `.xlsx` or a text file, which have
- * no place for them, it lasts until the tab is closed.
+ * What only an `.rsf` file has a place for. A change of the timezone or the
+ * display language is saved with it, and in an `.xlsx` or a text file lasts
+ * until the tab is closed. Versions are kept in an `.rsf` file only, and the
+ * menu says so for any other.
  */
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { Commands, type UiPort } from '../../../src/app/commands';
-import type { LocaleId } from '../../../src/app/i18n';
+import { t, type LocaleId } from '../../../src/app/i18n';
 import { AppState } from '../../../src/app/state';
+import { isWorkbook } from '../../../src/core/editor-document';
 import { RsfDocument } from '../../../src/core/rsf/document';
 import { utf8 } from '../../support/helpers';
 import { stubUi } from '../../support/stub-ui';
@@ -20,7 +22,17 @@ beforeAll(async () => {
   files['a.rsf'] = RsfDocument.empty('a.rsf', 2, 2, 'UTC', 'en').toBytes();
   files['a.xlsx'] = await xlsxFile({ sheets: [{ name: 'S', xml: rowsXml([['<c><v>1</v></c>']]) }] });
   files['a.md'] = utf8('# Notes\n');
+  files['a.csv'] = utf8('a,b\n1,2\n');
 });
+
+/** The file `name`, open, with `ui`. */
+async function openFile(name: string, ui: UiPort) {
+  const state = new AppState();
+  const commands = new Commands(state, ui, document);
+  const bytes = files[name];
+  await commands.openFiles([{ name, bytes, handle: null, size: bytes.length }]);
+  return { state, ui, commands, tab: state.activeTab! };
+}
 
 /** The file `name`, open, with a UI that answers the two dialogs with `zone` and `language`. */
 async function open(name: string, zone: string, language: LocaleId) {
@@ -29,11 +41,7 @@ async function open(name: string, zone: string, language: LocaleId) {
     chooseDisplayLanguage: vi.fn<UiPort['chooseDisplayLanguage']>(async () => language),
     confirmUnsaved: vi.fn<UiPort['confirmUnsaved']>(async () => 'cancel'),
   });
-  const state = new AppState();
-  const commands = new Commands(state, ui, document);
-  const bytes = files[name];
-  await commands.openFiles([{ name, bytes, handle: null, size: bytes.length }]);
-  const tab = state.activeTab!;
+  const { state, commands, tab } = await openFile(name, ui);
   const doc = tab.doc as RsfDocument;
   doc.setTimezone('UTC');
   doc.setDisplayLanguage('en');
@@ -98,5 +106,32 @@ describe.each([
     await commands.run(command);
     expect(doc.isDirty).toBe(false);
     expect(ui.notify).not.toHaveBeenCalled();
+  });
+});
+
+describe('the version history', () => {
+  const COMMANDS = ['sheet.versionHistory', 'sheet.clearVersionHistory'] as const;
+
+  it.each([
+    ['a.rsf', true, null],
+    ['a.csv', false, 'menu.versionHistory.convertTooltip'],
+    ['a.xlsx', false, 'menu.versionHistory.convertTooltip'],
+    ['a.md', false, 'menu.versionHistory.textTooltip'],
+  ] as const)('of %s is offered: %s', async (name, offered, reason) => {
+    const { commands, tab } = await openFile(name, stubUi());
+    if (isWorkbook(tab.doc)) {
+      tab.doc.toBytes(); // keeps a version, also of a sheet whose own file has no place for it
+    }
+    for (const command of COMMANDS) {
+      expect(commands.isEnabled(command)).toBe(offered);
+      expect(commands.disabledReason(command)).toBe(reason && t(reason));
+    }
+  });
+
+  it('is offered once a second sheet makes a text file an .rsf file', async () => {
+    const { state, commands, tab } = await openFile('a.md', stubUi());
+    state.setReadOnly(tab, false);
+    expect(state.addSheet(tab, 'More')).not.toBeNull();
+    expect(commands.isEnabled('sheet.versionHistory')).toBe(true);
   });
 });

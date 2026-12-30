@@ -382,18 +382,18 @@ export function setAutoFitOnOpen(enabled: boolean): void {
 }
 
 // ---------------------------------------------------------------------------
-// Version-history retained-snapshot cap warning
+// The question before a save that drops recorded versions
 // ---------------------------------------------------------------------------
 
 const SUPPRESS_HISTORY_CAP_WARNING_KEY = 'refrain-csv-html.suppressHistoryCapWarning';
 
 /**
- * Whether the pre-save warning that a save will drop the oldest recorded
- * version-history snapshot (Sheet ▸ File Version History…) is suppressed.
- * **Default: off** (the warning shows) — the user opts out via the warning
- * dialog's own "don't show again" checkbox. This is a browser-local
- * preference, not part of any file's saved bytes: it applies to every file
- * this browser saves, not just the one that first triggered the warning.
+ * Whether the question before a save that will drop the oldest recorded
+ * versions (File ▸ This File ▸ File Version History…) is suppressed.
+ * **Default: off** (it asks) — the user opts out via the dialog's own
+ * "don't show again" checkbox. This is a browser-local preference, not part
+ * of any file's saved bytes: it applies to every file this browser saves,
+ * not just the one that first asked.
  */
 export function getSuppressHistoryCapWarning(): boolean {
   return safeStorageGet(SUPPRESS_HISTORY_CAP_WARNING_KEY) === '1';

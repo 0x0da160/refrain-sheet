@@ -1,7 +1,7 @@
 ---
 type: domain-concept
 title: Version history and snapshots
-description: Per-file on-by-default snapshot recording on every successful save that changed something, the retained-snapshot cap and its custom/unlimited override, Restore vs. read-only Preview, and Clear Version History.
+description: Per-file on-by-default snapshot recording on every successful save that changed something, the retained-snapshot cap and its custom or maximum override, Restore vs. read-only Preview, and Clear Version History.
 sources:
   - resource: ../../CHANGELOG.md
 status: stable
@@ -50,20 +50,28 @@ container's general "inert data only" guarantee (see
 ## Retained-snapshot cap
 
 Up to 20 snapshots are kept by default, oldest dropped first once a save
-would exceed the cap. The cap is configurable per file: it can be raised
-to a custom number or set to **unlimited**, from **File > This File > File Version
-History…**. When a save would exceed a finite limit, a confirmation shows
-before the save happens (with a "don't show this warning again" option,
-saved locally in the browser); it never blocks a save when the limit is
-unlimited. Turning history off stops recording _new_ snapshots but keeps
-the ones already saved.
+would exceed the cap. The cap is configurable per file, from **File > This
+File > File Version History…**: a custom number, or the **maximum**, which is
+500 (`MAX_RSF_HISTORY_SNAPSHOTS`). Turning history off stops recording _new_
+snapshots but keeps the ones already saved.
+
+Before a save that drops snapshots, a confirmation says how many.
+`RsfDocument.prepareSave` works that out before anything changes, so
+cancelling keeps them all. A save that adds no snapshot drops none, even at
+the cap, and does not ask. After the cap was lowered, the next save that adds
+one drops all that are over it. "Don't show this question again" is saved
+locally in the browser and applies to every file; nothing in the app turns
+the question on again.
 
 ## Restore and Preview
 
 - **Restore** replaces the file's current content with the chosen
   snapshot's. It asks for confirmation first, since — like Sort clearing
   or any other explicit content replacement — it is **not itself
-  undoable**.
+  undoable**. The file keeps its content until the next save. The panel stays
+  open beside the sheet, so a save can add a snapshot and drop others while
+  it shows: Restore takes the snapshot that was picked, also when the file no
+  longer has it.
 - **Preview** opens a snapshot's content full-screen in the same real,
   virtualized grid and worksheet-tab strip the live app itself uses —
   evaluated values, every worksheet, no row/column cap — so it can be
@@ -80,13 +88,17 @@ the ones already saved.
   The oldest snapshot has nothing to compare with and says so. Shapes,
   charts and images join the comparison once they exist.
 
-**File > This File > Clear Version History** deletes every recorded snapshot for the
-current file, with a confirmation, since it can't be undone.
+**File > This File > Clear Version History…** deletes every recorded snapshot for the
+current file, with a confirmation, since it can't be undone. The file still
+has them until it is saved.
+
+Only an `.rsf` file has a place for snapshots. For any other file both
+commands are disabled and say why.
 
 ## In the file
 
 The `history` section records whether history is on, the per-file cap
-(`limit`, or `null` for unlimited), and the snapshots, oldest first — see
+(`limit`, or `null` for the maximum), and the snapshots, oldest first — see
 [`../formats/rsf/json-document.md`](../formats/rsf/json-document.md#history).
 A file left on the defaults (history on, no custom cap, no snapshots yet)
 has no `history` section at all.

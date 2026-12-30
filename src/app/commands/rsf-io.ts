@@ -22,7 +22,7 @@ import { getSuppressHistoryCapWarning } from '../settings';
 import type { Tab } from '../state';
 import { decidedBySheet, resolveWrap, resolveZoom } from '../state/view-layers';
 import type { FileDialogsPort, NotifyPort, PasswordRefusal } from '../ports/ui-port';
-import { LARGE_OP_CELLS, nextPaint, pct, withBusy, withBusyIfLarge } from './shared';
+import { LARGE_OP_CELLS, pct, withBusy, withBusyIfLarge } from './shared';
 
 /** The dialogs these steps use: notices, busy progress, and the file dialogs (what a command holds). */
 type RsfIoPort = NotifyPort & FileDialogsPort;
@@ -36,29 +36,15 @@ export interface LoadedRsf {
 /**
  * Serialize + compress a tab's RSF document behind the busy indicator and return
  * the finished bytes, or null when the encode was cancelled (the tab changed
- * while yielding). Split out so a destination that is not a file handle, such as
- * a Drive upload, reuses the same encode. An encrypted tab's bytes are sealed
- * under the keys its file was opened with, so every destination gets the same
- * encrypted file.
+ * while yielding, or the person kept the versions it would drop). Split out so a
+ * destination that is not a file handle, such as a Drive upload, reuses the same
+ * encode. An encrypted tab's bytes are sealed under the keys its file was opened
+ * with, so every destination gets the same encrypted file.
  */
 export async function encodeRsfTabBytes(ui: RsfIoPort, tab: Tab): Promise<Uint8Array | null> {
   const doc = tab.doc;
   if (!isWorkbook(doc)) {
     return null;
-  }
-  // Warn before the save actually happens when it will drop the oldest
-  // recorded version-history snapshot (the retained cap has been reached)
-  // — the one-time "don't show again" preference lives in `app/settings.ts`
-  // (browser-local, never written into the file). Declining aborts the
-  // save entirely, exactly like cancelling the destination picker above.
-  if (doc.willDropOldestOnNextSave && !getSuppressHistoryCapWarning()) {
-    const max = doc.effectiveHistoryMax;
-    if (max !== null) {
-      const proceed = await ui.confirmHistoryCapExceeded(tab.name, max);
-      if (!proceed) {
-        return null;
-      }
-    }
   }
   // Record the tab's live view state (zoom, overridden column widths) so
   // the container persists it; presentational only, never dirties the doc.
@@ -75,10 +61,9 @@ export async function encodeRsfTabBytes(ui: RsfIoPort, tab: Tab): Promise<Uint8A
     totalCells += sheet.rowCount * sheet.columnCount;
   }
   const large = totalCells > LARGE_OP_CELLS;
-  const bytes = await withBusyIfLarge(large, ui, t('loading.savingRsf', { name: tab.name }), async () => {
-    await initCsvEngine(); // compression runs in the WASM codec when available
+  const save = await withBusyIfLarge(large, ui, t('loading.savingRsf', { name: tab.name }), async () => {
     if (!large) {
-      return doc.toBytes();
+      return doc.prepareSave();
     }
     // One sliced scan across every worksheet's rows, so the percentage
     // describes the whole save rather than one worksheet of it.
@@ -88,17 +73,30 @@ export async function encodeRsfTabBytes(ui: RsfIoPort, tab: Tab): Promise<Uint8A
         ui.setBusy(t('loading.savingSerialize', { name: tab.name, pct: pct(done, total) }), pct(done, total)),
       shouldStop: () => tab.doc !== doc,
     });
-    if (!completed || tab.doc !== doc) {
-      return null;
-    }
-    ui.setBusy(t('loading.savingCompress', { name: tab.name }));
-    await nextPaint();
-    return doc.toBytesFromSheetCells(perSheet);
+    return completed && tab.doc === doc ? doc.prepareSave(perSheet) : null;
   });
-  if (bytes === null || !tab.encryption) {
-    return bytes;
+  // Ask before the save happens when it will drop versions. The "don't ask
+  // again" preference lives in `app/settings.ts` (browser-local, never written
+  // into the file). Declining aborts the save entirely, exactly like cancelling
+  // the destination picker before it.
+  if (
+    !save ||
+    (save.droppedVersions > 0 &&
+      !getSuppressHistoryCapWarning() &&
+      !(await ui.confirmHistoryCapExceeded(tab.name, doc.effectiveHistoryMax, save.droppedVersions)))
+  ) {
+    return null;
   }
-  return sealForSave(ui, tab.name, bytes, tab.encryption);
+  const bytes = await withBusyIfLarge(
+    large,
+    ui,
+    t('loading.savingCompress', { name: tab.name }),
+    async () => {
+      await initCsvEngine(); // compression runs in the WASM codec when available
+      return save.encode();
+    },
+  );
+  return tab.encryption ? sealForSave(ui, tab.name, bytes, tab.encryption) : bytes;
 }
 
 /**

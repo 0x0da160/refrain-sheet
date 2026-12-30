@@ -11,8 +11,9 @@ name: Manual release
 # text or labels of an Issue or a pull request. Nothing else from the form but the
 # pull request number reaches a script, and always through the environment.
 #
-# It never force-pushes, never moves or deletes a tag, a Release or a deployment,
-# and holds no credential but the run's own token.
+# It never force-pushes, never moves or deletes a tag or a deployment, and holds no
+# credential but the run's own token. The one thing it deletes is the GitHub
+# Release of an old version, in release.yml, once the new one is out.
 
 on:
   workflow_dispatch:
@@ -189,6 +190,13 @@ jobs:
         run: |
           npm run release -- "$RELEASE_TYPE" --dry-run --expect "$TAG" --tests-run-at "$MAIN_SHA"
           echo "checked_sha=$(git rev-parse HEAD)" >>"$GITHUB_OUTPUT"
+
+      - name: Show which old GitHub Releases the release would delete
+        if: inputs.dry_run && needs.validate.outputs.mode == 'release'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.validate.outputs.tag }}
+        run: node scripts/release/retention.mjs
 
   # The only job that pushes to the repository. For an interrupted release, whose
   # commit and tag exist, it runs without changing anything: if it were skipped,

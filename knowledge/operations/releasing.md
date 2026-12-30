@@ -1,12 +1,13 @@
 ---
 type: operations-concept
 title: Releasing
-description: How a version is released from the Actions UI or from a checkout, what each path refuses, how an interrupted release resumes, what the hosted app shows between releases, and why a merge never releases by itself.
+description: How a version is released from the Actions UI or from a checkout, what each path refuses, how an interrupted release resumes, which old Releases are deleted, what the hosted app shows between releases, and why a merge never releases by itself.
 sources:
   - resource: ../../.github/workflows/manual-release.yml
   - resource: ../../.github/workflows/release.yml
   - resource: ../../scripts/release/index.mjs
   - resource: ../../scripts/release/eligibility.mjs
+  - resource: ../../scripts/release/retention.mjs
 status: stable
 ---
 
@@ -85,8 +86,25 @@ running the workflow again for the same pull request completes the publish from
 that tag, with no second commit or tag. This works while that version is the
 current one: an older one is never published afterwards, because it would
 replace the newer one on GitHub Pages. If the Release already exists, the run
-reports `already released` and changes nothing. Nothing is ever force-pushed,
-reset, or deleted.
+reports `already released` and changes nothing. No commit or tag is ever
+force-pushed, reset, or deleted.
+
+## Old GitHub Releases are deleted
+
+Only the newest 10 versions keep their GitHub Release, whatever minor version
+they belong to: during early development the version numbers mark no line that is
+maintained on its own. The number is `KEEP` in `scripts/release/retention.mjs`.
+It is a count and not an age, so a pause in releasing never empties the list.
+
+`release.yml` does this last, after the new Release and the Pages site are out.
+The version being released, the one GitHub marks as latest, drafts and
+pre-releases are never deleted. A failure here leaves the run green, because the
+release itself is complete, and the next release deletes what is left. A
+`dry_run` lists what would go and deletes nothing.
+
+A deleted Release takes its page, ZIP, SHA-256 and SBOM with it, and they cannot
+be restored. The Git tag and the version's release notes in `CHANGELOG.md` or
+`docs/changelog/` stay, so the source of every version can still be checked out and built.
 
 ## What the hosted app shows between releases
 

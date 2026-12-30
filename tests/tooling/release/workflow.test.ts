@@ -61,13 +61,14 @@ describe('release + Pages workflow triggers', () => {
 });
 
 describe('release + Pages workflow permissions and jobs', () => {
-  it('defaults to read-only and grants contents:write only to the release job', () => {
+  it('defaults to read-only and grants contents:write only to the jobs that publish and delete Releases', () => {
     // Top-level permissions are read-only.
     expect(release).toMatch(/^permissions:\s*\n\s*contents:\s*read\s*$/m);
-    // The release job is the only place contents:write appears.
+    // No other job has contents:write.
     const writes = release.match(/contents:\s*write/g) ?? [];
-    expect(writes).toHaveLength(1);
+    expect(writes).toHaveLength(2);
     expect(job('release')).toMatch(/contents:\s*write/);
+    expect(job('delete-old-releases')).toMatch(/contents:\s*write/);
   });
 
   it('runs code of the repository and its dependencies only where the token can only read', () => {
@@ -76,7 +77,7 @@ describe('release + Pages workflow permissions and jobs', () => {
     expect(job('build')).toContain('npm ci --ignore-scripts');
     expect(job('test')).toMatch(/permissions:\s*\n\s*contents:\s*read\s*\n\s*strategy:/);
     expect(job('test')).not.toMatch(/:\s*write\b/);
-    for (const name of ['release', 'deploy-pages']) {
+    for (const name of ['release', 'deploy-pages', 'delete-old-releases']) {
       const text = job(name).replace(/^\s*#.*$/gm, '');
       expect(text, name).toMatch(/:\s*write\b/);
       expect(text, name).not.toMatch(/actions\/(?:checkout|setup-node|cache)@|\b(?:npm|npx|node)\b(?!\.)/);
@@ -153,6 +154,29 @@ describe('release + Pages workflow permissions and jobs', () => {
     expect(deploy).toMatch(
       /outputs:\s*\n\s*page_url:\s*\$\{\{\s*steps\.deployment\.outputs\.page_url\s*\}\}/,
     );
+  });
+});
+
+describe('deletion of old GitHub Releases', () => {
+  it('starts only after the new version is published and deployed', () => {
+    expect(job('old-releases')).toMatch(/^ {4}needs: deploy-pages$/m);
+    expect(job('delete-old-releases')).toMatch(/^ {4}needs: old-releases$/m);
+    expect(job('delete-old-releases')).toContain("if: needs.old-releases.outputs.tags != ''");
+  });
+
+  it('decides with a read-only token and never deletes a Git tag', () => {
+    expect(job('old-releases')).toContain('node scripts/release/retention.mjs');
+    expect(job('old-releases')).not.toMatch(/:\s*write\b/);
+    expect(release.match(/gh release delete/g)).toHaveLength(1);
+    expect(job('delete-old-releases')).toContain('gh release delete');
+    expect(release).not.toContain('--cleanup-tag');
+  });
+
+  it('is only shown by a dry run of the manual release', () => {
+    expect(manualRelease).toMatch(
+      /if: inputs\.dry_run && [^\n]*\n(?: {8,}[^\n]*\n)*? {8}run: node scripts\/release\/retention\.mjs\n/,
+    );
+    expect(manualRelease).not.toContain('gh release delete');
   });
 });
 

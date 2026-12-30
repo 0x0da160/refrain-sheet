@@ -1,8 +1,8 @@
 /* SPDX-License-Identifier: MIT */
 
 /* ---------- Tables in dialogs and panels (D-82) ----------
-   Rows set apart by one hairline: no box, no shaded head. The box around it
-   (.table-frame) scrolls, not the dialog. */
+   Rows set apart by one hairline: no box, no shaded head. Many of them scroll
+   in the box around them (.table-frame), so what follows stays near. */
 .data-table {
   width: 100%;
   border-collapse: collapse;
@@ -52,6 +52,8 @@
 }
 
 .table-frame {
+  /* A frame that scrolls has no least height, so a full dialog would press it to nothing. */
+  flex: none;
   max-height: 50vh;
   overflow: auto;
 }

@@ -30,7 +30,9 @@
 // (scripts/ui-check/comparison.mjs): the two sides of a comparison stay at the
 // same place while it is scrolled. The home-width check
 // (scripts/ui-check/home-width.mjs) opens phone pages of its own: the home
-// screen does not scroll sideways. So does the Markdown tables check
+// screen does not scroll sideways. So does the loss-list check
+// (scripts/ui-check/loss-list.mjs): on a small screen too, the dialog before a
+// save lists what the save leaves out. So does the Markdown tables check
 // (scripts/ui-check/markdown-tables.mjs), for a desktop, a tablet and a phone:
 // the columns of a wide table stay readable, and one can be copied. And so does
 // the launch check (scripts/ui-check/launch.mjs), with the app's script held back:
@@ -52,6 +54,7 @@ import { checkOpening } from './opening.mjs';
 import { checkCodeEditor } from './code-editor.mjs';
 import { checkComparison } from './comparison.mjs';
 import { checkHomeWidth } from './home-width.mjs';
+import { checkLossList } from './loss-list.mjs';
 import { checkMarkdownTables } from './markdown-tables.mjs';
 import { checkLaunch } from './launch.mjs';
 
@@ -129,6 +132,7 @@ try {
     await comparePage.waitForSelector('.menu-bar', { state: 'attached', timeout: 10_000 });
     errors.push(...(await checkComparison(comparePage)));
     errors.push(...(await checkHomeWidth(browser, pathToFileURL(indexHtml).href)));
+    errors.push(...(await checkLossList(browser, pathToFileURL(indexHtml).href)));
     errors.push(...(await checkMarkdownTables(browser, pathToFileURL(indexHtml).href)));
     errors.push(...(await checkLaunch(browser, pathToFileURL(indexHtml).href)));
   }

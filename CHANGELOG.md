@@ -70,6 +70,8 @@ really is internal, rather than inventing an entry to satisfy it.
   - ja: 設定でテーマを変えると、ホーム画面のロゴの色もすぐに切り替わるようにしました。以前は変更前のテーマの色のまま残り、ライトとダークを切り替えるとロゴの文字が読めなくなっていました。
 - Changing the timezone, or the date and weekday language, of an RSF file in **File > This File** counts as an unsaved change, so the app asks before you close the file. Before, the setting was lost without a question. XLSX, text, Markdown, JSON and YAML files cannot store these settings, and the dialogs say so.
   - ja: 「ファイル > このファイル」の「タイムゾーン…」と「日付と曜日の言語…」でRSFファイルの設定を変えると、未保存の変更として扱い、閉じる前に確認するようにしました。以前は確認なしで設定が消えていました。XLSX・テキスト・Markdown・JSON・YAMLのファイルにはこれらの設定を保存できないため、設定を変える画面にそのことを表示します。
+- On a small screen, such as a phone held sideways, you can read the whole list of the changes that an XLSX file cannot store before you save. Before, the list could be cut off or not show at all.
+  - ja: 横向きのスマホなどの小さい画面でも、XLSXファイルに保存できない変更の一覧を、保存する前に最後まで読めるようにしました。以前は一覧が途中で切れたり、まったく見えなかったりすることがありました。
 
 ## [0.15.2] - 2026-12-30
 

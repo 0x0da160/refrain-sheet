@@ -30,6 +30,7 @@ import {
 } from '../drive/client';
 import { driveConfigured } from '../drive/config';
 import { pickDriveFile } from '../drive/picker';
+import { oneSave, unchangedFromNow, type SaveResult } from './one-save';
 import { promptAndStartEncryption } from './rsf-io';
 import { recordRecentDriveFile, removeRecentDriveFile } from '../recent-drive-files';
 import { DriveScriptError } from '../drive/script-loader';
@@ -145,14 +146,13 @@ export class DriveIoCommands {
   /**
    * Overwrite the Drive file this tab came from. Falls through to
    * {@link saveAs} when the tab has no Drive association yet. Returns true
-   * when the file was actually saved.
+   * when the file was actually saved, with all the tab holds.
    */
   async save(tab: Tab): Promise<boolean> {
     if (!this.available()) return false;
-    if (!tab.drive) {
-      return this.saveAs(tab);
-    }
-    return this.upload(tab, { fileId: tab.drive.fileId, name: tab.drive.name });
+    return oneSave(tab, 'save', async () =>
+      tab.drive ? (await this.upload(tab, { ...tab.drive })) === 'saved' : this.saveCopy(tab),
+    );
   }
 
   /**
@@ -161,15 +161,18 @@ export class DriveIoCommands {
    * that does not happen, leaves the Drive file and the tab as they were.
    */
   async encryptAndSave(tab: Tab): Promise<boolean> {
-    if (!this.available() || !tab.drive || tab.encryption) return false;
-    const session = await promptAndStartEncryption(this.ui, tab.name);
-    if (!session) return false;
-    tab.encryption = session;
-    const saved = await this.upload(tab, { fileId: tab.drive.fileId, name: tab.drive.name });
-    if (!saved) {
-      tab.encryption = null;
-    }
-    return saved;
+    if (!this.available()) return false;
+    return oneSave(tab, 'encrypt', async () => {
+      if (!tab.drive || tab.encryption) return false;
+      const session = await promptAndStartEncryption(this.ui, tab.name);
+      if (!session) return false;
+      tab.encryption = session;
+      const result = await this.upload(tab, { ...tab.drive });
+      if (result === 'stopped') {
+        tab.encryption = null;
+      }
+      return result === 'saved';
+    });
   }
 
   /**
@@ -178,16 +181,22 @@ export class DriveIoCommands {
    */
   async saveAs(tab: Tab): Promise<boolean> {
     if (!this.available()) return false;
-    const name = await this.ui.promptDriveName(tab.drive?.name ?? tab.name);
-    if (name === null) return false;
-    return this.upload(tab, { name });
+    return oneSave(tab, 'driveCopy', () => this.saveCopy(tab));
   }
 
-  private async upload(tab: Tab, target: { fileId?: string; name: string }): Promise<boolean> {
+  private async saveCopy(tab: Tab): Promise<boolean> {
+    const name = await this.ui.promptDriveName(tab.drive?.name ?? tab.name);
+    return name !== null && (await this.upload(tab, { name })) === 'saved';
+  }
+
+  private async upload(tab: Tab, target: { fileId?: string; name: string }): Promise<SaveResult> {
     try {
+      const isUnchanged = unchangedFromNow(tab);
       const encoded = await this.fileIo.encodeForUpload(tab);
-      if (!encoded) return false;
-      if (encoded === 'rsf') return await this.fileIo.xlsx.asRsf(tab, () => this.saveAs(tab));
+      if (!encoded) return 'stopped';
+      if (encoded === 'rsf') {
+        return (await this.fileIo.xlsx.asRsf(tab, () => this.saveCopy(tab))) ? 'saved' : 'stopped';
+      }
 
       const meta: DriveFileMeta = await withBusy(
         this.ui,
@@ -215,13 +224,18 @@ export class DriveIoCommands {
       recordRecentDriveFile(meta.id, meta.name);
       // Save As asks for a name; the tab label follows the Drive file's name.
       this.state.adoptSavedName(tab, meta.name);
+      tab.fileSize = encoded.bytes.length;
+      this.ui.notify(t('notify.drive.saved', { name: meta.name }), 'info');
+      if (!isUnchanged()) {
+        this.state.emit('tabs');
+        return 'edited';
+      }
       // The uploaded bytes become the new baseline, exactly as a local save
       // would, so the tab stops reporting unsaved changes. Also ends the
       // "brand-new, never-saved CSV" structural-edit exception (#479), same
       // as a local save.
       const isNew = tab.neverSaved;
       tab.neverSaved = false;
-      tab.fileSize = encoded.bytes.length;
       encoded.saved?.();
       if (isCsv(tab.doc) && encoded.reread) {
         const saved = isNew ? null : editsToSave(tab.doc, KEEP_SAVE_OPTIONS);
@@ -230,11 +244,10 @@ export class DriveIoCommands {
         this.state.markTabSaved(tab);
       }
       this.state.emit('tabs');
-      this.ui.notify(t('notify.drive.saved', { name: meta.name }), 'info');
-      return true;
+      return 'saved';
     } catch (err) {
       this.report(err);
-      return false;
+      return 'stopped';
     }
   }
 

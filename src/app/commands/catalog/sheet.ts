@@ -33,7 +33,14 @@ import {
 import { isGridSurface } from '../shared';
 import type { SheetOpId } from '../worksheets';
 import { cellsOrMarkdownTable } from './markdown';
-import { hasCellSelection, sceneOf, withTab, type CommandContext, type CommandSpec } from './types';
+import {
+  hasCellSelection,
+  oncePerPress,
+  sceneOf,
+  withTab,
+  type CommandContext,
+  type CommandSpec,
+} from './types';
 
 /**
  * Row insert/delete is meaningless while a whole-column selection is active
@@ -348,8 +355,10 @@ export const SHEET_COMMANDS = {
     (_, tab) => tableFormatOf(tab) !== 'json',
   ),
   // A Markdown, JSON, YAML or text sheet's own text, as its own file.
-  'sheet.exportSheetText': withTab(
-    (ctx, tab) => ctx.commands.exportSheetText(tab),
-    (_, tab) => sceneOf(tab) === 'text',
+  'sheet.exportSheetText': oncePerPress(
+    withTab(
+      (ctx, tab) => ctx.commands.exportSheetText(tab),
+      (_, tab) => sceneOf(tab) === 'text',
+    ),
   ),
 } satisfies Record<string, CommandSpec>;

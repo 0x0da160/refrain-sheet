@@ -27,7 +27,7 @@ import type { DisplayLevelSettings } from '../../settings';
 import type { Worksheet } from '../../../core/workbook/worksheet';
 import { getToolbarShown, setToolbarShown } from '../../prefs/toolbar';
 import type { SampleKind } from '../samples';
-import { withTab, type CommandContext, type CommandSpec } from './types';
+import { oncePerPress, withTab, type CommandContext, type CommandSpec } from './types';
 
 /**
  * File > Settings…: the app's own settings (language, theme, colours,
@@ -173,11 +173,11 @@ function moveTab(move: TabMove): CommandSpec {
 
 /** Help ▸ Open a Sample: the sample `kind` in a new tab. */
 function openSample(kind: SampleKind): CommandSpec {
-  return {
+  return oncePerPress({
     run: async ({ parts }) => {
       await parts.fileIo.creating.openSample(kind);
     },
-  };
+  });
 }
 
 export const APP_COMMANDS = {

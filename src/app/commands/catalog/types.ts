@@ -82,7 +82,20 @@ export interface CommandSpec {
    * context (no selection, no open tab). Consulted only while disabled.
    */
   disabledReason?(ctx: CommandContext): string | null;
+  /**
+   * Running it again right after makes a second document, shape, file dialog
+   * or download, which nobody asks for within half a second: it is the same
+   * press again, from a double click, a slow screen or a key held down, and
+   * does nothing. A function decides with what is true at the second press.
+   * Left out for what is meant to be repeated (Undo, zoom, inserting rows).
+   */
+  once?: boolean | ((ctx: CommandContext) => boolean);
   run(ctx: CommandContext): unknown;
+}
+
+/** `spec`, run once for one press (see `CommandSpec.once`). */
+export function oncePerPress(spec: CommandSpec): CommandSpec {
+  return { ...spec, once: true };
 }
 
 /** A command that needs an open tab: run is a no-op without one. */

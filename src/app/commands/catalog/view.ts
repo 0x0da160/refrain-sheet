@@ -196,6 +196,7 @@ export const VIEW_COMMANDS = {
   'view.background': {
     enabled: (ctx) => cellSheet(ctx) !== null,
     disabledReason: (ctx) => (cellSheet(ctx) ? null : t('menu.cellsOnlyTooltip')),
+    once: true,
     run: chooseBackground,
   },
   'view.removeBackground': {

@@ -5,12 +5,22 @@ import { ARRANGEMENTS, type Arrangement } from '../../../core/workbook/object-ar
 import type { ObjectOrder, ShapeKind } from '../objects';
 import { exportableObjects, exportObjectImage, type ObjectImageFormat } from '../object-export';
 import { formattingBlocked } from './format';
-import { hasCellSelection, hasTab, sceneOf, withTab, type CommandContext, type CommandSpec } from './types';
+import {
+  hasCellSelection,
+  hasTab,
+  oncePerPress,
+  sceneOf,
+  withTab,
+  type CommandContext,
+  type CommandSpec,
+} from './types';
 
 const shape = (kind: ShapeKind, form?: ShapeForm): CommandSpec =>
-  withTab(
-    (ctx, tab) => ctx.parts.objects.insert(tab, kind, form),
-    (ctx, tab) => ctx.parts.objects.canInsert(tab),
+  oncePerPress(
+    withTab(
+      (ctx, tab) => ctx.parts.objects.insert(tab, kind, form),
+      (ctx, tab) => ctx.parts.objects.canInsert(tab),
+    ),
   );
 
 const order = (to: ObjectOrder): CommandSpec =>
@@ -29,12 +39,14 @@ const arrange = (how: Arrangement): CommandSpec =>
   );
 
 const saveImage = (format: ObjectImageFormat): CommandSpec =>
-  withTab(
-    (ctx, tab) => {
-      const port = ctx.commands.objectImages;
-      return port ? exportObjectImage(ctx.state, ctx.ui, ctx.dom, tab, format, port) : false;
-    },
-    (ctx, tab) => exportableObjects(ctx.state, tab).length > 0,
+  oncePerPress(
+    withTab(
+      (ctx, tab) => {
+        const port = ctx.commands.objectImages;
+        return port ? exportObjectImage(ctx.state, ctx.ui, ctx.dom, tab, format, port) : false;
+      },
+      (ctx, tab) => exportableObjects(ctx.state, tab).length > 0,
+    ),
   );
 
 /** A CSV file's cells can be a table once it has been converted, which running the command offers. */
@@ -56,14 +68,16 @@ export const INSERT_COMMANDS = {
   'insert.line': shape('line'),
   'insert.arrow': shape('arrow'),
   'insert.textBox': shape('text'),
-  'insert.image': withTab(
-    async (ctx, tab) => {
-      const image = await ctx.parts.objects.pickImage(ctx.dom);
-      if (image) {
-        await ctx.parts.objects.insertImage(tab, image.bytes);
-      }
-    },
-    (ctx, tab) => ctx.parts.objects.canInsert(tab),
+  'insert.image': oncePerPress(
+    withTab(
+      async (ctx, tab) => {
+        const image = await ctx.parts.objects.pickImage(ctx.dom);
+        if (image) {
+          await ctx.parts.objects.insertImage(tab, image.bytes);
+        }
+      },
+      (ctx, tab) => ctx.parts.objects.canInsert(tab),
+    ),
   ),
   // The new chart is selected, so its settings open beside the sheet by
   // themselves (the objects panel follows the selection, D-53).
@@ -72,9 +86,11 @@ export const INSERT_COMMANDS = {
     enabled: hasCellSelection,
     run: ({ tab, parts }) => tab && parts.sparklines.open(tab),
   },
-  'insert.chart': withTab(
-    (ctx, tab) => ctx.parts.objects.insertChart(tab),
-    (ctx, tab) => ctx.parts.objects.canInsert(tab),
+  'insert.chart': oncePerPress(
+    withTab(
+      (ctx, tab) => ctx.parts.objects.insertChart(tab),
+      (ctx, tab) => ctx.parts.objects.canInsert(tab),
+    ),
   ),
   // Clickable on a CSV tab too, like the next one: running it explains the needed conversion and offers it.
   'insert.table': {

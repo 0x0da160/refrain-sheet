@@ -95,6 +95,9 @@ function pickerNamespace(): PickerNamespace {
 
 let pickerReady: Promise<void> | null = null;
 
+/** Counts the times the Picker was asked for. */
+let lastTurn = 0;
+
 async function ensurePicker(): Promise<void> {
   if (pickerReady) return pickerReady;
   pickerReady = (async () => {
@@ -113,7 +116,12 @@ async function ensurePicker(): Promise<void> {
  * through this path.
  */
 export async function pickDriveFile(token: string, title: string): Promise<PickedFile | null> {
+  // Loading the Picker takes a while the first time. Asked for again meanwhile, it opens once.
+  const turn = ++lastTurn;
   await ensurePicker();
+  if (turn !== lastTurn) {
+    return null;
+  }
   const picker = pickerNamespace();
 
   return new Promise<PickedFile | null>((resolve) => {

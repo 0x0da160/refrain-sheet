@@ -35,6 +35,7 @@ import { FileOpening, type RecentDriveOpener } from './file-open';
 import { NewDocuments } from './new-documents';
 import { FileExporting } from './file-export';
 import { encodeTable } from './table-encoding';
+import { oneSave, unchangedFromNow, type SaveResult } from './one-save';
 import { encodeRsfTabBytes, promptAndStartEncryption } from './rsf-io';
 
 type ToPng = NonNullable<XlsxExportOptions['toPng']>;
@@ -121,9 +122,14 @@ export class FileIoCommands {
    * ranges are reserialized, and in a JSONL file only the edited values. A new
    * CSV, TSV or JSONL file names its file in the Save dialog on its first save. RSF: the document is saved in the versioned .rsf JSON format
    * (never silently into the original .csv).
-   * Returns true when the file was actually saved.
+   * Returns true when the file was actually saved, with all the tab holds.
    */
-  async save(tab: Tab, options: SaveOptions): Promise<boolean> {
+  save(tab: Tab, options: SaveOptions): Promise<boolean> {
+    const kind = options === KEEP_SAVE_OPTIONS ? 'save' : 'withOptions';
+    return oneSave(tab, kind, () => this.saveNow(tab, options));
+  }
+
+  private async saveNow(tab: Tab, options: SaveOptions): Promise<boolean> {
     if (tab.xlsx) {
       return this.xlsx.save(tab, tab.xlsx);
     }
@@ -157,6 +163,7 @@ export class FileIoCommands {
       }
     }
 
+    const isUnchanged = unchangedFromNow(tab);
     const encoding = encodeTable(this.ui, tab, tab.doc, options);
     const encoded = encoding instanceof Promise ? await encoding : encoding;
     if (encoded === null) {
@@ -184,13 +191,6 @@ export class FileIoCommands {
     const outcome = written.value;
     tab.fileSize = encoded.bytes.length;
     await this.recordWrittenFile(tab, outcome);
-    // A new CSV has no file whose other bytes were kept.
-    const saved = tab.neverSaved ? null : editsToSave(tab.doc, options);
-    // A real save (however it landed) ends the "brand-new, never-saved CSV"
-    // exception (#479): the file now has bytes to keep, so rows are deleted
-    // byte for byte from here on, and other structural edits go through the
-    // normal explicit RSF conversion again.
-    tab.neverSaved = false;
 
     if (outcome.fellBack) {
       this.ui.notify(t('notify.permissionDenied'), 'warn');
@@ -205,6 +205,16 @@ export class FileIoCommands {
       await this.ui.notifyNcr(encoded.ncrReports);
     }
 
+    if (!isUnchanged()) {
+      return false;
+    }
+    // A new CSV has no file whose other bytes were kept.
+    const saved = tab.neverSaved ? null : editsToSave(tab.doc, options);
+    // A real save (however it landed) ends the "brand-new, never-saved CSV"
+    // exception (#479): the file now has bytes to keep, so rows are deleted
+    // byte for byte from here on, and other structural edits go through the
+    // normal explicit RSF conversion again.
+    tab.neverSaved = false;
     // The saved bytes are what the document is compared with from here on.
     this.state.tableSaved(tab, encoded.reread(), saved);
     return true;
@@ -227,6 +237,7 @@ export class FileIoCommands {
     if (unrepresentable.length > 0 && !(await this.confirmTextLoss(format, unrepresentable))) {
       return false;
     }
+    const isUnchanged = unchangedFromNow(tab);
     const bytes = encode();
     // A new document has nothing to confirm above (it is UTF-8), so nothing
     // has been awaited yet and the Save dialog opens inside the click or key
@@ -235,7 +246,7 @@ export class FileIoCommands {
     if (!acquired.ok) {
       return false;
     }
-    if (!(await this.writeTabBytes(tab, bytes, acquired.handle))) {
+    if (!(await this.writeTabBytes(tab, bytes, acquired.handle)) || !isUnchanged()) {
       return false;
     }
     tab.textFile = textFileFormat(format.kind, format.encoding, bytes);
@@ -284,7 +295,7 @@ export class FileIoCommands {
     }
     const handle = acquired.handle;
     if (!encrypt) {
-      return this.explainAndWriteRsf(tab, handle);
+      return (await this.explainAndWriteRsf(tab, handle)) === 'saved';
     }
     // The new password is asked for after the destination, so the picker still
     // opens inside the gesture. The keys reach the tab for the write only: a
@@ -294,11 +305,11 @@ export class FileIoCommands {
       return false;
     }
     tab.encryption = session;
-    const written = await this.explainAndWriteRsf(tab, handle);
-    if (!written) {
+    const result = await this.explainAndWriteRsf(tab, handle);
+    if (result === 'stopped') {
       tab.encryption = null;
     }
-    return written;
+    return result === 'saved';
   }
 
   /**
@@ -306,20 +317,17 @@ export class FileIoCommands {
    * destination is picked first, then the new password is asked for. A cancel
    * at either step leaves the file and the tab as they were.
    */
-  async encryptAndSave(tab: Tab): Promise<boolean> {
-    if (tab.encryption) {
-      return false;
-    }
-    return this.saveRsf(tab, true);
+  encryptAndSave(tab: Tab): Promise<boolean> {
+    return oneSave(tab, 'encrypt', async () => !tab.encryption && this.saveRsf(tab, true));
   }
 
   /** The one-time explanation, then the encode and write to the acquired destination. */
-  private async explainAndWriteRsf(tab: Tab, handle: FileSystemFileHandle | null): Promise<boolean> {
+  private async explainAndWriteRsf(tab: Tab, handle: FileSystemFileHandle | null): Promise<SaveResult> {
     // One-time explanation that a spreadsheet is written in the .rsf format.
     if (!tab.rsfSaveExplained) {
       const proceed = await this.ui.explainRsfSave(tab.name);
       if (!proceed) {
-        return false;
+        return 'stopped';
       }
       tab.rsfSaveExplained = true;
     }
@@ -338,29 +346,21 @@ export class FileIoCommands {
    * percentage) before the compression phase (phase 2, labeled — compression
    * happens inside the codec, so no honest percentage exists for it). A
    * cancelled encode (the tab changed while yielding) writes nothing, leaves
-   * the in-memory document intact, and returns false. The write is atomic
+   * the in-memory document intact, and returns `stopped`. The write is atomic
    * (createWritable → write → close); a download never reports an overwrite.
    */
-  private async encodeAndWriteRsf(tab: Tab, handle: FileSystemFileHandle | null): Promise<boolean> {
+  private async encodeAndWriteRsf(tab: Tab, handle: FileSystemFileHandle | null): Promise<SaveResult> {
+    const isUnchanged = unchangedFromNow(tab);
     const bytes = await encodeRsfTabBytes(this.ui, tab);
-    if (bytes === null) {
-      return false;
+    if (bytes === null || !(await this.writeTabBytes(tab, bytes, handle))) {
+      return 'stopped';
     }
-    return this.writeRsfBytes(tab, bytes, handle);
-  }
-
-  /** Write already-encoded RSF bytes to an acquired handle (or download them). */
-  private async writeRsfBytes(
-    tab: Tab,
-    bytes: Uint8Array,
-    handle: FileSystemFileHandle | null,
-  ): Promise<boolean> {
-    if (!(await this.writeTabBytes(tab, bytes, handle))) {
-      return false;
+    if (!isUnchanged()) {
+      return 'edited';
     }
     this.state.markTabSaved(tab);
     this.state.emit('tabs');
-    return true;
+    return 'saved';
   }
 
   /**
@@ -657,10 +657,12 @@ export class FileIoCommands {
     if (!handle || handle !== tab.handle || !tab.diskStamp) {
       return { ok: true, handle };
     }
-    // A handle that came through a reload of the page may have lost its permission,
-    // without which the file cannot be looked at, and the change would go unnoticed.
-    await ensureWritePermission(handle);
-    const current = await readFileStamp(handle);
+    let current = await readFileStamp(handle);
+    if (current === null && (await ensureWritePermission(handle))) {
+      // A reload of the page (src/app/commands/open-again.ts) may have taken the
+      // permission away, without which a change to the file would go unnoticed.
+      current = await readFileStamp(handle);
+    }
     if (current === null || sameFileStamp(current, tab.diskStamp)) {
       return { ok: true, handle };
     }

@@ -14,7 +14,7 @@ import { t } from '../../i18n';
 import { getMaxFileSize } from '../../settings';
 import { hideActiveSheet, hideSheetBlocked, showHiddenSheets } from '../hidden';
 import { shownBeside } from '../worksheets';
-import type { CommandContext, CommandSpec } from './types';
+import { oncePerPress, type CommandContext, type CommandSpec } from './types';
 
 /** What Add Sheet from CSV File… offers in the browser's file chooser. */
 const CSV_FILE_TYPES = '.csv,.tsv,.txt,text/csv,text/tab-separated-values,text/plain';
@@ -45,10 +45,12 @@ export const WORKSHEET_COMMANDS = {
       await commands.run('worksheet.addFromCsv');
     }
   }),
-  'worksheet.addFromCsv': onWorkbook(async ({ dom, parts }, tab) => {
-    const files = await pickFiles(dom, getMaxFileSize(), CSV_FILE_TYPES);
-    await parts.fileIo.opening.addCsvSheets(tab, files);
-  }),
+  'worksheet.addFromCsv': oncePerPress(
+    onWorkbook(async ({ dom, parts }, tab) => {
+      const files = await pickFiles(dom, getMaxFileSize(), CSV_FILE_TYPES);
+      await parts.fileIo.opening.addCsvSheets(tab, files);
+    }),
+  ),
   'worksheet.addCsv': onWorkbook(({ parts }, tab) => parts.worksheets.addCsvWorksheet(tab)),
   'worksheet.addPaper': onWorkbook(({ parts }, tab) => parts.worksheets.addPaperWorksheet(tab)),
   'worksheet.addMarkdown': onWorkbook(({ parts }, tab) => parts.worksheets.addMarkdownWorksheet(tab)),

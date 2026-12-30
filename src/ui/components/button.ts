@@ -99,6 +99,26 @@ export function nameIconButton(node: HTMLButtonElement, label: string, tooltip =
   node.dataset.tooltip = tooltip;
 }
 
+/**
+ * What a button does when its work ends later: a press made while the last
+ * one's work is not done does nothing, so a double click neither writes a file
+ * twice nor asks twice. `work` runs inside the press, as a file picker needs.
+ */
+export function oneAtATime<A extends unknown[]>(
+  work: (...given: A) => Promise<unknown>,
+): (...given: A) => void {
+  let isWorking = false;
+  return (...given) => {
+    if (isWorking) {
+      return;
+    }
+    isWorking = true;
+    void work(...given).finally(() => {
+      isWorking = false;
+    });
+  };
+}
+
 /** Shows another icon in an {@link iconButton}. */
 export function setButtonIcon(node: HTMLButtonElement, icon: IconNode): void {
   const size = node.classList.contains('icon-button-small') ? 14 : 16;

@@ -16,7 +16,7 @@ import {
 import type { AppState } from '../../app/state';
 import type { Comparison } from '../../app/state/comparisons';
 import { sliceTimer } from '../../core/scheduler';
-import { textButton } from '../components/button';
+import { oneAtATime, textButton } from '../components/button';
 import { emptyState } from '../components/empty-state';
 import { clearChildren, el } from '../dom';
 import { scrollRegion, type BodyContext, type CompareBody } from './body';
@@ -357,10 +357,10 @@ export class CompareView {
         this.change((session) => {
           session.allRemarks = true;
         }, 'draw'),
-      exportCsv: () => {
+      exportCsv: oneAtATime(async () => {
         const { session } = this;
-        if (session?.result) void this.commands.compare.exportCsv(session.comparison, session.result);
-      },
+        if (session?.result) await this.commands.compare.exportCsv(session.comparison, session.result);
+      }),
     };
   }
 }

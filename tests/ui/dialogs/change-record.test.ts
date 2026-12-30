@@ -126,6 +126,27 @@ describe('the change record dialogs', () => {
     await expect(closed).resolves.toBeUndefined();
   });
 
+  it('writes the record once for a double click', async () => {
+    let cancel = (): void => {};
+    const write = vi.fn(
+      () =>
+        new Promise<string | null>((resolve) => {
+          cancel = () => resolve(null);
+        }),
+    );
+    void new Dialogs().offerChangeRecord('members.csv', 'members.change.html', write);
+    const save = button(openDialog(), 'Save Change Record…');
+    save.click();
+    save.click();
+    expect(write).toHaveBeenCalledOnce();
+    // Closing the browser's save dialog leaves the button for another press.
+    cancel();
+    await vi.waitFor(() => {
+      save.click();
+      expect(write).toHaveBeenCalledTimes(2);
+    });
+  });
+
   it('is in Japanese with the Japanese catalog', () => {
     setLocale('ja');
     void new Dialogs().askChangeRecord('会員.csv');

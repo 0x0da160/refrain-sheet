@@ -79,7 +79,7 @@ export type { CommandId } from './catalog';
 export { COMMAND_IDS } from './catalog';
 
 /** Within this long, the same command again is the same press (see `CommandSpec.once`): a double click takes no longer. */
-const SAME_PRESS_MS = 500;
+export const SAME_PRESS_MS = 500;
 
 /**
  * The command layer's facade: every user-visible action is a `CommandId`
@@ -248,7 +248,10 @@ export class Commands {
     if (sincePress < SAME_PRESS_MS && (typeof spec.once === 'function' ? spec.once(context) : spec.once)) {
       return;
     }
-    await spec.run(context);
+    const running = spec.run(context);
+    // A second press made while this kept the page busy arrives only now.
+    this.pressedAt.set(id, performance.now());
+    await running;
   }
 
   /** What a catalog entry sees: this facade, its parts, and the active tab right now. */

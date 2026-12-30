@@ -310,10 +310,11 @@ export const SHEET_COMMANDS = {
     enabled: hasCellSelection,
     run: ({ tab, parts }) => tab && parts.filter.filterByCell(tab, 'keep'),
   },
-  'sheet.filterExcludeCell': {
+  // The row it hides had the selected cell: running it again hides the next value too.
+  'sheet.filterExcludeCell': oncePerPress({
     enabled: hasCellSelection,
     run: ({ tab, parts }) => tab && parts.filter.filterByCell(tab, 'exclude'),
-  },
+  }),
   'sheet.sort': { enabled: hasCellSelection, run: ({ tab, commands }) => tab && commands.sortDialog(tab) },
   'sheet.sortClear': withTab(
     (ctx, tab) => ctx.commands.clearSort(tab),

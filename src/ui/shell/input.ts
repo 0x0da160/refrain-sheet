@@ -4,7 +4,7 @@
  * and drop, and the leave-page confirmation.
  */
 import { isAppWindow } from '../../app/app-window';
-import type { Commands } from '../../app/commands';
+import type { CommandId, Commands } from '../../app/commands';
 import { getShiftPasteMode } from '../../app/settings';
 import { resolveShortcut } from '../../app/shortcuts';
 import type { AppState, Tab } from '../../app/state';
@@ -30,6 +30,16 @@ export function installClipboardEvents(s: Surfaces): void {
     }
   });
 }
+
+/** The commands a key held down keeps running: each goes one step further. */
+const REPEATED_BY_KEY: readonly CommandId[] = [
+  'edit.undo',
+  'edit.redo',
+  'search.findNext',
+  'search.findPrev',
+  'worksheet.next',
+  'worksheet.prev',
+];
 
 /**
  * Keyboard shortcuts through the shared command layer. Routing lives in the
@@ -79,7 +89,9 @@ export function installShortcuts(commands: Commands, s: Surfaces): void {
     if (event.cancelable) {
       event.preventDefault();
     }
-    void commands.run(command);
+    if (!event.repeat || REPEATED_BY_KEY.includes(command)) {
+      void commands.run(command);
+    }
   });
 }
 

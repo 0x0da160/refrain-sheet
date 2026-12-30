@@ -9,6 +9,7 @@
 import type { ChangeRecordOptions } from '../../core/csv/change-record';
 import { CHANGE_RECORD_NOTE_MAX } from '../../core/csv/change-record';
 import { t } from '../../app/i18n';
+import { oneAtATime } from '../components/button';
 import { el } from '../dom';
 import { formCheck, formField, formSection } from './form-layout';
 import { dialogButton, openDialog } from './shared';
@@ -72,14 +73,18 @@ export function offerChangeRecord(
     body.append(el('p', { text: t('changeRecord.ready.body', { name, record }) }), status);
     buttons.append(
       dialogButton(t('dialog.close'), false, false, () => close(undefined)),
-      dialogButton(t('changeRecord.ready.write'), true, true, () => {
+      dialogButton(
+        t('changeRecord.ready.write'),
+        true,
+        true,
         // Called inside the click: the browser's save picker needs it.
-        void write().then((line) => {
+        oneAtATime(async () => {
+          const line = await write();
           if (line !== null) {
             status.textContent = line;
           }
-        });
-      }),
+        }),
+      ),
     );
   });
 }

@@ -24,6 +24,7 @@ import { installTouchFocus } from '../touch-focus';
 import { installClipboardEvents, installFileDrop, installLeaveConfirmation, installShortcuts } from './input';
 import { mountLayout } from './layout';
 import { installProtectedWarning } from './protected-warning';
+import { installPressGuard } from './press-guard';
 import { applyInitialPreferences, startEngines } from './preferences';
 import { subscribeSurfaces } from './refresh';
 import { createSurfaces } from './surfaces';
@@ -40,6 +41,7 @@ export function startApp(): void {
   startEngines();
   installTooltips();
   installTouchFocus();
+  installPressGuard(window);
 
   const state = new AppState();
   installWindowTitle(state);

@@ -15,7 +15,7 @@ import type {
 import { cellLabel } from '../../core/formula';
 import { MAX_NAME_LENGTH } from '../../core/formula/names';
 import { MAX_NAME_COMMENT } from '../../core/workbook/names';
-import { iconButton, textButton } from '../components/button';
+import { iconButton, oneAtATime, textButton } from '../components/button';
 import { emptyState } from '../components/empty-state';
 import { searchField } from '../components/search-field';
 import { el } from '../dom';
@@ -62,7 +62,7 @@ class NamesPanel {
     className: 'dialog-error',
     attrs: { role: 'status', 'aria-live': 'polite' },
   });
-  private readonly submitButton = dialogButton('', true, false, () => void this.submit());
+  private readonly submitButton = dialogButton('', true, false, () => this.submit());
   private readonly search = searchField({ label: label('search') });
   private readonly heading = el('h3', { className: 'form-section-title' });
   private readonly items = el('ul', { className: 'choice-list' });
@@ -100,7 +100,7 @@ class NamesPanel {
     ]);
     form.addEventListener('input', () => this.refresh());
     form.addEventListener('change', () => this.refresh());
-    submitOnEnter(form, () => void this.submit());
+    submitOnEnter(form, () => this.submit());
     this.search.input.addEventListener('input', () => this.drawList());
     body.append(
       el('div', { className: 'form-inline form-inline-spread' }, [this.lead, this.another]),
@@ -162,7 +162,7 @@ class NamesPanel {
     this.relative.hidden = this.relative.textContent === '';
   }
 
-  private async submit(): Promise<void> {
+  private readonly submit = oneAtATime(async () => {
     if (this.submitButton.disabled) {
       return;
     }
@@ -170,7 +170,7 @@ class NamesPanel {
       this.aim(null);
       this.name.focus();
     }
-  }
+  });
 
   /** The names changed, by this panel or not: what the user is entering stays. */
   private follow(): void {

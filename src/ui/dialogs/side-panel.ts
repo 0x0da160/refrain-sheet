@@ -7,6 +7,7 @@
  * panel never covers the grid.
  */
 import { Maximize2, PanelBottom, PanelLeft, PanelRight, PanelTop, X, type IconNode } from 'lucide';
+import { SAME_PRESS_MS } from '../../app/commands';
 import { isPhonePortrait, isTouchPortrait } from '../../app/phone-layout';
 import { bottomChromeInset, topChromeInset } from './dock-chrome';
 import { ContextMenu, type ContextMenuEntry } from '../context-menu';
@@ -16,7 +17,7 @@ import { createIcon } from '../icon';
 import { visualViewportRect } from '../popup';
 import { updateShellLayout } from '../shell/tab-row-fit';
 import { t } from '../../app/i18n';
-import { iconButton, nameIconButton, setButtonIcon } from '../components/button';
+import { iconButton, nameIconButton, oneAtATime, setButtonIcon } from '../components/button';
 
 type SidePanelPosition = 'top' | 'right' | 'bottom' | 'left';
 
@@ -672,6 +673,22 @@ export interface SidePanelOptions<T> {
   key?: string;
 }
 
+/** What each open panel was asked for as, and when. */
+const openings = new WeakMap<HTMLElement, { title: string; at: number }>();
+
+/**
+ * The open panel a request for one with `title` and `key` is for: the one with
+ * that key, or one the same press has just opened, as a double click asks for
+ * it twice. Undefined for a new one.
+ */
+function panelAskedForAgain({ title, key }: { title: string; key?: string }): HTMLElement | undefined {
+  return openSidePanels.find((panel) => {
+    const opening = openings.get(panel);
+    const isSamePress = opening?.title === title && performance.now() - opening.at < SAME_PRESS_MS;
+    return panel.isConnected && (isSamePress || (key !== undefined && panel.dataset.panelKey === key));
+  });
+}
+
 /**
  * A dockable, resizable panel with the same `.dialog-title`/`.dialog-body`/
  * `.dialog-buttons` structure/CSS as `openDialog`, but anchored to an edge of
@@ -690,9 +707,7 @@ export interface SidePanelOptions<T> {
  * panel can close it as a side effect.
  */
 export function openSidePanel<T>(options: SidePanelOptions<T>, build: SidePanelBuilder<T>): Promise<T> {
-  const open = options.key
-    ? openSidePanels.find((p) => p.isConnected && p.dataset.panelKey === options.key)
-    : null;
+  const open = panelAskedForAgain(options);
   if (open) {
     applySidePanelPosition(open, dockedPosition, dockedSize);
     focusOnOpen(open, open.querySelector<HTMLElement>('[data-autofocus]') ?? open);
@@ -737,12 +752,14 @@ export function openSidePanel<T>(options: SidePanelOptions<T>, build: SidePanelB
       resolve(value);
     }
 
+    const { onApply } = options;
+    const applyWhileOpen = onApply && oneAtATime(async (value: NonNullable<T>) => onApply(value));
     const apply = (value: NonNullable<T>): void => {
       if (settled) {
         return;
       }
-      if (options.onApply) {
-        void options.onApply(value);
+      if (applyWhileOpen) {
+        applyWhileOpen(value);
       } else {
         finish(value);
       }
@@ -763,6 +780,7 @@ export function openSidePanel<T>(options: SidePanelOptions<T>, build: SidePanelB
       panel.tabIndex = -1;
     }
     document.body.append(panel);
+    openings.set(panel, { title: options.title, at: performance.now() });
     // Docked once built, so a stack of open panels can measure its title bar.
     const initialPlacement = currentSidePanelPlacement();
     applySidePanelPosition(panel, initialPlacement.position, initialPlacement.size);

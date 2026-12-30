@@ -40,7 +40,7 @@ import { editCheckSheet, type CheckFormChoice, type CheckFormInput } from './dia
 import { formField, formSection } from './dialogs/form-layout';
 import { helpDetails } from './dialogs/shared';
 import { el } from './dom';
-import { textButton } from './components/button';
+import { oneAtATime, textButton } from './components/button';
 
 /** What the check sheet part asks of the browser and the user; tests replace it. */
 export interface CheckSheetIo {
@@ -99,13 +99,28 @@ export class CheckSheetChooser {
     this.select = el('select', { className: 'import-check-sheet' }) as HTMLSelectElement;
     this.select.addEventListener('change', () => this.choose(this.select.value));
     this.selectField = formField(t('panel.checkImport.sheetChoice'), this.select);
-    this.openButton = button(t('panel.checkImport.open'), () => void this.openFile());
+    this.openButton = button(
+      t('panel.checkImport.open'),
+      oneAtATime(() => this.openFile()),
+    );
     this.learnButton = button(t('panel.checkImport.learn'), () => void this.learn());
-    this.newButton = button(t('panel.checkImport.newSheet'), () => void this.edit(null));
-    this.editButton = button(t('panel.checkImport.edit'), () => void this.edit(this.current));
+    this.newButton = button(
+      t('panel.checkImport.newSheet'),
+      oneAtATime(() => this.edit(null)),
+    );
+    this.editButton = button(
+      t('panel.checkImport.edit'),
+      oneAtATime(() => this.edit(this.current)),
+    );
     this.keepButton = button(t('panel.checkImport.keep'), () => this.keepCurrent());
-    this.saveButton = button(t('panel.checkImport.saveFile'), () => void this.saveCurrent());
-    this.deleteButton = button(t('panel.checkImport.delete'), () => void this.deleteCurrent());
+    this.saveButton = button(
+      t('panel.checkImport.saveFile'),
+      oneAtATime(() => this.saveCurrent()),
+    );
+    this.deleteButton = button(
+      t('panel.checkImport.delete'),
+      oneAtATime(() => this.deleteCurrent()),
+    );
     this.status = el('p', { className: 'dialog-note', attrs: { role: 'status' } });
     this.help = helpDetails(t('panel.checkImport.sheetHint'));
     this.element = formSection(t('panel.checkImport.sheet'), [

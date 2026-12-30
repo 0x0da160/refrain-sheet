@@ -34,7 +34,7 @@ import {
 import { findResultRows } from './results';
 import { SearchedText } from './searched-text';
 import { FindStrip, findStripStatus } from './strip';
-import { textButton } from '../components/button';
+import { oneAtATime, textButton } from '../components/button';
 import { setTooltip } from '../tooltip';
 
 export type { SourceFindView } from './occurrences';
@@ -183,7 +183,11 @@ export class FindBar {
     ]);
     const replaceButtons = el('div', { className: 'button-row find-actions' }, [
       button('find.replaceOne', () => this.replaceCurrent(), 'find-replace'),
-      button('find.replaceAll', () => void this.replaceAll(), 'find-replace-all'),
+      button(
+        'find.replaceAll',
+        oneAtATime(() => this.replaceAll()),
+        'find-replace-all',
+      ),
     ]);
 
     this.element = el('div', {

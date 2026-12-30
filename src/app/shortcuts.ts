@@ -447,6 +447,7 @@ export const SHORTCUT_GROUPS: readonly ShortcutGroup[] = [
       { keys: ['Alt+Up', 'Alt+Down'], descKey: 'shortcut.moveLines' },
       { keys: ['Alt+Shift+Down'], descKey: 'shortcut.duplicateLines' },
       { keys: ['Ctrl+Shift+K'], descKey: 'shortcut.deleteLines' },
+      { keys: ['Ctrl+/'], descKey: 'shortcut.toggleComment' },
     ],
   },
   {

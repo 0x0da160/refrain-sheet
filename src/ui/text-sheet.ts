@@ -3,7 +3,7 @@ import type { AppState } from '../app/state';
 import type { Commands } from '../app/commands';
 import { t } from '../app/i18n';
 import { codeLanguageOf } from '../core/source/code-language';
-import type { CodeLanguage } from '../core/source/code-syntax';
+import { commentStyleOf } from '../core/source/comments';
 import { el } from './dom';
 import { CodeEditor } from './source/code-editor';
 import { SourceSheetSync } from './source/sheet';
@@ -42,13 +42,13 @@ export class TextSheetView {
     this.sync = new SourceSheetSync(state, commands, this.editor, {
       kind: 'text',
       load: (text, fresh) =>
-        fresh ? this.editor.open(text, this.language()) : this.editor.replaceText(text),
+        fresh ? this.editor.open(text, codeLanguageOf(this.fileName())) : this.editor.replaceText(text),
     });
   }
 
-  /** The language the open file's name tells; a workbook's name tells none. */
-  private language(): CodeLanguage | null {
-    return codeLanguageOf(this.state.activeTab?.name ?? '');
+  /** The open file's name, which tells its language; a workbook's tells none. */
+  private fileName(): string {
+    return this.state.activeTab?.name ?? '';
   }
 
   /** Find marks its matches in the text (`SourceFindView`). */
@@ -66,7 +66,9 @@ export class TextSheetView {
     const shown = this.sync.refresh();
     if (shown !== null) {
       this.editor.readOnly = shown.readOnly;
-      this.editor.setLanguage(this.language()); // Save As may have given the file another name.
+      // Save As may have given the file another name.
+      this.editor.setLanguage(codeLanguageOf(this.fileName()));
+      this.editor.comments = commentStyleOf(this.fileName());
     }
     this.element.hidden = shown === null;
   }

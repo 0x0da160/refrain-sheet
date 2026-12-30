@@ -3,7 +3,8 @@
 /**
  * Edit > Lines in the text sheets' editors: which lines each command takes,
  * where it leaves the caret, and what it says. How lines are compared and
- * sorted is in `tests/core/source/line-operations.test.ts`.
+ * sorted is in `tests/core/source/line-operations.test.ts`, how each kind of
+ * file writes a comment in `tests/core/source/comments.test.ts`.
  */
 import { selectText } from '../../support/text-layout';
 import { undo } from '@codemirror/commands';
@@ -32,6 +33,13 @@ beforeEach(() => {
 
 afterEach(() => vi.unstubAllGlobals());
 
+/** Whether the editor took the key and kept it from the page. */
+function press(editor: CodeEditor, key: string, keyCode: number, held: KeyboardEventInit): boolean {
+  return !editor.view.contentDOM.dispatchEvent(
+    new KeyboardEvent('keydown', { key, keyCode, bubbles: true, cancelable: true, composed: true, ...held }),
+  );
+}
+
 function setup() {
   const state = new AppState();
   const ui = stubUi();
@@ -58,9 +66,13 @@ function shown({ text, view }: CodeEditor): string {
 }
 
 /** Runs `command` on a text whose selection is where `|` stands in it, and gives the text that way. */
-async function run(command: CommandId, marked: string): Promise<{ shown: string; said: unknown }> {
+async function run(
+  command: CommandId,
+  marked: string,
+  name = 'a.txt',
+): Promise<{ shown: string; said: unknown }> {
   const { commands, surfaces, open, said } = setup();
-  await open('a.txt', marked.replaceAll('|', ''));
+  await open(name, marked.replaceAll('|', ''));
   const { editor } = surfaces.textSheetView;
   const from = marked.indexOf('|');
   const to = marked.lastIndexOf('|');
@@ -81,6 +93,58 @@ describe('moving, duplicating and deleting lines', () => {
   ])('%s: %j', async (command, before, after) => {
     const done = await run(command, before);
     expect(done).toEqual({ shown: after, said: undefined });
+  });
+});
+
+describe('making lines comments', () => {
+  it.each([
+    ['the caret stays with the text', '  a|b', '  -- a|b'],
+    ['a caret where the mark goes in is after it', '|ab', '-- |ab'],
+    ['the selection stays with the text', 'a\nb|b\nc|c\nd', 'a\n-- b|b\n-- c|c\nd'],
+    ['a line the selection only reaches the start of is not among them', '|a\n|b', '-- |a\n|b'],
+    ['and back', '|-- a\n  --b|\nc', '|a\n  b|\nc'],
+  ])('%s', async (_, before, after) => {
+    const done = await run('lines.toggleComment', before, 'a.sql');
+    expect(done).toEqual({ shown: after, said: undefined });
+  });
+
+  it('is in Markdown and YAML texts too', async () => {
+    const { commands, surfaces, open } = setup();
+    document.body.append(surfaces.yamlSheetView.element);
+    await open('a.yaml', 'a: 1\n');
+    await commands.run('lines.toggleComment');
+    expect(surfaces.yamlSheetView.editor.text).toBe('# a: 1\n');
+    await open('a.md', 'a\n');
+    surfaces.markdownSheetView.setFormatted(false);
+    await commands.run('lines.toggleComment');
+    expect(surfaces.markdownSheetView.editor.text).toBe('<!-- a -->\n');
+  });
+
+  it('goes by the name the file has now', async () => {
+    const { state, commands, open } = setup();
+    await open('a.txt', 'a');
+    expect(commands.disabledReason('lines.toggleComment')).toBe(t('lines.noCommentsTooltip'));
+    state.adoptSavedName(state.activeTab!, 'a.sql');
+    expect(commands.isEnabled('lines.toggleComment')).toBe(true);
+  });
+
+  it('takes Ctrl+/ only where it makes a comment, and leaves it to Keyboard Shortcuts elsewhere', async () => {
+    const { surfaces, open } = setup();
+    const { editor } = surfaces.textSheetView;
+    const reached = vi.fn();
+    window.addEventListener('keydown', reached);
+    await open('a.sql', 'a');
+    expect(press(editor, '/', 191, { ctrlKey: true })).toBe(true);
+    expect(editor.text).toBe('-- a');
+    expect(reached).not.toHaveBeenCalled();
+    editor.readOnly = true;
+    expect(press(editor, '/', 191, { ctrlKey: true })).toBe(false);
+    expect(editor.text).toBe('-- a');
+    await open('a.txt', 'a');
+    expect(press(editor, '/', 191, { ctrlKey: true })).toBe(false);
+    expect(editor.text).toBe('a');
+    expect(reached).toHaveBeenCalledTimes(2);
+    window.removeEventListener('keydown', reached);
   });
 });
 
@@ -157,21 +221,17 @@ describe('Edit > Lines', () => {
     const { surfaces, open } = setup();
     await open('a.txt', 'a\nb');
     const { editor } = surfaces.textSheetView;
-    const press = (key: string, keyCode: number, held: KeyboardEventInit): boolean =>
-      !editor.view.contentDOM.dispatchEvent(
-        new KeyboardEvent('keydown', { key, keyCode, bubbles: true, cancelable: true, ...held }),
-      );
-    expect(press('ArrowDown', 40, { altKey: true })).toBe(true);
+    expect(press(editor, 'ArrowDown', 40, { altKey: true })).toBe(true);
     expect(shown(editor)).toBe('b\n|a');
-    press('ArrowUp', 38, { altKey: true });
+    press(editor, 'ArrowUp', 38, { altKey: true });
     expect(shown(editor)).toBe('|a\nb');
-    press('ArrowDown', 40, { altKey: true, shiftKey: true });
+    press(editor, 'ArrowDown', 40, { altKey: true, shiftKey: true });
     expect(shown(editor)).toBe('a\n|a\nb');
-    press('K', 75, { ctrlKey: true, shiftKey: true });
+    press(editor, 'K', 75, { ctrlKey: true, shiftKey: true });
     expect(editor.text).toBe('a\nb');
     editor.readOnly = true;
-    press('ArrowDown', 40, { altKey: true });
-    press('K', 75, { ctrlKey: true, shiftKey: true });
+    press(editor, 'ArrowDown', 40, { altKey: true });
+    press(editor, 'K', 75, { ctrlKey: true, shiftKey: true });
     expect(editor.text).toBe('a\nb');
   });
 

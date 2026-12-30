@@ -59,7 +59,8 @@ editing, find/replace, and dialogs. Concretely:
 - Tab / Shift+Tab move between cells inside the grid, but at the row's
   first or last field they fall through to the browser, so focus can
   always leave the grid by keyboard.
-- **Shift+F11** inserts a worksheet, **Ctrl+/** opens the shortcut list,
+- **Shift+F11** inserts a worksheet, **Ctrl+/** opens the shortcut list
+  (in a text whose kind has comments, it is Edit > Lines > Toggle Comment),
   and **Ctrl+\\** clears formatting (Ctrl+¥ on Japanese keyboards).
 - Menus show each shortcut the way the current platform types it (Cmd on
   macOS, Ctrl elsewhere; `displayShortcut` in `src/app/shortcuts.ts`).

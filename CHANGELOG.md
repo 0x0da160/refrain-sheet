@@ -80,6 +80,8 @@ really is internal, rather than inventing an entry to satisfy it.
   - ja: **「表示 > 見えない文字を表示」** で、テキスト・Markdown・JSON・YAMLのファイル内にある全角スペース、タブ、行末の空白に印を付けます。ゼロ幅スペースなど、目に見えない文字は名前で示します。改行コードが混在しているファイルでは、それぞれの行の改行コードを行番号の横に示します。ファイルの内容は変わりません。
 - **Edit > Lines** works on whole lines of a text, Markdown, JSON or YAML file: move them up or down (Alt+Up, Alt+Down), duplicate them (Alt+Shift+Down), delete them (Ctrl+Shift+K), sort them, remove duplicate lines, and remove spaces at line ends. The last three take the lines you selected, or all lines when you selected none. In a Markdown file, two spaces that start a new line stay.
   - ja: **「編集 > 行の操作」** で、テキスト・Markdown・JSON・YAMLのファイルの行を、まとめて編集できます。上下への移動（Alt+↑、Alt+↓）、複製（Alt+Shift+↓）、削除（Ctrl+Shift+K）、並べ替え、重複する行の削除、行末の空白の削除があります。並べ替えと、重複する行や行末の空白の削除は、選択した行が対象です。選択していないときは、すべての行が対象になります。Markdownのファイルでは、改行を表す行末の空白2つは残します。
+- **Edit > Lines > Toggle Comment** (Ctrl+/) turns the line with the caret, or the lines you selected, into comments, and back. It knows how each kind of code and settings file writes them, and works in Markdown and YAML files too. In a file that has no comments, such as plain text or JSON, Ctrl+/ still opens Keyboard Shortcuts.
+  - ja: **「編集 > 行の操作 > コメントの切り替え」**（Ctrl+/）で、カーソルのある行や選択した行をコメントにしたり、元に戻したりできます。コードや設定ファイルの種類に合った書き方でコメントにします。MarkdownとYAMLのファイルでも使えます。プレーンテキストやJSONのように、コメントのないファイルでは、Ctrl+/ でこれまでどおりショートカットの一覧が開きます。
 
 ### Changed
 

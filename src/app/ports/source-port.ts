@@ -32,6 +32,7 @@ export type LineEdit =
   | 'moveDown'
   | 'duplicate'
   | 'delete'
+  | 'toggleComment'
   | 'sortAscending'
   | 'sortDescending'
   | 'removeDuplicates'
@@ -50,6 +51,8 @@ export interface TextLinesPort {
   caret(): CaretPosition;
   /** Put the caret at the start of this line (from 1), in view, and give the text the keyboard. */
   goToLine(line: number): void;
+  /** Whether this kind of text has comments (`src/core/source/comments.ts`). */
+  readonly hasComments: boolean;
   /**
    * Edit whole lines as one step of Undo. Sorting, removing duplicates and
    * trimming take the lines selected, or all of them when the selection stays

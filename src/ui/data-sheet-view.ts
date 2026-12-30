@@ -4,6 +4,7 @@ import type { Commands } from '../app/commands';
 import type { SourceSheetPort } from '../app/ports/source-port';
 import { t } from '../app/i18n';
 import { isCoarsePointer, isPhonePortrait } from '../app/phone-layout';
+import { YAML_COMMENTS } from '../core/source/comments';
 import { pathAt } from '../core/source/data-tree';
 import type { SourceProblem } from '../core/source/validation';
 import { setDockedPanelShown } from './dialogs/side-panel';
@@ -96,6 +97,7 @@ export class DataSheetView implements SourceSheetPort {
       label: t(keys.source),
       indentUnit: '  ',
     });
+    this.editor.comments = dataFormat.kind === 'yaml' ? YAML_COMMENTS : null;
     this.problemBar = new SourceProblemBar(this.editor, dataFormat.validate, dataFormat.validKey);
     this.path.onCopied = (copied) =>
       commands.notify(

@@ -41,6 +41,7 @@ import {
   type CaretPosition,
   type TextEdit,
 } from '../../core/text-editing';
+import type { CommentStyle } from '../../core/source/comments';
 import { lineEndingsOnSave, type TextFileFormat } from '../../core/interchange/text-file';
 import type { LineEdit, LinesEdited } from '../../app/ports/source-port';
 import styles from '../../styles/code-editor.css?inline';
@@ -52,7 +53,7 @@ import { dataMarks, setProblem } from './data-marks';
 import { foundMarks, setFound } from './found-marks';
 import { invisibleMarks } from './invisible-marks';
 import { lineEndingGutter, setLineEndings } from './line-ending-gutter';
-import { editLines } from './line-edits';
+import { editLines, toggleCommentLines } from './line-edits';
 import { lineReader, setSourceLanguage, type SourceLanguage } from './line-reader';
 import type { SourceSurface } from './surface';
 
@@ -126,6 +127,8 @@ export class CodeEditor implements SourceSurface {
   /** What the line endings on show were worked out from. */
   private endingsFrom: { readonly doc: EditorState['doc']; readonly file: TextFileFormat } | null = null;
   private language: SourceLanguage | null = null;
+  /** How a comment is written in this text; null when it has none. Its worksheet's view says. */
+  comments: CommentStyle | null = null;
   /** The text as one string, made when it is asked for: joining a long one takes a while. */
   private joined: { readonly doc: EditorState['doc']; readonly text: string } | null = null;
   /** Set by Escape: the next Tab leaves the editor instead of indenting. */
@@ -181,6 +184,8 @@ export class CodeEditor implements SourceSurface {
           { key: 'Enter', run: () => this.breakLine(), shift: insertNewline },
           { key: 'Mod-z', run: undo, shift: redo, preventDefault: true },
           { key: 'Mod-y', run: redo, preventDefault: true },
+          // The app's own Ctrl+/ (Keyboard Shortcuts) is left alone where nothing can be a comment.
+          { key: 'Mod-/', run: () => this.runCommentKey(), stopPropagation: true },
           ...LINE_KEYS.map(([key, edit]) => ({
             key,
             run: () => this.runLineKey(edit),
@@ -325,7 +330,21 @@ export class CodeEditor implements SourceSurface {
     if (!isCoarsePointer()) {
       this.focus();
     }
-    return editLines(this.view, edit, markdown);
+    if (edit !== 'toggleComment') {
+      return editLines(this.view, edit, markdown);
+    }
+    if (this.comments) {
+      toggleCommentLines(this.view, this.comments);
+    }
+    return { lines: 0, kept: 0 };
+  }
+
+  get hasComments(): boolean {
+    return this.comments !== null;
+  }
+
+  private runCommentKey(): boolean {
+    return !this.locked && this.hasComments && this.runLineKey('toggleComment');
   }
 
   private runLineKey(edit: LineEdit): boolean {

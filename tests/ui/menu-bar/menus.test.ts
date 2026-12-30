@@ -192,6 +192,7 @@ describe('menus by what they act on (design system D-54)', () => {
       'lines.moveDown',
       'lines.duplicate',
       'lines.delete',
+      'lines.toggleComment',
       'lines.sortAscending',
       'lines.sortDescending',
       'lines.removeDuplicates',

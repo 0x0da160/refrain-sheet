@@ -894,8 +894,8 @@ saved, kind, size, unsaved changes), Format and Contents, wherever each item is
 set to show; then the version, the zoom and Full Screen when they made way, and
 a link to Customize Status Bar…. An action on a value (reviewing the edited
 cells, comparing with the saved file) is in that value's row. The
-version is otherwise only on the home screen and in Help > About, and alone in
-the bar when no file is open. Wherever it stands, pressing it opens Help >
+version is otherwise only on the home screen and in Help > About, never in the
+bar itself. Wherever it stands, pressing it opens Help >
 Release Notes (`src/ui/version-item.ts`, design system D-95).
 
 **View > Toolbar, Tabs & Status Bar > Customize Status Bar…** (also a

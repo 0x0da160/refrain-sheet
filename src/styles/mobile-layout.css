@@ -182,19 +182,14 @@
     display: none;
   }
 
-  .status-bar .status-group,
-  .status-bar .status-selection {
-    gap: var(--space-2);
-  }
-
-  /* Shorten the version text to just "v1.2.3" here, opposite the base rule
-     above (#478). */
-  .status-version-full {
+  /* On the home screen full screen is all the bar has, so nothing is left here. */
+  #app.welcome-mode .status-bar {
     display: none;
   }
 
-  .status-version-short {
-    display: inline;
+  .status-bar .status-group,
+  .status-bar .status-selection {
+    gap: var(--space-2);
   }
 
   .formula-bar {

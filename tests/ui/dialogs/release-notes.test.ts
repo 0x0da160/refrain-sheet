@@ -141,7 +141,6 @@ describe('the version', () => {
     welcome.refresh(true);
     const statusBar = new StatusBar(state, () => undefined, vi.fn(), commands);
     document.body.append(welcome.element, statusBar.element);
-    const inTheBar = statusBar.element.querySelector<HTMLElement>('.status-version')!;
     state.addTab('data.csv', doc('a,b\n'), null);
     statusBar.render();
     statusBar.element.querySelector<HTMLButtonElement>('.status-more')!.click();
@@ -153,14 +152,13 @@ describe('the version', () => {
       ui,
       versions: {
         home: welcome.element.querySelector<HTMLElement>('.welcome-version')!,
-        bar: inTheBar,
         details: rows[rows.length - 1].querySelector<HTMLElement>('td')!,
         about: document.querySelector<HTMLElement>('.about-version')!,
       },
     };
   }
 
-  it('opens the release notes on the home screen, the status bar, Details and About', () => {
+  it('opens the release notes on the home screen, Details and About', () => {
     const { ui, versions } = surfaces();
     for (const [where, element] of Object.entries(versions)) {
       expect(element.textContent, where).toContain(APP_VERSION_DISPLAY);
@@ -168,7 +166,7 @@ describe('the version', () => {
       expect(button?.dataset.tooltip, where).toBe(t('releaseNotes.show'));
       button!.click();
     }
-    expect(ui.showAbout).toHaveBeenCalledTimes(4);
+    expect(ui.showAbout).toHaveBeenCalledTimes(3);
     expect(ui.showAbout).toHaveBeenCalledWith('releaseNotes');
   });
 

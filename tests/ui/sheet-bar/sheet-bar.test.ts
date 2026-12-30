@@ -513,7 +513,7 @@ describe('SheetBar tab colors', () => {
   });
 });
 
-describe('worksheet tabs on the left (View > Sheet Tabs on the Left)', () => {
+describe('worksheet tabs on the left (Sheet Tabs on the Left)', () => {
   const press = (el: HTMLElement, key: string, init: KeyboardEventInit = {}): void => {
     el.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...init }));
   };

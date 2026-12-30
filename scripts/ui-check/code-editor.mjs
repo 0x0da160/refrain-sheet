@@ -11,10 +11,11 @@
 // Error brings the marked error into view, the mark goes with the error, and
 // Enter between two brackets opens them. Ctrl+G brings a line far down into
 // view, in a Markdown text of long wrapped lines too, and the preview beside
-// it follows. Its page needs clipboard access (see index.mjs).
+// it follows. Show Invisible Characters draws its marks over the blanks without
+// moving the text or getting into what is copied. Its page needs clipboard access (see index.mjs).
 
 /* The page.evaluate() callbacks below run in the browser, not in Node. */
-/* global DataTransfer, DragEvent, File, document, getComputedStyle, localStorage, window */
+/* global DataTransfer, DragEvent, File, document, getComputedStyle, localStorage, navigator, window */
 
 const LINES = 50_000;
 const LAST = 'far below';
@@ -100,6 +101,23 @@ function lookAtMarkdown() {
   };
 }
 
+/** Runs in the page: the marks over the first line's blanks, where its text ends, and the line as copied. */
+function lookAtBlanks() {
+  const { shadowRoot: root } = document.querySelector('#text-sheet-source');
+  const line = root.querySelector('.cm-line');
+  const range = document.createRange();
+  range.selectNodeContents(line);
+  const drawn = (mark) =>
+    ['::before', '::after'].some((part) => parseFloat(getComputedStyle(mark, part).width) > 1);
+  return {
+    marks: [...line.querySelectorAll('.blank-mark')]
+      .filter(drawn)
+      .map((mark) => mark.className.split('is-')[1]),
+    names: [...line.querySelectorAll('.invisible-name')].map((name) => name.textContent),
+    right: range.getBoundingClientRect().right,
+  };
+}
+
 /** Goes to a line as a person would: Ctrl+G, its number, Enter. */
 async function goToLine(page, line) {
   await page.keyboard.press('Control+g');
@@ -133,7 +151,10 @@ export async function checkCodeEditor(page) {
     if (!holds) errors.push(`code-editor: ${what}`);
   };
   await page.evaluate(() =>
-    localStorage.setItem('refrain-csv-html.toolbarItems.text', JSON.stringify(['edit.cut', 'edit.paste'])),
+    localStorage.setItem(
+      'refrain-csv-html.toolbarItems.text',
+      JSON.stringify(['edit.cut', 'edit.paste', 'view.invisibles']),
+    ),
   );
   await page.reload();
   await page.waitForSelector('.menu-bar', { state: 'attached', timeout: 10_000 });
@@ -184,6 +205,36 @@ export async function checkCodeEditor(page) {
   await page.waitForTimeout(500);
   seen = await page.evaluate(look);
   expect(seen.marked, 'Find did not show its match on the last line');
+
+  const blanks = '氏名　山田\t営業  ';
+  await drop(page, 'blanks.txt', `${blanks}\n`);
+  await page.waitForTimeout(500);
+  const before = await page.evaluate(lookAtBlanks);
+  await page.click('.app-toolbar-button[data-command="view.invisibles"]');
+  await page.waitForTimeout(300);
+  seen = await page.evaluate(lookAtBlanks);
+  expect(
+    before.marks.length === 0 && seen.marks.join() === 'fullwidth,tab,trailing,trailing',
+    `Show Invisible Characters marked ${JSON.stringify(seen.marks)}`,
+  );
+  expect(seen.right === before.right, 'the marks of invisible characters moved the text');
+  await text.click({ position: { x: 60, y: 14 } });
+  await page.keyboard.press('Control+Home');
+  await page.keyboard.press('Shift+End');
+  await page.keyboard.press('Control+c');
+  const copied = await page.evaluate(() => navigator.clipboard.readText());
+  expect(copied === blanks, `with its marks shown, a line was copied as ${JSON.stringify(copied)}`);
+
+  await drop(page, 'mixed.txt', 'one\r\ntwo\nthree\r\n');
+  await page.waitForTimeout(500);
+  const endings = await page.evaluate(() => {
+    const { shadowRoot: root } = document.querySelector('#text-sheet-source');
+    const shown = [...root.querySelectorAll('.line-ending')].filter((ending) =>
+      ending.checkVisibility({ visibilityProperty: true }),
+    );
+    return shown.map((ending) => ending.textContent).join();
+  });
+  expect(endings === 'CRLF,LF,CRLF', `a file with mixed line endings shows ${JSON.stringify(endings)}`);
 
   await drop(page, 'items.json', brokenJson());
   const goToError = page.locator('.json-sheet-view .source-problem-goto');

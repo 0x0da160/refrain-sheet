@@ -68,7 +68,7 @@ export function updateShellLayout(): void {
       break;
     }
   }
-  // A column of sheet tabs (View > Sheet Tabs on the Left) stands under the
+  // A column of sheet tabs (Sheet Tabs on the Left) stands under the
   // logotype, and the tabs start after whichever of the two is wider.
   const sheetBar = app.querySelector<HTMLElement>(':scope > .app-body .sheet-bar');
   if (sheetBar && !sheetBar.hidden && getComputedStyle(sheetBar).flexDirection === 'column') {

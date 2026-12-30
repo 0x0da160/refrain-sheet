@@ -86,7 +86,7 @@
   cursor: pointer;
 }
 
-/* ----- Worksheet tabs on the left (View > Sheet Tabs on the Left) -----
+/* ----- Worksheet tabs on the left (Sheet Tabs on the Left) -----
    `.sheet-tabs-vertical` on `#app` (a browser setting, src/ui/shell/
    refresh.ts) stands the strip as a column beside the grid instead of a row
    under it, with the tab color on the edge away from the grid. `.app-body` (or `#app`, when

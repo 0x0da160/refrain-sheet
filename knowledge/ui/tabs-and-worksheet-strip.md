@@ -185,7 +185,7 @@ cell color: the same in every theme, saved in the RSF file as the
 worksheet's `tabColor`, kept by Duplicate, and one undoable change. Like
 renaming, it is allowed on a locked worksheet.
 
-**Tabs on the left.** View > Sheet Tabs on the Left (a browser setting,
+**Tabs on the left.** View > Toolbar, Tabs & Status Bar > Sheet Tabs on the Left (a browser setting,
 `getSheetTabsVertical` in `src/app/settings.ts`, not document data) sets
 `.sheet-tabs-vertical` on `#app`, which stands the strip as a column
 beside `#app-content` (`src/styles/sheet-bar.css`), 180px wide until the

@@ -24,7 +24,7 @@ import { textParts, type TextPart } from './text-save';
 /** The worksheet kinds a plain-text file can open as. */
 export type TextFileKind = Exclude<WorksheetKind, 'grid'>;
 
-type LineEnding = 'lf' | 'crlf' | 'cr';
+export type LineEnding = 'lf' | 'crlf' | 'cr';
 
 /** The file as of the last open or save: how its bytes are laid out, and what they say. */
 export interface TextFileFormat {
@@ -76,29 +76,29 @@ export function textFileBaseName(name: string): string {
 
 const LINE_BREAKS: Record<LineEnding, string> = { lf: '\n', crlf: '\r\n', cr: '\r' };
 
-function countLineEndings(text: string): Record<LineEnding, number> {
-  const counts = { lf: 0, crlf: 0, cr: 0 };
+function forEachLineEnding(text: string, see: (ending: LineEnding) => void): void {
   for (let i = 0; i < text.length; i++) {
     const ch = text.charCodeAt(i);
-    if (ch === 13) {
+    if (ch === 10) {
+      see('lf');
+    } else if (ch === 13) {
       if (text.charCodeAt(i + 1) === 10) {
-        counts.crlf++;
+        see('crlf');
         i++;
       } else {
-        counts.cr++;
+        see('cr');
       }
-    } else if (ch === 10) {
-      counts.lf++;
     }
   }
-  return counts;
 }
 
 /** What `bytes` are as a text file in `encoding`. */
 export function textFileFormat(kind: TextFileKind, encoding: EncodingId, bytes: Uint8Array): TextFileFormat {
   // Decoding leaves out the BOM.
   const raw = decodeBytes(bytes, encoding);
-  const { lf, crlf, cr } = countLineEndings(raw);
+  const counts = { lf: 0, crlf: 0, cr: 0 };
+  forEachLineEnding(raw, (ending) => counts[ending]++);
+  const { lf, crlf, cr } = counts;
   return {
     kind,
     encoding,
@@ -143,6 +143,14 @@ export function saveTextFile(text: string, format: TextFileFormat): TextFileSave
   const added = parts.filter((part) => typeof part === 'string').join('');
   const unrepresentable = findUnrepresentableChars(added, encoding);
   return { unrepresentable, encode: () => joinParts(parts, encoding, new Set(unrepresentable)) };
+}
+
+/** How the lines of `text` end in the file a save would write, from the first; the last one ends with the file. */
+export function lineEndingsOnSave(text: string, format: TextFileFormat): LineEnding[] {
+  const endings: LineEnding[] = [];
+  const written = decodeBytes(saveTextFile(text, format).encode(), format.encoding);
+  forEachLineEnding(written, (ending) => endings.push(ending));
+  return endings;
 }
 
 function joinParts(parts: TextPart[], encoding: EncodingId, bad: ReadonlySet<string>): Uint8Array {

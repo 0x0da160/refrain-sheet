@@ -64,6 +64,24 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* How each line ends, in a file where they differ: the odd ones stand out, on
+   the caret's line too. */
+.cm-editor .cm-line-endings .cm-gutterElement {
+  padding-inline: 0 var(--space-2);
+}
+
+.line-ending {
+  color: var(--fg-subtle);
+  font-family: var(--font-ui);
+  font-size: max(var(--text-min), 0.8em);
+  font-weight: var(--weight-regular);
+}
+
+.line-ending.is-odd {
+  color: var(--fg-default);
+  font-weight: var(--weight-bold);
+}
+
 /* The caret's line, while the editor has the caret: a quiet band, and its
    number in the text colour. */
 .cm-editor .cm-activeLine,
@@ -105,4 +123,65 @@
   outline: var(--stroke-thin) solid var(--fg-subtle);
   outline-offset: -1px;
   background: color-mix(in srgb, var(--accent) 18%, transparent);
+}
+
+/* Invisible characters, marked (`src/ui/source/invisible-marks.ts`). A blank
+   keeps its own width, and its mark is drawn over it: a full-width space in a
+   box, a tab as an arrow to where it ends, a blank at the end of a line as a
+   dot. A generated box is neither selected nor copied. */
+.blank-mark {
+  position: relative;
+}
+
+.blank-mark::before {
+  position: absolute;
+  color: var(--fg-subtle);
+  content: '';
+  pointer-events: none;
+}
+
+.blank-mark.is-fullwidth::before {
+  inset: 18% 12%;
+  border: var(--stroke-thin) solid;
+  border-radius: var(--radius-xs);
+}
+
+.blank-mark.is-tab::before {
+  inset: 50% 2px auto;
+  border-block-start: var(--stroke-thin) solid;
+}
+
+.blank-mark.is-tab::after {
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline-end: 2px;
+  width: 0.35em;
+  height: 0.35em;
+  border: solid var(--fg-subtle);
+  border-width: var(--stroke-thin) var(--stroke-thin) 0 0;
+  content: '';
+  pointer-events: none;
+  transform: translateY(calc(var(--stroke-thin) / 2 - 50%)) rotate(45deg);
+}
+
+.blank-mark.is-trailing::before {
+  inset: calc(50% - 0.11em) auto auto calc(50% - 0.11em);
+  width: 0.22em;
+  height: 0.22em;
+  border-radius: 50%;
+  background: currentcolor;
+}
+
+/* A character that shows as nothing: its name, framed so that it is not taken
+   for text. */
+.invisible-name {
+  margin-inline: 1px;
+  border: var(--stroke-thin) solid var(--fg-subtle);
+  border-radius: var(--radius-xs);
+  padding-inline: 2px;
+  color: var(--fg-muted);
+  font-family: var(--font-ui);
+  font-size: max(var(--text-min), 0.8em);
+  line-height: 1;
+  white-space: nowrap;
 }

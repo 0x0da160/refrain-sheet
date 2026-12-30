@@ -223,6 +223,7 @@ const COMMAND_IDS: readonly CommandId[] = [
   'view.background',
   'view.removeBackground',
   'view.wrap',
+  'view.invisibles',
   'view.stickyFirstRow',
   'view.stickyFirstColumn',
   'view.freezeAtSelection',

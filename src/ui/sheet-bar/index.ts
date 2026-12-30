@@ -527,7 +527,7 @@ export class SheetBar {
       }
     };
     // Up/Down mirror Left/Right, so the strip works the same whether it is a
-    // row under the grid or a column beside it (View > Sheet Tabs on the Left).
+    // row under the grid or a column beside it (Sheet Tabs on the Left).
     if (event.altKey) {
       // Alt + arrow / Home / End reorders without a pointer.
       const command: CommandId | null =

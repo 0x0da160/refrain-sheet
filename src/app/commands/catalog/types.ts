@@ -11,6 +11,7 @@
  */
 import { isWorkbook } from '../../../core/editor-document';
 import type { AppState, Tab } from '../../state';
+import type { TextLinesPort } from '../../ports/source-port';
 import type { UiPort } from '../../ports/ui-port';
 import type { CleanUpCommands } from '../clean-up';
 import type { ConditionalFormatCommands } from '../conditional-format';
@@ -139,6 +140,11 @@ export function sceneOf(tab: Tab | null): Scene {
     return 'text';
   }
   return sheet.paper === undefined ? 'grid' : 'paper';
+}
+
+/** The lines of the text sheet in front, or null when there is none, or a Markdown one that shows no lines. */
+export function linesOf(ctx: CommandContext): TextLinesPort | null {
+  return sceneOf(ctx.tab) === 'text' ? (ctx.commands.textLines?.() ?? null) : null;
 }
 
 /** A selection among cells that hold values: on a CSV or an RSF sheet of cells. */

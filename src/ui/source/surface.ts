@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 import type { CaretPosition } from '../../core/text-editing';
+import type { TextFileFormat } from '../../core/interchange/text-file';
 import type { TextLinesPort } from '../../app/ports/source-port';
 import type { FindSurface } from '../find/occurrences';
 
@@ -24,4 +25,8 @@ export interface SourceSurface extends FindSurface, TextLinesPort {
   focus(): void;
   /** The sheet's zoom, font or wrapping changed: a long line wraps, or runs on past the edge. */
   setWrap(wrap: boolean): void;
+  /** View > Show Invisible Characters: mark tabs, full-width spaces, blanks at line ends and the like. */
+  setInvisibles(shown: boolean): void;
+  /** Show how each line ends in `file`, as a save would write it, or no longer (null). */
+  setLineEndings(file: TextFileFormat | null): void;
 }

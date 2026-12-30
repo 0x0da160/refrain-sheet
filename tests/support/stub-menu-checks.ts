@@ -20,6 +20,7 @@ export function stubMenuChecks(overrides: Partial<MenuChecks> = {}): MenuChecks 
     highlightRow: () => true,
     highlightCol: () => false,
     zeros: () => true,
+    invisibles: () => false,
     typeColors: () => false,
     zoom: () => 100,
     toolbar: () => true,

@@ -14,14 +14,16 @@ import { resolveGridLook } from '../../state/view-layers';
 import { t } from '../../i18n';
 import {
   DEFAULT_SHEET_ZOOM,
+  getInvisiblesShown,
   getSheetTabsVertical,
   getTypeColors,
+  setInvisiblesShown,
   setSheetTabsVertical,
   setTypeColors,
 } from '../../settings';
 import { setBrowserSheetFont, type SheetFontId } from '../../sheet-font';
 import { getToolbarShown, setToolbarShown } from '../../prefs/toolbar';
-import { hasTab, sceneOf, withTab, type CommandContext, type CommandSpec } from './types';
+import { hasTab, linesOf, sceneOf, withTab, type CommandContext, type CommandSpec } from './types';
 
 /** A pure preference toggle: re-emit `view` so menus, checkmarks and editors refresh. */
 function preference(toggle: () => void): CommandSpec {
@@ -126,6 +128,14 @@ async function toggleFullscreen(ctx: CommandContext): Promise<void> {
 
 export const VIEW_COMMANDS = {
   'view.wrap': { run: ({ state }) => state.setWrapCells(!state.wrapCells) },
+  'view.invisibles': {
+    enabled: (ctx) => linesOf(ctx) !== null,
+    disabledReason: (ctx) =>
+      linesOf(ctx)
+        ? null
+        : t(sceneOf(ctx.tab) === 'text' ? 'invisibles.formattedTooltip' : 'invisibles.onlyTextTooltip'),
+    ...preference(() => setInvisiblesShown(!getInvisiblesShown())),
+  },
   'view.stickyFirstRow': { run: ({ state }) => state.setStickyFirstRow(!state.stickyFirstRowShown) },
   'view.stickyFirstColumn': { run: ({ state }) => state.setStickyFirstColumn(!state.stickyFirstColumnShown) },
   // Freezing at A1 would freeze nothing; once frozen, the toggle always clears.

@@ -78,6 +78,8 @@ export interface MenuChecks {
   highlightRow: () => boolean;
   /** Whether the selected cell's column is tinted. */
   highlightCol: () => boolean;
+  /** Whether the invisible characters of a text are marked (View > Show Invisible Characters). */
+  invisibles: () => boolean;
   /** Whether cells have the color of their type (View > Color by Type). */
   typeColors: () => boolean;
   /** Whether the app is shown full screen (View > Full Screen). */

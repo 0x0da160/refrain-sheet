@@ -9,7 +9,7 @@
 /**
  * The live height of the row under the sheet: the worksheet tabs and the
  * status bar, beside each other or, on a phone, one over the other. With the
- * tabs in a column beside the grid (View > Sheet Tabs on the Left) the row
+ * tabs in a column beside the grid (Sheet Tabs on the Left) the row
  * has no box of its own (`foot-row.css`), and only the status bar is under
  * the sheet.
  */

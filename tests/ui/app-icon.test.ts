@@ -135,6 +135,28 @@ describe('theme-aware application logotype', () => {
     expect(img.getAttribute('src')).toBe(logotypeUrl);
   });
 
+  it('follows a theme that Settings shows before it is saved, and stays right once it is', () => {
+    setTheme('light');
+    const img = createAppLogotype('welcome-logotype', 44);
+    document.body.append(img);
+    applyTheme('dark');
+    expect(img.getAttribute('src')).toBe(logotypeDarkUrl);
+    // A home screen drawn again meanwhile is on the same background.
+    expect(createAppLogotype('welcome-logotype', 44).getAttribute('src')).toBe(logotypeDarkUrl);
+    setTheme('dark');
+    expect(img.getAttribute('src')).toBe(logotypeDarkUrl);
+  });
+
+  it('goes back with the theme when Settings closes without saving', () => {
+    setTheme('dark');
+    const img = createAppLogotype('welcome-logotype', 44);
+    document.body.append(img);
+    applyTheme('light');
+    expect(img.getAttribute('src')).toBe(logotypeUrl);
+    applyTheme();
+    expect(img.getAttribute('src')).toBe(logotypeDarkUrl);
+  });
+
   it('carries a real accessible name and derives width from the master aspect ratio', () => {
     setTheme('light');
     const img = createAppLogotype('app-logotype', 22);

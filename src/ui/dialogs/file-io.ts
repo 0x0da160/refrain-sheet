@@ -8,7 +8,6 @@ import type { DelimiterId } from '../../core/csv/byte-csv-parser';
 import type { CsvExportOptions, CsvLineEnding } from '../../core/interchange/csv-export';
 import { ENCODING_IDS, WRITTEN_ENCODING_IDS, type EncodingId } from '../../core/csv/encoding';
 import { OPEN_AS_KINDS, type OpenAsKind } from '../../core/interchange/open-kind';
-import { cellLabel } from '../../core/formula';
 import { MAX_RSF_HISTORY_SNAPSHOTS } from '../../core/rsf/codec';
 import { checkNewRsfPassword, PASSWORD_MIN_CHARACTERS } from '../../core/rsf/encryption';
 import { setSuppressHistoryCapWarning } from '../../app/settings';
@@ -94,7 +93,7 @@ export class FileIoDialogs {
             className: 'dialog-note',
             text: Array.isArray(cells)
               ? t('dialog.unrepresentable.list', {
-                  list: cellList(cells, (i) => ` (${cells[i].chars.slice(0, 5).join(' ')})`),
+                  list: cellList(cells, (i) => cells[i].chars.slice(0, 5).join(' ')),
                 })
               : t('dialog.unrepresentable.chars', {
                   list: `${cells.chars.slice(0, 20).join(' ')}${cells.chars.length > 20 ? ' …' : ''}`,
@@ -121,7 +120,7 @@ export class FileIoDialogs {
             text: t('dialog.ncrDone.message', {
               count: total,
               cells: reports.length,
-              list: cellList(reports, (i) => `: ${reports[i].count}`),
+              list: cellList(reports, (i) => t('dialog.ncrDone.count', { n: reports[i].count })),
             }),
           }),
         );
@@ -153,7 +152,7 @@ export class FileIoDialogs {
       false,
       (body, buttons, close) => {
         // Named as the formula bar names them.
-        const list = cellList(cells, undefined, cellLabel);
+        const list = cellList(cells);
         body.append(el('p', { text: t('dialog.jsonlTypeChange.message', { list }) }));
         buttons.append(
           dialogButton(t('dialog.jsonlTypeChange.cancel'), false, true, () => close(false)),

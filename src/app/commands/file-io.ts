@@ -191,15 +191,7 @@ export class FileIoCommands {
     const outcome = written.value;
     tab.fileSize = encoded.bytes.length;
     await this.recordWrittenFile(tab, outcome);
-
-    if (outcome.fellBack) {
-      this.ui.notify(t('notify.permissionDenied'), 'warn');
-    }
-    if (outcome.mode === 'overwrite') {
-      this.ui.notify(t('notify.savedOverwrite'), 'info');
-    } else {
-      this.ui.notify(t('notify.savedDownload', { name: outcome.downloadName ?? tab.name }), 'info');
-    }
+    this.notifyWritten(tab, outcome);
 
     if (encoded.ncrReports.length > 0) {
       await this.ui.notifyNcr(encoded.ncrReports);
@@ -390,16 +382,24 @@ export class FileIoCommands {
     }
     const outcome = written.value;
     tab.fileSize = bytes.length;
-    if (outcome.fellBack) {
-      this.ui.notify(t('notify.permissionDenied'), 'warn');
-    }
     await this.recordWrittenFile(tab, outcome);
-    if (outcome.mode === 'overwrite') {
-      this.ui.notify(t('notify.savedOverwrite'), 'info');
-    } else {
-      this.ui.notify(t('notify.savedDownload', { name: outcome.downloadName ?? tab.name }), 'info');
-    }
+    this.notifyWritten(tab, outcome);
     return true;
+  }
+
+  /**
+   * Say where a save put the file: over the original, or into a download —
+   * a warning when the original was to be written and could not be, whatever
+   * the reason.
+   */
+  private notifyWritten(tab: Tab, { mode, fellBack, downloadName: name = tab.name }: SaveOutcome): void {
+    if (mode === 'overwrite') {
+      this.ui.notify(t('notify.savedOverwrite'), 'info');
+    } else if (fellBack) {
+      this.ui.notify(t('notify.savedDownloadInstead', { name }), 'warn');
+    } else {
+      this.ui.notify(t('notify.savedDownload', { name }), 'info');
+    }
   }
 
   /**

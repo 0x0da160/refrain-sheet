@@ -8,6 +8,7 @@
 import { openAgain, packOpenFiles } from '../../app/commands/open-again';
 import type { UiPort } from '../../app/commands';
 import { t } from '../../app/i18n';
+import { joinNames } from '../../app/list-text';
 import { startOfflineSupport, takeKeptFiles, type OfflineSupport } from '../../app/offline-support';
 import type { AppState } from '../../app/state';
 import { UpdateBanner } from '../banners/update';
@@ -31,8 +32,8 @@ export function installUpdateFlow(state: AppState, surfaces: Surfaces, ui: UiPor
     }
     const unsaved = unsavedTabs(state, surfaces).map(({ name }) => name);
     if (unsaved.length > 0) {
-      const more = unsaved.length > NAMED_FILES ? ', …' : '';
-      banner.show(t('update.unsaved', { names: unsaved.slice(0, NAMED_FILES).join(', ') + more }));
+      const names = joinNames(unsaved.slice(0, NAMED_FILES), unsaved.length);
+      banner.show(t('update.unsaved', { names }));
       return;
     }
     // The browser may take a second or more to let the new version take over.

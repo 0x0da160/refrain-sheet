@@ -1503,6 +1503,25 @@ describe('saving a new CSV file', () => {
     expect(ui.notify).toHaveBeenCalledWith(t('notify.savedDownload', { name: 'people.csv' }), 'info');
   });
 
+  it('says once that a file it cannot write to is downloaded instead', async () => {
+    const handle = {
+      createWritable: async () => {
+        throw new Error('not allowed');
+      },
+    } as unknown as FileSystemFileHandle;
+    const ui = stubUi();
+    const { state, commands } = setup(ui);
+    await commands.openFiles([{ ...opened('people.csv', utf8('id,name\n1,Ann\n')), handle }]);
+    const tab = state.activeTab!;
+    state.setReadOnly(tab, false);
+    state.editCell(tab, 1, 1, 'Bo');
+    expect(await commands.save(tab, KEEP)).toBe(true);
+    expect(downloads).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(ui.notify).mock.calls).toEqual([
+      [t('notify.savedDownloadInstead', { name: 'people.csv' }), 'warn'],
+    ]);
+  });
+
   it('Save with Options names the download only when the browser has no Save dialog', async () => {
     withSaveDialog('sales.csv');
     const ui = stubUi();

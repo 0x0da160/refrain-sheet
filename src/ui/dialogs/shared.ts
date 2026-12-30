@@ -7,6 +7,8 @@ import { isComposingKey } from '../ime';
 import { formattedParagraph } from '../formatted-text';
 import { playOpening } from '../opening-motion';
 import { t } from '../../app/i18n';
+import { joinList } from '../../app/list-text';
+import { cellLabel } from '../../core/formula';
 import { textButton } from '../components/button';
 
 /**
@@ -47,17 +49,16 @@ export function helpDetails(...paragraphs: Array<string | Node>): HTMLDetailsEle
   ]);
 }
 
-function cellName(row: number, col: number): string {
-  return `R${row + 1}C${col + 1}`;
-}
-
+/** The first ten of `cells`, each named as the formula bar names it, and followed by its `note` if any. */
 export function cellList(
-  cells: Array<{ row: number; col: number }>,
-  extra?: (i: number) => string,
-  name: (row: number, col: number) => string = cellName,
+  cells: ReadonlyArray<{ row: number; col: number }>,
+  note?: (i: number) => string,
 ): string {
-  const shown = cells.slice(0, 10).map((c, i) => name(c.row, c.col) + (extra ? extra(i) : ''));
-  return shown.join(', ') + (cells.length > 10 ? ` … (+${cells.length - 10})` : '');
+  const shown = cells.slice(0, 10).map(({ row, col }, i) => {
+    const cell = cellLabel(row, col);
+    return note ? t('list.cellNote', { cell, note: note(i) }) : cell;
+  });
+  return joinList(shown, cells.length);
 }
 
 export type DialogBuilder<T> = (body: HTMLElement, buttons: HTMLElement, close: (value: T) => void) => void;

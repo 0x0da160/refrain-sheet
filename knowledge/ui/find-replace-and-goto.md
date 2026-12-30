@@ -175,6 +175,5 @@ use.
   digits count; anything but a line of the text leaves OK disabled.
 - It works on the text itself. The formatted view of a Markdown document shows
   no lines, so there the command is disabled and Ctrl+G says how to switch.
-- In the code editor on a touch screen the line is marked and the text does not
-  take the keyboard, so the on-screen keyboard does not cover it. The Markdown
-  text has no such mark, only its caret, so it takes the keyboard.
+- On a touch screen the line is marked and the text does not take the keyboard,
+  so the on-screen keyboard does not cover it.

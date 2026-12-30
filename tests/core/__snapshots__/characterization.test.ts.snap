@@ -508,12 +508,10 @@ exports[`core export surface > keeps every core module exporting the same names 
     "tokenizeCode",
   ],
   "text-editing": [
-    "caretPosition",
     "indentLines",
     "insertAtSelection",
     "newlineForData",
     "newlineKeepingIndent",
-    "offsetOfLine",
     "outdentLines",
     "selectionSpansLines",
   ],

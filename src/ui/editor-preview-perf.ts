@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /**
  * Shared performance/UX helpers for the docked Markdown/JSON/YAML worksheet
- * editors' source-textarea + preview-pane pairs (#557):
+ * editors' text + preview-pane pairs (#557):
  *
  * - `CoalescedRenderer` batches a burst of `input` events (typing, or a
  *   held key's repeat) into at most one render per short idle window,
@@ -9,8 +9,8 @@
  *   replacing the whole preview on every single keystroke.
  * - `isLargePreviewSource` flags a document too large for syntax
  *   highlighting to be worth the main-thread stall.
- * - `syncScroll` wires proportional two-way scroll sync between a source
- *   textarea and its preview pane.
+ * - `syncScroll` wires proportional two-way scroll sync between a text's
+ *   editor and its preview pane.
  *
  * None of this reaches for `src/core/scheduler.ts`'s cooperative slicer:
  * that contract is for read-only scan phases of document operations (see
@@ -89,8 +89,8 @@ export function isLargePreviewSource(text: string): boolean {
 }
 
 /**
- * Wire proportional two-way scroll sync between `source` (a source
- * textarea) and `preview` (its rendered/highlighted preview pane):
+ * Wire proportional two-way scroll sync between `source` (what scrolls the
+ * text in its editor) and `preview` (its rendered/highlighted preview pane):
  * scrolling either one moves the other to the same *relative* scroll
  * position. Guarded by a re-entrancy flag so the scroll event each sync
  * step triggers on the other element never bounces back and fights the one

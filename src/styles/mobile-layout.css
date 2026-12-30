@@ -213,7 +213,6 @@
      editors take it here (#486/#529/#557). */
 
   /* A worksheet's source editor still follows its zoom above 16px. */
-  .markdown-sheet-view .markdown-editor-source,
   .code-editor {
     font-size: max(16px, calc(var(--text-body) * var(--sheet-zoom, 1)));
   }

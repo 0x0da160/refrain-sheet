@@ -2,10 +2,10 @@
 
 /**
  * Pure text-editing operations for the source editors of the Markdown, JSON,
- * YAML and plain-text worksheets (`src/ui/source/editor.ts`): indenting and
- * outdenting whole lines, carrying a line's indentation onto a new line, and
- * reporting the caret as a line/column. DOM-free so they are unit-testable;
- * the UI applies each {@link TextEdit} to its textarea.
+ * YAML and plain-text worksheets (`src/ui/source/code-editor.ts`): indenting
+ * and outdenting whole lines, and carrying a line's indentation onto a new
+ * line. DOM-free so they are unit-testable; the UI applies each
+ * {@link TextEdit} to its editor.
  */
 
 /** One replacement of `text.slice(from, to)` by `insert`, and the selection to leave afterwards. */
@@ -208,39 +208,10 @@ export function newlineForData(
   return column === '' ? null : insertAtSelection(start, end, `\n${column}`);
 }
 
-/** The 1-based line and column of `offset`, plus the text's line and character counts. */
+/** The caret's 1-based line and column (in UTF-16 code units), plus the text's line and character counts. */
 export interface CaretPosition {
   readonly line: number;
   readonly col: number;
   readonly lines: number;
   readonly chars: number;
-}
-
-/** Where line `line` (from 1) of `text` starts; the last line's start when there are fewer. */
-export function offsetOfLine(text: string, line: number): number {
-  let from = 0;
-  for (let at = 1; at < line; at += 1) {
-    const end = text.indexOf('\n', from);
-    if (end < 0) {
-      break;
-    }
-    from = end + 1;
-  }
-  return from;
-}
-
-/** Where `offset` sits in `text`, for the status bar. Columns count UTF-16 code units, like the textarea. */
-export function caretPosition(text: string, offset: number): CaretPosition {
-  const clamped = Math.max(0, Math.min(offset, text.length));
-  let line = 1;
-  let lines = 1;
-  for (let i = 0; i < text.length; i += 1) {
-    if (text.charCodeAt(i) === 10) {
-      lines += 1;
-      if (i < clamped) {
-        line += 1;
-      }
-    }
-  }
-  return { line, col: clamped - lineStartOf(text, clamped) + 1, lines, chars: text.length };
 }

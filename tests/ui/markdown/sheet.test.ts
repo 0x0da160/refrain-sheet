@@ -2,12 +2,12 @@
 // @vitest-environment jsdom
 /**
  * The docked Markdown worksheet view (`MarkdownSheetView`, #486, #502): the
- * source textarea filling its pane (not a cramped default-sized box), and
- * the preview's dockable `panelElement` side panel. A sheet opens formatted
+ * text's editor, and the preview's dockable `panelElement` side panel. A sheet opens formatted
  * (見たまま). Its tools are commands (View > Markdown, Format > Markdown, the
  * toolbar), run here the way the menus and the toolbar run them. Find in the
  * formatted view is in `formatted-find.test.ts`.
  */
+import { typeText } from '../../support/text-layout';
 import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { Commands } from '../../../src/app/commands';
 import { MarkdownSheetView } from '../../../src/ui/markdown/sheet';
@@ -104,25 +104,17 @@ describe('MarkdownSheetView', () => {
     const { view, state, tab, notes } = markdownSheet();
     state.setSheetLocked(tab, notes.id, true);
     view.refresh();
-    const textarea = view.element.querySelector('textarea') as HTMLTextAreaElement;
-    expect(textarea.readOnly).toBe(true);
+    expect(view.editor.readOnly).toBe(true);
 
     state.setSheetLocked(tab, notes.id, false);
     view.refresh();
-    expect(textarea.readOnly).toBe(false);
-  });
-
-  it('gives the source textarea the shared flex-sizing style class, not just its own id-scoped class', () => {
-    const { view } = markdownSheet();
-    const textarea = view.element.querySelector('textarea')!;
-    expect(textarea.classList.contains('markdown-editor-source')).toBe(true);
+    expect(view.editor.readOnly).toBe(false);
   });
 
   it('opens formatted (見たまま) by default, with the Markdown text and the preview panel hidden', () => {
     const { view } = markdownSheet();
     expect(shown(view)).toBe('formatted');
-    const sourcePane = view.element.querySelector('.markdown-editor-source')!.parentElement as HTMLElement;
-    expect(sourcePane.hidden).toBe(true);
+    expect(view.editor.field.parentElement!.hidden).toBe(true);
     expect(view.panelElement.hidden).toBe(true);
   });
 
@@ -142,7 +134,9 @@ describe('MarkdownSheetView', () => {
     const realMatchMedia = globalThis.matchMedia;
     globalThis.matchMedia = ((query: string) => ({
       matches: query.includes('portrait'),
-    })) as typeof matchMedia;
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    })) as unknown as typeof matchMedia;
     onTestFinished(() => {
       globalThis.matchMedia = realMatchMedia;
     });
@@ -189,9 +183,7 @@ describe('MarkdownSheetView', () => {
 
   it('renders the preview as rich Markdown (e.g. a table), reflecting the source', () => {
     const { view } = markdownSheet();
-    const textarea = view.element.querySelector('textarea') as HTMLTextAreaElement;
-    textarea.value = '| A | B |\n| --- | --- |\n| 1 | 2 |';
-    textarea.dispatchEvent(new Event('input', { bubbles: true }));
+    typeText(view.editor, '| A | B |\n| --- | --- |\n| 1 | 2 |');
 
     const preview = view.panelElement.querySelector('.markdown-editor-preview')!;
     expect(preview.querySelector('table')).not.toBeNull();
@@ -200,29 +192,26 @@ describe('MarkdownSheetView', () => {
 
   it('shows frontmatter in the preview, and keeps it open while the source is typed in', () => {
     const { view } = markdownSheet();
-    const textarea = view.element.querySelector('textarea') as HTMLTextAreaElement;
     const preview = view.panelElement.querySelector('.markdown-editor-preview')!;
-    textarea.value = '---\ntitle: Hello\n---\n\n# Body';
-    textarea.dispatchEvent(new Event('input', { bubbles: true }));
+    typeText(view.editor, '---\ntitle: Hello\n---\n\n# Body');
     const frontmatter = preview.querySelector('details.md-frontmatter') as HTMLDetailsElement;
     expect(frontmatter.open).toBe(false);
     expect(preview.querySelector('hr')).toBeNull();
 
     frontmatter.open = true;
-    textarea.value = '---\ntitle: Hello\n---\n\n# Body, edited';
-    textarea.dispatchEvent(new Event('input', { bubbles: true }));
+    typeText(view.editor, '---\ntitle: Hello\n---\n\n# Body, edited');
     expect((preview.querySelector('details.md-frontmatter') as HTMLDetailsElement).open).toBe(true);
     expect(preview.querySelector('h1')?.textContent).toBe('Body, edited');
   });
 
-  it('keeps the source textarea and preview pane scroll positions in sync', () => {
+  it("keeps the text's and the preview pane's scroll positions in sync", () => {
     const { view } = markdownSheet();
-    const textarea = view.element.querySelector('textarea') as HTMLTextAreaElement;
+    const text = view.editor.view.scrollDOM;
     const preview = view.panelElement.querySelector('.markdown-editor-preview') as HTMLElement;
 
-    Object.defineProperty(textarea, 'scrollHeight', { value: 1000, configurable: true });
-    Object.defineProperty(textarea, 'clientHeight', { value: 100, configurable: true });
-    Object.defineProperty(textarea, 'scrollTop', { value: 450, configurable: true });
+    Object.defineProperty(text, 'scrollHeight', { value: 1000, configurable: true });
+    Object.defineProperty(text, 'clientHeight', { value: 100, configurable: true });
+    Object.defineProperty(text, 'scrollTop', { value: 450, configurable: true });
     Object.defineProperty(preview, 'scrollHeight', { value: 500, configurable: true });
     Object.defineProperty(preview, 'clientHeight', { value: 50, configurable: true });
     let previewScrollTop = 0;
@@ -234,9 +223,9 @@ describe('MarkdownSheetView', () => {
       configurable: true,
     });
 
-    textarea.dispatchEvent(new Event('scroll'));
+    text.dispatchEvent(new Event('scroll'));
 
-    // textarea is at (450 - 0) / (1000 - 100) = 50% scrolled; preview should
+    // The text is at (450 - 0) / (1000 - 100) = 50% scrolled; preview should
     // land at 50% of its own (500 - 50) scrollable range.
     expect(previewScrollTop).toBe(225);
   });
@@ -286,9 +275,7 @@ describe('MarkdownSheetView', () => {
 
     await commands.run('markdown.source');
     expect(shown(view)).toBe('source');
-    expect((view.element.querySelector('.markdown-editor-source') as HTMLTextAreaElement).value).toBe(
-      '# Plan\n\nDraft',
-    );
+    expect(view.editor.text).toBe('# Plan\n\nDraft');
     expect(view.panelElement.hidden).toBe(false);
   });
 });

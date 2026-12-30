@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // @vitest-environment jsdom
 /**
- * The editor of the JSON, YAML and text worksheets (`CodeEditor`) as the page
+ * The editor of the Markdown, JSON, YAML and text worksheets (`CodeEditor`) as the page
  * sees it: its text, caret and selection, the keys it takes, a protected text,
  * its undo, the colours of code and data, the marks of Find, the pair of a
  * bracket, and the syntax error.

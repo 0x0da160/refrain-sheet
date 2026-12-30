@@ -2,12 +2,10 @@
 /** Pure line-editing operations behind the worksheet source editors (`src/core/text-editing.ts`). */
 import { describe, expect, it } from 'vitest';
 import {
-  caretPosition,
   indentLines,
   insertAtSelection,
   newlineForData,
   newlineKeepingIndent,
-  offsetOfLine,
   outdentLines,
   selectionSpansLines,
   type TextEdit,
@@ -65,16 +63,6 @@ describe('text editing', () => {
     expect(apply(text, edit)).toBe('  - item\n  ');
     expect(edit.selectionStart).toBe(text.length + 3);
     expect(newlineKeepingIndent('plain', 5, 5)).toBeNull();
-  });
-
-  it('reports the caret line and column and the text size', () => {
-    expect(caretPosition('ab\ncd\n', 4)).toEqual({ line: 2, col: 2, lines: 3, chars: 6 });
-    expect(caretPosition('', 0)).toEqual({ line: 1, col: 1, lines: 1, chars: 0 });
-  });
-
-  it('finds where a line starts, and stays in the text', () => {
-    expect([1, 2, 3, 4, 9].map((line) => offsetOfLine('ab\n\ncd\n', line))).toEqual([0, 3, 4, 7, 7]);
-    expect(offsetOfLine('', 1)).toBe(0);
   });
 });
 

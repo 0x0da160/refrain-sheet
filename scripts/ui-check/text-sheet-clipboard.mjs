@@ -13,7 +13,18 @@
 // so the check first arranges it with them, as a person can, keeping Bold
 // and the Markdown Text button.
 
-/* global localStorage */
+/* The page.evaluate() callbacks below run in the browser, not in Node. */
+/* global document, localStorage */
+
+/** Runs in the page: selects from one offset of the Markdown text to another, when given, and returns the text. */
+function markdownText(selection) {
+  const { shadowRoot } = document.querySelector('#markdown-sheet-source');
+  const { view } = shadowRoot.querySelector('.cm-content').cmTile.root;
+  if (selection) {
+    view.dispatch({ selection: { anchor: selection[0], head: selection[1] } });
+  }
+  return view.state.doc.toString();
+}
 
 /**
  * @param {import('playwright').Page} page
@@ -44,7 +55,7 @@ export async function checkTextSheetClipboard(page) {
     return ['text-sheet-clipboard: a new Markdown sheet does not open in its formatted view'];
   }
   await page.click('.app-toolbar-button[data-command="markdown.source"]');
-  const editor = page.locator('textarea.markdown-sheet-source');
+  const editor = page.locator('#markdown-sheet-source .cm-content');
   try {
     await editor.waitFor({ timeout: 5_000 });
   } catch {
@@ -52,10 +63,8 @@ export async function checkTextSheetClipboard(page) {
   }
   await editor.click();
   await page.keyboard.type('# Title\n\nkeep this word');
-  await editor.evaluate((field) => {
-    const at = field.value.indexOf('word');
-    field.setSelectionRange(at, at + 4);
-  });
+  const at = '# Title\n\nkeep this '.length;
+  await page.evaluate(markdownText, [at, at + 4]);
   const errors = [];
   const bold = await page.getAttribute('.app-toolbar-button[data-command="format.bold"]', 'aria-disabled');
   if (bold !== 'true') {
@@ -63,16 +72,16 @@ export async function checkTextSheetClipboard(page) {
   }
   await page.click('.app-toolbar-button[data-command="edit.cut"]');
   await page.waitForTimeout(300);
-  const afterCut = await editor.inputValue();
+  const afterCut = await page.evaluate(markdownText);
   if (afterCut !== '# Title\n\nkeep this ') {
     errors.push(
       `text-sheet-clipboard: toolbar Cut left ${JSON.stringify(afterCut)}, expected only "word" cut`,
     );
   }
-  await editor.evaluate((field) => field.setSelectionRange(0, 0));
+  await page.evaluate(markdownText, [0, 0]);
   await page.click('.app-toolbar-button[data-command="edit.paste"]');
   await page.waitForTimeout(300);
-  const afterPaste = await editor.inputValue();
+  const afterPaste = await page.evaluate(markdownText);
   if (afterPaste !== 'word# Title\n\nkeep this ') {
     errors.push(`text-sheet-clipboard: toolbar Paste left ${JSON.stringify(afterPaste)}`);
   }

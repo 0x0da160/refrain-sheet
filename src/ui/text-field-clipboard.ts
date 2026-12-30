@@ -9,9 +9,9 @@
  * commands so the edit fires `input` (and is committed and undoable like
  * typing). The toolbar keeps focus in the editor while clicked; a menu takes
  * it, so the editor last used is remembered ({@link rememberTextEditors}) and
- * focused again, which brings back its selection. A Markdown sheet's formatted
- * view edits in editable blocks rather than a text field, and a text sheet in a
- * code editor (`CodeEditor`), so those count too.
+ * focused again, which brings back its selection. The text is in a code editor
+ * (`CodeEditor`), and a Markdown sheet's formatted view edits in editable
+ * blocks, so both count beside text fields.
  */
 import { codeEditorAt } from './source/code-editor';
 

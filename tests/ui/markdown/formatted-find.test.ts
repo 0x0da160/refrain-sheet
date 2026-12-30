@@ -6,6 +6,7 @@
  * the Markdown around that text is left alone. jsdom has neither the CSS
  * Custom Highlight API nor layout, so both are stood in for here.
  */
+import '../../support/text-layout';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Grid } from '../../../src/ui/grid';
 import { FindBar } from '../../../src/ui/find/bar';
@@ -173,8 +174,7 @@ describe('Find in the formatted view', () => {
     vi.advanceTimersByTime(200);
     expect(count()).toMatch(/^4 matches/);
     bar.next(1);
-    expect(view.editor.textarea.selectionStart).toBe(0);
-    expect(view.editor.textarea.selectionEnd).toBe(1);
+    expect(view.editor.findSelection).toEqual({ start: 0, end: 1 });
 
     await commands.run('markdown.formatted');
     vi.advanceTimersByTime(200);

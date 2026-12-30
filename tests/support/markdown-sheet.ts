@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MIT
+import './text-layout';
 import { AppState, type Tab } from '../../src/app/state';
 import { Commands, type UiPort } from '../../src/app/commands';
 import { RsfDocument } from '../../src/core/rsf/document';

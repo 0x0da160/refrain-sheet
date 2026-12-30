@@ -5,8 +5,7 @@ import type { FindSurface } from '../find/occurrences';
 
 /**
  * What the page needs of the editor of a Markdown, JSON, YAML or text
- * worksheet, whichever way it is made: a textarea (`SourceEditor`) or a code
- * editor (`CodeEditor`).
+ * worksheet, whichever way it is made (`CodeEditor`).
  */
 export interface SourceSurface extends FindSurface, TextLinesPort {
   /**

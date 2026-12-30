@@ -174,24 +174,56 @@ describe('the version history', () => {
     expect(doc.getValue(0, 0)).toBe('v1');
   });
 
-  it('gives its panel the protection of its own file, whichever file is shown', async () => {
+  const openAnother = (commands: Commands, name: string): Promise<void> =>
+    commands.openFiles([{ name, bytes: files['a.csv'], handle: null, size: 8 }]);
+
+  it('gives its panel its own file to follow, whichever file is shown', async () => {
     const ui = stubUi();
     const { state, commands, tab } = await openVersioned(ui);
     await commands.run('sheet.versionHistory');
-    const [, , , protection] = vi.mocked(ui.chooseVersionHistory).mock.calls[0];
+    const [, , , file] = vi.mocked(ui.chooseVersionHistory).mock.calls[0];
     const heard = vi.fn();
-    const stop = protection.onChange(heard);
-    await commands.openFiles([{ name: 'b.csv', bytes: files['a.csv'], handle: null, size: 8 }]);
+    const stop = file.onChange(heard);
+    expect([file.name(), file.isShown(), file.isGone(), file.isProtected()]).toEqual([
+      'a.rsf',
+      true,
+      false,
+      true,
+    ]);
+    await openAnother(commands, 'b.csv');
     const other = state.activeTab!;
+    expect(file.isShown()).toBe(false);
     heard.mockClear();
 
-    expect(protection.isOn()).toBe(true);
-    protection.turnOff();
-    expect([tab.readOnly, other.readOnly, protection.isOn()]).toEqual([false, true, false]);
-    expect(heard).toHaveBeenCalledTimes(1);
+    file.unprotect();
+    expect([tab.readOnly, other.readOnly, file.isProtected()]).toEqual([false, true, false]);
+    state.activateTab(tab.id);
+    expect(file.isShown()).toBe(true);
+    expect(heard).toHaveBeenCalledTimes(2);
+    state.editCell(tab, 0, 0, 'v3');
+    expect(heard).toHaveBeenCalledTimes(2);
+    state.closeTab(tab.id);
+    expect(file.isGone()).toBe(true);
+    expect(heard).toHaveBeenCalledTimes(3);
     stop();
-    state.setReadOnly(tab, true);
-    expect(heard).toHaveBeenCalledTimes(1);
+    state.restoreTab(tab);
+    expect(heard).toHaveBeenCalledTimes(3);
+  });
+
+  it.each([
+    ['restore', { kind: 'restore', index: 0 }],
+    ['settings', { kind: 'save', enabled: false, maxOverride: 3 }],
+  ] as const)('leaves a file that is out of sight as it is: %s', async (_, choice) => {
+    const ui = stubUi({ confirm: vi.fn(async () => true) });
+    const { state, commands, tab, doc } = await openVersioned(ui);
+    state.setReadOnly(tab, false);
+    vi.mocked(ui.chooseVersionHistory).mockImplementation(async () => {
+      await openAnother(commands, 'b.csv');
+      return choice;
+    });
+    await commands.run('sheet.versionHistory');
+    expect(ui.confirm).not.toHaveBeenCalled();
+    expect([doc.getValue(0, 0), doc.historyEnabled, doc.historyMaxOverride]).toEqual(['v2', true, undefined]);
   });
 
   it('is offered once a second sheet makes a text file an .rsf file', async () => {

@@ -76,6 +76,13 @@ turns the question on again.
   says so, has an Unprotect File button, and follows the protection while it
   is open. Preview and the history settings do not change the content, so they
   stay available.
+- **The panel is about one file**, the one it was opened for
+  (`PanelFile` in `src/app/ports/ui-port.ts`). While another file is shown, it
+  names its file, and neither Restore nor Apply Settings can be chosen: they
+  would change a file that is out of sight. Preview changes nothing, so it
+  stays available. Asking for the version history of the file in front opens
+  that one instead. The panel closes when its file is closed or read again,
+  as its versions are then no longer the file's.
 - **Preview** opens a snapshot's content full-screen in the same real,
   virtualized grid and worksheet-tab strip the live app itself uses —
   evaluated values, every worksheet, no row/column cap — so it can be

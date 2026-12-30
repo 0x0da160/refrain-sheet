@@ -9,7 +9,7 @@ import type { MarkdownTableEdit } from '../../../core/markdown/table-edit';
 import type { RsfDocument } from '../../../core/rsf/document';
 import type { RsfHistorySnapshot } from '../../../core/rsf/history';
 import { formatDateTime, t } from '../../i18n';
-import type { FileProtection, FormatWithoutSettings } from '../../ports/ui-port';
+import type { FormatWithoutSettings, PanelFile } from '../../ports/ui-port';
 import type { Tab } from '../../state';
 import { tableFormatOf } from '../../table-format';
 import { clearPivotLinks } from '../../state/pivot-links';
@@ -160,14 +160,18 @@ function forVersions(
   };
 }
 
-/** The protection of `tab`'s file, as the version history panel follows it. */
-function protectionOf({ state }: CommandContext, tab: Tab): FileProtection {
+/** `tab`'s file, as the version history panel follows it. */
+function panelFileOf({ state }: CommandContext, tab: Tab, doc: RsfDocument): PanelFile {
   return {
-    isOn: () => tab.readOnly,
-    turnOff: () => state.setReadOnly(tab, false),
+    name: () => tab.name,
+    isShown: () => state.activeTab === tab,
+    isGone: () => tab.doc !== doc || !state.tabs.includes(tab),
+    isProtected: () => tab.readOnly,
+    unprotect: () => state.setReadOnly(tab, false),
     onChange: (listener) =>
       state.subscribe((event) => {
-        if (event === 'tabs') {
+        // An edit changes none of these; a file read again does.
+        if (event === 'tabs' || event === 'active' || (event === 'doc' && tab.doc !== doc)) {
           listener();
         }
       }),
@@ -179,13 +183,9 @@ async function versionHistory(ctx: CommandContext, tab: Tab, doc: RsfDocument): 
   // The panel stays open beside the sheet, so a save can change the list
   // before a version is picked: what is picked is one of those it shows.
   const { history } = doc;
-  const choice = await ctx.ui.chooseVersionHistory(
-    doc.historyEnabled,
-    doc.historyMaxOverride,
-    history,
-    protectionOf(ctx, tab),
-  );
-  if (!choice) {
+  const file = panelFileOf(ctx, tab, doc);
+  const choice = await ctx.ui.chooseVersionHistory(doc.historyEnabled, doc.historyMaxOverride, history, file);
+  if (!choice || !file.isShown() || file.isGone()) {
     return;
   }
   if (choice.kind === 'restore') {

@@ -79,6 +79,8 @@ really is internal, rather than inventing an entry to satisfy it.
   - ja: RSFファイルの保存でバージョン履歴の古い版が消えるときは、保存する前に、消える件数を示して確認するようにしました。以前は、1件も消えないときや何件も消えるときにも、最も古い版が消えると表示していました。
 - Restoring a version in **File > This File > File Version History…** always goes back to the one you pick, also when you saved the file while the list was open. Before, it could go back to another version.
   - ja: 「ファイル > このファイル > ファイルのバージョン履歴…」では、一覧を開いたままファイルを保存しても、選んだ版に戻すようにしました。以前は、別の版に戻ることがありました。
+- When you switch to another file, the version history panel says whose history it shows, and you cannot restore a version or apply the settings until you switch back. You can still preview a version. Before, both changed the file that was out of sight. Choosing **File Version History…** in the other file now shows the history of that file.
+  - ja: バージョン履歴を開いたまま別のファイルに切り替えると、どのファイルの履歴かを表示し、元のファイルに切り替えるまで「この版に戻す…」と「設定を適用」を選べないようにしました。プレビューは使えます。以前は、見えていないファイルのほうが変わっていました。別のファイルで「ファイルのバージョン履歴…」を選ぶと、そのファイルの履歴に替わります。
 - Text, Markdown, JSON and YAML files cannot store versions, so **File Version History…** no longer opens for them. For a file that is not an RSF file, the menu says why. Before, the panel said that versions were kept, though none were.
   - ja: テキスト・Markdown・JSON・YAMLのファイルには版を保存できないため、「ファイルのバージョン履歴…」を開けないようにしました。RSF以外のファイルでは、開けない理由をメニューに表示します。以前は、版が1つも残らないのに、記録すると表示していました。
 - The version history texts say what happens to the file: restoring a version, or deleting the history, changes the file only when you save it. **Unlimited** is now **Maximum (500)**, the number of versions a file could always have at most.

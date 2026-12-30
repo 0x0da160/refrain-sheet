@@ -43,8 +43,8 @@ import type {
   WorkbookReplaceConfirmInput,
 } from '../../app/commands';
 import type {
-  FileProtection,
   FormatWithoutSettings,
+  PanelFile,
   PasswordRefusal,
   SparklinesDialogInput,
   SparklinesDialogResult,
@@ -616,9 +616,9 @@ export class Dialogs {
     current: boolean,
     maxOverride: number | null | undefined,
     history: readonly RsfHistorySnapshot[],
-    protection: FileProtection,
+    file: PanelFile,
   ): Promise<VersionHistoryChoice | null> {
-    return chooseVersionHistoryPanel(current, maxOverride, history, protection);
+    return chooseVersionHistoryPanel(current, maxOverride, history, file);
   }
 
   confirmHistoryCapExceeded(name: string, max: number, dropped: number): Promise<boolean> {

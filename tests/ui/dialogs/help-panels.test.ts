@@ -11,7 +11,7 @@ import { parseJsonWorkbook } from '../../../src/core/interchange/json-import';
 import { RsfHistorySnapshot } from '../../../src/core/rsf/history';
 import { Dialogs } from '../../../src/ui/dialogs';
 import { shimDialogElement } from '../../support/dialog-shim';
-import { fileProtection } from '../../support/file-protection';
+import { panelFile } from '../../support/panel-file';
 
 const locale = getLocale();
 beforeEach(() => setLocale('en'));
@@ -321,7 +321,7 @@ describe('File Version History panel', () => {
   const restoreButtons = (): HTMLButtonElement[] => buttons('dialog.versionHistory.restore');
 
   it('answers with the settings on Apply Settings and closes', async () => {
-    const result = new Dialogs().chooseVersionHistory(false, undefined, [snapshot], fileProtection());
+    const result = new Dialogs().chooseVersionHistory(false, undefined, [snapshot], panelFile());
     const panel = panels()[0];
     const checkbox = panel.querySelector<HTMLInputElement>('.form-check input[type="checkbox"]')!;
     checkbox.checked = true;
@@ -337,26 +337,26 @@ describe('File Version History panel', () => {
   it('answers a version’s Restore with its index, and × with nothing', async () => {
     const dialogs = new Dialogs();
     const history = [snapshot, new RsfHistorySnapshot(2, {})];
-    const restored = dialogs.chooseVersionHistory(true, undefined, history, fileProtection());
+    const restored = dialogs.chooseVersionHistory(true, undefined, history, panelFile());
     // Newest first: the first Restore is the second (index 1) version.
     restoreButtons()[0].click();
     await expect(restored).resolves.toEqual({ kind: 'restore', index: 1 });
 
-    const closed = dialogs.chooseVersionHistory(true, undefined, [], fileProtection());
+    const closed = dialogs.chooseVersionHistory(true, undefined, [], panelFile());
     panels()[0].querySelector<HTMLButtonElement>('.side-panel-close-btn')!.click();
     await expect(closed).resolves.toBeNull();
   });
 
   it('follows the protection of the file: its versions can be previewed, but not restored', () => {
-    const protection = fileProtection(true);
+    const file = panelFile({ isProtected: true });
     const history = [snapshot, new RsfHistorySnapshot(2, {})];
-    void new Dialogs().chooseVersionHistory(true, undefined, history, protection);
+    void new Dialogs().chooseVersionHistory(true, undefined, history, file);
     const reason = [...panels()[0].querySelectorAll<HTMLElement>('.callout')].find(
       (box) => box.textContent === t('dialog.versionHistory.protected'),
     )!;
     const unprotect = buttons('menu.file.unprotectBook')[0];
     for (const isOn of [true, false, true]) {
-      protection.turnTo(isOn);
+      file.change({ isProtected: isOn });
       expect(restoreButtons().map((b) => b.disabled)).toEqual([isOn, isOn]);
       expect(buttons('dialog.versionHistory.preview').map((b) => b.disabled)).toEqual([false, false]);
       expect(reason.hidden).toBe(!isOn);
@@ -365,21 +365,74 @@ describe('File Version History panel', () => {
   });
 
   it('turns the protection off where it says why, and hands the keyboard to the versions', async () => {
-    const protection = fileProtection(true);
-    const restored = new Dialogs().chooseVersionHistory(true, undefined, [snapshot], protection);
+    const file = panelFile({ isProtected: true });
+    const restored = new Dialogs().chooseVersionHistory(true, undefined, [snapshot], file);
     const unprotect = buttons('menu.file.unprotectBook')[0];
     unprotect.focus();
     unprotect.click();
-    expect(protection.isOn()).toBe(false);
+    expect(file.isProtected()).toBe(false);
     expect(document.activeElement).toBe(panels()[0].querySelector('.entry-list'));
     restoreButtons()[0].click();
     await expect(restored).resolves.toEqual({ kind: 'restore', index: 0 });
   });
 
   it('says nothing about the protection when there is no version to restore', () => {
-    void new Dialogs().chooseVersionHistory(true, undefined, [], fileProtection(true));
+    void new Dialogs().chooseVersionHistory(true, undefined, [], panelFile({ isProtected: true }));
     expect(panels()[0].textContent).toContain(t('dialog.versionHistory.countNone'));
     expect(panels()[0].textContent).not.toContain(t('dialog.versionHistory.protected'));
     expect(buttons('menu.file.unprotectBook')).toEqual([]);
+  });
+
+  it('only previews while another file is shown, and says whose history it is', async () => {
+    const file = panelFile({}, '売上.rsf');
+    const answer = new Dialogs().chooseVersionHistory(true, undefined, [snapshot], file);
+    const whose = t('dialog.versionHistory.otherFile', { name: '売上.rsf' });
+    const saysWhose = (): boolean =>
+      [...panels()[0].querySelectorAll('.callout')].some(
+        (box) => box.textContent === whose && !box.closest('[hidden]'),
+      );
+    const canUse = (key: string): boolean => !buttons(key)[0].disabled;
+    for (const isShown of [true, false, true]) {
+      file.change({ isShown });
+      expect(saysWhose()).toBe(!isShown);
+      expect(canUse('dialog.versionHistory.restore')).toBe(isShown);
+      expect(canUse('dialog.versionHistory.ok')).toBe(isShown);
+      expect(canUse('dialog.versionHistory.preview')).toBe(true);
+    }
+    buttons('dialog.versionHistory.ok')[0].click();
+    await expect(answer).resolves.toMatchObject({ kind: 'save' });
+  });
+
+  it('gives way to the history of the file that is shown now', async () => {
+    const dialogs = new Dialogs();
+    const file = panelFile();
+    const first = dialogs.chooseVersionHistory(true, undefined, [snapshot], file);
+    file.change({ isShown: false });
+    const second = dialogs.chooseVersionHistory(true, undefined, [], panelFile());
+    await expect(first).resolves.toBeNull();
+    expect(panels()).toHaveLength(1);
+    expect(panels()[0].textContent).toContain(t('dialog.versionHistory.countNone'));
+
+    // Asked for again, the open one is the answer.
+    await expect(dialogs.chooseVersionHistory(true, undefined, [], panelFile())).resolves.toBeNull();
+    expect(panels()).toHaveLength(1);
+    buttons('dialog.versionHistory.ok')[0].click();
+    await expect(second).resolves.toMatchObject({ kind: 'save' });
+  });
+
+  it('closes with its file, and leaves the keyboard where it is', async () => {
+    const grid = document.createElement('button');
+    const tabBar = document.createElement('button');
+    document.body.append(grid, tabBar);
+    grid.focus();
+    const file = panelFile();
+    const answer = new Dialogs().chooseVersionHistory(true, undefined, [snapshot], file);
+    tabBar.focus();
+    file.change({ isGone: true });
+    await expect(answer).resolves.toBeNull();
+    expect(panels()).toHaveLength(0);
+    expect(document.activeElement).toBe(tabBar);
+    grid.remove();
+    tabBar.remove();
   });
 });

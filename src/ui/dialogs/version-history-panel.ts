@@ -8,7 +8,7 @@
 import { History, Lock } from 'lucide';
 import type { VersionHistoryChoice } from '../../app/commands';
 import { formatDateTime, t } from '../../app/i18n';
-import type { FileProtection } from '../../app/ports/ui-port';
+import type { PanelFile } from '../../app/ports/ui-port';
 import { DEFAULT_HISTORY_SNAPSHOT_LIMIT, MAX_RSF_HISTORY_SNAPSHOTS } from '../../core/rsf/codec';
 import type { RsfHistorySnapshot } from '../../core/rsf/history';
 import { callout } from '../callout';
@@ -23,6 +23,9 @@ import { textButton } from '../components/button';
 
 type CapMode = 'default' | 'custom' | 'unlimited';
 
+/** The panel that is open: the file it is about, and what closes it. */
+let openPanel: { file: PanelFile; close: () => void } | null = null;
+
 /**
  * Apply Settings closes the panel with `{ kind: 'save' }`; Restore closes it
  * with `{ kind: 'restore' }` at once, and the caller confirms and performs
@@ -32,25 +35,57 @@ type CapMode = 'default' | 'custom' | 'unlimited';
  * anything; clearing kept versions is the separate, confirmed
  * `sheet.clearVersionHistory`. A protected file's versions can be previewed
  * but not restored, until protection is turned off here or anywhere else.
+ *
+ * The panel stays open while another file is shown, but then only previews:
+ * what it changes is never a file that is out of sight. It closes when its
+ * file is gone, and gives way when the history of the other file is asked for.
  */
 export function chooseVersionHistoryPanel(
   current: boolean,
   maxOverride: number | null | undefined,
   history: readonly RsfHistorySnapshot[],
-  protection: FileProtection,
+  file: PanelFile,
 ): Promise<VersionHistoryChoice | null> {
+  if (openPanel && !openPanel.file.isShown()) {
+    openPanel.close();
+  }
   let dispose = (): void => {};
   const closed = openSidePanel<VersionHistoryChoice | null>(
     { title: t('dialog.versionHistory.title'), icon: History, fallback: null, key: 'sheet.versionHistory' },
-    (body, buttons, apply) => {
+    (body, buttons, apply, close) => {
       const checkbox = el('input', {
         attrs: { type: 'checkbox', 'data-autofocus': 'true' },
       }) as HTMLInputElement;
       checkbox.checked = current;
       const cap = capChoices(maxOverride);
-      const versions = versionList(history, protection, (index) => apply({ kind: 'restore', index }));
-      dispose = protection.onChange(versions.follow);
+      const versions = versionList(history, file, (index) => apply({ kind: 'restore', index }));
+      const otherFile = el('div');
+      const save = dialogButton(t('dialog.versionHistory.ok'), true, false, () =>
+        apply({ kind: 'save', enabled: checkbox.checked, maxOverride: cap.read() }),
+      );
+      const follow = (): void => {
+        if (file.isGone()) {
+          close();
+          return;
+        }
+        otherFile.hidden = file.isShown();
+        const note = tFormatted('dialog.versionHistory.otherFile', { name: file.name() });
+        otherFile.replaceChildren(callout('info', note));
+        save.disabled = !file.isShown();
+        versions.follow();
+      };
+      follow();
+      const stop = file.onChange(follow);
+      const own = { file, close };
+      openPanel = own;
+      dispose = () => {
+        stop();
+        if (openPanel === own) {
+          openPanel = null;
+        }
+      };
       body.append(
+        otherFile,
         formSection(null, [
           formCheck(checkbox, t('dialog.versionHistory.label')),
           el('p', { className: 'dialog-note', text: t('dialog.versionHistory.note') }),
@@ -59,11 +94,7 @@ export function chooseVersionHistoryPanel(
         formSection(t('dialog.versionHistory.keep'), [cap.element]),
         versions.element,
       );
-      buttons.append(
-        dialogButton(t('dialog.versionHistory.ok'), true, false, () =>
-          apply({ kind: 'save', enabled: checkbox.checked, maxOverride: cap.read() }),
-        ),
-      );
+      buttons.append(save);
     },
   );
   return closed.finally(() => dispose());
@@ -129,11 +160,11 @@ function capChoices(maxOverride: number | null | undefined): {
 /**
  * The kept versions, newest first, each with Preview and Restore. `index`
  * still refers to the caller's oldest-first `history`. `follow` turns Restore
- * on or off with the protection of the file, and says why it is off.
+ * on or off with the file, and says when its protection turns it off.
  */
 function versionList(
   history: readonly RsfHistorySnapshot[],
-  protection: FileProtection,
+  file: PanelFile,
   restore: (index: number) => void,
 ): { element: HTMLElement; follow: () => void } {
   if (history.length === 0) {
@@ -171,7 +202,7 @@ function versionList(
   const unprotect = textButton({
     label: t('menu.file.unprotectBook'),
     onClick: () => {
-      protection.turnOff();
+      file.unprotect();
       // This button is gone now. The list takes the keyboard rather than a Restore, which a held Enter would press.
       list.focus();
     },
@@ -181,15 +212,14 @@ function versionList(
     el('div', { className: 'button-row' }, [unprotect]),
   ];
   const follow = (): void => {
-    const isOn = protection.isOn();
+    const isProtected = file.isProtected();
     for (const part of blocked) {
-      part.hidden = !isOn;
+      part.hidden = !isProtected;
     }
     for (const button of restoreButtons) {
-      button.disabled = isOn;
+      button.disabled = isProtected || !file.isShown();
     }
   };
-  follow();
   const element = formSection(t('dialog.versionHistory.versions'), [
     el('p', { className: 'dialog-note', text: t('dialog.versionHistory.count', { n: history.length }) }),
     ...blocked,

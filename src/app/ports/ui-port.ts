@@ -114,11 +114,16 @@ export type HelpSection = 'about' | 'shortcuts' | 'gettingStarted' | 'jsonTable'
 /** A file format that has no place for a workbook's timezone and display language: an `.xlsx` file, or a text file. */
 export type FormatWithoutSettings = 'xlsx' | 'text';
 
-/** Whether a file is protected, for a panel that stays open while that can change. */
-export interface FileProtection {
-  isOn(): boolean;
-  turnOff(): void;
-  /** Call `listener` after it may have changed; returns the function that stops it. */
+/** The file a panel is about, for a panel that stays open while the file changes or another one is shown. */
+export interface PanelFile {
+  name(): string;
+  /** Whether it is the file on the screen. */
+  isShown(): boolean;
+  /** Whether it was closed, or read again as another document. */
+  isGone(): boolean;
+  isProtected(): boolean;
+  unprotect(): void;
+  /** Call `listener` after any of these may have changed; returns the function that stops it. */
   onChange(listener: () => void): () => void;
 }
 
@@ -692,15 +697,16 @@ interface PanelsPort {
    * explicit number), and the recorded snapshots themselves (oldest first) so
    * one can be restored. Resolves `{ kind: 'save', ... }` when the enabled
    * checkbox / cap setting is confirmed, `{ kind: 'restore', index }` when a
-   * snapshot's Restore action is chosen, or null when cancelled (nothing
-   * changes). Restore cannot be chosen while `protection` is on. Never deletes
+   * snapshot's Restore action is chosen, or null when cancelled or when
+   * `file` is gone (nothing changes). Nothing can be chosen while another file
+   * is shown, and Restore cannot be while `file` is protected. Never deletes
    * anything — clearing is `sheet.clearVersionHistory`.
    */
   chooseVersionHistory(
     current: boolean,
     maxOverride: number | null | undefined,
     history: readonly RsfHistorySnapshot[],
-    protection: FileProtection,
+    file: PanelFile,
   ): Promise<VersionHistoryChoice | null>;
 }
 

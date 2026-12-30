@@ -114,6 +114,14 @@ export type HelpSection = 'about' | 'shortcuts' | 'gettingStarted' | 'jsonTable'
 /** A file format that has no place for a workbook's timezone and display language: an `.xlsx` file, or a text file. */
 export type FormatWithoutSettings = 'xlsx' | 'text';
 
+/** Whether a file is protected, for a panel that stays open while that can change. */
+export interface FileProtection {
+  isOn(): boolean;
+  turnOff(): void;
+  /** Call `listener` after it may have changed; returns the function that stops it. */
+  onChange(listener: () => void): () => void;
+}
+
 /** One row of the File > Open Recent… list (see `chooseRecentFile`). */
 export interface RecentFileChoice {
   id: string;
@@ -685,12 +693,14 @@ interface PanelsPort {
    * one can be restored. Resolves `{ kind: 'save', ... }` when the enabled
    * checkbox / cap setting is confirmed, `{ kind: 'restore', index }` when a
    * snapshot's Restore action is chosen, or null when cancelled (nothing
-   * changes). Never deletes anything — clearing is `sheet.clearVersionHistory`.
+   * changes). Restore cannot be chosen while `protection` is on. Never deletes
+   * anything — clearing is `sheet.clearVersionHistory`.
    */
   chooseVersionHistory(
     current: boolean,
     maxOverride: number | null | undefined,
     history: readonly RsfHistorySnapshot[],
+    protection: FileProtection,
   ): Promise<VersionHistoryChoice | null>;
 }
 

@@ -11,6 +11,7 @@ import { parseJsonWorkbook } from '../../../src/core/interchange/json-import';
 import { RsfHistorySnapshot } from '../../../src/core/rsf/history';
 import { Dialogs } from '../../../src/ui/dialogs';
 import { shimDialogElement } from '../../support/dialog-shim';
+import { fileProtection } from '../../support/file-protection';
 
 const locale = getLocale();
 beforeEach(() => setLocale('en'));
@@ -314,9 +315,13 @@ describe('JSON That Opens as a Table panel', () => {
 
 describe('File Version History panel', () => {
   const snapshot = new RsfHistorySnapshot(Date.UTC(2026, 0, 1), {});
+  /** The buttons called `key` in the open panel, newest version first. */
+  const buttons = (key: string): HTMLButtonElement[] =>
+    [...panels()[0].querySelectorAll('button')].filter((b) => b.textContent === t(key));
+  const restoreButtons = (): HTMLButtonElement[] => buttons('dialog.versionHistory.restore');
 
   it('answers with the settings on Apply Settings and closes', async () => {
-    const result = new Dialogs().chooseVersionHistory(false, undefined, [snapshot]);
+    const result = new Dialogs().chooseVersionHistory(false, undefined, [snapshot], fileProtection());
     const panel = panels()[0];
     const checkbox = panel.querySelector<HTMLInputElement>('.form-check input[type="checkbox"]')!;
     checkbox.checked = true;
@@ -331,16 +336,50 @@ describe('File Version History panel', () => {
 
   it('answers a version’s Restore with its index, and × with nothing', async () => {
     const dialogs = new Dialogs();
-    const restored = dialogs.chooseVersionHistory(true, undefined, [snapshot, new RsfHistorySnapshot(2, {})]);
+    const history = [snapshot, new RsfHistorySnapshot(2, {})];
+    const restored = dialogs.chooseVersionHistory(true, undefined, history, fileProtection());
     // Newest first: the first Restore is the second (index 1) version.
-    const restore = Array.from(
-      document.querySelectorAll<HTMLButtonElement>('.version-history-entry-actions button'),
-    ).filter((b) => b.textContent === t('dialog.versionHistory.restore'))[0];
-    restore.click();
+    restoreButtons()[0].click();
     await expect(restored).resolves.toEqual({ kind: 'restore', index: 1 });
 
-    const closed = dialogs.chooseVersionHistory(true, undefined, []);
+    const closed = dialogs.chooseVersionHistory(true, undefined, [], fileProtection());
     panels()[0].querySelector<HTMLButtonElement>('.side-panel-close-btn')!.click();
     await expect(closed).resolves.toBeNull();
+  });
+
+  it('follows the protection of the file: its versions can be previewed, but not restored', () => {
+    const protection = fileProtection(true);
+    const history = [snapshot, new RsfHistorySnapshot(2, {})];
+    void new Dialogs().chooseVersionHistory(true, undefined, history, protection);
+    const reason = [...panels()[0].querySelectorAll<HTMLElement>('.callout')].find(
+      (box) => box.textContent === t('dialog.versionHistory.protected'),
+    )!;
+    const unprotect = buttons('menu.file.unprotectBook')[0];
+    for (const isOn of [true, false, true]) {
+      protection.turnTo(isOn);
+      expect(restoreButtons().map((b) => b.disabled)).toEqual([isOn, isOn]);
+      expect(buttons('dialog.versionHistory.preview').map((b) => b.disabled)).toEqual([false, false]);
+      expect(reason.hidden).toBe(!isOn);
+      expect(unprotect.closest('[hidden]') === null).toBe(isOn);
+    }
+  });
+
+  it('turns the protection off where it says why, and hands the keyboard to the versions', async () => {
+    const protection = fileProtection(true);
+    const restored = new Dialogs().chooseVersionHistory(true, undefined, [snapshot], protection);
+    const unprotect = buttons('menu.file.unprotectBook')[0];
+    unprotect.focus();
+    unprotect.click();
+    expect(protection.isOn()).toBe(false);
+    expect(document.activeElement).toBe(panels()[0].querySelector('.entry-list'));
+    restoreButtons()[0].click();
+    await expect(restored).resolves.toEqual({ kind: 'restore', index: 0 });
+  });
+
+  it('says nothing about the protection when there is no version to restore', () => {
+    void new Dialogs().chooseVersionHistory(true, undefined, [], fileProtection(true));
+    expect(panels()[0].textContent).toContain(t('dialog.versionHistory.countNone'));
+    expect(panels()[0].textContent).not.toContain(t('dialog.versionHistory.protected'));
+    expect(buttons('menu.file.unprotectBook')).toEqual([]);
   });
 });

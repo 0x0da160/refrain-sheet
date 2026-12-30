@@ -71,7 +71,11 @@ turns the question on again.
   undoable**. The file keeps its content until the next save. The panel stays
   open beside the sheet, so a save can add a snapshot and drop others while
   it shows: Restore takes the snapshot that was picked, also when the file no
-  longer has it.
+  longer has it. Restore cannot be chosen while the file is
+  [protected](../ui/editing-and-ime.md#editing-a-protected-file). The panel
+  says so, has an Unprotect File button, and follows the protection while it
+  is open. Preview and the history settings do not change the content, so they
+  stay available.
 - **Preview** opens a snapshot's content full-screen in the same real,
   virtualized grid and worksheet-tab strip the live app itself uses —
   evaluated values, every worksheet, no row/column cap — so it can be
@@ -90,7 +94,8 @@ turns the question on again.
 
 **File > This File > Clear Version History…** deletes every recorded snapshot for the
 current file, with a confirmation, since it can't be undone. The file still
-has them until it is saved.
+has them until it is saved. While the file is protected and has snapshots, the
+command is disabled and says why.
 
 Only an `.rsf` file has a place for snapshots. For any other file both
 commands are disabled and say why.

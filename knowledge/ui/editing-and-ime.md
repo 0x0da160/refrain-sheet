@@ -84,6 +84,9 @@ Nothing about protection is a modal dialog any more:
   that needs the file converted to RSF, Reopen as) asks the same way through
   `NotifyPort.requestEditing`; the next Enter makes it. A newer refusal
   replaces an older one.
+- **Restoring a version and Clear Version History** cannot be chosen while the
+  file is protected, since neither can be undone
+  (see [version-history-and-snapshots.md](../domains/version-history-and-snapshots.md)).
 
 "Protect" is the file's term (protected, Unprotect File, Start Editing);
 "lock" is used only for a worksheet's lock (Sheet > Lock Sheet), which still

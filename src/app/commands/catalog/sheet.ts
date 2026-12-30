@@ -9,7 +9,7 @@ import type { MarkdownTableEdit } from '../../../core/markdown/table-edit';
 import type { RsfDocument } from '../../../core/rsf/document';
 import type { RsfHistorySnapshot } from '../../../core/rsf/history';
 import { formatDateTime, t } from '../../i18n';
-import type { FormatWithoutSettings } from '../../ports/ui-port';
+import type { FileProtection, FormatWithoutSettings } from '../../ports/ui-port';
 import type { Tab } from '../../state';
 import { tableFormatOf } from '../../table-format';
 import { clearPivotLinks } from '../../state/pivot-links';
@@ -152,11 +152,25 @@ function versionsBlocked(tab: Tab): string | null {
 /** A command on the versions of the active tab's file. */
 function forVersions(
   run: (ctx: CommandContext, tab: Tab, doc: RsfDocument) => unknown,
-  enabled?: (doc: RsfDocument) => boolean,
+  enabled?: (doc: RsfDocument, tab: Tab) => boolean,
 ): CommandSpec {
   return {
-    ...forWorkbook(run, (doc, tab) => versionsBlocked(tab) === null && (enabled?.(doc) ?? true)),
+    ...forWorkbook(run, (doc, tab) => versionsBlocked(tab) === null && (enabled?.(doc, tab) ?? true)),
     disabledReason: ({ tab }) => tab && versionsBlocked(tab),
+  };
+}
+
+/** The protection of `tab`'s file, as the version history panel follows it. */
+function protectionOf({ state }: CommandContext, tab: Tab): FileProtection {
+  return {
+    isOn: () => tab.readOnly,
+    turnOff: () => state.setReadOnly(tab, false),
+    onChange: (listener) =>
+      state.subscribe((event) => {
+        if (event === 'tabs') {
+          listener();
+        }
+      }),
   };
 }
 
@@ -165,7 +179,12 @@ async function versionHistory(ctx: CommandContext, tab: Tab, doc: RsfDocument): 
   // The panel stays open beside the sheet, so a save can change the list
   // before a version is picked: what is picked is one of those it shows.
   const { history } = doc;
-  const choice = await ctx.ui.chooseVersionHistory(doc.historyEnabled, doc.historyMaxOverride, history);
+  const choice = await ctx.ui.chooseVersionHistory(
+    doc.historyEnabled,
+    doc.historyMaxOverride,
+    history,
+    protectionOf(ctx, tab),
+  );
   if (!choice) {
     return;
   }
@@ -202,6 +221,9 @@ async function restoreVersion(
   doc: RsfDocument,
   snapshot: RsfHistorySnapshot,
 ): Promise<void> {
+  if (tab.readOnly) {
+    return;
+  }
   const when = formatDateTime(snapshot.timestamp);
   const ok = await ctx.ui.confirm(
     t('dialog.restoreVersion.title'),
@@ -229,8 +251,11 @@ async function restoreVersion(
   }
 }
 
-async function clearVersionHistory(ctx: CommandContext, _tab: Tab, doc: RsfDocument): Promise<void> {
-  if (doc.history.length === 0) {
+/** Whether there are versions to delete, and the file is not protected. */
+const canClearVersions = (doc: RsfDocument, tab: Tab): boolean => doc.history.length > 0 && !tab.readOnly;
+
+async function clearVersionHistory(ctx: CommandContext, tab: Tab, doc: RsfDocument): Promise<void> {
+  if (!canClearVersions(doc, tab)) {
     return;
   }
   const ok = await ctx.ui.confirm(
@@ -374,7 +399,14 @@ export const SHEET_COMMANDS = {
   'sheet.timezone': forWorkbook(chooseTimezone),
   'sheet.displayLanguage': forWorkbook(chooseDisplayLanguage),
   'sheet.versionHistory': forVersions(versionHistory),
-  'sheet.clearVersionHistory': forVersions(clearVersionHistory, (doc) => doc.history.length > 0),
+  'sheet.clearVersionHistory': {
+    ...forVersions(clearVersionHistory, canClearVersions),
+    // Without versions there is nothing to delete, protected or not.
+    disabledReason: ({ tab }) =>
+      tab &&
+      (versionsBlocked(tab) ??
+        (workbookOf(tab.doc)?.history.length ? t('menu.versionHistory.protectedTooltip') : null)),
+  },
   'sheet.exportCsv': withTab(
     (ctx, tab) => ctx.commands.exportCsv(tab),
     // A CSV file is already one; a TSV or JSONL file is not.

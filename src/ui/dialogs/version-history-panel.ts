@@ -5,11 +5,13 @@
  * something, how many it keeps, and the kept versions, newest first, each
  * with Preview and Restore.
  */
-import { History } from 'lucide';
+import { History, Lock } from 'lucide';
 import type { VersionHistoryChoice } from '../../app/commands';
 import { formatDateTime, t } from '../../app/i18n';
+import type { FileProtection } from '../../app/ports/ui-port';
 import { DEFAULT_HISTORY_SNAPSHOT_LIMIT, MAX_RSF_HISTORY_SNAPSHOTS } from '../../core/rsf/codec';
 import type { RsfHistorySnapshot } from '../../core/rsf/history';
+import { callout } from '../callout';
 import { el } from '../dom';
 import { tFormatted } from '../formatted-text';
 import { formCheck, formSection } from './form-layout';
@@ -28,14 +30,17 @@ type CapMode = 'default' | 'custom' | 'unlimited';
  * or Escape resolves null: nothing changes. Preview opens the version
  * read-only on top and leaves the panel as it is. The panel never deletes
  * anything; clearing kept versions is the separate, confirmed
- * `sheet.clearVersionHistory`.
+ * `sheet.clearVersionHistory`. A protected file's versions can be previewed
+ * but not restored, until protection is turned off here or anywhere else.
  */
 export function chooseVersionHistoryPanel(
   current: boolean,
   maxOverride: number | null | undefined,
   history: readonly RsfHistorySnapshot[],
+  protection: FileProtection,
 ): Promise<VersionHistoryChoice | null> {
-  return openSidePanel<VersionHistoryChoice | null>(
+  let dispose = (): void => {};
+  const closed = openSidePanel<VersionHistoryChoice | null>(
     { title: t('dialog.versionHistory.title'), icon: History, fallback: null, key: 'sheet.versionHistory' },
     (body, buttons, apply) => {
       const checkbox = el('input', {
@@ -43,6 +48,8 @@ export function chooseVersionHistoryPanel(
       }) as HTMLInputElement;
       checkbox.checked = current;
       const cap = capChoices(maxOverride);
+      const versions = versionList(history, protection, (index) => apply({ kind: 'restore', index }));
+      dispose = protection.onChange(versions.follow);
       body.append(
         formSection(null, [
           formCheck(checkbox, t('dialog.versionHistory.label')),
@@ -50,7 +57,7 @@ export function chooseVersionHistoryPanel(
           helpDetails(tFormatted('dialog.versionHistory.help')),
         ]),
         formSection(t('dialog.versionHistory.keep'), [cap.element]),
-        versionList(history, (index) => apply({ kind: 'restore', index })),
+        versions.element,
       );
       buttons.append(
         dialogButton(t('dialog.versionHistory.ok'), true, false, () =>
@@ -59,6 +66,7 @@ export function chooseVersionHistoryPanel(
       );
     },
   );
+  return closed.finally(() => dispose());
 }
 
 /** The kept-versions cap: default / an explicit number / as many as a file can have. */
@@ -120,18 +128,28 @@ function capChoices(maxOverride: number | null | undefined): {
 
 /**
  * The kept versions, newest first, each with Preview and Restore. `index`
- * still refers to the caller's oldest-first `history`.
+ * still refers to the caller's oldest-first `history`. `follow` turns Restore
+ * on or off with the protection of the file, and says why it is off.
  */
-function versionList(history: readonly RsfHistorySnapshot[], restore: (index: number) => void): HTMLElement {
+function versionList(
+  history: readonly RsfHistorySnapshot[],
+  protection: FileProtection,
+  restore: (index: number) => void,
+): { element: HTMLElement; follow: () => void } {
   if (history.length === 0) {
-    return formSection(t('dialog.versionHistory.versions'), [
-      emptyState(t('dialog.versionHistory.countNone')),
-    ]);
+    const none = emptyState(t('dialog.versionHistory.countNone'));
+    return { element: formSection(t('dialog.versionHistory.versions'), [none]), follow: () => {} };
   }
-  const list = el('ul', { className: 'entry-list' });
+  const list = el('ul', { className: 'entry-list', attrs: { tabindex: '-1' } });
+  const restoreButtons: HTMLButtonElement[] = [];
   for (let index = history.length - 1; index >= 0; index--) {
     const snapshot = history[index];
     const previous = index > 0 ? history[index - 1] : null;
+    const restoreButton = textButton({
+      label: t('dialog.versionHistory.restore'),
+      onClick: () => restore(index),
+    });
+    restoreButtons.push(restoreButton);
     list.append(
       el('li', { className: 'entry-row' }, [
         el('span', { className: 'entry-row-text', text: formatDateTime(snapshot.timestamp) }),
@@ -145,13 +163,37 @@ function versionList(history: readonly RsfHistorySnapshot[], restore: (index: nu
                 previous ? { snapshot: previous, when: formatDateTime(previous.timestamp) } : null,
               ),
           }),
-          textButton({ label: t('dialog.versionHistory.restore'), onClick: () => restore(index) }),
+          restoreButton,
         ]),
       ]),
     );
   }
-  return formSection(t('dialog.versionHistory.versions'), [
+  const unprotect = textButton({
+    label: t('menu.file.unprotectBook'),
+    onClick: () => {
+      protection.turnOff();
+      // This button is gone now. The list takes the keyboard rather than a Restore, which a held Enter would press.
+      list.focus();
+    },
+  });
+  const blocked = [
+    callout('info', t('dialog.versionHistory.protected'), Lock),
+    el('div', { className: 'button-row' }, [unprotect]),
+  ];
+  const follow = (): void => {
+    const isOn = protection.isOn();
+    for (const part of blocked) {
+      part.hidden = !isOn;
+    }
+    for (const button of restoreButtons) {
+      button.disabled = isOn;
+    }
+  };
+  follow();
+  const element = formSection(t('dialog.versionHistory.versions'), [
     el('p', { className: 'dialog-note', text: t('dialog.versionHistory.count', { n: history.length }) }),
+    ...blocked,
     list,
   ]);
+  return { element, follow };
 }

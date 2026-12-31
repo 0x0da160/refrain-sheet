@@ -26,8 +26,10 @@ export interface EncodedTable {
   mimeType: string | undefined;
   /** Cells written with numeric character references. */
   ncrReports: NcrCellReport[];
-  /** The document the written file is, for the tab to go on with. */
-  reread: () => SavedTable;
+  /** What is written: the document as it was when the save began. */
+  written: LosslessDocument;
+  /** The document the written file is, for the tab to go on with (`savedDocument` says what `now` is). */
+  reread: (now: LosslessDocument | null) => SavedTable;
 }
 
 /**
@@ -44,10 +46,12 @@ export function encodeTable(
   options: SaveOptions,
 ): EncodedTable | null | Promise<EncodedTable | null> {
   const mimeType = tableMimeType(tab);
+  // The tab can be edited until its file is written, which `written` is not.
+  const written = doc.copy();
   if (tableFormatOf(tab) === 'jsonl' && doc.jsonl === null) {
-    return encodeNewJsonl(ui, tab, doc, mimeType);
+    return encodeNewJsonl(ui, tab, written, mimeType);
   }
-  const result = serializeTable(ui, tab, doc, options, false);
+  const result = serializeTable(ui, tab, written, options, false);
   if (result === null) {
     return null;
   }
@@ -56,17 +60,18 @@ export function encodeTable(
     bytes,
     mimeType,
     ncrReports,
-    reread: () => savedDocument(doc, bytes, options),
+    written,
+    reread: (now) => savedDocument(written, bytes, options, now),
   });
   if (result.ok) {
     const file = encoded(result.bytes, result.ncrReplacements);
-    const typeChanges = doc.listJsonlTypeChanges();
+    const typeChanges = written.listJsonlTypeChanges();
     return typeChanges.length === 0
       ? file
       : ui.confirmJsonlTypeChange(typeChanges).then((proceed) => (proceed ? file : null));
   }
   return ui.confirmUnrepresentable(t(`encoding.${encoding}`), result.unrepresentable).then((proceed) => {
-    const replaced = proceed ? serializeTable(ui, tab, doc, options, true) : null;
+    const replaced = proceed ? serializeTable(ui, tab, written, options, true) : null;
     if (replaced !== null && !replaced.ok) {
       ui.notify(t('notify.saveFailedUnrepresentable', { name: tab.name }), 'error');
       return null;
@@ -98,7 +103,7 @@ function encodeNewJsonl(
     }
     return { doc: read.doc, goesOn: false };
   };
-  return { bytes, mimeType, ncrReports: [], reread };
+  return { bytes, mimeType, ncrReports: [], written: doc, reread };
 }
 
 /**

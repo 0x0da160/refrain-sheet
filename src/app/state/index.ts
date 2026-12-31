@@ -466,9 +466,12 @@ export class AppState {
     replaceDocument(this, tab, doc);
   }
 
-  /** The tab's CSV-kind table was saved: go on with `next`, saying what the save rewrote (`rewrote`). */
-  tableSaved(tab: Tab, next: SavedTable, rewrote: Tab['savedEdits']): void {
-    goOnAfterSave(this, tab, next, rewrote);
+  /**
+   * The tab's CSV-kind table was saved: go on with `next`, saying what the save rewrote (`rewrote`).
+   * `done` is for a tab that was edited meanwhile (`goOnAfterSave`).
+   */
+  tableSaved(tab: Tab, next: SavedTable, rewrote: Tab['savedEdits'], done?: readonly HistoryEntry[]): void {
+    goOnAfterSave(this, tab, next, rewrote, done);
   }
 
   /** Mark an RSF tab saved. */

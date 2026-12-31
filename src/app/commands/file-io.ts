@@ -144,9 +144,9 @@ export class FileIoCommands {
       }
     }
 
-    const { doc } = tab;
     const isUnchanged = unchangedFromNow(tab);
-    const encoding = encodeTable(this.ui, tab, doc, options);
+    const goesOnWith = this.goesOnWithTable(tab, tab.doc, options);
+    const encoding = encodeTable(this.ui, tab, tab.doc, options);
     const encoded = encoding instanceof Promise ? await encoding : encoding;
     if (encoded === null) {
       return 'stopped';
@@ -163,19 +163,26 @@ export class FileIoCommands {
       bytes: encoded.bytes,
       isUnchanged,
       replaced: encoded.ncrReports,
-      goOn: this.goesOnWithTable(tab, doc, encoded, options),
+      ...goesOnWith(encoded),
     });
   }
 
-  /** Makes the bytes of `encoded`, the table `doc` as it is saved, what the tab is compared with. */
+  /** For a save of the table `doc` that begins now: makes the file it writes what the tab is compared with. */
   private goesOnWithTable(
     tab: Tab,
     doc: LosslessDocument,
-    encoded: EncodedTable,
     options: SaveOptions,
-  ): SavedContent['goOn'] {
-    return (isRewritten) =>
-      this.state.tableSaved(tab, encoded.reread(), isRewritten ? editsToSave(doc, options) : null);
+  ): (encoded: EncodedTable) => Pick<SavedContent, 'goOn' | 'goOnEdited'> {
+    const done = [...tab.history.entries];
+    return ({ written, reread }) => ({
+      goOn: (isRewritten) =>
+        this.state.tableSaved(tab, reread(null), isRewritten ? editsToSave(written, options) : null),
+      goOnEdited: () => {
+        // Rows or columns inserted into a new table make another document, which nothing leads to from the file.
+        const next = tab.doc === doc ? reread(doc) : null;
+        return next?.goesOn ? () => this.state.tableSaved(tab, next, null, done) : null;
+      },
+    });
   }
 
   /**
@@ -213,16 +220,21 @@ export class FileIoCommands {
     return writeTabFile(this, tab, target, {
       bytes,
       isUnchanged,
-      goOn: this.goesOnWithText(tab, () => written(bytes)),
+      ...this.goesOnWithText(tab, () => written(bytes)),
     });
   }
 
   /** Makes the text file `written` what the tab is compared with. */
-  private goesOnWithText(tab: Tab, written: () => TextFileFormat): SavedContent['goOn'] {
-    return () => {
+  private goesOnWithText(tab: Tab, written: () => TextFileFormat): Pick<SavedContent, 'goOn' | 'goOnEdited'> {
+    const goOnEdited = (): void => {
+      tab.textFile = written();
+      this.state.emit('doc');
+    };
+    const goOn = (): void => {
       tab.textFile = written();
       this.state.markTabSaved(tab);
     };
+    return { goOn, goOnEdited: () => goOnEdited };
   }
 
   /** Asks before characters the encoding cannot hold are written as references. */
@@ -357,20 +369,20 @@ export class FileIoCommands {
         return null;
       }
       const bytes = encode();
-      return { bytes, mimeType: 'text/plain', goOn: this.goesOnWithText(tab, () => written(bytes)) };
+      return { bytes, mimeType: 'text/plain', ...this.goesOnWithText(tab, () => written(bytes)) };
     }
     if (isWorkbook(tab.doc)) {
       const bytes = await encodeRsfTabBytes(this.ui, tab);
       const goOn = (): void => this.state.markTabSaved(tab);
       return bytes === null ? null : { bytes, mimeType: 'application/octet-stream', goOn };
     }
-    const { doc } = tab;
-    const encoded = await encodeTable(this.ui, tab, doc, KEEP_SAVE_OPTIONS);
+    const goesOnWith = this.goesOnWithTable(tab, tab.doc, KEEP_SAVE_OPTIONS);
+    const encoded = await encodeTable(this.ui, tab, tab.doc, KEEP_SAVE_OPTIONS);
     return (
       encoded && {
         bytes: encoded.bytes,
         mimeType: encoded.mimeType ?? 'text/csv',
-        goOn: this.goesOnWithTable(tab, doc, encoded, KEEP_SAVE_OPTIONS),
+        ...goesOnWith(encoded),
       }
     );
   }

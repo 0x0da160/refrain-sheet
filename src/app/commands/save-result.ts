@@ -31,6 +31,11 @@ export interface SavedContent {
    * that kept the bytes of all that was not changed, which the user is told (design system D-68).
    */
   goOn: (isRewritten: boolean) => void;
+  /**
+   * What does the same for a tab that was changed meanwhile, so that only these changes are left to save.
+   * Null, or left out, when they cannot be told from the changes that were written: then all of them are left.
+   */
+  goOnEdited?: () => (() => void) | null;
   /** The cells some of whose characters were written as references, which the user is told. */
   replaced?: NcrCellReport[];
 }
@@ -50,7 +55,7 @@ export async function settleSave(
   { state, ui }: SettleDeps,
   tab: Tab,
   to: SavedTo,
-  { bytes, isUnchanged, goOn, replaced = [] }: SavedContent,
+  { bytes, isUnchanged, goOn, goOnEdited, replaced = [] }: SavedContent,
 ): Promise<SaveResult> {
   const isDownload = to.mode === 'download';
   // The file the tab is saved to, if it has one, is as it was, whatever made this save a download.
@@ -75,20 +80,24 @@ export async function settleSave(
   if (isInstead) {
     return 'downloaded';
   }
-  const hasAll = isUnchanged();
-  // A download the tab was edited during is not what the tab goes on with, so it changes nothing here.
-  tab.isUnconfirmed = isDownload && (hasAll || tab.isUnconfirmed);
-  if (!hasAll) {
+  const goesOn = isUnchanged() ? goOn : goOnEdited?.();
+  if (!goesOn) {
+    // Its changes stay compared with what they were, which is in no file once another was written over it.
+    if (!isDownload) {
+      tab.isUnconfirmed = false;
+      tab.doc.markUnsaved();
+    }
     state.emit('doc'); // the file's name and size may be new
     return 'edited';
   }
+  tab.isUnconfirmed = isDownload;
   // The first save ends the exception for a new CSV file (#479): the file now
   // has bytes to keep, so rows are deleted byte for byte from here on, and
   // other structural edits go through the explicit conversion to RSF again.
   const isNew = tab.neverSaved;
   tab.neverSaved = false;
-  goOn(!isNew && !isDownload);
-  return 'saved';
+  goesOn(!isNew && !isDownload);
+  return tab.doc.isDirty ? 'edited' : 'saved';
 }
 
 /**

@@ -134,7 +134,7 @@ export class LosslessDocument {
   private revision = 0;
 
   private readonly index: ParsedIndex;
-  private readonly rows: RowOverlay;
+  private rows: RowOverlay;
   private file: FileFacts | null = null;
   private readonly edits = new Map<string, string>();
   /** The bytes of the edits that have their own (see {@link CellEdit}). */
@@ -153,11 +153,15 @@ export class LosslessDocument {
    */
   private readonly noteRecords: number;
 
-  /** `source` holds the table bytes when the caller already has them, or the records of a JSONL file or a JSON array. */
+  /**
+   * `source` holds the table bytes when the caller already has them, or the records of a JSONL file or a JSON
+   * array, and `parsed` the index of the table bytes when it was made before.
+   */
   constructor(
     bytes: Uint8Array,
     interpretation: DocumentInterpretation,
     source: Uint8Array | JsonlTable = tableBytesOf(bytes, interpretation.encoding),
+    parsed?: ParsedIndex,
   ) {
     const jsonl = 'tableBytes' in source ? source : null;
     const tableBytes = 'tableBytes' in source ? source.tableBytes : source;
@@ -170,7 +174,7 @@ export class LosslessDocument {
     this.delimiter = interpretation.delimiter;
     const engine = getCsvEngine();
     this.engineName = engine.name;
-    this.index = engine.parseIndex(tableBytes, this.delimiter, this.tableEncoding === 'utf-8');
+    this.index = parsed ?? engine.parseIndex(tableBytes, this.delimiter, this.tableEncoding === 'utf-8');
     this.rows = new RowOverlay(this.index.records.length / RECORD_STRIDE);
     this.bomLength = jsonl ? (this.hasBom ? 3 : 0) : this.index.bomLength;
     let maxFields = 0;
@@ -180,7 +184,12 @@ export class LosslessDocument {
     }
     this.allColumnCount = maxFields;
     this.noteRecords = jsonl ? 0 : countLeadingNoteRows(tableBytes, this.index);
-    this.problems = new TableProblems(this.index, this.rows, this.noteRecords);
+    this.problems = this.findProblems();
+  }
+
+  private findProblems(): TableProblems {
+    const first = this.file === null ? this.noteRecords : this.rows.recordOfFileRow(this.file.notes);
+    return new TableProblems(this.index, this.rows, first);
   }
 
   static fromBytes(bytes: Uint8Array, interpretation?: Partial<DocumentInterpretation>): LosslessDocument {
@@ -230,10 +239,39 @@ export class LosslessDocument {
 
   /** This document with every row back, the ones an earlier save left out too, and the edits made in them. */
   withEveryRow(): LosslessDocument {
-    const all = new LosslessDocument(this.sourceBytes, this, this.jsonl ?? this.tableBytes);
+    const all = new LosslessDocument(this.sourceBytes, this, this.jsonl ?? this.tableBytes, this.index);
     this.edits.forEach((value, key) => all.edits.set(key, value));
     this.editBytes.forEach((bytes, key) => all.editBytes.set(key, bytes));
+    all.undecodableCache = this.undecodableCache;
     return all;
+  }
+
+  /** This document as it is now, which what is done to this one later does not change. What was read is shared. */
+  copy(): LosslessDocument {
+    const copy = this.withEveryRow();
+    copy.rows = this.rows.copy();
+    copy.file = this.file;
+    copy.isInNoFile = this.isInNoFile;
+    copy.problems = copy.findProblems();
+    copy.replaced = this.replaced;
+    copy.bytesHoldFrom = this.bytesHoldFrom;
+    return copy;
+  }
+
+  /**
+   * The cells that hold something else than in `before`, an earlier {@link copy} of this document, in all rows,
+   * deleted ones included: what each holds now, or null for the value the file has.
+   */
+  editsSince(before: LosslessDocument): Array<Omit<JsonlEdit, 'value'> & { value: string | null }> {
+    const keys = new Set([...before.edits.keys(), ...this.edits.keys()]);
+    return Array.from(keys).flatMap((key) => {
+      const [value, bytes] = [this.edits.get(key), this.editBytes.get(key)];
+      if (value === before.edits.get(key) && bytes === before.editBytes.get(key)) {
+        return [];
+      }
+      const [record, col] = key.split(',').map(Number);
+      return [{ record, col, value: value ?? null, bytes }];
+    });
   }
 
   /**
@@ -245,7 +283,7 @@ export class LosslessDocument {
     this.rows.markAbsent();
     const { bytes, lineEndings, hasFinalNewline, noteRecords: notes } = file;
     this.file = { bytes, lineEndings, hasFinalNewline, notes };
-    this.problems = new TableProblems(this.index, this.rows, this.rows.recordOfFileRow(notes));
+    this.problems = this.findProblems();
     this.rowsChanged();
   }
 

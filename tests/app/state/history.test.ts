@@ -95,6 +95,29 @@ describe('History', () => {
     expect(since()).toEqual([]);
   });
 
+  it('counts what was done and undone while the file was written as done since the save', () => {
+    const history = new History();
+    const entry = (label: string) => cellsEntry(label, [{ row: 0, col: 0, before: null, after: label }]);
+    const since = (): string[] =>
+      history.changesSinceSave.map(({ label, undone }) => (undone ? `-${label}` : label));
+    ['a', 'b', 'c'].map(entry).forEach((e) => history.push(e));
+    const done = [...history.entries]; // the save begins
+    history.undo();
+    history.undo();
+    history.push(entry('d'));
+    history.saved(done);
+    expect(since()).toEqual(['-c', '-b', 'd']);
+    expect(history.entries.map(({ label }) => label)).toEqual(['a', 'd']);
+    // Undone and done again as if the save had been over before.
+    history.undo();
+    expect(since()).toEqual(['-c', '-b']);
+    history.undo();
+    expect(since()).toEqual(['-c', '-b', '-a']);
+    history.redo();
+    history.redo();
+    expect(since()).toEqual(['-c', '-b', 'd']);
+  });
+
   it('drops the oldest steps from before a save when they hold very many cells, not the others', () => {
     const history = new History();
     const filled = (label: string, cells: number) =>
@@ -107,8 +130,13 @@ describe('History', () => {
     history.push(filled('larger', 450_000));
     // Nothing goes while the file is not saved.
     expect(history.entries).toHaveLength(3);
+    const done = [...history.entries];
+    history.push(filled('meanwhile', 450_000));
+    history.saved(done);
+    // Nor does a step done while it was written, however many cells the steps before it hold.
+    expect(history.entries.map(({ label }) => label)).toEqual(['larger', 'meanwhile']);
     history.saved();
-    expect(history.entries.map(({ label }) => label)).toEqual(['larger']);
+    expect(history.entries.map(({ label }) => label)).toEqual(['meanwhile']);
   });
 
   it('keeps no step from before a save that a change of the rows or columns of a new CSV followed', () => {

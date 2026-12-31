@@ -21,6 +21,17 @@ export class RowOverlay {
 
   constructor(readonly recordCount: number) {}
 
+  /** This overlay as it is now, which later changes to this one leave alone. */
+  copy(): RowOverlay {
+    const copy = new RowOverlay(this.recordCount);
+    copy.flags = this.flags && this.flags.slice();
+    copy.deleted = this.deleted;
+    copy.absentFlags = this.absentFlags; // replaced as a whole, never changed
+    copy.absentTotal = this.absentTotal;
+    copy.restored = this.restored;
+    return copy;
+  }
+
   get rowCount(): number {
     return this.recordCount - this.deleted;
   }

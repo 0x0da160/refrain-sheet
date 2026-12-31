@@ -9,6 +9,7 @@ import type { LosslessDocument } from '../../core/csv/lossless-document';
 import type { SavedTable } from '../../core/csv/saved-document';
 import { isCsv, isWorkbook, type EditorDocument } from '../../core/editor-document';
 import { validateFilter } from '../../core/workbook/filter';
+import type { HistoryEntry } from '../../core/workbook/history';
 import { validateSort } from '../../core/workbook/sort';
 import type { AppState } from './index';
 import type { Tab } from './types';
@@ -31,8 +32,17 @@ export function isTableAfterSave(doc: EditorDocument, before: EditorDocument): b
   return table !== undefined && table === tables.get(before);
 }
 
-/** Go on with the CSV-kind table `next`, which a save wrote; it shows the rows as they were, sorted and filtered. */
-export function goOnAfterSave(state: AppState, tab: Tab, next: SavedTable, rewrote: Tab['savedEdits']): void {
+/**
+ * Go on with the CSV-kind table `next`, which a save wrote; it shows the rows as they were, sorted and filtered.
+ * When the tab was edited while the file was written, `done` holds the entries done when the save began.
+ */
+export function goOnAfterSave(
+  state: AppState,
+  tab: Tab,
+  next: SavedTable,
+  rewrote: Tab['savedEdits'],
+  done?: readonly HistoryEntry[],
+): void {
   if (isCsv(tab.doc)) {
     keepSortFilter(tab.doc, next.doc);
   }
@@ -41,7 +51,7 @@ export function goOnAfterSave(state: AppState, tab: Tab, next: SavedTable, rewro
   tab.doc = next.doc;
   tab.savedEdits = rewrote;
   if (next.goesOn) {
-    tab.history.saved();
+    tab.history.saved(done);
   } else {
     tab.history.clear();
   }

@@ -28,7 +28,15 @@ import { firstCell } from './hidden-lines';
 import { shownCell, wholeBlocks } from './merged-cells';
 import { WriteGuards } from './write-guards';
 
-export type { FormulaRefTarget, Selection, SelectionKind, StateEventType, Tab, XlsxLink } from './types';
+export type {
+  CatalogText,
+  FormulaRefTarget,
+  Selection,
+  SelectionKind,
+  StateEventType,
+  Tab,
+  XlsxLink,
+} from './types';
 
 let nextTabId = 1;
 

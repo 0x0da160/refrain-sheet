@@ -6,7 +6,7 @@
  * Details gathers its rows under File, Format and Contents. A row that opens
  * something (the encoding, the edited cells) has a button for its value.
  */
-import { t } from '../../app/i18n';
+import { getLocale, t } from '../../app/i18n';
 import type { AppState, Tab } from '../../app/state';
 import { isJsonFormat, tableFormatOf } from '../../app/table-format';
 import { APP_VERSION_DISPLAY } from '../../app/version';
@@ -62,6 +62,35 @@ export function locationText(tab: Tab): string {
   if (tab.drive) return t('status.location.drive');
   if (tab.handle) return t('status.location.local');
   return t(tab.fileSize !== null ? 'status.location.opened' : 'status.location.none');
+}
+
+/** The time something was done, with the date once that is no longer today. */
+function whenText(ms: number): string {
+  const at = new Date(ms);
+  const time = at.toLocaleTimeString(getLocale(), { timeStyle: 'short' });
+  if (at.toDateString() === new Date().toDateString()) {
+    return time;
+  }
+  return t('status.lastSave.onDate', {
+    time,
+    date: at.toLocaleDateString(getLocale(), { dateStyle: 'medium' }),
+  });
+}
+
+/** How the last save ended, which a notification says only for a moment. Nothing until the tab is saved. */
+function lastSaveRows({ lastSave, handle, drive }: Tab): DetailRow[] {
+  if (!lastSave) {
+    return [];
+  }
+  const when = whenText(lastSave.at);
+  const name = t('status.detail.lastSave');
+  if (lastSave.how === 'failed') {
+    const { key, params } = lastSave.why;
+    return [[name, t('status.lastSave.failed', { when, why: t(key, params) })]];
+  }
+  // A download leaves the file the tab is saved to, if it has one, as it was.
+  const how = lastSave.how === 'downloaded' && (handle || drive) ? 'notOverwritten' : lastSave.how;
+  return [[name, t(`status.lastSave.${how}`, { when })]];
 }
 
 function kindText(tab: Tab): string {
@@ -163,6 +192,7 @@ export function fileDetails(
       rows: [
         [t('status.detail.name'), tab.name],
         [t('status.detail.location'), locationText(tab)],
+        ...lastSaveRows(tab),
         [t('status.detail.kind'), kindText(tab)],
         ...(size === null ? [] : [[t('status.detail.size'), formatFileSize(size)] as const]),
         ...(doc.isDirty

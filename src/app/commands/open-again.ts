@@ -43,6 +43,7 @@ interface PackedTab {
     | 'selection'
     | 'anchor'
     | 'selectionKind'
+    | 'lastSave'
   >;
   /** The position of the worksheet shown, in a workbook. */
   sheet: number | null;
@@ -61,7 +62,7 @@ export async function packOpenFiles(ui: UiPort, state: AppState): Promise<unknow
 
 async function pack(ui: UiPort, tab: Tab, active: boolean): Promise<PackedTab> {
   const { doc, name, handle, diskStamp, drive, readOnly, neverSaved } = tab;
-  const { colWidths, zoom, wrapCells, freeze, selection, anchor, selectionKind } = tab;
+  const { colWidths, zoom, wrapCells, freeze, selection, anchor, selectionKind, lastSave } = tab;
   return {
     shape: SHAPE,
     kind: kindOf(tab),
@@ -69,7 +70,7 @@ async function pack(ui: UiPort, tab: Tab, active: boolean): Promise<PackedTab> {
     active,
     tab: {
       ...{ name, handle, diskStamp, drive, readOnly, neverSaved },
-      ...{ colWidths, zoom, wrapCells, freeze, selection, anchor, selectionKind },
+      ...{ colWidths, zoom, wrapCells, freeze, selection, anchor, selectionKind, lastSave },
     },
     sheet: isWorkbook(doc) ? doc.sheets.indexOf(doc.activeSheet) : null,
     table: isCsv(doc)

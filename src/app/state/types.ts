@@ -62,6 +62,20 @@ export interface XlsxLink {
   zoomed: Set<string>;
 }
 
+/** A text of the catalogs, and the values it names. */
+export interface CatalogText {
+  key: string;
+  params?: Record<string, string>;
+}
+
+/** When and how the last save of a tab that wrote something, or tried to, ended. */
+type LastSave = { at: number } & (
+  | { how: 'written' }
+  /** Handed to the browser as a download: whether it was saved, and where, stays unknown. */
+  | { how: 'downloaded' }
+  | { how: 'failed'; why: CatalogText }
+);
+
 export interface Tab {
   id: string;
   name: string;
@@ -179,10 +193,12 @@ export interface Tab {
   /**
    * The size in bytes of the file this tab was opened from or last saved to
    * (on disk, as a download, or on Google Drive), for the status bar. Null
-   * while the document has never been read from or written to a file. A CSV
-   * tab's size is its baseline bytes instead (`LosslessDocument.bytes`).
+   * while the document has never been read from or written to a file. The size
+   * shown for a CSV tab is its baseline bytes instead (`LosslessDocument.bytes`).
    */
   fileSize: number | null;
+  /** How the last save ended, for Details; none until the tab is saved. */
+  lastSave?: LastSave | null;
   /**
    * A CSV table's print area (`state/print-area.ts`): a CSV file has nowhere
    * to keep one, so the tab remembers it until it is closed. A workbook

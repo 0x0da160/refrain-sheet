@@ -523,6 +523,7 @@ export class StructuralOpsState {
     tab.diskStamp = null;
     tab.drive = null;
     tab.fileSize = null;
+    tab.lastSave = null;
     tab.history.clear();
     tab.rsfSaveExplained = false;
     this.state.clampSelection(tab);

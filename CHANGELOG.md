@@ -66,6 +66,8 @@ really is internal, rather than inventing an entry to satisfy it.
   - ja: **テキストを縦に四角く選択（矩形選択）して編集できるようにし、連番も入力できるようにしました。** Altキー（MacではOptionキー）を押しながらドラッグすると、ログの1つの項目のように、何行かの同じ桁をまとめて選択できます。そのまま、入力、削除、コピー、貼り付けができます。全角文字は2桁と数えるので、日本語の後ろでも桁がそろいます。キーボードやスマートフォンでは、行を選択してから **「編集 > 選択 > 選択範囲を矩形にする」** を選びます。**「編集 > 行の操作 > 連番を入力…」** は、カーソルのある場所や、選択した各行の先頭に、1、2、3や001、002、003のような番号を入れます。
 - The question before a save deletes old versions of an RSF file can be turned on again in **File > Settings…**, under Files. Before, nothing brought the question back after choosing "Don't show this question again".
   - ja: RSFファイルの保存で古い版を削除する前の確認は、非表示にしたあとでも、**「ファイル > 設定…」** の「ファイル」でまた表示できます。これまでは、「次回からこの確認を表示しない」を選ぶと、確認をまた表示する方法がありませんでした。
+- **Details says how the last save ended.** Press the ⓘ button at the right end of the status bar to see when the file was last saved. When the save only started a download, it says so, because the app cannot know whether the file was saved. When the file could not be written, it says why. Before, only a message said this, and messages go away.
+  - ja: **ステータスバーの「詳細」で、最後の保存の結果を確かめられます。** 右端のⓘを押すと、保存した時刻を表示します。ダウンロードを開始しただけのときは、保存できたかどうかをアプリで確かめられないため、そのことを示します。ファイルに書き込めなかったときは、理由を表示します。これまでは、しばらくすると消えるメッセージでしか分かりませんでした。
 
 ### Changed
 
@@ -106,6 +108,8 @@ really is internal, rather than inventing an entry to satisfy it.
   - ja: **ファイルを変換しても、元のファイルと未保存の変更が残るようにしました。** 数式やコメントなどを使うためにCSVファイルのタブをRSFスプレッドシートに変換すると、元のファイルがGoogle ドライブにあるときも、次の保存では新しいファイルを作ります。以前は、この保存でGoogle ドライブの元のファイルを上書きしていました。Google ドライブのテキストファイルにシートを追加して保存したときも同じでした。また、変換したタブは、すぐに未保存として扱うようにしました。以前は、未保存の変更があるファイルを変換し、続きの操作を取り消すと、確認なしでタブを閉じられるため、変更が失われることがありました。
 - When a save makes a new `.rsf` file because the XLSX or text file cannot hold what the tab has, the tab goes on with the file that was written. It keeps the new file when you type while it is written, and the original when you cancel the save. Before, typing took an XLSX file's tab back to the original, and cancelling separated a text file's tab from its file.
   - ja: XLSXファイルやテキストファイルに保存できない内容があり、新しい `.rsf` ファイルに保存するとき、タブの保存先が、実際に書き込んだファイルと合うようにしました。書き込んでいる間に入力しても新しいファイルのままで、保存を取り消したときは元のファイルのままです。以前は、XLSXファイルのタブは途中で入力すると元のファイルに戻り、テキストファイルのタブは取り消しても元のファイルに戻りませんでした。
+- For a CSV file opened in a browser that cannot write to it, such as Firefox or Safari, Details says that a save downloads it. Before, it said "Not saved yet".
+  - ja: FirefoxやSafariのように元のファイルへ書き込めないブラウザで開いたCSVファイルについて、「詳細」の「保存先」に、保存するとダウンロードになることを表示するようにしました。以前は「まだ保存していません」と表示していました。
 - **A save leaves the sheet where it is, and what you are typing.** A CSV, TSV or JSONL file stays where you scrolled it. Before, every save took you back to the first row. When a save finishes while you type in a cell or in the formula bar, the text you have not entered yet stays too, in every kind of file. Before, it could be lost.
   - ja: **保存しても、見ている場所と入力中の文字がそのまま残るようにしました。** CSV・TSV・JSONLのファイルは、スクロールした位置のままです。以前は、保存するたびに先頭の行に戻っていました。セルや数式バーに入力している途中で保存が終わっても、入力中の文字は残ります。以前は、どの種類のファイルでも消えることがありました。
 - Help, tooltips and messages say that formulas, formatting, shapes and pictures work in XLSX files too. Before, some of them named RSF files only.

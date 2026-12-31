@@ -12,7 +12,7 @@ import { readFileStamp } from '../file-access';
 import { t } from '../i18n';
 import type { FileDialogsPort, NotifyPort } from '../ports/ui-port';
 import { recordRecentFile } from '../recent-files';
-import type { AppState, Tab } from '../state';
+import type { AppState, CatalogText, Tab } from '../state';
 import type { SaveResult } from './one-save';
 import type { Written } from './write-file';
 
@@ -35,6 +35,11 @@ export interface SettleDeps {
   ui: NotifyPort & FileDialogsPort;
 }
 
+/** Remember that a save of `tab` could not write its file, and why. */
+export function noteFailedSave(tab: Tab, why: CatalogText): void {
+  tab.lastSave = { at: Date.now(), how: 'failed', why };
+}
+
 /** Say where the bytes of a save of `tab` went, make them what it goes on with, and return what became of the save. */
 export async function settleSave(
   { state, ui }: SettleDeps,
@@ -46,6 +51,7 @@ export async function settleSave(
   if (!isInstead) {
     tab.fileSize = bytes.length;
   }
+  tab.lastSave = { at: Date.now(), how: to.mode === 'download' ? 'downloaded' : 'written' };
   const isPicked = to.mode === 'overwrite' && to.handle !== tab.handle;
   if (to.mode === 'overwrite') {
     await followFile(state, tab, to.handle);

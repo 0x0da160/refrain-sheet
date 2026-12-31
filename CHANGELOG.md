@@ -146,9 +146,9 @@ really is internal, rather than inventing an entry to satisfy it.
 - Help > Release Notes shows what changed in each version, back to 0.1.0, in the language of the app. Pressing the app's version opens it too: on the home screen, in Details and in Help > About. The CSV-only edition does not have it.
   - ja: 「ヘルプ > リリースノート」で、初版（0.1.0）からの変更点をバージョンごとに確認できます。表示言語はアプリの設定に従います。ホーム画面、「詳細」、「ヘルプ > このアプリについて」のバージョンを押しても開きます。CSV専用版にはありません。
 - The web app gets changes before the next version is released. While it has some, its version is followed by a "+", as in v0.15.1+, and the release notes list them first.
-  - ja: ウェブアプリでは、次のバージョンが出る前の変更も使えます。未リリースの変更があるときは、バージョン番号の末尾に「+」が付きます（例：v0.15.1+）。変更内容はリリースノートの先頭に表示されます。
+  - ja: Webアプリでは、次のバージョンが出る前の変更も使えます。未リリースの変更があるときは、バージョン番号の末尾に「+」が付きます（例：v0.15.1+）。変更内容はリリースノートの先頭に表示されます。
 - **File > This File > Compare with Saved File** shows what you changed in a text, Markdown, JSON or YAML file since it was last opened or saved. An icon in the status bar opens it too, and so does "Unsaved changes" in Details.
-  - ja: **「ファイル > このファイル > 保存済みのファイルと比較」** で、テキスト・Markdown・JSON・YAMLのファイルを開いた後、または最後に保存した後の変更点を確認できます。ステータスバーのアイコンと、「詳細」の「未保存の変更」からも開きます。
+  - ja: **「ファイル > このファイル > 保存済みのファイルと比較」** で、テキスト・Markdown・JSON・YAMLのファイルを開いたあと、または最後に保存したあとの変更点を確認できます。ステータスバーのアイコンと、「詳細」の「未保存の変更」からも開きます。
 - Code, settings and log files open as text at once, without the question of what kind they are: SQL, Python, JavaScript, TypeScript, HTML, XML, CSS, shell, PowerShell, batch, VBA, Rust, Go, INI, TOML and `.log` files. Each is coloured by its language, and a log shows its errors and warnings in colour.
   - ja: コード・設定・ログのファイルは、種類を選ばずにテキストとして開けるようになりました。SQL、Python、JavaScript、TypeScript、HTML、XML、CSS、シェル、PowerShell、バッチ、VBA、Rust、Go、INI、TOML、`.log`のファイルです。それぞれの言語に合わせて色分けし、ログではエラーと警告に色が付きます。
 - Text files of any length, and Markdown files shown as Markdown text, have line numbers, and the line with the caret is marked, as in JSON and YAML files.
@@ -169,7 +169,7 @@ really is internal, rather than inventing an entry to satisfy it.
 ### Changed
 
 - Japanese progress messages are shorter. Save and update notices explain what happened to the file and what to do next.
-  - ja: 日本語の進捗表示を短くしました。保存や更新のお知らせでは、ファイルの状態と次の操作をわかりやすく説明します。
+  - ja: 日本語の進捗表示を短くしました。保存や更新のお知らせでは、ファイルの状態と次の操作を分かりやすく説明します。
 - The home screen shows the app's version under the logo only. It is no longer at the bottom right too.
   - ja: ホーム画面のバージョンは、ロゴの下だけに表示するようにしました。右下には表示しません。
 - **Sheet Tabs on the Left** is in **View > Toolbar, Tabs & Status Bar** now.
@@ -201,24 +201,24 @@ really is internal, rather than inventing an entry to satisfy it.
 - When the window is a little too narrow for the file tabs beside the menus, Search Actions becomes an icon first, and the tabs stay in the top row. Press the icon, or Alt+/, to type in it.
   - ja: ウィンドウの幅が少し足りず、ファイルのタブがメニューの横に入らないときは、先に「操作を検索」がアイコンになり、タブは一番上の行に残ります。アイコンを押すか Alt+/ を押すと、文字を入力できます。
 - The status bar no longer repeats what the file's tab shows: the kind of file and "Unsaved changes" are in its details. Customize Status Bar puts the kind of file back in the bar. "Editing" and "Details" are icons there.
-  - ja: ファイルの種類と「未保存の変更」は、タブを見れば分かるため、ステータスバーに表示しなくなりました。どちらも詳細で確かめられます。ファイルの種類は「ステータスバーを変更」でバーに戻せます。「編集中」と「詳細」はアイコンだけにしました。
+  - ja: ファイルの種類と「未保存の変更」は、タブを見れば分かるため、ステータスバーに表示しなくなりました。どちらも「詳細」で確かめられます。ファイルの種類は「ステータスバーを変更」でバーに戻せます。「編集中」と「詳細」はアイコンだけにしました。
 - The column of row numbers is as wide as the numbers need, instead of always having room for a million.
   - ja: 行番号の列を、番号の桁数に合わせた幅にしました。これまでは、いつも100万行分の幅を取っていました。
 - In JSON and YAML, the line under the text appears only when there is a syntax error. Where the cursor is in the structure is in the status bar, and Open All and Close All are icons in the title bar of the preview.
   - ja: JSONとYAMLで、テキストの下の行を、文法エラーがあるときだけ表示します。カーソルが構造のどこにあるかはステータスバーに表示し、「すべて開く」と「すべて閉じる」はプレビューのタイトルバーのアイコンにしました。
 - After an update, the web app opens the files again that were open, with the same one in front. Nothing is sent or saved for it. The undo history starts over, a file with a password asks for it again, and files with unsaved changes hold the update back until you save or close them; the message names them.
-  - ja: ウェブアプリを更新したあと、開いていたファイルを開き直し、同じファイルを前に表示するようにしました。このためにファイルを送ったり保存したりはしません。「元に戻す」の履歴はなくなり、パスワード付きのファイルではパスワードをもう一度聞きます。未保存の変更があるファイルは、保存するか閉じるまで更新を止め、その名前を表示します。
+  - ja: Webアプリを更新したあと、開いていたファイルを開き直し、同じファイルを前に表示するようにしました。このためにファイルを送ったり保存したりはしません。「元に戻す」の履歴はなくなり、パスワード付きのファイルではパスワードをもう一度聞きます。未保存の変更があるファイルは、保存するか閉じるまで更新を止め、その名前を表示します。
 
 ### Fixed
 
 - Saving a text, Markdown, JSON or YAML file changes only the lines you edited. Before, a file with mixed line endings got one kind throughout, and characters that could not be read were written back as `�`. Lines you did not touch now keep their bytes, also when they are moved.
-  - ja: テキスト・Markdown・JSON・YAMLのファイルを保存しても、編集した行だけが変わるようにしました。以前は、改行コードが混在するファイルではすべて同じ改行コードになり、読み取れない文字は `�` として書き込まれていました。これからは、触っていない行は、移動したときも元のバイト列のまま残ります。
+  - ja: テキスト・Markdown・JSON・YAMLのファイルを保存しても、編集した行だけが変わるようにしました。以前は、改行コードが混在するファイルではすべて同じ改行コードになり、読み取れない文字は `�` として書き込まれていました。これからは、編集していない行は、移動したときも元のバイト列のまま残ります。
 - In a long JSON or YAML file, the keyboard stays in the text while the preview follows the cursor. Before, it could go to the preview when you stopped typing past the 100th item of a list, and what you typed next was lost.
-  - ja: 長いJSONやYAMLのファイルで、プレビューがカーソルを追うときも、キー入力がテキストに残るようにしました。以前は、101件目より後ろの項目で入力の手を止めると、キー入力がプレビューに移り、続けて入力した文字が入らないことがありました。
+  - ja: 長いJSONやYAMLのファイルで、プレビューがカーソルを追うときも、キー入力がテキストに残るようにしました。以前は、101件目以降の項目で入力の手を止めると、キー入力がプレビューに移り、続けて入力した文字が入らないことがありました。
 - In a text, JSON or YAML file, Undo and Redo from the toolbar and Replace All keep the caret and the view where they were, instead of going back to the start of the text.
   - ja: テキスト・JSON・YAMLのファイルで、ツールバーの「元に戻す」「やり直し」と「すべて置換」のあとも、カーソルと表示位置が文章の先頭に戻らず、そのまま残るようにしました。
 - In a protected text, JSON or YAML file, Ctrl+End goes to the end of the text. In some browsers it went to the start.
-  - ja: 保護したテキスト・JSON・YAMLのファイルで、Ctrl+Endを押すと文章の末尾に移ります。ブラウザーによっては先頭に移っていました。
+  - ja: 保護したテキスト・JSON・YAMLのファイルで、Ctrl+Endを押すと文章の末尾に移ります。ブラウザによっては先頭に移っていました。
 - Pressing **Reload to update** shows at once that the app is updating, and the button cannot be pressed again meanwhile. If the new version does not start, the app says so and stays as it was. Before, nothing on the screen changed for a second or longer.
   - ja: **「再読み込みして更新」** を押すと、更新中であることをすぐに表示し、その間はボタンを押せないようにしました。新しいバージョンに切り替わらないときは、そのことを知らせ、元の画面のまま使えます。以前は、1秒以上、画面が何も変わりませんでした。
 - A double click, a key held down, or a second press on a slow screen no longer does things twice: one new file, one shape, one download, one file dialog, one side panel. The second half of a double click no longer presses a button of the dialog that has just opened. Undo, zoom and inserting rows still repeat.
@@ -287,7 +287,7 @@ really is internal, rather than inventing an entry to satisfy it.
 - Some formulas that a file saved by the app had, such as those with a name nobody defined, were `#ERROR!` when it was opened again.
   - ja: 定義されていない名前を含む数式など、アプリで保存した数式の一部が、開き直すと `#ERROR!` になっていたのを直しました。
 - Formulas of files that were made by other software and never calculated keep the results that are in the file, when the app cannot work them out.
-  - ja: ほかのソフトが作り、一度も計算されていないファイルの数式は、アプリで計算できないとき、ファイルに入っている結果をそのまま表示します。
+  - ja: ほかのソフトが書き出し、開くときに計算し直すことになっている.xlsxファイルで、アプリで計算できない数式には、ファイルに入っている結果を表示するようにしました。
 - Long titles of a chart and its axes go on in a second line instead of ending in "…", and charts use the font that the .xlsx file has for them.
   - ja: グラフと軸の長いタイトルは、「…」で省略せず2行目に続けます。グラフの文字には、.xlsxファイルで指定されたフォントを使います。
 - Times with the format `h:mm a/p` keep their small letters.
@@ -314,7 +314,7 @@ really is internal, rather than inventing an entry to satisfy it.
 - Undo and Redo go on past a save, in every kind of file. After saving, Undo still takes back what you did before, deleted rows included, and the file shows as having unsaved changes until you save again. In a CSV file, undoing everything and saving gives the original file back byte for byte. Closing the file still ends it.
   - ja: どの種類のファイルでも、保存をまたいで元に戻す・やり直すを使えます。保存したあとでも、行の削除を含めてその前の操作を戻せます。もう一度保存するまで、未保存の変更があると表示します。CSVファイルでは、すべて元に戻して保存すると、元のファイルとバイト単位で同じになります。履歴は、これまでどおりファイルを閉じると消えます。
 - Rows and columns can be added to a Markdown table and deleted from it in the formatted view: click in a cell and choose Table Rows & Columns on the toolbar or above the table. Insert > Rows & Columns works there too, and Ctrl+Enter adds a row below.
-  - ja: Markdownの表に、見たまま表示で行と列を追加・削除できます。セルをクリックし、ツールバーか表の上の「表の行と列」を選びます。「挿入 > 行と列」も使え、Ctrl+Enter で下に行を追加できます。
+  - ja: Markdownの表の行と列を、見たまま表示で追加・削除できます。セルをクリックし、ツールバーか表の上の「表の行と列」を選びます。「挿入 > 行と列」も使え、Ctrl+Enter で下に行を追加できます。
 - A table, or any other block, of a Markdown document can be copied from the formatted view: as a table that goes into the cells of a spreadsheet, as Markdown or in Backlog notation. The button is above each block, and Copy Table or Document As… on the toolbar and in Edit > Copy As also copies the whole document. It works in a protected file too. Codes such as 007 are marked as text, so that a spreadsheet keeps their zeros.
   - ja: Markdownの文書の表などのブロックを、見たまま表示からコピーできます。スプレッドシートのセルに入る表、Markdown、Backlog記法から選びます。ボタンは各ブロックの上にあり、ツールバーと「編集 > 他の形式でコピー」の「表や文書を形式を選んでコピー…」では文書全体もコピーできます。保護されたファイルでも使えます。007のようなコードは、スプレッドシートで先頭の0が残るよう、文字列として扱います。
 - The width of the text in the formatted view of a Markdown document can be changed: drag either edge of the text, or choose Narrow, Standard, Wide or Full Width in View > Markdown > Text Width…. A double-click on the edge goes back to the standard width.
@@ -355,7 +355,7 @@ really is internal, rather than inventing an entry to satisfy it.
 ### Changed
 
 - The app is about 27% smaller, 3.7 MB instead of 5.1 MB, with everything it had, and starts a little faster. The hosted app, which was already compressed on its way to the browser, downloads about 7 to 10% less.
-  - ja: 機能はそのままで、アプリの大きさを5.1MBから3.7MBへ約27%小さくしました。起動も少し速くなります。ウェブアプリはもともと圧縮して送られているため、ダウンロードの量は約7〜10%減ります。
+  - ja: 機能はそのままで、アプリの大きさを5.1MBから3.7MBへ約27%小さくしました。起動も少し速くなります。Webアプリはもともと圧縮して送られているため、ダウンロードの量は約7〜10%減ります。
 - An .rsf file with defined names opens only in this version or a later one. Files without names open in 0.14 as before.
   - ja: 名前を定義した.rsfファイルは、このバージョン以降でだけ開けます。名前のないファイルは、これまでどおり0.14でも開けます。
 - Insert > Link… and Table for Markdown sheets are now in Insert > Markdown.

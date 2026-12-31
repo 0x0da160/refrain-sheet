@@ -180,6 +180,25 @@ describe('undo past a save of a CSV file', () => {
     expect(book.undo(3).save().now).toBe('\r\r\na\nb\n');
   });
 
+  it('gives back an empty line as one, when a save after Undo made it the last row', () => {
+    // It is saved as the empty line it was, as it would be had nobody typed in it.
+    const book = open('a\n\nend').edit(1, 0, 'x').save().undo().deleteRow(2).save();
+    expect(rowsOf(book.doc)).toEqual([['a'], ['']]);
+    expect([text(book.file), book.doc.isDirty]).toEqual(['a\n\n', false]);
+    expect(book.undo().now).toBe('a\n\nend');
+    expect(book.redo().now).toBe('a\n\n');
+    // A row emptied by hand has no empty line to go back to.
+    expect(text(open('a\nx\nend').edit(1, 0, '').deleteRow(2).save().file)).toBe('a\n""');
+  });
+
+  it('gives back an empty line as one, when a save after Undo put it behind a lone CR', () => {
+    const book = open('\r\r\n\nb').edit(2, 0, 'x').save().undo().deleteRow(1).save();
+    expect(rowsOf(book.doc)).toEqual([[''], [''], ['b']]);
+    expect([text(book.file), book.doc.isDirty]).toEqual(['\r""\nb', false]);
+    expect(book.undo().save().now).toBe('\r\r\n\nb');
+    expect(book.redo().save().now).toBe('\r""\nb');
+  });
+
   it('starts anew when the file is read another way', () => {
     const book = open('a,b\n').edit(0, 0, 'x').save();
     book.state.setBaseline(book.tab, book.doc.reinterpret({ encoding: 'shift_jis' }));

@@ -138,6 +138,8 @@ really is internal, rather than inventing an entry to satisfy it.
   - ja: 保護中のファイルでは、保護を解除するまで「この版に戻す…」と「バージョン履歴を削除…」を選べないようにしました。どちらも元に戻せない操作だからです。版のプレビューは保護中でも使えます。保護は「ファイルのバージョン履歴…」の画面でも解除できます。以前は、保護中でも版に戻したり履歴を削除したりできました。
 - A CSV file can be saved again whichever deleted rows Undo brings back after a save. Before, the app could refuse the save, in rare cases, when the file had old line breaks (CR only) and an emptied row.
   - ja: CSVファイルを保存したあと、削除した行を「元に戻す」でどこまで戻しても、続けて保存できるようにしました。以前は、古い形式の改行（CRのみ）と空にした行があると、まれに保存できないことがありました。
+- Undoing every change in a CSV file brings its empty lines back as they were, too. Before, when you typed in an empty line, saved, undid that, and then deleted the row next to it and saved, the empty line could stay as `""` in the file.
+  - ja: CSVファイルで変更をすべて取り消すと、空の行も元のとおりに戻るようにしました。以前は、空の行に入力して保存し、取り消したあとで隣の行を削除して保存すると、空の行がファイルの中で `""` に変わったままになることがありました。
 
 ## [0.15.2] - 2026-12-30
 

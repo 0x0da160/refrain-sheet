@@ -31,8 +31,8 @@ export const TO_DELETE = 2;
 /**
  * Why `bytes` without the records flagged in `deleted` would read as other rows
  * than the ones that remain, or null. Line endings that meet without a record
- * flagged {@link TO_DELETE} between them are no reason: Undo past a save brought
- * them together, and a save sees to it (`emptyLinesNeedingQuotes` in `serializer.ts`).
+ * flagged {@link TO_DELETE} between them are no reason: Undo or Redo past a save
+ * brought them together, and a save sees to it (`emptyLinesNeedingQuotes` in `serializer.ts`).
  */
 export function deletionProblem(
   bytes: Uint8Array,

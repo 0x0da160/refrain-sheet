@@ -105,6 +105,9 @@ discarding, and encoding changes, preventing a wrong decision beats brevity.
   layout: leave it out, or say what is true in all of them.
 - **Keep a whole sentence in the catalog** (§6.3): brackets, separators and word
   order are part of the text, so code passes values and never joins the pieces.
+- **Some texts are kept on purpose** (§6.4), each for the reason given there. Do
+  not change them for form alone; once the reason is gone, correct the text and
+  take it off the list.
 - **Release notes and product pages** (§5.5) say what a reader can now do and
   where, name menus as the app does, and claim nothing the app does not do.
 - **Text carries state on its own**, never colour or an icon alone, and
@@ -698,12 +701,39 @@ python3 -I .claude/skills/yomiyasu/scripts/yomiyasu_lint.py --doc-type manual --
 - 使い方ガイド：本文は `site/guides/` の `<slug>.ja.html` と `<slug>.en.html`、サンプルは
   `site/guides/catalog.js`。アプリのメニュー名やボタン名は直接書かず、`data-app-i18n` で
   アプリの文言から取る。
-- リリースノート：`CHANGELOG.md`（書き方は §5.5）。
+- リリースノート：`CHANGELOG.md` と、古いバージョンの `docs/changelog/`（書き方は §5.5）。
+- GitHub のリリースページの本文（紹介、使い方、保存のしかた）：
+  `.github/workflows/release.yml` の「Write release notes」。このページでは改行がそのまま
+  出るので、1つの段落は1行で書く。`npm`、`npx`、`node` という語は入れない（書き込み権限の
+  あるジョブでこれらを実行していないことを、テストがジョブ全体の文字で調べている）。
+- リポジトリで読む案内：`README.md`、`SECURITY.md`、`CONTRIBUTING.md`、
+  `.github/ISSUE_TEMPLATE/`。
 - 検索結果、インストール画面、広告に出る文：Web版の題名と説明は
   `scripts/lib/hosted-page.mjs`、アプリの説明は
   `design-system/foundations/icons/site.webmanifest`、検索エンジンに渡す機能の一覧は
   `scripts/build/landing.mjs` の `FEATURES`、広告の画像は `scripts/build/ad-banners.mjs`。
   カタログの外にあって見落としやすいので、機能の名前を変えたら一緒に確かめる。
+
+### 6.4 変えずに残した文言
+
+次の文言は、規約と違って見えるが、理由があって残している。形や表記をそろえるためだけに
+変えない。理由がなくなったら規約に合わせ、この一覧からも消す。
+
+- **「SQLクエリ」**（`dialog.sqlQuery.title`）：決まり（§2.2）どおりなら、見出しはメニューの
+  「SQLクエリを実行…」から「…」を除いた名前になる。プライバシーポリシーが、履歴を消す場所を
+  ［SQLクエリ］の画面と案内しているので、見出しだけを変えると案内と合わなくなる。
+- **プライバシーポリシーと利用規約**（`privacy.*`、`terms.*`）：法的な文書なので、用語や表記も
+  規約に合わせない。
+- **公開済みのリリースノートに出てくる、当時の名前**（「ドキュメントを保護」など）：その
+  バージョンの画面にあった名前なので、今の名前に直さない。表記と、分かりにくい文は直してよい。
+- **「日付 + 商品」**（比較の設定で、行を見分ける列）：「、」でつなぐと、どれか1つの列でも
+  見分けられるように読める。組み合わせだと分かるように「 + 」でつなぐ。
+- **入力欄の「41, 81」**（改ページする行と列、グラフの誤差の値）：文ではなく、利用者が書き直す
+  入力なので「, 」で区切る。「、」で区切って入力しても読み取る。
+- **行の値の並び**（比較の「変更の一覧」の「行全体」）：値の中にある「、」と見分けられるように
+  「, 」で区切る。
+- **グラフの値の説明**（`売上: 1月 = 30 (75%)`）：文ではなく、式に近い表記なので、座標の
+  `(3, 5)` と同じ半角のかっこを使う。日本語と英語で同じ形になる。
 
 ## 7. 改訂の記録
 

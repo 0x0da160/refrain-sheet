@@ -10,6 +10,7 @@ import {
 import { forEachIndexSliced } from '../../core/scheduler';
 import { RsfDocument, RSF_EXTENSION } from '../../core/rsf/document';
 import type { EncodingId } from '../../core/csv/encoding';
+import type { LosslessDocument } from '../../core/csv/lossless-document';
 import { KEEP_SAVE_OPTIONS, type SaveOptions } from '../../core/csv/serializer';
 import type { AppState, Tab } from '../state';
 import { defaultSheetName } from '../state/defaults';
@@ -22,10 +23,9 @@ import {
   saveBytes,
   saveFilePickerAvailable,
   type OpenedFile,
-  type SaveOutcome,
   type SavePickerKind,
 } from '../file-access';
-import { ensureWritePermission, recordRecentFile } from '../recent-files';
+import { ensureWritePermission } from '../recent-files';
 import { getLocale, t } from '../i18n';
 import type { ConvertReason } from '../commands';
 import { type Upload, XlsxSaving } from './xlsx-save';
@@ -34,9 +34,10 @@ import type { XlsxExportOptions } from '../../core/interchange/xlsx/export';
 import { FileOpening, type RecentDriveOpener } from './file-open';
 import { NewDocuments } from './new-documents';
 import { FileExporting } from './file-export';
-import { encodeTable } from './table-encoding';
+import { encodeTable, type EncodedTable } from './table-encoding';
 import { oneSave, unchangedFromNow, type SaveResult } from './one-save';
 import { encodeRsfTabBytes, promptAndStartEncryption } from './rsf-io';
+import { settleSave, type SavedContent } from './save-result';
 
 type ToPng = NonNullable<XlsxExportOptions['toPng']>;
 
@@ -126,10 +127,10 @@ export class FileIoCommands {
    */
   save(tab: Tab, options: SaveOptions): Promise<boolean> {
     const kind = options === KEEP_SAVE_OPTIONS ? 'save' : 'withOptions';
-    return oneSave(tab, kind, () => this.saveNow(tab, options));
+    return oneSave(tab, kind, async () => (await this.saveNow(tab, options)) === 'saved');
   }
 
-  private async saveNow(tab: Tab, options: SaveOptions): Promise<boolean> {
+  private async saveNow(tab: Tab, options: SaveOptions): Promise<SaveResult> {
     if (tab.xlsx) {
       return this.xlsx.save(tab, tab.xlsx);
     }
@@ -158,16 +159,17 @@ export class FileIoCommands {
       if (undecodableEdits.length > 0) {
         const proceed = await this.ui.confirmUndecodableEdit(undecodableEdits);
         if (!proceed) {
-          return false;
+          return 'stopped';
         }
       }
     }
 
+    const { doc } = tab;
     const isUnchanged = unchangedFromNow(tab);
-    const encoding = encodeTable(this.ui, tab, tab.doc, options);
+    const encoding = encodeTable(this.ui, tab, doc, options);
     const encoded = encoding instanceof Promise ? await encoding : encoding;
     if (encoded === null) {
-      return false;
+      return 'stopped';
     }
 
     // A new CSV (File > New CSV) opens the Save dialog here on its first save, so this
@@ -176,40 +178,25 @@ export class FileIoCommands {
       ? await this.acquireSaveHandle(tab, this.pickerKindFor(tab))
       : { ok: true as const, handle: tab.handle };
     if (!acquired.ok) {
-      return false;
+      return 'stopped';
     }
-    const target = await this.confirmDiskUnchanged(tab, acquired.handle);
-    if (!target.ok) {
-      return false;
-    }
-    const written = await this.runSaveStep(tab.name, () =>
-      saveBytes(this.dom, tab.name, encoded.bytes, target.handle),
-    );
-    if (!written.ok) {
-      return false;
-    }
-    const outcome = written.value;
-    tab.fileSize = encoded.bytes.length;
-    await this.recordWrittenFile(tab, outcome);
-    this.notifyWritten(tab, outcome);
+    return this.writeTab(tab, acquired.handle, {
+      bytes: encoded.bytes,
+      isUnchanged,
+      replaced: encoded.ncrReports,
+      goOn: this.goesOnWithTable(tab, doc, encoded, options),
+    });
+  }
 
-    if (encoded.ncrReports.length > 0) {
-      await this.ui.notifyNcr(encoded.ncrReports);
-    }
-
-    if (!isUnchanged()) {
-      return false;
-    }
+  /** Makes the bytes of `encoded`, the table `doc` as it is saved, what the tab is compared with. */
+  private goesOnWithTable(
+    tab: Tab,
+    doc: LosslessDocument,
+    encoded: EncodedTable,
+    options: SaveOptions,
+  ): SavedContent['goOn'] {
     // A new CSV has no file whose other bytes were kept.
-    const saved = tab.neverSaved ? null : editsToSave(tab.doc, options);
-    // A real save (however it landed) ends the "brand-new, never-saved CSV"
-    // exception (#479): the file now has bytes to keep, so rows are deleted
-    // byte for byte from here on, and other structural edits go through the
-    // normal explicit RSF conversion again.
-    tab.neverSaved = false;
-    // The saved bytes are what the document is compared with from here on.
-    this.state.tableSaved(tab, encoded.reread(), saved);
-    return true;
+    return (isNew) => this.state.tableSaved(tab, encoded.reread(), isNew ? null : editsToSave(doc, options));
   }
 
   /**
@@ -230,10 +217,10 @@ export class FileIoCommands {
     format: TextFileFormat,
     text: string,
     options: SaveOptions,
-  ): Promise<boolean> {
+  ): Promise<SaveResult> {
     const { encoding, unrepresentable, encode, written } = saveTextFile(text, format, options);
     if (unrepresentable.length > 0 && !(await this.confirmTextLoss(encoding, unrepresentable))) {
-      return false;
+      return 'stopped';
     }
     const isUnchanged = unchangedFromNow(tab);
     const bytes = encode();
@@ -242,15 +229,21 @@ export class FileIoCommands {
     // press that started the save, as the browser requires.
     const acquired = await this.acquireSaveHandle(tab, format.kind);
     if (!acquired.ok) {
-      return false;
+      return 'stopped';
     }
-    if (!(await this.writeTabBytes(tab, bytes, acquired.handle)) || !isUnchanged()) {
-      return false;
-    }
-    tab.textFile = written(bytes);
-    this.state.markTabSaved(tab);
-    this.state.emit('tabs');
-    return true;
+    return this.writeTab(tab, acquired.handle, {
+      bytes,
+      isUnchanged,
+      goOn: this.goesOnWithText(tab, () => written(bytes)),
+    });
+  }
+
+  /** Makes the text file `written` what the tab is compared with. */
+  private goesOnWithText(tab: Tab, written: () => TextFileFormat): SavedContent['goOn'] {
+    return () => {
+      tab.textFile = written();
+      this.state.markTabSaved(tab);
+    };
   }
 
   /** Asks before characters the encoding cannot hold are written as references. */
@@ -278,9 +271,9 @@ export class FileIoCommands {
    * new/Save-As document opens the picker; a build without the File System
    * Access API downloads the finished bytes.
    */
-  async saveRsf(tab: Tab, encrypt = false): Promise<boolean> {
+  async saveRsf(tab: Tab, encrypt = false): Promise<SaveResult> {
     if (!isWorkbook(tab.doc)) {
-      return false;
+      return 'stopped';
     }
     // Acquire the destination up front, inside the user gesture. `handle` is
     // null when the File System Access API is unavailable (the finished bytes
@@ -289,25 +282,30 @@ export class FileIoCommands {
     // the document stays dirty, and no success is reported.
     const acquired = await this.acquireRsfHandle(tab);
     if (!acquired.ok) {
-      return false;
+      return 'stopped';
     }
     const handle = acquired.handle;
     if (!encrypt) {
-      return (await this.explainAndWriteRsf(tab, handle)) === 'saved';
+      return this.explainAndWriteRsf(tab, handle);
     }
     // The new password is asked for after the destination, so the picker still
     // opens inside the gesture. The keys reach the tab for the write only: a
     // refusal, or a write that does not happen, leaves the file plain.
     const session = await promptAndStartEncryption(this.ui, tab.name);
     if (!session) {
-      return false;
+      return 'stopped';
     }
     tab.encryption = session;
     const result = await this.explainAndWriteRsf(tab, handle);
     if (result === 'stopped') {
       tab.encryption = null;
+    } else if (result === 'downloaded') {
+      // Only the downloaded copy is encrypted. The file is still plain, even
+      // when nothing else changed, so the tab has that left to save.
+      tab.doc.markUnsaved();
+      this.state.emit('doc');
     }
-    return result === 'saved';
+    return result;
   }
 
   /**
@@ -316,7 +314,11 @@ export class FileIoCommands {
    * at either step leaves the file and the tab as they were.
    */
   encryptAndSave(tab: Tab): Promise<boolean> {
-    return oneSave(tab, 'encrypt', async () => !tab.encryption && this.saveRsf(tab, true));
+    return oneSave(
+      tab,
+      'encrypt',
+      async () => !tab.encryption && (await this.saveRsf(tab, true)) === 'saved',
+    );
   }
 
   /** The one-time explanation, then the encode and write to the acquired destination. */
@@ -350,62 +352,34 @@ export class FileIoCommands {
   private async encodeAndWriteRsf(tab: Tab, handle: FileSystemFileHandle | null): Promise<SaveResult> {
     const isUnchanged = unchangedFromNow(tab);
     const bytes = await encodeRsfTabBytes(this.ui, tab);
-    if (bytes === null || !(await this.writeTabBytes(tab, bytes, handle))) {
+    if (bytes === null) {
       return 'stopped';
     }
-    if (!isUnchanged()) {
-      return 'edited';
-    }
-    this.state.markTabSaved(tab);
-    this.state.emit('tabs');
-    return 'saved';
+    return this.writeTab(tab, handle, { bytes, isUnchanged, goOn: () => this.state.markTabSaved(tab) });
   }
 
   /**
-   * Write a tab's encoded bytes as its file and say where they went. The
-   * handle was already acquired inside the gesture; `saveBytes` overwrites
-   * through it or, with no handle, produces a download. Records the written
-   * file (size, handle, disk stamp) but leaves marking the tab saved to the
-   * caller. False when the save stopped: the file changed on disk and the
-   * user cancelled, or the write failed or was cancelled.
+   * Write what a save of `tab` made as its file, and settle what that means
+   * for the tab (`settleSave`). The handle was already acquired inside the
+   * gesture; `saveBytes` overwrites through it or, with no handle, produces a
+   * download. `stopped` when the file changed on disk and the user cancelled,
+   * or the write failed or was cancelled.
    */
-  async writeTabBytes(tab: Tab, bytes: Uint8Array, handle: FileSystemFileHandle | null): Promise<boolean> {
+  async writeTab(tab: Tab, handle: FileSystemFileHandle | null, content: SavedContent): Promise<SaveResult> {
     const target = await this.confirmDiskUnchanged(tab, handle);
     if (!target.ok) {
-      return false;
+      return 'stopped';
     }
     const written = await this.runSaveStep(tab.name, () =>
-      saveBytes(this.dom, tab.name, bytes, target.handle),
+      saveBytes(this.dom, tab.name, content.bytes, target.handle),
     );
-    if (!written.ok) {
-      return false;
-    }
-    const outcome = written.value;
-    tab.fileSize = bytes.length;
-    await this.recordWrittenFile(tab, outcome);
-    this.notifyWritten(tab, outcome);
-    return true;
-  }
-
-  /**
-   * Say where a save put the file: over the original, or into a download —
-   * a warning when the original was to be written and could not be, whatever
-   * the reason.
-   */
-  private notifyWritten(tab: Tab, { mode, fellBack, downloadName: name = tab.name }: SaveOutcome): void {
-    if (mode === 'overwrite') {
-      this.ui.notify(t('notify.savedOverwrite'), 'info');
-    } else if (fellBack) {
-      this.ui.notify(t('notify.savedDownloadInstead', { name }), 'warn');
-    } else {
-      this.ui.notify(t('notify.savedDownload', { name }), 'info');
-    }
+    return written.ok ? settleSave(this, tab, written.value, content) : 'stopped';
   }
 
   /**
    * Encode the tab for upload to an external destination (Google Drive),
-   * returning the bytes and the MIME type to send, and for a CSV-kind tab how
-   * they are read back. Uses exactly the same
+   * returning the bytes, the MIME type to send, and what the tab goes on with
+   * once they have arrived. Uses exactly the same
    * encoders as a local save — an RSF document keeps its container, a CSV
    * document keeps its original encoding, delimiter, and quoting — so a
    * round-trip through Drive preserves the same bytes a local save would
@@ -424,19 +398,20 @@ export class FileIoCommands {
         return null;
       }
       const bytes = encode();
-      const saved = (): void => void (tab.textFile = written(bytes));
-      return { bytes, mimeType: 'text/plain', saved };
+      return { bytes, mimeType: 'text/plain', goOn: this.goesOnWithText(tab, () => written(bytes)) };
     }
     if (isWorkbook(tab.doc)) {
       const bytes = await encodeRsfTabBytes(this.ui, tab);
-      return bytes === null ? null : { bytes, mimeType: 'application/octet-stream' };
+      const goOn = (): void => this.state.markTabSaved(tab);
+      return bytes === null ? null : { bytes, mimeType: 'application/octet-stream', goOn };
     }
-    const encoded = await encodeTable(this.ui, tab, tab.doc, KEEP_SAVE_OPTIONS);
+    const { doc } = tab;
+    const encoded = await encodeTable(this.ui, tab, doc, KEEP_SAVE_OPTIONS);
     return (
       encoded && {
         bytes: encoded.bytes,
         mimeType: encoded.mimeType ?? 'text/csv',
-        reread: encoded.reread,
+        goOn: this.goesOnWithTable(tab, doc, encoded, KEEP_SAVE_OPTIONS),
       }
     );
   }
@@ -689,29 +664,6 @@ export class FileIoCommands {
       requestSaveHandle(tab.name, this.pickerKindFor(tab)),
     );
     return picked.ok ? { ok: true, handle: picked.value } : picked;
-  }
-
-  /**
-   * After a successful overwrite, associate the tab with the file it wrote
-   * (a newly picked file also gives the tab its name) and remember the file's
-   * new stamp for the next save's check. A download leaves both unchanged.
-   * Only called after the write succeeded, so a cancelled or failed save
-   * never mutates the tab's file association.
-   */
-  private async recordWrittenFile(tab: Tab, outcome: SaveOutcome): Promise<void> {
-    if (outcome.mode !== 'overwrite' || !outcome.handle) {
-      return;
-    }
-    const handle = outcome.handle;
-    if (handle !== tab.handle) {
-      tab.handle = handle;
-      // The picker lets the user type a different file name; the tab follows it.
-      this.state.adoptSavedName(tab, handle.name);
-      await recordRecentFile(handle, tab.name);
-    } else if (isWorkbook(tab.doc)) {
-      await recordRecentFile(handle, tab.name);
-    }
-    tab.diskStamp = await readFileStamp(handle);
   }
 
   /**

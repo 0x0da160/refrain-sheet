@@ -4,14 +4,17 @@
  * used meanwhile. So a tab has one save under way at most, and what is typed
  * while its file is written is not taken for saved.
  */
+import type { EditorDocument } from '../../core/editor-document';
 import type { Tab } from '../state';
 
 /**
  * What became of a save: `saved`; `edited` when the file was written but the
  * tab was edited meanwhile, so it still has unsaved changes and the next save
- * writes all of them; or `stopped` when nothing was written.
+ * writes all of them; `downloaded` when the file could not be overwritten and
+ * was downloaded instead, so the tab still has its unsaved changes; or
+ * `stopped` when nothing was written.
  */
-export type SaveResult = 'saved' | 'edited' | 'stopped';
+export type SaveResult = 'saved' | 'edited' | 'downloaded' | 'stopped';
 
 /** Tells, when asked later, whether `tab` still holds exactly what it holds now. */
 export function unchangedFromNow(tab: Tab): () => boolean {
@@ -31,6 +34,17 @@ interface SaveUnderWay {
 
 const underWay = new WeakMap<Tab, SaveUnderWay>();
 
+/** The revision of each document when a save of it was last asked for. */
+const askedAt = new WeakMap<EditorDocument, number>();
+
+/**
+ * Whether a save asked for now has nothing to write that the last one did not
+ * have, saved or not: nothing was typed since.
+ */
+export function hasNothingNewToSave({ doc }: Tab): boolean {
+  return !doc.isDirty || askedAt.get(doc) === doc.revisionCounter;
+}
+
 /**
  * Runs `save` once no other save of `tab` is under way. When the one before it
  * was asked for the same and nothing was typed since it began, it was the same
@@ -46,6 +60,7 @@ export async function oneSave(tab: Tab, kind: SaveKind, save: () => Promise<bool
     }
   }
   const isUnchanged = unchangedFromNow(tab);
+  askedAt.set(tab.doc, tab.doc.revisionCounter);
   const saved = save();
   underWay.set(tab, { kind, saved, isUnchanged });
   try {

@@ -21,7 +21,7 @@ import type { FileDialogsPort, NotifyPort } from '../ports/ui-port';
 import { csvRows } from './tab-as-sheet';
 
 /** What a save of a CSV-kind tab writes. */
-interface EncodedTable {
+export interface EncodedTable {
   bytes: Uint8Array;
   mimeType: string | undefined;
   /** Cells written with numeric character references. */

@@ -94,6 +94,8 @@ really is internal, rather than inventing an entry to satisfy it.
   - ja: 「ファイル > このファイル」の「タイムゾーン…」と「日付と曜日の言語…」でRSFファイルの設定を変えると、未保存の変更として扱い、閉じる前に確認するようにしました。以前は確認なしで設定が消えていました。XLSX・テキスト・Markdown・JSON・YAMLのファイルにはこれらの設定を保存できないため、設定を変える画面にそのことを表示します。
 - When the app cannot overwrite a file and downloads it instead, one message says so. Before, two messages appeared, and they said that writing was not allowed even when there was another reason, such as a full disk.
   - ja: ファイルに上書きできず、代わりにダウンロードしたことを、1つの通知で伝えるようにしました。以前は2つの通知が出て、空き容量の不足など別の理由でも「許可されなかった」と表示していました。
+- **Changes that could not be written to the file stay unsaved.** When the app cannot overwrite a file and downloads it instead, the tab still shows that it has unsaved changes, **Save and Close** keeps the file open, and your next save writes all of them. Before, the app showed them as saved, so you could close the file and miss that it had not changed. The same goes for a password you set with **File > This File > Encrypt with Password…**.
+  - ja: **ファイルに書き込めなかった変更は、未保存のまま残すようにしました。** 上書きできずに代わりにダウンロードしたときも、タブに未保存の表示が残り、「保存して閉じる」を選んでもファイルは開いたままです。次に保存すると、変更をすべて書き込みます。以前は保存済みとして表示していたため、元のファイルが変わっていないことに気づかずに閉じるおそれがありました。「ファイル > このファイル > パスワードで暗号化…」で設定したパスワードも同じ扱いです。
 - Help, tooltips and messages say that formulas, formatting, shapes and pictures work in XLSX files too. Before, some of them named RSF files only.
   - ja: 数式・書式・図形・画像がXLSXファイルでも使えることを、ヘルプやメッセージに書きました。以前は、RSFファイルだけで使えるように書いていたところがありました。
 - What the app says about swapping the two files of a comparison, about the conditions of a filter and about the preview of a document is right on every screen. Before, it named places, such as "between the two file names", that were wrong on a phone or in the menu of a heading.

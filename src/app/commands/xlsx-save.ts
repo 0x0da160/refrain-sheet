@@ -6,7 +6,6 @@
  */
 import { isWorkbook } from '../../core/editor-document';
 import { initCsvEngine } from '../../core/csv/engine';
-import type { SavedTable } from '../../core/csv/saved-document';
 import { planXlsxEdit, type XlsxEdit, type XlsxOriginal } from '../../core/interchange/xlsx/edit';
 import { workbookFileBaseName } from '../../core/interchange/open-kind';
 import type { XlsxEditLossKind } from '../../core/interchange/xlsx/losses';
@@ -15,7 +14,9 @@ import { t } from '../i18n';
 import { ensureWritePermission } from '../recent-files';
 import type { Tab, XlsxLink } from '../state';
 import type { FileIoCommands } from './file-io';
+import { unchangedFromNow, type SaveResult } from './one-save';
 import { encodeRsfTabBytes, showRsfInvalid } from './rsf-io';
+import type { SavedContent } from './save-result';
 import { LARGE_OPEN_BYTES, withBusyIfLarge } from './shared';
 import { xlsxShown } from './xlsx-look';
 import { editLossRows, importLossReport, movedLossRows } from './xlsx-report';
@@ -54,40 +55,40 @@ interface MadeXlsx {
   bytes: Uint8Array;
 }
 
-/** A tab's bytes on their way out of the browser. */
-export interface Upload {
-  bytes: Uint8Array;
+/** A tab's bytes on their way out of the browser, and what the tab goes on with once they have arrived. */
+export interface Upload extends Pick<SavedContent, 'bytes' | 'goOn'> {
   mimeType: string;
-  /** The document the bytes are, for a tab with a table to go on with. */
-  reread?: () => SavedTable;
-  /** To be called once the bytes have arrived. */
-  saved?: () => unknown;
 }
 
 export class XlsxSaving {
   constructor(private readonly core: FileIoCommands) {}
 
-  /** Save `tab` into its `.xlsx` file, or as an `.rsf` file when the user chooses that. True when it was saved. */
-  async save(tab: Tab, link: XlsxLink): Promise<boolean> {
-    const { doc, handle } = tab;
+  /** Save `tab` into its `.xlsx` file, or as an `.rsf` file when the user chooses that. */
+  async save(tab: Tab, link: XlsxLink): Promise<SaveResult> {
+    const { handle } = tab;
+    const isUnchanged = unchangedFromNow(tab);
     // The browser asks whether the file may be changed, which it allows only
     // shortly after a click or key press: before the file is written, which may take long.
     const made = await this.encode(tab, link, () => (handle ? ensureWritePermission(handle) : null));
     if (made === 'rsf') {
       return this.asRsf(tab, () => this.core.saveRsf(tab));
     }
-    const revision = doc.revisionCounter;
-    if (!made || !(await this.core.writeTabBytes(tab, made.bytes, handle))) {
-      return false;
+    if (!made) {
+      return 'stopped';
     }
-    if (tab.doc !== doc || doc.revisionCounter !== revision) {
-      // Changed while the file was written: the next save writes all of it again.
-      return false;
-    }
-    link.original = made.original;
-    this.core.state.markTabSaved(tab);
-    this.core.state.emit('tabs');
-    return true;
+    return this.core.writeTab(tab, handle, {
+      bytes: made.bytes,
+      isUnchanged,
+      goOn: this.goesOnWith(tab, link, made),
+    });
+  }
+
+  /** Makes the file `made` what the next save of `tab` starts from. */
+  private goesOnWith(tab: Tab, link: XlsxLink, { original }: MadeXlsx): SavedContent['goOn'] {
+    return () => {
+      link.original = original;
+      this.core.state.markTabSaved(tab);
+    };
   }
 
   /**
@@ -148,7 +149,7 @@ export class XlsxSaving {
       ? {
           bytes: made.bytes,
           mimeType: xlsxMimeType(tab.name),
-          saved: () => (link.original = made.original),
+          goOn: this.goesOnWith(tab, link, made),
         }
       : made;
   }
@@ -191,17 +192,18 @@ export class XlsxSaving {
    * Make `tab` a new `.rsf` file, which `save` saves. The `.xlsx` file is left
    * as it is, and stays the tab's own when `save` does not happen.
    */
-  async asRsf(tab: Tab, save: () => Promise<boolean>): Promise<boolean> {
+  async asRsf(tab: Tab, save: () => Promise<SaveResult>): Promise<SaveResult> {
     const { name, xlsx, handle, diskStamp, drive } = tab;
     Object.assign(tab, { xlsx: null, handle: null, diskStamp: null, drive: null });
     this.core.state.adoptSavedName(tab, rsfNameOf(name));
-    if (await save()) {
+    const result = await save();
+    if (result === 'saved') {
       await this.tellNotCarried(name, xlsx);
-      return true;
+    } else {
+      Object.assign(tab, { xlsx, handle, diskStamp, drive });
+      this.core.state.adoptSavedName(tab, name);
     }
-    Object.assign(tab, { xlsx, handle, diskStamp, drive });
-    this.core.state.adoptSavedName(tab, name);
-    return false;
+    return result;
   }
 
   /** List what the `.xlsx` file `name` has and the `.rsf` file made of it does not. */

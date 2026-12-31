@@ -13,12 +13,9 @@
 // Google scripts is ever fetched.
 
 import type { NotifyPort, FileDialogsPort } from '../ports/ui-port';
-import { isCsv } from '../../core/editor-document';
 import type { AppState, Tab } from '../state';
-import { editsToSave } from '../state/saved-edits';
 import { getMaxFileSize } from '../settings';
 import { t } from '../i18n';
-import { KEEP_SAVE_OPTIONS } from '../../core/csv/serializer';
 import { DriveAuthCancelled, DriveAuthError, forgetToken, getAccessToken, signOut } from '../drive/auth';
 import {
   DriveApiError,
@@ -35,6 +32,7 @@ import { promptAndStartEncryption } from './rsf-io';
 import { recordRecentDriveFile, removeRecentDriveFile } from '../recent-drive-files';
 import { DriveScriptError } from '../drive/script-loader';
 import type { FileIoCommands } from './file-io';
+import { settleSave } from './save-result';
 import { withBusy } from './shared';
 
 export class DriveIoCommands {
@@ -150,9 +148,10 @@ export class DriveIoCommands {
    */
   async save(tab: Tab): Promise<boolean> {
     if (!this.available()) return false;
-    return oneSave(tab, 'save', async () =>
-      tab.drive ? (await this.upload(tab, { ...tab.drive })) === 'saved' : this.saveCopy(tab),
-    );
+    return oneSave(tab, 'save', async () => {
+      const result = tab.drive ? await this.upload(tab, { ...tab.drive }) : await this.saveCopy(tab);
+      return result === 'saved';
+    });
   }
 
   /**
@@ -181,12 +180,12 @@ export class DriveIoCommands {
    */
   async saveAs(tab: Tab): Promise<boolean> {
     if (!this.available()) return false;
-    return oneSave(tab, 'driveCopy', () => this.saveCopy(tab));
+    return oneSave(tab, 'driveCopy', async () => (await this.saveCopy(tab)) === 'saved');
   }
 
-  private async saveCopy(tab: Tab): Promise<boolean> {
+  private async saveCopy(tab: Tab): Promise<SaveResult> {
     const name = await this.ui.promptDriveName(tab.drive?.name ?? tab.name);
-    return name !== null && (await this.upload(tab, { name })) === 'saved';
+    return name === null ? 'stopped' : this.upload(tab, { name });
   }
 
   private async upload(tab: Tab, target: { fileId?: string; name: string }): Promise<SaveResult> {
@@ -195,7 +194,7 @@ export class DriveIoCommands {
       const encoded = await this.fileIo.encodeForUpload(tab);
       if (!encoded) return 'stopped';
       if (encoded === 'rsf') {
-        return (await this.fileIo.xlsx.asRsf(tab, () => this.saveCopy(tab))) ? 'saved' : 'stopped';
+        return await this.fileIo.xlsx.asRsf(tab, () => this.saveCopy(tab));
       }
 
       const meta: DriveFileMeta = await withBusy(
@@ -220,31 +219,14 @@ export class DriveIoCommands {
           ),
       );
 
-      tab.drive = { fileId: meta.id, name: meta.name };
       recordRecentDriveFile(meta.id, meta.name);
-      // Save As asks for a name; the tab label follows the Drive file's name.
-      this.state.adoptSavedName(tab, meta.name);
-      tab.fileSize = encoded.bytes.length;
-      this.ui.notify(t('notify.drive.saved', { name: meta.name }), 'info');
-      if (!isUnchanged()) {
-        this.state.emit('tabs');
-        return 'edited';
-      }
-      // The uploaded bytes become the new baseline, exactly as a local save
-      // would, so the tab stops reporting unsaved changes. Also ends the
-      // "brand-new, never-saved CSV" structural-edit exception (#479), same
-      // as a local save.
-      const isNew = tab.neverSaved;
-      tab.neverSaved = false;
-      encoded.saved?.();
-      if (isCsv(tab.doc) && encoded.reread) {
-        const saved = isNew ? null : editsToSave(tab.doc, KEEP_SAVE_OPTIONS);
-        this.state.tableSaved(tab, encoded.reread(), saved);
-      } else {
-        this.state.markTabSaved(tab);
-      }
-      this.state.emit('tabs');
-      return 'saved';
+      const file = { fileId: meta.id, name: meta.name };
+      return await settleSave(
+        { state: this.state, ui: this.ui },
+        tab,
+        { mode: 'drive', file },
+        { ...encoded, isUnchanged },
+      );
     } catch (err) {
       this.report(err);
       return 'stopped';

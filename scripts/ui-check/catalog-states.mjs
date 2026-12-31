@@ -192,6 +192,33 @@ const LATER_CSV = [
   '2026-11-30,West,ぶどう,8,450,3600,new',
 ].join('\r\n');
 
+/** Runs the command `id`, which asks for files, and gives it `files`: pairs of a name and the text in it. */
+async function commandWithFiles(app, id, files) {
+  await app.page.evaluate((given) => {
+    globalThis.showOpenFilePicker = async () =>
+      given.map(([name, text]) => ({ kind: 'file', name, getFile: async () => new File([text], name) }));
+  }, files);
+  await app.command(id);
+}
+
+/** Starts editing the sample CSV, which was opened protected, and chooses its column `col`. */
+async function editCsvColumn(app, col) {
+  await app.command('file.toggleProtect');
+  await app.select(1, col);
+}
+
+/** Who sells what is in the sample CSV: one product is there twice, and some are not. */
+const SUPPLIERS_CSV = [
+  'product,supplier,code',
+  'りんご,青森青果,0012',
+  'みかん,"愛媛, 本店",0034',
+  'みかん,和歌山農園,0035',
+  '牛乳,North Dairy,0101',
+].join('\r\n');
+
+/** A CSV file with a row that has a value less than the others. */
+const SHORT_ROW_CSV = ['id,name,area', '1,Sato,East', '2,Suzuki', '3,Tanaka,North'].join('\r\n');
+
 /** Drags the sample CSV and a later one over the window; `drop` lets go on the place to compare them. */
 async function compareFiles(app, drop = true) {
   await app.page.evaluate(
@@ -721,6 +748,71 @@ export const STATES = [
     title: 'Data > Compare Two Files…: choosing the files',
     doc: 'csv',
     act: (app) => app.command('data.compareDiff'),
+  },
+
+  // What is done to the columns and the rows of a CSV file without making it a spreadsheet.
+  {
+    id: 'csv-split-column',
+    group: 'dialogs',
+    title: 'Data > Clean Up Values > Split Column…, for the dates',
+    doc: 'csv',
+    act: async (app) => {
+      await editCsvColumn(app, 0);
+      await app.command('data.splitColumn');
+    },
+  },
+  {
+    id: 'csv-add-columns',
+    group: 'dialogs',
+    title: 'Insert > Rows & Columns > Add Columns from Another CSV…, with rows that are not found',
+    doc: 'csv',
+    act: async (app) => {
+      await editCsvColumn(app, 2);
+      await commandWithFiles(app, 'data.addColumnsFromFile', [['suppliers.csv', SUPPLIERS_CSV]]);
+    },
+  },
+  {
+    id: 'csv-unsound-rows',
+    group: 'dialogs',
+    title: 'Inserting a column when a row has a value less: the rows are listed',
+    doc: 'csv',
+    act: async (app) => {
+      await commandWithFiles(app, 'file.open', [['members.csv', SHORT_ROW_CSV]]);
+      await app.click('dialog[open] .dialog-buttons button.primary');
+      await app.page.locator('.tab-bar', { hasText: 'members.csv' }).waitFor();
+      await editCsvColumn(app, 1);
+      await app.command('sheet.insertColLeft');
+    },
+  },
+  {
+    id: 'csv-split-file',
+    group: 'dialogs',
+    title: 'File > Export > Split CSV File…, by the values of a column',
+    doc: 'csv',
+    act: async (app) => {
+      await app.select(1, 1);
+      await app.command('file.splitCsv');
+      await app.choose('#split-file-by', 'column');
+    },
+  },
+  {
+    id: 'csv-join-files',
+    group: 'dialogs',
+    title: 'Join CSV Files…, one of which has another heading',
+    doc: 'csv',
+    act: (app) =>
+      commandWithFiles(app, 'file.joinCsv', [
+        ['sales-10.csv', SAMPLE_CSV],
+        ['sales-11.csv', LATER_CSV],
+        ['sales-9.csv', SAMPLE_CSV.replace('unit_price', 'price')],
+      ]),
+  },
+  {
+    id: 'csv-value-changes',
+    group: 'dialogs',
+    title: 'The panel Check Values Other Software Changes…',
+    doc: 'csv',
+    act: (app) => app.command('data.checkValueChanges'),
   },
 
   // The menu bar.

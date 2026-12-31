@@ -41,6 +41,11 @@
   color: var(--warning-text);
 }
 
+/* The heading of a column stays on one line: the list scrolls sideways. */
+.csv-changes-list thead th {
+  white-space: nowrap;
+}
+
 /* The edited cells, each before and after. */
 .csv-changes-table {
   table-layout: fixed;

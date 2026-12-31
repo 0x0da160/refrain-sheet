@@ -53,9 +53,10 @@ Notes**, and **Help > About Refrain Sheet** shows the version you are running.
 ### CSV
 
 - **Byte-identical preservation.** An unedited save writes the loaded bytes
-  verbatim. Edits rewrite only the values that changed, and deleting whole rows
-  removes only those rows' bytes. Undecodable bytes and malformed regions are
-  kept too. The exact guarantee and its documented exceptions are in
+  verbatim. Edits rewrite only the values that changed. Deleting whole rows, and
+  inserting or deleting columns, changes only the bytes of those rows and
+  columns. Undecodable bytes and malformed regions are kept too. The exact
+  guarantee and its documented exceptions are in
   [`knowledge/domains/csv-preservation-guarantee.md`](knowledge/domains/csv-preservation-guarantee.md).
 - **Encodings.** UTF-8, UTF-16, Shift_JIS/CP932, and EUC-JP are detected, and a
   file can be reopened with the encoding or delimiter you choose. The encoding,
@@ -63,8 +64,12 @@ Notes**, and **Help > About Refrain Sheet** shows the version you are running.
 - **Clean-up.** Clean Up Values (spaces, character widths, leading zeros, and
   more), Remove Duplicate Rows, and Check Characters work on a CSV file as it
   is. The steps you took can be saved and run on the next file.
+- **Columns and files.** A column can be split at a separator, and columns can be
+  added from another CSV file by a key. A file can be split into several, and
+  files with the same columns joined, with the bytes of every row as they are.
 - **A check before saving.** Existing files open protected, and the edited
-  cells can be listed with the value before and after.
+  cells can be listed with the value before and after. Values that other
+  software would change, such as 0123, can be listed too.
 
 ### Spreadsheets
 

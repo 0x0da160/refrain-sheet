@@ -21,7 +21,9 @@ file (`<name>.steps.json`) carries them to a colleague or another computer.
 1. **Saved afterwards.** Steps are chosen from the list of what was done to the
    open file, not recorded after pressing a button. A tool applied to a
    selected range is listed but cannot be saved, since the range means nothing
-   in next month's file.
+   in next month's file. Neither can a tool applied after columns were added or
+   deleted, since the next file does not have those columns
+   (`logColumnChange` in `src/app/csv-step-log.ts`).
 2. **One Undo undoes the whole run.** The steps are planned without touching the
    file (`src/core/csv/steps-plan.ts`): each step sees the values the steps
    before it would leave and skips the rows they would delete. The result is one

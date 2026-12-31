@@ -419,12 +419,22 @@ export class EditingState {
    * that Undo brought back from before the save go again, as one undoable step
    * (with any edits made in them before they were deleted). This
    * renumbers the rows below, so an active filter and sort are cleared, as a
-   * row deletion clears a sort.
+   * row deletion clears a sort. Once columns were added or deleted, the
+   * file is shown as it was read.
    */
   revertAll(tab: Tab): boolean {
     const doc = tab.doc;
     if (!isCsv(doc)) {
       return false;
+    }
+    if (doc.columns !== null) {
+      doc.sort = null; // Undo brings the filter back but, as in a workbook, not the sort
+      const after = doc.reinterpret({}); // what the file has, read the same way
+      const colWidths = { before: tab.colWidths.slice(), after: [] };
+      return this.pushEntry(tab, {
+        label: 'history.revertAll',
+        ops: [{ type: 'csvStructure', before: doc, after, colWidths }],
+      });
     }
     const revertEdits = (): CellChange[] =>
       doc.listEdits().map(({ row, col, value }) => ({ row, col, before: value, after: null }));

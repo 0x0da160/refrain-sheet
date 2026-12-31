@@ -28,6 +28,7 @@ import type { CleanUpChoice, CleanUpDialogInput } from './clean-up-port';
 import type { RemoveDuplicatesChoice, RemoveDuplicatesDialogInput } from './remove-duplicates-port';
 import type { IndentationChoice, IndentationDialogInput, NumberPlaces } from './source-port';
 import type { CsvStepsDialogsPort } from './csv-steps-port';
+import type { CsvTableDialogsPort } from './csv-table-port';
 import type { ExportDialogsPort } from './export-port';
 import type { DefinedNamesPort } from './defined-names-port';
 import type { LinkDialogPort } from './link-port';
@@ -42,6 +43,7 @@ export type * from './compare-port';
 export type * from './clean-up-port';
 export type * from './remove-duplicates-port';
 export type * from './csv-steps-port';
+export type * from './csv-table-port';
 export type * from './export-port';
 export type * from './link-port';
 export type * from './table-port';
@@ -90,6 +92,9 @@ export type ConvertReason =
   | 'formula'
   | 'paste'
   | 'structure'
+  | 'insertRows'
+  | 'insertCopied'
+  | 'columns'
   | 'fill'
   | 'command'
   | 'validation'
@@ -784,6 +789,7 @@ export interface UiPort
     RangeDialogsPort,
     FormatDialogsPort,
     CompareFilesPort,
+    CsvTableDialogsPort,
     WorksheetDialogsPort,
     PanelsPort,
     GridViewPort {}

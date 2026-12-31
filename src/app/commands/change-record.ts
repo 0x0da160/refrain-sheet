@@ -136,6 +136,10 @@ async function recordableTable({ ui }: ChangeRecordDeps, tab: Tab): Promise<Loss
     ui.notify(t('csvChanges.recordRestoredRows'), 'warn');
     return null;
   }
+  if (doc.columns !== null) {
+    ui.notify(t('csvChanges.recordColumns'), 'warn');
+    return null;
+  }
   if (tooManyChangesForRecord(doc)) {
     ui.notify(
       t('csvChanges.recordTooMany', { n: CHANGE_RECORD_MAX_CHANGES.toLocaleString('en-US') }),

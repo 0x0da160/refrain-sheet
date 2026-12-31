@@ -13,8 +13,10 @@
 import type { Tab } from '../../../app/state';
 import type { CsvChangesChoice } from '../../../app/ports/ui-port';
 import { t } from '../../../app/i18n';
+import { joinList } from '../../../app/list-text';
 import { isCsv } from '../../../core/editor-document';
 import type { EncodingId } from '../../../core/csv/encoding';
+import type { DeletedColumn } from '../../../core/csv/file-columns';
 import type { LosslessDocument } from '../../../core/csv/lossless-document';
 import {
   CHANGE_RECORD_MAX_CHANGES,
@@ -23,8 +25,9 @@ import {
 } from '../../../core/csv/change-record';
 import { listCellChanges, saveEffect } from '../../../core/csv/save-preview';
 import { KEEP_SAVE_OPTIONS, type SaveOptions } from '../../../core/csv/serializer';
-import { cellLabel } from '../../../core/formula';
+import { cellLabel, columnLabel } from '../../../core/formula';
 import { CircleArrowRight, CircleCheck, TriangleAlert } from 'lucide';
+import { columnName } from '../../column-name';
 import { el } from '../../dom';
 import { createIcon } from '../../icon';
 import { lastSaveText } from '../../status-bar/details';
@@ -57,6 +60,18 @@ const EFFECT_ICONS = { kept: CircleCheck, changed: CircleArrowRight, attention: 
 export type ImportCheckStatus =
   { state: 'unchecked' | 'changed'; sheet: string } | ({ state: 'checked' } & ChangeRecordCheck);
 
+/** At most this many deleted columns are named. */
+const NAMED_COLUMNS = 5;
+
+/** `columns` by their letter in the file and their heading, the first of them when there are many. */
+function columnNames(columns: readonly DeletedColumn[]): string {
+  const named = columns.slice(0, NAMED_COLUMNS);
+  return joinList(
+    named.map(({ col, heading }) => columnName({ letter: columnLabel(col), heading })),
+    columns.length,
+  );
+}
+
 /**
  * The label, value and state of each line of what a save with `options`
  * changes. The value says it in words; the state adds an icon and a colour
@@ -67,8 +82,8 @@ function effectLines(doc: LosslessDocument, options: SaveOptions): Array<[string
   const from = encodingName(effect.encoding.from, effect.bom.from);
   const to = encodingName(effect.encoding.to, effect.bom.to);
   const endings = lineEndingLabel(doc, false);
-  const rows = (n: number, key: string): Array<[string, string, EffectState]> =>
-    n > 0 ? [[t(key), t(`${key}Value`, { n: count(n) }), 'changed']] : [];
+  const counted = (n: number, key: string, more = {}): Array<[string, string, EffectState]> =>
+    n > 0 ? [[t(key), t(`${key}Value`, { n: count(n), ...more }), 'changed']] : [];
   return [
     [
       t('csvChanges.editedCells'),
@@ -77,8 +92,12 @@ function effectLines(doc: LosslessDocument, options: SaveOptions): Array<[string
         : t('csvChanges.editedCellsValue', { n: count(effect.editedCells) }),
       effect.editedCells === 0 ? 'kept' : 'changed',
     ],
-    ...rows(effect.deletedRows, 'csvChanges.deletedRows'),
-    ...rows(effect.restoredRows, 'csvChanges.restoredRows'),
+    ...counted(effect.deletedRows, 'csvChanges.deletedRows'),
+    ...counted(effect.restoredRows, 'csvChanges.restoredRows'),
+    ...counted(effect.addedColumns, 'csvChanges.addedColumns'),
+    ...counted(effect.deletedColumns.length, 'csvChanges.deletedColumns', {
+      names: columnNames(effect.deletedColumns),
+    }),
     [
       t('status.encoding'),
       from === to ? t('csvChanges.unchanged', { value: from }) : t('csvChanges.changed', { from, to }),
@@ -164,7 +183,7 @@ function handOverLines(tab: Tab, check: ImportCheckStatus | null, openCheck: () 
 }
 
 /** One value, exactly as stored; an empty one says so, apart from any text. */
-function valueCell(value: string): HTMLElement {
+export function valueCell(value: string): HTMLElement {
   if (value === '') {
     return el('td', {}, [el('span', { className: 'csv-changes-empty', text: t('csvChanges.empty') })]);
   }
@@ -264,6 +283,7 @@ function exportListRow(doc: LosslessDocument, exportList: () => Promise<string |
     t('csvChanges.exportHint'),
     ...notListed(doc.deletedRowCount, 'csvChanges.exportNoDeleted'),
     ...notListed(doc.restoredRowCount, 'csvChanges.exportNoRestored'),
+    ...(doc.columns ? [t('csvChanges.exportNoColumns')] : []),
   ].join(' ');
   return [
     el('div', { className: 'button-row' }, [button]),
@@ -280,13 +300,15 @@ function recordRow(doc: LosslessDocument, choose: () => void): HTMLElement[] {
   const tooMany = tooManyChangesForRecord(doc);
   const button = textButton({ label: t('csvChanges.record') });
   const hasRestored = doc.restoredRowCount > 0;
-  button.disabled = tooMany || hasRestored;
+  button.disabled = tooMany || hasRestored || doc.columns !== null;
   button.addEventListener('click', choose);
   const hint = hasRestored
     ? t('csvChanges.recordRestoredRows')
-    : tooMany
-      ? t('csvChanges.recordTooMany', { n: count(CHANGE_RECORD_MAX_CHANGES) })
-      : t('csvChanges.recordHint');
+    : doc.columns
+      ? t('csvChanges.recordColumns')
+      : tooMany
+        ? t('csvChanges.recordTooMany', { n: count(CHANGE_RECORD_MAX_CHANGES) })
+        : t('csvChanges.recordHint');
   return [
     el('div', { className: 'button-row' }, [button]),
     el('p', { className: 'dialog-note', text: hint }),

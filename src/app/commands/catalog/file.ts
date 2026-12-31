@@ -1,14 +1,17 @@
 // SPDX-License-Identifier: MIT
 /** File and Google Drive commands (`file.*`, `drive.*`). */
-import { isCsv, isWorkbook } from '../../../core/editor-document';
+import { isCsv, isDelimitedFile } from '../../../core/editor-document';
 import { KEEP_SAVE_OPTIONS } from '../../../core/csv/serializer';
 import { makeChangeRecord, type ChangeRecordDeps } from '../change-record';
 import { exportChangeList } from '../csv/change-export';
-import { hasNothingNewToSave } from '../one-save';
+import { joinCsvFiles } from '../csv/join-files';
+import { splitCsvFile } from '../csv/split-file';
+import { askAfterSave, hasNothingNewToSave } from '../one-save';
+import { canEncrypt } from '../rsf-io';
 import { fileSystemAccessAvailable } from '../../file-access';
 import { printAreaToText } from '../../../core/workbook/print-area';
 import { t } from '../../i18n';
-import { hasSaveOptions, tableFormatOf } from '../../table-format';
+import { hasSaveOptions, isJsonFormat, tableFormatOf } from '../../table-format';
 import { pickToOpen } from '../shared';
 import { canHoldPrintArea, printAreaOf, selectionPrintArea, setPrintArea } from '../../state/print-area';
 import { hasGridSelection, oncePerPress, withTab, type CommandContext, type CommandSpec } from './types';
@@ -38,6 +41,15 @@ export const FILE_COMMANDS = {
       await ctx.parts.fileIo.opening.importJsonTables(files);
     },
   },
+  // Files picked from disk, not open tabs, so it runs with none open.
+  'file.joinCsv': oncePerPress({ run: ({ parts, ui }) => joinCsvFiles(parts.fileIo, ui) }),
+  'file.splitCsv': oncePerPress({
+    ...withTab(
+      (ctx, tab) => askAfterSave(ctx, tab, () => splitCsvFile(ctx, tab)),
+      (_, tab) => isDelimitedFile(tab.doc) && !isJsonFormat(tableFormatOf(tab)),
+    ),
+    disabledReason: ({ tab }) => (tab ? t('splitFile.csvOnly') : null),
+  }),
   'file.openRecent': {
     // Only the File System Access API gives the app a local file it can
     // reopen; Google Drive (hosted build) lists its files there too.
@@ -55,16 +67,16 @@ export const FILE_COMMANDS = {
   ),
   'file.toggleProtect': withTab((ctx, tab) => ctx.state.setReadOnly(tab, !tab.readOnly)),
   // Turns encryption on with a new password, then saves the file encrypted. A Drive file uploads encrypted.
-  'file.encrypt': oncePerPress(
-    withTab(
+  'file.encrypt': oncePerPress({
+    ...withTab(
       (ctx, tab) =>
         tab.drive && ctx.parts.drive?.available()
           ? ctx.parts.drive.encryptAndSave(tab)
           : ctx.parts.fileIo.encryptAndSave(tab),
-      // An .rsf file that is not encrypted yet; an encrypted file stays encrypted.
-      (_, tab) => isWorkbook(tab.doc) && !tab.encryption && !tab.xlsx,
+      (_, tab) => canEncrypt(tab),
     ),
-  ),
+    disabledReason: ({ tab }) => (tab && !tab.encryption ? t('menu.file.encryptTooltip') : null),
+  }),
   'file.save': {
     ...withTab((ctx, tab) => ctx.commands.save(tab, KEEP_SAVE_OPTIONS)),
     // What was typed since the last press is saved, however soon the next one comes.

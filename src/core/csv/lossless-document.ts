@@ -2,6 +2,7 @@
 import type { DelimiterId, Diagnostic, FieldNode } from './byte-csv-parser';
 import { getCsvEngine } from './engine';
 import { hasUtf8Bom, startsWithBom, type EncodingId } from './encoding';
+import { columnsAfter, type ColumnsAt, type FileColumns } from './file-columns';
 import { countLeadingNoteRows } from './leading-notes';
 import { readRecords, type JsonlEdit, type JsonlProblem, type JsonlTable } from './jsonl';
 import { readIndex } from './pieces';
@@ -33,7 +34,7 @@ export interface CellEdit {
   bytes?: Uint8Array;
 }
 
-/** What is known of the file while the document holds rows that an earlier save left out of it. */
+/** What is known of the file while the document holds rows that an earlier save left out of it, or other columns. */
 interface FileFacts {
   bytes: Uint8Array;
   lineEndings: TableIndex['lineEndings'];
@@ -62,6 +63,10 @@ const FIELD_CACHE_LIMIT = 100_000;
  * marked as not being in the file ({@link leaveOut}). `saved-document.ts`
  * makes it.
  *
+ * Columns that are added or deleted make another document too, read from
+ * the bytes with these columns in them or not ({@link withColumns},
+ * `column-change.ts`), which knows how they differ from the file's.
+ *
  * Structure comes from the byte-level engine (Rust/WASM, with a JS fallback)
  * as flat offset arrays; cell values are decoded lazily so files with
  * hundreds of thousands of rows do not materialize millions of strings.
@@ -77,7 +82,10 @@ const FIELD_CACHE_LIMIT = 100_000;
  */
 export class LosslessDocument {
   readonly kind = 'csv' as const;
-  /** The bytes the table was read from: {@link bytes}, with the rows an earlier save left out still in place. */
+  /**
+   * The bytes the table was read from: {@link bytes}, with the rows an earlier save left out still in place, and
+   * the columns as they are now.
+   */
   readonly sourceBytes: Uint8Array;
   /** What the engine reads: `bytes`, or for a UTF-16 file its UTF-8 form, or for a JSONL file or a JSON array its table. */
   readonly tableBytes: Uint8Array;
@@ -102,6 +110,8 @@ export class LosslessDocument {
   filter: SheetFilter | null = null;
   /** What this was read from is in no file, so there is something to save without any edit ({@link markUnsaved}). */
   isInNoFile = false;
+  /** How the columns differ from the file's, or null while they are the same. */
+  columns: FileColumns | null = null;
   /** Bumped on every value change, so views can cache per revision. */
   private revision = 0;
 
@@ -123,7 +133,7 @@ export class LosslessDocument {
    * Rows of notes above the table in the original parse (`countLeadingNoteRows`):
    * the field-count check measures rows against the row after them.
    */
-  private readonly noteRecords: number;
+  private noteRecords: number;
 
   /**
    * `source` holds the table bytes when the caller already has them, or the records of a JSONL file or a JSON
@@ -202,6 +212,8 @@ export class LosslessDocument {
     const all = new LosslessDocument(this.sourceBytes, this, this.jsonl ?? this.tableBytes, this.index);
     this.edits.forEach((value, key) => all.edits.set(key, value));
     this.editBytes.forEach((bytes, key) => all.editBytes.set(key, bytes));
+    all.noteRecords = this.noteRecords;
+    all.columns = this.columns;
     return all;
   }
 
@@ -215,6 +227,40 @@ export class LosslessDocument {
     copy.replaced = this.replaced;
     copy.bytesHoldFrom = this.bytesHoldFrom;
     return copy;
+  }
+
+  /**
+   * This document once `change` is made to every record but the ones `leftAlone` flags: read from `bytes`, whose
+   * table is `index`. The rows, the edits and what is known of the file go along; the sort and the filter do not.
+   */
+  withColumns(
+    bytes: Uint8Array,
+    index: TableIndex,
+    change: ColumnsAt,
+    leftAlone: Uint8Array,
+  ): LosslessDocument {
+    const next = new LosslessDocument(bytes, this, index.bytes, index);
+    const { lineEndings, hasFinalNewline, noteRecords: notes } = this;
+    const heading = (col: number): string => this.getOriginalValue(this.leadingNoteRows, col);
+    next.columns = columnsAfter(this.columns, this.fieldCount(this.leadingNoteRows), change, heading);
+    next.file = this.file ?? { bytes: this.sourceBytes, lineEndings, hasFinalNewline, notes };
+    next.isInNoFile = this.isInNoFile;
+    next.noteRecords = notes;
+    next.rows = this.rows.copy();
+    next.problems = next.findProblems();
+    const { at, count } = change;
+    for (const [key, value] of this.edits) {
+      const [record, col] = key.split(',').map(Number);
+      const isMoved = col >= at && leftAlone[record] === 0;
+      if (isMoved && change.kind === 'delete' && col < at + count) {
+        continue;
+      }
+      const to = `${record},${isMoved ? col + (change.kind === 'add' ? count : -count) : col}`;
+      next.edits.set(to, value);
+      const own = this.editBytes.get(key);
+      if (own) next.editBytes.set(to, own);
+    }
+    return next;
   }
 
   /**
@@ -512,6 +558,16 @@ export class LosslessDocument {
     return this.rows.restoredCount;
   }
 
+  /** The records of the original parse that are notes above the table (`countLeadingNoteRows`). */
+  get noteRecordCount(): number {
+    return this.noteRecords;
+  }
+
+  /** Whether a save leaves `record` (original numbering) out. */
+  isLeftOut(record: number): boolean {
+    return this.rows.isDeleted(record);
+  }
+
   /** Whether a save leaves any record of {@link sourceBytes} out. */
   get leavesRowsOut(): boolean {
     return this.rows.hidesAny;
@@ -556,9 +612,9 @@ export class LosslessDocument {
     return this.isInNoFile || this.hasEdits;
   }
 
-  /** Whether a save would write other bytes than this was read from. */
+  /** Whether a save would write other bytes than the file has. */
   get hasEdits(): boolean {
-    if (this.rows.deletedCount > 0 || this.rows.restoredCount > 0) {
+    if (this.columns !== null || this.rows.deletedCount > 0 || this.rows.restoredCount > 0) {
       return true;
     }
     // An edit in a row that an earlier save left out changes nothing in the file.

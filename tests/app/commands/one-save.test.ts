@@ -219,6 +219,21 @@ describe('a CSV file changed while it is written', () => {
       ['\nb\n', '\nsecond\n'],
     ]);
   });
+
+  it('has its columns changed only once it is written', async () => {
+    const { state, commands, tab, save, writing, finishWrite, written } = await open('a.csv', utf8('1,2\n'));
+    state.editCell(tab, 0, 0, 'first');
+    const saving = save();
+    await writing();
+    state.setSelection(tab, { row: 0, col: 1 });
+    const inserting = commands.run('sheet.insertColLeft');
+    finishWrite();
+    expect(await saving).toBe(true);
+    await inserting;
+    expect([textOf(written[0]), tab.doc.columnCount, tab.doc.isDirty]).toEqual(['first,2\n', 3, true]);
+    state.undo(tab);
+    expect([tab.doc.getValue(0, 0), tab.doc.columnCount, tab.doc.isDirty]).toEqual(['first', 2, false]);
+  });
 });
 
 describe('a CSV file that is read again after it was written', () => {

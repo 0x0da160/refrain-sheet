@@ -116,3 +116,13 @@ export function takeDownloads(): string[] {
   });
   return names;
 }
+
+/** What `blob`, as one handed over for a download, holds: jsdom's own is read with its FileReader alone. */
+export function bytesOfBlob(blob: Blob): Promise<Uint8Array> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(new Uint8Array(reader.result as ArrayBuffer));
+    reader.onerror = () => reject(reader.error!);
+    reader.readAsArrayBuffer(blob);
+  });
+}

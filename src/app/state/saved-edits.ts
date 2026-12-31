@@ -30,7 +30,7 @@ export interface SavedEdits {
 
 /**
  * What saving `doc` with `options` rewrites, or null when the save changes
- * nothing or anything besides the edited cells: which rows there are, the encoding,
+ * nothing or anything besides the edited cells: which rows and columns there are, the encoding,
  * the BOM or the line endings. Call it before the save replaces `doc`.
  */
 export function editsToSave(doc: LosslessDocument, options: SaveOptions): SavedEdits | null {
@@ -39,6 +39,7 @@ export function editsToSave(doc: LosslessDocument, options: SaveOptions): SavedE
     effect.editedCells === 0 ||
     effect.deletedRows > 0 ||
     effect.restoredRows > 0 ||
+    doc.columns !== null ||
     !effect.uneditedBytesKept ||
     effect.bom.from !== effect.bom.to ||
     effect.lineEndingsTo !== null

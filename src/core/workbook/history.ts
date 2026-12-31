@@ -93,9 +93,10 @@ export type SheetOperation =
  *
  * `csvRows` deletes whole rows of a plain CSV document that has a file
  * behind it, byte for byte (see the operation below). `csvStructure` is the
- * other structural operation for plain CSV
- * documents: row/column insert and delete on a still-unsaved, freshly created
- * CSV tab (`Tab.neverSaved`), which has no on-disk byte layout to protect. It
+ * other structural operation for plain CSV documents: columns added to a
+ * table and deleted from it (`src/core/csv/column-change.ts`), and any row or
+ * column change on a still-unsaved, freshly created CSV tab
+ * (`Tab.neverSaved`), which has no on-disk byte layout to protect. It
  * swaps the whole document object rather than editing it in place — cheaper
  * than replaying edits, and consistent with `sheets`' `add`/`remove`, which
  * also carry a live document object for undo/redo to swap back in.
@@ -250,7 +251,7 @@ export type Operation =
       records: Uint32Array;
       filter?: { before: SheetFilter | null; after: SheetFilter | null };
     }
-  /** Whole-document swap for a structural edit on a still-unsaved new CSV (see above). */
+  /** Whole-document swap: other columns in a CSV file, or a structural edit on a still-unsaved new one (see above). */
   | {
       type: 'csvStructure';
       before: LosslessDocument;
@@ -468,9 +469,9 @@ export class History {
   /**
    * The document was saved, as it was when the entries `done` were. Its
    * entries stay, so Undo reaches past the save, except for the oldest ones
-   * when they hold very much, and for those up to a change of the rows or
-   * columns of a new CSV: that one swaps the whole document for another,
-   * which has nothing to do with the file by now.
+   * when they hold very much, and for those up to a change of the columns of
+   * a CSV, or the rows of a new one: that one swaps the whole document for
+   * another, which has nothing to do with the file by now.
    */
   saved(done: readonly HistoryEntry[] = this.undoStack): void {
     let before = 0; // how many of the entries done now were done before the save

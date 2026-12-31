@@ -19,6 +19,7 @@ import { CompareView } from '../compare';
 import { CommentsPanel } from '../comments-panel';
 import { ValidationCheckPanel } from '../validation-check-panel';
 import { CharCheckPanel } from '../char-check-panel';
+import { ValueChangePanel } from '../value-change-panel';
 import { ImportCheckPanel } from '../import-check-panel';
 import { ObjectsPanel } from '../objects-panel';
 import { openPrint } from '../print/view';
@@ -65,6 +66,7 @@ export interface Surfaces {
   validationCheckPanel: ValidationCheckPanel;
   /** Data > Validation > Check Characters… (a CSV file's characters that may not save or import cleanly). */
   charCheckPanel: CharCheckPanel;
+  valueChangePanel: ValueChangePanel;
   /** Data > Validation > Check Import… (a CSV file checked against a check sheet). */
   importCheckPanel: ImportCheckPanel;
   /** Insert > Object List… (the shapes on the sheet, their properties and locks). */
@@ -136,6 +138,7 @@ export function createSurfaces(
     openComments: () => panels.commentsPanel.open(),
     openValidationCheck: () => panels.validationCheckPanel.open(),
     openCharacterCheck: () => panels.charCheckPanel.open(),
+    openValueChanges: () => panels.valueChangePanel.open(),
     openImportCheck: (how) => panels.importCheckPanel.open(how),
     openObjects: (settings, focus) => (settings ? objectsPanel.openSettings(focus) : objectsPanel.open()),
     openPrint: () => openPrint(state, (text) => toasts.notify(text, 'warn')),
@@ -191,7 +194,6 @@ export function createSurfaces(
     // whichever way the switch goes, and is shown only afterwards: it costs
     // nothing to measure while hidden, and its own refresh repaints it.
     const sourceActive = sourceSheetViews.some((view) => view.active);
-    const bands = sceneBands(scene());
     if (sourceActive) {
       grid.element.hidden = true;
     }
@@ -207,7 +209,7 @@ export function createSurfaces(
     // document's raw text into the formula bar under the label "A1" and let
     // editing there silently overwrite the whole document. The scene says
     // so (`app/scene.ts`): only the spreadsheet and CSV scenes show it.
-    formulaBar.element.hidden = !bands.formulaBar;
+    formulaBar.element.hidden = !sceneBands(scene()).formulaBar;
   };
   return {
     grid,
@@ -257,6 +259,7 @@ function createCellListPanels(state: AppState, grid: Grid) {
     validationCheckPanel: new ValidationCheckPanel(state, grid),
     // Data > Validation > Check Characters…: the same kind of panel, for a CSV file's characters.
     charCheckPanel: new CharCheckPanel(state, grid),
+    valueChangePanel: new ValueChangePanel(state, grid),
     // Data > Validation > Check Import…: the same kind of panel, for the cells a check sheet's rules reject.
     importCheckPanel: new ImportCheckPanel(state, grid),
   };

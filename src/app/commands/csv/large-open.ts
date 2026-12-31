@@ -13,17 +13,22 @@ import type { FileIoCommands } from '../file-io';
 
 const GIB = 1024 ** 3;
 
-/** What part of the memory of the device a file may take before it is asked about. */
+/** What part of the memory of the device may be taken before it is asked about. */
 const ASKED_FROM = 1 / 4;
 
 /** The memory of a device whose browser does not tell it, in GiB. */
 const USUAL_MEMORY = 8;
 
+/** Whether `bytes` of memory are so much of what the device has that the user is asked before they are used. */
+export function isMuchMemory(bytes: number): boolean {
+  const { deviceMemory = USUAL_MEMORY } = navigator as Navigator & { deviceMemory?: number };
+  return bytes > deviceMemory * GIB * ASKED_FROM;
+}
+
 /** Whether to open the CSV file `file`. Asked only when it takes much of the memory of the device. */
 export async function mayOpenCsv({ ui, state, saveTab }: FileIoCommands, file: OpenedFile): Promise<boolean> {
-  const { deviceMemory = USUAL_MEMORY } = navigator as Navigator & { deviceMemory?: number };
   const memory = memoryToOpen(file.bytes);
-  if (memory <= deviceMemory * GIB * ASKED_FROM) {
+  if (!isMuchMemory(memory)) {
     return true;
   }
   const unsaved = state.tabs.filter((tab) => tab.doc.isDirty);

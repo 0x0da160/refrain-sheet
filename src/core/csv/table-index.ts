@@ -12,6 +12,7 @@
 import {
   DIAG_STRIDE,
   FIELD_STRIDE,
+  FLAG_QUOTED,
   RECORD_STRIDE,
   readDiagnostics,
   type DelimiterId,
@@ -184,6 +185,26 @@ export class TableIndex {
     const { piece, firstRecord, bytes } = this.pieceWith(record);
     const at = (piece.records[(record - firstRecord) * RECORD_STRIDE + 4] + col) * FIELD_STRIDE;
     return bytes.subarray(piece.fields[at], piece.fields[at + 1]);
+  }
+
+  /** Where a field that is there starts and ends. */
+  rangeOf(record: number, col: number): { start: number; end: number } {
+    const { piece, firstRecord, start } = this.pieceWith(record);
+    const at = (piece.records[(record - firstRecord) * RECORD_STRIDE + 4] + col) * FIELD_STRIDE;
+    return { start: start + piece.fields[at], end: start + piece.fields[at + 1] };
+  }
+
+  /** Whether every value of `record`, one of the table, is between quotes. */
+  isAllQuoted(record: number): boolean {
+    const { piece, firstRecord } = this.pieceWith(record);
+    const at = (record - firstRecord) * RECORD_STRIDE;
+    const [first, count] = [piece.records[at + 4], piece.records[at + 5]];
+    for (let field = first; field < first + count; field++) {
+      if ((piece.fields[field * FIELD_STRIDE + 6] & FLAG_QUOTED) === 0) {
+        return false;
+      }
+    }
+    return true;
   }
 
   /** What is wrong in the fields, from the first one on. */

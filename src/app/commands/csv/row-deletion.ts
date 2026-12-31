@@ -11,17 +11,18 @@ import { isMinimalEdition } from '../../edition';
 import { t } from '../../i18n';
 import type { NotifyPort } from '../../ports/ui-port';
 
-/** Per CSV, the encoding that keeps its rows from being deleted (null: none). */
+/** Per CSV, the encoding that keeps its rows and columns as they are (null: none). */
 const unsafeEncodings = new WeakMap<LosslessDocument, string | null>();
 
 /**
- * The encoding `doc`'s bytes seem to be in when its rows cannot be deleted:
- * one the app does not read (ISO-2022-JP, UTF-32), or UTF-16 opened as
- * something else. There a line-break byte can sit inside a character or a
- * shift state, so a row boundary is not a character boundary. Worked out
- * once per document, since its bytes and encoding never change.
+ * The encoding `doc`'s bytes seem to be in when its rows cannot be deleted,
+ * nor its columns changed: one the app does not read (ISO-2022-JP, UTF-32),
+ * or UTF-16 opened as something else. There a line-break byte can sit inside
+ * a character or a shift state, so a row boundary is not a character
+ * boundary. Worked out once per document, since its bytes and encoding never
+ * change.
  */
-function unsafeEncodingOf(doc: LosslessDocument): string | null {
+export function unsafeEncodingOf(doc: LosslessDocument): string | null {
   let found = unsafeEncodings.get(doc);
   if (found === undefined) {
     found = encodingWithUnsafeRowEnds(doc.bytes, doc.encoding);

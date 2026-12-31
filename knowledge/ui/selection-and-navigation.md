@@ -27,8 +27,9 @@ generated:
   by every key, and a range over them includes them.
 - The selected rectangle feeds copy, paste, the fill handle,
   formula-reference insertion, selection statistics, and the row/column
-  commands unchanged. Structural row/column operations still require an
-  explicit CSV → RSF conversion (see [../formats/index.md](../formats/index.md)).
+  commands unchanged. In a CSV file, only inserting rows and cells still
+  requires an explicit CSV → RSF conversion
+  (see [../domains/csv-preservation-guarantee.md](../domains/csv-preservation-guarantee.md)).
 
 ## Header tools
 

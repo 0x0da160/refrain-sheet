@@ -213,7 +213,7 @@ describe('the header right-click menus', () => {
     openHeaderContextMenu(grid, 'colhead', 2);
     openSubmenu(t('menu.data.cleanUp'));
 
-    // The tools that change a CSV file's values in place; the file-wide ones stay in the Data menu.
+    // The tools that work on the values of a column of a CSV file; the file-wide ones stay in the Data menu.
     expect(submenuLabels()).toEqual([
       t('menu.data.trimSpaces'),
       t('menu.data.convertWidth'),
@@ -221,6 +221,7 @@ describe('the header right-click menus', () => {
       t('menu.data.removeLineBreaks'),
       t('menu.data.zeroPad'),
       t('menu.data.replaceInColumn'),
+      t('menu.data.splitColumn'),
     ]);
     const trim = Array.from(
       document.querySelectorAll<HTMLButtonElement>('.context-menu.submenu > .menu-item'),

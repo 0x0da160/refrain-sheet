@@ -9,6 +9,7 @@ import { Check, FileDiff } from 'lucide';
 import type { CommandId } from '../../app/commands';
 import { t } from '../../app/i18n';
 import type { EncodingId } from '../../core/csv/encoding';
+import { addedColumnCount } from '../../core/csv/file-columns';
 import type { LosslessDocument } from '../../core/csv/lossless-document';
 import type { TextFileFormat } from '../../core/interchange/text-file';
 import type { Indentation } from '../../core/source/indentation';
@@ -126,12 +127,14 @@ export function reviewEditsAction(): DetailAction {
   return { command: 'file.reviewChanges', hint: t('status.edits.review') };
 }
 
-/** The count of edited cells, of deleted rows and of rows Undo brought back, each only when there are any. */
+/** The count of edited cells, of deleted rows, of rows Undo brought back and of other columns, each only when there are any. */
 function editsText(doc: LosslessDocument): string {
   const counts: Array<[key: string, n: number]> = [
     ['status.edits', doc.editCount],
     ['status.deletedRows', doc.deletedRowCount],
     ['status.restoredRows', doc.restoredRowCount],
+    ['status.addedColumns', addedColumnCount(doc.columns)],
+    ['status.deletedColumns', doc.columns?.deleted.length ?? 0],
   ];
   return counts
     .filter(([, n]) => n > 0)
@@ -140,7 +143,7 @@ function editsText(doc: LosslessDocument): string {
 }
 
 /**
- * The count of edited cells (and deleted rows): a chip that lists them. A
+ * The count of edited cells (and deleted rows, and so on): a chip that lists them. A
  * new CSV has no original to compare with, so there it only counts.
  */
 export function editsItem(doc: LosslessDocument, commands: StatusBarCommands | null): HTMLElement {

@@ -30,11 +30,9 @@ import { t } from '../../i18n';
 import { getSavedCsvSteps, savedCsvStepsPersist } from '../../saved-csv-steps';
 import { getMaxFileSize } from '../../settings';
 import type { CsvStepsBatchFile, CsvStepsSelection, NotifyPort, RangeDialogsPort } from '../../ports/ui-port';
+import { CSV_FILE_TYPES } from './read-file';
 import { readStepsFile } from './steps';
 import { nextPaint, pct } from '../shared';
-
-/** The files Open offers as CSV. */
-const CSV_FILE_TYPES = '.csv,.tsv,.txt,text/csv,text/tab-separated-values,text/plain';
 
 export class CsvStepsBatchCommands {
   constructor(

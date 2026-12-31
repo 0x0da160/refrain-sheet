@@ -29,7 +29,7 @@ import {
 import { driveConfigured } from '../drive/config';
 import { pickDriveFile } from '../drive/picker';
 import { oneSave, unchangedFromNow, type SaveResult } from './one-save';
-import { promptAndStartEncryption } from './rsf-io';
+import { canEncrypt, promptAndStartEncryption } from './rsf-io';
 import { recordRecentDriveFile, removeRecentDriveFile } from '../recent-drive-files';
 import { DriveScriptError } from '../drive/script-loader';
 import type { FileIoCommands } from './file-io';
@@ -187,7 +187,7 @@ export class DriveIoCommands {
   async encryptAndSave(tab: Tab): Promise<boolean> {
     if (!this.available()) return false;
     return oneSave(tab, 'encrypt', async () => {
-      if (!tab.drive || tab.encryption) return false;
+      if (!tab.drive || !canEncrypt(tab)) return false;
       const session = await promptAndStartEncryption(this.ui, tab.name);
       if (!session) return false;
       tab.encryption = session;

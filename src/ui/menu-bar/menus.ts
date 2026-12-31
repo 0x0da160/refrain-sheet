@@ -140,6 +140,9 @@ function fileMenu(checks: MenuChecks): MenuDef {
           { labelKey: 'menu.file.newJson', command: 'file.newJson' },
           { labelKey: 'menu.file.newYaml', command: 'file.newYaml' },
           { labelKey: 'menu.file.newText', command: 'file.newText' },
+          'separator',
+          // Not a blank file, but a new one all the same: files that are only read, as one table.
+          { labelKey: 'menu.file.joinCsv', command: 'file.joinCsv' },
         ],
       },
       { labelKey: 'menu.file.open', command: 'file.open', shortcut: 'Ctrl+O' },
@@ -370,6 +373,7 @@ function dataMenu(checks: MenuChecks): MenuDef {
           { labelKey: 'menu.data.validation', command: 'data.validation' },
           { labelKey: 'menu.data.checkValidation', command: 'data.checkValidation' },
           { labelKey: 'menu.data.checkCharacters', command: 'data.checkCharacters' },
+          { labelKey: 'menu.data.checkValueChanges', command: 'data.checkValueChanges' },
           { labelKey: 'menu.data.checkImport', command: 'data.checkImport' },
           'separator',
           {
@@ -505,9 +509,9 @@ function cleanUpItems(): Array<MenuItemDef | 'separator'> {
 }
 
 /**
- * The tools of Clean Up Values that rewrite the values of a column: the
- * first part of Data > Clean Up Values, and the whole of the submenu of the
- * same name on a column header's right-click menu.
+ * The tools of Clean Up Values that rewrite or divide the values of a
+ * column: the first part of Data > Clean Up Values, and the whole of the
+ * submenu of the same name on a column header's right-click menu.
  */
 export function cleanUpValueItems(): Array<MenuItemDef | 'separator'> {
   return [
@@ -518,6 +522,7 @@ export function cleanUpValueItems(): Array<MenuItemDef | 'separator'> {
     { labelKey: 'menu.data.zeroPad', command: 'data.zeroPad' },
     'separator',
     { labelKey: 'menu.data.replaceInColumn', command: 'data.replaceInColumn' },
+    { labelKey: 'menu.data.splitColumn', command: 'data.splitColumn' },
   ];
 }
 
@@ -531,6 +536,7 @@ function rowsAndColumnsItems(): Array<MenuItemDef | 'separator'> {
     { labelKey: 'menu.sheet.insertColLeft', command: 'sheet.insertColLeft' },
     { labelKey: 'menu.sheet.insertColRight', command: 'sheet.insertColRight' },
     { labelKey: 'menu.sheet.deleteCols', command: 'sheet.deleteCols' },
+    { labelKey: 'menu.data.addColumnsFromFile', command: 'data.addColumnsFromFile' },
     'separator',
     { labelKey: 'menu.sheet.autoFitCols', command: 'sheet.autoFitCols' },
   ];
@@ -567,6 +573,7 @@ function exportItems(): Array<MenuItemDef | 'separator'> {
     { labelKey: 'menu.sheet.exportJsonl', command: 'sheet.exportJsonl' },
     'separator',
     { labelKey: 'menu.sheet.exportSheetText', command: 'sheet.exportSheetText' },
+    { labelKey: 'menu.file.splitCsv', command: 'file.splitCsv' },
   ];
 }
 

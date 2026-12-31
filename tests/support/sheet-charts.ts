@@ -37,6 +37,7 @@ export function setup() {
     openComments: vi.fn(),
     openValidationCheck: vi.fn(),
     openCharacterCheck: vi.fn(),
+    openValueChanges: vi.fn(),
     openImportCheck: vi.fn(),
     openPrint: vi.fn(),
     customizeToolbar: vi.fn(),

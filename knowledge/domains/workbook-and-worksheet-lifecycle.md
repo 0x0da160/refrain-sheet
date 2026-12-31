@@ -179,16 +179,18 @@ source `.csv` is never modified:
   unchanged. The command is enabled only for a CSV document that has not
   already been converted, and it shows a loading indicator while the sheet
   is built.
-- **Implicit conversion** happens when an edit needs it — entering a
-  formula, pasting a block that must grow the grid, inserting or deleting
-  rows/columns, or filling. After a confirmation, the current tab is
-  converted in place: renamed to `.rsf` and detached from the original file,
-  on this device or on Google Drive, so the source `.csv` can never be
-  silently overwritten. A save under way ends first, and one asked for
-  meanwhile saves the spreadsheet. The spreadsheet is in no file yet, so the tab
-  counts as unsaved at once, whatever becomes of the edit it was converted for.
-  That edit goes to the cells that were selected when it was asked for, also when
-  others were selected while a large file was read.
+- **Implicit conversion** happens when an edit needs it — entering a formula,
+  pasting a block that must grow the grid, inserting rows or copied cells,
+  changing the columns of a JSONL file, or filling. Deleting rows, and
+  inserting or deleting the columns of a CSV or TSV file, need none
+  ([csv-preservation-guarantee.md](csv-preservation-guarantee.md)). After a
+  confirmation, the current tab is converted in place: renamed to `.rsf` and
+  detached from the original file, on this device or on Google Drive, so the
+  source `.csv` can never be silently overwritten. A save under way ends first,
+  and one asked for meanwhile saves the spreadsheet. The spreadsheet is in no
+  file yet, so the tab counts as unsaved at once, whatever becomes of the edit
+  it was converted for. That edit goes to the cells that were selected when it
+  was asked for, also when others were selected while a large file was read.
 
 Either way, what is typed while a large file is read is in the spreadsheet,
 entered or not: the file is read again (`readUnchanged` in

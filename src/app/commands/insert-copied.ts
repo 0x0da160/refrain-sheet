@@ -41,7 +41,7 @@ export class InsertCopiedCommands {
     if (!direction) {
       return false;
     }
-    const doc = await this.core.ensureRsf(tab, 'structure');
+    const doc = await this.core.ensureRsf(tab, 'insertCopied');
     if (!doc) {
       return false;
     }
@@ -93,7 +93,7 @@ export class InsertCopiedCommands {
       this.core.ui.notify(t('notify.nothingToInsert'), 'warn');
       return false;
     }
-    const doc = await this.core.ensureRsf(tab, 'structure');
+    const doc = await this.core.ensureRsf(tab, 'insertCopied');
     if (!doc) {
       return false;
     }

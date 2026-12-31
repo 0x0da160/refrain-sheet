@@ -6,8 +6,10 @@
  * bytes stay — checked against what `serializeDocument` actually writes.
  */
 import { describe, expect, it } from 'vitest';
+import { changeColumns } from '../../../src/core/csv/column-change';
 import { listCellChanges, saveEffect } from '../../../src/core/csv/save-preview';
 import { KEEP_SAVE_OPTIONS, serializeDocument, type SaveOptions } from '../../../src/core/csv/serializer';
+import { runAtOnce } from '../../../src/core/paced-work';
 import { deleteRows, doc, utf8 } from '../../support/helpers';
 
 const options = (patch: Partial<SaveOptions>): SaveOptions => ({ ...KEEP_SAVE_OPTIONS, ...patch });
@@ -53,6 +55,8 @@ describe('saveEffect', () => {
       editedCells: 1,
       deletedRows: 0,
       restoredRows: 0,
+      addedColumns: 0,
+      deletedColumns: [],
       encoding: { from: 'utf-8', to: 'utf-8' },
       bom: { from: true, to: true },
       lineEndingsTo: null,
@@ -74,6 +78,26 @@ describe('saveEffect', () => {
     expect(listCellChanges(d, 10)).toEqual({
       total: 1,
       changes: [{ row: 1, col: 0, before: '3', after: 'y' }],
+    });
+  });
+
+  it('counts the added columns, and names the deleted ones as the file has them', () => {
+    let d = doc('a,b,c\n1,2,3\n');
+    for (const change of [
+      { kind: 'delete', at: 0, count: 1 },
+      { kind: 'add', at: 1, count: 2 },
+      { kind: 'delete', at: 2, count: 2 }, // one of the added ones, and c
+    ] as const) {
+      d = runAtOnce(changeColumns(d, change))!;
+    }
+    expect(saveEffect(d, KEEP_SAVE_OPTIONS)).toMatchObject({
+      editedCells: 0,
+      addedColumns: 1,
+      deletedColumns: [
+        { col: 0, heading: 'a' },
+        { col: 2, heading: 'c' },
+      ],
+      uneditedBytesKept: true,
     });
   });
 

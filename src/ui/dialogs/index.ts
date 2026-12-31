@@ -36,6 +36,7 @@ import type {
   RecentFileChoice,
   RemoveDuplicatesChoice,
   RemoveDuplicatesDialogInput,
+  UnsoundRowsInput,
   SortDialogInput,
   SortDialogResult,
   SqlQueryDialogInput,
@@ -43,6 +44,9 @@ import type {
   WorkbookReplaceConfirmInput,
 } from '../../app/commands';
 import type {
+  AddColumnsDialogInput,
+  FileJoinDialogInput,
+  FileSplitDialogInput,
   AfterFailedSave,
   FailedSave,
   FormatWithoutSettings,
@@ -51,12 +55,16 @@ import type {
   PasswordRefusal,
   SparklinesDialogInput,
   SparklinesDialogResult,
+  SplitColumnDialogInput,
 } from '../../app/ports/ui-port';
 import type { IndentationChoice, IndentationDialogInput, NumberPlaces } from '../../app/ports/source-port';
 import { CircleHelp, Undo2 } from 'lucide';
 import { t, type LocaleId } from '../../app/i18n';
 import { joinNames } from '../../app/list-text';
 import type { DelimiterId } from '../../core/csv/byte-csv-parser';
+import type { LookupOptions } from '../../core/csv/column-lookup';
+import type { SplitOptions } from '../../core/csv/split-column';
+import type { FileSplit } from '../../core/csv/split-file';
 import type {
   BorderDash,
   BorderLineStyle,
@@ -98,6 +106,11 @@ import { chooseCleanUp } from './clean-up';
 import { chooseIndentation } from './indentation';
 import { chooseNumbers } from './insert-numbers';
 import { chooseRemoveDuplicates } from './remove-duplicates';
+import { chooseAddColumns } from './csv/add-columns';
+import { confirmFileJoin } from './csv/join-files';
+import { chooseSplitColumn } from './csv/split-column';
+import { chooseFileSplit } from './csv/split-file';
+import { problemTable, showUnsoundRows } from './csv/unsound-rows';
 import { chooseCsvStepsToRun, chooseCsvStepsToSave, showCsvStepsResult } from './csv/steps';
 import { chooseCsvStepsForFiles, showCsvStepsBatchResult } from './csv/steps-batch';
 import { confirmImportFix } from './import-fix';
@@ -145,42 +158,10 @@ export class Dialogs {
       t('dialog.validation.title'),
       false,
       (body, buttons, close) => {
-        body.append(tFormattedParagraph('dialog.validation.intro', { name }));
-        const table = el('table', { className: 'data-table' });
-        const head = el('tr', {}, [
-          el('th', { text: t('dialog.validation.row') }),
-          el('th', { text: t('dialog.validation.col') }),
-          el('th', { text: t('dialog.validation.problem') }),
-          el('th', { text: t('dialog.validation.description') }),
-        ]);
-        table.append(el('thead', {}, [head]));
-        const tbody = el('tbody');
-        for (const diag of summary.shown) {
-          tbody.append(
-            el('tr', {}, [
-              el('td', { text: String(diag.row) }),
-              el('td', { text: String(diag.column) }),
-              el('td', { text: t(`diag.${diag.type}`) }),
-              el('td', {
-                text: t(`diagDesc.${diag.type}`, {
-                  expected: diag.expected ?? 0,
-                  actual: diag.actual ?? 0,
-                  reference: diag.reference ?? 1,
-                }),
-              }),
-            ]),
-          );
-        }
-        table.append(tbody);
-        body.append(table);
-        if (summary.truncated > 0) {
-          body.append(
-            el('p', {
-              className: 'dialog-note',
-              text: t('dialog.validation.truncated', { n: summary.truncated }),
-            }),
-          );
-        }
+        body.append(
+          tFormattedParagraph('dialog.validation.intro', { name }),
+          ...problemTable(summary.diagnostics),
+        );
         buttons.append(
           dialogButton(t('dialog.validation.cancel'), false, false, () => close(false)),
           dialogButton(t('dialog.validation.openAnyway'), true, true, () => close(true)),
@@ -465,6 +446,31 @@ export class Dialogs {
   /** Edit > Lines > Insert Numbers… — see `chooseNumbers` (`./insert-numbers.ts`). */
   chooseNumbers(places: NumberPlaces): Promise<string[] | null> {
     return chooseNumbers(places);
+  }
+
+  /** Why the columns of a CSV file cannot be changed (`./csv/unsound-rows.ts`). */
+  showUnsoundRows(input: UnsoundRowsInput): Promise<{ row: number } | 'convert' | null> {
+    return showUnsoundRows(input);
+  }
+
+  /** Split Column… (`./csv/split-column.ts`). */
+  chooseSplitColumn(input: SplitColumnDialogInput): Promise<SplitOptions | null> {
+    return chooseSplitColumn(input);
+  }
+
+  /** Add Columns from Another CSV… (`./csv/add-columns.ts`). */
+  chooseAddColumns(input: AddColumnsDialogInput): Promise<LookupOptions | null> {
+    return chooseAddColumns(input);
+  }
+
+  /** Split CSV File… (`./csv/split-file.ts`). */
+  chooseFileSplit(input: FileSplitDialogInput): Promise<FileSplit | null> {
+    return chooseFileSplit(input);
+  }
+
+  /** Join CSV Files… (`./csv/join-files.ts`). */
+  confirmFileJoin(input: FileJoinDialogInput): Promise<{ headerRow: boolean } | null> {
+    return confirmFileJoin(input);
   }
 
   /** Remove Duplicate Rows — see `chooseRemoveDuplicates` (`./remove-duplicates.ts`). */

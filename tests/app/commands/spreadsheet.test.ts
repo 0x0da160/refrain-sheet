@@ -81,6 +81,20 @@ describe('explicit CSV -> RSF conversion', () => {
     expect(again).toBe(rcsv);
     expect(ui.confirmConvert).toHaveBeenCalledTimes(1);
   });
+
+  it('counts as unsaved at once, so closing asks even when the edit it was for is cancelled', async () => {
+    const confirmUnsaved = vi.fn<UiPort['confirmUnsaved']>(async () => 'cancel');
+    const ui = stubUi({ confirmUnsaved, chooseCellComment: vi.fn(async () => null) });
+    const { state, commands, tab } = setup('a,b\n1,2\n', ui);
+    state.editCell(tab, 0, 0, 'edited');
+    expect(await commands.commentDialog(tab)).toBe(false);
+    expect(ui.chooseCellComment).toHaveBeenCalledOnce();
+    expect([tab.name, tab.doc.isDirty, tab.fileSize]).toEqual(['data.rsf', true, null]);
+    await commands.closeTab(tab);
+    expect(confirmUnsaved).toHaveBeenCalledExactlyOnceWith(['data.rsf']);
+    expect(state.tabs).toEqual([tab]);
+    expect(tab.doc.getValue(0, 0)).toBe('edited');
+  });
 });
 
 describe('range selection state', () => {

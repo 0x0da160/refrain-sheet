@@ -32,13 +32,14 @@ import { promptAndStartEncryption } from './rsf-io';
 import { recordRecentDriveFile, removeRecentDriveFile } from '../recent-drive-files';
 import { DriveScriptError } from '../drive/script-loader';
 import type { FileIoCommands } from './file-io';
+import { saveAsRsf } from './save-as-rsf';
 import { settleSave } from './save-result';
 import { withBusy } from './shared';
 
 export class DriveIoCommands {
   constructor(
-    private readonly state: AppState,
-    private readonly ui: NotifyPort & FileDialogsPort,
+    readonly state: AppState,
+    readonly ui: NotifyPort & FileDialogsPort,
     private readonly fileIo: FileIoCommands,
   ) {}
 
@@ -194,7 +195,7 @@ export class DriveIoCommands {
       const encoded = await this.fileIo.encodeForUpload(tab);
       if (!encoded) return 'stopped';
       if (encoded === 'rsf') {
-        return await this.fileIo.xlsx.asRsf(tab, () => this.saveCopy(tab));
+        return await saveAsRsf(this, tab, () => this.saveCopy(tab));
       }
 
       const meta: DriveFileMeta = await withBusy(
@@ -221,12 +222,7 @@ export class DriveIoCommands {
 
       recordRecentDriveFile(meta.id, meta.name);
       const file = { fileId: meta.id, name: meta.name };
-      return await settleSave(
-        { state: this.state, ui: this.ui },
-        tab,
-        { mode: 'drive', file },
-        { ...encoded, isUnchanged },
-      );
+      return await settleSave(this, tab, { mode: 'drive', file }, { ...encoded, isUnchanged });
     } catch (err) {
       this.report(err);
       return 'stopped';

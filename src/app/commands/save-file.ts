@@ -6,10 +6,11 @@
  * are written here (`write-file.ts`), and the tab goes on with them.
  */
 import { readFileStamp, sameFileStamp, type SavePickerKind } from '../file-access';
+import type { FailedSave } from '../ports/ui-port';
 import { ensureWritePermission } from '../recent-files';
 import type { Tab } from '../state';
 import type { SaveResult } from './one-save';
-import { settleSave, type SavedContent, type SettleDeps } from './save-result';
+import { noteFailedSave, settleSave, type SavedContent, type SettleDeps } from './save-result';
 import { pickFile, writeOrAsk, type WriteTarget } from './write-file';
 
 interface SaveDeps extends SettleDeps {
@@ -37,9 +38,11 @@ export async function writeTabFile(
   content: SavedContent,
 ): Promise<SaveResult> {
   const recheck = (to: WriteTarget): Promise<WriteTarget | null> => askIfChangedOnDisk(deps, tab, to);
+  const onFailure = ({ reason, details }: FailedSave): void =>
+    noteFailedSave(tab, { key: `dialog.saveFailed.reason.${reason}`, params: { details } });
   const to = await recheck(target);
-  const written =
-    to && (await writeOrAsk(deps, to, { name: tab.name, bytes: content.bytes, of: 'tab', recheck }));
+  const file = { name: tab.name, bytes: content.bytes, of: 'tab', recheck, onFailure } as const;
+  const written = to && (await writeOrAsk(deps, to, file));
   return written ? settleSave(deps, tab, written, content) : 'stopped';
 }
 

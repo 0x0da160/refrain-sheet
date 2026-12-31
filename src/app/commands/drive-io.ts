@@ -13,7 +13,7 @@
 // Google scripts is ever fetched.
 
 import type { NotifyPort, FileDialogsPort } from '../ports/ui-port';
-import type { AppState, Tab } from '../state';
+import type { AppState, CatalogText, Tab } from '../state';
 import { getMaxFileSize } from '../settings';
 import { t } from '../i18n';
 import { DriveAuthCancelled, DriveAuthError, forgetToken, getAccessToken, signOut } from '../drive/auth';
@@ -33,8 +33,28 @@ import { recordRecentDriveFile, removeRecentDriveFile } from '../recent-drive-fi
 import { DriveScriptError } from '../drive/script-loader';
 import type { FileIoCommands } from './file-io';
 import { saveAsRsf } from './save-as-rsf';
-import { settleSave } from './save-result';
+import { noteFailedSave, settleSave } from './save-result';
 import { withBusy } from './shared';
+
+/**
+ * What the user is told of a failure, in words that are not technical. Null
+ * for a sign-in or a Picker they cancelled, which is no error.
+ */
+function messageOf(err: unknown): CatalogText | null {
+  if (err instanceof DriveAuthCancelled) {
+    return null;
+  }
+  if (err instanceof DriveScriptError) {
+    return { key: 'notify.drive.scriptFailed' };
+  }
+  if (err instanceof DriveAuthExpired || err instanceof DriveAuthError) {
+    return { key: 'notify.drive.authFailed' };
+  }
+  if (err instanceof DriveApiError) {
+    return { key: 'notify.drive.apiFailed', params: { status: String(err.status) } };
+  }
+  return { key: 'notify.drive.unknownFailed' };
+}
 
 export class DriveIoCommands {
   constructor(
@@ -48,27 +68,12 @@ export class DriveIoCommands {
     return driveConfigured();
   }
 
-  /**
-   * Translate a failure into one localized, non-technical message. A cancelled
-   * sign-in or Picker is not an error and reports nothing at all.
-   */
+  /** Tell the user of a failure, unless it is that they cancelled. */
   private report(err: unknown): void {
-    if (err instanceof DriveAuthCancelled) {
-      return;
+    const why = messageOf(err);
+    if (why) {
+      this.ui.notify(t(why.key, why.params), 'error');
     }
-    if (err instanceof DriveScriptError) {
-      this.ui.notify(t('notify.drive.scriptFailed'), 'error');
-      return;
-    }
-    if (err instanceof DriveAuthExpired || err instanceof DriveAuthError) {
-      this.ui.notify(t('notify.drive.authFailed'), 'error');
-      return;
-    }
-    if (err instanceof DriveApiError) {
-      this.ui.notify(t('notify.drive.apiFailed', { status: String(err.status) }), 'error');
-      return;
-    }
-    this.ui.notify(t('notify.drive.unknownFailed'), 'error');
   }
 
   /**
@@ -224,6 +229,10 @@ export class DriveIoCommands {
       const file = { fileId: meta.id, name: meta.name };
       return await settleSave(this, tab, { mode: 'drive', file }, { ...encoded, isUnchanged });
     } catch (err) {
+      const why = messageOf(err);
+      if (why) {
+        noteFailedSave(tab, why);
+      }
       this.report(err);
       return 'stopped';
     }

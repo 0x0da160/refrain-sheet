@@ -140,6 +140,11 @@
   text-align: start;
 }
 
+/* A sentence, such as how the last save ended, wraps between phrases in Japanese. */
+.status-table td {
+  word-break: auto-phrase;
+}
+
 .status-table tbody + tbody > tr:first-child > * {
   padding-block-start: var(--space-2);
 }

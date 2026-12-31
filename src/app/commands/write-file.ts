@@ -46,6 +46,8 @@ interface FileToWrite {
   of: FailedSave['of'];
   /** Looks at the file again before another try; null when it must be left as it is. */
   recheck?: (to: WriteTarget) => Promise<WriteTarget | null>;
+  /** Told of every write that failed, before the user is asked about it. */
+  onFailure?: (failed: FailedSave) => void;
 }
 
 /** Where the bytes went. */
@@ -133,7 +135,9 @@ async function askWhatNext(
   file: FileToWrite,
   failure: WriteFailure,
 ): Promise<Written | null> {
-  switch (await deps.ui.chooseAfterFailedSave(await failedSave(to, file, failure))) {
+  const failed = await failedSave(to, file, failure);
+  file.onFailure?.(failed);
+  switch (await deps.ui.chooseAfterFailedSave(failed)) {
     case 'download': {
       const result = startDownload(deps.dom, file, true);
       return 'reason' in result ? askWhatNext(deps, to, file, result) : result;

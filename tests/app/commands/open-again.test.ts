@@ -14,6 +14,7 @@ import { initCsvEngine } from '../../../src/core/csv/engine';
 import { KEEP_SAVE_OPTIONS } from '../../../src/core/csv/serializer';
 import { isCsv, isWorkbook } from '../../../src/core/editor-document';
 import { RsfDocument } from '../../../src/core/rsf/document';
+import { takeDownloads } from '../../support/disk';
 import { stubUi } from '../../support/stub-ui';
 import { rowsXml, xlsxFile } from '../../support/xlsx-files';
 
@@ -157,6 +158,18 @@ describe('opening the files again after a reload', () => {
     state.editCell(first, 1, 0, '9');
     expect(await commands.save(first, KEEP_SAVE_OPTIONS)).toBe(true);
     expect(new TextDecoder().decode(disk.bytes)).toBe('a,b\n9,2\n');
+  });
+
+  it('keeps how the last save of each file ended, which Details shows', async () => {
+    takeDownloads();
+    const before = app();
+    await before.commands.openFiles([onDisk('a.csv', utf8('a\n')).opened, dropped('d.csv', utf8('x\n'))]);
+    const [written, downloaded] = before.state.tabs;
+    await before.commands.save(written, KEEP_SAVE_OPTIONS);
+    await before.commands.save(downloaded, KEEP_SAVE_OPTIONS);
+    const { state } = await reload(before);
+    expect(state.tabs.map(({ lastSave }) => lastSave)).toEqual([written.lastSave, downloaded.lastSave]);
+    expect(state.tabs.map(({ lastSave }) => lastSave?.how)).toEqual(['written', 'downloaded']);
   });
 
   it('opens what the tab showed when the file on disk is another by now, and a save still asks first', async () => {

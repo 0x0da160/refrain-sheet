@@ -337,6 +337,7 @@ export class FileOpening {
   private async openTable(file: OpenedFile, doc: LosslessDocument): Promise<void> {
     const tab = this.core.state.addTab(file.name, doc, file.handle, true);
     tab.diskStamp = file.handle ? (file.stamp ?? null) : null;
+    tab.fileSize = file.bytes.length;
     await this.autoFitOnOpen(tab);
   }
 
@@ -730,7 +731,7 @@ export class FileOpening {
   private replaceDocument(tab: Tab, { doc, textFile }: LoadedDocument, source: OpenedFile): void {
     this.core.state.setBaseline(tab, doc);
     tab.textFile = textFile;
-    tab.fileSize = isCsv(doc) ? null : source.bytes.length;
+    tab.fileSize = source.bytes.length;
     tab.diskStamp = source.handle ? (source.stamp ?? null) : null;
     this.core.state.emit('doc');
   }

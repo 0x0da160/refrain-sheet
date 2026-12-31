@@ -959,9 +959,13 @@ file's items from the right end, then a text sheet's counts, its icon
 for unsaved changes and the note after a save. The figure, protection, Details and the warnings always stay.
 Details is a popover with a table of names and values (design system D-75,
 `src/ui/status-bar/details.ts`) under the headings File (name, where it is
-saved, kind, size, unsaved changes), Format and Contents, wherever each item is
+saved, how the last save ended, kind, size, unsaved changes), Format and
+Contents, wherever each item is
 set to show; then the version, the zoom and Full Screen when they made way, and
-a link to Customize Status Bar…. An action on a value (reviewing the edited
+a link to Customize Status Bar…. The last save (`Tab.lastSave`) is when the file
+was written, that a download was started, or why the file could not be written;
+a save that was cancelled before it wrote anything leaves it as it was, and the
+row is not there before the first save. An action on a value (reviewing the edited
 cells, comparing with the saved file) is in that value's row. The
 version is otherwise only on the home screen and in Help > About, never in the
 bar itself. Wherever it stands, pressing it opens Help >

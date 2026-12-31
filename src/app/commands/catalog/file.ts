@@ -92,7 +92,8 @@ export const FILE_COMMANDS = {
         ctx.commands.gridActions?.goToCell(choice.row, choice.col);
       }
     },
-    (_, tab) => isCsv(tab.doc) && !tab.neverSaved && tab.doc.isDirty,
+    // Edits of a table that is in no file say nothing about one.
+    (_, tab) => isCsv(tab.doc) && !tab.neverSaved && !tab.doc.isInNoFile && tab.doc.hasEdits,
   ),
   // What an edited text file says now beside what it said when it was last
   // opened or saved. A new document has no saved text to compare with.

@@ -206,7 +206,7 @@ describe('a download that nobody can tell the end of', () => {
     expect(vi.mocked(ui.notify).mock.lastCall![0]).toContain('The changes in this tab are still unsaved.');
   });
 
-  it('changes nothing about a tab that was edited while it was made', async () => {
+  it('is what a tab edited while it was made goes on with, and only that edit is unsaved', async () => {
     const { commands, state, tab } = await edited({
       notifyNcr: vi.fn(async () => void state.editCell(tab, 1, 0, '2')),
       confirmUnrepresentable: vi.fn(async () => true),
@@ -215,8 +215,10 @@ describe('a download that nobody can tell the end of', () => {
     state.editCell(tab, 1, 1, '😀');
     await commands.run('file.saveOptions');
     expect(downloads).toEqual(['a.csv']);
-    expect(tab.doc.isDirty).toBe(true);
-    expect(tab.isUnconfirmed).toBeFalsy();
+    expect(isCsv(tab.doc) && tab.doc.listEdits()).toEqual([{ row: 1, col: 0, value: '2' }]);
+    // Without it the tab holds what was downloaded, and nobody can tell whether that was saved.
+    state.undo(tab);
+    expect([tab.doc.isDirty, tab.isUnconfirmed]).toEqual([false, true]);
   });
 });
 

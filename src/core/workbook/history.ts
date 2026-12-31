@@ -466,17 +466,26 @@ export class History {
   }
 
   /**
-   * The document was saved. Its entries stay, so Undo reaches past the save,
-   * except for the oldest ones when they hold very much, and for those up to
-   * a change of the rows or columns of a new CSV: that one swaps the whole
-   * document for another, which has nothing to do with the file by now.
+   * The document was saved, as it was when the entries `done` were. Its
+   * entries stay, so Undo reaches past the save, except for the oldest ones
+   * when they hold very much, and for those up to a change of the rows or
+   * columns of a new CSV: that one swaps the whole document for another,
+   * which has nothing to do with the file by now.
    */
-  saved(): void {
-    this.sinceSave = [];
+  saved(done: readonly HistoryEntry[] = this.undoStack): void {
+    let before = 0; // how many of the entries done now were done before the save
+    while (before < done.length && done[before] === this.undoStack[before]) before++;
+    this.sinceSave = [
+      ...done
+        .slice(before)
+        .map((entry) => ({ entry, did: { ...entry, undone: true as const } }))
+        .reverse(),
+      ...this.undoStack.slice(before).map((entry) => ({ entry, did: entry })),
+    ];
     let from = this.undoStack.length;
     for (let cells = 0; from > 0; from--) {
       const entry = this.undoStack[from - 1];
-      cells += cellsIn(entry);
+      cells += from > before ? 0 : cellsIn(entry); // what is not saved yet can all be undone
       if (cells > KEPT_CELLS || swapsDocument(entry)) break;
     }
     this.undoStack = this.undoStack.slice(from);

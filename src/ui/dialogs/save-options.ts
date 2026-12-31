@@ -89,8 +89,8 @@ export function chooseSaveOptions(tab: Tab, downloadNote: string | null): Promis
       bom: bom.select.disabled ? 'keep' : (bom.select.value as SaveOptions['bom']),
       lineEnding: lineEnding.select.value as SaveOptions['lineEnding'],
     });
-    // A new CSV has no original file whose bytes a save could keep.
-    const effect = !doc || tab.neverSaved ? null : saveEffectList(doc, KEEP_SAVE_OPTIONS);
+    // A table that is in no file has no original bytes a save could keep.
+    const effect = !doc || tab.neverSaved || doc.isInNoFile ? null : saveEffectList(doc, KEEP_SAVE_OPTIONS);
     const updateState = () => {
       const enc = encoding.select.value;
       const effective = enc === 'keep' ? file.encoding : enc;

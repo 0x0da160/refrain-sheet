@@ -49,9 +49,25 @@ class Open {
   }
 
   save(options: SaveOptions = KEEP_SAVE_OPTIONS): this {
-    this.file = saved(this.doc, options);
-    this.state.tableSaved(this.tab, savedDocument(this.doc, this.file, options), null);
-    return this;
+    return this.beginSave(options)();
+  }
+
+  /** Begin a save as the app does (`FileIoCommands`). The file is written when what this returns is called. */
+  beginSave(options: SaveOptions = KEEP_SAVE_OPTIONS): () => this {
+    const { doc, state, tab } = this;
+    const [then, done, revision] = [doc.copy(), [...tab.history.entries], doc.revisionCounter];
+    const file = saved(then, options);
+    return () => {
+      const isEdited = doc.revisionCounter !== revision;
+      const next = savedDocument(then, file, options, isEdited ? doc : null);
+      this.file = file;
+      if (isEdited && !next.goesOn) {
+        doc.markUnsaved();
+      } else {
+        state.tableSaved(tab, next, null, done);
+      }
+      return this;
+    };
   }
 
   undo(times = 1): this {
@@ -206,6 +222,76 @@ describe('undo past a save of a CSV file', () => {
   });
 });
 
+describe('a CSV file edited while a save of it is under way', () => {
+  it('has only what was done since the save began left to save', () => {
+    const book = open('a,b\n1,2\n3,4\n').edit(0, 0, 'x').edit(1, 1, '9');
+    const finish = book.beginSave();
+    book.edit(1, 1, '8').edit(2, 0, 'y').deleteRow(0);
+    finish();
+    expect(text(book.file)).toBe('x,b\n1,9\n3,4\n');
+    expect(book.doc.listEdits()).toEqual([
+      { row: 0, col: 1, value: '8' },
+      { row: 1, col: 0, value: 'y' },
+    ]);
+    expect([book.now, book.doc.deletedRowCount]).toEqual(['1,8\ny,4\n', 1]);
+    const steps = [1, 2, 3, 4, 5].map(() => [book.undo().now, book.doc.isDirty]);
+    expect(steps).toEqual([
+      ['x,b\n1,8\ny,4\n', true],
+      ['x,b\n1,8\n3,4\n', true],
+      ['x,b\n1,9\n3,4\n', false],
+      ['x,b\n1,2\n3,4\n', true],
+      ['a,b\n1,2\n3,4\n', true],
+    ]);
+    expect([book.redo(2).doc.isDirty, book.redo(3).now]).toEqual([false, '1,8\ny,4\n']);
+  });
+
+  it('is unsaved when an edit the save writes was undone meanwhile, and saved again when it is redone', () => {
+    const source = '"a",b\r\n';
+    const book = open(source).edit(0, 0, 'x').edit(0, 1, 'y');
+    const finish = book.beginSave();
+    finish.call(book.undo(2));
+    expect([text(book.file), book.now, book.doc.isDirty]).toEqual(['"x",y\r\n', source, true]);
+    expect(book.redo(2).doc.isDirty).toBe(false);
+    expect(book.undo(2).save().now).toBe(source);
+  });
+
+  it('is as saved when what was done meanwhile was taken back', () => {
+    const book = open('a\nb\n').edit(0, 0, 'x');
+    const finish = book.beginSave();
+    finish.call(book.edit(1, 0, 'y').undo());
+    expect([book.doc.isDirty, book.now, book.redo().now]).toEqual([false, 'x\nb\n', 'x\ny\n']);
+  });
+
+  it('keeps the rows deleted or brought back meanwhile as they are now', () => {
+    const book = open('a\nb\nc\nd\n').deleteRow(1).save().deleteRow(2);
+    expect(book.now).toBe('a\nc\n');
+    const finish = book.beginSave();
+    book.undo(2).edit(1, 0, 'B').deleteRow(0);
+    finish();
+    expect([text(book.file), book.now]).toEqual(['a\nc\n', 'B\nc\nd\n']);
+    expect([book.doc.restoredRowCount, book.doc.deletedRowCount]).toEqual([2, 1]);
+    expect([book.save().now, book.undo(2).now]).toEqual(['B\nc\nd\n', 'a\nb\nc\nd\n']);
+  });
+
+  it('gives the edits back in the encoding the save wrote', () => {
+    const doc = csv(concat(utf8('a,'), Uint8Array.of(0x82, 0xa0), utf8('\n')), { encoding: 'shift_jis' });
+    const book = new Open(doc).edit(0, 1, 'い');
+    const finish = book.beginSave({ encoding: 'utf-8', bom: 'keep', lineEnding: 'keep' });
+    finish.call(book.undo().edit(0, 0, 'う'));
+    expect([text(book.file), book.now, book.doc.encoding]).toEqual(['a,い\n', 'う,あ\n', 'utf-8']);
+    expect(book.undo().save().now).toBe('a,あ\n');
+  });
+
+  it('has the values of JSON records left to save, and not those that were written', () => {
+    const book = openJson('[{"n":1.50,"s":"a"},{"n":2}]').edit(1, 0, '7').edit(1, 1, 'b');
+    const finish = book.beginSave();
+    finish.call(book.undo().edit(2, 1, 'new'));
+    expect(text(book.file)).toBe('[{"n":7,"s":"b"},{"n":2}]');
+    expect(book.now).toBe('[{"n":7,"s":"a"},{"n":2,"s":"new"}]');
+    expect(book.undo(2).save().now).toBe('[{"n":1.50,"s":"a"},{"n":2}]');
+  });
+});
+
 describe('undo past a save of JSON records', () => {
   it('writes each value back as the file had it, and leaves out a key the record did not have', () => {
     const source = '[\n  { "n": 1.50, "s": "\\u3042", "o": { "x": 1 } },\n  { "n": 2 }\n]\n';
@@ -253,7 +339,7 @@ const action = fc.oneof(
   {
     weight: 6,
     arbitrary: fc.tuple(
-      fc.constantFrom('save', 'undo', 'undo', 'redo', 'all'),
+      fc.constantFrom('save', 'begin', 'undo', 'undo', 'redo', 'all'),
       fc.nat(3),
       fc.constant(0),
       fc.constant(0),
@@ -273,6 +359,7 @@ function check(book: Open, actions: ReadonlyArray<readonly [string, number, numb
   let source = text(book.file);
   let past: string[] = [];
   let future: string[] = [];
+  let finish: (() => unknown) | null = null; // ends the save that is under way
   const step = (changed: () => unknown): void => {
     const [before, latest] = [JSON.stringify(rowsOf(book.doc)), tab.history.latest];
     changed();
@@ -293,17 +380,21 @@ function check(book: Open, actions: ReadonlyArray<readonly [string, number, numb
       }
     } else if (kind === 'all') {
       if (a === 0) step(() => state.revertAll(tab));
-      if (a === 0) expect(text(saved(book.doc))).toBe(text(book.file));
+      if (a === 0 && !book.doc.isInNoFile) expect(text(saved(book.doc))).toBe(text(book.file));
+    } else if (kind === 'begin') {
+      finish ??= book.beginSave();
     } else if (kind === 'save') {
       const hadPast = past.length > 0;
-      book.save();
+      if (finish !== null) finish();
+      else expect(book.save().doc.isDirty).toBe(false);
+      finish = null;
       if (hadPast && !tab.history.canUndo) {
         // Undo starts anew where a deleted row ended in a lone CR (`withLeftOutRows`).
         expect(source).toMatch(/\r(?!\n)/);
         source = text(book.file);
         [past, future] = [[], []];
       }
-      expect([book.doc.isDirty, tab.history.canUndo]).toEqual([false, past.length > 0]);
+      expect(tab.history.canUndo).toBe(past.length > 0);
       expect(JSON.stringify(rowsOf(book.doc))).toBe(shown);
     } else if (kind === 'undo' && past.length > 0) {
       book.undo();
@@ -314,7 +405,8 @@ function check(book: Open, actions: ReadonlyArray<readonly [string, number, numb
       past.push(shown);
       expect(JSON.stringify(rowsOf(book.doc))).toBe(future.pop());
     }
-    expect(book.doc.isDirty).toBe(text(saved(book.doc)) !== text(book.file));
+    // A table whose later edits a save could not tell from the others is unsaved in any case.
+    expect(book.doc.isDirty).toBe(text(saved(book.doc)) !== text(book.file) || book.doc.isInNoFile);
   }
   book.undo(past.length);
   expect([text(saved(book.doc)), tab.history.canUndo]).toEqual([source, false]);

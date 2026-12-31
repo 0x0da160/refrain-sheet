@@ -82,7 +82,7 @@ async function describeBefore(deps: ChangeRecordDeps, tab: Tab): Promise<ChangeR
 /** Save and Make Change Record… for `tab`, an edited CSV file that has been saved before. */
 export async function makeChangeRecord(deps: ChangeRecordDeps, tab: Tab): Promise<void> {
   const doc = tab.doc;
-  if (!isCsv(doc) || tab.neverSaved || !doc.isDirty) {
+  if (!isCsv(doc) || tab.neverSaved || doc.isInNoFile || !doc.hasEdits) {
     return;
   }
   if (doc.restoredRowCount > 0) {
@@ -97,7 +97,7 @@ export async function makeChangeRecord(deps: ChangeRecordDeps, tab: Tab): Promis
     return;
   }
   const options = await deps.ui.askChangeRecord(tab.name);
-  if (!options || tab.doc !== doc || !doc.isDirty) {
+  if (!options || tab.doc !== doc || doc.isInNoFile || !doc.hasEdits) {
     return;
   }
   const before = await describeBefore(deps, tab);

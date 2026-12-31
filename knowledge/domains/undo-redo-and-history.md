@@ -64,6 +64,16 @@ make the entries from before the save still fit it:
   table holds the values typed until then, and no file does
   (`LosslessDocument.markUnsaved`).
 
+A CSV table edited while a save is under way goes on in the same way. The file
+gets the table as it was when the save began (`LosslessDocument.copy`), and in
+the new document only what differs from that is an edit, a deleted row or a row
+brought back (`changeAsSince`). So an edit that was written is no change any
+more, and one that was written and undone meanwhile is. Undo takes back what was
+done during the save first (`History.saved`). Where a save cannot keep the
+history (see below), the tab keeps the table it has, with all its steps, and
+counts as unsaved until the next save, and the list of changes is off: what it
+compares with is no longer in the file.
+
 A workbook is one object before and after the save, so its entries fit it as
 they are; it counts as changed after any undo or redo since the save, also
 back to the state that was saved. Saving into an `.xlsx` file follows the steps

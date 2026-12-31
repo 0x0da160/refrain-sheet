@@ -11,6 +11,7 @@ import { Commands, type UiPort } from '../../../src/app/commands';
 import { setLocale } from '../../../src/app/i18n';
 import { AppState, type Tab } from '../../../src/app/state';
 import { initCsvEngine } from '../../../src/core/csv/engine';
+import type { LosslessDocument } from '../../../src/core/csv/lossless-document';
 import { KEEP_SAVE_OPTIONS } from '../../../src/core/csv/serializer';
 import { RsfDocument } from '../../../src/core/rsf/document';
 import { Disk, withSaveDialog } from '../../support/disk';
@@ -138,6 +139,137 @@ describe.each(FILES)('saving %s', (name, bytes) => {
     expect(await again).toBe(true);
     expect(written).toHaveLength(2);
     expect(tab.doc.isDirty).toBe(false);
+  });
+});
+
+describe('a CSV file changed while it is written', () => {
+  it('has only the later changes left, which can be discarded without losing what was written', async () => {
+    const { state, tab, save, writing, finishWrite, written } = await open('a.csv', utf8('1,2\n3,4\n'));
+    state.editCell(tab, 0, 0, 'first');
+    const saving = save();
+    await writing();
+    state.editCell(tab, 1, 0, 'second');
+    finishWrite();
+    await saving;
+    const table = tab.doc as LosslessDocument;
+    expect(textOf(table.bytes)).toBe(textOf(written[0]));
+    expect(table.listEdits()).toEqual([{ row: 1, col: 0, value: 'second' }]);
+    state.revertAll(tab);
+    expect([tab.doc.isDirty, tab.doc.getValue(0, 0), tab.doc.getValue(1, 0)]).toEqual([false, 'first', '3']);
+  });
+
+  it('is unsaved when what is written was undone meanwhile, as the file has it', async () => {
+    const { state, tab, save, writing, finishWrite, written } = await open('a.csv', utf8('1,2\n'));
+    state.editCell(tab, 0, 0, 'first');
+    const saving = save();
+    await writing();
+    state.undo(tab);
+    finishWrite();
+    expect(await saving).toBe(false);
+    expect([textOf(written[0]), tab.doc.getValue(0, 0), tab.doc.isDirty]).toEqual(['first,2\n', '1', true]);
+
+    const again = save();
+    await writing();
+    finishWrite();
+    expect(await again).toBe(true);
+    expect(textOf(written[1])).toBe('1,2\n');
+  });
+
+  it('is saved when what was done meanwhile was undone, too', async () => {
+    const { state, tab, save, writing, finishWrite } = await open('a.csv', utf8('1,2\n'));
+    state.editCell(tab, 0, 0, 'first');
+    const saving = save();
+    await writing();
+    state.editCell(tab, 0, 1, 'second');
+    state.undo(tab);
+    finishWrite();
+    expect(await saving).toBe(true);
+    expect([tab.doc.isDirty, state.redo(tab) !== null, tab.doc.getValue(0, 1)]).toEqual([
+      false,
+      true,
+      'second',
+    ]);
+  });
+
+  it('has all changes left, and no list of them, when the later ones cannot be told from the others', async () => {
+    // Without the row that ends in a lone CR, the file has nothing to put that row back in front of.
+    const { state, commands, tab, save, writing, finishWrite, written } = await open(
+      'a.csv',
+      utf8('x\ra\nb\n'),
+    );
+    state.deleteRows(tab, 0, 1);
+    state.editCell(tab, 0, 0, '');
+    const saving = save();
+    await writing();
+    state.editCell(tab, 1, 0, 'second');
+    expect(commands.isEnabled('file.reviewChanges')).toBe(true);
+    finishWrite();
+    expect([await saving, tab.doc.isDirty]).toEqual([false, true]);
+    // It would compare with the file from before this save.
+    expect(commands.isEnabled('file.reviewChanges')).toBe(false);
+
+    const again = save();
+    await writing();
+    finishWrite();
+    expect([await again, tab.doc.isDirty, written.map(textOf)]).toEqual([
+      true,
+      false,
+      ['\nb\n', '\nsecond\n'],
+    ]);
+  });
+});
+
+it('compares a text file changed while it is written with what was written', async () => {
+  const { state, tab, save, writing, finishWrite, written } = await open('n.txt', utf8('1\n'));
+  type(state, tab, 'first');
+  const saving = save();
+  await writing();
+  type(state, tab, 'second');
+  finishWrite();
+  await saving;
+  expect(textOf(tab.textFile!.savedBytes)).toBe(textOf(written[0]));
+});
+
+describe('a new CSV file changed while it is saved for the first time', () => {
+  /** A new CSV of two rows, with `x` in the first, whose first save is writing. */
+  async function newTable() {
+    const file = slowFile('n.csv', new Uint8Array(0));
+    vi.stubGlobal(
+      'showSaveFilePicker',
+      vi.fn(async () => file.handle),
+    );
+    const state = new AppState();
+    const commands = new Commands(state, stubUi(), document);
+    const tab = commands.newCsvDocument();
+    state.insertRows(tab, 1, 1);
+    state.editCell(tab, 0, 0, 'x');
+    const save = (): Promise<boolean> => commands.save(tab, KEEP_SAVE_OPTIONS);
+    const saving = save();
+    await file.writing();
+    return { ...file, state, tab, save, saving };
+  }
+
+  it('is an ordinary file with the later edits left to save', async () => {
+    const { state, tab, saving, finishWrite, written } = await newTable();
+    state.editCell(tab, 1, 0, 'y');
+    finishWrite();
+    expect(await saving).toBe(false);
+    const table = tab.doc as LosslessDocument;
+    expect([tab.neverSaved, textOf(table.bytes)]).toEqual([false, textOf(written[0])]);
+    expect(table.listEdits()).toEqual([{ row: 1, col: 0, value: 'y' }]);
+  });
+
+  it('has all of it left to save when it was given a row', async () => {
+    const { state, tab, save, saving, writing, finishWrite, written } = await newTable();
+    state.insertRows(tab, 0, 1);
+    finishWrite();
+    expect([await saving, tab.doc.isDirty, tab.doc.getValue(1, 0)]).toEqual([false, true, 'x']);
+
+    const again = save();
+    await writing();
+    finishWrite();
+    expect([await again, tab.doc.isDirty]).toEqual([true, false]);
+    expect(written.map(textOf)).toEqual(['x\n\n', '\nx\n\n']);
   });
 });
 

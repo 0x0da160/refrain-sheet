@@ -9,7 +9,9 @@
  *   puts back as they were;
  * - it keeps the rows the save left out, at their old record numbers, marked
  *   as not being in the file. For that it is read from the file with these
- *   rows still in it, which is made here and never written anywhere.
+ *   rows still in it, which is made here and never written anywhere;
+ * - what was changed while the file was written is a change of it: the file
+ *   does not have that yet.
  */
 import type { EncodingId } from './encoding';
 import { LosslessDocument } from './lossless-document';
@@ -33,11 +35,15 @@ export interface SavedTable {
   goesOn: boolean;
 }
 
-/** The document of the tab once a save of `doc` with `options` has written `bytes`. */
+/**
+ * The document of the tab once a save of `doc` with `options` has written `bytes`. `now` is what `doc` has
+ * become since, when it was changed meanwhile; a document that does not go on from `doc` is without these changes.
+ */
 export function savedDocument(
   doc: LosslessDocument,
   bytes: Uint8Array,
   options: SaveOptions = KEEP_SAVE_OPTIONS,
+  now: LosslessDocument | null = null,
 ): SavedTable {
   const encoding = options.encoding === 'keep' ? doc.encoding : options.encoding;
   const file = reread(doc, bytes, encoding);
@@ -49,7 +55,26 @@ export function savedDocument(
     return { doc: file, goesOn: false };
   }
   next.goOnFrom(doc, encoding === doc.encoding && file.hasBom === doc.hasBom);
+  if (now !== null) {
+    changeAsSince(next, doc, now);
+  }
   return { doc: next, goesOn: true };
+}
+
+/** Change `next`, the file as a save of `then` wrote it, in all that `now` differs from `then`. */
+function changeAsSince(next: LosslessDocument, then: LosslessDocument, now: LosslessDocument): void {
+  // With every row back, a row has the number of its record, and edits in deleted rows can be made too.
+  next.restoreRecords(next.leftOutRecords());
+  for (const { record, col, value, bytes } of now.editsSince(then)) {
+    if (value === null) {
+      next.restoreOriginal(record, col, then.savesBefore);
+    } else if (bytes) {
+      next.restoreValue(record, col, value, bytes, then.savesBefore);
+    } else {
+      next.setValue(record, col, value);
+    }
+  }
+  next.deleteRecords(now.leftOutRecords());
 }
 
 /** `bytes` read as `doc` was: with the same delimiter, or the same columns in a JSONL file or a JSON array. */

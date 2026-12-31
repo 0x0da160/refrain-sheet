@@ -325,7 +325,7 @@ export function serializeDocument(
 
 /** A JSON Lines file or a JSON array (`jsonl.ts`): the edited values change where they stand. It has no save options. */
 function serializeJsonl(doc: LosslessDocument, jsonl: JsonlTable): SerializeResult {
-  if (!doc.isDirty) {
+  if (!doc.hasEdits) {
     return { ok: true, bytes: doc.bytes, mode: 'identity', ncrReplacements: [] };
   }
   const bytes = jsonl.save(doc.listRecordEdits(), doc.leftOutRecords());

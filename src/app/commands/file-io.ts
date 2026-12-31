@@ -28,7 +28,8 @@ import { FileExporting } from './file-export';
 import { encodeTable, type EncodedTable } from './table-encoding';
 import { oneSave, unchangedFromNow, type SaveResult } from './one-save';
 import { encodeRsfTabBytes, promptAndStartEncryption } from './rsf-io';
-import { saveTarget, tellSaveFailed, writeTabFile, type SaveTarget } from './save-file';
+import { saveTarget, writeTabFile } from './save-file';
+import type { WriteTarget } from './write-file';
 import type { SavedContent } from './save-result';
 
 type ToPng = NonNullable<XlsxExportOptions['toPng']>;
@@ -307,7 +308,7 @@ export class FileIoCommands {
   }
 
   /** The one-time explanation, then the encode and write to the acquired destination. */
-  private async explainAndWriteRsf(tab: Tab, target: SaveTarget): Promise<SaveResult> {
+  private async explainAndWriteRsf(tab: Tab, target: WriteTarget): Promise<SaveResult> {
     // One-time explanation that a spreadsheet is written in the .rsf format.
     if (!tab.rsfSaveExplained) {
       const proceed = await this.ui.explainRsfSave(tab.name);
@@ -333,7 +334,7 @@ export class FileIoCommands {
    * the in-memory document intact, and returns `stopped`. The write is atomic
    * (createWritable → write → close); a download never reports an overwrite.
    */
-  private async encodeAndWriteRsf(tab: Tab, target: SaveTarget): Promise<SaveResult> {
+  private async encodeAndWriteRsf(tab: Tab, target: WriteTarget): Promise<SaveResult> {
     const isUnchanged = unchangedFromNow(tab);
     const bytes = await encodeRsfTabBytes(this.ui, tab);
     if (bytes === null) {
@@ -565,29 +566,6 @@ export class FileIoCommands {
     const doc = this.state.convertToRsfNewTab(tab, built);
     if (doc) {
       this.ui.notify(t('notify.convertedNewTab', { name: doc.name }), 'info');
-    }
-  }
-
-  /**
-   * Run one step of an export (acquiring a picker handle or writing the
-   * finished bytes), classifying a thrown error the way every export must: a
-   * cancelled picker (`AbortError`) is a silent stop, anything else is reported
-   * via `notify.saveFailed`, naming the file. Either way the caller gets
-   * `ok: false` and must stop without saving: the two cases are never
-   * distinguished further because both already leave the document and disk
-   * untouched. A save of the tab itself goes through `save-file.ts`.
-   */
-  async runSaveStep<T>(
-    name: string,
-    work: () => Promise<T>,
-  ): Promise<{ ok: true; value: T } | { ok: false }> {
-    try {
-      return { ok: true, value: await work() };
-    } catch (err) {
-      if (!(err instanceof DOMException && err.name === 'AbortError')) {
-        tellSaveFailed(this.ui, name, err);
-      }
-      return { ok: false };
     }
   }
 }

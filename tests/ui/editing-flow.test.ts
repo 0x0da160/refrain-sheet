@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppState } from '../../src/app/state';
 import { t } from '../../src/app/i18n';
 import { Commands } from '../../src/app/commands';
-import { fileSystemAccessAvailable, saveBytes, saveBytesAs } from '../../src/app/file-access';
+import { downloadBytes, fileSystemAccessAvailable } from '../../src/app/file-access';
 import { FormulaBar } from '../../src/ui/formula-bar';
 import { Grid } from '../../src/ui/grid';
 import { StatusBar } from '../../src/ui/status-bar';
@@ -285,29 +285,12 @@ describe('inline cell editor autocomplete and references', () => {
   });
 });
 
-describe('save fallback based on File System Access availability', () => {
-  it('jsdom has no File System Access API', () => {
+describe('a browser without the File System Access API', () => {
+  it('is what jsdom is', () => {
     expect(fileSystemAccessAvailable()).toBe(false);
   });
 
-  it('saveBytes downloads when no handle is available', async () => {
-    URL.createObjectURL = vi.fn(() => 'blob:fake');
-    URL.revokeObjectURL = vi.fn();
-    const clicks: string[] = [];
-    const original = HTMLAnchorElement.prototype.click;
-    HTMLAnchorElement.prototype.click = function (this: HTMLAnchorElement) {
-      clicks.push(this.download);
-    };
-    try {
-      const outcome = await saveBytes(document, 'file.csv', utf8('a,b\n'), null);
-      expect(outcome).toEqual({ mode: 'download', downloadName: 'file.csv', fellBack: false });
-      expect(clicks).toEqual(['file.csv']);
-    } finally {
-      HTMLAnchorElement.prototype.click = original;
-    }
-  });
-
-  it('a download keeps its name on an iPhone, whatever the file is', async () => {
+  it('a download keeps its name on an iPhone, whatever the file is', () => {
     // Safari there adds the extension of the blob's type to a name that ends in another one.
     const types: string[] = [];
     URL.createObjectURL = vi.fn((blob: Blob) => {
@@ -329,40 +312,10 @@ describe('save fallback based on File System Access availability', () => {
           (name): [string, string] => [name, file],
         ),
       ];
-      for (const [name] of expected) await saveBytes(document, name, utf8('x'), null);
-      await saveBytesAs(document, 'a.txt', utf8('x'), 'text');
-      expect(types).toEqual([...expected.map(([, type]) => type), file]);
+      for (const [name] of expected) downloadBytes(document, name, utf8('x'));
+      expect(types).toEqual(expected.map(([, type]) => type));
     } finally {
       click.mockRestore();
     }
-  });
-
-  it('saveBytes reports a fallback when the handle write fails', async () => {
-    URL.createObjectURL = vi.fn(() => 'blob:fake');
-    URL.revokeObjectURL = vi.fn();
-    const handle = {
-      createWritable: async () => {
-        throw new DOMException('no', 'NotAllowedError');
-      },
-    } as unknown as FileSystemFileHandle;
-    const outcome = await saveBytes(document, 'file.csv', utf8('x'), handle);
-    expect(outcome.mode).toBe('download');
-    expect(outcome.fellBack).toBe(true);
-  });
-
-  it('saveBytes overwrites through a working handle', async () => {
-    let captured: Uint8Array | null = null;
-    const handle = {
-      createWritable: async () => ({
-        write: async (data: Uint8Array) => {
-          captured = new Uint8Array(data);
-        },
-        close: async () => undefined,
-      }),
-    } as unknown as FileSystemFileHandle;
-    const outcome = await saveBytes(document, 'file.csv', utf8('x,y\n'), handle);
-    // A successful overwrite reports the handle so the caller can reuse it.
-    expect(outcome).toEqual({ mode: 'overwrite', fellBack: false, handle });
-    expect(Array.from(captured!)).toEqual(Array.from(utf8('x,y\n')));
   });
 });

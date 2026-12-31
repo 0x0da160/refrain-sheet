@@ -13,6 +13,7 @@ import { Dialogs } from '../../../src/ui/dialogs';
 import { shimDialogElement } from '../../support/dialog-shim';
 
 const FAILED_SAVE = {
+  of: 'tab',
   name: 'a.csv',
   reason: 'no-space',
   details: '',

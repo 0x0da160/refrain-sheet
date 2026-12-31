@@ -79,7 +79,7 @@ export const FILE_COMMANDS = {
   // The list can also be written to a CSV file of its own, for someone to check.
   'file.reviewChanges': withTab(
     async (ctx, tab) => {
-      const choice = await ctx.ui.reviewCsvChanges(tab, () => exportChangeList(ctx.dom, tab));
+      const choice = await ctx.ui.reviewCsvChanges(tab, () => exportChangeList(ctx, tab));
       if (!choice || ctx.state.activeTab !== tab) {
         return;
       }

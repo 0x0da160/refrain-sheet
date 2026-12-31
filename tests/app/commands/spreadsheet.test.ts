@@ -877,6 +877,7 @@ describe('saving and exporting RSF', () => {
       expect(tab.handle).toBeNull(); // association untouched
       expect(tab.doc.isDirty).toBe(true); // still unsaved
       expect(ui.chooseAfterFailedSave).toHaveBeenCalledExactlyOnceWith({
+        of: 'tab',
         name: tab.name,
         reason: 'no-save-dialog',
         details: 'not now',

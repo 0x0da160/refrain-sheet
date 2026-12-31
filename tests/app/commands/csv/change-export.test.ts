@@ -13,36 +13,23 @@ import {
   exportChangeList,
 } from '../../../../src/app/commands/csv/change-export';
 import { RsfDocument } from '../../../../src/core/rsf/document';
+import type { FailedSave } from '../../../../src/app/ports/ui-port';
+import { Disk, refusal, withSaveDialog } from '../../../support/disk';
 import { doc, enc } from '../../../support/helpers';
 
-/** The save picker is stubbed in every test, so the download fallback never needs a page. */
-const dom = {} as Document;
+const chooseAfterFailedSave = vi.fn(async (_failed: FailedSave) => 'keep' as const);
+/** The Save dialog is stubbed in every test, so nothing is downloaded, which would need a page. */
+const deps = { dom: {} as Document, ui: { chooseAfterFailedSave } };
 
 const locale = getLocale();
-beforeEach(() => setLocale('en'));
+beforeEach(() => {
+  setLocale('en');
+  chooseAfterFailedSave.mockClear();
+});
 afterEach(() => {
   setLocale(locale);
   vi.unstubAllGlobals();
 });
-
-/** Stand in for the browser's save picker, keeping what was written. */
-function stubSavePicker(): { name: () => string; bytes: () => Uint8Array } {
-  let name = '';
-  const chunks: Uint8Array[] = [];
-  vi.stubGlobal(
-    'showSaveFilePicker',
-    vi.fn(async (options: { suggestedName: string }) => {
-      name = options.suggestedName;
-      return {
-        createWritable: async () => ({
-          write: async (data: Uint8Array) => void chunks.push(data),
-          close: async () => undefined,
-        }),
-      };
-    }),
-  );
-  return { name: () => name, bytes: () => chunks[0] };
-}
 
 describe('the edited-cells list as a CSV file', () => {
   it('lists every edited cell before and after, under a heading row', () => {
@@ -75,10 +62,11 @@ describe('the edited-cells list as a CSV file', () => {
     const csv = doc(enc('品名,単価\r\n①りんご,100\r\n', 'shift_jis'), { encoding: 'shift_jis' });
     csv.setValue(1, 0, '(1)りんご');
     const tab = new AppState().addTab('price.csv', csv, null);
-    const picker = stubSavePicker();
-    await expect(exportChangeList(dom, tab)).resolves.toBe('Exported the list as "price-changes.csv".');
-    expect(picker.name()).toBe('price-changes.csv');
-    const bytes = picker.bytes();
+    const picked = new Disk('for Ann.csv');
+    const dialog = withSaveDialog(picked);
+    await expect(exportChangeList(deps, tab)).resolves.toBe('Exported the list as "for Ann.csv".');
+    expect(dialog.mock.calls[0][0].suggestedName).toBe('price-changes.csv');
+    const { bytes } = picked;
     expect(Array.from(bytes.slice(0, 3))).toEqual([0xef, 0xbb, 0xbf]);
     expect(new TextDecoder().decode(bytes.slice(3))).toBe('Cell,Before,After\r\nA2,①りんご,(1)りんご\r\n');
     expect(csv.encoding).toBe('shift_jis');
@@ -86,29 +74,23 @@ describe('the edited-cells list as a CSV file', () => {
     expect(tab.doc.isDirty).toBe(true);
   });
 
-  it('says nothing when the save picker is cancelled, and why when writing fails', async () => {
+  it('says nothing when the Save dialog is cancelled, and asks what to do when writing fails', async () => {
     const tab = new AppState().addTab('a.csv', doc('a\n'), null);
     (tab.doc as ReturnType<typeof doc>).setValue(0, 0, 'b');
-    vi.stubGlobal(
-      'showSaveFilePicker',
-      vi.fn(async () => {
-        throw new DOMException('cancelled', 'AbortError');
-      }),
-    );
-    await expect(exportChangeList(dom, tab)).resolves.toBeNull();
-    vi.stubGlobal(
-      'showSaveFilePicker',
-      vi.fn(async () => {
-        throw new Error('disk full');
-      }),
-    );
-    await expect(exportChangeList(dom, tab)).resolves.toBe(
-      'Could not save "a-changes.csv". The original file was not changed. Details: disk full',
-    );
+    withSaveDialog(refusal('AbortError'));
+    await expect(exportChangeList(deps, tab)).resolves.toBeNull();
+    expect(chooseAfterFailedSave).not.toHaveBeenCalled();
+    const full = new Disk('a-changes.csv');
+    full.errors = [refusal('QuotaExceededError')];
+    withSaveDialog(full);
+    await expect(exportChangeList(deps, tab)).resolves.toBeNull();
+    expect(chooseAfterFailedSave.mock.calls).toMatchObject([
+      [{ of: 'export', name: 'a-changes.csv', reason: 'no-space' }],
+    ]);
   });
 
   it('does nothing for a spreadsheet tab', async () => {
     const tab = new AppState().addTab('book.rsf', RsfDocument.empty('book.rsf', 2, 2, 'Sheet1'), null);
-    await expect(exportChangeList(dom, tab)).resolves.toBeNull();
+    await expect(exportChangeList(deps, tab)).resolves.toBeNull();
   });
 });

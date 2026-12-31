@@ -11,60 +11,15 @@ import type { AfterFailedSave, FailedSave } from '../../../src/app/ports/ui-port
 import { AppState } from '../../../src/app/state';
 import { initCsvEngine } from '../../../src/core/csv/engine';
 import { RsfDocument } from '../../../src/core/rsf/document';
+import { Disk, refusal, takeDownloads, withSaveDialog } from '../../support/disk';
 import { stubUi } from '../../support/stub-ui';
 
 const KEEP = { encoding: 'keep', bom: 'keep', lineEnding: 'keep' } as const;
 
 const utf8 = (text: string): Uint8Array => new TextEncoder().encode(text);
-const textOf = (bytes: Uint8Array): string => new TextDecoder().decode(bytes);
 
 const book = (): Uint8Array =>
   RsfDocument.fromSheetValues('b.rsf', [{ name: 'S', rows: [['1', '2']], columnCount: 2 }]).toBytes();
-
-/** A file on a disk that answers each write with the next of `errors`, then takes it. */
-class Disk {
-  bytes: Uint8Array;
-  writes = 0;
-  errors: unknown[] = [];
-  /** Whether the file can still be looked at. */
-  isThere = true;
-  private changes = 0;
-
-  constructor(
-    readonly name: string,
-    bytes: Uint8Array = new Uint8Array(0),
-  ) {
-    this.bytes = bytes;
-  }
-
-  /** Another app writes `bytes`. */
-  touch(bytes: Uint8Array): void {
-    this.bytes = bytes;
-    this.changes += 1;
-  }
-
-  readonly handle = {
-    kind: 'file',
-    name: this.name,
-    isSameEntry: async () => false,
-    getFile: async () => {
-      if (!this.isThere) {
-        throw new DOMException('It is gone.', 'NotFoundError');
-      }
-      return new File([this.bytes.slice()], this.name, { lastModified: this.changes });
-    },
-    createWritable: async () => ({
-      write: async (data: Uint8Array) => {
-        if (this.errors.length > 0) {
-          throw this.errors.shift();
-        }
-        this.touch(data.slice());
-        this.writes += 1;
-      },
-      close: async () => undefined,
-    }),
-  } as unknown as FileSystemFileHandle;
-}
 
 /** An open file with a change in it, whose failed saves are answered with `answers` in turn. */
 async function openEdited(disk: Disk, answers: AfterFailedSave[], overrides: Partial<UiPort> = {}) {
@@ -88,21 +43,7 @@ async function openEdited(disk: Disk, answers: AfterFailedSave[], overrides: Par
   return { asked, ui, state, commands, tab };
 }
 
-const refusal = (name: string, message = ''): DOMException => new DOMException(message, name);
-
 let downloads: string[];
-
-/** Gives the browser a Save dialog that answers with `answer`, or fails with it. */
-function withSaveDialog(answer: Disk | DOMException) {
-  const dialog = vi.fn(async (_options: { suggestedName: string }) => {
-    if (answer instanceof Disk) {
-      return answer.handle;
-    }
-    throw answer;
-  });
-  vi.stubGlobal('showSaveFilePicker', dialog);
-  return dialog;
-}
 
 beforeAll(async () => {
   await initCsvEngine();
@@ -111,12 +52,7 @@ beforeAll(async () => {
 beforeEach(() => {
   localStorage.clear();
   setLocale('en');
-  downloads = [];
-  URL.createObjectURL = vi.fn(() => 'blob:fake');
-  URL.revokeObjectURL = vi.fn();
-  vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
-    downloads.push(this.download);
-  });
+  downloads = takeDownloads();
 });
 
 afterEach(() => {
@@ -139,9 +75,9 @@ describe('a save whose file cannot be written', () => {
     const { asked, ui, commands, tab } = await openEdited(disk, ['keep']);
     expect(await commands.save(tab, KEEP)).toBe(false);
     expect(asked).toMatchObject([
-      { name: 'a.csv', reason, details: 'In the words of the browser.', original: 'unchanged' },
+      { of: 'tab', name: 'a.csv', reason, details: 'In the words of the browser.', original: 'unchanged' },
     ]);
-    expect(textOf(disk.bytes)).toBe('a,b\n');
+    expect(disk.text).toBe('a,b\n');
     expect(tab.doc.isDirty).toBe(true);
     expect(downloads).toEqual([]);
     expect(ui.notify).not.toHaveBeenCalled();
@@ -171,7 +107,7 @@ describe('a save whose file cannot be written', () => {
     const { asked, ui, commands, tab } = await openEdited(disk, ['retry', 'retry']);
     expect(await commands.save(tab, KEEP)).toBe(true);
     expect(asked.map(({ reason }) => reason)).toEqual(['in-use-or-read-only', 'no-space']);
-    expect(textOf(disk.bytes)).toBe('X,b\n');
+    expect(disk.text).toBe('X,b\n');
     expect(disk.writes).toBe(1);
     expect(tab.doc.isDirty).toBe(false);
     expect(vi.mocked(ui.notify).mock.calls).toEqual([[t('notify.savedOverwrite'), 'info']]);
@@ -189,18 +125,20 @@ describe('a save whose file cannot be written', () => {
     ]);
   });
 
-  it('says so when it cannot be downloaded either', async () => {
+  it('asks again when it cannot be downloaded either', async () => {
     URL.createObjectURL = vi.fn(() => {
       throw new Error('no memory');
     });
     const disk = new Disk('a.csv', utf8('a,b\n'));
     disk.errors = [refusal('NotAllowedError')];
-    const { ui, commands, tab } = await openEdited(disk, ['download']);
-    expect(await commands.save(tab, KEEP)).toBe(false);
-    expect(tab.doc.isDirty).toBe(true);
-    expect(vi.mocked(ui.notify).mock.calls).toEqual([
-      [t('notify.saveFailed', { name: 'a.csv', error: 'no memory' }), 'error'],
+    const { asked, ui, commands, tab } = await openEdited(disk, ['download', 'retry']);
+    expect(await commands.save(tab, KEEP)).toBe(true);
+    expect(asked.map(({ reason, details }) => [reason, details])).toEqual([
+      ['not-permitted', 'NotAllowedError'],
+      ['unknown', 'no memory'],
     ]);
+    expect(disk.text).toBe('X,b\n');
+    expect(vi.mocked(ui.notify).mock.calls).toEqual([[t('notify.savedOverwrite'), 'info']]);
   });
 
   it('keeps what is typed while the question is open for the next save', async () => {
@@ -213,10 +151,10 @@ describe('a save whose file cannot be written', () => {
       return 'retry';
     });
     await commands.save(tab, KEEP);
-    expect(textOf(disk.bytes)).toBe('X,b\n');
+    expect(disk.text).toBe('X,b\n');
     expect(tab.doc.isDirty).toBe(true);
     await commands.save(tab, KEEP);
-    expect(textOf(disk.bytes)).toBe('X,Y\n');
+    expect(disk.text).toBe('X,Y\n');
     expect(tab.doc.isDirty).toBe(false);
   });
 });
@@ -285,7 +223,7 @@ describe('trying again', () => {
     });
     expect(await commands.save(tab, KEEP)).toBe(false);
     expect(ui.confirmChangedOnDisk).toHaveBeenCalledOnce();
-    expect(textOf(disk.bytes)).toBe('from,elsewhere\n');
+    expect(disk.text).toBe('from,elsewhere\n');
     expect(tab.doc.isDirty).toBe(true);
   });
 
@@ -296,7 +234,7 @@ describe('trying again', () => {
     disk.touch(utf8('from,elsewhere\n'));
     expect(await commands.save(tab, KEEP)).toBe(true);
     expect(ui.confirmChangedOnDisk).toHaveBeenCalledOnce();
-    expect(textOf(disk.bytes)).toBe('X,b\n');
+    expect(disk.text).toBe('X,b\n');
   });
 });
 
@@ -347,7 +285,7 @@ describe('saving to another file instead', () => {
       ['a.csv', 'unchanged'],
       ['other.csv', null],
     ]);
-    expect(textOf(other.bytes)).toBe('X,b\n');
+    expect(other.text).toBe('X,b\n');
     expect(tab.handle).toBe(other.handle);
   });
 });
@@ -370,6 +308,7 @@ describe('a new file when the browser refuses to ask where to save it', () => {
     await commands.run('file.save');
     expect(asked).toEqual([
       {
+        of: 'tab',
         name: 'untitled.csv',
         reason: 'no-save-dialog',
         details: 'Must be handling a user gesture.',

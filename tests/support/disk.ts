@@ -1,0 +1,86 @@
+// SPDX-License-Identifier: MIT
+/**
+ * A file on a disk, as the browser's File System Access API shows it to the
+ * app, and the browser's Save dialog: for tests of what happens to a file that
+ * is saved, and of what the app says when it cannot be.
+ */
+import { vi } from 'vitest';
+
+/** A file on a disk that answers each write with the next of `errors`, then takes it. */
+export class Disk {
+  bytes: Uint8Array;
+  writes = 0;
+  errors: unknown[] = [];
+  /** Whether the file can still be looked at. */
+  isThere = true;
+  private changes = 0;
+
+  constructor(
+    readonly name: string,
+    bytes: Uint8Array = new Uint8Array(0),
+  ) {
+    this.bytes = bytes;
+  }
+
+  get text(): string {
+    return new TextDecoder().decode(this.bytes);
+  }
+
+  /** Another app writes `bytes`. */
+  touch(bytes: Uint8Array): void {
+    this.bytes = bytes;
+    this.changes += 1;
+  }
+
+  readonly handle = {
+    kind: 'file',
+    name: this.name,
+    isSameEntry: async () => false,
+    getFile: async () => {
+      if (!this.isThere) {
+        throw new DOMException('It is gone.', 'NotFoundError');
+      }
+      return new File([this.bytes.slice()], this.name, { lastModified: this.changes });
+    },
+    createWritable: async () => ({
+      write: async (data: Uint8Array) => {
+        if (this.errors.length > 0) {
+          throw this.errors.shift();
+        }
+        this.touch(data.slice());
+        this.writes += 1;
+      },
+      close: async () => undefined,
+    }),
+  } as unknown as FileSystemFileHandle;
+}
+
+/** The error a browser answers with, by its name. */
+export const refusal = (name: string, message = ''): DOMException => new DOMException(message, name);
+
+/**
+ * Give the browser a Save dialog that answers with `answers` in turn, the last
+ * of them again and again: a file that is picked, or the error it fails with.
+ */
+export function withSaveDialog(...answers: Array<Disk | Error>) {
+  const dialog = vi.fn(async (_options: { suggestedName: string }) => {
+    const answer = answers.length > 1 ? answers.shift()! : answers[0];
+    if (answer instanceof Disk) {
+      return answer.handle;
+    }
+    throw answer;
+  });
+  vi.stubGlobal('showSaveFilePicker', dialog);
+  return dialog;
+}
+
+/** Take what the page hands to the browser as downloads: their names, in order. */
+export function takeDownloads(): string[] {
+  const names: string[] = [];
+  URL.createObjectURL = vi.fn(() => 'blob:fake');
+  URL.revokeObjectURL = vi.fn();
+  vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
+    names.push(this.download);
+  });
+  return names;
+}

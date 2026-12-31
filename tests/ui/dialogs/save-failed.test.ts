@@ -25,6 +25,7 @@ afterEach(() => {
 
 function open(failed: Partial<FailedSave> = {}) {
   const answer = new Dialogs().chooseAfterFailedSave({
+    of: 'tab',
     name: 'a.csv',
     reason: 'no-space',
     details: 'In the words of the browser.',
@@ -62,6 +63,21 @@ describe('the dialog of a save that could not write its file', () => {
     expect(open({ original: 'unknown' }).title).toBe('Could Not Overwrite "a.csv"');
     document.querySelector('dialog')!.remove();
     expect(open({ original: null }).title).toBe('Could Not Save "a.csv"');
+  });
+
+  it.each([
+    ['export', 'Could Not Export "a.csv"', '「a.csv」を書き出せませんでした', 'もう一度書き出す'],
+    ['extra', 'Could Not Save "a.csv"', '「a.csv」を保存できませんでした', 'もう一度保存'],
+  ] as const)('speaks of an %s in the words of its command, and of no changes', (of, en, ja, again) => {
+    const labels = () => [...document.querySelectorAll('.dialog-buttons button')].map((b) => b.textContent);
+    const { title, text } = open({ of, original: null });
+    expect(title).toBe(en);
+    expect(text).not.toContain(t('dialog.saveFailed.kept'));
+    expect(labels()).toEqual(['Save As…', 'Cancel', 'Try Again']);
+    document.querySelector('dialog')!.remove();
+    setLocale('ja');
+    expect(open({ of, original: null }).title).toBe(ja);
+    expect(labels()).toEqual(['名前を付けて保存…', 'キャンセル', again]);
   });
 
   it('gives the words of the browser when they are all that is known', () => {

@@ -12,7 +12,7 @@ import {
   parseMarkdownThemeFile,
   serializeMarkdownTheme,
 } from '../../core/markdown/theme';
-import { pickFiles, requestSaveHandle, saveBytes } from '../file-access';
+import { pickFiles } from '../file-access';
 import { t } from '../i18n';
 import {
   addUserMarkdownTheme,
@@ -24,6 +24,7 @@ import {
   type MarkdownThemeEntry,
 } from '../markdown-theme';
 import type { CommandContext } from './catalog/types';
+import { writeCopy } from './write-file';
 
 /** The ending of a theme file's name; it is JSON, and opens as JSON too. */
 const MARKDOWN_THEME_FILE_SUFFIX = '.mdtheme.json';
@@ -62,20 +63,11 @@ export async function exportMarkdownTheme(ctx: CommandContext): Promise<void> {
   const theme = getMarkdownTheme();
   const name = markdownThemeFileName(theme);
   const bytes = new TextEncoder().encode(serializeMarkdownTheme(theme));
-  try {
-    const handle = await requestSaveHandle(name, 'json');
-    const outcome = await saveBytes(ctx.dom, name, bytes, handle);
-    ctx.ui.notify(
-      outcome.mode === 'download'
-        ? t('notify.markdownTheme.downloaded', { name })
-        : t('notify.markdownTheme.exported', { name: outcome.handle?.name ?? name }),
-      'info',
-    );
-  } catch (err) {
-    if (err instanceof DOMException && err.name === 'AbortError') {
-      return;
-    }
-    throw err;
+  const written = await writeCopy(ctx, { name, bytes, of: 'export' }, 'json');
+  if (written) {
+    const key =
+      written.mode === 'download' ? 'notify.markdownTheme.downloaded' : 'notify.markdownTheme.exported';
+    ctx.ui.notify(t(key, { name: written.name }), 'info');
   }
 }
 

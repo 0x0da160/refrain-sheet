@@ -13,12 +13,13 @@ import {
 } from '../../../src/app/commands/compare/content';
 import { differenceRows } from '../../../src/app/commands/compare/export';
 import { ComparisonRun, type CompareRequest } from '../../../src/app/commands/compare/run';
-import * as fileAccess from '../../../src/app/file-access';
+import type { OpenedFile } from '../../../src/app/file-access';
 import { getLocale, setLocale, t } from '../../../src/app/i18n';
 import type { UiPort } from '../../../src/app/ports/ui-port';
 import { AppState } from '../../../src/app/state';
 import { comparedName, type ComparedFile } from '../../../src/app/state/comparisons';
 import { RsfDocument } from '../../../src/core/rsf/document';
+import { Disk, withSaveDialog } from '../../support/disk';
 import { doc, enc } from '../../support/helpers';
 import { stubUi } from '../../support/stub-ui';
 
@@ -28,6 +29,7 @@ beforeEach(() => setLocale('en'));
 afterEach(() => {
   setLocale(locale);
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
 });
 
 function setup(ui: UiPort = stubUi()) {
@@ -143,7 +145,7 @@ describe('Data > Compare Two Files…', () => {
       bytes,
       size: bytes.length,
       handle: null,
-    } as unknown as fileAccess.OpenedFile;
+    } as unknown as OpenedFile;
     chooseFilesToCompare.mockResolvedValue({ left: { file }, right: { tabId: a.id } });
     await commands.run('data.compareDiff');
     expect(names()).toEqual(['c.csv', 'a.csv']);
@@ -275,8 +277,9 @@ describe('the saved differences', () => {
   });
 
   it('are saved under the name of the later file', async () => {
-    const save = vi.spyOn(fileAccess, 'saveBytesAs').mockResolvedValue(null as never);
-    const { state, commands } = setup();
+    const picked = new Disk('for Ann.csv');
+    const dialog = withSaveDialog(picked);
+    const { state, commands, ui } = setup();
     const comparison = state.comparisons.open(
       inTab(state, 'a.csv', 'a\n1\n'),
       inTab(state, 'b.csv', 'a\n2\n'),
@@ -285,8 +288,8 @@ describe('the saved differences', () => {
       comparison,
       await new ComparisonRun(comparison).run({ as: 'table' }, noPace),
     );
-    const [, name, bytes] = save.mock.calls[0];
-    expect(name).toBe('b-diff.csv');
-    expect(new TextDecoder().decode(bytes)).toContain('diff_type,before_row,after_row,before:a,after:a');
+    expect(dialog.mock.calls[0][0].suggestedName).toBe('b-diff.csv');
+    expect(picked.text).toContain('diff_type,before_row,after_row,before:a,after:a');
+    expect(ui.notify).toHaveBeenCalledWith(t('compare.exported', { name: 'for Ann.csv' }), 'info');
   });
 });

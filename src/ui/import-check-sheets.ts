@@ -38,6 +38,7 @@ import {
 } from './dialogs/csv/check-learn';
 import { editCheckSheet, type CheckFormChoice, type CheckFormInput } from './dialogs/csv/check-form';
 import { formField, formSection } from './dialogs/form-layout';
+import { chooseAfterFailedSave } from './dialogs/save-failed';
 import { helpDetails } from './dialogs/shared';
 import { el } from './dom';
 import { oneAtATime, textButton } from './components/button';
@@ -54,7 +55,7 @@ export interface CheckSheetIo {
 const BROWSER_IO: CheckSheetIo = {
   pick: () => pickCsvCheckSheet(document),
   chooseLearned: chooseLearnedCheck,
-  saveFile: (sheet) => saveCsvCheckFile(document, sheet),
+  saveFile: (sheet) => saveCsvCheckFile({ dom: document, ui: { chooseAfterFailedSave } }, sheet),
   confirmDelete: confirmDeleteCheck,
   editSheet: editCheckSheet,
 };
@@ -353,8 +354,6 @@ export class CheckSheetChooser {
     const saved = await this.io.saveFile(sheet);
     if (saved) {
       this.status.textContent = saved.message;
-    }
-    if (saved?.saved) {
       this.fromFile = { sheet, fileName: saved.fileName };
       this.setCurrent({ sheet, onDevice: false });
     }

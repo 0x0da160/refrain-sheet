@@ -1,12 +1,18 @@
 // SPDX-License-Identifier: MIT
 /**
  * The part of the UI port (`./ui-port.ts`, which re-exports it) that a save
- * uses when it cannot write the file of a tab.
+ * or an export uses when it cannot write its file.
  */
 import type { WriteFailure } from '../file-access';
 
-/** A save that made its bytes but could not write them (see `chooseAfterFailedSave`). */
+/** A save or an export that made its bytes but could not write them (see `chooseAfterFailedSave`). */
 export interface FailedSave extends WriteFailure {
+  /**
+   * What the file is: the file of a `tab`, whose changes stay unsaved until it
+   * is written, an `export` of what is open, or an `extra` file made beside it,
+   * such as steps or a picture.
+   */
+  of: 'tab' | 'export' | 'extra';
   /** The file that could not be written. */
   name: string;
   /**
@@ -21,6 +27,6 @@ export interface FailedSave extends WriteFailure {
 
 /**
  * What to do about a save that failed: `retry` it, save to another file
- * (`saveAs`), `download` the file, or `keep` the changes unsaved.
+ * (`saveAs`), `download` the file, or `keep` things as they are.
  */
 export type AfterFailedSave = 'retry' | 'saveAs' | 'download' | 'keep';

@@ -34,7 +34,11 @@ describe('recalculation corpus', () => {
       if (info.volatile) continue;
       const doc = corpusDoc();
       doc.setCell(24, 8, info.example);
-      results[`${info.name} ${info.example}`] = doc.getDisplayValue(24, 8);
+      const display = doc.getDisplayValue(24, 8);
+      // A1:A10 is symmetric about 5.5. Cubed deviations can leave roundoff of either sign.
+      const nearZeroSkew =
+        info.name === 'SKEW' && display.trim() !== '' && Math.abs(Number(display)) <= Number.EPSILON;
+      results[`${info.name} ${info.example}`] = nearZeroSkew ? '0' : display;
     }
     expect(results).toMatchSnapshot();
   });

@@ -427,7 +427,8 @@ function distSize(dir) {
 async function run() {
   const last = args.rows - 1;
   const middle = Math.floor(args.rows / 2);
-  const findCount = (matches, cells) => `${matches} 件が ${cells} セルに一致`;
+  const number = (n) => n.toLocaleString('en-US');
+  const findCount = (matches, cells) => `${number(cells)} セルで ${number(matches)} 件一致`;
 
   let { page, startupMs } = await newAppPage();
   results.startupMs = startupMs;
@@ -468,7 +469,10 @@ async function run() {
   });
 
   // 3. Search every cell of the detail sheet (the cell inputs).
-  const settled = { texts: [{ selector: '.find-count, .find-error' }] };
+  // The count is final once the panel no longer says how far the search is.
+  const settled = {
+    texts: [{ selector: '.find-panel-body:has(> .find-progress[hidden]) > :is(.find-count, .find-error)' }],
+  };
   await page.keyboard.press('Control+h'); // the Find and Replace panel, which reports the exact counts
   await page.waitForSelector('.find-input');
   const lastSlip = `SL-${pad(args.rows, 7)}`;

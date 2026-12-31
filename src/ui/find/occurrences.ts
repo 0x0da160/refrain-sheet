@@ -1,22 +1,13 @@
 // SPDX-License-Identifier: MIT
 /**
- * The find results' building blocks, kept apart from the panel itself: what a
- * match is (a cell, or one occurrence inside a source-text worksheet), when
- * two matches are the same one, where a line starts, the text shown for a
- * match in the Find All list, and where the matches are painted.
+ * What Find needs to show matches, kept apart from the panel itself: the views
+ * of source-text worksheets as it sees them, where a line starts, the text shown
+ * for a match in the Find All list, and where the matches are painted.
  */
-import type { CompiledQuery, SheetCellMatch, ValueMatch } from '../../core/search';
+import type { CompiledQuery } from '../../core/search';
+import { sameStop, type SearchRun, type Stop } from '../../core/search-run';
 import type { Grid } from '../grid';
 import type { TextRange } from './marks';
-
-/**
- * One match in the results. A grid cell is one match however many times the
- * query occurs in it; a source-text worksheet's match is one occurrence, with
- * its range in that worksheet's text. `shown` marks one in a Markdown
- * worksheet that shows its formatted view: its range is in the text shown
- * (`src/core/markdown/shown-text.ts`), not in the Markdown.
- */
-export type FoundMatch = SheetCellMatch & { range?: ValueMatch; shown?: boolean };
 
 /** Where a source-text worksheet's matches are marked and gone to. Offsets count the text searched. */
 export interface FindSurface {
@@ -42,49 +33,6 @@ export interface SourceFindView {
   flushCommit(): void;
   /** Set by the find bar: called when `findSurface`, and with it the text to search, changes. */
   onFindSurfaceChange?: (() => void) | null;
-}
-
-export function sameMatch(a: FoundMatch, b: FoundMatch): boolean {
-  return (
-    a.sheetId === b.sheetId &&
-    a.row === b.row &&
-    a.col === b.col &&
-    a.range?.start === b.range?.start &&
-    a.shown === b.shown
-  );
-}
-
-/**
- * The index a step through a source-text worksheet's occurrences starts from;
- * the step that follows moves by `direction` from it. The selection decides, not
- * the last match, so a caret moved by hand is respected and the occurrence just
- * revealed is never found again: Next takes the first occurrence (`onText`)
- * starting at or after the selection's end, Previous the last one ending at or
- * before its start. Past either end, the step wraps.
- */
-export function sourceAnchor(
-  matches: readonly FoundMatch[],
-  onText: (match: FoundMatch) => boolean,
-  selection: { readonly start: number; readonly end: number },
-  direction: 1 | -1,
-): number {
-  let target: number;
-  if (direction === 1) {
-    const found = matches.findIndex(
-      (m) => onText(m) && m.range !== undefined && m.range.start >= selection.end,
-    );
-    target = found >= 0 ? found : matches.length;
-  } else {
-    target = -1;
-    for (let i = matches.length - 1; i >= 0; i--) {
-      const m = matches[i];
-      if (onText(m) && m.range !== undefined && m.range.end <= selection.start) {
-        target = i;
-        break;
-      }
-    }
-  }
-  return target - direction;
 }
 
 /** The offsets where each line of a text starts; the first line starts at 0. */
@@ -151,82 +99,67 @@ export function snippetAround(
   return { text: `${lead}${value.slice(from, to)}${to < lineEnd ? '…' : ''}`, marks };
 }
 
-/** What the find panel paints: the searched query, and the matches it found. */
+/** What Find paints. */
 export interface FindPaint {
-  /** The compiled query, or null when nothing is searched (panel closed, query empty or invalid). */
-  readonly query: CompiledQuery | null;
+  /** What was found so far; null when nothing is searched (Find closed, query empty or invalid). */
+  readonly found: SearchRun | null;
+  readonly query: CompiledQuery;
   /** The view of the active worksheet when it is a source-text worksheet; null for a grid sheet. */
   readonly source: SourceFindView | null;
-  /** The text searched in it, which its matches' ranges count. */
-  readonly sourceText: string;
-  readonly matches: readonly FoundMatch[];
-  /** Index of the current match in `matches`, or -1. */
-  readonly current: number;
-  /** The search took too long, so `matches` are only those found by then. */
-  readonly aborted: boolean;
+  /** The match last gone to. */
+  readonly current: Stop | null;
   /** The active worksheet's stable id ('' for a CSV document). */
-  readonly activeSheetId: string;
-}
-
-/** Whether a cell is one of `matches`, which are in reading order. */
-function cellFinder(matches: readonly FoundMatch[]): (row: number, col: number) => boolean {
-  return (row, col) => {
-    let low = 0;
-    let high = matches.length;
-    while (low < high) {
-      const middle = (low + high) >>> 1;
-      const match = matches[middle];
-      if (match.row < row || (match.row === row && match.col < col)) {
-        low = middle + 1;
-      } else {
-        high = middle;
-      }
-    }
-    return low < matches.length && matches[low].row === row && matches[low].col === col;
-  };
+  readonly sheetId: string;
 }
 
 /**
  * Paint the matches where they are shown: inside the active source-text
  * worksheet's editor, or on the cells of the active grid sheet with the current
- * match's cell emphasized. Every other editor is cleared.
+ * match's cell emphasized. Every other editor is cleared. What it returns says
+ * whether rows it had no matches for, because they were not read yet, have been
+ * read since: then it is time to paint again.
  */
 export function paintFindHighlights(
   grid: Pick<Grid, 'setFindHighlight'>,
   sources: readonly SourceFindView[],
-  paint: FindPaint,
-): void {
-  const { query, source, matches, current, aborted, activeSheetId } = paint;
+  { found, query, source, current, sheetId }: FindPaint,
+): () => boolean {
   for (const view of sources) {
-    if (view !== source) {
+    if (!found || view !== source) {
       view.findSurface.setMatches([], -1, '');
     }
   }
-  const onActive = (match: FoundMatch): boolean => match.sheetId === '' || match.sheetId === activeSheetId;
-  if (query === null) {
+  if (!found || source) {
     grid.setFindHighlight(null);
-    return;
   }
-  if (source === null) {
-    const hit = current >= 0 ? matches[current] : undefined;
-    const onCell = hit !== undefined && hit.range === undefined && onActive(hit);
-    grid.setFindHighlight({
-      query,
-      current: onCell ? { row: hit.row, col: hit.col } : null,
-      found: aborted ? cellFinder(matches.filter(onActive)) : null,
-    });
-    return;
+  if (!found) {
+    return () => false;
   }
-  grid.setFindHighlight(null);
-  const ranges: TextRange[] = [];
-  let shown = -1;
-  matches.forEach((match, index) => {
-    if (match.range && onActive(match)) {
-      if (index === current) {
-        shown = ranges.length;
-      }
-      ranges.push(match.range);
-    }
+  if (source) {
+    const stops = found.occurrencesIn(sheetId) ?? [];
+    const at = current ? stops.findIndex((stop) => sameStop(stop, current)) : -1;
+    const text = stops.length > 0 ? stops[0].sheet.getValue(0, 0) : '';
+    source.findSurface.setMatches(
+      stops.map(({ ranges }) => ranges[0]),
+      at,
+      text,
+    );
+    return () => stops.length === 0 && (found.occurrencesIn(sheetId) ?? []).length > 0;
+  }
+  const unread = new Set<number>();
+  grid.setFindHighlight({
+    query,
+    current: current?.sheet.id === sheetId ? { row: current.row, col: current.col } : null,
+    found:
+      query.ok && query.kind === 'regex'
+        ? (row, col) => {
+            const ranges = found.rangesAt(sheetId, row, col);
+            if (!ranges) {
+              unread.add(row);
+            }
+            return ranges ?? [];
+          }
+        : null,
   });
-  source.findSurface.setMatches(ranges, shown, paint.sourceText);
+  return () => [...unread].some((row) => found.rangesAt(sheetId, row, 0) !== null);
 }

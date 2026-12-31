@@ -11,13 +11,16 @@
  * and its panel alike, so both always find the same.
  */
 import { ChevronDown, ChevronUp, Replace, X, type IconNode } from 'lucide';
+import { pct } from '../../app/commands/shared';
 import { t } from '../../app/i18n';
 import type { CompiledQuery } from '../../core/search';
-import { el, focusOnOpen } from '../dom';
+import type { Scan, SearchCount } from '../../core/search-run';
+import { el, focusOnOpen, setText } from '../dom';
 import { isComposingKey } from '../ime';
 import { barButton, iconButton, nameIconButton, setButtonLabel } from '../components/button';
 import { searchField } from '../components/search-field';
 import { setTooltip } from '../tooltip';
+import { number } from './words';
 
 export interface FindStripActions {
   /** The text in the field changed. */
@@ -30,40 +33,51 @@ export interface FindStripActions {
   close(): void;
 }
 
-/** What the bar says about the find: nothing yet, no match, a count or a place, or a query that cannot run. */
+/** What the bar says about the find: nothing yet, no match, how far it is, a count or a place, or a query that cannot run. */
 export type FindStripStatus =
   | { kind: 'empty' | 'none' }
+  | { kind: 'reading'; percent: number }
   | { kind: 'total'; total: number }
   | { kind: 'position'; index: number; total: number }
+  | { kind: 'partial'; total: number; detail: string }
   | { kind: 'invalid'; detail: string };
 
 /**
- * The status for a find: `query` is null with nothing to find; `total` and
- * `current` (-1 before a move) count the stops Next and Previous step
- * through; `detail` is the panel's explanation of a query that cannot run.
+ * The status for a find: `scan` is null while nothing is searched, and its
+ * stops are what Next and Previous step through. `index` is the one last gone
+ * to (-1 before a move). `detail` is the panel's explanation of a query that
+ * cannot run, or of a search that ended early.
  */
 export function findStripStatus(
-  query: CompiledQuery | null,
-  total: number,
-  current: number,
+  query: CompiledQuery,
+  scan: Scan<SearchCount> | null,
+  index: number,
   detail: string,
 ): FindStripStatus {
-  if (query === null || (!query.ok && query.error === 'empty')) {
+  if (!query.ok) {
+    return query.error === 'empty' ? { kind: 'empty' } : { kind: 'invalid', detail };
+  }
+  if (!scan) {
     return { kind: 'empty' };
   }
-  if (!query.ok) {
-    return { kind: 'invalid', detail };
+  if (!scan.complete) {
+    return scan.why === 'reading'
+      ? { kind: 'reading', percent: pct(scan.rowsRead, scan.rows) }
+      : { kind: 'partial', total: scan.partial.stops, detail };
   }
+  const total = scan.value.stops;
   if (total === 0) {
     return { kind: 'none' };
   }
-  return current >= 0 ? { kind: 'position', index: current + 1, total } : { kind: 'total', total };
+  return index >= 0 ? { kind: 'position', index: index + 1, total } : { kind: 'total', total };
 }
 
 export class FindStrip {
   readonly element: HTMLElement;
   readonly input: HTMLInputElement;
   private readonly status: HTMLElement;
+  /** How far a long search is. Beside the status, not in it: a screen reader would read every change of it out. */
+  private readonly percent = el('span', { className: 'find-strip-percent' });
   /** Buttons named by `key`; one with words shows the name too (a phone shows only its icon). */
   private readonly labels: Array<{ node: HTMLButtonElement; key: string }> = [];
   private last: FindStripStatus = { kind: 'empty' };
@@ -79,7 +93,7 @@ export class FindStrip {
     input.classList.add('find-strip-input');
     this.input = input;
     this.status = el('span', { className: 'find-strip-status', attrs: { role: 'status' } });
-    field.append(this.status);
+    field.append(this.status, this.percent);
     const named = (node: HTMLButtonElement, key: string): HTMLButtonElement => {
       this.labels.push({ node, key });
       return node;
@@ -152,8 +166,10 @@ export class FindStrip {
   show(status: FindStripStatus): void {
     this.last = status;
     this.element.classList.toggle('find-strip-none', status.kind === 'none' || status.kind === 'invalid');
-    setTooltip(this.status, status.kind === 'invalid' ? status.detail : '');
-    this.status.textContent = statusText(status);
+    this.element.classList.toggle('find-strip-partial', status.kind === 'partial');
+    setTooltip(this.status, 'detail' in status ? status.detail : '');
+    setText(this.status, statusText(status));
+    this.percent.textContent = status.kind === 'reading' ? `${status.percent}%` : '';
   }
 
   relabel(): void {
@@ -176,9 +192,13 @@ function statusText(status: FindStripStatus): string {
       return t('find.none');
     case 'invalid':
       return t('find.strip.invalid');
+    case 'reading':
+      return t('find.searching');
     case 'total':
-      return t('find.strip.total', { total: status.total });
+      return t('find.strip.total', { total: number(status.total) });
+    case 'partial':
+      return t('find.strip.soFar', { total: number(status.total) });
     case 'position':
-      return t('find.strip.position', { index: status.index, total: status.total });
+      return t('find.strip.position', { index: number(status.index), total: number(status.total) });
   }
 }

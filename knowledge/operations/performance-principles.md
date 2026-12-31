@@ -40,7 +40,10 @@ progress.
   elsewhere (`yieldToBrowser` in `src/core/scheduler.ts`): a timer set
   from five or more nested timers waits at least 4 ms, which made a
   1,000,000-cell scan of 245 slices about four times slower in Chromium
-  (1.36 s against 0.33 s, measured 2026-12-15).
+  (1.36 s against 0.33 s, measured 2026-12-15). `scheduler.yield()` resumes
+  ahead of the page's timers, which is right for work the user waits for.
+  Work that goes on beside what the user does, such as the search of a large
+  file, waits its turn instead (`yieldInBackground`).
 - **Mutations are atomic.** Slicing only ever wraps _read-only_ scan
   phases. Mutations are applied synchronously in one undoable operation
   after a scan completes, so cancellation or interleaving can never leave
@@ -63,7 +66,7 @@ progress.
 | CSV cell text (every value read: render, scans, conversion)      | Short pure-ASCII fields built directly from the bytes; value-only reads skip the `FieldNode` cache; per-field strict decode only when the file has undecodable bytes                                      | `src/core/csv/lossless-document.ts` (`decodeField`, `asciiString`)                                                                            |
 | Selection statistics                                             | ≤ 20,000 cells synchronous; larger selections deferred: debounce, time-sliced scan, cancellation on newer selection/edit/tab, "Calculating…" placeholder                                                  | `src/ui/status-bar/index.ts`, `src/core/stats.ts` (`SelectionStatsAccumulator`)                                                               |
 | Replace All                                                      | Time-sliced read-only match scan with % progress and cancellation, then one synchronous atomic `bulkEdit`                                                                                                 | `src/app/commands/range-ops.ts` (`replaceAll`), `src/core/scheduler.ts`                                                                       |
-| Find-as-you-type counts                                          | 120 ms debounce + wall-clock search budget (partial results instead of a freeze)                                                                                                                          | `src/ui/find/bar.ts`, `src/core/search.ts`                                                                                                    |
+| Find-as-you-type counts                                          | 120 ms debounce, then every row is read, ~12 ms at a time after everything else the page has to do; the rows on the way of a move come first; of many matches only the number is kept                     | `src/ui/find/search.ts`, `src/core/search-run.ts`                                                                                             |
 | Formula recalculation                                            | Lazy evaluation with memoization; only displayed cells are computed; a cell change drops only the results that can read it                                                                                | `src/core/workbook/recalc-engine.ts`, `recalc-dependents.ts`                                                                                  |
 | `SUM`, `AVERAGE`, `MIN`, `MAX`, `COUNT` filled down a table      | One pass over the column keeps the sums and extremes so far, added in row order, so the last bit is that of a sum from the first row on                                                                   | `src/core/formula/tally.ts`                                                                                                                   |
 | `MEDIAN`, `STDEV`, `RANK`, `SMALL` and others of one range       | What was worked out from a range alone is kept with the range as read, until one of its cells changes                                                                                                     | `src/core/formula/kept-results.ts`, `src/core/formula/range-grid.ts`                                                                          |

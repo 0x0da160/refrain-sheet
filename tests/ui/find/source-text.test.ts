@@ -306,7 +306,7 @@ describe('FindBar highlights on a grid sheet', () => {
     expect(findBar.element.textContent).toContain(t('find.aborted'));
     const found = vi.mocked(grid.setFindHighlight).mock.lastCall?.[0]?.found;
     const cells = [0, 1, 2].flatMap((row) =>
-      [0, 1].filter((col) => found?.(row, col)).map((col) => [row, col]),
+      [0, 1].filter((col) => (found?.(row, col).length ?? 0) > 0).map((col) => [row, col]),
     );
     expect(cells).toEqual([
       [0, 1],

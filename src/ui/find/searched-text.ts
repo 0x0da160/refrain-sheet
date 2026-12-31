@@ -7,17 +7,12 @@
  * the same one of its two views, so a workbook's are all searched alike.
  */
 import type { Commands } from '../../app/commands';
+import { isWorkbook, type EditorDocument } from '../../core/editor-document';
 import { shownMarkdown } from '../../core/markdown';
 import { replaceMatchInShownMarkdown, type ShownMarkdown } from '../../core/markdown/shown-text';
-import {
-  matchesInValue,
-  replaceMatchInValue,
-  type CompiledQuery,
-  type SearchableSheet,
-  type ValueMatch,
-} from '../../core/search';
+import { replaceMatchInValue, type CompiledQuery, type SearchScope } from '../../core/search';
+import type { SearchedSheet, Stop } from '../../core/search-run';
 import type { Worksheet } from '../../core/workbook/worksheet';
-import type { FoundMatch } from './occurrences';
 
 export class SearchedText {
   /** What each formatted worksheet shows, for the Markdown it had when last read. */
@@ -25,9 +20,9 @@ export class SearchedText {
 
   constructor(private readonly commands: Pick<Commands, 'markdownEditor'>) {}
 
-  /** Whether `sheet` is a Markdown worksheet that shows its formatted view. */
-  private isFormatted(sheet: Worksheet): boolean {
-    return sheet.kind === 'markdown' && (this.commands.markdownEditor?.formatted() ?? false);
+  /** Markdown worksheets show their formatted view, so that is what is searched in them. */
+  get isFormatted(): boolean {
+    return this.commands.markdownEditor?.formatted() ?? false;
   }
 
   private shownIn(sheet: Worksheet): ShownMarkdown {
@@ -41,45 +36,47 @@ export class SearchedText {
     return shown;
   }
 
-  /** `sheet` as it is searched: a formatted one is a single cell, the text it shows. */
-  in(sheet: Worksheet): SearchableSheet {
-    if (!this.isFormatted(sheet)) {
-      return sheet;
+  /** What a search of `doc` reads: every worksheet, or the one shown. A CSV file is one without an id. */
+  sheets(doc: EditorDocument, scope: SearchScope): SearchedSheet[] {
+    if (!isWorkbook(doc)) {
+      return [
+        {
+          id: '',
+          name: '',
+          rowCount: doc.rowCount,
+          fieldCount: (row) => doc.fieldCount(row),
+          getValue: (row, col) => doc.getValue(row, col),
+        },
+      ];
     }
-    const { text } = this.shownIn(sheet);
-    return { id: sheet.id, name: sheet.name, rowCount: 1, fieldCount: () => 1, getValue: () => text };
+    return (scope === 'workbook' ? doc.sheets : [doc.activeSheet]).map((sheet) => this.in(sheet));
   }
 
   /**
-   * Expand the cell matches of source-text worksheets into one match per
-   * occurrence, each with its range. Grid cells keep their single match.
+   * `sheet` as it is searched. One that holds one text is gone through occurrence
+   * by occurrence, and what a formatted one shows is worked out when it is read.
    */
-  occurrences(
-    cells: readonly FoundMatch[],
-    sheetOf: (match: FoundMatch) => Worksheet | null,
-    query: CompiledQuery,
-  ): FoundMatch[] {
-    return cells.flatMap((cell) => {
-      const sheet = sheetOf(cell);
-      if (!sheet || sheet.kind === 'grid') {
-        return [cell];
-      }
-      const shown = this.isFormatted(sheet);
-      const text = this.in(sheet).getValue(cell.row, cell.col);
-      return matchesInValue(text, query).map((range) => ({ ...cell, count: 1, range, shown }));
-    });
+  private in(sheet: Worksheet): SearchedSheet {
+    if (sheet.kind === 'grid') {
+      return sheet;
+    }
+    const shown = sheet.kind === 'markdown' && this.isFormatted;
+    return {
+      id: sheet.id,
+      name: sheet.name,
+      rowCount: 1,
+      fieldCount: () => 1,
+      getValue: () => (shown ? this.shownIn(sheet).text : sheet.getValue(0, 0)),
+      oneText: true,
+      shown,
+    };
   }
 
-  /** The value of the cell `match` is in, with the occurrence `range` of it replaced. */
-  replaced(
-    sheet: Worksheet,
-    match: FoundMatch,
-    range: ValueMatch,
-    query: CompiledQuery,
-    replacement: string,
-  ): string {
-    return match.shown
+  /** The text of `sheet` with the occurrence `stop` of it replaced. */
+  replaced(sheet: Worksheet, stop: Stop, query: CompiledQuery, replacement: string): string {
+    const [range] = stop.ranges;
+    return stop.sheet.shown
       ? replaceMatchInShownMarkdown(this.shownIn(sheet), range, replacement)
-      : replaceMatchInValue(sheet.getValue(match.row, match.col), range, query, replacement);
+      : replaceMatchInValue(sheet.getValue(0, 0), range, query, replacement);
   }
 }

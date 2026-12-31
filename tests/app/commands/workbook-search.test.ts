@@ -9,8 +9,9 @@
 import { describe, expect, it, vi } from 'vitest';
 import { AppState } from '../../../src/app/state';
 import { Commands } from '../../../src/app/commands';
-import { compileQuery, searchWorkbook } from '../../../src/core/search';
 import { RsfDocument } from '../../../src/core/rsf/document';
+import { SearchRun } from '../../../src/core/search-run';
+import { q, readAll } from '../../support/search';
 import { stubUi } from '../../support/stub-ui';
 
 /** A two-worksheet workbook: "foo" appears twice on S1, once on S2. */
@@ -26,28 +27,20 @@ function workbook(): RsfDocument {
   return wb;
 }
 
-const query = (text: string) => {
-  const q = compileQuery({ text, matchCase: false, regex: false });
-  if (!q.ok) throw new Error('bad query');
-  return q;
-};
-
-describe('searchWorkbook', () => {
+describe('searching every worksheet of a workbook', () => {
   it('finds matches across every worksheet, in workbook order', () => {
     const wb = workbook();
-    const result = searchWorkbook(wb.sheets, query('foo'));
-    expect(result.matchCount).toBe(3);
-    expect(result.cellCount).toBe(3);
-    expect(result.sheetCount).toBe(2);
-    // Each match carries its worksheet id and name for safe navigation.
-    expect(result.cells[0].sheetName).toBe('S1');
-    expect(result.cells[result.cells.length - 1].sheetName).toBe('S2');
+    const run = readAll(new SearchRun(wb.sheets, q('foo')));
+    expect(run.result()).toMatchObject({ complete: true, value: { matches: 3, cells: 3, sheets: 2 } });
+    // Each match carries its worksheet's id and name for safe navigation.
+    const found = run.first(10, false).map(({ sheet }) => [sheet.id, sheet.name]);
+    expect(found[0]).toEqual([wb.sheets[0].id, 'S1']);
+    expect(found[found.length - 1]).toEqual([wb.sheets[1].id, 'S2']);
   });
 
   it('reports zero matches without inventing sheets', () => {
-    const result = searchWorkbook(workbook().sheets, query('absent'));
-    expect(result.cellCount).toBe(0);
-    expect(result.sheetCount).toBe(0);
+    const run = readAll(new SearchRun(workbook().sheets, q('absent')));
+    expect(run.result()).toMatchObject({ complete: true, value: { cells: 0, sheets: 0 } });
   });
 });
 
@@ -58,7 +51,7 @@ describe('workbook-wide Replace All', () => {
     const commands = new Commands(state, stubUi({ confirmReplaceAllWorkbook: confirm }), document);
     const wb = workbook();
     const tab = state.addTab('b.rsf', wb, null);
-    const report = await commands.replaceAll(query('foo'), 'baz', 'workbook');
+    const report = await commands.replaceAll(q('foo'), 'baz', 'workbook');
     expect(confirm).toHaveBeenCalledTimes(1);
     expect(report.count).toBe(3);
     expect(report.sheets).toBe(2);
@@ -79,7 +72,7 @@ describe('workbook-wide Replace All', () => {
     );
     const wb = workbook();
     state.addTab('b.rsf', wb, null);
-    const report = await commands.replaceAll(query('foo'), 'baz', 'workbook');
+    const report = await commands.replaceAll(q('foo'), 'baz', 'workbook');
     expect(report.confirmed).toBe(false);
     expect(wb.sheets[0].getValue(0, 0)).toBe('foo');
     expect(wb.sheets[1].getValue(0, 0)).toBe('foo');
@@ -90,7 +83,7 @@ describe('workbook-wide Replace All', () => {
     const commands = new Commands(state, stubUi(), document);
     const wb = workbook();
     state.addTab('b.rsf', wb, null);
-    const report = await commands.replaceAll(query('foo'), 'baz', 'sheet');
+    const report = await commands.replaceAll(q('foo'), 'baz', 'sheet');
     // Only S1's two matches change; S2 is untouched.
     expect(report.count).toBe(2);
     expect(wb.sheets[1].getValue(0, 0)).toBe('foo');

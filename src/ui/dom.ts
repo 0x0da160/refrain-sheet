@@ -57,6 +57,13 @@ export function el<K extends keyof HTMLElementTagNameMap>(
   return node;
 }
 
+/** Puts `text` in `node` unless it is there already: a live region is read out again each time it is written. */
+export function setText(node: HTMLElement, text: string): void {
+  if (node.textContent !== text) {
+    node.textContent = text;
+  }
+}
+
 export function clearChildren(node: Element): void {
   while (node.firstChild) {
     node.removeChild(node.firstChild);

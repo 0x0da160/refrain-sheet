@@ -430,6 +430,7 @@ exports[`core export surface > keeps every core module exporting the same names 
   "scheduler": [
     "forEachIndexSliced",
     "sliceTimer",
+    "yieldInBackground",
     "yieldToBrowser",
   ],
   "screenshot-layout": [
@@ -444,8 +445,6 @@ exports[`core export surface > keeps every core module exporting the same names 
     "replaceAllInValue",
     "replaceMatchInValue",
     "replacementOf",
-    "searchDocument",
-    "searchWorkbook",
   ],
   "selection-label": [
     "selectionRefLabel",

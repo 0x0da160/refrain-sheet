@@ -176,6 +176,22 @@ really is internal, rather than inventing an entry to satisfy it.
   - ja: CSVファイルを保存したあと、削除した行を「元に戻す」でどこまで戻しても、続けて保存できるようにしました。以前は、古い形式の改行（CRのみ）と空にした行があると、まれに保存できないことがありました。
 - Undoing every change in a CSV file brings its empty lines back as they were, too. Before, when you typed in an empty line, saved, undid that, and then deleted the row next to it and saved, the empty line could stay as `""` in the file.
   - ja: CSVファイルで変更をすべて取り消すと、空の行も元のとおりに戻るようにしました。以前は、空の行に入力して保存し、取り消したあとで隣の行を削除して保存すると、空の行がファイルの中で `""` に変わったままになることがありました。
+- **Find reads a large file to its last row.** It no longer gives up after two seconds, and you can type and scroll while it searches. When a search takes long, the find bar shows how much has been read. **Find and Replace** also shows the rows read and the matches so far, and lets you stop the search and continue it. "No matches" and the total appear only once every row was read. Before, the search of a very large file stopped partway, and the find bar showed what had been found until then as "No matches" or as the total.
+  - ja: **大きいファイルでも、最後の行まで検索するようにしました。** 2秒で打ち切らなくなり、検索している間も入力やスクロールができます。時間がかかるときは、どこまで検索したかを検索バーに表示します。「検索と置換」のパネルには、検索した行数とそこまでに見つかった件数も表示し、検索を止めたり、続きから検索したりできます。「一致なし」と全体の件数は、すべての行を検索したあとにだけ表示します。以前は、とても大きいファイルでは検索が途中で止まり、検索バーには、そこまでの結果を「一致なし」や全体の件数として表示していました。
+- **Find Next and Find Previous go where you expect** in these cases too:
+  - ja: **「次を検索」と「前を検索」で、次の場合も正しい場所に移るようにしました。**
+  - After you select another cell yourself, they start from there. Before, they went on from the match shown last.
+    - ja: 自分で別のセルを選択したあとは、そのセルから探します。以前は、最後に表示した一致箇所から探していました。
+  - The first press of Find Previous goes back. Before, it went to the next match.
+    - ja: 「前を検索」を最初に押したときも、前の一致箇所に移ります。以前は、次の一致箇所に移っていました。
+  - When you press Enter right after typing, they look for what you typed. Before, they could look for the text before your last keys.
+    - ja: 入力してすぐにEnterキーを押しても、入力した文字列を探します。以前は、変更する前の文字列を探すことがありました。
+  - When Find Previous goes past the first match, the panel says that it went round to the last one. Before, it said the same as when Find Next goes round to the first. In Japanese, that was 先頭に戻りました (back to the first).
+    - ja: 「前を検索」で先頭の一致箇所から末尾に移ったときは、「末尾に移りました」と表示します。以前は「先頭に戻りました」と表示していました。
+  - In a text, Find Next goes on when a regular expression such as `X*` matches a place with no text. Before, it stayed there.
+    - ja: テキストで、`X*` のような正規表現が文字のない位置に一致しても、「次を検索」で先に進みます。以前は、同じ位置から進みませんでした。
+- The number of replacements stays in sight after **Replace All**, until your next action. Before, the count of the matches left took its place at once.
+  - ja: **「すべて置換」** のあと、置換した件数を次の操作まで表示するようにしました。以前は、すぐに「一致なし」などの表示に変わっていました。
 
 ## [0.15.2] - 2026-12-30
 

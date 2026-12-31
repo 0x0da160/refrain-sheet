@@ -51,7 +51,7 @@ import { markGroups } from './group-marks';
 import { markHiddenBeside } from './hidden-marks';
 import { richTextNodes } from '../rich-text-render';
 import { matchesInValue } from '../../core/search';
-import { markedText } from '../find/marks';
+import { markedText, rangesInShown } from '../find/marks';
 import type { GridCore, RenderWindow } from './core';
 import { paintCellType, TYPE_COLORS } from './type-marks';
 import { partButton } from '../components/button';
@@ -554,13 +554,13 @@ export class CellBuilder {
    */
   private findMarks(tab: Tab, row: number, col: number, shown: string): Node[] | null {
     const highlight = this.core.findHighlight;
-    if (!highlight || highlight.found?.(row, col) === false) {
+    const input = highlight ? tab.doc.getValue(row, col) : '';
+    if (!highlight || input.trim() !== shown.trim()) {
       return null;
     }
-    if (tab.doc.getValue(row, col).trim() !== shown.trim()) {
-      return null;
-    }
-    const matches = matchesInValue(shown, highlight.query);
+    const matches = highlight.found
+      ? rangesInShown(highlight.found(row, col), input, shown)
+      : matchesInValue(shown, highlight.query);
     if (matches.length === 0) {
       return null;
     }

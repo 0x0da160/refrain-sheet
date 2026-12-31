@@ -1,13 +1,6 @@
 // SPDX-License-Identifier: MIT
 import { getCsvEngine } from './csv/engine';
-import { PatternTooSlow, SafePattern, type PatternMatch } from './pattern';
-
-/** The document surface search needs; satisfied by CSV and RSF documents. */
-export interface SearchableDocument {
-  rowCount: number;
-  fieldCount(row: number): number;
-  getValue(row: number, col: number): string;
-}
+import { SafePattern, type PatternMatch } from './pattern';
 
 export interface SearchQuery {
   text: string;
@@ -16,14 +9,11 @@ export interface SearchQuery {
 }
 
 /**
- * A regular expression can take unreasonably long, so searches are guarded
- * by a pattern-length limit, by `SafePattern` for the time one cell may take,
- * and by a wall-clock budget checked while scanning cells. When a limit is
- * exceeded the search stops and reports partial results instead of freezing
- * the application.
+ * A regular expression can take unreasonably long, so its length is limited,
+ * and `SafePattern` limits the time one cell may take. How the cells of a
+ * document are searched without holding up the page is in `search-run.ts`.
  */
 export const MAX_PATTERN_LENGTH = 1024;
-const SEARCH_TIME_BUDGET_MS = 2000;
 
 export type CompiledQuery =
   | { ok: true; kind: 'text'; needle: string; matchCase: boolean; needleBytes: Uint8Array }
@@ -163,159 +153,8 @@ export function replaceMatchInValue(
     : value;
 }
 
-interface CellMatch {
-  row: number;
-  col: number;
-  count: number;
-}
-
-export interface SearchResult {
-  cells: CellMatch[];
-  matchCount: number;
-  cellCount: number;
-  /** The search took too long, so it stopped before the last cell. */
-  aborted: boolean;
-}
-
-/**
- * Counts the matches of cell after cell until the time is over: from then on,
- * and from a cell that alone takes too long, there is no count.
- */
-class CellCounter {
-  private readonly started = Date.now();
-  /** Cells between two looks at the clock: a text search is over in no time, whatever the cell. */
-  private readonly every: number;
-  private sinceCheck = 0;
-
-  constructor(
-    private readonly query: CompiledQuery,
-    private readonly timeBudgetMs: number,
-  ) {
-    this.every = query.ok && query.kind === 'regex' ? 1 : 256;
-  }
-
-  count(value: string): number | null {
-    if (this.sinceCheck >= this.every) {
-      this.sinceCheck = 0;
-      if (Date.now() - this.started > this.timeBudgetMs) {
-        return null;
-      }
-    }
-    this.sinceCheck += 1;
-    try {
-      return countMatchesInValue(value, this.query);
-    } catch (err) {
-      if (err instanceof PatternTooSlow) {
-        return null;
-      }
-      throw err;
-    }
-  }
-}
-
-/** Search the current (edited or original) values of every cell. */
-export function searchDocument(
-  doc: SearchableDocument,
-  query: CompiledQuery,
-  timeBudgetMs: number = SEARCH_TIME_BUDGET_MS,
-): SearchResult {
-  const cells: CellMatch[] = [];
-  let matchCount = 0;
-  let aborted = false;
-  if (!query.ok) {
-    return { cells, matchCount: 0, cellCount: 0, aborted: false };
-  }
-  const counter = new CellCounter(query, timeBudgetMs);
-  outer: for (let r = 0; r < doc.rowCount; r++) {
-    const fieldCount = doc.fieldCount(r);
-    for (let c = 0; c < fieldCount; c++) {
-      const count = counter.count(doc.getValue(r, c));
-      if (count === null) {
-        aborted = true;
-        break outer;
-      }
-      if (count > 0) {
-        cells.push({ row: r, col: c, count });
-        matchCount += count;
-      }
-    }
-  }
-  return { cells, matchCount, cellCount: cells.length, aborted };
-}
-
-// ---------------------------------------------------------------------------
-// Workbook-wide search
-// ---------------------------------------------------------------------------
-
-/** Search scope: the active worksheet only, or every worksheet in order. */
+/** What is searched: the active worksheet only, or every worksheet in order. */
 export type SearchScope = 'sheet' | 'workbook';
-
-/** One worksheet as far as searching is concerned. */
-export interface SearchableSheet extends SearchableDocument {
-  /** Stable worksheet identifier — never an index or a name. */
-  id: string;
-  /** Current display name (only for reporting; navigation uses `id`). */
-  name: string;
-}
-
-export interface SheetCellMatch extends CellMatch {
-  sheetId: string;
-  sheetName: string;
-}
-
-export interface WorkbookSearchResult {
-  /** Matching cells in workbook order, then row-major within each worksheet. */
-  cells: SheetCellMatch[];
-  matchCount: number;
-  cellCount: number;
-  /** Number of worksheets containing at least one match. */
-  sheetCount: number;
-  /** The search took too long, so it stopped before the last cell. */
-  aborted: boolean;
-}
-
-/**
- * Search every worksheet of a workbook, in workbook order.
- *
- * Like {@link searchDocument} this reads each cell's **input** — the formula
- * expression for a formula cell, never its calculated result — so a
- * replacement can only ever rewrite something the user actually typed. The
- * same wall-clock budget applies across the whole workbook, and a match always
- * carries the worksheet's stable id, so navigating to it later cannot land on
- * the wrong sheet after a rename or a reorder.
- */
-export function searchWorkbook(
-  sheets: readonly SearchableSheet[],
-  query: CompiledQuery,
-  timeBudgetMs: number = SEARCH_TIME_BUDGET_MS,
-): WorkbookSearchResult {
-  const cells: SheetCellMatch[] = [];
-  let matchCount = 0;
-  let aborted = false;
-  const sheetIds = new Set<string>();
-  if (!query.ok) {
-    return { cells, matchCount: 0, cellCount: 0, sheetCount: 0, aborted: false };
-  }
-  const counter = new CellCounter(query, timeBudgetMs);
-  outer: for (const sheet of sheets) {
-    for (let r = 0; r < sheet.rowCount; r++) {
-      const fieldCount = sheet.fieldCount(r);
-      for (let c = 0; c < fieldCount; c++) {
-        const count = counter.count(sheet.getValue(r, c));
-        if (count === null) {
-          aborted = true;
-          break outer;
-        }
-        if (count > 0) {
-          cells.push({ row: r, col: c, count, sheetId: sheet.id, sheetName: sheet.name });
-          matchCount += count;
-          sheetIds.add(sheet.id);
-        }
-      }
-    }
-  }
-  return { cells, matchCount, cellCount: cells.length, sheetCount: sheetIds.size, aborted };
-}
 
 /**
  * Expand a replacement template against a regex match.

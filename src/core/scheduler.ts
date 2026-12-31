@@ -20,10 +20,14 @@ function now(): number {
   return typeof performance !== 'undefined' ? performance.now() : Date.now();
 }
 
-/** The part of the Prioritized Task Scheduling API's global `scheduler` used here. */
-interface YieldScheduler {
+/** The parts of the Prioritized Task Scheduling API's global `scheduler` used here. */
+interface TaskScheduler {
   yield?: () => Promise<void>;
+  postTask?: (task: () => void, options: { priority: 'background' }) => Promise<void>;
 }
+
+const taskScheduler = (): TaskScheduler | undefined =>
+  (globalThis as { scheduler?: TaskScheduler }).scheduler;
 
 /**
  * Yield the main thread so pending input and paints run, then carry on.
@@ -36,9 +40,27 @@ interface YieldScheduler {
  * the fifth waits about 4 ms before it starts.
  */
 export function yieldToBrowser(): Promise<void> {
-  const scheduler = (globalThis as { scheduler?: YieldScheduler }).scheduler;
+  const scheduler = taskScheduler();
   if (typeof scheduler?.yield === 'function') {
     return scheduler.yield();
+  }
+  return new Promise((resolve) => setTimeout(resolve, 0));
+}
+
+/**
+ * Let everything that waits run, then carry on: for work that goes on beside
+ * what the user does, such as the search of a large file.
+ *
+ * `yieldToBrowser` is for work the user waits for. It resumes ahead of other
+ * tasks, so no timer of the page runs until the work is over: not the one that
+ * takes over typed text, and not the one that starts a search after typing. A
+ * background task comes after those. Without the API (Safari, Node) a
+ * `setTimeout(0)` macrotask takes its turn among them.
+ */
+export function yieldInBackground(): Promise<void> {
+  const scheduler = taskScheduler();
+  if (typeof scheduler?.postTask === 'function') {
+    return scheduler.postTask(() => undefined, { priority: 'background' });
   }
   return new Promise((resolve) => setTimeout(resolve, 0));
 }

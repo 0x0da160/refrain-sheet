@@ -160,6 +160,17 @@ describe('Toasts', () => {
     expect(messages()).toEqual(['Some rows are hidden.', 'Copied.']);
   });
 
+  it('takes away what was only information when asked, and keeps warnings and errors', () => {
+    const toasts = new Toasts();
+    toasts.notify('Saved.', 'info');
+    toasts.notify('Some rows are hidden.', 'warn');
+    toasts.notify('Could not open the file.', 'error');
+    toasts.dismissInfo();
+    expect(Array.from(toasts.element.querySelectorAll('.toast-message'), (node) => node.textContent)).toEqual(
+      ['Some rows are hidden.', 'Could not open the file.'],
+    );
+  });
+
   it('offers a button that acts once, and goes when the button no longer applies', () => {
     const toasts = new Toasts();
     let applies = true;

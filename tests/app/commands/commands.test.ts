@@ -423,7 +423,7 @@ describe('saving', () => {
     expect(messages.some((m) => m.includes('was not overwritten'))).toBe(true);
   });
 
-  it('falls back to a download when writing is denied', async () => {
+  it('asks when writing is denied, and downloads nothing unless that is chosen', async () => {
     URL.createObjectURL = vi.fn(() => 'blob:fake');
     URL.revokeObjectURL = vi.fn();
     const fake = fakeHandle({ failWrite: true });
@@ -432,7 +432,8 @@ describe('saving', () => {
     await commands.openFiles([opened('a.csv', utf8('a,b\n'), fake.handle)]);
     const ok = await commands.save(state.activeTab!, KEEP);
     expect(ok).toBe(false);
-    expect(URL.createObjectURL).toHaveBeenCalledOnce();
+    expect(ui.chooseAfterFailedSave).toHaveBeenCalledOnce();
+    expect(URL.createObjectURL).not.toHaveBeenCalled();
   });
 
   it('overwrites the associated Drive file instead of saving locally (issue #429)', async () => {
@@ -1285,11 +1286,12 @@ describe('opening and saving Markdown, JSON, YAML, and text files', () => {
         expect(tab.name).toBe(chosen);
         expect(tab.fileSize).toBe(disk.bytes().length);
         expect(tab.doc.isDirty).toBe(false);
-        expect(ui.notify).toHaveBeenCalledWith(t('notify.savedOverwrite'), 'info');
+        expect(ui.notify).toHaveBeenLastCalledWith(t('notify.savedAs', { name: chosen }), 'info');
 
         // The second save goes into the same file: no dialog, no download.
         state.editCell(tab, 0, 0, 'second\n');
         expect(await commands.save(tab, KEEP)).toBe(true);
+        expect(ui.notify).toHaveBeenLastCalledWith(t('notify.savedOverwrite'), 'info');
         expect(dialog).toHaveBeenCalledTimes(1);
         expect(decodeBytes(disk.bytes(), 'utf-8')).toBe('second\n');
         expect(disk.writes()).toBe(2);
@@ -1425,11 +1427,12 @@ describe('saving a new CSV file', () => {
     expect(tab.name).toBe('sales.csv');
     expect(tab.neverSaved).toBe(false);
     expect(tab.doc.isDirty).toBe(false);
-    expect(ui.notify).toHaveBeenCalledWith(t('notify.savedOverwrite'), 'info');
+    expect(ui.notify).toHaveBeenLastCalledWith(t('notify.savedAs', { name: 'sales.csv' }), 'info');
 
     // The second save goes into the same file: no dialog, no download.
     state.editCell(tab, 0, 0, 'items');
     expect(await commands.save(tab, KEEP)).toBe(true);
+    expect(ui.notify).toHaveBeenLastCalledWith(t('notify.savedOverwrite'), 'info');
     expect(dialog).toHaveBeenCalledTimes(1);
     expect(decodeBytes(disk.bytes(), 'utf-8')).toBe('items\n');
     expect(disk.writes()).toBe(2);
@@ -1503,13 +1506,13 @@ describe('saving a new CSV file', () => {
     expect(ui.notify).toHaveBeenCalledWith(t('notify.savedDownload', { name: 'people.csv' }), 'info');
   });
 
-  it('says once that a file it cannot write to is downloaded instead', async () => {
+  it('says once that a file it cannot write to is downloaded, when that is chosen', async () => {
     const handle = {
       createWritable: async () => {
         throw new Error('not allowed');
       },
     } as unknown as FileSystemFileHandle;
-    const ui = stubUi();
+    const ui = stubUi({ chooseAfterFailedSave: vi.fn(async () => 'download' as const) });
     const { state, commands } = setup(ui);
     await commands.openFiles([{ ...opened('people.csv', utf8('id,name\n1,Ann\n')), handle }]);
     const tab = state.activeTab!;
@@ -1518,7 +1521,7 @@ describe('saving a new CSV file', () => {
     expect(await commands.save(tab, KEEP)).toBe(false);
     expect(downloads).toHaveBeenCalledTimes(1);
     expect(vi.mocked(ui.notify).mock.calls).toEqual([
-      [t('notify.savedDownloadInstead', { name: 'people.csv' }), 'warn'],
+      [t('notify.savedDownloadInstead', { name: 'people.csv' }), 'info'],
     ]);
   });
 

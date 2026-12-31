@@ -3,7 +3,7 @@
  * What a finished save means for its tab. Every save of a tab ends here,
  * whether it wrote a file on this device, one on Google Drive or a download,
  * so that all of them agree on when a tab has nothing left to save. A download
- * in the place of a file that could not be overwritten is not that: the file is
+ * the user chose because the file could not be written is not that: the file is
  * as it was, so the tab keeps all that differs from it, as unsaved changes.
  */
 import type { NcrCellReport } from '../../core/csv/serializer';
@@ -29,7 +29,7 @@ export interface SavedContent {
   replaced?: NcrCellReport[];
 }
 
-interface SettleDeps {
+export interface SettleDeps {
   state: AppState;
   ui: NotifyPort & FileDialogsPort;
 }
@@ -45,6 +45,7 @@ export async function settleSave(
   if (!isInstead) {
     tab.fileSize = bytes.length;
   }
+  const isPicked = to.mode === 'overwrite' && to.handle !== tab.handle;
   if (to.mode === 'overwrite' && to.handle) {
     await followFile(state, tab, to.handle);
   }
@@ -53,7 +54,7 @@ export async function settleSave(
     // Save As asks for a name; the tab label follows the Drive file's name.
     state.adoptSavedName(tab, to.file.name);
   }
-  tellWhere(ui, tab, to);
+  tellWhere(ui, tab, to, isPicked);
   if (replaced.length > 0) {
     await ui.notifyNcr(replaced);
   }
@@ -91,18 +92,18 @@ async function followFile(state: AppState, tab: Tab, handle: FileSystemFileHandl
   tab.diskStamp = await readFileStamp(handle);
 }
 
-/** Say where a save put the file, with a warning when it was to go over the original and could not. */
-function tellWhere(ui: NotifyPort, tab: Tab, to: SavedTo): void {
+/**
+ * Say where a save put the file, and that the changes are still unsaved when it
+ * is not the tab's own file. One the user just picked (`isPicked`) is named: it
+ * may be a new file, or another one than the tab was saved to before.
+ */
+function tellWhere(ui: NotifyPort, tab: Tab, to: SavedTo, isPicked: boolean): void {
   if (to.mode === 'overwrite') {
-    ui.notify(t('notify.savedOverwrite'), 'info');
+    ui.notify(isPicked ? t('notify.savedAs', { name: tab.name }) : t('notify.savedOverwrite'), 'info');
   } else if (to.mode === 'drive') {
     ui.notify(t('notify.drive.saved', { name: to.file.name }), 'info');
   } else {
     const name = to.downloadName ?? tab.name;
-    if (to.fellBack) {
-      ui.notify(t('notify.savedDownloadInstead', { name }), 'warn');
-    } else {
-      ui.notify(t('notify.savedDownload', { name }), 'info');
-    }
+    ui.notify(t(to.fellBack ? 'notify.savedDownloadInstead' : 'notify.savedDownload', { name }), 'info');
   }
 }

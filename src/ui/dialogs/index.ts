@@ -43,6 +43,8 @@ import type {
   WorkbookReplaceConfirmInput,
 } from '../../app/commands';
 import type {
+  AfterFailedSave,
+  FailedSave,
   FormatWithoutSettings,
   PanelFile,
   PasswordRefusal,
@@ -100,6 +102,7 @@ import { chooseCsvStepsForFiles, showCsvStepsBatchResult } from './csv/steps-bat
 import { confirmImportFix } from './import-fix';
 import { showLossReport } from './loss-report';
 import { chooseXlsxSave } from './xlsx-save';
+import { chooseAfterFailedSave } from './save-failed';
 import { chooseConditionalFormat } from './conditional-format';
 import { chooseSparklines } from './sparklines';
 import { FormatDialogs } from './format';
@@ -228,6 +231,11 @@ export class Dialogs {
       // Three buttons do not fit one row of a small dialog (D-50).
       'md',
     );
+  }
+
+  /** See `save-failed.ts`. */
+  chooseAfterFailedSave(failed: FailedSave): Promise<AfterFailedSave> {
+    return chooseAfterFailedSave(failed);
   }
 
   promptDriveName(suggested: string): Promise<string | null> {

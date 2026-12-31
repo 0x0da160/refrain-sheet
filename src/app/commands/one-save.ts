@@ -10,9 +10,9 @@ import type { Tab } from '../state';
 /**
  * What became of a save: `saved`; `edited` when the file was written but the
  * tab was edited meanwhile, so it still has unsaved changes and the next save
- * writes all of them; `downloaded` when the file could not be overwritten and
- * was downloaded instead, so the tab still has its unsaved changes; or
- * `stopped` when nothing was written.
+ * writes all of them; `downloaded` when the file could not be written and the
+ * user chose to download it instead, so the tab still has its unsaved changes;
+ * or `stopped` when nothing was written.
  */
 export type SaveResult = 'saved' | 'edited' | 'downloaded' | 'stopped';
 

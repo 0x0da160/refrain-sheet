@@ -120,11 +120,7 @@ export class Toasts {
     const key = `${kind}\u0000${text}`;
     const now = Date.now();
     if (kind === 'info') {
-      for (const [otherKey, other] of this.shown) {
-        if (otherKey !== key && otherKey.startsWith('info') && now - other.shownAt > SAME_STEP_MS) {
-          this.dismiss(otherKey);
-        }
-      }
+      this.dismissInfo((otherKey, { shownAt }) => otherKey !== key && now - shownAt > SAME_STEP_MS);
     }
     this.place();
     const existing = this.shown.get(key);
@@ -178,6 +174,18 @@ export class Toasts {
     };
     this.shown.set(key, shown);
     this.restartTimer(key, shown);
+  }
+
+  /**
+   * Takes away the information toasts, or those that `which` picks. Call it
+   * when what they say, such as that a file was saved, may no longer fit.
+   */
+  dismissInfo(which: (key: string, shown: ShownToast) => boolean = () => true): void {
+    for (const [key, shown] of this.shown) {
+      if (key.startsWith('info') && which(key, shown)) {
+        this.dismiss(key);
+      }
+    }
   }
 
   /** Takes away the toasts whose button no longer applies. Call it when the document changes. */

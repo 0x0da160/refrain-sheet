@@ -108,7 +108,7 @@ describe('encrypting an open .rsf file', () => {
   });
 
   it(
-    'downloads the encrypted copy when the file cannot be written in place, and the tab still has the encryption to save',
+    'downloads the encrypted copy when the file cannot be written and that is chosen, and the tab still has the encryption to save',
     async () => {
       const current = { bytes: plainBook() };
       const original = current.bytes;
@@ -118,7 +118,10 @@ describe('encrypting an open .rsf file', () => {
         return 'blob:encrypted-copy';
       });
       const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
-      const ui = spyUi({ promptNewRsfPassword: vi.fn(async () => PASSWORD) });
+      const ui = spyUi({
+        promptNewRsfPassword: vi.fn(async () => PASSWORD),
+        chooseAfterFailedSave: vi.fn(async () => 'download' as const),
+      });
       const { state, commands } = setup(ui);
       await commands.openFiles([openedFile('book.rsf', current.bytes, failingHandle(current))]);
       try {
@@ -128,7 +131,7 @@ describe('encrypting an open .rsf file', () => {
         click.mockRestore();
       }
       expect(vi.mocked(ui.notify).mock.calls.filter(([text]) => text.includes('book.rsf'))).toEqual([
-        [t('notify.savedDownloadInstead', { name: 'book.rsf' }), 'warn'],
+        [t('notify.savedDownloadInstead', { name: 'book.rsf' }), 'info'],
       ]);
       expect(current.bytes).toBe(original);
       expect(state.activeTab!.encryption).toBeTruthy();
@@ -141,6 +144,22 @@ describe('encrypting an open .rsf file', () => {
       });
       expect(isRsfEncryptedContainer(downloaded)).toBe(true);
       expect(contains(downloaded, MARKER)).toBe(false);
+    },
+    SLOW,
+  );
+
+  it(
+    'leaves the file and the tab plain when the file cannot be written and nothing else is chosen',
+    async () => {
+      const current = { bytes: plainBook() };
+      const original = current.bytes;
+      const ui = spyUi({ promptNewRsfPassword: vi.fn(async () => PASSWORD) });
+      const { state, commands } = setup(ui);
+      await commands.openFiles([openedFile('book.rsf', current.bytes, failingHandle(current))]);
+      await commands.run('file.encrypt');
+      expect(ui.chooseAfterFailedSave).toHaveBeenCalledOnce();
+      expect(current.bytes).toBe(original);
+      expect(state.activeTab!.encryption ?? null).toBeNull();
     },
     SLOW,
   );

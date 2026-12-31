@@ -16,6 +16,7 @@ import type { Tab, XlsxLink } from '../state';
 import type { FileIoCommands } from './file-io';
 import { unchangedFromNow, type SaveResult } from './one-save';
 import { encodeRsfTabBytes, showRsfInvalid } from './rsf-io';
+import { writeTabFile } from './save-file';
 import type { SavedContent } from './save-result';
 import { LARGE_OPEN_BYTES, withBusyIfLarge } from './shared';
 import { xlsxShown } from './xlsx-look';
@@ -76,11 +77,8 @@ export class XlsxSaving {
     if (!made) {
       return 'stopped';
     }
-    return this.core.writeTab(tab, handle, {
-      bytes: made.bytes,
-      isUnchanged,
-      goOn: this.goesOnWith(tab, link, made),
-    });
+    const content = { bytes: made.bytes, isUnchanged, goOn: this.goesOnWith(tab, link, made) };
+    return writeTabFile(this.core, tab, { handle, kind: 'xlsx' }, content);
   }
 
   /** Makes the file `made` what the next save of `tab` starts from. */

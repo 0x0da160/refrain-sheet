@@ -16,16 +16,7 @@ import type { AppState, Tab } from '../state';
 import { defaultSheetName } from '../state/defaults';
 import { hasSaveOptions, tableFormatOf } from '../table-format';
 import { editsToSave } from '../state/saved-edits';
-import {
-  readFileStamp,
-  requestSaveHandle,
-  sameFileStamp,
-  saveBytes,
-  saveFilePickerAvailable,
-  type OpenedFile,
-  type SavePickerKind,
-} from '../file-access';
-import { ensureWritePermission } from '../recent-files';
+import { saveFilePickerAvailable, type OpenedFile } from '../file-access';
 import { getLocale, t } from '../i18n';
 import type { ConvertReason } from '../commands';
 import { type Upload, XlsxSaving } from './xlsx-save';
@@ -37,7 +28,8 @@ import { FileExporting } from './file-export';
 import { encodeTable, type EncodedTable } from './table-encoding';
 import { oneSave, unchangedFromNow, type SaveResult } from './one-save';
 import { encodeRsfTabBytes, promptAndStartEncryption } from './rsf-io';
-import { settleSave, type SavedContent } from './save-result';
+import { saveTarget, tellSaveFailed, writeTabFile, type SaveTarget } from './save-file';
+import type { SavedContent } from './save-result';
 
 type ToPng = NonNullable<XlsxExportOptions['toPng']>;
 
@@ -174,13 +166,12 @@ export class FileIoCommands {
 
     // A new CSV (File > New CSV) opens the Save dialog here on its first save, so this
     // stays before any await that is not the user's click.
-    const acquired = tab.neverSaved
-      ? await this.acquireSaveHandle(tab, this.pickerKindFor(tab))
-      : { ok: true as const, handle: tab.handle };
-    if (!acquired.ok) {
+    const kind = tableFormatOf(tab) ?? 'csv';
+    const target = tab.neverSaved ? await saveTarget(tab, kind) : { handle: tab.handle, kind };
+    if (!target) {
       return 'stopped';
     }
-    return this.writeTab(tab, acquired.handle, {
+    return writeTabFile(this, tab, target, {
       bytes: encoded.bytes,
       isUnchanged,
       replaced: encoded.ncrReports,
@@ -227,11 +218,11 @@ export class FileIoCommands {
     // A new document has nothing to confirm above (it is UTF-8), so nothing
     // has been awaited yet and the Save dialog opens inside the click or key
     // press that started the save, as the browser requires.
-    const acquired = await this.acquireSaveHandle(tab, format.kind);
-    if (!acquired.ok) {
+    const target = await saveTarget(tab, format.kind);
+    if (!target) {
       return 'stopped';
     }
-    return this.writeTab(tab, acquired.handle, {
+    return writeTabFile(this, tab, target, {
       bytes,
       isUnchanged,
       goOn: this.goesOnWithText(tab, () => written(bytes)),
@@ -251,14 +242,6 @@ export class FileIoCommands {
     return this.ui.confirmUnrepresentable(t(`encoding.${encoding}`), { chars });
   }
 
-  /** The kind of file a "save to a different file" picker offers for this tab. */
-  private pickerKindFor(tab: Tab): SavePickerKind {
-    if (tab.textFile) {
-      return tab.textFile.kind;
-    }
-    return tableFormatOf(tab) ?? (tab.xlsx ? 'xlsx' : 'rsf');
-  }
-
   /**
    * Save a spreadsheet document as .rsf (with a one-time explanation).
    *
@@ -275,18 +258,20 @@ export class FileIoCommands {
     if (!isWorkbook(tab.doc)) {
       return 'stopped';
     }
-    // Acquire the destination up front, inside the user gesture. `handle` is
-    // null when the File System Access API is unavailable (the finished bytes
-    // are then downloaded); the picker call itself must precede every await.
-    // Picker cancelled: nothing is saved, the file association is untouched,
-    // the document stays dirty, and no success is reported.
-    const acquired = await this.acquireRsfHandle(tab);
-    if (!acquired.ok) {
+    // Named first, so that the picker suggests the right name.
+    if (!tab.name.toLowerCase().endsWith(RSF_EXTENSION)) {
+      tab.name = `${tab.name}${RSF_EXTENSION}`;
+    }
+    // Acquire the destination up front, inside the user gesture: the picker
+    // call itself must precede every await. Picker cancelled: nothing is saved,
+    // the file association is untouched, the document stays dirty, and no
+    // success is reported.
+    const target = await saveTarget(tab, 'rsf');
+    if (!target) {
       return 'stopped';
     }
-    const handle = acquired.handle;
     if (!encrypt) {
-      return this.explainAndWriteRsf(tab, handle);
+      return this.explainAndWriteRsf(tab, target);
     }
     // The new password is asked for after the destination, so the picker still
     // opens inside the gesture. The keys reach the tab for the write only: a
@@ -296,7 +281,7 @@ export class FileIoCommands {
       return 'stopped';
     }
     tab.encryption = session;
-    const result = await this.explainAndWriteRsf(tab, handle);
+    const result = await this.explainAndWriteRsf(tab, target);
     if (result === 'stopped') {
       tab.encryption = null;
     } else if (result === 'downloaded') {
@@ -322,7 +307,7 @@ export class FileIoCommands {
   }
 
   /** The one-time explanation, then the encode and write to the acquired destination. */
-  private async explainAndWriteRsf(tab: Tab, handle: FileSystemFileHandle | null): Promise<SaveResult> {
+  private async explainAndWriteRsf(tab: Tab, target: SaveTarget): Promise<SaveResult> {
     // One-time explanation that a spreadsheet is written in the .rsf format.
     if (!tab.rsfSaveExplained) {
       const proceed = await this.ui.explainRsfSave(tab.name);
@@ -331,14 +316,13 @@ export class FileIoCommands {
       }
       tab.rsfSaveExplained = true;
     }
-    return this.encodeAndWriteRsf(tab, handle);
+    return this.encodeAndWriteRsf(tab, target);
   }
 
   /**
    * Serialize + compress the RSF document behind the busy indicator, then
-   * write the completed bytes to `handle` (an already-acquired destination:
-   * an existing association or a freshly-picked file). When `handle` is null
-   * the File System Access API was unavailable and the bytes are downloaded.
+   * write the completed bytes to `target` (an already-acquired destination:
+   * an existing association or a freshly-picked file).
    *
    * Serialization compresses the body and computes the checksum; the busy
    * indicator is shown so a large sheet never appears to freeze. Large sheets
@@ -349,31 +333,14 @@ export class FileIoCommands {
    * the in-memory document intact, and returns `stopped`. The write is atomic
    * (createWritable → write → close); a download never reports an overwrite.
    */
-  private async encodeAndWriteRsf(tab: Tab, handle: FileSystemFileHandle | null): Promise<SaveResult> {
+  private async encodeAndWriteRsf(tab: Tab, target: SaveTarget): Promise<SaveResult> {
     const isUnchanged = unchangedFromNow(tab);
     const bytes = await encodeRsfTabBytes(this.ui, tab);
     if (bytes === null) {
       return 'stopped';
     }
-    return this.writeTab(tab, handle, { bytes, isUnchanged, goOn: () => this.state.markTabSaved(tab) });
-  }
-
-  /**
-   * Write what a save of `tab` made as its file, and settle what that means
-   * for the tab (`settleSave`). The handle was already acquired inside the
-   * gesture; `saveBytes` overwrites through it or, with no handle, produces a
-   * download. `stopped` when the file changed on disk and the user cancelled,
-   * or the write failed or was cancelled.
-   */
-  async writeTab(tab: Tab, handle: FileSystemFileHandle | null, content: SavedContent): Promise<SaveResult> {
-    const target = await this.confirmDiskUnchanged(tab, handle);
-    if (!target.ok) {
-      return 'stopped';
-    }
-    const written = await this.runSaveStep(tab.name, () =>
-      saveBytes(this.dom, tab.name, content.bytes, target.handle),
-    );
-    return written.ok ? settleSave(this, tab, written.value, content) : 'stopped';
+    const goOn = (): void => this.state.markTabSaved(tab);
+    return writeTabFile(this, tab, target, { bytes, isUnchanged, goOn });
   }
 
   /**
@@ -602,13 +569,13 @@ export class FileIoCommands {
   }
 
   /**
-   * Run one step of a save/export flow (acquiring a picker handle or
-   * writing the finished bytes), classifying a thrown error the way every
-   * save/export path must: a cancelled picker (`AbortError`) is a silent
-   * stop, anything else is reported via `notify.saveFailed`, naming the file. Either way the
-   * caller gets `ok: false` and must stop without saving — the two cases
-   * are never distinguished further because both already leave the
-   * document and disk untouched.
+   * Run one step of an export (acquiring a picker handle or writing the
+   * finished bytes), classifying a thrown error the way every export must: a
+   * cancelled picker (`AbortError`) is a silent stop, anything else is reported
+   * via `notify.saveFailed`, naming the file. Either way the caller gets
+   * `ok: false` and must stop without saving: the two cases are never
+   * distinguished further because both already leave the document and disk
+   * untouched. A save of the tab itself goes through `save-file.ts`.
    */
   async runSaveStep<T>(
     name: string,
@@ -617,89 +584,10 @@ export class FileIoCommands {
     try {
       return { ok: true, value: await work() };
     } catch (err) {
-      if (err instanceof DOMException && err.name === 'AbortError') {
-        return { ok: false };
+      if (!(err instanceof DOMException && err.name === 'AbortError')) {
+        tellSaveFailed(this.ui, name, err);
       }
-      this.ui.notify(
-        t('notify.saveFailed', { name, error: err instanceof Error ? err.message : String(err) }),
-        'error',
-      );
       return { ok: false };
     }
-  }
-
-  /**
-   * Before a save overwrites the tab's own file, make sure nothing else wrote
-   * it since this tab opened or last saved it — another browser tab with the
-   * same file open, or another app. If something did, ask: overwrite anyway,
-   * save to a different file (the picker opens from the dialog's click), or
-   * cancel. Returns the handle to write through (null means download), or
-   * `ok: false` when the save must stop. A file whose stamp cannot be read
-   * (deleted, permission) is not blocked: the write itself reports problems.
-   */
-  private async confirmDiskUnchanged(
-    tab: Tab,
-    handle: FileSystemFileHandle | null,
-  ): Promise<{ ok: true; handle: FileSystemFileHandle | null } | { ok: false }> {
-    if (!handle || handle !== tab.handle || !tab.diskStamp) {
-      return { ok: true, handle };
-    }
-    let current = await readFileStamp(handle);
-    if (current === null && (await ensureWritePermission(handle))) {
-      // A reload of the page (src/app/commands/open-again.ts) may have taken the
-      // permission away, without which a change to the file would go unnoticed.
-      current = await readFileStamp(handle);
-    }
-    if (current === null || sameFileStamp(current, tab.diskStamp)) {
-      return { ok: true, handle };
-    }
-    const choice = await this.ui.confirmChangedOnDisk(tab.name);
-    if (choice === 'overwrite') {
-      return { ok: true, handle };
-    }
-    if (choice === 'cancel') {
-      return { ok: false };
-    }
-    const picked = await this.runSaveStep(tab.name, () =>
-      requestSaveHandle(tab.name, this.pickerKindFor(tab)),
-    );
-    return picked.ok ? { ok: true, handle: picked.value } : picked;
-  }
-
-  /**
-   * Normalize a tab's name to the `.rsf` extension (sync, so a save picker
-   * shown immediately after suggests the right name) and acquire a save
-   * destination: the tab's existing handle, or a freshly requested one. A
-   * `null` handle is a legitimate outcome (the File System Access API is
-   * unavailable; the caller downloads instead) — only `ok: false` means the
-   * caller must stop.
-   */
-  private async acquireRsfHandle(
-    tab: Tab,
-  ): Promise<{ ok: true; handle: FileSystemFileHandle | null } | { ok: false }> {
-    if (!tab.name.toLowerCase().endsWith(RSF_EXTENSION)) {
-      tab.name = `${tab.name}${RSF_EXTENSION}`;
-    }
-    return this.acquireSaveHandle(tab, 'rsf');
-  }
-
-  /**
-   * The destination of a save: the tab's own file when it has one, otherwise
-   * a file the user picks in the browser's Save dialog, which suggests the
-   * tab's name. A `null` handle is a legitimate outcome (the File System
-   * Access API is unavailable; the caller downloads instead) — only
-   * `ok: false` means the caller must stop, silently when the dialog was
-   * cancelled. The dialog opens only while the user's click or key press is
-   * fresh, so call this before any slow `await` (see {@link requestSaveHandle}).
-   */
-  private async acquireSaveHandle(
-    tab: Tab,
-    kind: SavePickerKind,
-  ): Promise<{ ok: true; handle: FileSystemFileHandle | null } | { ok: false }> {
-    if (tab.handle) {
-      return { ok: true, handle: tab.handle };
-    }
-    const acquired = await this.runSaveStep(tab.name, () => requestSaveHandle(tab.name, kind));
-    return acquired.ok ? { ok: true, handle: acquired.value } : acquired;
   }
 }

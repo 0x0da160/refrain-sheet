@@ -47,10 +47,42 @@ export interface SaveOutcome {
   mode: SaveMode;
   /** Filename used for a download save. */
   downloadName?: string;
-  /** The overwrite attempt failed and the save fell back to a download. */
+  /** The download is in the place of a file that could not be written. */
   fellBack: boolean;
   /** Handle obtained from a save picker, reusable for future saves. */
   handle?: FileSystemFileHandle;
+}
+
+/** Why a file could not be written, as far as the browser says. */
+type WriteFailureReason =
+  | 'not-permitted'
+  | 'no-space'
+  | 'in-use-or-read-only'
+  | 'moved-or-deleted'
+  | 'stopped-while-writing'
+  | 'no-save-dialog'
+  | 'unknown';
+
+export interface WriteFailure {
+  reason: WriteFailureReason;
+  /** What the browser said, in its own words. */
+  details: string;
+}
+
+/** What Chromium means by the error a write ends with. Every other error says nothing about the cause. */
+const REASON_OF_ERROR: ReadonlyMap<string, WriteFailureReason> = new Map([
+  ['NotAllowedError', 'not-permitted'],
+  ['QuotaExceededError', 'no-space'],
+  ['NoModificationAllowedError', 'in-use-or-read-only'],
+  ['NotFoundError', 'moved-or-deleted'],
+  ['AbortError', 'stopped-while-writing'],
+]);
+
+function failureOf(err: unknown, otherwise: WriteFailureReason): WriteFailure {
+  return {
+    reason: (err instanceof DOMException && REASON_OF_ERROR.get(err.name)) || otherwise,
+    details: err instanceof Error ? err.message || err.name : String(err),
+  };
 }
 
 interface FilePickerCapableWindow {
@@ -215,7 +247,11 @@ function downloadType(name: string): string {
   return 'application/octet-stream';
 }
 
-function triggerDownload(doc: Document, name: string, bytes: Uint8Array): void {
+/**
+ * Give the browser `bytes` to download as the file `name`. That is all this
+ * knows: whether the file arrives, and where, only the browser does.
+ */
+export function downloadBytes(doc: Document, name: string, bytes: Uint8Array): void {
   // Copy into a fresh ArrayBuffer-backed view so the Blob never sees a
   // SharedArrayBuffer-typed buffer.
   const copy = new Uint8Array(bytes.length);
@@ -232,11 +268,43 @@ function triggerDownload(doc: Document, name: string, bytes: Uint8Array): void {
   setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }
 
+/** Whether `handle` is a file this browser can write. Without one, a save is a download. */
+export function isWritable(handle: FileSystemFileHandle | null): handle is FileSystemFileHandle {
+  return handle !== null && typeof handle.createWritable === 'function';
+}
+
 /**
- * Save bytes back to the original file when a writable handle exists,
- * otherwise (or when writing fails / permission is denied) produce a
- * download. The outcome reports which mode actually happened, so the caller
- * never treats a download as an in-place overwrite.
+ * Make `bytes` all that the file of `handle` holds. The browser writes them to
+ * a file beside it, which takes its place once it is complete, so that a write
+ * that fails leaves the file as it was.
+ */
+async function overwrite(handle: FileSystemFileHandle, bytes: Uint8Array): Promise<void> {
+  // Copied before the file is opened: when there is no memory for it, nothing was begun.
+  const copy = bytes.slice();
+  const writable = await handle.createWritable();
+  await writable.write(copy);
+  await writable.close();
+}
+
+/** Make `bytes` all that the file of `handle` holds. Resolves to null once they are written, or to why they are not. */
+export async function writeThrough(
+  handle: FileSystemFileHandle,
+  bytes: Uint8Array,
+): Promise<WriteFailure | null> {
+  try {
+    await overwrite(handle, bytes);
+    return null;
+  } catch (err) {
+    return failureOf(err, 'unknown');
+  }
+}
+
+/**
+ * Save bytes to the file of `handle`, or as a download when there is none or
+ * it cannot be written. The outcome reports which mode actually happened, so
+ * the caller never treats a download as an in-place overwrite. A tab's own
+ * file is saved by `src/app/commands/save-file.ts` instead, which asks what to
+ * do when it cannot be written.
  */
 export async function saveBytes(
   doc: Document,
@@ -244,22 +312,20 @@ export async function saveBytes(
   bytes: Uint8Array,
   handle: FileSystemFileHandle | null,
 ): Promise<SaveOutcome> {
-  if (handle && typeof handle.createWritable === 'function') {
+  if (isWritable(handle)) {
     try {
-      const writable = await handle.createWritable();
-      await writable.write(bytes.slice());
-      await writable.close();
+      await overwrite(handle, bytes);
       return { mode: 'overwrite', fellBack: false, handle };
     } catch (err) {
       if (err instanceof DOMException && err.name === 'AbortError') {
         throw err;
       }
       // NotAllowedError, SecurityError, quota problems, etc.: fall back.
-      triggerDownload(doc, name, bytes);
+      downloadBytes(doc, name, bytes);
       return { mode: 'download', downloadName: name, fellBack: true };
     }
   }
-  triggerDownload(doc, name, bytes);
+  downloadBytes(doc, name, bytes);
   return { mode: 'download', downloadName: name, fellBack: false };
 }
 
@@ -368,6 +434,15 @@ export function requestSaveHandle(name: string, kind: SavePickerKind): Promise<F
 }
 
 /**
+ * Why {@link requestSaveHandle} rejected with `err`, or null when the user
+ * cancelled. A browser refuses to open its Save dialog when no click or key
+ * press is fresh, or when an organization forbids writing files.
+ */
+export function pickerRefusal(err: unknown): WriteFailure | null {
+  return err instanceof DOMException && err.name === 'AbortError' ? null : failureOf(err, 'no-save-dialog');
+}
+
+/**
  * Save to a user-chosen location. Where the File System Access API save
  * picker exists, the user picks the destination and the returned handle is
  * reported for reuse; otherwise this falls back to a download (the original
@@ -390,11 +465,9 @@ export async function saveBytesAs(
       suggestedName: name,
       types: SAVE_PICKER_TYPES[kind],
     });
-    const writable = await handle.createWritable();
-    await writable.write(bytes.slice());
-    await writable.close();
+    await overwrite(handle, bytes);
     return { mode: 'overwrite', fellBack: false, handle };
   }
-  triggerDownload(doc, name, bytes);
+  downloadBytes(doc, name, bytes);
   return { mode: 'download', downloadName: name, fellBack: false };
 }

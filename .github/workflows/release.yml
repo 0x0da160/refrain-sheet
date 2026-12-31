@@ -320,8 +320,8 @@ jobs:
 
           ## SBOM and build provenance / SBOMとビルドの来歴
 
-          - **English — SBOM:** \`${SBOM_NAME}\` (CycloneDX) lists the production dependency set. It is attached to this release and also bundled inside the ZIP. **Provenance:** a signed SLSA-style build-provenance attestation for the ZIP is published with this release.
-          - **日本語 — SBOM:** \`${SBOM_NAME}\`（CycloneDX形式）に、npmの本番依存パッケージを載せています。このリリースに添付し、ZIPの中にも入れています。**ビルドの来歴:** ZIPには、GitHub Actionsが署名したビルドの来歴（SLSA形式のattestation）があります。
+          - **English — SBOM:** \`${SBOM_NAME}\` (CycloneDX) lists the production JavaScript packages. It is attached to this release and also bundled inside the ZIP. **Provenance:** a signed SLSA-style build-provenance attestation for the ZIP is published with this release.
+          - **日本語 — SBOM:** \`${SBOM_NAME}\`（CycloneDX形式）に、本番で使うJavaScriptのパッケージを載せています。このリリースに添付し、ZIPの中にも入れています。**ビルドの来歴:** ZIPには、GitHub Actionsが署名したビルドの来歴（SLSA形式のattestation）があります。
 
           ## How to use / 使い方
 

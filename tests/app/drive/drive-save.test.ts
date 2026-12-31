@@ -152,4 +152,41 @@ describe('saving to Google Drive', () => {
     expect(downloads).toEqual([]);
     expect(tab.doc.isDirty).toBe(false);
   });
+
+  it('leaves a CSV file as it is once its tab has become an RSF spreadsheet', async () => {
+    const { commands, tab, promptDriveName, uploads } = await open();
+    tab.drive = { fileId: 'd1', name: 'a.csv' };
+    await commands.ensureRsf(tab, 'comment');
+    expect([tab.name, tab.drive, tab.doc.isDirty]).toEqual(['a.rsf', null, true]);
+    const saving = commands.run('drive.save');
+    await uploading();
+    finishUpload();
+    await saving;
+    expect(promptDriveName).toHaveBeenCalledExactlyOnceWith('a.rsf');
+    expect(uploads.map(({ name, fileId }) => [name, fileId])).toEqual([['a.rsf', undefined]]);
+    expect([tab.drive, tab.doc.isDirty]).toEqual([{ fileId: 'new-1', name: 'a.rsf' }, false]);
+  });
+
+  it('makes a new .rsf file of a text file with a second worksheet, and leaves the text file', async () => {
+    const promptDriveName = vi.fn<UiPort['promptDriveName']>();
+    const { state, commands, tab, uploads } = await open('a.md', '# a\n', { promptDriveName });
+    tab.drive = { fileId: 'd1', name: 'a.md' };
+    const { textFile } = tab;
+    state.addSheet(tab, 'Second');
+
+    promptDriveName.mockResolvedValueOnce(null);
+    expect(await commands.save(tab, KEEP_SAVE_OPTIONS)).toBe(false);
+    expect([tab.name, tab.drive, tab.textFile]).toEqual(['a.md', { fileId: 'd1', name: 'a.md' }, textFile]);
+    expect([uploads, tab.doc.isDirty]).toEqual([[], true]);
+
+    promptDriveName.mockResolvedValueOnce('a.rsf');
+    const saving = commands.save(tab, KEEP_SAVE_OPTIONS);
+    await uploading();
+    finishUpload();
+    expect(await saving).toBe(true);
+    expect(promptDriveName.mock.calls).toEqual([['a.rsf'], ['a.rsf']]);
+    expect(uploads.map(({ name, fileId }) => [name, fileId])).toEqual([['a.rsf', undefined]]);
+    expect([tab.name, tab.drive, tab.textFile]).toEqual(['a.rsf', { fileId: 'new-1', name: 'a.rsf' }, null]);
+    expect(tab.doc.isDirty).toBe(false);
+  });
 });

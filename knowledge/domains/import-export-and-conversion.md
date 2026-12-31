@@ -62,7 +62,9 @@ does, and the app says what a conversion leaves out.
   **File > This File > Compare with Saved File** shows the lines that differ
   from the file as it was last opened or saved. Once the workbook no
   longer fits the file (a second worksheet, or a different kind), Save
-  writes a new `.rsf` file instead and leaves the original untouched.
+  writes a new `.rsf` file instead and leaves the original untouched, on
+  Google Drive too. The original stays the tab's own file until the new one is
+  written (`src/app/commands/save-as-rsf.ts`, which an `.xlsx` file uses as well).
   **File > New TSV, JSONL or Text File** (and the start screen) opens the same editor with
   no file behind it: its first Save opens the browser's Save dialog, where the
   file is named, and the tab keeps the file picked so later saves overwrite

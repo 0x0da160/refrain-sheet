@@ -1,12 +1,7 @@
 // SPDX-License-Identifier: MIT
 import type { NotifyPort, FileDialogsPort } from '../ports/ui-port';
 import { isCsv, isWorkbook } from '../../core/editor-document';
-import {
-  saveTextFile,
-  textFileBaseName,
-  textFileSource,
-  type TextFileFormat,
-} from '../../core/interchange/text-file';
+import { saveTextFile, textFileSource, type TextFileFormat } from '../../core/interchange/text-file';
 import { forEachIndexSliced } from '../../core/scheduler';
 import { RsfDocument, RSF_EXTENSION } from '../../core/rsf/document';
 import type { EncodingId } from '../../core/csv/encoding';
@@ -28,6 +23,7 @@ import { FileExporting } from './file-export';
 import { encodeTable, type EncodedTable } from './table-encoding';
 import { oneSave, unchangedFromNow, type SaveResult } from './one-save';
 import { encodeRsfTabBytes, promptAndStartEncryption } from './rsf-io';
+import { saveAsRsf } from './save-as-rsf';
 import { saveTarget, writeTabFile } from './save-file';
 import type { WriteTarget } from './write-file';
 import type { SavedContent } from './save-result';
@@ -132,17 +128,8 @@ export class FileIoCommands {
       if (text !== null) {
         return this.saveTextFile(tab, tab.textFile, text, options);
       }
-      // A second worksheet (or a different kind) no longer fits the text
-      // file. Save a new .rsf file instead; the original file is left as it
-      // was. Renamed and detached before any await, so the picker still opens
-      // inside the user's gesture.
-      const original = tab.name;
-      tab.textFile = null;
-      tab.handle = null;
-      tab.diskStamp = null;
-      this.state.adoptSavedName(tab, `${textFileBaseName(original)}${RSF_EXTENSION}`);
-      this.ui.notify(t('notify.textFileAsRsf', { name: original }), 'warn');
-      return this.saveRsf(tab);
+      // A second worksheet (or a different kind) no longer fits the text file.
+      return saveAsRsf(this, tab, () => this.saveRsf(tab));
     }
     if (isWorkbook(tab.doc)) {
       return this.saveRsf(tab);
@@ -352,15 +339,19 @@ export class FileIoCommands {
    * document keeps its original encoding, delimiter, and quoting — so a
    * round-trip through Drive preserves the same bytes a local save would
    * produce. Returns null when the user declined an unrepresentable-character
-   * prompt or the encode was cancelled, and `'rsf'` when they chose an `.rsf`
-   * file for the changes an `.xlsx` file cannot hold.
+   * prompt or the encode was cancelled, and `'rsf'` when the tab becomes a new
+   * `.rsf` file (`saveAsRsf`): the user chose one for the changes an `.xlsx`
+   * file cannot hold, or a text file cannot hold the worksheets there are now.
    */
   async encodeForUpload(tab: Tab): Promise<Upload | 'rsf' | null> {
     if (tab.xlsx) {
       return this.xlsx.encodeForUpload(tab, tab.xlsx);
     }
-    const text = tab.textFile ? textFileSource(tab.doc, tab.textFile) : null;
-    if (tab.textFile && text !== null) {
+    if (tab.textFile) {
+      const text = textFileSource(tab.doc, tab.textFile);
+      if (text === null) {
+        return 'rsf';
+      }
       const { encoding, unrepresentable, encode, written } = saveTextFile(text, tab.textFile);
       if (unrepresentable.length > 0 && !(await this.confirmTextLoss(encoding, unrepresentable))) {
         return null;

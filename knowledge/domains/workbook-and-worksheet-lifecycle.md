@@ -171,7 +171,7 @@ Reordering one strip never affects the other.
 
 There are two ways to convert, both explicit and confirmed. Either way the
 result is a workbook with **one** worksheet populated from the CSV, and the
-source `.csv` on disk is never modified:
+source `.csv` is never modified:
 
 - **File > This File > Convert to RSF Spreadsheet…** converts up front. It uses the
   CSV's current (including unsaved) contents and opens the result in a
@@ -182,8 +182,10 @@ source `.csv` on disk is never modified:
 - **Implicit conversion** happens when an edit needs it — entering a
   formula, pasting a block that must grow the grid, inserting or deleting
   rows/columns, or filling. After a confirmation, the current tab is
-  converted in place: renamed to `.rsf` and detached from the original file
-  handle, so the source `.csv` can never be silently overwritten.
+  converted in place: renamed to `.rsf` and detached from the original file,
+  on this device or on Google Drive, so the source `.csv` can never be
+  silently overwritten. The spreadsheet is in no file yet, so the tab counts
+  as unsaved at once, whatever becomes of the edit it was converted for.
 
 Converting is always a **lossy** move from the byte-preserving CSV model to
 the spreadsheet values-only model — never a byte-identical copy — as

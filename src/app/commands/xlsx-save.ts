@@ -7,20 +7,20 @@
 import { isWorkbook } from '../../core/editor-document';
 import { initCsvEngine } from '../../core/csv/engine';
 import { planXlsxEdit, type XlsxEdit, type XlsxOriginal } from '../../core/interchange/xlsx/edit';
-import { workbookFileBaseName } from '../../core/interchange/open-kind';
 import type { XlsxEditLossKind } from '../../core/interchange/xlsx/losses';
-import { RsfDocument, RSF_EXTENSION } from '../../core/rsf/document';
+import { RsfDocument } from '../../core/rsf/document';
 import { t } from '../i18n';
 import { ensureWritePermission } from '../recent-files';
 import type { Tab, XlsxLink } from '../state';
 import type { FileIoCommands } from './file-io';
 import { unchangedFromNow, type SaveResult } from './one-save';
 import { encodeRsfTabBytes, showRsfInvalid } from './rsf-io';
+import { rsfNameOf, saveAsRsf, tellNotCarried } from './save-as-rsf';
 import { writeTabFile } from './save-file';
 import type { SavedContent } from './save-result';
 import { LARGE_OPEN_BYTES, withBusyIfLarge } from './shared';
 import { xlsxShown } from './xlsx-look';
-import { editLossRows, importLossReport, movedLossRows } from './xlsx-report';
+import { editLossRows, movedLossRows } from './xlsx-report';
 
 /**
  * What only looks other than the user made it: once accepted, it is not asked
@@ -35,11 +35,6 @@ const LOOKS: ReadonlySet<XlsxEditLossKind> = new Set([
   'lock',
   'folder',
 ]);
-
-/** The name of the `.rsf` file made of the spreadsheet file `name`. */
-export function rsfNameOf(name: string): string {
-  return `${workbookFileBaseName(name)}${RSF_EXTENSION}`;
-}
 
 /** The media type of the `.xlsx` file `name`; a file of another extension is only said to be a file. */
 function xlsxMimeType(name: string): string {
@@ -72,7 +67,7 @@ export class XlsxSaving {
     // shortly after a click or key press: before the file is written, which may take long.
     const made = await this.encode(tab, link, () => (handle ? ensureWritePermission(handle) : null));
     if (made === 'rsf') {
-      return this.asRsf(tab, () => this.core.saveRsf(tab));
+      return saveAsRsf(this.core, tab, () => this.core.saveRsf(tab));
     }
     if (!made) {
       return 'stopped';
@@ -186,31 +181,6 @@ export class XlsxSaving {
     return choice;
   }
 
-  /**
-   * Make `tab` a new `.rsf` file, which `save` saves. The `.xlsx` file is left
-   * as it is, and stays the tab's own when `save` does not happen.
-   */
-  async asRsf(tab: Tab, save: () => Promise<SaveResult>): Promise<SaveResult> {
-    const { name, xlsx, handle, diskStamp, drive } = tab;
-    Object.assign(tab, { xlsx: null, handle: null, diskStamp: null, drive: null });
-    this.core.state.adoptSavedName(tab, rsfNameOf(name));
-    const result = await save();
-    if (result === 'saved') {
-      await this.tellNotCarried(name, xlsx);
-    } else {
-      Object.assign(tab, { xlsx, handle, diskStamp, drive });
-      this.core.state.adoptSavedName(tab, name);
-    }
-    return result;
-  }
-
-  /** List what the `.xlsx` file `name` has and the `.rsf` file made of it does not. */
-  private async tellNotCarried(name: string, link: XlsxLink | null | undefined): Promise<void> {
-    if (link && link.notCarried.length > 0) {
-      await this.core.ui.showLossReport(importLossReport(name, link.notCarried, false));
-    }
-  }
-
   /** Convert to RSF…: what `tab` holds now as a new `.rsf` file in a tab of its own. */
   async copyAsRsf(tab: Tab): Promise<void> {
     const { state, ui } = this.core;
@@ -233,6 +203,6 @@ export class XlsxSaving {
     // The conversion itself says what saving as .rsf means.
     state.addTab(name, copy.doc, null, false, { rsfSaveExplained: true, freeze });
     ui.notify(t('notify.convertedNewTab', { name }), 'info');
-    await this.tellNotCarried(tab.name, tab.xlsx);
+    await tellNotCarried(ui, tab.name, tab.xlsx);
   }
 }

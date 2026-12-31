@@ -501,10 +501,11 @@ export class StructuralOpsState {
 
   /**
    * Convert a CSV tab to an RSF spreadsheet document (explicit, user
-   * confirmed). The tab is renamed to `.rsf`, detached from the original
-   * file handle so the `.csv` can never be silently overwritten, and the
-   * undo history is cleared (the conversion itself is not undoable; the
-   * original file on disk stays untouched).
+   * confirmed). The tab is renamed to `.rsf` and detached from the original
+   * file, on this device or on Google Drive, so the `.csv` can never be
+   * silently overwritten. The new document is in no file yet, so it counts as
+   * unsaved, whatever the user does next. The undo history is cleared (the
+   * conversion itself is not undoable; the original file stays untouched).
    */
   convertToRsf(tab: Tab, prebuilt?: RsfDocument): RsfDocument | null {
     if (!isCsv(tab.doc)) {
@@ -515,9 +516,13 @@ export class StructuralOpsState {
     // `prebuilt` comes from the time-sliced conversion of large documents
     // (identical content, collected with progress instead of one long loop).
     const doc = workbookOfTable(tab, tab.doc, name, prebuilt);
+    doc.markUnsaved();
     tab.doc = doc;
     tab.name = name;
     tab.handle = null;
+    tab.diskStamp = null;
+    tab.drive = null;
+    tab.fileSize = null;
     tab.history.clear();
     tab.rsfSaveExplained = false;
     this.state.clampSelection(tab);

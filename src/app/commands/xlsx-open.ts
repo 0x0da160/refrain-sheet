@@ -16,10 +16,10 @@ import { sheetFontNamed } from '../sheet-font';
 import type { FileDialogsPort, NotifyPort, PasswordRefusal } from '../ports/ui-port';
 import type { Tab } from '../state';
 import type { FileIoCommands } from './file-io';
+import { rsfNameOf } from './save-as-rsf';
 import { LARGE_OPEN_BYTES, withBusy, withBusyIfLarge } from './shared';
 import { xlsxShown } from './xlsx-look';
 import { importLossReport } from './xlsx-report';
-import { rsfNameOf } from './xlsx-save';
 
 const REASONS: Record<XlsxImportError | XlsxEncryptionError, string> = {
   'not-a-zip': 'dialog.xlsxInvalid.notAZip',

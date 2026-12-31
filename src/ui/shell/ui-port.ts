@@ -57,6 +57,15 @@ function askAfterFailedSave(dialogs: Dialogs, toasts: Toasts, failed: FailedSave
   return dialogs.chooseAfterFailedSave(failed);
 }
 
+/** A notice with a button. Pressing it takes the button away, so the keyboard goes on in the sheet. */
+function offerStep(toasts: Toasts, grid: Grid, text: string, step: Parameters<UiPort['offer']>[1]): void {
+  const run = (): void => {
+    step.run();
+    grid.focusGridSilently();
+  };
+  toasts.notify(text, 'info', { label: step.label, applies: step.applies, run });
+}
+
 export function createUiPort({
   dialogs,
   toasts,
@@ -133,6 +142,7 @@ export function createUiPort({
     showMessage: (title, message, help) => dialogs.showMessage(title, message, help),
     notify: (text, kind, undoable, instead) =>
       toasts.notify(text, kind, undoable ? undoAction(undoable, instead) : null),
+    offer: (text, step) => offerStep(toasts, grid(), text, step),
     openFindBar: (replaceMode) => (replaceMode ? findBar().open(true) : findBar().find()),
     findNext: (direction) => findBar().next(direction),
     confirmReplaceAllWorkbook: (input) => dialogs.confirmReplaceAllWorkbook(input),

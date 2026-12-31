@@ -3,7 +3,8 @@
 /**
  * The moment after a CSV save (design system D-68): the colour of the cells
  * it rewrote fades, and the status bar says how many there were — only when
- * the save changed nothing else in the file.
+ * the save changed nothing else in the file, and not after a download, which
+ * leaves the file as it was.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppState } from '../../../src/app/state';
@@ -13,12 +14,14 @@ import { setLocale, t } from '../../../src/app/i18n';
 import { KEEP_SAVE_OPTIONS } from '../../../src/core/csv/serializer';
 import { Grid } from '../../../src/ui/grid';
 import { StatusBar } from '../../../src/ui/status-bar';
+import { Disk, takeDownloads } from '../../support/disk';
 import { asCsv, doc } from '../../support/helpers';
 import { stubUi } from '../../support/stub-ui';
 
 const BOM = '\uFEFF';
 
-function setup(csv = 'a,b\nc,d\ne,f\n') {
+/** A table in the app, saved to a file, or downloaded where there is none to write to. */
+function setup(csv = 'a,b\nc,d\ne,f\n', file: Disk | null = new Disk('t.csv')) {
   const state = new AppState();
   const commands = new Commands(state, stubUi(), document);
   const grid = new Grid(state, commands);
@@ -34,7 +37,7 @@ function setup(csv = 'a,b\nc,d\ne,f\n') {
     grid.refresh();
     statusBar.render();
   });
-  const tab = state.addTab('t.csv', doc(csv), null);
+  const tab = state.addTab('t.csv', doc(csv), file && file.handle);
   const cell = (row: number, col: number): HTMLElement =>
     grid.element.querySelector(`.vcell[data-row="${row}"][data-col="${col}"]`)!;
   const note = (): string | undefined =>
@@ -47,11 +50,12 @@ beforeEach(() => {
   localStorage.clear();
   setLocale('en');
   vi.useFakeTimers();
-  URL.createObjectURL = vi.fn(() => 'blob:fake');
-  URL.revokeObjectURL = vi.fn();
 });
 
-afterEach(() => vi.useRealTimers());
+afterEach(() => {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+});
 
 describe('the moment after a save', () => {
   it('fades the rewritten cells and says how many there were, for a few seconds', async () => {
@@ -93,6 +97,19 @@ describe('the moment after a save', () => {
     expect(note()).toBeDefined();
     state.editCell(tab, 1, 0, 'C');
     expect(note()).toBeUndefined();
+  });
+
+  it('says and fades nothing after a download, which rewrote no file', async () => {
+    const downloads = takeDownloads();
+    const { state, commands, tab, cell, note } = setup(undefined, null);
+    state.editCell(tab, 0, 0, 'A');
+    expect(await commands.save(tab, KEEP_SAVE_OPTIONS)).toBe(true);
+    expect(downloads).toEqual(['t.csv']);
+    expect(note()).toBeUndefined();
+    expect(['edited', 'just-saved'].map((name) => cell(0, 0).classList.contains(name))).toEqual([
+      false,
+      false,
+    ]);
   });
 
   it('says nothing about a new CSV, which has no file to keep, or a save that changed nothing', async () => {

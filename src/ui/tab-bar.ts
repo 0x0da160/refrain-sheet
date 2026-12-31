@@ -35,8 +35,17 @@ const TAB_MENU_ITEMS: TabMenuItem[] = [
   { command: 'tab.moveLast', labelKey: 'menu.view.moveTabLast' },
 ];
 
+/** What stands before the name of a file that no file is known to hold as it is now, and what it says. */
+function saveMark({ doc, isUnconfirmed }: Tab): { text: string; className: string; says: string } | null {
+  if (doc.isDirty) {
+    return { text: '● ', className: 'dirty-mark', says: 'tab.dirty' };
+  }
+  return isUnconfirmed ? { text: '○ ', className: 'unconfirmed-mark', says: 'tab.unconfirmed' } : null;
+}
+
 /**
- * Tab strip for open files with protection (lock) and dirty (●) indicators,
+ * Tab strip for open files with a lock on a protected one, a mark on one with
+ * unsaved changes (●) or only downloaded (○, `Tab.isUnconfirmed`),
  * close buttons, drag-and-drop reordering (with a drop-position indicator), and a context
  * menu for keyboard/menu-driven movement. Reordering only changes the strip
  * order: each tab keeps its document, dirty state, selection, undo history,
@@ -73,7 +82,7 @@ export class TabBar {
   /** All that the tabs show of the files. */
   private signature(): string {
     const { tabs, activeTabId } = this.state;
-    const files = tabs.map((tab) => [tab.id, tab.name, Boolean(tab.drive), tab.readOnly, tab.doc.isDirty]);
+    const files = tabs.map((tab) => [tab.id, tab.name, Boolean(tab.drive), tab.readOnly, saveMark(tab)]);
     const { list, active } = this.state.comparisons;
     const compared = list.map((comparison) => [comparison.id, comparisonName(comparison)]);
     return JSON.stringify([getLocale(), activeTabId, files, active?.id, compared]);
@@ -120,14 +129,14 @@ export class TabBar {
 
   private buildTab(tab: Tab): HTMLElement {
     const active = tab.id === this.state.activeTabId;
-    const dirty = tab.doc.isDirty;
+    const mark = saveMark(tab);
     const sourceLabel = t(tab.drive ? 'tab.source.drive' : 'tab.source.local');
     const titleParts = [tab.name, sourceLabel];
     if (tab.readOnly) {
       titleParts.push(t('tab.protected'));
     }
-    if (dirty) {
-      titleParts.push(t('tab.dirty'));
+    if (mark) {
+      titleParts.push(t(mark.says));
     }
     const tabEl = el(
       'div',
@@ -154,9 +163,9 @@ export class TabBar {
             ]
           : []),
         el('span', {
-          className: 'dirty-mark',
-          text: dirty ? '● ' : '',
-          attrs: dirty ? { 'aria-label': t('tab.dirty') } : { 'aria-hidden': 'true' },
+          className: mark?.className ?? 'dirty-mark',
+          text: mark?.text ?? '',
+          attrs: mark ? { 'aria-label': t(mark.says) } : { 'aria-hidden': 'true' },
         }),
         el('span', { className: 'tab-label', text: tab.name }),
       ],
@@ -406,6 +415,10 @@ export class TabBar {
       shortcut: closeFileShortcut(),
       onSelect: () => void this.commands.run('file.closeTab'),
     });
+    // Only while there is one: a file that was saved is not kept, and a greyed item could not say why.
+    if (this.commands.isEnabled('file.reopenClosed')) {
+      entries.push(entry({ command: 'file.reopenClosed', labelKey: 'menu.file.reopenClosed' }));
+    }
     this.contextMenu = ContextMenu.open(entries, x, y, { onClose: () => (this.contextMenu = null) });
   }
 

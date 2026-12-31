@@ -80,6 +80,7 @@ export function stubUi(overrides: Partial<UiPort> = {}): UiPort {
     showMessage: vi.fn(async () => undefined),
     showLossReport: vi.fn(async () => undefined),
     notify: vi.fn(),
+    offer: vi.fn(),
     openFindBar: vi.fn(),
     findNext: vi.fn(),
     showAbout: vi.fn(),

@@ -149,21 +149,30 @@ async function openXlsxFile(app) {
     globalThis.showSaveFilePicker = undefined;
     const create = URL.createObjectURL.bind(URL);
     URL.createObjectURL = (blob) => {
-      globalThis.exportedXlsx = blob;
+      globalThis.madeFile = blob;
       return create(blob);
     };
   });
   await app.command('sheet.exportXlsx');
   await app.click('dialog[open] .dialog-buttons button.primary');
-  await app.page.waitForFunction(() => globalThis.exportedXlsx);
+  await app.page.waitForFunction(() => globalThis.madeFile);
   await editDropped(app, 'price-list.xlsx');
 }
 
-/** Opens the XLSX file made in the page under this name, and lets it be edited. */
+/** Changes the sample CSV and saves it, which downloads it, as it was opened with no place to be saved to. */
+async function downloadCsv(app) {
+  await app.command('file.toggleProtect');
+  await app.select(2, 3, 2, 3);
+  await app.paste('99');
+  await app.press('Control+s');
+  await app.page.locator('.tab-bar .unconfirmed-mark').waitFor();
+}
+
+/** Opens the file made in the page (`madeFile`) under this name, and lets it be edited. */
 async function editDropped(app, fileName) {
   await app.page.evaluate((name) => {
     const data = new DataTransfer();
-    data.items.add(new File([globalThis.exportedXlsx], name));
+    data.items.add(new File([globalThis.madeFile], name));
     globalThis.dispatchEvent(new DragEvent('drop', { dataTransfer: data, bubbles: true, cancelable: true }));
   }, fileName);
   await app.page.locator('.tab-bar', { hasText: fileName }).waitFor();
@@ -225,7 +234,7 @@ async function openArrayFile(app) {
   });
   await app.page.evaluate(
     (data) => {
-      globalThis.exportedXlsx = new Uint8Array(data);
+      globalThis.madeFile = new Uint8Array(data);
     },
     [...bytes],
   );
@@ -337,6 +346,24 @@ export const STATES = [
       await app.select(2, 1);
       await app.type('x');
       await app.press('Enter');
+    },
+  },
+  {
+    id: 'csv-downloaded',
+    group: 'documents',
+    title: 'A CSV that was only downloaded: a ring on its tab',
+    doc: 'csv',
+    act: downloadCsv,
+  },
+  {
+    id: 'csv-downloaded-closed',
+    group: 'documents',
+    title: 'Closing a CSV that was only downloaded: a message offers to open it again',
+    doc: 'csv',
+    act: async (app) => {
+      await downloadCsv(app);
+      await app.command('file.closeTab');
+      await app.page.locator('.toast-action').waitFor();
     },
   },
   {
@@ -1297,6 +1324,23 @@ export const STATES = [
     },
   },
   dialog('close-unsaved', 'Closing a file with unsaved changes', 'file.closeTab'),
+  {
+    id: 'close-unconfirmed',
+    group: 'dialogs',
+    title: 'Closing a large CSV that was only downloaded',
+    doc: 'csv',
+    act: async (app) => {
+      // More than the 32 MiB that stay in memory once a file is closed.
+      await app.page.evaluate(() => {
+        globalThis.madeFile = `id,note\r\n${`1,${'a'.repeat(1000)}\r\n`.repeat(33_600)}`;
+      });
+      await editDropped(app, 'large.csv');
+      await app.press('Control+s');
+      await app.page.locator('.tab-bar .unconfirmed-mark').waitFor();
+      await app.command('file.closeTab');
+      await app.page.locator('dialog[open]', { hasText: 'large.csv' }).waitFor();
+    },
+  },
   {
     id: 'save-failed',
     group: 'dialogs',

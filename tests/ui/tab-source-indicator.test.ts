@@ -54,6 +54,32 @@ describe('TabBar storage-source indicator', () => {
   });
 });
 
+describe('the mark of a file whose save cannot be confirmed', () => {
+  const markOf = (bar: TabBar): (string | null)[] => {
+    const mark = bar.element.querySelector('.tab :is(.dirty-mark, .unconfirmed-mark)')!;
+    return [mark.className, mark.textContent, mark.getAttribute('aria-label')];
+  };
+  const hintOf = (bar: TabBar): string | null | undefined =>
+    bar.element.querySelector('.tab')?.getAttribute('data-tooltip');
+
+  it('is a ring, until the file is edited again', () => {
+    const { state, bar } = setup();
+    const tab = state.addTab('a.csv', doc('a\n'), null);
+    expect(markOf(bar)).toEqual(['dirty-mark', '', null]);
+
+    tab.isUnconfirmed = true;
+    state.emit('doc');
+    expect(markOf(bar)).toEqual(['unconfirmed-mark', '○ ', 'Save not confirmed']);
+    expect(hintOf(bar)).toBe('a.csv — Local file — Save not confirmed');
+
+    state.editCell(tab, 0, 0, 'edited');
+    expect(markOf(bar)).toEqual(['dirty-mark', '● ', 'Unsaved changes']);
+    expect(hintOf(bar)).toBe('a.csv — Local file — Unsaved changes');
+    state.undo(tab);
+    expect(markOf(bar)[1]).toBe('○ ');
+  });
+});
+
 describe('TabBar redrawing', () => {
   it('keeps its tabs through an edit that changes nothing they show', () => {
     const { state, bar } = setup();

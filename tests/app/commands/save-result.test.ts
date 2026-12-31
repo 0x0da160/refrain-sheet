@@ -10,6 +10,7 @@ import { setLocale } from '../../../src/app/i18n';
 import type { AfterFailedSave } from '../../../src/app/ports/ui-port';
 import { AppState, type Tab } from '../../../src/app/state';
 import { initCsvEngine } from '../../../src/core/csv/engine';
+import { KEEP_SAVE_OPTIONS } from '../../../src/core/csv/serializer';
 import { isCsv } from '../../../src/core/editor-document';
 import { RsfDocument } from '../../../src/core/rsf/document';
 import { pauseBetweenPresses } from '../../support/presses';
@@ -165,6 +166,57 @@ describe.each(FILES)('when %s cannot be overwritten', (name, make) => {
     await commands.closeTab(tab);
     expect(state.tabs).toEqual([tab]);
     expect(tab.doc.isDirty).toBe(true);
+  });
+});
+
+describe('a download that nobody can tell the end of', () => {
+  /** A CSV file with no place to be saved to, and one cell changed. */
+  async function edited(overrides: Partial<UiPort> = {}) {
+    const all = await open('a.csv', utf8('id,name\n1,Ann\n'), overrides);
+    all.tab.handle = null;
+    all.state.editCell(all.tab, 1, 1, 'Bo');
+    return all;
+  }
+
+  it('does not say that only the changed cells were rewritten, as the save of a file does', async () => {
+    const { commands, tab } = await edited();
+    await commands.run('file.save');
+    expect(downloads).toEqual(['a.csv']);
+    expect(tab.doc.isDirty).toBe(false);
+    expect(tab.isUnconfirmed).toBe(true);
+    expect(tab.savedEdits ?? null).toBeNull();
+
+    const written = await open('a.csv', utf8('id,name\n1,Ann\n'));
+    written.file.refuses = false;
+    written.state.editCell(written.tab, 1, 1, 'Bo');
+    await written.commands.run('file.save');
+    expect(written.tab.savedEdits).toMatchObject({ count: 1 });
+    expect(written.tab.isUnconfirmed).toBe(false);
+  });
+
+  it('leaves the changes unsaved when the file they belong to is on Google Drive', async () => {
+    const { commands, ui, tab } = await edited({
+      chooseSaveOptions: vi.fn(async () => ({ ...KEEP_SAVE_OPTIONS, lineEnding: 'crlf' as const })),
+    });
+    tab.drive = { fileId: 'id', name: 'a.csv' };
+    await commands.run('file.saveOptions');
+    expect(downloads).toEqual(['a.csv']);
+    expect(tab.doc.isDirty).toBe(true);
+    expect(tab.isUnconfirmed).toBeFalsy();
+    expect(vi.mocked(ui.notify).mock.lastCall![0]).toContain('The changes in this tab are still unsaved.');
+  });
+
+  it('changes nothing about a tab that was edited while it was made', async () => {
+    const { commands, state, tab } = await edited({
+      notifyNcr: vi.fn(async () => void state.editCell(tab, 1, 0, '2')),
+      confirmUnrepresentable: vi.fn(async () => true),
+      chooseSaveOptions: vi.fn(async () => ({ ...KEEP_SAVE_OPTIONS, encoding: 'shift_jis' as const })),
+    });
+    state.editCell(tab, 1, 1, '😀');
+    await commands.run('file.saveOptions');
+    expect(downloads).toEqual(['a.csv']);
+    expect(tab.doc.isDirty).toBe(true);
+    expect(tab.isUnconfirmed).toBeFalsy();
   });
 });
 

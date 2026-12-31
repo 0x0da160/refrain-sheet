@@ -208,7 +208,8 @@ color alone — each pairs a non-color cue:
   relying on color or italic.
 - **Dirty/edited cells** are tinted yellow but also expose the original
   value via a plain-text hover tooltip, and a document's dirty tab carries
-  a `●` indicator, not only a color change.
+  a `●` indicator, not only a color change. One that was only downloaded
+  carries a `○`, and both marks say what they mean to a screen reader.
 - **An invalid drop target** while moving a selected range is marked by an
   outline and cursor change, not color alone (see
   [copy-paste-fill-and-flash-fill.md](copy-paste-fill-and-flash-fill.md)).

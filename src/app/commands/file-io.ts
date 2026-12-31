@@ -174,8 +174,8 @@ export class FileIoCommands {
     encoded: EncodedTable,
     options: SaveOptions,
   ): SavedContent['goOn'] {
-    // A new CSV has no file whose other bytes were kept.
-    return (isNew) => this.state.tableSaved(tab, encoded.reread(), isNew ? null : editsToSave(doc, options));
+    return (isRewritten) =>
+      this.state.tableSaved(tab, encoded.reread(), isRewritten ? editsToSave(doc, options) : null);
   }
 
   /**
@@ -418,23 +418,6 @@ export class FileIoCommands {
   /** The active text sheet as a file of its own. See `FileExporting.exportSheetText`. */
   exportSheetText(tab: Tab): Promise<boolean> {
     return this.exporting.exportSheetText(tab);
-  }
-
-  /** Close a tab, asking first about unsaved changes. `save` saves it to where it came from, as File > Save does. */
-  async closeTab(tab: Tab, save: () => Promise<boolean>): Promise<void> {
-    if (tab.doc.isDirty) {
-      const choice = await this.ui.confirmUnsaved([tab.name]);
-      if (choice === 'cancel') {
-        return;
-      }
-      if (choice === 'save') {
-        const saved = await save();
-        if (!saved) {
-          return;
-        }
-      }
-    }
-    this.state.closeTab(tab.id);
   }
 
   /**

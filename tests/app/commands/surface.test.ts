@@ -36,6 +36,7 @@ const COMMAND_IDS: readonly CommandId[] = [
   'file.setPrintArea',
   'file.clearPrintArea',
   'file.closeTab',
+  'file.reopenClosed',
   'file.encrypt',
   'drive.open',
   'drive.save',

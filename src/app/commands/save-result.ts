@@ -2,9 +2,11 @@
 /**
  * What a finished save means for its tab. Every save of a tab ends here,
  * whether it wrote a file on this device, one on Google Drive or a download,
- * so that all of them agree on when a tab has nothing left to save. A download
- * the user chose because the file could not be written is not that: the file is
- * as it was, so the tab keeps all that differs from it, as unsaved changes.
+ * so that all of them agree on when a tab has nothing left to save. A tab whose
+ * own file was not written has that left: a download made instead leaves the
+ * file as it was, so the tab keeps all that differs from it, as unsaved
+ * changes. A tab with no file of its own goes on with what was downloaded, but
+ * says that nobody can tell whether it was saved (`Tab.isUnconfirmed`).
  */
 import type { NcrCellReport } from '../../core/csv/serializer';
 import { isWorkbook } from '../../core/editor-document';
@@ -24,8 +26,11 @@ export interface SavedContent {
   bytes: Uint8Array;
   /** Whether the tab still holds what was written (see `unchangedFromNow`). */
   isUnchanged: () => boolean;
-  /** Makes what was written what the tab's changes are compared with. `isNew`: the tab had never been saved. */
-  goOn: (isNew: boolean) => void;
+  /**
+   * Makes what was written what the tab's changes are compared with. `isRewritten`: a file has it now
+   * that kept the bytes of all that was not changed, which the user is told (design system D-68).
+   */
+  goOn: (isRewritten: boolean) => void;
   /** The cells some of whose characters were written as references, which the user is told. */
   replaced?: NcrCellReport[];
 }
@@ -47,11 +52,13 @@ export async function settleSave(
   to: SavedTo,
   { bytes, isUnchanged, goOn, replaced = [] }: SavedContent,
 ): Promise<SaveResult> {
-  const isInstead = to.mode === 'download' && to.isInstead;
+  const isDownload = to.mode === 'download';
+  // The file the tab is saved to, if it has one, is as it was, whatever made this save a download.
+  const isInstead = isDownload && (to.isInstead || tab.handle !== null || tab.drive !== null);
   if (!isInstead) {
     tab.fileSize = bytes.length;
   }
-  tab.lastSave = { at: Date.now(), how: to.mode === 'download' ? 'downloaded' : 'written' };
+  tab.lastSave = { at: Date.now(), how: isDownload ? 'downloaded' : 'written' };
   const isPicked = to.mode === 'overwrite' && to.handle !== tab.handle;
   if (to.mode === 'overwrite') {
     await followFile(state, tab, to.handle);
@@ -61,14 +68,17 @@ export async function settleSave(
     // Save As asks for a name; the tab label follows the Drive file's name.
     state.adoptSavedName(tab, to.file.name);
   }
-  tellWhere(ui, tab, to, isPicked);
+  tellWhere(ui, tab, to, { isPicked, isInstead });
   if (replaced.length > 0) {
     await ui.notifyNcr(replaced);
   }
   if (isInstead) {
     return 'downloaded';
   }
-  if (!isUnchanged()) {
+  const hasAll = isUnchanged();
+  // A download the tab was edited during is not what the tab goes on with, so it changes nothing here.
+  tab.isUnconfirmed = isDownload && (hasAll || tab.isUnconfirmed);
+  if (!hasAll) {
     state.emit('doc'); // the file's name and size may be new
     return 'edited';
   }
@@ -77,7 +87,7 @@ export async function settleSave(
   // other structural edits go through the explicit conversion to RSF again.
   const isNew = tab.neverSaved;
   tab.neverSaved = false;
-  goOn(isNew);
+  goOn(!isNew && !isDownload);
   return 'saved';
 }
 
@@ -101,16 +111,22 @@ async function followFile(state: AppState, tab: Tab, handle: FileSystemFileHandl
 
 /**
  * Say where a save put the file, and that the changes are still unsaved when it
- * is not the tab's own file. One the user just picked (`isPicked`) is named: it
- * may be a new file, or another one than the tab was saved to before.
+ * was downloaded instead of written to the tab's own (`isInstead`). A file the
+ * user just picked (`isPicked`) is named: it may be a new one, or another than
+ * the tab was saved to before.
  */
-function tellWhere(ui: NotifyPort, tab: Tab, to: SavedTo, isPicked: boolean): void {
+function tellWhere(
+  ui: NotifyPort,
+  tab: Tab,
+  to: SavedTo,
+  { isPicked, isInstead }: { isPicked: boolean; isInstead: boolean },
+): void {
   if (to.mode === 'overwrite') {
     ui.notify(isPicked ? t('notify.savedAs', { name: tab.name }) : t('notify.savedOverwrite'), 'info');
   } else if (to.mode === 'drive') {
     ui.notify(t('notify.drive.saved', { name: to.file.name }), 'info');
   } else {
-    const { name, isInstead } = to;
+    const { name } = to;
     ui.notify(t(isInstead ? 'notify.savedDownloadInstead' : 'notify.savedDownload', { name }), 'info');
   }
 }

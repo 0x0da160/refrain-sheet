@@ -160,7 +160,7 @@ describe('opening the files again after a reload', () => {
     expect(new TextDecoder().decode(disk.bytes)).toBe('a,b\n9,2\n');
   });
 
-  it('keeps how the last save of each file ended, which Details shows', async () => {
+  it('keeps how the last save of each file ended, which Details and the tab show', async () => {
     takeDownloads();
     const before = app();
     await before.commands.openFiles([onDisk('a.csv', utf8('a\n')).opened, dropped('d.csv', utf8('x\n'))]);
@@ -170,6 +170,7 @@ describe('opening the files again after a reload', () => {
     const { state } = await reload(before);
     expect(state.tabs.map(({ lastSave }) => lastSave)).toEqual([written.lastSave, downloaded.lastSave]);
     expect(state.tabs.map(({ lastSave }) => lastSave?.how)).toEqual(['written', 'downloaded']);
+    expect(state.tabs.map(({ isUnconfirmed }) => isUnconfirmed)).toEqual([false, true]);
   });
 
   it('opens what the tab showed when the file on disk is another by now, and a save still asks first', async () => {

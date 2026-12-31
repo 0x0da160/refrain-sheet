@@ -52,11 +52,11 @@ describe('ComparisonsState', () => {
     const opened = comparisons.open(a, b);
     state.closeTab(a.tab!.id);
     expect(comparedName(opened.left)).toBe('a.csv');
-    state.restoreTab(a.tab!);
+    state.closedTab.restore(a.tab!);
     expect(state.activeTab).toBe(a.tab);
     expect(state.tabs).toHaveLength(3);
     // An open file is only brought to the front.
-    state.restoreTab(b.tab!);
+    state.closedTab.restore(b.tab!);
     expect(state.activeTab).toBe(b.tab);
     expect(state.tabs).toHaveLength(3);
   });

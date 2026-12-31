@@ -97,6 +97,17 @@ describe("the title of the installed app's window", () => {
     expect(document.title).toBe(titleOf('Untitled.csv', 'Not saved yet'));
   });
 
+  it('says that nobody can tell whether a downloaded file was saved, until it is edited again', () => {
+    installed();
+    const tab = state.addTab('sales.csv', doc('a\n'), null);
+    Object.assign(tab, { fileSize: 2, isUnconfirmed: true });
+    state.emit('doc');
+    const place = 'Opened without a save location (Save downloads it)';
+    expect(document.title).toBe(titleOf('sales.csv', place, 'Save not confirmed'));
+    state.editCell(tab, 0, 0, 'x');
+    expect(document.title).toBe(titleOf('sales.csv', place, 'Unsaved changes'));
+  });
+
   it('is in the language of the app', () => {
     installed();
     state.addTab('sales.csv', doc('a\n'), null);

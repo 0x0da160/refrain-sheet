@@ -350,6 +350,8 @@ export interface NotifyPort {
    * notice itself until something else changes; `instead` puts another button in the place of Undo.
    */
   notify(text: string, kind: 'info' | 'warn' | 'error', undoable?: Tab, instead?: NoticeStep): void;
+  /** Show a notice with a button that does something about it, for as long as that `applies`. */
+  offer(text: string, step: NoticeStep & { applies(): boolean }): void;
   /**
    * Show or hide the busy/loading indicator. `label` is already-localized
    * text describing the current operation; `null` hides the indicator.

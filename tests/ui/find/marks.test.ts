@@ -1,8 +1,10 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
-import { markedText } from '../../../src/ui/find/marks';
+import { matchesInValue } from '../../../src/core/search';
+import { markedText, rangesInShown } from '../../../src/ui/find/marks';
 import { caretOffsetFromPoint } from '../../../src/ui/grid/cell-paint';
 import { el } from '../../../src/ui/dom';
+import { q } from '../../support/search';
 
 function host(nodes: Node[]): HTMLElement {
   const div = document.createElement('div');
@@ -51,6 +53,25 @@ describe('markedText', () => {
     const div = host(markedText('abc', [{ start: 1, end: 1 }]));
     expect(div.querySelector('mark')).toBeNull();
     expect(div.textContent).toBe('abc');
+  });
+});
+
+describe('rangesInShown', () => {
+  const found = (input: string, pattern: string) => matchesInValue(input, q(pattern, { regex: true }));
+
+  it('moves what was found in the input by the gap the number format leaves before the text', () => {
+    expect(rangesInShown(found('ab cab', 'ab'), 'ab cab', '  ab cab ')).toEqual([
+      { start: 2, end: 4 },
+      { start: 6, end: 8 },
+    ]);
+    expect(rangesInShown(found(' ab', 'ab'), ' ab', 'ab')).toEqual([{ start: 0, end: 2 }]);
+  });
+
+  it('leaves out a match whose text is not all there', () => {
+    // The gap in the input is part of the match, and is not shown.
+    expect(rangesInShown(found(' ab ab', '\\s+ab'), ' ab ab', 'ab ab')).toEqual([{ start: 2, end: 5 }]);
+    // The cell was changed after the search.
+    expect(rangesInShown(found('ab cab', 'ab'), 'xx cab', 'xx cab')).toEqual([{ start: 4, end: 6 }]);
   });
 });
 

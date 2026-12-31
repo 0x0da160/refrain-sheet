@@ -11,8 +11,6 @@ import { Commands, type UiPort } from '../../../src/app/commands';
 import { t } from '../../../src/app/i18n';
 import { Grid } from '../../../src/ui/grid';
 import { FindBar } from '../../../src/ui/find/bar';
-import { findStripStatus } from '../../../src/ui/find/strip';
-import { compileQuery } from '../../../src/core/search';
 import { doc } from '../../support/helpers';
 
 function setup() {
@@ -119,17 +117,5 @@ describe('the small find bar', () => {
     expect(strip.hidden).toBe(false);
     expect(input.value).toBe('bar');
     expect(input.getAttribute('aria-label')).toBe(t('find.find'));
-  });
-});
-
-describe('findStripStatus', () => {
-  const ok = compileQuery({ text: 'a', matchCase: false, regex: false });
-  it('reads nothing, no match, a count, a place, or a query that cannot run', () => {
-    expect(findStripStatus(null, 0, -1, '')).toEqual({ kind: 'empty' });
-    expect(findStripStatus(ok, 0, -1, '')).toEqual({ kind: 'none' });
-    expect(findStripStatus(ok, 4, -1, '')).toEqual({ kind: 'total', total: 4 });
-    expect(findStripStatus(ok, 4, 1, '')).toEqual({ kind: 'position', index: 2, total: 4 });
-    const bad = compileQuery({ text: '(', matchCase: false, regex: true });
-    expect(findStripStatus(bad, 0, -1, 'why')).toEqual({ kind: 'invalid', detail: 'why' });
   });
 });

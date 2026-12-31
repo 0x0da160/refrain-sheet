@@ -7,6 +7,22 @@
    and the marks a Markdown sheet's formatted view has; the marks on found
    text are in `found-text.css`. */
 
+/* How far a long search is, and the button that stops it. The button stays at
+   the end of the row while the number grows, and also without it: once stopped,
+   the button goes on with the search. */
+.find-progress {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-variant-numeric: tabular-nums;
+  word-break: auto-phrase;
+}
+
+.find-stop {
+  flex: none;
+  margin-inline-start: auto;
+}
+
 /* The results run edge to edge. */
 .find-results {
   margin-inline: calc(-1 * var(--inset-inline));
@@ -67,7 +83,8 @@
   min-width: 9em;
 }
 
-.find-strip-status {
+.find-strip-status,
+.find-strip-percent {
   flex: none;
   color: var(--fg-muted);
   font-size: var(--text-caption);
@@ -77,6 +94,11 @@
 
 .find-strip-none .find-strip-status {
   color: var(--danger-text);
+}
+
+/* Only the matches found before the search ended early. The words say so too. */
+.find-strip-partial .find-strip-status {
+  color: var(--warning-text);
 }
 
 /* Close sits at the far end of the row. */

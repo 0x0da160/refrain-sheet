@@ -1,19 +1,13 @@
 // SPDX-License-Identifier: MIT
-import { isWorkbook } from '../../core/editor-document';
 import { Search } from 'lucide';
-import type { AppState, Tab } from '../../app/state';
 import type { Commands } from '../../app/commands';
 import { t } from '../../app/i18n';
-import {
-  compileQuery,
-  MAX_PATTERN_LENGTH,
-  replaceAllInValue,
-  searchDocument,
-  searchWorkbook,
-  type CompiledQuery,
-  type SearchScope,
-} from '../../core/search';
-import type { Worksheet } from '../../core/workbook/worksheet';
+import type { AppState, Tab } from '../../app/state';
+import { isWorkbook, type EditorDocument } from '../../core/editor-document';
+import { PatternTooSlow } from '../../core/pattern';
+import { compileQuery, replaceAllInValue, type CompiledQuery, type SearchScope } from '../../core/search';
+import type { Direction, Nearest, Place, SearchRun, Stop } from '../../core/search-run';
+import { oneAtATime, setButtonLabel, textButton } from '../components/button';
 import { formCheck, formField } from '../dialogs/form-layout';
 import {
   buildSidePanelChrome,
@@ -21,26 +15,44 @@ import {
   hideDockedPanel,
   showDockedPanel,
 } from '../dialogs/side-panel';
-import { clearChildren, el, focusOnOpen } from '../dom';
-import { isComposingKey } from '../ime';
+import { el, focusOnOpen, setText } from '../dom';
 import type { Grid } from '../grid';
-import {
-  paintFindHighlights,
-  sameMatch,
-  sourceAnchor,
-  type FoundMatch,
-  type SourceFindView,
-} from './occurrences';
-import { findResultRows } from './results';
+import { isComposingKey } from '../ime';
+import { setTooltip } from '../tooltip';
+import { paintFindHighlights, type SourceFindView } from './occurrences';
+import { FindResults } from './results';
+import { FindSearch } from './search';
 import { SearchedText } from './searched-text';
 import { FindStrip, findStripStatus } from './strip';
-import { oneAtATime, textButton } from '../components/button';
-import { setTooltip } from '../tooltip';
+import { findWords, replacedWords, type FindWords } from './words';
 
 export type { SourceFindView } from './occurrences';
 
-/** The most rows the "Find All" list renders; the count line still reports every match. */
-const FIND_ALL_LIST_LIMIT = 1000;
+/** How long after the last key a search starts. */
+const TYPING_MS = 120;
+/** The search starts this many rows above the selected one, so the rows on the screen come first. */
+const ROWS_ABOVE = 50;
+
+/** What is searched, and for what: once any of it is another, the search starts over. */
+interface Question {
+  readonly tab: Tab | null;
+  readonly doc: EditorDocument | null;
+  readonly revision: number;
+  /** The text, how it is matched, the scope, and which view a Markdown worksheet shows. */
+  readonly how: string;
+}
+
+/** What the last action came to. It is said until the next one, or until the search starts over. */
+interface Outcome {
+  /** In place of the count: what Replace All did. */
+  readonly count?: () => string;
+  /** Why nothing was replaced. */
+  readonly error?: () => string;
+  /** Why Replace moved on without replacing. */
+  readonly notice?: () => string;
+  /** The move went round, past the end or the start. */
+  readonly wrapped?: Direction;
+}
 
 /**
  * Find: the small bar above the table that Ctrl+F opens (`FindStrip`,
@@ -55,14 +67,19 @@ const FIND_ALL_LIST_LIMIT = 1000;
  * clickable result list, and atomic Replace All. Invalid regular expressions
  * never crash the app; the compilation error is shown inline.
  *
+ * **Reading.** A search reads every row, however many there are, beside
+ * whatever else the user does (`FindSearch`). A long one says how far it is and
+ * can be stopped and gone on with (`words.ts`). Next, Previous and Replace need
+ * not wait for it: they only read the rows on their way.
+ *
  * **Scope.** An RSF workbook can be searched one worksheet at a time (the
  * default — the sheet you are looking at) or across every worksheet in
  * workbook order. Plain CSV is a single-sheet document, so the selector is
  * disabled there with a localized explanation. In workbook scope, Next and
  * Previous activate the worksheet a match lives on before revealing it, and
- * the status line names that worksheet; wrapping past the last match back to
- * the first is announced explicitly, so crossing a worksheet boundary is never
- * silent.
+ * the status line names that worksheet; going round past the last match to the
+ * first, or back, is announced explicitly, so crossing a worksheet boundary is
+ * never silent.
  *
  * **Source-text worksheets.** A Markdown, JSON, YAML or plain-text worksheet
  * is one cell holding its whole text, so its matches are listed per
@@ -83,11 +100,12 @@ const FIND_ALL_LIST_LIMIT = 1000;
  * value with a literal. For the same reason, a formula cell's result or a
  * number-formatted value is not highlighted.
  *
- * **Staleness.** Results carry each match's stable worksheet id, never an index
- * or a name, and every navigation re-checks that the worksheet still exists and
- * that the cell is still in range. A worksheet renamed, reordered, or deleted
- * after a search can therefore never send navigation to the wrong place: the
- * search simply recomputes.
+ * **Staleness.** Every action first compares what was searched with what there
+ * is now, down to the document's revision, and searches again when they differ.
+ * A match carries its worksheet's stable id, never an index or a name, and a
+ * listed one is looked up again before it is gone to. A worksheet renamed,
+ * reordered, or deleted after a search can therefore never send navigation to
+ * the wrong place.
  *
  * Jumping to a match (Next/Previous or a result row) is a view change only —
  * never a document mutation — so it is never pushed onto the undo history.
@@ -97,32 +115,38 @@ export class FindBar {
   /** The small find bar above the table; the shell puts it there. */
   readonly strip: FindStrip;
   private readonly chrome: SidePanelChrome;
-  private readonly findInput: HTMLInputElement;
-  private readonly replaceInput: HTMLInputElement;
-  private readonly caseBox: HTMLInputElement;
-  private readonly regexBox: HTMLInputElement;
-  private readonly scopeSelect: HTMLSelectElement;
-  private readonly countEl: HTMLElement;
-  private readonly errorEl: HTMLElement;
-  private readonly resultsEl: HTMLElement;
-  private readonly resultsNoteEl: HTMLElement;
+  private readonly findInput = el('input', { className: 'find-input', attrs: { type: 'text' } });
+  private readonly replaceInput = el('input', { className: 'replace-input', attrs: { type: 'text' } });
+  private readonly caseBox = el('input', { attrs: { type: 'checkbox' } });
+  private readonly regexBox = el('input', { attrs: { type: 'checkbox' } });
+  private readonly scopeSelect = el('select', { className: 'find-scope' }, [
+    el('option', { attrs: { value: 'sheet' } }),
+    el('option', { attrs: { value: 'workbook' } }),
+  ]);
+  private readonly countEl = el('p', {
+    className: 'find-count',
+    attrs: { role: 'status', 'aria-live': 'polite' },
+  });
+  private readonly errorEl = el('p', { className: 'find-error', attrs: { role: 'alert' } });
+  /** How far the reading is: not a live region, since it changes several times a second. */
+  private readonly progressEl = el('span', { className: 'dialog-note' });
+  private readonly stopButton: HTMLButtonElement;
+  private readonly results = new FindResults((stop) => this.goTo(stop));
   /** Every translatable node: re-labelled on a locale change. */
   private readonly labels: Array<{ node: HTMLElement; key: string }> = [];
-  /**
-   * Matches of the last computed search, always in workbook order. Single-sheet
-   * results are represented the same way (one worksheet), so navigation and
-   * replacement have exactly one code path.
-   */
-  private matches: FoundMatch[] = [];
-  private matchCount = 0;
-  private cellCount = 0;
-  private sheetCount = 0;
-  private aborted = false;
-  private current = -1;
+  private readonly text: SearchedText;
+  private readonly search = new FindSearch({ report: () => this.draw(), outdated: () => this.schedule() });
+  private asked: Question | null = null;
+  private query: CompiledQuery = compileQuery({ text: '', matchCase: false, regex: false });
+  /** The match last gone to: with more to go to, the next move goes past what is selected. */
+  private current: Stop | null = null;
+  private outcome: Outcome | null = null;
   /** True once Find All was pressed: the list then tracks the query live. */
   private listing = false;
-  private debounceTimer: number | undefined;
-  private readonly text: SearchedText;
+  private painted = { found: null as SearchRun | null, current: null as Stop | null, isOld: () => false };
+  private timer: number | undefined;
+  /** Text was typed in the small bar: the search that follows goes to the first match from the selection on. */
+  private jumps = false;
 
   constructor(
     private readonly state: AppState,
@@ -131,90 +155,26 @@ export class FindBar {
     private readonly sourceViews: readonly SourceFindView[] = [],
   ) {
     this.text = new SearchedText(commands);
-    this.findInput = el('input', { className: 'find-input', attrs: { type: 'text' } });
-    this.replaceInput = el('input', { className: 'replace-input', attrs: { type: 'text' } });
-    this.caseBox = el('input', { attrs: { type: 'checkbox' } });
-    this.regexBox = el('input', { attrs: { type: 'checkbox' } });
-    this.scopeSelect = el('select', { className: 'find-scope' });
-    this.scopeSelect.append(
-      el('option', { attrs: { value: 'sheet' } }),
-      el('option', { attrs: { value: 'workbook' } }),
-    );
-    this.countEl = el('p', { className: 'find-count', attrs: { role: 'status', 'aria-live': 'polite' } });
-    this.errorEl = el('p', { className: 'find-error', attrs: { role: 'alert' } });
-    this.resultsNoteEl = el('p', { className: 'dialog-note' });
-    this.resultsEl = el('ul', { className: 'result-list find-results' });
-    this.resultsEl.hidden = true;
-    this.resultsNoteEl.hidden = true;
-
-    const button = (
-      key: string,
-      onClick: () => void,
-      className: string,
-      primary = false,
-    ): HTMLButtonElement => {
-      const node = textButton({ label: '', className, primary, onClick });
-      this.labels.push({ node: node.querySelector<HTMLElement>('.button-label')!, key });
-      return node;
-    };
-    const text = (key: string): HTMLElement => {
-      const node = el('span');
-      this.labels.push({ node, key });
-      return node;
-    };
-
-    const findField = formField('', this.findInput);
-    const replaceField = formField('', this.replaceInput);
-    const scopeField = formField('', this.scopeSelect);
-    const fieldLabel = (field: HTMLElement, key: string) =>
-      this.labels.push({ node: field.querySelector<HTMLElement>('.form-field-label')!, key });
-    fieldLabel(findField, 'find.find');
-    fieldLabel(replaceField, 'find.replace');
-    fieldLabel(scopeField, 'find.scope');
-    const caseCheck = formCheck(this.caseBox, '');
-    const regexCheck = formCheck(this.regexBox, '');
-    caseCheck.lastElementChild!.replaceWith(text('find.matchCase'));
-    regexCheck.lastElementChild!.replaceWith(text('find.regex'));
-
-    const findButtons = el('div', { className: 'button-row find-actions' }, [
-      button('find.prev', () => this.next(-1), 'find-prev'),
-      button('find.next', () => this.next(1), 'find-next', true),
-      button('find.findAll', () => this.findAll(), 'find-all'),
-    ]);
-    const replaceButtons = el('div', { className: 'button-row find-actions' }, [
-      button('find.replaceOne', () => this.replaceCurrent(), 'find-replace'),
-      button('find.replaceAll', this.replaceAllOnce, 'find-replace-all'),
-    ]);
-
-    this.element = el('div', {
-      className: 'side-panel find-panel',
-      attrs: { role: 'search' },
+    this.stopButton = textButton({
+      label: '',
+      small: true,
+      className: 'find-stop',
+      onClick: () => this.stopOrGoOn(),
     });
+    this.element = el('div', { className: 'side-panel find-panel', attrs: { role: 'search' } });
     this.chrome = buildSidePanelChrome(this.element, {
       icon: Search,
       title: t('find.panelTitle'),
       closeLabel: t('find.close'),
       onClose: () => this.close(),
     });
-    const body = el('div', { className: 'dialog-body form-layout find-panel-body' }, [
-      findField,
-      findButtons,
-      replaceField,
-      replaceButtons,
-      el('div', { className: 'form-choices form-choices-inline' }, [caseCheck, regexCheck]),
-      scopeField,
-      this.countEl,
-      this.errorEl,
-      this.resultsNoteEl,
-      this.resultsEl,
-    ]);
-    this.element.append(this.chrome.heading, body, this.chrome.resizeHandle);
+    this.element.append(this.chrome.heading, this.panelBody(), this.chrome.resizeHandle);
     this.element.setAttribute('aria-labelledby', this.chrome.titleId);
     this.element.hidden = true;
     this.strip = new FindStrip({
       input: (text) => {
         this.findInput.value = text;
-        this.scheduleRecompute(true);
+        this.schedule(true);
       },
       next: (direction) => this.next(direction),
       expand: () => this.open(true),
@@ -225,29 +185,79 @@ export class FindBar {
       view.onFindSurfaceChange = () => this.refresh();
     }
 
-    const requestRecompute = () => this.scheduleRecompute();
-    this.findInput.addEventListener('input', requestRecompute);
-    this.caseBox.addEventListener('change', requestRecompute);
-    this.regexBox.addEventListener('change', requestRecompute);
-    this.scopeSelect.addEventListener('change', requestRecompute);
-    this.findInput.addEventListener('keydown', (event) => {
-      if (event.key === 'Enter' && !isComposingKey(event)) {
-        event.preventDefault();
-        this.next(event.shiftKey ? -1 : 1);
+    this.findInput.addEventListener('input', () => this.schedule());
+    for (const option of [this.caseBox, this.regexBox, this.scopeSelect]) {
+      option.addEventListener('change', () => this.schedule());
+    }
+    const onKey = (target: HTMLElement, key: string, run: (event: KeyboardEvent) => void): void =>
+      target.addEventListener('keydown', (event) => {
+        if (event.key === key && !isComposingKey(event)) {
+          event.preventDefault();
+          run(event);
+        }
+      });
+    onKey(this.findInput, 'Enter', (event) => this.next(event.shiftKey ? -1 : 1));
+    onKey(this.replaceInput, 'Enter', () => this.replaceCurrent());
+    onKey(this.element, 'Escape', () => this.close());
+
+    // A move that waits for its rows must not lead away from what the user turns to meanwhile.
+    const turnAway = ({ target }: Event): void => {
+      if (![this.element, this.strip.element].some((mine) => mine.contains(target as Node | null))) {
+        this.search.dropMove();
       }
-    });
-    this.replaceInput.addEventListener('keydown', (event) => {
-      if (event.key === 'Enter' && !isComposingKey(event)) {
-        event.preventDefault();
-        this.replaceCurrent();
-      }
-    });
-    this.element.addEventListener('keydown', (event) => {
-      if (event.key === 'Escape' && !isComposingKey(event)) {
-        event.preventDefault();
-        this.close();
-      }
-    });
+    };
+    document.addEventListener('pointerdown', turnAway, true);
+    document.addEventListener(
+      'keydown',
+      (event) => ['Shift', 'Control', 'Alt', 'Meta'].includes(event.key) || turnAway(event),
+      true,
+    );
+  }
+
+  /** The panel's form, and under it what was found. */
+  private panelBody(): HTMLElement {
+    const text = <T extends HTMLElement>(node: T, key: string): T => {
+      this.labels.push({ node, key });
+      return node;
+    };
+    const button = (key: string, className: string, onClick: () => void, primary = false) => {
+      const node = textButton({ label: '', className, primary, onClick });
+      text(node.querySelector<HTMLElement>('.button-label')!, key);
+      return node;
+    };
+    const field = (key: string, control: HTMLElement): HTMLElement => {
+      const node = formField('', control);
+      text(node.querySelector<HTMLElement>('.form-field-label')!, key);
+      return node;
+    };
+    const check = (key: string, box: HTMLInputElement): HTMLElement => {
+      const node = formCheck(box, '');
+      node.lastElementChild!.replaceWith(text(el('span'), key));
+      return node;
+    };
+    return el('div', { className: 'dialog-body form-layout find-panel-body' }, [
+      field('find.find', this.findInput),
+      el('div', { className: 'button-row find-actions' }, [
+        button('find.prev', 'find-prev', () => this.next(-1)),
+        button('find.next', 'find-next', () => this.next(1), true),
+        button('find.findAll', 'find-all', () => this.findAll()),
+      ]),
+      field('find.replace', this.replaceInput),
+      el('div', { className: 'button-row find-actions' }, [
+        button('find.replaceOne', 'find-replace', () => this.replaceCurrent()),
+        button('find.replaceAll', 'find-replace-all', this.replaceAllOnce),
+      ]),
+      el('div', { className: 'form-choices form-choices-inline' }, [
+        check('find.matchCase', this.caseBox),
+        check('find.regex', this.regexBox),
+      ]),
+      field('find.scope', this.scopeSelect),
+      this.countEl,
+      el('div', { className: 'find-progress', attrs: { hidden: '' } }, [this.progressEl, this.stopButton]),
+      this.errorEl,
+      this.results.note,
+      this.results.element,
+    ]);
   }
 
   /**
@@ -264,7 +274,7 @@ export class FindBar {
     if (focusOnOpen(this.element, target)) {
       target.select();
     }
-    this.scheduleRecompute();
+    this.schedule();
   }
 
   /** Ctrl+F: the small bar, or the panel's find field while the panel is open. */
@@ -274,7 +284,7 @@ export class FindBar {
       return;
     }
     this.strip.open(this.findInput.value);
-    this.scheduleRecompute();
+    this.schedule();
   }
 
   /** Close the bar or the panel; `restoreFocus` (Esc or the bar's ×) puts the keyboard back. */
@@ -282,12 +292,16 @@ export class FindBar {
     if (!this.isOpen) {
       return;
     }
+    window.clearTimeout(this.timer);
+    this.jumps = false;
+    this.outcome = null;
+    this.search.clear();
     this.strip.hide(restoreFocus);
     if (!this.element.hidden) {
       hideDockedPanel(this.element);
     }
     this.activeSource()?.findSurface.endFind?.();
-    this.paintHighlights();
+    this.draw(true);
     this.state.emit('view');
   }
 
@@ -295,12 +309,12 @@ export class FindBar {
     return !this.element.hidden || this.strip.isOpen;
   }
 
-  /** Re-translate labels (locale change) and recompute counts (document change). */
+  /** Re-translate labels (locale change) and search again what changed (document change). */
   refresh(): void {
     this.relabel();
     this.updateScopeAvailability();
     if (this.isOpen) {
-      this.scheduleRecompute();
+      this.schedule();
     }
   }
 
@@ -314,7 +328,6 @@ export class FindBar {
     this.replaceInput.placeholder = t('find.replace');
     this.scopeSelect.options[0].textContent = t('find.scope.sheet');
     this.scopeSelect.options[1].textContent = t('find.scope.workbook');
-    this.resultsEl.setAttribute('aria-label', t('find.results'));
   }
 
   /**
@@ -338,6 +351,17 @@ export class FindBar {
       : 'sheet';
   }
 
+  /** The active worksheet's stable id; '' for a CSV document. */
+  private get sheetId(): string {
+    const doc = this.state.activeTab?.doc;
+    return isWorkbook(doc) ? doc.activeSheetId : '';
+  }
+
+  /** The source-text view showing the active worksheet, or null when the worksheet is a grid. */
+  private activeSource(): SourceFindView | null {
+    return this.sourceViews.find((view) => view.active) ?? null;
+  }
+
   private compile(): CompiledQuery {
     return compileQuery({
       text: this.findInput.value,
@@ -346,136 +370,84 @@ export class FindBar {
     });
   }
 
-  /** `jump` (typing in the bar): go to the first match from the selection once there is one. */
-  private scheduleRecompute(jump = false): void {
-    window.clearTimeout(this.debounceTimer);
-    this.debounceTimer = window.setTimeout(() => {
-      this.recompute();
-      if (jump && this.current < 0 && this.matches.length > 0) {
-        this.next(1);
+  // ----- Searching -----
+
+  /** Search shortly, once typing pauses. `jump` (typing in the bar): then go to the first match from the selection on. */
+  private schedule(jump = false): void {
+    this.jumps ||= jump;
+    window.clearTimeout(this.timer);
+    this.timer = window.setTimeout(() => {
+      this.ask();
+      if (this.jumps) {
+        this.move(1);
       }
-    }, 120);
+      this.jumps = false;
+      this.draw(true);
+    }, TYPING_MS);
   }
 
-  private clearResult(): void {
-    this.matches = [];
-    this.matchCount = 0;
-    this.cellCount = 0;
-    this.sheetCount = 0;
-    this.aborted = false;
-    this.current = -1;
+  /** Search at once, for an action that must not go by what was typed before. */
+  private searchNow(): void {
+    // Typed text still waiting to commit is part of the text being searched.
+    this.activeSource()?.flushCommit();
+    this.ask();
   }
 
-  private recompute(): void {
-    const tab = this.state.activeTab;
-    // A recompute follows an edit or a new query, not a navigation: the match
-    // being shown stays the current one when it still exists.
-    const previous = this.current >= 0 ? this.matches[this.current] : undefined;
-    this.errorEl.textContent = '';
-    this.clearResult();
+  /** Start the search over, unless it is the one asked for. */
+  private ask(): void {
     this.updateScopeAvailability();
-    if (!tab || this.findInput.value === '') {
-      this.countEl.textContent = '';
-      this.renderResults();
-      this.paintHighlights();
+    const { asked } = this;
+    const question = this.question();
+    const { tab, doc, revision } = question;
+    const isAsked =
+      asked?.tab === tab && asked.doc === doc && asked.revision === revision && asked.how === question.how;
+    if (!isAsked) {
+      this.asked = question;
+      this.query = this.compile();
+      this.outcome = null;
+    }
+    const { query } = this;
+    if (!tab || !doc || !query.ok) {
+      this.search.clear();
+      this.current = null;
       return;
     }
-    const query = this.compile();
-    if (!query.ok) {
-      this.countEl.textContent = '';
-      if (this.findInput.value.length > MAX_PATTERN_LENGTH) {
-        this.errorEl.textContent = t('find.tooLong', { max: MAX_PATTERN_LENGTH });
-      } else if (query.error !== 'empty') {
-        this.errorEl.textContent = t('find.invalidRegex', { error: query.error });
-      }
-      this.renderResults();
-      this.paintHighlights();
+    if (isAsked && this.search.found) {
       return;
     }
-    const doc = tab.doc;
-    if (this.scope === 'workbook' && isWorkbook(doc)) {
-      const result = searchWorkbook(
-        doc.sheets.map((sheet) => this.text.in(sheet)),
-        query,
-      );
-      this.matches = this.text.occurrences(result.cells, (match) => this.sheetOf(match), query);
-      this.cellCount = result.cellCount;
-      this.matchCount = result.matchCount;
-      this.sheetCount = result.sheetCount;
-      this.aborted = result.aborted;
-    } else {
-      const result = searchDocument(
-        isWorkbook(doc) && doc.activeSheet.kind === 'markdown' ? this.text.in(doc.activeSheet) : doc,
-        query,
-      );
-      const sheetId = isWorkbook(doc) ? doc.activeSheetId : '';
-      const sheetName = isWorkbook(doc) ? doc.activeSheet.name : '';
-      this.matches = this.text.occurrences(
-        result.cells.map((cell) => ({ ...cell, sheetId, sheetName })),
-        (match) => this.sheetOf(match),
-        query,
-      );
-      this.cellCount = result.cellCount;
-      this.matchCount = result.matchCount;
-      this.sheetCount = result.cellCount > 0 ? 1 : 0;
-      this.aborted = result.aborted;
-    }
-    if (previous) {
-      this.current = this.matches.findIndex((match) => sameMatch(match, previous));
-    }
-    this.renderCount();
-    if (this.aborted) {
-      this.errorEl.textContent = t('find.aborted');
-    }
-    this.renderResults();
-    this.paintHighlights();
+    const row = this.activeSource() ? 0 : Math.max(0, (tab.selection?.row ?? 0) - ROWS_ABOVE);
+    this.search.start(
+      this.text.sheets(doc, this.scope),
+      query,
+      { sheetId: this.sheetId, row, col: 0, past: false },
+      () => this.state.activeTab?.doc === doc && doc.revisionCounter === revision,
+    );
+    // The match being shown stays the current one while it is there and selected.
+    const { current } = this;
+    this.current =
+      current && asked?.tab === tab && this.isSelected(current) ? this.search.found!.again(current) : null;
   }
 
-  /** The worksheet a match lives on; null for a CSV document, which is a single grid. */
-  private sheetOf(match: FoundMatch): Worksheet | null {
-    const doc = this.state.activeTab?.doc;
-    if (!doc || !isWorkbook(doc)) {
-      return null;
-    }
-    return match.sheetId === '' ? doc.activeSheet : (doc.sheetById(match.sheetId) ?? null);
-  }
-
-  /** The text a match was found in: its cell's input, from its own worksheet, or what a formatted one shows. */
-  private valueOf(match: FoundMatch): string {
-    const sheet = this.sheetOf(match);
-    if (sheet) {
-      return this.text.in(sheet).getValue(match.row, match.col);
-    }
-    return this.state.activeTab?.doc.getValue(match.row, match.col) ?? '';
-  }
-
-  /** Whether a match is on the worksheet the user is looking at (any match, for a CSV document). */
-  private onActiveSheet(match: FoundMatch): boolean {
+  private question(): Question {
     const tab = this.state.activeTab;
-    const activeId = tab && isWorkbook(tab.doc) ? tab.doc.activeSheetId : '';
-    return match.sheetId === '' || match.sheetId === activeId;
+    const doc = tab?.doc ?? null;
+    const how = [
+      this.scope === 'workbook' || this.sheetId,
+      this.text.isFormatted,
+      this.caseBox.checked,
+      this.regexBox.checked,
+      this.findInput.value,
+    ];
+    return { tab, doc, revision: doc?.revisionCounter ?? 0, how: JSON.stringify(how) };
   }
 
-  /** The source-text view showing the active worksheet, or null when the worksheet is a grid. */
-  private activeSource(): SourceFindView | null {
-    return this.sourceViews.find((view) => view.active) ?? null;
-  }
-
-  /** The match-count line, naming the worksheet span in workbook scope. */
-  private renderCount(extra = ''): void {
-    if (this.matches.length === 0) {
-      this.countEl.textContent = t('find.none') + extra;
-      return;
+  private stopOrGoOn(): void {
+    if (this.search.reading) {
+      this.search.stop();
+    } else {
+      this.search.goOn();
     }
-    const base =
-      this.scope === 'workbook'
-        ? t('find.countWorkbook', {
-            matches: this.matchCount,
-            cells: this.cellCount,
-            sheets: this.sheetCount,
-          })
-        : t('find.count', { matches: this.matchCount, cells: this.cellCount });
-    this.countEl.textContent = base + extra;
+    this.draw();
   }
 
   /**
@@ -487,227 +459,163 @@ export class FindBar {
       this.open(false);
     }
     this.listing = true;
-    this.recompute();
+    this.outcome = null;
+    this.searchNow();
+    this.search.goOn();
+    this.draw();
   }
 
-  private renderResults(): void {
-    clearChildren(this.resultsEl);
-    const show = this.listing && this.findInput.value !== '' && this.matches.length > 0;
-    this.resultsEl.hidden = !show;
-    this.resultsNoteEl.hidden = true;
-    if (!show) {
-      return;
-    }
-    this.resultsEl.append(
-      ...findResultRows({
-        matches: this.matches.slice(0, FIND_ALL_LIST_LIMIT),
-        workbook: this.scope === 'workbook',
-        query: this.compile(),
-        valueOf: (match) => this.valueOf(match),
-        goTo: (index) => this.goTo(index),
-      }),
-    );
-    if (this.matches.length > FIND_ALL_LIST_LIMIT) {
-      this.resultsNoteEl.textContent = t('find.resultsTruncated', {
-        shown: FIND_ALL_LIST_LIMIT,
-        total: this.matches.length,
-      });
-      this.resultsNoteEl.hidden = false;
-    }
-    this.markCurrentResult();
-  }
+  // ----- Moving -----
 
-  private markCurrentResult(): void {
-    const items = this.resultsEl.children;
-    for (let i = 0; i < items.length; i++) {
-      const isCurrent = i === this.current;
-      items[i].classList.toggle('current', isCurrent);
-      if (isCurrent) {
-        items[i].setAttribute('aria-current', 'true');
-      } else {
-        items[i].removeAttribute('aria-current');
-      }
-    }
-  }
-
-  /** Paint the find highlights where the matches are shown (see `paintFindHighlights`). */
-  private paintHighlights(): void {
-    const tab = this.state.activeTab;
-    const query = this.isOpen && tab && this.findInput.value !== '' ? this.compile() : null;
-    const active = query !== null && query.ok ? query : null;
-    const source = active ? this.activeSource() : null;
-    const sheet = source && tab && isWorkbook(tab.doc) ? tab.doc.activeSheet : null;
-    paintFindHighlights(this.grid, this.sourceViews, {
-      query: active,
-      source,
-      sourceText: sheet ? this.text.in(sheet).getValue(0, 0) : '',
-      matches: this.matches,
-      current: this.current,
-      aborted: this.aborted,
-      activeSheetId: tab && isWorkbook(tab.doc) ? tab.doc.activeSheetId : '',
-    });
-    this.strip.show(
-      findStripStatus(query, this.matches.length, this.current, this.errorEl.textContent ?? ''),
-    );
-  }
-
-  /**
-   * True when a recorded match still points at a live cell. Worksheets are
-   * resolved by their stable id, so a rename or reorder is harmless and a
-   * deletion is detected rather than followed.
-   */
-  private isLive(match: FoundMatch): boolean {
-    const tab = this.state.activeTab;
-    if (!tab) {
-      return false;
-    }
-    const doc = tab.doc;
-    let live: boolean;
-    if (!isWorkbook(doc)) {
-      live = match.row < doc.rowCount && match.col < doc.fieldCount(match.row);
-    } else {
-      const sheet = match.sheetId === '' ? doc.activeSheet : doc.sheetById(match.sheetId);
-      live = sheet !== undefined && sheet !== null && sheet.contains(match.row, match.col);
-    }
-    if (!live || !match.range) {
-      return live;
-    }
-    // An occurrence is still there only while its text is unchanged in place.
-    return this.valueOf(match).slice(match.range.start, match.range.end) === match.range.text;
-  }
-
-  /** Recompute when any recorded match went stale; false if nothing is left. */
-  private ensureLive(): boolean {
-    if (this.matches.length === 0) {
-      this.recompute();
-    }
-    if (!this.matches.every((match) => this.isLive(match))) {
-      this.recompute();
-    }
-    return this.matches.length > 0;
-  }
-
-  /** Select and reveal the match at `index` (a Find All row). */
-  private goTo(index: number): void {
-    const target = this.matches[index];
-    if (!target || !this.ensureLive()) {
-      return;
-    }
-    // A recompute may have reordered the list: find the same match again.
-    const found = this.matches.findIndex((m) => sameMatch(m, target));
-    if (found < 0) {
-      return;
-    }
-    this.current = found;
-    this.reveal(this.matches[found], false);
-  }
-
-  /**
-   * Move to the next/previous match, wrapping across worksheets. `notice`
-   * prefixes the status line when the caller needs to explain *why* navigation
-   * happened (e.g. Replace was pressed off a match) — this keeps that case
-   * visibly distinct from an ordinary Next/Previous move.
-   */
-  next(direction: 1 | -1, notice = ''): void {
+  /** Go to the next or previous match, round the end or the start and across worksheets. */
+  next(direction: Direction): void {
     if (!this.isOpen) {
       this.find();
       return;
     }
+    this.searchNow();
+    this.move(direction);
+    this.draw();
+  }
+
+  /**
+   * Go to the nearest match from what is selected on. `notice` explains *why*
+   * when the caller did not just mean to move (Replace was pressed off a match):
+   * this keeps that case visibly distinct from an ordinary Next/Previous.
+   */
+  private move(direction: Direction, notice?: () => string): void {
     const tab = this.state.activeTab;
-    // Typed text still waiting to commit is part of the text being searched.
-    this.activeSource()?.flushCommit();
-    if (!tab || !this.ensureLive()) {
-      return;
+    this.outcome = null;
+    if (tab && this.search.found) {
+      this.search.go(this.place(tab), direction, (nearest) => this.arrive(nearest, direction, notice));
+    }
+  }
+
+  private arrive(nearest: Nearest | null, direction: Direction, notice?: () => string): void {
+    if (nearest) {
+      this.outcome = { notice, wrapped: nearest.wrapped ? direction : undefined };
+      this.show(nearest.stop);
+    }
+  }
+
+  /** Where a move starts: at what is selected, or past it once a match was gone to. */
+  private place(tab: Tab): Place {
+    const { sheetId, jumps } = this;
+    this.jumps = false;
+    const source = this.activeSource();
+    if (!source) {
+      const { row, col } = tab.selection ?? { row: 0, col: 0 };
+      return { sheetId, row, col, past: !jumps && tab.selection !== null && this.current !== null };
+    }
+    const range = source.findSurface.findSelection;
+    return {
+      sheetId,
+      row: 0,
+      col: 0,
+      // While a word is typed, the match found for its start is still selected: look for the whole word there too.
+      range: jumps ? { start: range.start, end: range.start } : range,
+      past: !jumps && this.current !== null && this.isSelected(this.current),
+    };
+  }
+
+  /** Whether a match is what is selected: its cell, or its text in the worksheet's editor. */
+  private isSelected({ sheet, row, col, ranges: [range] }: Stop): boolean {
+    if (sheet.id !== this.sheetId) {
+      return false;
     }
     const source = this.activeSource();
     if (source) {
-      const from = source.findSurface.findSelection;
-      this.current = sourceAnchor(this.matches, (m) => this.onActiveSheet(m), from, direction);
-    } else if (this.current < 0 && tab.selection) {
-      // Start from the selection: the first match at or after it, on the
-      // active worksheet, so "Next" continues from where the user is looking.
-      const activeId = isWorkbook(tab.doc) ? tab.doc.activeSheetId : '';
-      const { row, col } = tab.selection;
-      const at = this.matches.findIndex(
-        (m) =>
-          (m.sheetId === activeId || m.sheetId === '') && (m.row > row || (m.row === row && m.col >= col)),
-      );
-      this.current = at >= 0 ? at - direction : this.matches.length - direction;
+      const { start, end } = source.findSurface.findSelection;
+      return range.start === start && range.end === end;
     }
-    const nextIndex = this.current + direction;
-    const wrapped = nextIndex < 0 || nextIndex >= this.matches.length;
-    this.current = (nextIndex + this.matches.length) % this.matches.length;
-    this.reveal(this.matches[this.current], wrapped, notice);
+    const selection = this.state.activeTab?.selection;
+    return selection?.row === row && selection.col === col;
   }
 
-  private reveal(match: FoundMatch, wrapped: boolean, notice = ''): void {
+  /** Select a match, on its worksheet, and bring it into view. */
+  private show(stop: Stop): void {
     const tab = this.state.activeTab;
     if (!tab) {
       return;
     }
-    if (match.sheetId !== '' && isWorkbook(tab.doc) && tab.doc.activeSheetId !== match.sheetId) {
-      // Cross-worksheet navigation: activate the sheet first, then reveal.
-      this.state.setActiveSheet(tab, match.sheetId);
+    const { sheet, row, col, ranges } = stop;
+    this.current = stop;
+    if (isWorkbook(tab.doc) && tab.doc.activeSheetId !== sheet.id) {
+      this.state.setActiveSheet(tab, sheet.id);
     }
     // Paint first: the source editor scrolls to the mark painted as current.
-    this.paintHighlights();
-    if (match.range) {
-      this.activeSource()?.findSurface.revealMatch(match.range.start, match.range.end);
+    this.paint();
+    if (sheet.oneText) {
+      this.activeSource()?.findSurface.revealMatch(ranges[0].start, ranges[0].end);
     } else {
-      this.grid.reveal(match.row, match.col);
+      this.grid.reveal(row, col);
     }
-    this.renderCount(notice + this.positionSuffix(match, wrapped));
-    this.markCurrentResult();
   }
 
-  /** " — 3 of 12 on Sheet2" / " (wrapped to the first match)". */
-  private positionSuffix(match: FoundMatch, wrapped: boolean): string {
-    const position =
-      this.scope === 'workbook' && match.sheetName !== ''
-        ? t('find.positionSheet', {
-            index: this.current + 1,
-            total: this.matches.length,
-            sheet: match.sheetName,
-          })
-        : t('find.position', { index: this.current + 1, total: this.matches.length });
-    return position + (wrapped ? t('find.wrapped') : '');
+  /** Go to a listed match, if it is still there: what is listed can be older than the last edit. */
+  private goTo(stop: Stop): void {
+    this.outcome = null;
+    this.searchNow();
+    const now = this.search.found?.again(stop);
+    if (now) {
+      this.show(now);
+    }
+    this.draw();
   }
+
+  // ----- Replacing -----
 
   /**
    * Replace the match the sheet has selected, then move on: the one occurrence
    * in a source-text worksheet, or every match in the selected grid cell.
    */
   private replaceCurrent(): void {
+    this.outcome = null;
+    this.searchNow();
     const tab = this.state.activeTab;
-    if (!tab) return;
-    const source = this.activeSource();
-    if (source) {
-      this.replaceOccurrence(tab, source);
+    if (tab && this.query.ok) {
+      const source = this.activeSource();
+      if (source) {
+        this.replaceOccurrence(tab, source);
+      } else {
+        this.replaceInCell(tab);
+      }
+    }
+    this.draw();
+  }
+
+  /**
+   * Off a match there is nothing to replace: say so explicitly rather than
+   * moving the selection exactly as a successful replace would, which reads as
+   * a silent no-op edit.
+   */
+  private moveWithoutReplacing(): void {
+    this.move(1, () => t('find.notOnMatch'));
+  }
+
+  private replaceInCell(tab: Tab): void {
+    const { doc, selection } = tab;
+    if (!selection || selection.row >= doc.rowCount || selection.col >= doc.fieldCount(selection.row)) {
+      this.moveWithoutReplacing();
       return;
     }
-    if (this.matches.length === 0) this.recompute();
-    const query = this.compile();
-    if (!query.ok || this.matches.length === 0) return;
-    const sel = tab.selection;
-    const activeId = isWorkbook(tab.doc) ? tab.doc.activeSheetId : '';
-    const onMatch =
-      sel &&
-      this.matches.some(
-        (m) => m.row === sel.row && m.col === sel.col && (m.sheetId === '' || m.sheetId === activeId),
-      );
-    if (!sel || !onMatch) {
-      // Nothing to replace here: say so explicitly rather than moving the
-      // selection exactly as a successful replace would, which reads as a
-      // silent no-op edit.
-      this.next(1, t('find.notOnMatch'));
+    const { row, col } = selection;
+    const value = doc.getValue(row, col);
+    let replaced;
+    try {
+      replaced = replaceAllInValue(value, this.query, this.replaceInput.value);
+    } catch (err) {
+      if (!(err instanceof PatternTooSlow)) {
+        throw err;
+      }
+      this.outcome = { error: () => t('find.replaceTooSlow') };
       return;
     }
-    const replaced = replaceAllInValue(tab.doc.getValue(sel.row, sel.col), query, this.replaceInput.value);
-    if (replaced.count > 0) {
-      this.state.editCell(tab, sel.row, sel.col, replaced.value, 'history.replaceCell');
+    if (replaced.count === 0) {
+      this.moveWithoutReplacing();
+    } else if (this.write(tab, row, col, value, replaced.value)) {
+      this.search.go({ sheetId: this.sheetId, row, col, past: true }, 1, (next) => this.arrive(next, 1));
     }
-    this.recompute();
-    this.next(1);
   }
 
   /**
@@ -716,74 +624,143 @@ export class FindBar {
    * selection that is not a match is not replaced: the find moves to the next
    * match and says so, the same as a grid cell that is not a match.
    */
-  private replaceOccurrence(tab: Tab, source: SourceFindView): void {
-    const query = this.compile();
-    if (!query.ok) return;
-    source.flushCommit();
-    this.recompute();
-    const at = source.findSurface.findSelection;
-    const hit = this.matches.find(
-      (m) =>
-        m.range !== undefined &&
-        this.onActiveSheet(m) &&
-        m.range.start === at.start &&
-        m.range.end === at.end,
-    );
-    const sheet = hit && this.sheetOf(hit);
-    if (!hit?.range || !sheet) {
-      this.next(1, t('find.notOnMatch'));
+  private replaceOccurrence(tab: Tab, { findSurface }: SourceFindView): void {
+    const { doc } = tab;
+    const here = (): readonly Stop[] | null => this.search.found?.occurrencesIn(this.sheetId) ?? null;
+    if (!here()) {
+      // Of the whole file, other worksheets are read first: start over with this one.
+      this.asked = null;
+      this.ask();
+    }
+    const { start, end } = findSurface.findSelection;
+    const hit = here()?.find(({ ranges: [range] }) => range.start === start && range.end === end);
+    if (!hit || !isWorkbook(doc)) {
+      this.moveWithoutReplacing();
       return;
     }
-    const value = sheet.getValue(hit.row, hit.col);
-    const rest = this.valueOf(hit).length - hit.range.end;
-    const replaced = this.text.replaced(sheet, hit, hit.range, query, this.replaceInput.value);
-    // editCell reports an unchanged value as false, so only a real change is checked for refusal.
-    if (replaced !== value && !this.state.editCell(tab, hit.row, hit.col, replaced, 'history.replaceCell')) {
-      return; // refused (read-only or locked); the refusal has said why
+    const { sheet } = hit;
+    const rest = sheet.getValue(0, 0).length - end;
+    const replaced = this.text.replaced(doc.activeSheet, hit, this.query, this.replaceInput.value);
+    if (!this.write(tab, 0, 0, doc.getValue(0, 0), replaced)) {
+      return;
     }
-    this.recompute();
     // The next occurrence after the replaced one, which ends as far from the end of the text as before
     // (Markdown typed as the replacement shows less text than it has); past the last, wrap to the first.
-    const after = this.valueOf(hit).length - rest;
-    const found = this.matches.findIndex(
-      (m) => m.range !== undefined && this.onActiveSheet(m) && m.range.start >= after,
-    );
-    const index =
-      found >= 0 ? found : this.matches.findIndex((m) => m.range !== undefined && this.onActiveSheet(m));
-    if (index < 0) {
-      return; // none left on this text; the recompute has said so
+    const after = sheet.getValue(0, 0).length - rest;
+    const stops = here() ?? [];
+    const next = stops.find(({ ranges: [range] }) => range.start >= after);
+    if (stops.length > 0) {
+      this.arrive({ kind: 'stop', stop: next ?? stops[0], wrapped: !next }, 1);
     }
-    this.current = index;
-    this.reveal(this.matches[index], found < 0);
+  }
+
+  /** Write a replaced value and search the document as it is now. False when that was refused, which has been said. */
+  private write(tab: Tab, row: number, col: number, value: string, replaced: string): boolean {
+    // editCell reports an unchanged value as false, so only a real change is checked for refusal.
+    if (replaced !== value && !this.state.editCell(tab, row, col, replaced, 'history.replaceCell')) {
+      return false;
+    }
+    this.ask();
+    return true;
   }
 
   private readonly replaceAllOnce = oneAtATime(() => this.replaceAll());
 
   private async replaceAll(): Promise<void> {
-    const query = this.compile();
-    if (!query.ok) return;
     // Typed text still waiting to commit joins the document first, so it is replaced too.
     this.activeSource()?.flushCommit();
-    const scope = this.scope;
-    const report = await this.commands.replaceAll(query, this.replaceInput.value, scope);
-    if (!report.confirmed) {
-      this.countEl.textContent = t('find.replaceCancelled');
+    const query = this.compile();
+    if (!query.ok) {
       return;
     }
-    if (report.tooSlow) {
-      this.errorEl.textContent = t('find.replaceTooSlow');
+    const isWhole = this.scope === 'workbook';
+    let report;
+    this.search.pause();
+    try {
+      report = await this.commands.replaceAll(query, this.replaceInput.value, this.scope);
+    } finally {
+      this.search.resume();
+    }
+    if (!this.isOpen) {
       return;
     }
-    this.clearResult();
-    this.renderResults();
-    this.paintHighlights();
-    this.countEl.textContent =
-      scope === 'workbook'
-        ? t('find.replacedAllWorkbook', {
-            count: report.count,
-            cells: report.cells,
-            sheets: report.sheets,
-          }) + (report.skipped > 0 ? t('find.replaceSkipped', { n: report.skipped }) : '')
-        : t('find.replacedAll', { count: report.count, cells: report.cells });
+    this.ask();
+    this.outcome = report.tooSlow
+      ? { error: () => t('find.replaceTooSlow') }
+      : { count: () => replacedWords(report, isWhole) };
+    this.draw(true);
+  }
+
+  // ----- Showing -----
+
+  /** Say how the search stands, and show what it found. `repaint`: what is marked may be on another sheet by now. */
+  private draw(repaint = false): void {
+    const { search, query, current, outcome, painted } = this;
+    const { found, scan, reading } = search;
+    if (repaint || painted.found !== found || painted.current !== current || painted.isOld()) {
+      this.paint();
+    }
+    if (reading && !search.isSlow && !outcome?.count) {
+      return; // over in a moment: what was said before it stays until then
+    }
+    const index = found && scan?.complete && current ? found.indexOf(current) : -1;
+    const words = this.words(index);
+    setText(this.countEl, words.count);
+    setText(this.errorEl, words.error);
+    this.drawProgress(words);
+    this.results.show({
+      found: this.listing ? found : null,
+      reading,
+      total: (scan?.complete ? scan.value : scan?.partial)?.stops ?? 0,
+      current,
+      workbook: this.scope === 'workbook',
+    });
+    this.strip.show(findStripStatus(query, scan, index, words.error));
+  }
+
+  /** How the search stands, or in place of that, what the last action did. `index`: which of all matches is shown. */
+  private words(index: number): FindWords {
+    const { outcome } = this;
+    const words = findWords({
+      query: this.query,
+      length: this.findInput.value.length,
+      scan: this.search.scan,
+      workbook: this.scope === 'workbook',
+      index,
+      sheet: this.current?.sheet.name ?? '',
+      notice: outcome?.notice?.() ?? '',
+      wrapped: outcome?.wrapped ?? null,
+    });
+    const error = outcome?.error?.() ?? words.error;
+    return outcome?.count
+      ? { count: outcome.count(), error, progress: '', button: null }
+      : { ...words, error };
+  }
+
+  /** How far the reading is, beside the button that stops it, or goes on with it. */
+  private drawProgress({ progress, button }: FindWords): void {
+    setText(this.progressEl, progress);
+    if (button) {
+      setButtonLabel(this.stopButton, t(button));
+    } else if (document.activeElement === this.stopButton) {
+      // The button goes, and with it the keyboard: leave it on the next thing to press.
+      this.element.querySelector<HTMLElement>('.find-next')?.focus();
+    }
+    this.stopButton.parentElement!.hidden = button === null;
+  }
+
+  /** Mark what was found where it is shown (see `paintFindHighlights`). */
+  private paint(): void {
+    const { query, current, sheetId } = this;
+    const { found } = this.search;
+    const source = found ? this.activeSource() : null;
+    const isOld = paintFindHighlights(this.grid, this.sourceViews, {
+      found,
+      query,
+      source,
+      current,
+      sheetId,
+    });
+    this.painted = { found, current, isOld };
   }
 }

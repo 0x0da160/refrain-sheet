@@ -5,7 +5,7 @@
  * slicing itself is covered in `tests/ui/grid/perf.test.ts`.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { forEachIndexSliced, sliceTimer, yieldToBrowser } from '../../src/core/scheduler';
+import { forEachIndexSliced, sliceTimer, yieldInBackground, yieldToBrowser } from '../../src/core/scheduler';
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -54,6 +54,32 @@ describe('yieldToBrowser', () => {
     await vi.advanceTimersByTimeAsync(0);
     await done;
     expect(resumed).toBe(true);
+  });
+});
+
+describe('yieldInBackground', () => {
+  it('waits for a background task of the scheduler, which comes after the timers of the page', async () => {
+    const scheduler = {
+      yield: vi.fn(() => Promise.resolve()),
+      postTask: vi.fn((task: () => void) => Promise.resolve().then(task)),
+    };
+    vi.stubGlobal('scheduler', scheduler);
+    await yieldInBackground();
+    expect(scheduler.postTask).toHaveBeenCalledExactlyOnceWith(expect.any(Function), {
+      priority: 'background',
+    });
+    expect(scheduler.yield).not.toHaveBeenCalled();
+  });
+
+  it('takes its turn among the timers without a scheduler', async () => {
+    vi.stubGlobal('scheduler', undefined);
+    vi.useFakeTimers();
+    const order: string[] = [];
+    setTimeout(() => order.push('timer'), 0);
+    const done = yieldInBackground().then(() => order.push('resumed'));
+    await vi.advanceTimersByTimeAsync(0);
+    await done;
+    expect(order).toEqual(['timer', 'resumed']);
   });
 });
 

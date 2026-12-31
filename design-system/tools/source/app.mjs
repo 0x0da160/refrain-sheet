@@ -323,6 +323,8 @@ export const contrastPairs = [
   ['fg-muted', 'bg-shell-hover', 4.5, 'Secondary text on a hovered bar control'],
   ['accent-text', 'bg-shell', 4.5, 'Accent text on a bar'],
   ['danger-text', 'bg-shell', 4.5, 'Error text on a bar'],
+  ['warning-text', 'bg-shell-hover', 4.5, 'Warning text in a field on a bar'],
+  ['warning-text', 'bg-raised', 4.5, 'Warning text in a field on a bar, while it is typed in'],
   ['fg-default', 'bg-fill over bg-raised', 4.5, 'A choice, a literal'],
   ['fg-muted', 'bg-fill over bg-raised', 4.5, 'The note under a choice'],
   ['fg-default', 'bg-item-hover over bg-raised', 4.5, 'An item under the pointer'],

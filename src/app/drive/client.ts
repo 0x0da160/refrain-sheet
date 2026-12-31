@@ -20,6 +20,8 @@ export interface DriveFileMeta {
   mimeType?: string;
   /** The SHA-256 hash of what an uploaded file holds, 64 hexadecimal digits, when Drive gives it. */
   sha256Checksum?: string;
+  /** Which version of what the file holds is the current one, when Drive gives it. */
+  headRevisionId?: string;
 }
 
 /** The access token was rejected; the caller should re-authorize and retry. */
@@ -57,10 +59,13 @@ function authHeaders(token: string): Record<string, string> {
   return { Authorization: `Bearer ${token}` };
 }
 
-/** Read a file's metadata (used to learn its name after the Picker). */
+/**
+ * Read what Drive says of a file now: its name, and which version of it is the
+ * current one. Never what the browser remembers of an answer before.
+ */
 export async function getMetadata(fileId: string, token: string): Promise<DriveFileMeta> {
-  const url = `${DRIVE_FILES_ENDPOINT}/${encodeURIComponent(fileId)}?fields=id,name,mimeType`;
-  const response = await fetch(url, { headers: authHeaders(token) });
+  const url = `${DRIVE_FILES_ENDPOINT}/${encodeURIComponent(fileId)}?fields=id,name,headRevisionId`;
+  const response = await fetch(url, { headers: authHeaders(token), cache: 'no-store' });
   if (!response.ok) await failure(response);
   return (await response.json()) as DriveFileMeta;
 }
@@ -87,6 +92,7 @@ function toBlob(bytes: Uint8Array, mimeType: string): Blob {
  */
 export async function uploadFile(
   options: {
+    /** The name of a new file. One that is overwritten keeps the name it has. */
     name: string;
     bytes: Uint8Array;
     mimeType: string;
@@ -114,18 +120,20 @@ interface UploadOptions {
   onProgress?: (fraction: number) => void;
 }
 
-function metadataFor(options: UploadOptions): Record<string, unknown> {
-  const metadata: Record<string, unknown> = { name: options.name };
-  // `parents` may only be set when creating; Drive rejects it on an update.
-  if (!options.fileId && options.parentId) metadata.parents = [options.parentId];
-  return metadata;
+function metadataFor({ fileId, name, parentId }: UploadOptions): Record<string, unknown> {
+  if (fileId) {
+    // Drive changes whatever it is sent, so the name the file had when it was opened would undo a rename made
+    // since. `parents` may only be set when creating; Drive rejects it on an update.
+    return {};
+  }
+  return parentId ? { name, parents: [parentId] } : { name };
 }
 
 function uploadUrl(options: UploadOptions, uploadType: string): string {
   const base = options.fileId
     ? `${DRIVE_UPLOAD_ENDPOINT}/${encodeURIComponent(options.fileId)}`
     : DRIVE_UPLOAD_ENDPOINT;
-  return `${base}?uploadType=${uploadType}&fields=id,name,mimeType,sha256Checksum`;
+  return `${base}?uploadType=${uploadType}&fields=id,name,mimeType,sha256Checksum,headRevisionId`;
 }
 
 async function uploadMultipart(options: UploadOptions, token: string): Promise<DriveFileMeta> {

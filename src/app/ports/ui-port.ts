@@ -372,6 +372,8 @@ export interface FileDialogsPort extends ExportDialogsPort {
    * different file instead, or cancel the save.
    */
   confirmChangedOnDisk(name: string): Promise<'overwrite' | 'saveAs' | 'cancel'>;
+  /** The same for a Google Drive file, whose earlier version Drive keeps for a while. `saveAs` makes a new file there. */
+  confirmChangedOnDrive(name: string): Promise<'overwrite' | 'saveAs' | 'cancel'>;
   /**
    * A save made its bytes, but the file could not be written: say why, and ask
    * what to do. Closing the dialog keeps the changes unsaved and writes nothing.

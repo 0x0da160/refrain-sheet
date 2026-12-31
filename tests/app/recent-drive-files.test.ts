@@ -9,7 +9,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const drive = vi.hoisted(() => ({
-  files: new Map<string, string>(),
+  files: new Map<string, { name: string; text: string }>(),
 }));
 
 vi.mock('../../src/app/drive/config', async (importOriginal) => ({
@@ -22,15 +22,17 @@ vi.mock('../../src/app/drive/auth', async (importOriginal) => ({
 }));
 vi.mock('../../src/app/drive/client', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../src/app/drive/client')>();
+  const find = (fileId: string) => {
+    const file = drive.files.get(fileId);
+    if (!file) {
+      throw new actual.DriveApiError(404, 'File not found');
+    }
+    return file;
+  };
   return {
     ...actual,
-    downloadFile: async (fileId: string) => {
-      const text = drive.files.get(fileId);
-      if (text === undefined) {
-        throw new actual.DriveApiError(404, 'File not found');
-      }
-      return new TextEncoder().encode(text);
-    },
+    getMetadata: async (id: string) => ({ id, name: find(id).name }),
+    downloadFile: async (fileId: string) => new TextEncoder().encode(find(fileId).text),
   };
 });
 
@@ -99,7 +101,7 @@ describe('recent Drive files list', () => {
 
 describe('File > Open Recent with Google Drive', () => {
   it('lists Drive files apart from files on this device and opens one again', async () => {
-    drive.files.set('d1', 'a,b\n1,2\n');
+    drive.files.set('d1', { name: 'report.csv', text: 'a,b\n1,2\n' });
     recordRecentDriveFile('d1', 'report.csv', 5);
     await recordRecentFile(localHandle, 'here.csv', 9);
     const state = new AppState();
@@ -117,6 +119,21 @@ describe('File > Open Recent with Google Drive', () => {
     expect(state.activeTab?.drive).toEqual({ fileId: 'd1', name: 'report.csv' });
     expect(state.activeTab?.doc.getValue(1, 1)).toBe('2');
     expect(listRecentDriveFiles()[0].openedAt).toBeGreaterThan(5);
+  });
+
+  it('opens a file that was renamed on Google Drive under its new name', async () => {
+    drive.files.set('d1', { name: 'report-2.csv', text: 'a,b\n1,2\n' });
+    recordRecentDriveFile('d1', 'report.csv');
+    const state = new AppState();
+    const commands = new Commands(
+      state,
+      stubUi({ chooseRecentFile: async (entries) => entries[0].id }),
+      document,
+    );
+    await commands.run('file.openRecent');
+    const tab = state.activeTab!;
+    expect([tab.name, tab.drive]).toEqual(['report-2.csv', { fileId: 'd1', name: 'report-2.csv' }]);
+    expect(listRecentDriveFiles().map(({ name }) => name)).toEqual(['report-2.csv']);
   });
 
   it('drops a Drive file that is gone and says so', async () => {

@@ -59,6 +59,15 @@ Google Drive sync.
   the user's Drive. It cannot list, share, or delete anything. This is a
   _non-sensitive_ scope, so publishing the app needs only basic OAuth
   verification.
+- **A save looks before it overwrites.** The tab keeps Drive's id of the
+  version it opened or last saved (`headRevisionId`). Right before an
+  upload the app asks Drive for the current one, and asks the user when it
+  is another (`askIfChangedOnDrive` in `src/app/commands/drive-io.ts`). A
+  change that arrives between that look and the upload is overwritten all
+  the same: [v3 of the API has no
+  `etag`](https://developers.google.com/drive/api/guides/v2-to-v3-reference),
+  so an upload cannot be made to depend on the version. It sends the
+  content alone, since the name it knows would undo a rename.
 - **No stored credential.** Sign-in uses the Google Identity Services
   _token_ model: an access token only, roughly one hour, with **no refresh
   token and no offline access requested**. The token lives in a

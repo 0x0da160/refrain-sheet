@@ -3,7 +3,7 @@
 //
 // Four operations, all user-initiated, none automatic:
 //   open      pick a file through the Google Picker and load its bytes
-//   save      overwrite the Drive file this tab came from
+//   save      overwrite the Drive file this tab came from, after a look at whether it was changed since
 //   saveAs    create a new Drive file
 //   signOut   drop and revoke the in-memory access token
 //
@@ -57,6 +57,9 @@ function messageOf(err: unknown): CatalogText | null {
   }
   return { key: 'notify.drive.unknownFailed' };
 }
+
+/** Where an upload goes: the Drive file of the tab, or, without a `fileId`, a new one. */
+type DriveTarget = { fileId?: string; name: string; revision?: string };
 
 /** Whether Drive says that `file` holds exactly `bytes`; false when it does not say. Throws when it holds others. */
 async function isSame({ sha256Checksum }: DriveFileMeta, bytes: Uint8Array): Promise<boolean> {
@@ -137,10 +140,16 @@ export class DriveIoCommands {
   }
 
   /** Download a Drive file, open it, and remember it for File > Open Recent…. */
-  private async load(fileId: string, name: string): Promise<void> {
-    const bytes = await withBusy(this.ui, t('loading.drive.downloading', { name }), () =>
-      this.withToken((token) => downloadFile(fileId, token)),
+  private async load(fileId: string, listedAs: string): Promise<void> {
+    const { meta, bytes } = await withBusy(this.ui, t('loading.drive.downloading', { name: listedAs }), () =>
+      this.withToken(async (token) => {
+        // The version first: a change made before the content is read is then asked about by a save, not missed.
+        const meta = await getMetadata(fileId, token);
+        return { meta, bytes: await downloadFile(fileId, token) };
+      }),
     );
+    // It may have been renamed since it was listed in File > Open Recent….
+    const { name, headRevisionId: revision } = meta;
 
     const maxSize = getMaxFileSize();
     if (bytes.length > maxSize) {
@@ -155,7 +164,7 @@ export class DriveIoCommands {
     // before, when the file could not be opened, nor a new document made from
     // the file, which has another name: neither may overwrite it.
     const tab = this.state.activeTab;
-    if (tab && tab !== before && tab.name === name) tab.drive = { fileId, name };
+    if (tab && tab !== before && tab.name === name) tab.drive = { fileId, name, revision };
     recordRecentDriveFile(fileId, name);
     this.state.emit('tabs');
   }
@@ -210,11 +219,35 @@ export class DriveIoCommands {
     return name === null ? 'stopped' : this.upload(tab, { name }, onSaved);
   }
 
-  private async upload(
-    tab: Tab,
-    target: { fileId?: string; name: string },
-    onSaved?: OnTableSaved,
-  ): Promise<SaveResult> {
+  /**
+   * Before an upload overwrites the Drive file of the tab, make sure that what
+   * it holds was not changed since the tab opened or last saved it. If it was,
+   * ask whether to overwrite it anyway, save a new file, or cancel. Null when
+   * the save must stop. A change that comes after this look is not noticed:
+   * Drive cannot be told to overwrite one version only.
+   */
+  private async askIfChangedOnDrive(target: DriveTarget): Promise<DriveTarget | null> {
+    const { fileId, name } = target;
+    let known = target.revision;
+    while (fileId && known) {
+      const { headRevisionId: now } = await withBusy(this.ui, t('loading.savingRsf', { name }), () =>
+        this.withToken((token) => getMetadata(fileId, token)),
+      );
+      if (!now || now === known) {
+        break;
+      }
+      const choice = await this.ui.confirmChangedOnDrive(name);
+      if (choice !== 'overwrite') {
+        const copy = choice === 'saveAs' ? await this.ui.promptDriveName(name) : null;
+        return copy === null ? null : { name: copy };
+      }
+      // It may have been changed once more while the question was open.
+      known = now;
+    }
+    return target;
+  }
+
+  private async upload(tab: Tab, to: DriveTarget, onSaved?: OnTableSaved): Promise<SaveResult> {
     try {
       const isUnchanged = unchangedFromNow(tab);
       const encoded = await this.fileIo.encodeForUpload(tab, onSaved);
@@ -222,6 +255,8 @@ export class DriveIoCommands {
       if (encoded === 'rsf') {
         return await saveAsRsf(this, tab, () => this.saveCopy(tab));
       }
+      const target = await this.askIfChangedOnDrive(to);
+      if (!target) return 'stopped';
 
       const meta: DriveFileMeta = await withBusy(
         this.ui,
@@ -247,7 +282,7 @@ export class DriveIoCommands {
 
       const isChecked = encoded.onWritten !== undefined && (await isSame(meta, encoded.bytes));
       recordRecentDriveFile(meta.id, meta.name);
-      const file = { fileId: meta.id, name: meta.name };
+      const file = { fileId: meta.id, name: meta.name, revision: meta.headRevisionId };
       return await settleSave(this, tab, { mode: 'drive', file, isChecked }, { ...encoded, isUnchanged });
     } catch (err) {
       const why = messageOf(err);
@@ -264,17 +299,5 @@ export class DriveIoCommands {
     signOut();
     this.state.emit('tabs');
     this.ui.notify(t('notify.drive.signedOut'), 'info');
-  }
-
-  /** Re-read a tab's Drive name, used to keep a renamed file's label honest. */
-  async refreshName(tab: Tab): Promise<void> {
-    if (!tab.drive) return;
-    try {
-      const meta = await this.withToken((token) => getMetadata(tab.drive!.fileId, token));
-      tab.drive = { fileId: meta.id, name: meta.name };
-      this.state.emit('tabs');
-    } catch (err) {
-      this.report(err);
-    }
   }
 }

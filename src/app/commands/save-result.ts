@@ -18,7 +18,7 @@ import type { SaveResult } from './one-save';
 import type { Written } from './write-file';
 
 /** Where the bytes of a save went. `isChecked`: the file is known to hold exactly these bytes. */
-export type SavedTo = Written | { mode: 'drive'; file: { fileId: string; name: string }; isChecked: boolean };
+export type SavedTo = Written | { mode: 'drive'; file: NonNullable<Tab['drive']>; isChecked: boolean };
 
 /** What a save wrote, and how its tab goes on with it. */
 export interface SavedContent {

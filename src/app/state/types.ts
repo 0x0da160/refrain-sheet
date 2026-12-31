@@ -107,9 +107,11 @@ export interface Tab {
    * The Google Drive file this tab is associated with, set when the document
    * was opened from Drive or saved to it. Lets a later save overwrite the same
    * file instead of creating a duplicate. Null for any tab that has never
-   * touched Drive — which is every tab in the offline build.
+   * touched Drive — which is every tab in the offline build. `revision` is
+   * Drive's id of the version this tab opened or last saved, so that a save
+   * can tell whether the file was changed since; left out when Drive gave none.
    */
-  drive: { fileId: string; name: string } | null;
+  drive: { fileId: string; name: string; revision?: string } | null;
   /**
    * The pivot table sheets on this tab whose source is a CSV tab, by sheet id:
    * the source and settings each was made or last updated with, so Data > Pivot

@@ -9,7 +9,11 @@ interface Uploaded {
   mimeType: string;
   fileId?: string;
 }
-const drive = vi.hoisted(() => ({ files: new Map<string, Uint8Array>(), uploads: [] as unknown[] }));
+const drive = vi.hoisted(() => ({
+  name: '',
+  files: new Map<string, Uint8Array>(),
+  uploads: [] as unknown[],
+}));
 
 vi.mock('../../../src/app/drive/config', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../../src/app/drive/config')>()),
@@ -21,6 +25,7 @@ vi.mock('../../../src/app/drive/auth', async (importOriginal) => ({
 }));
 vi.mock('../../../src/app/drive/client', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../../src/app/drive/client')>()),
+  getMetadata: async (id: string) => ({ id, name: drive.name }),
   downloadFile: async (fileId: string) => drive.files.get(fileId)!,
   uploadFile: async (file: Uploaded) => {
     drive.uploads.push(file);
@@ -49,6 +54,7 @@ async function openFromDrive(name: string, overrides: Partial<UiPort> = {}) {
   const state = new AppState();
   const ui = stubUi({ chooseRecentFile: vi.fn(async (entries) => entries[0].id), ...overrides });
   const commands = new Commands(state, ui, document);
+  drive.name = name;
   recordRecentDriveFile('d1', name, 5);
   await commands.run('file.openRecent');
   if (state.activeTab) {

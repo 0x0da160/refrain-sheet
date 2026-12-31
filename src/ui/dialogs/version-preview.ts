@@ -31,6 +31,7 @@ function noOpUiPort(): UiPort {
     confirmValidation: async () => false,
     confirmUnsaved: async () => 'cancel',
     confirmChangedOnDisk: async () => 'overwrite',
+    confirmChangedOnDrive: async () => 'overwrite',
     chooseAfterFailedSave: async () => 'keep',
     chooseSaveOptions: async () => null,
     reviewCsvChanges: async () => null,

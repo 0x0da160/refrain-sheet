@@ -43,6 +43,18 @@ async function openEdited(disk: Disk, answers: AfterFailedSave[], overrides: Par
   return { asked, ui, state, commands, tab };
 }
 
+/** The outcome of `work`, without the time the app waits between two looks at a file. */
+async function withoutWaiting<T>(work: () => Promise<T>): Promise<T> {
+  vi.useFakeTimers({ toFake: ['setTimeout'] });
+  try {
+    const outcome = work();
+    await vi.runAllTimersAsync();
+    return await outcome;
+  } finally {
+    vi.useRealTimers();
+  }
+}
+
 let downloads: string[];
 
 beforeAll(async () => {
@@ -238,6 +250,81 @@ describe('trying again', () => {
   });
 });
 
+describe('a file that is not the size of what was written', () => {
+  /** An open file whose last byte is missing after its first write. */
+  async function openCutShort(disk: Disk, answers: AfterFailedSave[]) {
+    disk.afterWrite = () => {
+      disk.afterWrite = null;
+      disk.touch(disk.bytes.slice(0, -1));
+    };
+    return openEdited(disk, answers, { confirmChangedOnDisk: vi.fn(async () => 'cancel' as const) });
+  }
+
+  it.each([
+    ['a.csv', () => utf8('a,b\n')],
+    ['n.txt', () => utf8('a\n')],
+    ['b.rsf', book],
+  ])('has not been saved, and its changes stay unsaved: %s', async (name, make) => {
+    const { asked, ui, commands, tab } = await openCutShort(new Disk(name, make()), ['keep']);
+    expect(await withoutWaiting(() => commands.save(tab, KEEP))).toBe(false);
+    expect(asked).toEqual([
+      { of: 'tab', name, reason: 'size-differs', details: '', original: 'overwritten', next: ['retry'] },
+    ]);
+    expect(tab.doc.isDirty).toBe(true);
+    expect(tab.lastSave).toMatchObject({
+      how: 'failed',
+      why: { key: 'dialog.saveFailed.reason.size-differs' },
+    });
+    expect(ui.notify).not.toHaveBeenCalled();
+  });
+
+  it('is written again when asked to, without a question about what is there now', async () => {
+    const disk = new Disk('a.csv', utf8('a,b\n'));
+    const { ui, commands, tab } = await openCutShort(disk, ['retry']);
+    expect(await withoutWaiting(() => commands.save(tab, KEEP))).toBe(true);
+    expect(ui.confirmChangedOnDisk).not.toHaveBeenCalled();
+    expect([disk.writes, disk.text]).toEqual([2, 'X,b\n']);
+    expect(tab.doc.isDirty).toBe(false);
+  });
+
+  it('is asked about when it changes again before the next try', async () => {
+    const disk = new Disk('a.csv', utf8('a,b\n'));
+    const { ui, commands, tab } = await openCutShort(disk, []);
+    vi.mocked(ui.chooseAfterFailedSave).mockImplementation(async () => {
+      disk.touch(utf8('from,elsewhere\n'));
+      return 'retry';
+    });
+    expect(await withoutWaiting(() => commands.save(tab, KEEP))).toBe(false);
+    expect(ui.confirmChangedOnDisk).toHaveBeenCalledOnce();
+    expect([disk.writes, disk.text]).toEqual([1, 'from,elsewhere\n']);
+  });
+
+  it('is asked about by a later save, since another app may have changed it', async () => {
+    const { ui, commands, tab } = await openCutShort(new Disk('a.csv', utf8('a,b\n')), ['keep']);
+    await withoutWaiting(() => commands.save(tab, KEEP));
+    expect(await commands.save(tab, KEEP)).toBe(false);
+    expect(ui.confirmChangedOnDisk).toHaveBeenCalledOnce();
+  });
+
+  it('is looked at twice more, for a disk that shows the size late', async () => {
+    const saveLate = async (lateLooks: number) => {
+      const disk = new Disk('a.csv', utf8('a,b\n'));
+      disk.afterWrite = () => (disk.lateLooks = lateLooks);
+      const opened = await openEdited(disk, ['keep']);
+      opened.state.editCell(opened.tab, 0, 0, 'longer');
+      const isSaved = await withoutWaiting(() => opened.commands.save(opened.tab, KEEP));
+      return { ...opened, isSaved };
+    };
+    const { asked, ui, state, commands, tab, isSaved } = await saveLate(2);
+    expect([isSaved, asked]).toEqual([true, []]);
+    // The next save knows the file as it is, not as it was shown at first.
+    state.editCell(tab, 0, 0, 'again');
+    expect(await commands.save(tab, KEEP)).toBe(true);
+    expect(ui.confirmChangedOnDisk).not.toHaveBeenCalled();
+    expect((await saveLate(3)).isSaved).toBe(false);
+  });
+});
+
 describe('saving to another file instead', () => {
   it.each([
     ['a.csv', () => utf8('a,b\n')],
@@ -287,6 +374,18 @@ describe('saving to another file instead', () => {
     ]);
     expect(other.text).toBe('X,b\n');
     expect(tab.handle).toBe(other.handle);
+  });
+
+  it('does not go on with a file that is not the size of what was written', async () => {
+    const disk = new Disk('a.csv', utf8('a,b\n'));
+    disk.errors = [refusal('NoModificationAllowedError')];
+    const other = new Disk('other.csv');
+    other.afterWrite = () => other.touch(new Uint8Array(0));
+    withSaveDialog(other);
+    const { asked, commands, tab } = await openEdited(disk, ['saveAs', 'keep']);
+    expect(await withoutWaiting(() => commands.save(tab, KEEP))).toBe(false);
+    expect(asked[1]).toMatchObject({ name: 'other.csv', reason: 'size-differs', original: null });
+    expect([tab.name, tab.handle, tab.doc.isDirty]).toEqual(['a.csv', disk.handle, true]);
   });
 });
 

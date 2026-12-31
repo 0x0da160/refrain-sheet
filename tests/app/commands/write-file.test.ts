@@ -291,11 +291,27 @@ describe('a file the app makes', () => {
     picked.errors = [refusal('AbortError'), refusal('QuotaExceededError')];
     const dialog = withSaveDialog(picked);
     const app = appThatAnswers(['retry', 'retry']);
-    const { handle } = picked;
-    expect(await writeIt(app)).toEqual({ mode: 'overwrite', name: 'for Ann.csv', handle, isChecked: false });
+    expect(await writeIt(app)).toEqual({
+      mode: 'overwrite',
+      name: 'for Ann.csv',
+      handle: picked.handle,
+      stamp: { lastModified: 1, size: 2 },
+      isChecked: false,
+    });
     expect(app.asked.map(({ reason }) => reason)).toEqual(['stopped-while-writing', 'no-space']);
     expect(picked.text).toBe('1\n');
     expect(dialog).toHaveBeenCalledOnce();
+  });
+
+  it('is asked about when it is not the size of what was written', async () => {
+    const picked = new Disk('for Ann.csv');
+    picked.afterWrite = () => picked.touch(picked.bytes.slice(0, 1));
+    withSaveDialog(picked);
+    const app = appThatAnswers(['keep']);
+    expect(await writeIt(app)).toBeNull();
+    expect(app.asked).toMatchObject([
+      { of: 'export', name: 'for Ann.csv', reason: 'size-differs', original: null },
+    ]);
   });
 
   it('is nowhere when the user cancels the Save dialog of another place', async () => {

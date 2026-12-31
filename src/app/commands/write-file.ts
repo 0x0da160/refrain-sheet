@@ -7,9 +7,9 @@
  * nobody asked for one.
  */
 import {
+  checkWritten,
   downloadBytes,
   failureOf,
-  holdsBytes,
   isWritable,
   pickerRefusal,
   readFileStamp,
@@ -55,8 +55,15 @@ interface FileToWrite {
 
 /** Where the bytes went. */
 export type Written =
-  /** `isChecked`: the file was read again, and holds exactly these bytes. */
-  | { mode: 'overwrite'; name: string; handle: FileSystemFileHandle; isChecked: boolean }
+  | {
+      mode: 'overwrite';
+      name: string;
+      handle: FileSystemFileHandle;
+      /** How the file looked once it was written, or null when it could not be looked at. */
+      stamp: FileStamp | null;
+      /** Whether the file was read again, and holds exactly these bytes. */
+      isChecked: boolean;
+    }
   /** Handed to the browser. `isInstead`: in the place of a file that could not be written. */
   | { mode: 'download'; name: string; isInstead: boolean };
 
@@ -120,10 +127,10 @@ async function writeOnce(
   if (failure) {
     return failure;
   }
-  const isSame = file.isReadBack ? await holdsBytes(handle, file.bytes) : null;
-  return isSame === false
-    ? { reason: 'differs', details: '' }
-    : { mode: 'overwrite', name: handle.name, handle, isChecked: isSame === true };
+  const checked = await checkWritten(handle, file.bytes, file.isReadBack ?? false);
+  return 'reason' in checked
+    ? checked
+    : { mode: 'overwrite', name: handle.name, handle, stamp: checked.stamp, isChecked: checked.isRead };
 }
 
 function startDownload(
@@ -146,7 +153,8 @@ async function askWhatNext(
   file: FileToWrite,
   failure: WriteFailure,
 ): Promise<Written | null> {
-  const failed = await failedSave(to, file, failure);
+  const now = to.handle && (await readFileStamp(to.handle));
+  const failed = failedSave(to, file, failure, now);
   file.onFailure?.(failed);
   switch (await deps.ui.chooseAfterFailedSave(failed)) {
     case 'download': {
@@ -159,7 +167,9 @@ async function askWhatNext(
       return other && writeOrAsk(deps, other, file);
     }
     case 'retry': {
-      const again = file.recheck ? await file.recheck(to) : to;
+      // The user has just been told what this write left in the file, so only a later change is asked about.
+      const known = failed.original === 'overwritten' ? { ...to, before: now } : to;
+      const again = file.recheck ? await file.recheck(known) : known;
       return again && writeOrAsk(deps, again, file);
     }
     default:
@@ -167,13 +177,13 @@ async function askWhatNext(
   }
 }
 
-/** What the user is told of a write that failed, and offered to do about it. */
-async function failedSave(
+/** What the user is told of a write that failed, and offered to do about it. `now`: how its file looks. */
+function failedSave(
   { handle, refusal, before }: WriteTarget,
   { name, of }: FileToWrite,
   why: WriteFailure,
-): Promise<FailedSave> {
-  const now = handle && (await readFileStamp(handle));
+  now: FileStamp | null,
+): FailedSave {
   // A file that can still be read is not gone, whatever name the browser gives the error.
   const reason = why.reason === 'moved-or-deleted' && now ? 'unknown' : why.reason;
   const canPick = saveFilePickerAvailable();
@@ -188,6 +198,9 @@ async function failedSave(
   const failed = { of, reason, details: why.details, next };
   if (before === undefined) {
     return { ...failed, name: handle?.name ?? name, original: null };
+  }
+  if (reason === 'size-differs' || reason === 'differs') {
+    return { ...failed, name, original: 'overwritten' };
   }
   const isUnchanged = !!before && !!now && sameFileStamp(before, now);
   return { ...failed, name, original: isUnchanged ? 'unchanged' : 'unknown' };

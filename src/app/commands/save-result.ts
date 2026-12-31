@@ -10,7 +10,6 @@
  */
 import type { NcrCellReport } from '../../core/csv/serializer';
 import { isWorkbook } from '../../core/editor-document';
-import { readFileStamp } from '../file-access';
 import { t } from '../i18n';
 import type { FileDialogsPort, NotifyPort } from '../ports/ui-port';
 import { recordRecentFile } from '../recent-files';
@@ -72,7 +71,7 @@ export async function settleSave(
   onWritten?.(to);
   const isPicked = to.mode === 'overwrite' && to.handle !== tab.handle;
   if (to.mode === 'overwrite') {
-    await followFile(state, tab, to.handle);
+    await followFile(state, tab, to);
   }
   if (to.mode === 'drive') {
     tab.drive = to.file;
@@ -108,11 +107,17 @@ export async function settleSave(
 
 /**
  * Associate the tab with the file a save wrote (a newly picked file also gives
- * the tab its name) and remember how that file looks now, for the next save's
- * check. Only a file that was written is followed, so a save that was
- * cancelled or failed never changes which file the tab is saved to.
+ * the tab its name) and remember how that file looked when it was checked, for
+ * the next save's check: whatever another app writes from then on is noticed.
+ * Only a file that was written is followed, so a save that was cancelled or
+ * failed never changes which file the tab is saved to.
  */
-async function followFile(state: AppState, tab: Tab, handle: FileSystemFileHandle): Promise<void> {
+async function followFile(
+  state: AppState,
+  tab: Tab,
+  { handle, stamp }: Extract<Written, { mode: 'overwrite' }>,
+): Promise<void> {
+  tab.diskStamp = stamp;
   if (handle !== tab.handle) {
     tab.handle = handle;
     // The picker lets the user type a different file name; the tab follows it.
@@ -121,7 +126,6 @@ async function followFile(state: AppState, tab: Tab, handle: FileSystemFileHandl
   } else if (isWorkbook(tab.doc)) {
     await recordRecentFile(handle, tab.name);
   }
-  tab.diskStamp = await readFileStamp(handle);
 }
 
 /**

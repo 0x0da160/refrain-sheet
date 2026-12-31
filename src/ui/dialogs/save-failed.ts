@@ -12,6 +12,9 @@ import { el } from '../dom';
 import { tFormattedParagraph } from '../formatted-text';
 import { atStart, dialogButton, openDialog } from './shared';
 
+/** What becomes of the changes, which stay in the tab, and of the file that was to be overwritten. */
+const KEPT = { unchanged: 'unchanged', overwritten: 'overwritten', unknown: 'kept' } as const;
+
 /** What could not be done, in the words of the command that was given. */
 function titleKey({ original, of }: FailedSave): string {
   return `dialog.saveFailed.title.${original ? 'overwrite' : of === 'export' ? 'export' : 'save'}`;
@@ -28,15 +31,15 @@ export function chooseAfterFailedSave(failed: FailedSave): Promise<AfterFailedSa
   // Only the file of a tab has changes that wait for it.
   const isTab = failed.of === 'tab';
   const again = failed.of === 'export' ? 'retry.export' : 'retry';
+  // Trying again may replace what another app wrote, which a key pressed by chance must not do.
+  const isHarmless = original !== 'overwritten';
   return openDialog<AfterFailedSave>(
     t(titleKey(failed), { name }),
     'keep',
     (body, buttons, close) => {
       body.append(
         tFormattedParagraph(`dialog.saveFailed.reason.${reason}`, { details }),
-        ...(isTab
-          ? [tFormattedParagraph(`dialog.saveFailed.${original === 'unchanged' ? 'unchanged' : 'kept'}`)]
-          : []),
+        ...(isTab ? [tFormattedParagraph(`dialog.saveFailed.${KEPT[original ?? 'unknown']}`)] : []),
         el('p', { className: 'dialog-note', text: t('dialog.saveFailed.downloadNote') }),
         el('div', { className: 'button-row' }, [
           textButton({ label: t('dialog.saveFailed.download'), onClick: () => close('download') }),
@@ -47,8 +50,10 @@ export function chooseAfterFailedSave(failed: FailedSave): Promise<AfterFailedSa
         buttons.append(atStart(other));
       }
       buttons.append(
-        dialogButton(t(`dialog.saveFailed.${isTab ? 'keep' : 'cancel'}`), false, false, () => close('keep')),
-        dialogButton(t(`dialog.saveFailed.${first === 'retry' ? again : first}`), true, true, () =>
+        dialogButton(t(`dialog.saveFailed.${isTab ? 'keep' : 'cancel'}`), false, !isHarmless, () =>
+          close('keep'),
+        ),
+        dialogButton(t(`dialog.saveFailed.${first === 'retry' ? again : first}`), true, isHarmless, () =>
           close(first),
         ),
       );

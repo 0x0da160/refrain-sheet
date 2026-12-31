@@ -25,9 +25,10 @@
   margin: 0;
 }
 
-/* Kept as it was, or changed by this save: an icon and a colour beside the
-   words that already say it (D-61). */
+/* Kept as it was, changed by this save, or to look at first: an icon and a
+   colour beside the words that already say it (D-61). */
 .csv-save-effect-icon {
+  flex: none;
   align-self: center;
 }
 
@@ -35,7 +36,8 @@
   color: var(--success-text);
 }
 
-.csv-save-effect-changed .csv-save-effect-icon {
+.csv-save-effect-changed .csv-save-effect-icon,
+.csv-save-effect-attention .csv-save-effect-icon {
   color: var(--warning-text);
 }
 

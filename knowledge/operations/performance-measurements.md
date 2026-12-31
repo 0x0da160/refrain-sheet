@@ -1,9 +1,10 @@
 ---
 type: operations-concept
 title: Performance measurements
-description: How to reproduce the benchmark suite, and the measured numbers for a specific revision. Time-sensitive — re-run before relying on the numbers for a new decision.
+description: How to reproduce the benchmark suite, and the measured numbers for a specific revision, with those of large CSV files in a browser. Time-sensitive — re-run before relying on the numbers for a new decision.
 sources:
   - resource: ../../bench/perf.bench.ts
+  - resource: ../../scripts/bench/large-csv.mjs
 status: stable
 stale_after: 2027-03-21T12:02:03Z
 generated:
@@ -217,6 +218,57 @@ the figures are medians, and a start varies by about 10%.
 
 What is left of the script is code: about 2.8 MB, which another minifier
 (Terser) and a newer language level each made less than 0.2% smaller.
+
+## Large CSV files in a browser, 2026-12
+
+`npm run bench:large-csv` (`scripts/bench/large-csv.mjs`) opens a CSV file in
+the built app, changes one cell and saves it, several times in a row, and tells
+the time, the longest stop of the page and the memory of its process. The file
+it makes is always the same: ten columns, one of them in quotes. A file of your
+own goes in with `--file`.
+
+"Before" is main at 003a178f, which read a file in one piece, and all of it
+again after a save. "After" is with the file in pieces and only the changed ones
+read again ([system-overview.md](../architecture/system-overview.md), "The WASM
+boundary"). Measured on 2026-12-30 and 31 with offline builds in headless
+Chromium 161 on Linux with 2 cores and 7.8 GiB of memory. The figures are the
+fastest and the slowest of all runs; memory is the most of any. The app wrote to
+a stand-in that throws the bytes away. MB is 1,000,000 bytes and MiB 1,048,576.
+
+| File                                         | Open, before (s)                  | After (s) | Memory, before (MiB) | After (MiB) |
+| -------------------------------------------- | --------------------------------- | --------- | -------------------: | ----------: |
+| 105.2 MB, 10 million values                  | 2.1–2.9                           | 1.0–1.1   |                1,776 |         631 |
+| 91.5 MB, the same in CP932                   | 3.0                               | 2.2–2.3   |         not measured |         685 |
+| 315.5 MB, 30 million values                  | 6.5–8.3                           | 2.7–3.2   |                5,332 |       1,404 |
+| 420.7 MB, 40 million values                  | 8.7–12.6                          | 4.0       |                6,587 |       1,784 |
+| 525.9 MB, 50 million values                  | the system ended the tab, 3 of 3  | 4.1–4.7   |                7,580 |       2,176 |
+| 140.0 MB, 70 million values of one character | the app could not open it, 3 of 3 | 3.5–3.7   |                4,030 |       2,449 |
+
+| File                                         | Save, before (s)                   | After (s) | Longest stop, after (s) | Memory, before (MiB) | After (MiB) |
+| -------------------------------------------- | ---------------------------------- | --------- | ----------------------: | -------------------: | ----------: |
+| 105.2 MB, 10 million values                  | 1.3–1.6                            | 0.09–0.17 |                    0.10 |                2,494 |         965 |
+| 91.5 MB, the same in CP932                   | 2.2                                | 0.14–0.23 |                    0.17 |         not measured |         841 |
+| 315.5 MB, 30 million values                  | 3.9–5.4                            | 0.26–0.44 |                    0.39 |                7,282 |       2,052 |
+| 420.7 MB, 40 million values                  | the system ended the tab, 10 of 10 | 0.34–0.52 |                    0.48 |                7,590 |       2,638 |
+| 525.9 MB, 50 million values                  | not reached                        | 0.39–0.71 |                    0.65 |          not reached |       3,228 |
+| 140.0 MB, 70 million values of one character | not reached                        | 0.22–0.28 |                    0.23 |          not reached |       2,812 |
+
+Before, the page stood still for all of a save. While a file opens, the longest
+stop is now 0.17 s; it was 1.76 s for the file of 105.2 MB.
+
+Four more cases, "before" being main at adcb3bff, which already opened a file in
+pieces and still read all of it after a save:
+
+| Case                                                                       | Before                            | After                             |
+| -------------------------------------------------------------------------- | --------------------------------- | --------------------------------- |
+| Save of 105.2 MB into a real file (the private file system of the browser) | 2.0–2.1 s, stop 1.36 s, 2,424 MiB | 0.54–0.58 s, stop 0.13 s, 858 MiB |
+| The same with 420.7 MB                                                     | 8.6–8.9 s, stop 5.3 s, 6,537 MiB  | 1.9–2.4 s, stop 0.52 s, 2,624 MiB |
+| Save after Replace All changed 200,000 cells of 105.2 MB                   | 2.9–3.1 s, stop 3.05 s            | 2.7 s, stop 1.42 s                |
+| Save after a row was deleted from 32.0 MB                                  | 1.8–2.0 s                         | 0.72–0.75 s                       |
+
+What still stops the page is putting the bytes of the new file together and, with
+very many changed cells, writing their values. Not measured: other browsers and
+systems, a file on a slow or shared disk, and real data.
 
 ## Limits and assumptions
 

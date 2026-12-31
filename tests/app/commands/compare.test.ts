@@ -205,6 +205,25 @@ describe('opening a compared file', () => {
     await commands.compare.showFile(comparison, 'right', null);
     expect(state.tabs).toHaveLength(1);
   });
+
+  it('takes no other file for one that was not opened', async () => {
+    const { state, commands, ui } = setup();
+    const other = inTab(state, 'other.csv', 'x\n').tab;
+    await commands.compare.compareDropped([dropped('a.csv', 'a\n'), dropped('b.csv', 'b\n')], [null, null]);
+    const comparison = state.comparisons.active!;
+    vi.stubGlobal('navigator', { deviceMemory: 0.5 });
+    vi.mocked(ui.confirmLargeOpen).mockResolvedValueOnce('cancel');
+    await commands.compare.showFile(comparison, 'right', 0);
+    expect(state.tabs).toEqual([other]);
+    expect(comparison.right).toMatchObject({ tab: null, loaded: { file: { name: 'b.csv' } } });
+
+    // Turned to another file while this one was opened.
+    vi.mocked(ui.confirmLargeOpen).mockResolvedValueOnce('open');
+    state.subscribe((event) => event === 'tabs' && state.activateTab(other!.id));
+    await commands.compare.showFile(comparison, 'right', 0);
+    expect(comparison.right.tab?.name).toBe('b.csv');
+    vi.unstubAllGlobals();
+  });
 });
 
 describe('what a file holds', () => {

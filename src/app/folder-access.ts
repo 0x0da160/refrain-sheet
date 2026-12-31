@@ -7,6 +7,7 @@
  * System Access API's folder picker (Chrome, Edge) can do this; elsewhere
  * files are picked one by one and the results are downloaded.
  */
+import { replaceContent } from './file-access';
 
 /** A file or folder in a folder (the part of `FileSystemHandle` used here). */
 interface FolderEntry {
@@ -99,8 +100,6 @@ export async function writeNewFile(
     }
   }
   const handle = await folder.getFileHandle(name, { create: true });
-  const writable = await handle.createWritable();
-  await writable.write(bytes.slice());
-  await writable.close();
+  await replaceContent(handle, bytes);
   return 'written';
 }

@@ -178,9 +178,33 @@ function openPickerTypes(accept: string): Array<{ accept: Record<string, string[
  * when available (so saves can overwrite the original file); otherwise falls
  * back to a hidden <input type="file"> element. The configured size limit is
  * enforced before any file's bytes are read into memory. `accept` narrows
- * both choosers' file types (default: every type the app opens).
+ * both choosers' file types (default: every type the app opens). A file that
+ * cannot be read is told to `onUnreadable`, and the others are still given;
+ * without it, there are none.
  */
-export async function pickFiles(doc: Document, maxSize: number, accept?: string): Promise<OpenedFile[]> {
+export async function pickFiles(
+  doc: Document,
+  maxSize: number,
+  accept?: string,
+  onUnreadable?: (name: string, err: unknown) => void,
+): Promise<OpenedFile[]> {
+  const readAll = async (
+    names: string[],
+    read: (i: number) => Promise<OpenedFile>,
+  ): Promise<OpenedFile[]> => {
+    const out: OpenedFile[] = [];
+    for (const [i, name] of names.entries()) {
+      try {
+        out.push(await read(i));
+      } catch (err) {
+        if (!onUnreadable) {
+          throw err;
+        }
+        onUnreadable(name, err);
+      }
+    }
+    return out;
+  };
   const picker = (globalThis as FilePickerCapableWindow).showOpenFilePicker;
   if (typeof picker === 'function') {
     const types = openPickerTypes(accept ?? openableAccept());
@@ -195,11 +219,8 @@ export async function pickFiles(doc: Document, maxSize: number, accept?: string)
       }
       throw err;
     }
-    const out: OpenedFile[] = [];
-    for (const handle of handles) {
-      out.push(await readFileObject(await handle.getFile(), handle, maxSize));
-    }
-    return out;
+    const names = handles.map(({ name }) => name);
+    return readAll(names, async (i) => readFileObject(await handles[i].getFile(), handles[i], maxSize));
   }
   return new Promise((resolve, reject) => {
     const input = doc.createElement('input');
@@ -210,7 +231,8 @@ export async function pickFiles(doc: Document, maxSize: number, accept?: string)
     input.addEventListener('change', () => {
       const files = Array.from(input.files ?? []);
       input.remove();
-      Promise.all(files.map((f) => readFileObject(f, null, maxSize))).then(resolve, reject);
+      const names = files.map(({ name }) => name);
+      readAll(names, (i) => readFileObject(files[i], null, maxSize)).then(resolve, reject);
     });
     input.addEventListener('cancel', () => {
       input.remove();
@@ -293,22 +315,35 @@ export function isWritable(handle: FileSystemFileHandle | null): handle is FileS
   return handle !== null && typeof handle.createWritable === 'function';
 }
 
+/** How much of a file is handed to the browser at once. */
+const WRITE_PART_BYTES = 8 * 1024 * 1024;
+
 /**
  * Make `bytes` all that the file of `handle` holds. The browser writes them to
  * a file beside it, which takes its place once it is complete, so that a write
- * that fails leaves the file as it was. Resolves to null once they are
- * written, or to why they are not.
+ * that fails leaves the file as it was.
  */
+export async function replaceContent(handle: FileSystemFileHandle, bytes: Uint8Array): Promise<void> {
+  // One copy of a part, used for all of them: a copy of each would take the memory of the whole file once more.
+  const part = new Uint8Array(Math.min(bytes.length, WRITE_PART_BYTES));
+  const writable = await handle.createWritable();
+  let at = 0;
+  do {
+    const next = bytes.subarray(at, at + WRITE_PART_BYTES);
+    part.set(next);
+    await writable.write(part.subarray(0, next.length));
+    at += WRITE_PART_BYTES;
+  } while (at < bytes.length);
+  await writable.close();
+}
+
+/** {@link replaceContent}, which resolves to null once `bytes` are written, or to why they are not. */
 export async function writeThrough(
   handle: FileSystemFileHandle,
   bytes: Uint8Array,
 ): Promise<WriteFailure | null> {
   try {
-    // Copied before the file is opened: when there is no memory for it, nothing was begun.
-    const copy = bytes.slice();
-    const writable = await handle.createWritable();
-    await writable.write(copy);
-    await writable.close();
+    await replaceContent(handle, bytes);
     return null;
   } catch (err) {
     return failureOf(err, 'unknown');

@@ -7,6 +7,7 @@ import { forEachIndexSliced } from '../../core/scheduler';
 import { RsfDocument, RSF_EXTENSION } from '../../core/rsf/document';
 import type { EncodingId } from '../../core/csv/encoding';
 import type { LosslessDocument } from '../../core/csv/lossless-document';
+import type { TableAfterSave } from '../../core/csv/saved-document';
 import { KEEP_SAVE_OPTIONS, type SaveOptions } from '../../core/csv/serializer';
 import type { AppState, Tab } from '../state';
 import { defaultSheetName } from '../state/defaults';
@@ -56,6 +57,8 @@ export class FileIoCommands {
     readonly dom: Document,
     readonly gridActions: () => Pick<GridActionsPort, 'autoFitAllColumns' | 'commitTyping'> | null,
     private readonly objectImages: () => { toPng: ToPng } | null,
+    /** Saves a tab to where it came from, which may be Google Drive, as File > Save does. */
+    readonly saveTab: (tab: Tab) => Promise<boolean>,
   ) {
     this.opening = new FileOpening(this);
     this.exporting = new FileExporting(this);
@@ -179,17 +182,23 @@ export class FileIoCommands {
     tab: Tab,
     doc: LosslessDocument,
     options: SaveOptions,
-  ): (encoded: EncodedTable) => Pick<SavedContent, 'goOn' | 'goOnEdited'> {
+  ): (encoded: EncodedTable) => Required<Pick<SavedContent, 'prepare' | 'goOn' | 'goOnEdited'>> {
     const done = [...tab.history.entries];
-    return ({ written, reread }) => ({
-      goOn: (isRewritten) =>
-        this.state.tableSaved(tab, reread(null), isRewritten ? editsToSave(written, options) : null),
-      goOnEdited: () => {
-        // Rows or columns inserted into a new table make another document, which nothing leads to from the file.
-        const next = tab.doc === doc ? reread(doc) : null;
-        return next?.goesOn ? () => this.state.tableSaved(tab, next, null, done) : null;
-      },
-    });
+    return ({ written, reread }) => {
+      let afterSave: TableAfterSave;
+      return {
+        prepare: async () => {
+          afterSave = await reread();
+        },
+        goOn: (isRewritten) =>
+          this.state.tableSaved(tab, afterSave(null), isRewritten ? editsToSave(written, options) : null),
+        goOnEdited: () => {
+          // Rows or columns inserted into a new table make another document, which nothing leads to from the file.
+          const next = tab.doc === doc ? afterSave(doc) : null;
+          return next?.goesOn ? () => this.state.tableSaved(tab, next, null, done) : null;
+        },
+      };
+    };
   }
 
   /**
@@ -507,16 +516,12 @@ export class FileIoCommands {
       },
       {
         onProgress: (done, total) =>
-          showProgress(
-            this.ui,
-            label,
-            done,
-            total,
-            t('loading.rowsOf', {
+          showProgress(this.ui, label, done, total, {
+            detail: t('loading.rowsOf', {
               done: done.toLocaleString('en-US'),
               total: total.toLocaleString('en-US'),
             }),
-          ),
+          }),
         shouldStop: () => tab.doc !== doc,
       },
     );

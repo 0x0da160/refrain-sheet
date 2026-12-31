@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** Long work that can pause: done at once, or in slices with the browser's turn between them. */
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { asPart, runAtOnce, runInSlices, type PacedWork } from '../../src/core/paced-work';
+import { asPart, runAtOnce, runInSlices, stoppable, type PacedWork } from '../../src/core/paced-work';
 
 /** Work whose result is what was done so far, step by step. */
 function* count(steps: number, seen: number[] = []): PacedWork<number[]> {
@@ -67,6 +67,19 @@ describe('work that can pause', () => {
     };
     expect(() => runAtOnce(work())).toThrow('too large');
     await expect(runInSlices(work())).rejects.toThrow('too large');
+  });
+
+  it('ends without a result once it is stopped, and only then', async () => {
+    eachLookEndsTheSlice();
+    const seen: number[] = [];
+    let isStopped = false;
+    const work = stoppable(count(6, seen), () => isStopped);
+    const stopped = runInSlices(work, (done) => {
+      isStopped = done >= 0.5;
+    });
+    expect(await stopped).toBeNull();
+    expect(seen).toEqual([0, 1, 2]);
+    expect(runAtOnce(stoppable(count(3), () => false))).toEqual([0, 1, 2]);
   });
 
   it('counts as its part of a larger work', () => {

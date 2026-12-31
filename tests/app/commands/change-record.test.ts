@@ -87,6 +87,20 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+describe('Check Import in the list of edited cells', () => {
+  it('opens its panel, which checks the file as it is now, and saves nothing', async () => {
+    const { disk, state, commands, tab } = await openEdited(utf8('id,name\n1,Ito\n'), {
+      reviewCsvChanges: vi.fn(async () => ({ kind: 'check' as const })),
+    });
+    const openImportCheck = vi.fn();
+    commands.panelActions = { openImportCheck } as unknown as Commands['panelActions'];
+    state.editCell(tab, 1, 1, 'Sato');
+    await commands.run('file.reviewChanges');
+    expect(openImportCheck).toHaveBeenCalledWith('again');
+    expect(disk.text).toBe('id,name\n1,Ito\n');
+  });
+});
+
 describe('Save and Make Change Record…', () => {
   it('saves the file, then offers the record of that save', async () => {
     const bytes = utf8('id,name\r\n1, Yamada \r\n2,Sato\r\n3,Ito\r\n');

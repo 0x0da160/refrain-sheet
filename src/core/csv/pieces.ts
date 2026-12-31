@@ -1,16 +1,18 @@
 // SPDX-License-Identifier: MIT
 /**
- * The index of a large file, made from pieces of the file.
+ * Reading a table piece by piece.
  *
  * To hand the engine a whole file has two costs that grow with it: nothing
  * else runs until it is read, and the memory of the WASM core, which it never
- * gives back, becomes several times the file. So a file over
- * {@link PIECE_BYTES} is read piece by piece, and the parts are put together
- * into the index the engine gives for the whole file.
+ * gives back, becomes several times the file. So a table is read in pieces of
+ * about {@link PIECE_BYTES}, of which its index is made (`table-index.ts`).
  *
  * A piece can end anywhere: in a quoted value, in a character, between a CR
  * and its LF. Only its last record can read differently for that, so that one
  * is left out, and the next piece starts where it starts.
+ *
+ * A save mostly changes a few cells. Of what it wrote, only the pieces that
+ * have one of them are read again ({@link readAgain}).
  */
 import {
   DIAG_INCONSISTENT_FIELD_COUNT,
@@ -20,187 +22,216 @@ import {
   type DelimiterId,
   type ParsedIndex,
 } from './byte-csv-parser';
+import { decodesCleanly, type EncodingId } from './encoding';
 import { getCsvEngine } from './engine';
+import { TableIndex, type Piece } from './table-index';
 import type { PacedWork } from '../paced-work';
 
-/** How much of a file is read at once. */
+/** How much of a table is read at once. */
 const PIECE_BYTES = 2 * 1024 * 1024;
 
-/** Positions in a field of the index; what follows them are its flags. */
-const FIELD_POSITIONS = 6;
-/** Positions in a record of the index; its first field and its number of fields follow. */
-const RECORD_POSITIONS = 4;
+/**
+ * How much larger than that the last piece may be. Without it, every save that
+ * makes a full piece a little longer would leave one more piece of a few bytes.
+ */
+const LAST_PIECE = 1.5;
 
 const CR = 0x0d;
+const LF = 0x0a;
 
-/** Room for `expected` numbers, or for the `needed` ones when there is no memory for more. */
-function emptyList(needed: number, expected: number): Uint32Array<ArrayBuffer> {
-  try {
-    return new Uint32Array(Math.max(needed, Math.ceil(expected)));
-  } catch {
-    return new Uint32Array(needed);
-  }
+/** The first `length` numbers of `list`: in memory of their own when it holds many more, which would be kept with them. */
+function firstOf(list: Uint32Array, length: number): Uint32Array {
+  return length < list.length * 0.9 ? list.slice(0, length) : list.subarray(0, length);
 }
 
-/** A list of numbers that grows. */
-class Numbers {
-  private values = new Uint32Array(0);
-  length = 0;
-
-  /** Room for `count` more numbers, to be written from {@link length} on. When it has to grow, it takes `expected` in all. */
-  room(count: number, expected: number): Uint32Array {
-    const needed = this.length + count;
-    if (needed > this.values.length) {
-      const next = emptyList(needed, Math.max(expected, this.values.length * 1.25));
-      next.set(this.values.subarray(0, this.length));
-      this.values = next;
+/** What the engine found wrong in the first `count` records, but for how many fields they have. */
+function problemsIn({ diagnostics }: ParsedIndex, count: number): Uint32Array {
+  const kept: number[] = [];
+  for (let i = 0; i < diagnostics.length; i += DIAG_STRIDE) {
+    if (diagnostics[i] <= count && diagnostics[i + 2] !== DIAG_INCONSISTENT_FIELD_COUNT) {
+      kept.push(...diagnostics.subarray(i, i + DIAG_STRIDE));
     }
-    return this.values;
   }
-
-  all(): Uint32Array {
-    return this.values.subarray(0, this.length);
-  }
+  return Uint32Array.from(kept);
 }
 
-/** The index of a whole file, while its pieces are read. */
-class IndexInParts {
-  private readonly records = new Numbers();
-  private readonly fields = new Numbers();
-  private readonly diagnostics = new Numbers();
-  private readonly lineEndings = { crlf: 0, lf: 0, cr: 0 };
-  private bomLength = 0;
-
-  constructor(private readonly bytes: Uint8Array) {}
-
-  /** Take the first `count` records of `piece`, which was read from `at` on and is needed up to `next`. */
-  add(piece: ParsedIndex, count: number, at: number, next: number): void {
-    const recordsBefore = this.records.length / RECORD_STRIDE;
-    const fieldsBefore = this.fields.length / FIELD_STRIDE;
-    const isAll = count * RECORD_STRIDE === piece.records.length;
-    const fieldCount = isAll
-      ? piece.fields.length / FIELD_STRIDE
-      : piece.records[count * RECORD_STRIDE + RECORD_POSITIONS];
-    // As many as there would be if the rest of the file were like this, and a little more.
-    const inAll = (list: Numbers, added: number): number =>
-      ((list.length + added) / next) * this.bytes.length * 1.05;
-
-    const recordNumbers = count * RECORD_STRIDE;
-    const records = this.records.room(recordNumbers, inAll(this.records, recordNumbers));
-    for (let from = 0, to = this.records.length; from < recordNumbers; from += RECORD_STRIDE) {
-      for (let i = 0; i < RECORD_POSITIONS; i++) {
-        records[to++] = piece.records[from + i] + at;
-      }
-      records[to++] = piece.records[from + RECORD_POSITIONS] + fieldsBefore;
-      records[to++] = piece.records[from + RECORD_POSITIONS + 1];
-    }
-    this.records.length += recordNumbers;
-
-    const fieldNumbers = fieldCount * FIELD_STRIDE;
-    const fields = this.fields.room(fieldNumbers, inAll(this.fields, fieldNumbers));
-    for (let from = 0, to = this.fields.length; from < fieldNumbers; from += FIELD_STRIDE) {
-      for (let i = 0; i < FIELD_POSITIONS; i++) {
-        fields[to++] = piece.fields[from + i] + at;
-      }
-      fields[to++] = piece.fields[from + FIELD_POSITIONS];
-    }
-    this.fields.length += fieldNumbers;
-
-    this.addDiagnostics(piece.diagnostics, count, recordsBefore);
-    this.addLineEndings(piece, count, at);
-    if (at === 0) {
-      this.bomLength = piece.bomLength;
+/** How the first `count` records end, of the ones the engine `read` in `bytes`. It counted the one after them too. */
+function lineEndingsIn(read: ParsedIndex, count: number, bytes: Uint8Array): ParsedIndex['lineEndings'] {
+  const found = { ...read.lineEndings };
+  if (count * RECORD_STRIDE < read.records.length) {
+    const [termStart, termEnd] = read.records.subarray(count * RECORD_STRIDE + 2);
+    if (termEnd - termStart === 2) {
+      found.crlf -= 1;
+    } else if (termEnd > termStart) {
+      found[bytes[termStart] === CR ? 'cr' : 'lf'] -= 1;
     }
   }
-
-  private addDiagnostics(found: Uint32Array, count: number, recordsBefore: number): void {
-    for (let i = 0; i < found.length; i += DIAG_STRIDE) {
-      const row = found[i];
-      const type = found[i + 2];
-      // The number of fields is compared with the first record of the file, not of the piece (`finish`).
-      if (row <= count && type !== DIAG_INCONSISTENT_FIELD_COUNT) {
-        this.addDiagnostic(row + recordsBefore, found[i + 1], type, found[i + 3], found[i + 4]);
-      }
-    }
-  }
-
-  private addDiagnostic(row: number, column: number, type: number, expected: number, actual: number): void {
-    const diagnostics = this.diagnostics.room(DIAG_STRIDE, this.diagnostics.length * 2);
-    let to = this.diagnostics.length;
-    diagnostics[to++] = row;
-    diagnostics[to++] = column;
-    diagnostics[to++] = type;
-    diagnostics[to++] = expected;
-    diagnostics[to++] = actual;
-    this.diagnostics.length = to;
-  }
-
-  private addLineEndings(piece: ParsedIndex, count: number, at: number): void {
-    const { crlf, lf, cr } = piece.lineEndings;
-    this.lineEndings.crlf += crlf;
-    this.lineEndings.lf += lf;
-    this.lineEndings.cr += cr;
-    if (count * RECORD_STRIDE < piece.records.length) {
-      // The engine counted the ending of the record that is left out too.
-      const [termStart, termEnd] = piece.records.subarray(count * RECORD_STRIDE + 2);
-      if (termEnd - termStart === 2) {
-        this.lineEndings.crlf -= 1;
-      } else if (termEnd > termStart) {
-        this.lineEndings[this.bytes[at + termStart] === CR ? 'cr' : 'lf'] -= 1;
-      }
-    }
-  }
-
-  finish(): ParsedIndex {
-    const records = this.records.all();
-    const expected = records[RECORD_STRIDE - 1];
-    for (let i = RECORD_STRIDE; i < records.length; i += RECORD_STRIDE) {
-      const actual = records[i + RECORD_STRIDE - 1];
-      if (actual !== expected) {
-        this.addDiagnostic(i / RECORD_STRIDE + 1, 1, DIAG_INCONSISTENT_FIELD_COUNT, expected, actual);
-      }
-    }
-    const last = records.length - RECORD_STRIDE;
-    return {
-      records,
-      fields: this.fields.all(),
-      diagnostics: this.diagnostics.all(),
-      lineEndings: this.lineEndings,
-      hasFinalNewline: last >= 0 && records[last + 2] < records[last + 3],
-      bomLength: this.bomLength,
-    };
-  }
+  return found;
 }
 
-/** The index the engine gives for `bytes`, whose work can pause between pieces of `pieceBytes`. */
-export function* readIndex(
+/** The piece of the first `count` records, of the ones the engine `read` in `bytes`. */
+function pieceOf(
+  read: ParsedIndex,
+  count: number,
   bytes: Uint8Array,
-  delimiter: DelimiterId,
-  treatUtf8Bom: boolean,
-  pieceBytes = PIECE_BYTES,
-): PacedWork<ParsedIndex> {
-  const engine = getCsvEngine();
-  if (bytes.length <= pieceBytes) {
-    return engine.parseIndex(bytes, delimiter, treatUtf8Bom);
+  encoding: EncodingId,
+  isClean?: true,
+): Piece {
+  const numbers = count * RECORD_STRIDE;
+  const isAll = numbers === read.records.length;
+  const length = isAll ? bytes.length : read.records[numbers];
+  const records = firstOf(read.records, numbers);
+  let fewestFields = Infinity;
+  let mostFields = 0;
+  for (let i = RECORD_STRIDE - 1; i < numbers; i += RECORD_STRIDE) {
+    fewestFields = Math.min(fewestFields, records[i]);
+    mostFields = Math.max(mostFields, records[i]);
   }
-  const index = new IndexInParts(bytes);
-  let at = 0;
+  return {
+    length,
+    records,
+    fields: isAll ? read.fields : firstOf(read.fields, read.records[numbers + 4] * FIELD_STRIDE),
+    lineEndings: lineEndingsIn(read, count, bytes),
+    bomLength: read.bomLength,
+    problems: problemsIn(read, count),
+    fewestFields,
+    mostFields,
+    isClean: isClean ?? decodesCleanly(bytes.subarray(0, length), encoding),
+  };
+}
+
+/** How a table is read. */
+interface Reading {
+  delimiter: DelimiterId;
+  encoding: EncodingId;
+  /** How much is read at once. */
+  pieceBytes?: number;
+  /** Given when it is known already that all of it can be decoded. */
+  isClean?: true;
+}
+
+/** The pieces of `bytes` from `from`, where a record starts, to `to`. The work can pause between them. */
+function* readPieces(
+  bytes: Uint8Array,
+  from: number,
+  to: number,
+  { delimiter, encoding, pieceBytes = PIECE_BYTES, isClean }: Reading,
+): PacedWork<Piece[]> {
+  const engine = getCsvEngine();
+  const pieces: Piece[] = [];
+  let at = from;
   let size = pieceBytes;
-  while (at < bytes.length) {
-    const end = Math.min(at + size, bytes.length);
-    const isLast = end === bytes.length;
-    const piece = engine.parseIndex(bytes.subarray(at, end), delimiter, at === 0 && treatUtf8Bom);
-    const count = piece.records.length / RECORD_STRIDE - (isLast ? 0 : 1);
+  do {
+    const isLast = at + size * LAST_PIECE >= to;
+    const stretch = bytes.subarray(at, isLast ? to : at + size);
+    const read = engine.parseIndex(stretch, delimiter, at === 0 && encoding === 'utf-8');
+    const count = read.records.length / RECORD_STRIDE - (isLast ? 0 : 1);
     if (count > 0 || isLast) {
-      const next = isLast ? end : at + piece.records[count * RECORD_STRIDE];
-      index.add(piece, count, at, next);
-      at = next;
+      const piece = pieceOf(read, count, stretch, encoding, isClean);
+      pieces.push(piece);
+      at += piece.length;
       size = pieceBytes;
     } else {
       // One record is longer than the piece.
       size *= 2;
     }
-    yield at / bytes.length;
+    if (at < bytes.length) {
+      yield at / bytes.length;
+    }
+  } while (at < to);
+  return pieces;
+}
+
+/** The index of the table in `bytes`. The work can pause between pieces. */
+export function* readIndex(bytes: Uint8Array, how: Reading): PacedWork<TableIndex> {
+  const pieces = yield* readPieces(bytes, 0, bytes.length, how);
+  return new TableIndex(bytes, how.delimiter, how.encoding, pieces);
+}
+
+/** The parts of a table that a save replaced, in the order they stand in it. */
+export interface ReplacedParts {
+  /** Where each started and ended: two numbers for each. */
+  readonly ranges: Uint32Array;
+  /** How long what stands there now is. */
+  readonly lengths: Uint32Array;
+}
+
+/**
+ * The index of `bytes`, which are the ones of `before` with only `parts`
+ * replaced. The pieces without any of them are taken over, and the others are
+ * read again. The work can pause between pieces.
+ */
+export function* readAgain(
+  before: TableIndex,
+  parts: ReplacedParts,
+  bytes: Uint8Array,
+  pieceBytes?: number,
+): PacedWork<TableIndex> {
+  const { delimiter, encoding } = before;
+  const how = { delimiter, encoding, pieceBytes };
+  const pieces = yield* piecesAgain(before.pieces, parts, bytes, how);
+  return pieces === null ? yield* readIndex(bytes, how) : new TableIndex(bytes, delimiter, encoding, pieces);
+}
+
+/**
+ * The pieces of `bytes`, of which `before` were the ones until `parts` were
+ * replaced. Null when all of it has to be read: what was replaced does not end
+ * with its record, or is one line ending with what follows it.
+ */
+function* piecesAgain(
+  before: readonly Piece[],
+  { ranges, lengths }: ReplacedParts,
+  bytes: Uint8Array,
+  how: Reading,
+): PacedWork<Piece[] | null> {
+  const pieces: Piece[] = [];
+  /** How far `pieces` reach. */
+  let covered = 0;
+  /** Where a piece started, and how much further on it stands now. */
+  let start = 0;
+  let shift = 0;
+  /** The next part, and how far the ones before it reach. */
+  let part = 0;
+  let replacedTo = 0;
+  for (const [i, piece] of before.entries()) {
+    const end = start + piece.length;
+    const now = start + shift;
+    // Only the first piece was read as one that may have a byte-order mark.
+    let isSame = replacedTo <= start && (i === 0) === (now === 0);
+    for (; part < lengths.length && (ranges[part * 2] < end || i === before.length - 1); part++) {
+      isSame = false;
+      replacedTo = ranges[part * 2 + 1];
+      shift += lengths[part] - (replacedTo - ranges[part * 2]);
+    }
+    if (isSame) {
+      if (now > covered) {
+        pieces.push(...(yield* readPieces(bytes, covered, now, how)));
+        if (!endsRecord(pieces[pieces.length - 1])) {
+          return null;
+        }
+      }
+      pieces.push(piece);
+      covered = now + piece.length;
+    }
+    start = end;
   }
-  return index.finish();
+  if (covered < bytes.length || pieces.length === 0) {
+    pieces.push(...(yield* readPieces(bytes, covered, bytes.length, how)));
+  }
+  return meetInLineEnding(pieces, bytes) ? null : pieces;
+}
+
+/** Whether a line ending ends the last record of `piece`. */
+function endsRecord({ records }: Piece): boolean {
+  const last = records.length - RECORD_STRIDE;
+  return last >= 0 && records[last + 2] < records[last + 3];
+}
+
+/** Whether one of `pieces` ends in a CR and the next one starts with an LF: together, they are one line ending. */
+function meetInLineEnding(pieces: readonly Piece[], bytes: Uint8Array): boolean {
+  let end = 0;
+  return pieces.some(({ length }) => {
+    end += length;
+    return bytes[end - 1] === CR && bytes[end] === LF;
+  });
 }

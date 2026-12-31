@@ -52,12 +52,15 @@ export function fieldValue(
 }
 
 /**
- * All there is to know of one field. A file that decodes cleanly as a whole
- * has no undecodable field, so the per-field strict decode only runs for the
- * rare file that does contain undecodable bytes (`hasUndecodable`).
+ * All there is to know of one field. `bytes` are the ones the positions in
+ * `fields` count in; they start at `offset` in the table, where the positions
+ * given here count from. Bytes that decode cleanly as a whole have no
+ * undecodable field, so the per-field strict decode only runs in the rare
+ * ones that do not (`hasUndecodable`).
  */
 export function fieldNode(
   bytes: Uint8Array,
+  offset: number,
   fields: ParsedIndex['fields'],
   fieldIndex: number,
   encoding: EncodingId,
@@ -86,13 +89,13 @@ export function fieldNode(
     );
   };
   return {
-    start,
-    end,
+    start: offset + start,
+    end: offset + end,
     quoted,
-    contentStart,
-    contentEnd,
-    prefixEnd,
-    suffixStart,
+    contentStart: offset + contentStart,
+    contentEnd: offset + contentEnd,
+    prefixEnd: offset + prefixEnd,
+    suffixStart: offset + suffixStart,
     value: fieldValue(bytes, fields, fieldIndex, encoding),
     hasUndecodable: hasUndecodable && isUndecodable(),
     malformed,

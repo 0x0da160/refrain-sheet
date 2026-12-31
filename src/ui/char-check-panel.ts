@@ -356,17 +356,23 @@ export class CharCheckPanel {
       ref,
       content: lines.join('\n'),
       label: t('panel.checkChars.jumpTo', { cell: ref, kinds }),
-      onOpen: () => this.reveal(cell),
+      onOpen: (isPressed) => this.reveal(cell, isPressed),
     });
   }
 
-  /** Select and show the cell: a view change only, never pushed onto the undo history. */
-  private reveal(cell: CharIssueCell): void {
+  /**
+   * Select and show the cell: a view change only, never pushed onto the undo history. What is typed after a
+   * press goes into the cell; after a key, the keyboard stays on the list, to go on to the next one.
+   */
+  private reveal(cell: CharIssueCell, isPressed: boolean): void {
     const tab = this.state.activeTab;
     if (!tab || tab.doc !== this.shown?.doc) {
       return;
     }
     this.grid.reveal(cell.row, cell.col);
+    if (isPressed) {
+      this.grid.focusGridSilently();
+    }
   }
 }
 

@@ -85,7 +85,7 @@ editing, find/replace, and dialogs. Concretely:
   column is: a cell in it, Sort…, Descending, Apply. **Filter**'s value
   list is disabled while "Show all values" is ticked; unticking it puts the
   value checkboxes and Select All / Deselect All in the Tab order.
-- The twelve tasks of [task-measurements.md](task-measurements.md) were
+- The first twelve tasks of [task-measurements.md](task-measurements.md) were
   all done with the keyboard alone on 2026-12-08 (Search Actions for
   commands, Tab within panels), with the tasks' own checks.
 - Formula and Function Help and Keyboard Shortcuts are searchable,
@@ -144,8 +144,11 @@ box under 28 px (and reading the toolbar's `::before` as its hit area).
 - The **busy/loading indicator** uses `role="status"`, `aria-live="polite"`,
   and `aria-busy`, with a localized operation label (opening/parsing a
   file, converting CSV to RSF, saving/compressing `.rsf`, exporting to CSV,
-  Replace All). Selection statistics for a huge selection show the same
-  `role="status"` "Calculating…" pattern while a background scan runs (see
+  Replace All). Work that can be stopped has a Cancel button on it, and Escape
+  does the same unless a dialog, a menu or the cell being typed in takes the
+  key. The button stays the same one while the percentage changes, so the
+  keyboard can stay on it. Selection statistics for a huge selection show the
+  same `role="status"` "Calculating…" pattern while a background scan runs (see
   [../architecture/system-overview.md](../architecture/system-overview.md)'s
   "Long-running operations" section for the mechanism behind this).
 - The **formula autocomplete listbox** carries ARIA labels, and the

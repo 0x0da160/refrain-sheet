@@ -2,11 +2,12 @@
 /**
  * The structural warnings of a `LosslessDocument`: malformed quoting, and
  * rows whose number of fields differs from the table's first row. They are
- * made from the parse index when first asked for, and describe the file as
+ * made from the index of the table when first asked for, and describe the file as
  * opened or last saved; warnings in rows that do not show are left out.
  */
-import { RECORD_STRIDE, materializeDiagnostics, type Diagnostic, type ParsedIndex } from './byte-csv-parser';
+import type { Diagnostic } from './byte-csv-parser';
 import type { RowOverlay } from './row-overlay';
+import type { TableIndex } from './table-index';
 
 export class TableProblems {
   private allCache: Diagnostic[] | null = null;
@@ -19,7 +20,7 @@ export class TableProblems {
    * not in the file.
    */
   constructor(
-    private readonly index: ParsedIndex,
+    private readonly index: TableIndex,
     private readonly rows: RowOverlay,
     private readonly first: number,
   ) {}
@@ -37,9 +38,9 @@ export class TableProblems {
     return this.shownCache;
   }
 
-  /** How many there are, without making them while every row shows and the engine's count holds. */
+  /** How many there are, without making them while every row shows and is measured against the first one. */
   get count(): number {
-    return !this.rows.hidesAny && this.first === 0 ? this.index.diagnostics.length / 5 : this.shown.length;
+    return !this.rows.hidesAny && this.first === 0 ? this.index.problemCount : this.shown.length;
   }
 
   /** The warnings of one field. */
@@ -70,39 +71,30 @@ export class TableProblems {
     return row < 0 ? {} : { reference: row + 1 };
   }
 
+  /** All of them, in the order of the engine: the field counts come after every other warning. */
   private all(): Diagnostic[] {
-    if (!this.allCache) {
-      const parsed = materializeDiagnostics(this.index);
-      // The engines count every row against record 0. When the table starts
-      // further down, count its rows against its own first row instead, and
-      // the rows above it against nothing. The engines report field counts
-      // after every other warning, so the order holds.
-      this.allCache =
-        this.first === 0
-          ? parsed
-          : [...parsed.filter((d) => d.type !== 'inconsistent-field-count'), ...this.fieldCounts()];
-    }
+    this.allCache ??= [...this.index.fieldProblems(), ...this.fieldCounts()];
     return this.allCache;
   }
 
-  /** Field-count mismatches against the table's first row. */
+  /**
+   * Field-count mismatches against the table's first row. The rows above it
+   * are measured against nothing, and it is named where it is not the row that
+   * a warning without a name is about.
+   */
   private fieldCounts(): Diagnostic[] {
     const { index, first } = this;
-    const expected = index.records[first * RECORD_STRIDE + 5];
     const out: Diagnostic[] = [];
-    for (let record = first + 1; record < this.rows.recordCount; record++) {
-      const actual = index.records[record * RECORD_STRIDE + 5];
-      if (actual !== expected) {
-        out.push({
-          row: record + 1,
-          column: 1,
-          type: 'inconsistent-field-count',
-          expected,
-          actual,
-          reference: first + 1,
-        });
-      }
-    }
+    index.eachOfOtherLength(first, (record, actual) => {
+      out.push({
+        row: record + 1,
+        column: 1,
+        type: 'inconsistent-field-count',
+        expected: index.fieldCount(first),
+        actual,
+        ...(first > 0 && { reference: first + 1 }),
+      });
+    });
     return out;
   }
 }

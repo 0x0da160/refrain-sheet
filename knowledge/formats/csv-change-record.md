@@ -27,8 +27,9 @@ the file before or the file after.
    for the file before and after, its SHA-256, size, encoding, BOM, line endings and
    number of rows, and what these were worked out from (decision 11); each edited
    cell (row, column, heading, value before and after); each deleted row; the steps
-   run since the file was opened; the Check Import result, when the panel showed one
-   for the file as saved; and an optional note.
+   run since the file was opened; the Check Import result for the file as saved, when
+   it was checked against a check sheet, also with the panel closed; and an optional
+   note.
 3. **Made only with the save it describes.** **Save and Make Change Record…** saves
    as File > Save does and then writes the record. The changes, the "before" hash
    and the "after" hash all come from what that save wrote, which it hands over, and

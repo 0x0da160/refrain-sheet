@@ -192,9 +192,9 @@ async function saveForRecord(deps: ChangeRecordDeps, tab: Tab): Promise<Recorded
 }
 
 /** The table a save wrote, as its file has it. The tab holds it, unless it was edited or saved again since. */
-function savedTable(tab: Tab, { bytes, reread }: EncodedTable): LosslessDocument {
+async function savedTable(tab: Tab, { bytes, reread }: EncodedTable): Promise<LosslessDocument> {
   const { doc } = tab;
-  return isCsv(doc) && doc.bytes === bytes && !doc.hasEdits ? doc : reread(null).doc;
+  return isCsv(doc) && doc.bytes === bytes && !doc.hasEdits ? doc : (await reread())(null).doc;
 }
 
 /** Save and Make Change Record… for `tab`, an edited CSV file that has been saved before. */
@@ -217,7 +217,7 @@ export async function makeChangeRecord(deps: ChangeRecordDeps, tab: Tab): Promis
     deps.ui.notify(t('changeRecord.nothingLeft', { name: tab.name }), 'info');
     return;
   }
-  const now = savedTable(tab, saved.table);
+  const now = await savedTable(tab, saved.table);
   const files = { before: await describeCsvFile(written), after: await describeCsvFile(now) };
   const record = recordOf(saved.name, written, files, work, options);
   const page = { ...record, cells: withSavedValues(record.cells, now) };

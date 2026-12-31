@@ -1,7 +1,7 @@
 ---
 type: ui-concept
 title: Task measurements
-description: The twelve representative tasks the UI plan measures, how `npm run ui:tasks` counts their steps, the menus and panels opened on the way and the time spent with a side panel open, the keystroke-level model behind the time estimate, and the values before the overhaul, after Phase 2 and after Phase 3, and the twelve at phone and tablet sizes in Phase 4 (2026-12). Time-sensitive — measure again before relying on the numbers.
+description: The twelve representative tasks the UI plan measures and the three of handing over a CSV file, how `npm run ui:tasks` counts their steps, the menus and panels opened on the way and the time spent with a side panel open, the keystroke-level model behind the time estimate, and the values before the overhaul, after Phase 2 and after Phase 3, the twelve at phone and tablet sizes in Phase 4, and the three before and after they were joined into one flow (2026-12). Time-sensitive — measure again before relying on the numbers.
 sources:
   - resource: ../../scripts/ui-check/tasks.mjs
   - resource: ../../scripts/ui-check/tasks-list.mjs
@@ -18,12 +18,12 @@ generated:
 # Task measurements
 
 The UI plan judges each phase by whether everyday work got easier, not by
-impressions. `npm run ui:tasks` performs twelve representative tasks in the
-built app and reports, for each one, how many steps a person takes, how many
-menus and panels they open on the way, about how long a practised person
-needs, and how fast the app answers each step. Its companion, the screen
-catalog (`npm run ui:catalog`, see the `verify-ui` skill), covers how the
-screens look; this page covers how the work goes.
+impressions. `npm run ui:tasks` performs twelve representative tasks, and three
+of handing over a CSV file, in the built app and reports, for each one, how many
+steps a person takes, how many menus and panels they open on the way, about how
+long a practised person needs, and how fast the app answers each step. Its
+companion, the screen catalog (`npm run ui:catalog`, see the `verify-ui` skill),
+covers how the screens look; this page covers how the work goes.
 
 ## The tasks
 
@@ -34,24 +34,32 @@ practised user who knows them is fast already; the plan measures for the
 person who does not. Every task ends with a check that reads the result back
 from the screen or from the saved file. A fast wrong path never counts.
 
-| Task                     | What it does                                                    | Check                                       |
-| ------------------------ | --------------------------------------------------------------- | ------------------------------------------- |
-| `open-edit-save`         | File > Open, pick a CSV, change one cell, start editing, save   | the saved bytes equal the original but one  |
-| `sort-descending`        | turn on the header filter buttons, sort a column descending     | the column reads largest first              |
-| `filter-by-value`        | header filter buttons, keep only one value, apply               | only that value is left                     |
-| `sum-row`                | type `=SUM(E2:E7)` under a column                               | the total                                   |
-| `long-formula`           | type a 36-character `IF` formula, then select it again          | the result and the formula bar              |
-| `color-and-borders`      | fill colour and all borders from the toolbar                    | the fill                                    |
-| `thousands-separator`    | Format > Numbers > Number                                       | `1,440.00`                                  |
-| `conditional-format`     | Format > Conditional formatting, "greater than 999", apply      | exactly the cells of 1,000 or more coloured |
-| `chart-with-title`       | Insert > Chart, then type a title in the panel                  | the chart shows the title                   |
-| `markdown-heading-table` | File > New > Markdown, Markdown mode, type a heading and table  | the visual page shows both                  |
-| `print-one-page`         | File > Print, then Print                                        | the preview says 1 page; print was asked    |
-| `phone-edit-save`        | `open-edit-save` at 390×844 with touch, menus behind the button | as `open-edit-save`                         |
+| Task                     | What it does                                                                       | Check                                           |
+| ------------------------ | ---------------------------------------------------------------------------------- | ----------------------------------------------- |
+| `open-edit-save`         | File > Open, pick a CSV, change one cell, start editing, save                      | the saved bytes equal the original but one      |
+| `sort-descending`        | turn on the header filter buttons, sort a column descending                        | the column reads largest first                  |
+| `filter-by-value`        | header filter buttons, keep only one value, apply                                  | only that value is left                         |
+| `sum-row`                | type `=SUM(E2:E7)` under a column                                                  | the total                                       |
+| `long-formula`           | type a 36-character `IF` formula, then select it again                             | the result and the formula bar                  |
+| `color-and-borders`      | fill colour and all borders from the toolbar                                       | the fill                                        |
+| `thousands-separator`    | Format > Numbers > Number                                                          | `1,440.00`                                      |
+| `conditional-format`     | Format > Conditional formatting, "greater than 999", apply                         | exactly the cells of 1,000 or more coloured     |
+| `chart-with-title`       | Insert > Chart, then type a title in the panel                                     | the chart shows the title                       |
+| `markdown-heading-table` | File > New > Markdown, Markdown mode, type a heading and table                     | the visual page shows both                      |
+| `print-one-page`         | File > Print, then Print                                                           | the preview says 1 page; print was asked        |
+| `phone-edit-save`        | `open-edit-save` at 390×844 with touch, menus behind the button                    | as `open-edit-save`                             |
+| `check-fix-save`         | open a CSV, check it against a check sheet, fix the value that breaks a rule, save | as `open-edit-save`                             |
+| `review-hand-over`       | see the changes and that the file keeps the rules, save it with a change record    | the record was saved and has the check's result |
+| `save-elsewhere`         | save under another name after the file could not be overwritten                    | the new file has the edited content             |
 
 When the UI changes, the task's `run` in `scripts/ui-check/tasks-list.mjs` is
 rewritten to the new shortest way a person finds, never to a path the UI does
 not show. That is how a phase's effect shows up in the numbers.
+
+A task can start in the middle of the work: `setup` brings the app there, and
+its steps are not counted. `review-hand-over` starts with a file that was
+checked, had the panel closed and was changed since; `save-elsewhere` with an
+edited file that a stand-in for the disk refuses to take.
 
 ## What is measured
 
@@ -274,3 +282,38 @@ Actions; the tablet keeps the menu bar.
 - Emulation is not the real thing: Chromium's touch emulation sends no long
   press of its own, and the real iPhone and iPad Safari, the plan's measure
   for this phase, have not been tried.
+
+## Handing over a CSV file, 2026-12
+
+The three tasks of handing over a CSV file joined the twelve on 2026-12-31, to
+see whether the flow of the
+[next-generation concept](../../docs/next-generation-concept.md) (phase 3) was
+worth building. Measured under the conditions of "Values before the overhaul",
+but on 2 cores. "Before" is `main` at adcb3bff; "after" is with the result of
+Check Import and the end of the last save in the list of edited cells.
+
+| Task               | Steps, before | After | Surfaces, before | After | Estimate, before (s) | After (s) | Panel open, before (s) | After (s) |
+| ------------------ | ------------: | ----: | ---------------: | ----: | -------------------: | --------: | ---------------------: | --------: |
+| `check-fix-save`   |            15 |    14 |                4 |     4 |                 33.8 |      31.1 |                   17.9 |      15.2 |
+| `review-hand-over` |            11 |     5 |                7 |     4 |                 29.2 |      13.3 |                   13.3 |         0 |
+| `save-elsewhere`   |             2 |     2 |                1 |     1 |                  5.3 |       5.3 |                      0 |         0 |
+
+What changed, and what did not:
+
+- `review-hand-over` was the one with a detour: the list of edited cells said
+  nothing of the check, so it had to be closed and Check Import opened to know
+  that the file still kept the rules, and then the list opened again to make the
+  change record. Now the list says it.
+- In `check-fix-save`, the value can be typed right after its entry in the list
+  is pressed; before, its cell had to be pressed too.
+- `save-elsewhere` is as it was. Before the save dialog of design system D-102
+  there was no way to do it in the app: the file went to the downloads folder,
+  and the person had to find and move it.
+- The other twelve take the same steps, surfaces and time as before. Against the
+  values above, `phone-edit-save` is one step shorter than after Phase 3, as in
+  the phone run of Phase 4.
+- Every step answers within the plan's 200 ms; the slowest took 171 ms (the
+  chart's settings).
+
+The numbers say that the way got shorter, not that people who hand over CSV
+files want it. That has not been asked yet.

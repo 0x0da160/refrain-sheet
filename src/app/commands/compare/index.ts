@@ -9,8 +9,9 @@ import { isCsv, isWorkbook } from '../../../core/editor-document';
 import { DEFAULT_CSV_EXPORT_OPTIONS, encodeCsvExport } from '../../../core/interchange/csv-export';
 import { tableFileBaseName, workbookFileBaseName } from '../../../core/interchange/open-kind';
 import { textFileBaseName } from '../../../core/interchange/text-file';
-import { pickFiles, readFileObject, type OpenedFile } from '../../file-access';
+import { readFileObject, type OpenedFile } from '../../file-access';
 import { t } from '../../i18n';
+import { openFailedText } from '../../open-failure';
 import type { CompareFileChoice } from '../../ports/compare-port';
 import type { GridActionsPort } from '../../ports/grid-actions-port';
 import type { UiPort } from '../../ports/ui-port';
@@ -24,6 +25,7 @@ import {
   type Comparison,
 } from '../../state/comparisons';
 import type { FileIoCommands } from '../file-io';
+import { pickToOpen } from '../shared';
 import { writeCopy } from '../write-file';
 
 import { sharedWays } from './content';
@@ -59,7 +61,7 @@ export class CompareCommands {
       tabs: tabs.map(({ id, name }) => ({ id, name })),
       left: other?.id ?? null,
       right: activeTab?.id ?? null,
-      pickFiles: () => pickFiles(this.dom, getMaxFileSize()),
+      pickFiles: () => pickToOpen(this.dom, this.ui),
     });
     if (!chosen) {
       return;
@@ -123,8 +125,12 @@ export class CompareCommands {
     if (file.tab) {
       this.state.closedTab.restore(file.tab);
     } else if (file.loaded) {
+      const before = new Set(this.state.tabs);
       await this.fileIo.openFiles([file.loaded.file]);
-      const tab = this.state.activeTab;
+      // Not the tab in front: the user may have turned to another file, or chosen not to open this one.
+      const tab =
+        (await this.fileIo.opening.findExistingTab(file.loaded.file)) ??
+        this.state.tabs.find((candidate) => !before.has(candidate));
       if (!tab) {
         return;
       }
@@ -169,8 +175,7 @@ export class CompareCommands {
       try {
         read.push(await readFileObject(file, handles[i] ?? null, getMaxFileSize()));
       } catch (err) {
-        const error = err instanceof Error ? err.message : String(err);
-        this.ui.notify(t('notify.openFailed', { name: file.name, error }), 'error');
+        this.ui.notify(openFailedText(file.name, err), 'error');
       }
     }
     return read;

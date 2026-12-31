@@ -4,13 +4,14 @@
  * Saving while a save is under way (src/app/commands/one-save.ts): a second
  * press does not write a second file, what is typed meanwhile is neither
  * dropped nor called saved, and what puts another document in the tab takes
- * turns with its saves.
+ * turns with its saves. A CSV file is read again after it was written, which
+ * the save goes on with too.
  */
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Commands, type UiPort } from '../../../src/app/commands';
-import { setLocale } from '../../../src/app/i18n';
+import { setLocale, t } from '../../../src/app/i18n';
 import { AppState, type Tab } from '../../../src/app/state';
-import { initCsvEngine } from '../../../src/core/csv/engine';
+import { getCsvEngine, initCsvEngine } from '../../../src/core/csv/engine';
 import type { LosslessDocument } from '../../../src/core/csv/lossless-document';
 import { KEEP_SAVE_OPTIONS } from '../../../src/core/csv/serializer';
 import { RsfDocument } from '../../../src/core/rsf/document';
@@ -91,6 +92,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
 
@@ -216,6 +218,72 @@ describe('a CSV file changed while it is written', () => {
       false,
       ['\nb\n', '\nsecond\n'],
     ]);
+  });
+});
+
+describe('a CSV file that is read again after it was written', () => {
+  // Large enough to be read in two parts, with the browser's turn between them.
+  const LARGE = utf8('1,2\n'.repeat(1_100_000));
+
+  /** A large file with a change that is being saved. `meanwhile` runs between two parts of the reading. */
+  async function saved(meanwhile: (file: Awaited<ReturnType<typeof open>>) => void) {
+    const file = await open('a.csv', LARGE);
+    file.state.editCell(file.tab, 0, 0, 'first');
+    let clock = 0;
+    vi.spyOn(performance, 'now').mockImplementation(() => (clock += 1000)); // each look at it ends the slice
+    const engine = getCsvEngine();
+    const read = engine.parseIndex.bind(engine);
+    const reads = vi.spyOn(engine, 'parseIndex').mockImplementationOnce((...stretch) => {
+      queueMicrotask(() => meanwhile(file));
+      return read(...stretch);
+    });
+    const saving = file.save();
+    await file.writing();
+    expect(reads).not.toHaveBeenCalled();
+    file.finishWrite();
+    return { ...file, table: () => file.tab.doc as LosslessDocument, isSaved: await saving };
+  }
+
+  it('is said to be saved before that, and keeps what is typed meanwhile as unsaved', async () => {
+    const { ui, table, isSaved, written } = await saved(({ state, tab, ui: { notify } }) => {
+      expect(notify).toHaveBeenLastCalledWith(t('notify.savedOverwrite'), 'info');
+      state.editCell(tab, 1, 0, 'second');
+    });
+    expect(ui.notify).toHaveBeenCalledOnce();
+    expect(isSaved).toBe(false);
+    expect(table().bytes.length).toBe(written[0].length);
+    expect(table().listEdits()).toEqual([{ row: 1, col: 0, value: 'second' }]);
+    expect(table().getValue(0, 0)).toBe('first');
+  });
+
+  it('is not written twice when Save is pressed again meanwhile', async () => {
+    let again: Promise<boolean> | undefined;
+    const { table, isSaved, written } = await saved(({ save }) => (again = save()));
+    expect([isSaved, await again, table().isDirty, written.length]).toEqual([true, true, false, 1]);
+  });
+
+  it('keeps its changes as unsaved when there is no memory for that, and can be saved again', async () => {
+    const { state, tab, save, writing, finishWrite, written } = await open('a.csv', utf8('1,2\n'));
+    state.editCell(tab, 0, 0, 'first');
+    const noMemory = new RangeError('Array buffer allocation failed');
+    vi.spyOn(getCsvEngine(), 'parseIndex').mockImplementationOnce(() => {
+      throw noMemory;
+    });
+    const reported = vi.spyOn(console, 'error').mockReturnValue(undefined);
+    const saving = save();
+    await writing();
+    finishWrite();
+    expect([await saving, reported.mock.calls]).toEqual([false, [[noMemory]]]);
+    expect([tab.doc.isDirty, tab.doc.getValue(0, 0)]).toEqual([true, 'first']);
+    // Undone, the table is as it was opened, which the file is not any more.
+    state.undo(tab);
+    expect([tab.doc.isDirty, tab.doc.getValue(0, 0)]).toEqual([true, '1']);
+
+    const again = save();
+    await writing();
+    finishWrite();
+    expect([await again, tab.doc.isDirty]).toEqual([true, false]);
+    expect(written.map(textOf)).toEqual(['first,2\n', '1,2\n']);
   });
 });
 

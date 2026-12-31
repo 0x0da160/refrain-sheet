@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: MIT
 import { parseCsvIndexJs, type DelimiterId, type ParsedIndex } from './byte-csv-parser';
 import initWasm, {
-  applyReplacements as wasmApplyReplacements,
   countLiteral as wasmCountLiteral,
   parseCsv as wasmParseCsv,
   planReplacements as wasmPlanReplacements,
@@ -46,7 +45,11 @@ export interface CsvEngine {
    * a..b) plus replacement payload segments (kind 1, payload range a..b).
    */
   planReplacements(bytesLength: number, ranges: Uint32Array, payloadLens: Uint32Array): Uint32Array;
-  /** Execute the plan: replace byte ranges, copying all other bytes verbatim. */
+  /**
+   * Execute the plan: replace byte ranges, copying all other bytes verbatim.
+   * Both engines do it here: a large file would take twice its size in the
+   * memory of the WASM core, which that never gives back.
+   */
   applyReplacements(
     bytes: Uint8Array,
     ranges: Uint32Array,
@@ -311,6 +314,9 @@ export function planReplacementsJs(
 function applyPlan(plan: Uint32Array, bytes: Uint8Array, payload: Uint8Array): Uint8Array {
   let total = 0;
   for (let i = 0; i < plan.length; i += 3) {
+    if (plan[i] === PLAN_PAYLOAD && plan[i + 2] > payload.length) {
+      throw new Error(REPLACEMENT_ERROR);
+    }
     total += plan[i + 2] - plan[i + 1];
   }
   const out = new Uint8Array(total);
@@ -393,7 +399,7 @@ const wasmEngine: CsvEngine = {
     return wasmPlanReplacements(bytesLength, ranges, payloadLens);
   },
   applyReplacements(bytes, ranges, payload, payloadLens) {
-    return wasmApplyReplacements(bytes, ranges, payload, payloadLens);
+    return applyPlan(wasmPlanReplacements(bytes.length, ranges, payloadLens), bytes, payload);
   },
   statsAggregate(values) {
     const [sum, min, max] = wasmStatsAggregate(values);

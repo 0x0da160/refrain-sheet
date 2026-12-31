@@ -10,7 +10,7 @@
  * so its bundle carries none of it (`npm run check:dist` asserts that).
  */
 import { readFileObject, type OpenedFile } from './file-access';
-import { t } from './i18n';
+import { openFailedText } from './open-failure';
 import { getMaxFileSize } from './settings';
 
 /** The part of a launch this module reads (WICG File Handling, `LaunchParams`). */
@@ -57,13 +57,7 @@ export async function openLaunchedFiles(
     try {
       files.push(await readFileObject(await handle.getFile(), handle, maxSize));
     } catch (err) {
-      opener.notify(
-        t('notify.openFailed', {
-          name: handle.name,
-          error: err instanceof Error ? err.message : String(err),
-        }),
-        'error',
-      );
+      opener.notify(openFailedText(handle.name, err), 'error');
     }
   }
   await opener.openFiles(files);

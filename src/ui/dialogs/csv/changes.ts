@@ -6,7 +6,9 @@
  * the status bar's edited-cells count, and shows in File > Save with
  * Options…; a save never stops to show it. The facts come from
  * `src/core/csv/save-preview.ts`; nothing here changes the file. From the
- * status bar the list can also be written to a CSV file of its own.
+ * status bar it also says what Check Import knows of the file and how the
+ * last save ended, for whoever hands the file over, and the list can be
+ * written to a CSV file of its own.
  */
 import type { Tab } from '../../../app/state';
 import type { CsvChangesChoice } from '../../../app/ports/ui-port';
@@ -14,13 +16,18 @@ import { t } from '../../../app/i18n';
 import { isCsv } from '../../../core/editor-document';
 import type { EncodingId } from '../../../core/csv/encoding';
 import type { LosslessDocument } from '../../../core/csv/lossless-document';
-import { CHANGE_RECORD_MAX_CHANGES, tooManyChangesForRecord } from '../../../core/csv/change-record';
+import {
+  CHANGE_RECORD_MAX_CHANGES,
+  tooManyChangesForRecord,
+  type ChangeRecordCheck,
+} from '../../../core/csv/change-record';
 import { listCellChanges, saveEffect } from '../../../core/csv/save-preview';
 import { KEEP_SAVE_OPTIONS, type SaveOptions } from '../../../core/csv/serializer';
 import { cellLabel } from '../../../core/formula';
-import { CircleArrowRight, CircleCheck } from 'lucide';
+import { CircleArrowRight, CircleCheck, TriangleAlert } from 'lucide';
 import { el } from '../../dom';
 import { createIcon } from '../../icon';
+import { lastSaveText } from '../../status-bar/details';
 import { lineEndingLabel } from '../../status-bar/format';
 import { formSection } from '../form-layout';
 import { dialogButton, openDialog } from '../shared';
@@ -41,8 +48,14 @@ function encodingName(encoding: EncodingId, bom: boolean): string {
   return `${t(`encoding.${encoding}`)}${encoding === 'utf-8' && bom ? ` ${t('status.bom.yes')}` : ''}`;
 }
 
-/** Whether a line of what a save changes stays as it was or changes. */
-type EffectState = 'kept' | 'changed';
+/** Whether a line of what a save changes stays as it was or changes, or says what to look at first. */
+type EffectState = 'kept' | 'changed' | 'attention';
+
+const EFFECT_ICONS = { kept: CircleCheck, changed: CircleArrowRight, attention: TriangleAlert };
+
+/** What Check Import knows of a file, against the check sheet chosen there. */
+export type ImportCheckStatus =
+  { state: 'unchecked' | 'changed'; sheet: string } | ({ state: 'checked' } & ChangeRecordCheck);
 
 /**
  * The label, value and state of each line of what a save with `options`
@@ -86,6 +99,17 @@ function effectLines(doc: LosslessDocument, options: SaveOptions): Array<[string
   ];
 }
 
+function effectLine(label: string, value: string, state: EffectState, action?: HTMLElement): HTMLElement {
+  return el('div', { className: `csv-save-effect-line csv-save-effect-${state}` }, [
+    el('dt', { text: label }),
+    el('dd', {}, [
+      createIcon(EFFECT_ICONS[state], 'csv-save-effect-icon', 14),
+      el('span', { text: value }),
+      ...(action ? [action] : []),
+    ]),
+  ]);
+}
+
 /** What a save changes, as a list that `update` redraws for other options. */
 export function saveEffectList(
   doc: LosslessDocument,
@@ -93,20 +117,50 @@ export function saveEffectList(
 ): { element: HTMLElement; update: (next: SaveOptions) => void } {
   const element = el('dl', { className: 'csv-save-effect' });
   const update = (next: SaveOptions): void => {
-    element.replaceChildren(
-      ...effectLines(doc, next).map(([label, value, state]) =>
-        el('div', { className: `csv-save-effect-line csv-save-effect-${state}` }, [
-          el('dt', { text: label }),
-          el('dd', {}, [
-            createIcon(state === 'kept' ? CircleCheck : CircleArrowRight, 'csv-save-effect-icon', 14),
-            value,
-          ]),
-        ]),
-      ),
-    );
+    element.replaceChildren(...effectLines(doc, next).map((line) => effectLine(...line)));
   };
   update(options);
   return { element, update };
+}
+
+/** What Check Import knows, and a button that opens it unless there is nothing more to see there. */
+function checkLine(check: ImportCheckStatus, openCheck: () => void): HTMLElement {
+  const { sheet } = check;
+  const line = (key: string, params: Record<string, string | number>, button: string): HTMLElement =>
+    effectLine(
+      t('csvChanges.check'),
+      t(key, { sheet, ...params }),
+      'attention',
+      textButton({ label: t(button), small: true, onClick: openCheck }),
+    );
+  if (check.state !== 'checked') {
+    return check.state === 'changed'
+      ? line('csvChanges.check.changed', {}, 'panel.checkImport.recheck')
+      : line('csvChanges.check.unchecked', {}, 'csvChanges.check.start');
+  }
+  const { rules, cells } = check;
+  if (rules === 0) {
+    return effectLine(t('csvChanges.check'), t('csvChanges.check.passed', { sheet }), 'kept');
+  }
+  const key = cells === 0 ? 'csvChanges.check.failed' : 'csvChanges.check.failedCells';
+  return line(key, { rules, cells }, 'csvChanges.check.show');
+}
+
+/** For whoever hands the file over: what Check Import knows of it, and how its last save ended. */
+function handOverLines(tab: Tab, check: ImportCheckStatus | null, openCheck: () => void): HTMLElement[] {
+  const lastSave = lastSaveText(tab);
+  return [
+    ...(check ? [checkLine(check, openCheck)] : []),
+    ...(lastSave === null
+      ? []
+      : [
+          effectLine(
+            t('status.detail.lastSave'),
+            lastSave,
+            tab.lastSave?.how === 'written' ? 'kept' : 'attention',
+          ),
+        ]),
+  ];
 }
 
 /** One value, exactly as stored; an empty one says so, apart from any text. */
@@ -241,14 +295,16 @@ function recordRow(doc: LosslessDocument, choose: () => void): HTMLElement[] {
 
 /**
  * The edited-cells list on its own, from the status bar: what a plain save
- * keeps, then every edited cell before and after. Close, go to a cell, or
- * save the file as it is listed; with `exportList`, also write the list to
- * a CSV file of its own and stay open, or save it and make a change
- * record of the save.
+ * keeps, `check` (what Check Import knows of the file) and the last save,
+ * then every edited cell before and after. Close, go to a cell, open Check
+ * Import, or save the file as it is listed; with `exportList`, also write
+ * the list to a CSV file of its own and stay open, or save it and make a
+ * change record of the save.
  */
 export function reviewCsvChanges(
   tab: Tab,
   exportList?: () => Promise<string | null>,
+  check: ImportCheckStatus | null = null,
 ): Promise<CsvChangesChoice | null> {
   const doc = tab.doc;
   if (!isCsv(doc)) {
@@ -258,8 +314,10 @@ export function reviewCsvChanges(
     t('csvChanges.title'),
     null,
     (body, buttons, close) => {
+      const effect = saveEffectList(doc, KEEP_SAVE_OPTIONS).element;
+      effect.append(...handOverLines(tab, check, () => close({ kind: 'check' })));
       body.append(
-        formSection(t('csvChanges.effectTitle'), [saveEffectList(doc, KEEP_SAVE_OPTIONS).element]),
+        formSection(t('csvChanges.effectTitle'), [effect]),
         formSection(t('csvChanges.listTitle'), [
           ...changeList(doc, (row, col) => close({ kind: 'goTo', row, col })),
           ...(exportList ? exportListRow(doc, exportList) : []),

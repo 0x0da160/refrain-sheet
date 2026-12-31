@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
-// The twelve representative tasks of the UI plan, each done the way a person
+// The twelve representative tasks of the UI plan, and three of handing over a
+// CSV file (docs/next-generation-concept.md), each done the way a person
 // finds it today: through the menus, the toolbar, the context menus and the
 // panels, typing only data and the keys that commit it (Enter, Tab, Escape).
 // Shortcuts are left out on purpose: a person who does not know them is the
@@ -11,7 +12,7 @@
 // the document; `check` reads the result from the screen or the saved file.
 
 /* The evaluate() callbacks below run in the browser, not in Node. */
-/* global getComputedStyle, window */
+/* global Blob, DOMException, File, getComputedStyle, window */
 
 import { SAMPLE_CSV } from './catalog-states.mjs';
 
@@ -21,6 +22,7 @@ import { SAMPLE_CSV } from './catalog-states.mjs';
  * @property {string} title
  * @property {'home' | 'csv' | 'rsf'} doc
  * @property {'desktop' | 'laptop' | 'tablet' | 'phone'} [size]
+ * @property {(app: unknown) => Promise<void>} [setup]
  * @property {(app: unknown) => Promise<void>} run
  * @property {(app: unknown, ctx: unknown) => Promise<string | null>} check
  */
@@ -44,9 +46,27 @@ const AMOUNTS_DESC = SAMPLE_CSV.split('\r\n')
 
 const CSV_FILE = { name: 'sales.csv', mimeType: 'text/csv', buffer: Buffer.from(SAMPLE_CSV) };
 /** The sample CSV with row 4's units (D4) changed to 15: what a faithful save writes. */
-const EDITED_CSV = SAMPLE_CSV.split('\r\n')
-  .map((line, i) => (i === 3 ? line.split(',').with(3, '15').join(',') : line))
-  .join('\r\n');
+const withUnits = (units) =>
+  SAMPLE_CSV.split('\r\n')
+    .map((line, i) => (i === 3 ? line.split(',').with(3, units).join(',') : line))
+    .join('\r\n');
+const EDITED_CSV = withUnits('15');
+
+/** Units are whole numbers: the rule another system sets for the file. */
+const CHECK_FILE = {
+  name: 'sales-check.json',
+  mimeType: 'application/json',
+  buffer: Buffer.from(
+    JSON.stringify({
+      type: 'refrain-sheet.csv-check',
+      version: 1,
+      name: 'Monthly import',
+      headerRow: true,
+      file: {},
+      columns: [{ column: { heading: 'units' }, format: { kind: 'number', decimals: 0, negative: false } }],
+    }),
+  ),
+};
 
 /** The text of a cell as shown. */
 const shown = async (app, row, col) => ((await app.cell(row, col).textContent()) ?? '').trim();
@@ -70,11 +90,30 @@ const columnOnScreen = (app, col) =>
 async function openEditSave(app) {
   await app.chooseFile(() => app.command('file.open'), CSV_FILE);
   await app.select(3, 3);
+  await typeUnits(app);
+  await app.toolbar('file.save');
+}
+
+/** Types 15 into the chosen cell of a protected file, which takes Enter a second time. */
+async function typeUnits(app) {
   await app.type('15');
   await app.press('Enter');
   await app.page.locator('.banner-attention').waitFor({ timeout: 5_000 });
   await app.press('Enter');
-  await app.toolbar('file.save');
+}
+
+/** Opens the edited cells from the file's details. */
+async function openEditedCells(app) {
+  await app.click('.status-more:visible', 'details');
+  const row = app.page.locator('.status-table tr', { hasText: /^(Edited cells|編集済みセル)/ });
+  await app.click(row.locator('button'), 'edited cells');
+}
+
+/** Opens Check Import and picks the check sheet's file. */
+async function checkImport(app) {
+  await app.command('data.checkImport');
+  const open = '.import-check-panel .import-check-actions button';
+  await app.chooseFile(() => app.click(open, 'open check sheet file'), CHECK_FILE);
 }
 
 async function checkSaved(app, ctx) {
@@ -279,7 +318,7 @@ export const TASKS = [
       if (printed === 0) return 'the browser was never asked to print';
       // The panel's preview counts the pages, so "one page" is read back from the app.
       const count = await app.page.locator('.print-preview-count').textContent();
-      return /^(1 page|1 ページ)$/.test(count?.trim() ?? '') ? null : `the preview counts "${count}"`;
+      return /^(1 page|1 ?ページ)$/.test(count?.trim() ?? '') ? null : `the preview counts "${count}"`;
     },
   },
   {
@@ -289,5 +328,90 @@ export const TASKS = [
     size: 'phone',
     run: openEditSave,
     check: checkSaved,
+  },
+  {
+    id: 'check-fix-save',
+    title: 'Open a CSV, check it against a check sheet, fix what breaks a rule and save',
+    doc: 'home',
+    async run(app) {
+      const broken = { ...CSV_FILE, buffer: Buffer.from(withUnits('15個')) };
+      await app.chooseFile(() => app.command('file.open'), broken);
+      await checkImport(app);
+      await app.click('.import-check-panel .result-row', 'the value that breaks the rule');
+      await typeUnits(app);
+      await app.toolbar('file.save');
+    },
+    check: checkSaved,
+  },
+  {
+    id: 'review-hand-over',
+    title: 'See what was changed and that the file keeps the rules, and hand it over with a change record',
+    doc: 'csv',
+    // Checked and changed since, with the panel closed to see the whole table.
+    async setup(app) {
+      await checkImport(app);
+      await app.click('.import-check-panel .side-panel-close-btn');
+      await app.select(3, 3);
+      await typeUnits(app);
+    },
+    async run(app) {
+      // It lists the changes, and says what Check Import finds in the file as it is now.
+      await openEditedCells(app);
+      const record = /^(Save and Make Change Record…|保存して変更票を作る…)$/;
+      await app.click(app.page.getByRole('button', { name: record }), 'save and make change record');
+      await app.click('dialog[open] .dialog-buttons button.primary', 'save and make');
+      await app.click('dialog[open] .dialog-buttons button.primary', 'save the record');
+    },
+    async check(app, ctx) {
+      const record = await ctx.download();
+      if (!record?.startsWith('<!doctype html>')) return 'no change record was saved';
+      return record.includes('Monthly import') ? null : 'the record does not say what the check found';
+    },
+  },
+  {
+    id: 'save-elsewhere',
+    title: 'Save to another place after the file could not be overwritten',
+    doc: 'home',
+    // The run stands in for the browser's own Open and Save dialogs, so they are not counted.
+    async setup(app) {
+      await app.page.evaluate((csv) => {
+        const file = (name, content, write) => ({
+          kind: 'file',
+          name,
+          isSameEntry: async (other) => other.name === name,
+          queryPermission: async () => 'granted',
+          requestPermission: async () => 'granted',
+          getFile: async () => new File([content()], name, { lastModified: 0 }),
+          createWritable: write,
+        });
+        const written = [];
+        const full = async () => {
+          throw new DOMException('The disk is full.', 'QuotaExceededError');
+        };
+        const copy = async () => ({
+          write: async (part) => void written.push(part.slice()),
+          close: async () => {
+            window.__uiTasksSaved = await new Blob(written).text();
+          },
+        });
+        window.showOpenFilePicker = async () => [file('sales.csv', () => csv, full)];
+        window.showSaveFilePicker = async () => file('sales-2.csv', () => new Blob(written), copy);
+      }, SAMPLE_CSV);
+      await app.command('file.open');
+      await app.select(3, 3);
+      await typeUnits(app);
+    },
+    async run(app) {
+      await app.toolbar('file.save');
+      const saveAs = app.page.getByRole('button', { name: /^(Save As…|名前を付けて保存…)$/ });
+      await app.click(saveAs, 'save as');
+    },
+    async check(app) {
+      const saved = await app.page.evaluate(() => window.__uiTasksSaved ?? null);
+      if (saved === null) return 'nothing was saved elsewhere';
+      if (saved !== EDITED_CSV) return 'the saved file differs from the original beyond the edited cell';
+      const name = await app.page.locator('.tab-bar').textContent();
+      return name?.includes('sales-2.csv') ? null : `the tab shows "${name}"`;
+    },
   },
 ];

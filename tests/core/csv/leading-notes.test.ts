@@ -3,12 +3,7 @@
 // writes them): the field-count check measures the table against its own
 // first row, and the notes stay rows of the file with every byte kept.
 import { afterAll, describe, expect, it } from 'vitest';
-import {
-  getCsvEngine,
-  initCsvEngine,
-  setCsvEngineForTesting,
-  type CsvEngineName,
-} from '../../../src/core/csv/engine';
+import { initCsvEngine, setCsvEngineForTesting, type CsvEngineName } from '../../../src/core/csv/engine';
 import { UTF8_BOM } from '../../../src/core/csv/encoding';
 import { countLeadingNoteRows } from '../../../src/core/csv/leading-notes';
 import type { LosslessDocument } from '../../../src/core/csv/lossless-document';
@@ -50,13 +45,8 @@ const GA4_EN = [
   '/en/,1,1',
 ].join('\r\n');
 
-/** The note rows found in a document's bytes, parsed as the document parsed them. */
-function notes(d: LosslessDocument): number {
-  return countLeadingNoteRows(
-    d.bytes,
-    getCsvEngine().parseIndex(d.bytes, d.delimiter, d.encoding === 'utf-8'),
-  );
-}
+/** The note rows found in the table a document has read. */
+const notes = (d: LosslessDocument): number => countLeadingNoteRows(d.index);
 
 describe.each(engines)('notes above the table (%s engine)', (engine) => {
   const open = (input: Uint8Array | string, interpretation?: Parameters<typeof doc>[1]): LosslessDocument => {

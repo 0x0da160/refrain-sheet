@@ -66,9 +66,9 @@ it.
   Markdown display themes and their editor, the spreadsheet font choice,
   vertical text centering, and conditional row-height wrapping.
 - [Task measurements](task-measurements.md) — the twelve representative
-  tasks `npm run ui:tasks` performs, how it counts steps and the menus and
-  panels opened, the keystroke-level time estimate, and the values before
-  the UI overhaul.
+  tasks and the three of handing over a CSV file that `npm run ui:tasks`
+  performs, how it counts steps and the menus and panels opened, the
+  keystroke-level time estimate, and the values before the UI overhaul.
 - [UI writing and wording rules](ui-writing-and-wording.md) — how in-app
   text is written: action-first labels, calm polite Japanese, full impact
   statements for save/convert/discard/encoding changes, where each kind of

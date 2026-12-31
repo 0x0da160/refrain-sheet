@@ -13,13 +13,14 @@ import { getLocale, setLocale, t } from '../../src/app/i18n';
 import { getSavedCsvChecks, saveCsvCheck } from '../../src/app/saved-csv-checks';
 import { serializeCsvCheckSheet, type CheckColumnRule, type CsvCheckSheet } from '../../src/core/csv/check';
 import { checkSheetFromDraft, proposalStartsChosen } from '../../src/core/csv/learn-check';
+import type { LosslessDocument } from '../../src/core/csv/lossless-document';
 import { RsfDocument } from '../../src/core/rsf/document';
 import type { CheckFormInput } from '../../src/ui/dialogs/csv/check-form';
 import type { LearnCheckInput } from '../../src/ui/dialogs/csv/check-learn';
 import { ImportCheckPanel, type FixCells } from '../../src/ui/import-check-panel';
 import type { CheckSheetIo } from '../../src/ui/import-check-sheets';
 import { Grid } from '../../src/ui/grid';
-import { doc } from '../support/helpers';
+import { doc, savedAndRead } from '../support/helpers';
 import { stubUi } from '../support/stub-ui';
 
 const locale = getLocale();
@@ -140,13 +141,54 @@ describe('ImportCheckPanel', () => {
     panel.open();
     await openSheet(panel);
     expect(panel.summaryFor(tab)).toEqual({ sheet: 'Shop import', rules: 5, cells: 4 });
+    // The edit changed the file, which is small enough to be checked again there and then.
     state.editCell(tab, 2, 1, 'Pear');
-    // The edit changed the file: until the panel checks it again, it has no result for it.
-    expect(panel.summaryFor(tab)).toBeNull();
-    panel.render();
     expect(panel.summaryFor(tab)).toEqual({ sheet: 'Shop import', rules: 4, cells: 3 });
+    // The list of edited cells, where a record is made, shows the result with the panel closed too.
     panel.close();
-    expect(panel.summaryFor(tab)).toBeNull();
+    state.editCell(tab, 3, 1, 'Fig');
+    expect(panel.summaryFor(tab)).toEqual({ sheet: 'Shop import', rules: 3, cells: 2 });
+  });
+
+  it('knows what the list of edited cells says of a file, also while it is closed', async () => {
+    const { state, tab, panel } = setup('code,name\n001,Apple\n002,Kiwi\n');
+    expect(panel.statusFor(tab)).toBeNull();
+    panel.open();
+    expect(panel.statusFor(tab)).toBeNull();
+    await openSheet(panel, { ...PRODUCTS, file: {} });
+    const passed = { state: 'checked', sheet: 'Shop import', rules: 0, cells: 0 };
+    expect(panel.statusFor(tab)).toEqual(passed);
+    const next = state.addTab('next.csv', doc('code,name\n1,Fig\n'), null);
+    panel.render();
+    expect(panel.statusFor(next)).toEqual({ ...passed, rules: 1, cells: 1 });
+    panel.close();
+    // The other file's own result, though the panel has shown this one since.
+    expect(panel.statusFor(tab)).toEqual(passed);
+    state.editCell(tab, 1, 0, '1');
+    state.tableSaved(tab, savedAndRead(tab.doc as LosslessDocument).after(null), null);
+    expect(panel.statusFor(tab)).toEqual({ ...passed, rules: 1, cells: 1 });
+
+    // A file no one checked is not checked here, and a workbook has no such check.
+    const other = state.addTab('other.csv', doc('a,b\n1,2\n'), null);
+    expect(panel.statusFor(other)).toEqual({ state: 'unchecked', sheet: 'Shop import' });
+    expect(panel.summaryFor(other)).toBeNull();
+    expect(
+      panel.statusFor(state.addTab('book.rsf', RsfDocument.empty('book.rsf', 2, 2, 'Sheet1'), null)),
+    ).toBeNull();
+  });
+
+  it('types into the cell after a press on its entry, and keeps the keyboard on the list for a key', async () => {
+    const { tab, panel } = setup(FILE);
+    panel.open();
+    await openSheet(panel);
+    const [first, second] = panel.list.querySelectorAll<HTMLElement>('.result-row');
+    second.focus();
+    second.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+    expect(tab.selection).toEqual({ row: 3, col: 0 });
+    expect(document.activeElement).toBe(second);
+    first.click();
+    expect(tab.selection).toEqual({ row: 2, col: 1 });
+    expect(document.activeElement?.className).toContain('sink');
   });
 
   it('says the file passes when every rule is met', async () => {
@@ -281,7 +323,18 @@ describe('ImportCheckPanel', () => {
     panel.recheckButton.click();
     await vi.waitFor(() => expect(items(panel).map(([ref]) => ref)).toEqual(['A2', 'A12000']));
     expect(panel.recheckButton.parentElement?.hidden).toBe(true);
+
+    // Asked for from the list of edited cells, which says that the result is old.
+    expect(panel.statusFor(tab)).toEqual({ state: 'checked', sheet: 'Large', rules: 1, cells: 2 });
+    panel.close();
+    state.editCell(tab, 1, 0, '00000');
+    expect(panel.statusFor(tab)).toEqual({ state: 'changed', sheet: 'Large' });
+    expect(panel.summaryFor(tab)).toBeNull();
+    panel.open('again');
+    await vi.waitFor(() => expect(items(panel).map(([ref]) => ref)).toEqual(['A12000']));
+    expect(panel.statusFor(tab)).toEqual({ state: 'checked', sheet: 'Large', rules: 1, cells: 1 });
   });
+
   it('makes a check sheet from this file and keeps it on this device', async () => {
     let shown: LearnCheckInput | null = null;
     const chooseLearned = vi.fn(async (input: LearnCheckInput) => {

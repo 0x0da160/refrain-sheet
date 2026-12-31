@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
-// Task measurements: performs the UI plan's twelve representative tasks in the
-// built app (./tasks-list.mjs), counts the steps a person takes, estimates how
-// long a person needs, times the app's response to each step, and checks that
-// the task really got done.
+// Task measurements: performs the UI plan's twelve representative tasks, and
+// three of handing over a CSV file, in the built app (./tasks-list.mjs), counts
+// the steps a person takes, estimates how long a person needs, times the app's
+// response to each step, and checks that the task really got done.
 //
 //   npm run build
 //   npm run ui:tasks -- --label before
@@ -148,9 +148,12 @@ async function runTask(browser, task, options, indexHtml) {
     await page.waitForSelector('.menu-bar', { state: 'attached', timeout: 15_000 });
     const actions = [];
     const app = createDriver(page, size, { record: (action) => actions.push(action) });
-    await app.quietly(() => openDoc(app, task.doc));
     let problem = null;
     try {
+      await app.quietly(async () => {
+        await openDoc(app, task.doc);
+        await task.setup?.(app);
+      });
       await task.run(app);
       await settle(page, 300);
     } catch (error) {

@@ -52,7 +52,10 @@ interface MadeXlsx {
 }
 
 /** A tab's bytes on their way out of the browser, and what the tab goes on with once they have arrived. */
-export interface Upload extends Pick<SavedContent, 'bytes' | 'goOn' | 'goOnEdited' | 'onWritten'> {
+export interface Upload extends Pick<
+  SavedContent,
+  'bytes' | 'prepare' | 'goOn' | 'goOnEdited' | 'onWritten'
+> {
   mimeType: string;
 }
 

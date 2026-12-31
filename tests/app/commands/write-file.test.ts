@@ -303,6 +303,18 @@ describe('a file the app makes', () => {
     expect(dialog).toHaveBeenCalledOnce();
   });
 
+  it('is written in parts when it is large, and is whole', async () => {
+    const picked = new Disk('large.csv');
+    withSaveDialog(picked);
+    const bytes = Uint8Array.from({ length: 20_000_000 }, (_, i) => (i * 7919) >>> 8);
+    const { ui } = appThatAnswers([]);
+    expect(await writeCopy({ dom: document, ui }, { ...file, bytes }, 'csv')).toMatchObject({
+      mode: 'overwrite',
+      stamp: { size: bytes.length },
+    });
+    expect([picked.writes, picked.parts, Buffer.compare(picked.bytes, bytes)]).toEqual([1, 3, 0]);
+  });
+
   it('is asked about when it is not the size of what was written', async () => {
     const picked = new Disk('for Ann.csv');
     picked.afterWrite = () => picked.touch(picked.bytes.slice(0, 1));

@@ -137,7 +137,7 @@ export class Commands {
     /** Open the Check Characters panel (characters a CSV file may not save or import cleanly). */
     openCharacterCheck: () => void;
     /** Open the Check Import panel (a CSV file checked against a check sheet, the rules of the system it goes to). */
-    openImportCheck: (sheet?: import('../../core/csv/check').CsvCheckSheet) => void;
+    openImportCheck: (how?: import('../../core/csv/check').CsvCheckSheet | 'again') => void;
     /** Open the File > Print… panel (page settings, then the browser's print). */
     openPrint: () => void;
     /** Open View > Customize Toolbar… (which commands the toolbar shows, in which order). */
@@ -171,7 +171,8 @@ export class Commands {
   ) {
     const ensureRsf = (tab: Tab, reason: ConvertReason) => this.ensureRsf(tab, reason);
     const objectImages = () => this.objectImages;
-    const fileIo = new FileIoCommands(state, ui, dom, () => this.gridActions, objectImages);
+    const saveTab = (tab: Tab) => this.save(tab, KEEP_SAVE_OPTIONS);
+    const fileIo = new FileIoCommands(state, ui, dom, () => this.gridActions, objectImages, saveTab);
     const sort = new SortCommands(state, ui);
     const objects = new ObjectCommands(state, ui, ensureRsf);
     const links = new LinkCommands(state, ui, dom, ensureRsf, () => this.gridActions, objects);

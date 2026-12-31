@@ -3,6 +3,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { AppState } from '../../src/app/state';
 import { Commands, type UiPort } from '../../src/app/commands';
+import { t } from '../../src/app/i18n';
 import { LoadingOverlay } from '../../src/ui/loading-overlay';
 import { readBundledCss, utf8 } from '../support/helpers';
 import { stubUi as sharedStubUi, PLAIN_CSV_EXPORT } from '../support/stub-ui';
@@ -54,6 +55,55 @@ describe('loading overlay', () => {
     overlay.set(null);
     expect(spinner.hidden).toBe(false);
     expect(progress.hidden).toBe(true);
+  });
+
+  describe('with an operation that can be stopped', () => {
+    const cancelButton = (overlay: LoadingOverlay): HTMLButtonElement | null =>
+      overlay.element.querySelector('button');
+    const press = (key: string, target: EventTarget = document.body): boolean =>
+      target.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+
+    it('has a Cancel button, the same one while the operation goes on', () => {
+      const overlay = new LoadingOverlay();
+      const stops = [vi.fn(), vi.fn()];
+      overlay.set('Opening big.csv…', 0, stops[0]);
+      const button = cancelButton(overlay)!;
+      expect(button.textContent).toBe(t('loading.cancel'));
+      overlay.set('Opening big.csv… 40%', 40, stops[1]);
+      expect(cancelButton(overlay)).toBe(button);
+      button.click();
+      expect(stops.map((stop) => stop.mock.calls.length)).toEqual([0, 1]);
+
+      overlay.set('Saving big.csv…');
+      expect(cancelButton(overlay)).toBeNull();
+      overlay.set('Opening big.csv…', 0, stops[0]);
+      overlay.set(null);
+      expect(cancelButton(overlay)).toBeNull();
+    });
+
+    it('is stopped by Escape, unless something else takes the key', () => {
+      const overlay = new LoadingOverlay();
+      const stop = vi.fn();
+      const menu = document.body.appendChild(document.createElement('div'));
+      menu.addEventListener('keydown', (event) => event.preventDefault());
+      const dialog = document.createElement('dialog');
+      dialog.setAttribute('open', '');
+
+      overlay.set('Opening big.csv…', 0, stop);
+      press('Escape', menu);
+      press('Enter');
+      document.body.append(dialog);
+      press('Escape');
+      dialog.remove();
+      expect(stop).not.toHaveBeenCalled();
+      press('Escape');
+      expect(stop).toHaveBeenCalledOnce();
+
+      overlay.set(null);
+      press('Escape');
+      expect(stop).toHaveBeenCalledOnce();
+      menu.remove();
+    });
   });
 
   it('reveals itself only after a short delay, so a quick operation never flashes the scrim', () => {

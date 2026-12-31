@@ -176,12 +176,15 @@ export class CellListPanel {
       label: workbook
         ? t(label.workbook, { cell: ref, sheet: target.sheetName, ...label.params })
         : t(label.sheet, { cell: ref, ...label.params }),
-      onOpen: () => this.reveal(target),
+      onOpen: (isPressed) => this.reveal(target, isPressed),
     });
   }
 
-  /** Select and show `target`'s cell: a view change only, never pushed onto the undo history. */
-  private reveal(target: CellListTarget): void {
+  /**
+   * Select and show `target`'s cell: a view change only, never pushed onto the undo history. What is typed
+   * after a press goes into the cell; after a key, the keyboard stays on the list, to go on to the next one.
+   */
+  private reveal(target: CellListTarget, isPressed: boolean): void {
     const tab = this.state.activeTab;
     if (!tab || !isWorkbook(tab.doc)) {
       return;
@@ -190,5 +193,8 @@ export class CellListPanel {
       this.state.setActiveSheet(tab, target.sheetId);
     }
     this.grid.reveal(target.row, target.col);
+    if (isPressed) {
+      this.grid.focusGridSilently();
+    }
   }
 }

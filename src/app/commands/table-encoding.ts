@@ -5,15 +5,17 @@
  * to Google Drive both go through here, and so give the same bytes.
  */
 import { LosslessDocument } from '../../core/csv/lossless-document';
-import { savedDocument, type SavedTable } from '../../core/csv/saved-document';
+import { readSaved, type TableAfterSave } from '../../core/csv/saved-document';
 import {
   serializeDocument,
   ReadBackError,
   type NcrCellReport,
   type SaveOptions,
+  type Serialized,
   type SerializeResult,
 } from '../../core/csv/serializer';
 import { buildJsonlExport } from '../../core/interchange/jsonl-export';
+import { runInSlices } from '../../core/paced-work';
 import { t } from '../i18n';
 import type { Tab } from '../state';
 import { tableFormatOf, tableMimeType } from '../table-format';
@@ -29,8 +31,8 @@ export interface EncodedTable {
   ncrReports: NcrCellReport[];
   /** What is written: the document as it was when the save began. */
   written: LosslessDocument;
-  /** The document the written file is, for the tab to go on with (`savedDocument` says what `now` is). */
-  reread: (now: LosslessDocument | null) => SavedTable;
+  /** Reads the written file again, for the tab to go on with. The browser has its turn in between. */
+  reread: () => Promise<TableAfterSave>;
 }
 
 /** Told what a save of a CSV-kind tab wrote, and where, before the tab goes on with it. */
@@ -60,15 +62,15 @@ export function encodeTable(
     return null;
   }
   const encoding = options.encoding === 'keep' ? doc.encoding : options.encoding;
-  const encoded = (bytes: Uint8Array, ncrReports: NcrCellReport[]): EncodedTable => ({
-    bytes,
+  const encoded = (made: Serialized): EncodedTable => ({
+    bytes: made.bytes,
     mimeType,
-    ncrReports,
+    ncrReports: made.ncrReplacements,
     written,
-    reread: (now) => savedDocument(written, bytes, options, now),
+    reread: () => runInSlices(readSaved(written, made, options)),
   });
   if (result.ok) {
-    const file = encoded(result.bytes, result.ncrReplacements);
+    const file = encoded(result);
     const typeChanges = written.listJsonlTypeChanges();
     return typeChanges.length === 0
       ? file
@@ -80,7 +82,7 @@ export function encodeTable(
       ui.notify(t('notify.saveFailedUnrepresentable', { name: tab.name }), 'error');
       return null;
     }
-    return replaced && encoded(replaced.bytes, replaced.ncrReplacements);
+    return replaced && encoded(replaced);
   });
 }
 
@@ -100,12 +102,12 @@ function encodeNewJsonl(
     ui.notify(t('notify.jsonlNoRows', { name: tab.name }), 'warn');
     return null;
   }
-  const reread = (): SavedTable => {
+  const reread = async (): Promise<TableAfterSave> => {
     const read = LosslessDocument.fromRecords(bytes, 'jsonl', keys);
     if (!read.ok) {
       throw new Error(`the new JSONL file does not read back (${read.problem.kind})`);
     }
-    return { doc: read.doc, goesOn: false };
+    return () => ({ doc: read.doc.copy(), goesOn: false });
   };
   return { bytes, mimeType, ncrReports: [], written: doc, reread };
 }

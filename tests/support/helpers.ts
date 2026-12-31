@@ -6,7 +6,11 @@ import { t } from '../../src/app/i18n';
 import type { DelimiterId } from '../../src/core/csv/byte-csv-parser';
 import { encodeText, type EncodingId } from '../../src/core/csv/encoding';
 import { LosslessDocument } from '../../src/core/csv/lossless-document';
+import { readIndex } from '../../src/core/csv/pieces';
+import { readTable } from '../../src/core/csv/read-table';
+import { readSaved, type TableAfterSave } from '../../src/core/csv/saved-document';
 import { serializeDocument, KEEP_SAVE_OPTIONS, type SaveOptions } from '../../src/core/csv/serializer';
+import { runAtOnce } from '../../src/core/paced-work';
 
 /** One stylesheet with its `@import`s replaced by what they load, in order. */
 function readCssWithImports(path: string): string {
@@ -57,6 +61,15 @@ export function doc(
   return LosslessDocument.fromBytes(bytes, interpretation);
 }
 
+/** {@link doc}, whose table is read in pieces of `pieceBytes`, as the one of a large file is in larger pieces. */
+export function docInPieces(input: Uint8Array | string, pieceBytes: number): LosslessDocument {
+  const bytes = typeof input === 'string' ? utf8(input) : input;
+  const table = runAtOnce(readTable(bytes));
+  const { delimiter, encoding } = table.index;
+  const index = runAtOnce(readIndex(table.tableBytes, { delimiter, encoding, pieceBytes }));
+  return LosslessDocument.fromTable(bytes, { ...table, index });
+}
+
 /** Narrow an EditorDocument union member to the CSV document (asserting). */
 export function asCsv(document: { kind: string }): LosslessDocument {
   expect(document.kind).toBe('csv');
@@ -69,6 +82,16 @@ export function saved(document: LosslessDocument, options: SaveOptions = KEEP_SA
   expect(result.ok).toBe(true);
   if (!result.ok) throw new Error('unreachable');
   return result.bytes;
+}
+
+/** Save `document`, and read what was written as the app does: the file, and what its tab goes on with. */
+export function savedAndRead(
+  document: LosslessDocument,
+  options: SaveOptions = KEEP_SAVE_OPTIONS,
+): { bytes: Uint8Array; after: TableAfterSave } {
+  const written = serializeDocument(document, options);
+  if (!written.ok) throw new Error('not saved');
+  return { bytes: written.bytes, after: runAtOnce(readSaved(document, written, options)) };
 }
 
 /** Assert that saving the (unedited) document reproduces the input byte-for-byte. */

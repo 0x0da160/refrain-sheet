@@ -16,6 +16,7 @@ export function stubUi(overrides: Partial<UiPort> = {}): UiPort {
   return {
     confirmValidation: vi.fn(async () => true),
     confirmUnsaved: vi.fn(async () => 'discard' as const),
+    confirmLargeOpen: vi.fn(async () => 'open' as const),
     confirmChangedOnDisk: vi.fn(async () => 'overwrite' as const),
     confirmChangedOnDrive: vi.fn(async () => 'overwrite' as const),
     chooseAfterFailedSave: vi.fn(async () => 'keep' as const),

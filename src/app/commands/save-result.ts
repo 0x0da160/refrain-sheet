@@ -23,6 +23,11 @@ export type SavedTo = Written | { mode: 'drive'; file: NonNullable<Tab['drive']>
 /** What a save wrote, and how its tab goes on with it. */
 export interface SavedContent {
   bytes: Uint8Array;
+  /**
+   * What takes a while before the tab can go on with what was written. The user is told of the save first, and
+   * can go on in the tab meanwhile.
+   */
+  prepare?: () => Promise<void>;
   /** Whether the tab still holds what was written (see `unchangedFromNow`). */
   isUnchanged: () => boolean;
   /**
@@ -59,7 +64,7 @@ export async function settleSave(
   { state, ui }: SettleDeps,
   tab: Tab,
   to: SavedTo,
-  { bytes, isUnchanged, goOn, goOnEdited, replaced = [], onWritten }: SavedContent,
+  { bytes, prepare, isUnchanged, goOn, goOnEdited, replaced = [], onWritten }: SavedContent,
 ): Promise<SaveResult> {
   const isDownload = to.mode === 'download';
   // The file the tab is saved to, if it has one, is as it was, whatever made this save a download.
@@ -85,7 +90,7 @@ export async function settleSave(
   if (isInstead) {
     return 'downloaded';
   }
-  const goesOn = isUnchanged() ? goOn : goOnEdited?.();
+  const goesOn = (await isReady(prepare)) && (isUnchanged() ? goOn : goOnEdited?.());
   if (!goesOn) {
     // Its changes stay compared with what they were, which is in no file once another was written over it.
     if (!isDownload) {
@@ -103,6 +108,20 @@ export async function settleSave(
   tab.neverSaved = false;
   goesOn(!isNew && !isDownload);
   return tab.doc.isDirty ? 'edited' : 'saved';
+}
+
+/**
+ * Whether the tab can go on with what was written, once it is prepared. That can fail for want of memory. The
+ * file is written all the same, and the tab still has its changes, compared with what they were.
+ */
+async function isReady(prepare: SavedContent['prepare']): Promise<boolean> {
+  try {
+    await prepare?.();
+    return true;
+  } catch (err) {
+    console.error(err);
+    return false;
+  }
 }
 
 /**

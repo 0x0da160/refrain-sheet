@@ -187,11 +187,21 @@ synchronous, and long scans are time-sliced on the main thread instead (see
 below).
 
 The memory of a WASM instance only grows, and the engine needs several times
-the bytes it is given. So it gets a CSV file over 2 MiB in pieces of 2 MiB, and
+the bytes it is given. So it gets a CSV file over 3 MiB in pieces of 2 MiB, and
 the memory follows the piece, not the file (`readIndex` in
-`src/core/csv/pieces.ts`). The index put together from them is the one the
-engine gives for the whole file; `tests/core/csv/pieces.test.ts` compares the
-two.
+`src/core/csv/pieces.ts`).
+
+What it tells of a piece is counted from the start of the piece and never
+changed. `TableIndex` (`src/core/csv/table-index.ts`) keeps where each piece
+starts, and finds a record or a field through that. A save of a few cells
+therefore reads little again: the pieces without a change are taken over,
+wherever they start now, and only the others are read from what was written
+(`readAgain`). Two documents can share a piece, so the one before the save stays
+right too. All of a file is read again only when a save changed its encoding,
+for JSON Lines and JSON files, and in the rare case that what was written runs
+into the record or the line ending after it. `tests/core/csv/pieces.test.ts`
+compares the index of a file in pieces, and the one after a save, with what the
+engine gives for the whole file.
 
 ## Data packed into the script
 
@@ -271,7 +281,15 @@ for a caller that needs the result now. Reading a CSV file is such work
 (`readTable` in `src/core/csv/read-table.ts`): its encoding, its index, and
 whether all of it can be decoded. `readCsvFile`
 (`src/app/commands/csv/read-file.ts`) is the one way in for opening, comparing
-and adding a sheet.
+and adding a sheet. The user can stop it with Cancel on the busy indicator or
+with Escape: the work then ends where it can pause (`stoppable`), and nothing
+has changed. Before a file that takes much of the memory of the device is read,
+`mayOpenCsv` (`src/app/commands/csv/large-open.ts`) asks.
+
+Reading back what a save changed is such work too (`readSaved` in
+`src/core/csv/saved-document.ts`). It starts after the file was written and the
+user was told so, without a busy indicator, and the tab can be edited
+meanwhile. The document that comes out of it takes these edits over.
 
 The search of Find is not one of these: it goes on beside what the user does,
 without a busy indicator, and waits its turn behind everything else

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-import { RECORD_STRIDE, type ParsedIndex } from './byte-csv-parser';
+import type { TableIndex } from './table-index';
 
 const HASH = 0x23;
 
@@ -31,17 +31,14 @@ const LEADING_NOTES_SCAN_LIMIT = 64;
  * bytes. The count only says where the table starts, so the field-count
  * check can measure rows against the table's first row instead of a note.
  */
-export function countLeadingNoteRows(bytes: Uint8Array, index: ParsedIndex): number {
-  const records = index.records;
-  const count = records.length / RECORD_STRIDE;
-  const limit = Math.min(count, LEADING_NOTES_SCAN_LIMIT);
+export function countLeadingNoteRows(index: TableIndex): number {
+  const limit = Math.min(index.recordCount, LEADING_NOTES_SCAN_LIMIT);
   let notes = 0;
   let hashes = 0;
   while (notes < limit) {
-    const start = records[notes * RECORD_STRIDE];
-    const end = records[notes * RECORD_STRIDE + 1];
+    const { start, end } = index.spanOf(notes);
     if (start !== end) {
-      if (bytes[start] !== HASH) {
+      if (index.bytes[start] !== HASH) {
         break;
       }
       hashes += 1;
@@ -51,9 +48,9 @@ export function countLeadingNoteRows(bytes: Uint8Array, index: ParsedIndex): num
   if (hashes === 0 || notes === limit) {
     return 0;
   }
-  const tableFields = records[notes * RECORD_STRIDE + 5];
+  const tableFields = index.fieldCount(notes);
   for (let record = 0; record < notes; record++) {
-    if (records[record * RECORD_STRIDE + 5] >= tableFields) {
+    if (index.fieldCount(record) >= tableFields) {
       return 0;
     }
   }

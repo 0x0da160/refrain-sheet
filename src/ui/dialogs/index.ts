@@ -46,6 +46,7 @@ import type {
   AfterFailedSave,
   FailedSave,
   FormatWithoutSettings,
+  LargeOpen,
   PanelFile,
   PasswordRefusal,
   SparklinesDialogInput,
@@ -91,7 +92,7 @@ import { AppSettingsDialogs } from './app-settings';
 import { FileIoDialogs } from './file-io';
 import { chooseSaveOptions } from './save-options';
 import type { ChangeRecordOptions } from '../../core/csv/change-record';
-import { reviewCsvChanges } from './csv/changes';
+import { reviewCsvChanges, type ImportCheckStatus } from './csv/changes';
 import { askChangeRecord, offerChangeRecord } from './change-record';
 import { chooseCleanUp } from './clean-up';
 import { chooseIndentation } from './indentation';
@@ -102,6 +103,7 @@ import { chooseCsvStepsForFiles, showCsvStepsBatchResult } from './csv/steps-bat
 import { confirmImportFix } from './import-fix';
 import { showLossReport } from './loss-report';
 import { chooseXlsxSave } from './xlsx-save';
+import { confirmLargeOpen } from './large-open';
 import { chooseAfterFailedSave } from './save-failed';
 import { chooseConditionalFormat } from './conditional-format';
 import { chooseSparklines } from './sparklines';
@@ -244,6 +246,11 @@ export class Dialogs {
     );
   }
 
+  /** See `large-open.ts`. */
+  confirmLargeOpen(file: LargeOpen): Promise<'open' | 'saveAndOpen' | 'cancel'> {
+    return confirmLargeOpen(file);
+  }
+
   /** See `save-failed.ts`. */
   chooseAfterFailedSave(failed: FailedSave): Promise<AfterFailedSave> {
     return chooseAfterFailedSave(failed);
@@ -265,8 +272,12 @@ export class Dialogs {
     return chooseSaveOptions(tab, downloadNote);
   }
 
-  reviewCsvChanges(tab: Tab, exportList?: () => Promise<string | null>): Promise<CsvChangesChoice | null> {
-    return reviewCsvChanges(tab, exportList);
+  reviewCsvChanges(
+    tab: Tab,
+    exportList?: () => Promise<string | null>,
+    check: ImportCheckStatus | null = null,
+  ): Promise<CsvChangesChoice | null> {
+    return reviewCsvChanges(tab, exportList, check);
   }
 
   /** Save and Make Change Record… (`change-record.ts`): what goes in the record. */

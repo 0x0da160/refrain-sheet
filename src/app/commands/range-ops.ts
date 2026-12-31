@@ -442,15 +442,11 @@ export class RangeOpsCommands {
         },
         {
           onProgress: (done, count) =>
-            showProgress(
-              this.ui,
-              label,
-              done,
-              count,
-              t('find.scopeProgress', {
+            showProgress(this.ui, label, done, count, {
+              detail: t('find.scopeProgress', {
                 sheet: doc.locateFlatRow(Math.min(done, count - 1))?.sheet.name ?? '',
               }),
-            ),
+            }),
           shouldStop: () => tab.doc !== doc || !sheetsUnchanged(doc, sheetIds),
         },
       );

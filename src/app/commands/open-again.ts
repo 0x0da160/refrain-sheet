@@ -150,6 +150,7 @@ export async function openAgain(
     dom,
     () => null,
     () => null,
+    async () => false,
   );
   let opened = 0;
   let shown: Tab | null = null;

@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: MIT
-import type { ChangeRecordCheck } from '../core/csv/change-record';
 import { ClipboardCheck } from 'lucide';
 import type { ImportFixRequest } from '../app/commands/import-fix';
 import { LARGE_OP_CELLS, pct } from '../app/commands/shared';
 import { t } from '../app/i18n';
 import type { AppState, Tab } from '../app/state';
 import { lookUpCheckColumns, type CsvCheckSheet } from '../core/csv/check';
+import type { ChangeRecordCheck } from '../core/csv/change-record';
 import type { ColumnLookup, StepColumn } from '../core/csv/steps';
 import type { DelimiterId } from '../core/csv/byte-csv-parser';
 import {
@@ -27,6 +27,7 @@ import {
   showDockedPanel,
   type SidePanelChrome,
 } from './dialogs/side-panel';
+import type { ImportCheckStatus } from './dialogs/csv/changes';
 import { formatText } from './dialogs/csv/check-learn';
 import { formField, formSection } from './dialogs/form-layout';
 import { CheckSheetChooser, type CheckSheetIo } from './import-check-sheets';
@@ -42,20 +43,27 @@ const MAX_SHOWN_ROWS = 5;
 /** The value of the rule filter that shows every failing rule. */
 const ALL_RULES = 'all';
 
-/** A finished check of one state of one document against one check sheet and column choice. */
-interface ShownCheck {
-  doc: LosslessDocument;
-  revision: number;
+/** What a document is checked against: a check sheet, and the columns its rules are checked in. */
+interface CheckRules {
   sheet: CsvCheckSheet;
+  columnAt: Map<string, number>;
   columnsKey: string;
+}
+
+/** A finished check of one state of a document. */
+interface FinishedCheck extends CheckRules {
+  revision: number;
   result: ImportCheckResult;
 }
 
-/** A long check that is still running. */
-interface RunningCheck {
+/** The finished check on the screen, and the document it is of. */
+interface ShownCheck extends FinishedCheck {
   doc: LosslessDocument;
-  sheet: CsvCheckSheet;
-  columnsKey: string;
+}
+
+/** A long check that is still running. */
+interface RunningCheck extends CheckRules {
+  doc: LosslessDocument;
 }
 
 /** Fix Cells for one failing rule of the active tab (`fixImportCells`); true when cells changed. */
@@ -108,6 +116,10 @@ export class ImportCheckPanel {
   private choicesFor: { tab: Tab; sheet: CsvCheckSheet } | null = null;
   private shown: ShownCheck | null = null;
   private running: RunningCheck | null = null;
+  /** The last finished check of each document. A save gives its tab a new document. */
+  private readonly finished = new WeakMap<LosslessDocument, FinishedCheck>();
+  /** The check sheet each tab's file was last checked against. */
+  private readonly checkedAgainst = new WeakMap<Tab, CsvCheckSheet>();
   private token = 0;
 
   constructor(
@@ -177,21 +189,28 @@ export class ImportCheckPanel {
     return !this.element.hidden;
   }
 
-  /** Open the panel; with `sheet` (a routine's, after its run), check against it. */
-  open(sheet?: CsvCheckSheet): void {
+  /**
+   * Open the panel; with a check sheet (a routine's, after its run), check against it. `again` checks a
+   * large file that has changed since its check, too, which otherwise waits for Check Again.
+   */
+  open(how?: CsvCheckSheet | 'again'): void {
     if (!this.isOpen) {
       showDockedPanel(this.element);
       this.sheets.reload();
     }
-    if (sheet) {
-      this.sheets.useSheet(sheet, t('panel.checkImport.fromSteps'));
+    if (how !== undefined && how !== 'again') {
+      this.sheets.useSheet(how, t('panel.checkImport.fromSteps'));
     }
     this.render();
+    if (how === 'again' && !this.staleBox.hidden) {
+      this.recheck();
+    }
   }
 
   close(): void {
     hideDockedPanel(this.element);
     this.stop();
+    this.shown = null; // a large file saved from now on is not kept in memory for its old result
   }
 
   /** Re-translate labels (locale change) and show the result again. */
@@ -228,25 +247,28 @@ export class ImportCheckPanel {
       this.showMessage(t('panel.checkImport.chooseSheet'));
       return;
     }
+    const rules = this.rulesFor(tab, doc, sheet);
+    const finished = this.finished.get(doc);
+    const isChecked = finished !== undefined && isSameRules(finished, rules);
+    if (isChecked && finished.revision === doc.revisionCounter) {
+      this.showResult({ doc, ...finished }, false);
+      return;
+    }
+    if (this.running?.doc === doc && isSameRules(this.running, rules)) {
+      return;
+    }
+    if (isChecked && isLarge(doc)) {
+      this.showResult({ doc, ...finished }, true);
+      return;
+    }
+    void this.check(tab, doc, rules);
+  }
+
+  /** What `doc` is checked against: `sheet`, in the columns the lookup found or the user chose. */
+  private rulesFor(tab: Tab, doc: LosslessDocument, sheet: CsvCheckSheet): CheckRules {
     this.renderChoices(tab, doc, sheet);
     const columnAt = this.columnAt();
-    const columnsKey = [...columnAt].join(';');
-    const shown = this.shown;
-    const same =
-      shown !== null && shown.doc === doc && shown.sheet === sheet && shown.columnsKey === columnsKey;
-    if (same && shown.revision === doc.revisionCounter) {
-      this.showResult(shown.result, false);
-      return;
-    }
-    const running = this.running;
-    if (running && running.doc === doc && running.sheet === sheet && running.columnsKey === columnsKey) {
-      return;
-    }
-    if (same && isLarge(doc)) {
-      this.showResult(shown.result, true);
-      return;
-    }
-    void this.check(doc, sheet, columnAt, columnsKey);
+    return { sheet, columnAt, columnsKey: [...columnAt].join(';') };
   }
 
   /** The fields for the columns the lookup did not find, kept while the tab and check sheet stay the same. */
@@ -301,8 +323,7 @@ export class ImportCheckPanel {
     const tab = this.state.activeTab;
     const sheet = this.sheets.sheet;
     if (tab && isDelimitedFile(tab.doc) && sheet) {
-      const columnAt = this.columnAt();
-      void this.check(tab.doc, sheet, columnAt, [...columnAt].join(';'));
+      void this.check(tab, tab.doc, this.rulesFor(tab, tab.doc, sheet));
     }
   }
 
@@ -312,26 +333,31 @@ export class ImportCheckPanel {
     this.running = null;
   }
 
-  private async check(
-    doc: LosslessDocument,
-    sheet: CsvCheckSheet,
-    columnAt: Map<string, number>,
-    columnsKey: string,
-  ): Promise<void> {
+  /** Check a file that takes no time. */
+  private checkAtOnce(tab: Tab, doc: LosslessDocument, rules: CheckRules): FinishedCheck {
+    const scan = new ImportCheckScan(doc, rules.sheet, rules.columnAt);
+    for (let row = 0; row < doc.rowCount; row++) {
+      scan.scanRow(row);
+    }
+    return this.finish(tab, doc, { ...rules, revision: doc.revisionCounter, result: scan.result() });
+  }
+
+  private finish(tab: Tab, doc: LosslessDocument, check: FinishedCheck): FinishedCheck {
+    this.finished.set(doc, check);
+    this.checkedAgainst.set(tab, check.sheet);
+    return check;
+  }
+
+  private async check(tab: Tab, doc: LosslessDocument, rules: CheckRules): Promise<void> {
     this.stop();
-    const token = this.token;
-    const revision = doc.revisionCounter;
-    const scan = new ImportCheckScan(doc, sheet, columnAt);
-    // A pattern can take long on a few cells: only a check in slices lets the browser go on.
-    if (!isLarge(doc) && !sheet.columns.some((rule) => rule.regex !== undefined)) {
-      for (let row = 0; row < doc.rowCount; row++) {
-        scan.scanRow(row);
-      }
-      this.shown = { doc, revision, sheet, columnsKey, result: scan.result() };
-      this.showResult(this.shown.result, false);
+    if (takesNoTime(doc, rules.sheet)) {
+      this.showResult({ doc, ...this.checkAtOnce(tab, doc, rules) }, false);
       return;
     }
-    this.running = { doc, sheet, columnsKey };
+    const token = this.token;
+    const revision = doc.revisionCounter;
+    const scan = new ImportCheckScan(doc, rules.sheet, rules.columnAt);
+    this.running = { doc, ...rules };
     this.showMessage(t('panel.checkImport.checking', { pct: 0 }));
     const done = await forEachIndexSliced(doc.rowCount, (row) => scan.scanRow(row), {
       onProgress: (n, total) => {
@@ -347,7 +373,7 @@ export class ImportCheckPanel {
     }
     this.running = null;
     if (done) {
-      this.shown = { doc, revision, sheet, columnsKey, result: scan.result() };
+      this.finish(tab, doc, { ...rules, revision, result: scan.result() });
     }
     this.render();
   }
@@ -368,33 +394,44 @@ export class ImportCheckPanel {
   }
 
   /**
-   * The result the panel shows for `tab`'s file as it is now, for a change
-   * record: the check sheet's name, the rules not met and the failing
-   * cells. Null when the panel is closed, checking, or out of date.
+   * What is known of `tab`'s file, whether or not the panel is open, for the list of its edited cells; null
+   * while no check sheet is chosen. A file that was checked before and takes no time is checked again here,
+   * as the open panel does whenever it changes.
    */
-  summaryFor(tab: Tab): ChangeRecordCheck | null {
-    const shown = this.shown;
-    if (!this.isOpen || !shown || shown.doc !== tab.doc || shown.revision !== shown.doc.revisionCounter) {
+  statusFor(tab: Tab): ImportCheckStatus | null {
+    const { sheet } = this.sheets;
+    const { doc } = tab;
+    if (!sheet || !isDelimitedFile(doc)) {
       return null;
     }
-    const { result } = shown;
-    return {
-      sheet: shown.sheet.name,
-      rules: result.file.length + result.failures.length,
-      cells: result.failures.reduce((n, failure) => n + failure.count, 0),
-    };
+    if (this.checkedAgainst.get(tab) !== sheet) {
+      return { state: 'unchecked', sheet: sheet.name };
+    }
+    const last = this.finished.get(doc);
+    const isCurrent = last?.sheet === sheet && last.revision === doc.revisionCounter;
+    if (!isCurrent && !takesNoTime(doc, sheet)) {
+      return { state: 'changed', sheet: sheet.name };
+    }
+    const { result } = isCurrent ? last : this.checkAtOnce(tab, doc, this.rulesFor(tab, doc, sheet));
+    return { state: 'checked', sheet: sheet.name, ...countsOf(result) };
   }
 
-  private showResult(result: ImportCheckResult, stale: boolean): void {
-    const sheet = this.sheets.sheet!;
-    const cellCount = result.failures.reduce((n, failure) => n + failure.count, 0);
-    const ruleCount = result.file.length + result.failures.length;
+  /** What a change record of `tab` says of the check: its result for the file as it is now, or null. */
+  summaryFor(tab: Tab): ChangeRecordCheck | null {
+    const status = this.statusFor(tab);
+    return status?.state === 'checked'
+      ? { sheet: status.sheet, rules: status.rules, cells: status.cells }
+      : null;
+  }
+
+  private showResult(shown: ShownCheck, stale: boolean): void {
+    this.shown = shown;
+    const { sheet, result } = shown;
+    const { rules, cells } = countsOf(result);
     this.message.textContent =
-      ruleCount === 0
+      rules === 0
         ? t('panel.checkImport.passed')
-        : cellCount === 0
-          ? t('panel.checkImport.failed', { rules: ruleCount })
-          : t('panel.checkImport.failedCells', { rules: ruleCount, cells: cellCount });
+        : t(cells === 0 ? 'panel.checkImport.failed' : 'panel.checkImport.failedCells', { rules, cells });
     clearChildren(this.findings);
     for (const finding of result.file) {
       this.findings.append(el('li', { className: 'import-check-finding', text: findingText(finding) }));
@@ -484,9 +521,13 @@ export class ImportCheckPanel {
       place: rule,
       content: lines.join('\n'),
       label: t('panel.checkImport.jumpTo', { cell: ref, rule }),
-      onOpen: () => {
+      onOpen: (isPressed) => {
         if (this.state.activeTab?.doc === this.shown?.doc) {
           this.grid.reveal(cell.row, cell.col);
+          // What is typed next goes into the cell. After a key, the keyboard stays on the list instead.
+          if (isPressed) {
+            this.grid.focusGridSilently();
+          }
         }
       },
     });
@@ -502,6 +543,23 @@ function button(text: string, onClick: () => void): HTMLButtonElement {
 /** More cells than a check runs through at once without yielding to the browser. */
 function isLarge(doc: LosslessDocument): boolean {
   return doc.rowCount * doc.columnCount > LARGE_OP_CELLS;
+}
+
+/** Whether a check can run through at once. A pattern can take long on a few cells, so it never can. */
+function takesNoTime(doc: LosslessDocument, sheet: CsvCheckSheet): boolean {
+  return !isLarge(doc) && !sheet.columns.some((rule) => rule.regex !== undefined);
+}
+
+function isSameRules(a: CheckRules, b: CheckRules): boolean {
+  return a.sheet === b.sheet && a.columnsKey === b.columnsKey;
+}
+
+/** How many rules are not met, and how many cells fail one. */
+function countsOf({ file, failures }: ImportCheckResult): { rules: number; cells: number } {
+  return {
+    rules: file.length + failures.length,
+    cells: failures.reduce((n, failure) => n + failure.count, 0),
+  };
 }
 
 /** Row 1 as headings, one per column of the file; empty ones without a header row, so only positions match. */

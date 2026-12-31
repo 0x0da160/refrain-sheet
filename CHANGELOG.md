@@ -74,6 +74,18 @@ really is internal, rather than inventing an entry to satisfy it.
   - ja: **多くのメモリを使うCSVやTSVのファイルを開く前に、必要なメモリの目安を示して確認するようにしました。** メモリが足りないと、ブラウザがこのアプリを終了し、ほかのファイルの未保存の変更が失われることがあるためです。未保存のファイルを先に保存してから開くこともできます。大きいファイルを読み込んでいる間は、「キャンセル」かEscキーでやめられます。
 - **The list of edited cells says whether the file is ready to hand over.** It shows what **Check Import** finds in the file as it is now, and how the last save ended. When the file does not meet the check sheet, or was not checked against it yet, a button takes you to **Check Import**. A change record has this result too, also when that panel is closed.
   - ja: **「編集済みセル」の画面で、ファイルを渡す前に確かめることがそろうようにしました。** 今の内容が検品表に合っているかと、最後の保存の結果を表示します。合っていないときや、まだ検品していないときは、ボタンから「取り込み前の検品」に移れます。変更票にも、検品の画面を閉じたまま検品の結果を載せられるようにしました。
+- **Insert and delete columns in a CSV or TSV file without converting it.** **Insert Columns Left**, **Insert Columns Right** and **Delete Columns** in **Insert > Rows & Columns** add or delete only those columns. Before, the file had to become an RSF spreadsheet first. Every other value keeps its quotation marks, spaces and line endings in the file. When some rows have another number of values or a broken quotation mark, the app shows them and changes nothing.
+  - ja: **CSVやTSVのファイルを、変換せずに列の挿入と削除ができるようにしました。** **「挿入 > 行と列」** の **「左に列を挿入」** **「右に列を挿入」** **「列を削除」** が、その列だけを加えたり削除したりします。これまでは、先にRSFスプレッドシートに変換する必要がありました。ほかの値は、引用符も空白も改行コードも、ファイルの中でそのままです。値の数がほかの行と違う行や、引用符が正しくない行があるときは、その行を示し、何も変えません。
+- **Data > Clean Up Values > Split Column…** divides the values of a column in a CSV or TSV file at a space, a hyphen or another separator you choose. The parts go into new columns next to it. You see the first results, and how many values are divided, before anything changes.
+  - ja: **「データ > 値を整える > 列を分割…」** を追加しました。CSVやTSVのファイルで、列の値を空白やハイフンなど、選んだ区切りのところで分け、右に加える新しい列に入れます。変更する前に、最初の数行の結果と、分かれる値の数を確かめられます。
+- **Insert > Rows & Columns > Add Columns from Another CSV…** looks up each row in another CSV file by a column both files have, such as an ID, and adds the columns you choose. It says first how many rows match, which ones do not, and whether an ID is in the other file more than once.
+  - ja: **「挿入 > 行と列 > 別のCSVから列を追加…」** を追加しました。IDのように両方のファイルにある列を手がかりに、別のCSVファイルから同じ行を探し、選んだ列を加えます。加える前に、見つかった行の数、見つからなかった行、別のファイルに同じIDが2回以上あるかを確かめられます。
+- **File > Export > Split CSV File…** writes the rows of a CSV or TSV file into several new files, by a number of rows or by the values of a column. Each file has the headings, and the rows keep their bytes. You choose a folder for them, and a file that is in it already is never replaced. A browser that cannot write into a folder, such as Safari or Firefox, downloads the files in one ZIP file.
+  - ja: **「ファイル > 書き出し > CSVファイルを分割…」** を追加しました。CSVやTSVのファイルの行を、行数か列の値で分けて、いくつかの新しいファイルに書き出します。どのファイルにも見出しが付き、行のバイト列は変わりません。保存するフォルダを選びますが、そこに元からあるファイルを置き換えることはありません。SafariやFirefoxのようにフォルダへ書き込めないブラウザでは、1つのZIPファイルでダウンロードします。
+- **File > New TSV, JSONL or Text File > Join CSV Files…** puts the rows of several CSV or TSV files into one new table, with the headings once. The rows keep their bytes. When a file differs from the others in its columns, delimiter or encoding, the app says which one and how, and joins nothing.
+  - ja: **「ファイル > 新規TSV・JSONL・テキスト > CSVファイルを結合…」** を追加しました。いくつかのCSVやTSVのファイルの行を、見出しを1つにして、1つの新しい表にまとめます。行のバイト列は変わりません。列、区切り文字、文字コードがほかと違うファイルがあるときは、どのファイルの何が違うかを示し、結合しません。
+- **Data > Validation > Check Values Other Software Changes…** lists the values of a CSV or TSV file that Excel and other spreadsheets often read as something else, such as 0123, 1-2, 12E5 or numbers with 12 or more digits. Use it before you hand a file over. It changes nothing.
+  - ja: **「データ > 入力規則 > ほかのソフトで変わる値のチェック…」** を追加しました。0123、1-2、12E5、12桁以上の数字のように、Excelなどの表計算ソフトが別の値として読むことの多い値を、CSVやTSVのファイルから探して一覧にします。ファイルを渡す前の確認に使えます。値は変えません。
 
 ### Changed
 
@@ -91,6 +103,8 @@ really is internal, rather than inventing an entry to satisfy it.
     - ja: 次の操作も名前を変えました（かっこの中は以前の名前）。「前後の空白を削除…」（前後の空白を除く…）、「セル内の改行を削除…」（セル内の改行を除く…）、「セルへ移動…」（セルに移動…）、「行へ移動…」（行に移動…）、「文法を確認」（文法を確かめる）、「しま模様の行」（縞模様の行）。サブメニューの「他の形式でコピー」は「ほかの形式でコピー」、ボタンの「リンクにする」は「リンクを設定」に変えました。
   - The search of actions finds a command by the name it had before. In Japanese it also takes a name with another particle, or with none: シートの追加 and シート追加 find シートを追加.
     - ja: 操作は、以前の名前で検索しても見つかります。助詞が違っていても、なくても構いません。「シートの追加」や「シート追加」で「シートを追加」が見つかります。
+- **File > This File > Encrypt with Password…** works for spreadsheet (`.rsf`) files only. In any other file you cannot choose it, and its tooltip says why.
+  - ja: **「ファイル > このファイル > パスワードで暗号化…」** を使えるのは、スプレッドシート（`.rsf`）のファイルだけにしました。ほかのファイルでは選べず、その理由を表示します。
 - **Messages say what happened first, then what you can do.** Before a check sheet or steps are deleted from this device, the app says that they cannot be brought back. After you discard all edits, it says how to undo that. When a download has only started, it no longer says "downloaded".
   - ja: **メッセージは、起きたこと、できることの順に書くようにしました。** 端末に保存した検品表や手順を削除する前には、元に戻せないことを示します。すべての編集を破棄したあとは、元に戻す方法を知らせます。始まっただけのダウンロードを「ダウンロードしました」とは書きません。
 

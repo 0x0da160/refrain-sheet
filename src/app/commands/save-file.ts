@@ -5,6 +5,7 @@
  * shortly after a click or key press. Then it makes the bytes, and then they
  * are written here (`write-file.ts`), and the tab goes on with them.
  */
+import { isCsv } from '../../core/editor-document';
 import { readFileStamp, sameFileStamp, type SavePickerKind } from '../file-access';
 import type { FailedSave } from '../ports/ui-port';
 import { ensureWritePermission } from '../recent-files';
@@ -15,6 +16,11 @@ import { pickFile, writeOrAsk, type WriteTarget } from './write-file';
 
 interface SaveDeps extends SettleDeps {
   dom: Document;
+}
+
+/** Whether the table in `tab` is in no file yet, so its first save asks for one: a new table, or one joined from files. */
+export function needsFile({ neverSaved, doc, handle, drive }: Tab): boolean {
+  return neverSaved || (isCsv(doc) && doc.isInNoFile && handle === null && drive === null);
 }
 
 /**

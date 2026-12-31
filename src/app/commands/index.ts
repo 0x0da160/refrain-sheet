@@ -136,6 +136,7 @@ export class Commands {
     openValidationCheck: () => void;
     /** Open the Check Characters panel (characters a CSV file may not save or import cleanly). */
     openCharacterCheck: () => void;
+    openValueChanges: () => void;
     /** Open the Check Import panel (a CSV file checked against a check sheet, the rules of the system it goes to). */
     openImportCheck: (how?: import('../../core/csv/check').CsvCheckSheet | 'again') => void;
     /** Open the File > Print… panel (page settings, then the browser's print). */

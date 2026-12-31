@@ -6,7 +6,7 @@
  */
 import type { NoticeStep } from '../../app/commands/cell-hints';
 import type { UiPort } from '../../app/commands';
-import type { AfterFailedSave, FailedSave } from '../../app/ports/ui-port';
+import type { AfterFailedSave, CsvTableDialogsPort, FailedSave } from '../../app/ports/ui-port';
 import type { Tab } from '../../app/state';
 import { closeColumnMenu } from '../column-menu';
 import { closeAllContextMenus } from '../context-menu';
@@ -87,6 +87,15 @@ function showBusy(
   overlay.set(label, progress, cancel);
 }
 
+/** The dialogs of the commands that change the table of a CSV file, or make files of one. */
+const csvTableDialogs = (dialogs: Dialogs): CsvTableDialogsPort => ({
+  showUnsoundRows: (input) => dialogs.showUnsoundRows(input),
+  chooseSplitColumn: (input) => dialogs.chooseSplitColumn(input),
+  chooseAddColumns: (input) => dialogs.chooseAddColumns(input),
+  chooseFileSplit: (input) => dialogs.chooseFileSplit(input),
+  confirmFileJoin: (input) => dialogs.confirmFileJoin(input),
+});
+
 export function createUiPort({
   dialogs,
   toasts,
@@ -147,7 +156,7 @@ export function createUiPort({
     chooseIndentation: (input) => dialogs.chooseIndentation(input),
     chooseNumbers: (places) => dialogs.chooseNumbers(places),
     chooseRemoveDuplicates: (input) => dialogs.chooseRemoveDuplicates(input),
-    showUnsoundRows: (input) => dialogs.showUnsoundRows(input),
+    ...csvTableDialogs(dialogs),
     chooseCsvStepsToSave: (input) => dialogs.chooseCsvStepsToSave(input),
     chooseCsvStepsToRun: (input) => dialogs.chooseCsvStepsToRun(input),
     showCsvStepsResult: (input) => dialogs.showCsvStepsResult(input),

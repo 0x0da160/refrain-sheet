@@ -183,7 +183,7 @@ function handOverLines(tab: Tab, check: ImportCheckStatus | null, openCheck: () 
 }
 
 /** One value, exactly as stored; an empty one says so, apart from any text. */
-function valueCell(value: string): HTMLElement {
+export function valueCell(value: string): HTMLElement {
   if (value === '') {
     return el('td', {}, [el('span', { className: 'csv-changes-empty', text: t('csvChanges.empty') })]);
   }

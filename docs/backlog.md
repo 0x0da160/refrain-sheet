@@ -10,23 +10,20 @@ Remove an idea here in the pull request that builds it.
 
 ## CSV
 
-| Idea                                                                                                    | 案                                                                           | Notes / 備考                                 |
-| ------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- | -------------------------------------------- |
-| List values that other programs often turn into numbers or dates, stray spaces and invisible characters | ほかのソフトで数値や日付に変わりやすい値、余分な空白、見えない文字の一覧     | Reads only / 読むだけ                        |
-| Write dates (Japanese eras included) and phone numbers one way                                          | 日付（和暦を含む）と電話番号の書き方をそろえる                               | Clean Up Values                              |
-| Remove blank rows; duplicate matching that ignores spaces, width and case                               | 空行の削除、空白・全角半角・大文字小文字を無視した重複の検出                 | Clean Up Values                              |
-| Split a file by row count or by a column's value; append files of the same shape                        | 行数や列の値でファイルを分ける、同じ形のファイルをつなぐ                     |                                              |
-| Look up columns from another CSV by a key column                                                        | キー列を使って別の CSV から列を引く                                          |                                              |
-| Insert, delete and split columns without converting to a spreadsheet                                    | スプレッドシートに変換せずに列を挿入・削除・分割する                         | Review / 要レビュー                          |
-| Build steps from a few cells fixed by hand                                                              | 手で直した数セルから手順を作る                                               |                                              |
-| Build a check sheet by pasting an import specification's field table                                    | 取り込み仕様の項目表を貼り付けて検品表を作る                                 |                                              |
-| Recognise what a column holds and suggest fixes, by fixed rules                                         | 列の内容を決まった規則で見分け、直し方を提案する                             |                                              |
-| A copy with personal data masked                                                                        | 個人情報を伏せた写しを作る                                                   | Review / 要レビュー                          |
-| Check against another CSV as a master list; validation templates for public CSV specifications          | 別の CSV をマスターとして照合する、公開されている CSV 仕様の検証テンプレート | Check sheets / 検品表                        |
-| Files of several gigabytes: read only what is on screen, save by streaming                              | 数 GB のファイル。画面の分だけ読み、保存は流しながら書く                     | Review; measure first / 要レビュー、先に計測 |
-| Fixed-width files as tables                                                                             | 固定長ファイルを表として開く                                                 | Review / 要レビュー                          |
-| Japanese company-name matching and address normalisation                                                | 会社名の表記ゆれの検出と住所の正規化                                         | No bundled dictionary / 辞書は同梱しない     |
-| Apply an approved change record to the original file                                                    | 承認された変更票を元のファイルに適用する                                     | Review / 要レビュー                          |
+| Idea                                                                                           | 案                                                                           | Notes / 備考                                 |
+| ---------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- | -------------------------------------------- |
+| List values with stray spaces                                                                  | 余分な空白がある値の一覧                                                     | Reads only / 読むだけ                        |
+| Write dates (Japanese eras included) and phone numbers one way                                 | 日付（和暦を含む）と電話番号の書き方をそろえる                               | Clean Up Values                              |
+| Remove blank rows; duplicate matching that ignores spaces, width and case                      | 空行の削除、空白・全角半角・大文字小文字を無視した重複の検出                 | Clean Up Values                              |
+| Build steps from a few cells fixed by hand                                                     | 手で直した数セルから手順を作る                                               |                                              |
+| Build a check sheet by pasting an import specification's field table                           | 取り込み仕様の項目表を貼り付けて検品表を作る                                 |                                              |
+| Recognise what a column holds and suggest fixes, by fixed rules                                | 列の内容を決まった規則で見分け、直し方を提案する                             |                                              |
+| A copy with personal data masked                                                               | 個人情報を伏せた写しを作る                                                   | Review / 要レビュー                          |
+| Check against another CSV as a master list; validation templates for public CSV specifications | 別の CSV をマスターとして照合する、公開されている CSV 仕様の検証テンプレート | Check sheets / 検品表                        |
+| Files of several gigabytes: read only what is on screen, save by streaming                     | 数 GB のファイル。画面の分だけ読み、保存は流しながら書く                     | Review; measure first / 要レビュー、先に計測 |
+| Fixed-width files as tables                                                                    | 固定長ファイルを表として開く                                                 | Review / 要レビュー                          |
+| Japanese company-name matching and address normalisation                                       | 会社名の表記ゆれの検出と住所の正規化                                         | No bundled dictionary / 辞書は同梱しない     |
+| Apply an approved change record to the original file                                           | 承認された変更票を元のファイルに適用する                                     | Review / 要レビュー                          |
 
 ## Spreadsheets and the app / 表計算とアプリ
 

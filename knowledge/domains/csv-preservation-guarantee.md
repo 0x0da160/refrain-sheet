@@ -1,7 +1,7 @@
 ---
 type: domain-concept
 title: CSV preservation guarantee
-description: The Refrain principle, byte-identical unedited saves, minimal-diff edits, deleting whole rows, the guarantee's documented exceptions, encoding detection/support, opening structurally invalid CSV, and the CSV-injection warning.
+description: The Refrain principle, byte-identical unedited saves, minimal-diff edits, deleting whole rows, adding and deleting columns, splitting and joining files, the guarantee's documented exceptions, encoding detection/support, opening structurally invalid CSV, and the CSV-injection warning.
 sources:
   - resource: ../../src/core/csv/lossless-document.ts
   - resource: ../../src/core/csv/serializer.ts
@@ -10,6 +10,9 @@ sources:
   - resource: ../../src/core/csv/encoding.ts
   - resource: ../../src/core/csv/byte-csv-parser.ts
   - resource: ../../src/core/csv/leading-notes.ts
+  - resource: ../../src/core/csv/column-change.ts
+  - resource: ../../src/core/csv/split-file.ts
+  - resource: ../../src/core/csv/join-files.ts
 status: stable
 generated:
   by: claude-code/claude-sonnet-5
@@ -104,10 +107,9 @@ the planner rejects overlapping or backward ranges with an error.
 The rows a filter hides are never deleted, one Undo brings every deleted
 row back, and **Discard All Edits** restores deleted rows as well as
 values. **Reopen with Encoding…** reads the original bytes again, so
-deleted rows come back there too. Inserting rows and every column
-operation still ask to convert to an RSF spreadsheet. A file never saved
-yet (File > New CSV) has no bytes to keep, so it rebuilds the table
-instead.
+deleted rows come back there too, and so do changed columns. Inserting
+rows still asks to convert to an RSF spreadsheet. A file never saved yet
+(File > New CSV) has no bytes to keep, so it rebuilds the table instead.
 
 **Remove Duplicate Rows…** (Data > Clean Up Values) is built on the same
 deletion: it finds the rows whose chosen columns repeat an earlier row's
@@ -117,6 +119,71 @@ reasons. Values are compared exactly as they are now, edits included. The
 headings row, rows a filter hides, rows empty in every chosen column, and
 unedited rows with an undecodable byte in a chosen column (they would all
 read as U+FFFD) are never compared or deleted.
+
+## Adding and deleting columns
+
+**Insert Columns** and **Delete Columns** work on a CSV or TSV file directly
+too. The file gets or loses the bytes of those columns in each row, a value and
+one delimiter each, and every other byte stays: quoting, spaces and line
+endings, in every supported encoding. An added value is quoted when it has to
+be, or when every value of its row is. Notes above the table (rows that start
+with `#`) are left as they are. A row that would become an empty line that
+does not read as a row is written as `""`.
+
+This is certain only where every row of the table has the same number of values
+and no broken quotation mark. When some rows do not, the app lists them with
+the reason and changes nothing. You can go to them, delete them, or convert the
+file to a spreadsheet and change the columns there. Rows that were deleted do
+not count. The app refuses for the encodings that keep rows from being deleted
+as well. The new bytes are read again before they are used, and dropped when
+they do not have the same rows with those columns more or fewer
+(`readsAs` in `src/core/csv/column-change.ts`).
+
+The tab goes on with another `LosslessDocument` made of the new bytes
+(`withColumns`). It knows which column of the file each one is
+(`src/core/csv/file-columns.ts`), so the list of changes, the status bar and
+the change record still name the columns as the file has them. Undo puts the
+document of before back, which is why it reaches back only to the last save
+([undo-redo-and-history.md](undo-redo-and-history.md)). Both are kept until
+then. When that takes much of the device's memory, the app asks first.
+
+Two commands add columns with values in them:
+
+- **Split Column…** (Data > Clean Up Values, `src/core/csv/split-column.ts`)
+  leaves the part before the first separator where it is, which edits that
+  value, and puts the others into new columns next to it. Rows that a filter
+  hides and values with undecodable bytes stay whole.
+- **Add Columns from Another CSV…** (Insert > Rows & Columns,
+  `src/core/csv/column-lookup.ts`) adds columns at the right end, looked up in
+  another file by a key. Keys match only when they are the same text, leading
+  zeros, case and spaces included: values of the wrong row are worse than none.
+  Of several rows with one key, the first counts, and the dialog says so. The
+  other file is read once and not kept.
+
+An added value that the file's encoding does not have stays an edit, which a
+save asks about like any other.
+
+## Splitting and joining files
+
+**Split CSV File…** (File > Export) writes the rows of the open file into new
+ones, by a number of rows or by the values of a column. Each starts like the
+file, with its BOM, notes and headings, and has rows of it byte for byte. The
+result is what a save would write now, unsaved edits included, and the open
+file is only read. No file in the chosen folder is ever replaced: the app looks
+for every name before it writes the first file. When one cannot be written, the
+app stops and says which, and how many are there; those stay. Without a folder
+picker (Safari, Firefox), the files are downloaded in one ZIP file.
+
+**Join CSV Files…** (File > New TSV, JSONL or Text File) makes a new table out
+of several files, in the order of their names: the first as it is, and below it
+the rows of the others byte for byte, without their BOM and headings. A row
+without a line ending gets one when another comes after it. Files go together
+only when the encoding, the delimiter, the number of columns and the headings
+are the same. The dialog says of each file what differs, and nothing is changed
+to make it fit. The new table has no file yet, so its first save asks for one.
+
+Both read again what they wrote (`src/core/csv/file-of-rows.ts`), and make no
+file when its rows would read differently.
 
 ## Undo past a save
 

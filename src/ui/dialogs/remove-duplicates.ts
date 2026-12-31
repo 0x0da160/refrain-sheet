@@ -16,11 +16,10 @@ import { t } from '../../app/i18n';
 import { Undo2 } from 'lucide';
 import { el } from '../dom';
 import { callout } from '../callout';
-import { columnName } from '../column-name';
 import { tFormatted } from '../formatted-text';
 import { formCheck, formSection } from './form-layout';
+import { columnChecks } from './csv/column-choice';
 import { dialogButton, helpDetails, openDialog } from './shared';
-import { textButton } from '../components/button';
 
 const number = (n: number): string => n.toLocaleString('en-US');
 
@@ -28,36 +27,6 @@ function checkbox(checked: boolean): HTMLInputElement {
   const box = el('input', { attrs: { type: 'checkbox' } });
   box.checked = checked;
   return box;
-}
-
-/** One checkbox per column (all checked), with buttons to check all or none; labels follow `headerRow`. */
-function columnPicker(
-  input: RemoveDuplicatesDialogInput,
-  headerRow: HTMLInputElement,
-): {
-  nodes: HTMLElement[];
-  boxes: HTMLInputElement[];
-  all: HTMLButtonElement;
-  none: HTMLButtonElement;
-  relabel: () => void;
-} {
-  const boxes = input.columns.map(() => checkbox(true));
-  const labels = input.columns.map(() => el('span', { className: 'check-row-text' }));
-  const relabel = (): void => {
-    input.columns.forEach((column, i) => {
-      labels[i].textContent = headerRow.checked ? columnName(column) : column.letter;
-    });
-  };
-  relabel();
-  const list = el(
-    'div',
-    { className: 'check-list', attrs: { role: 'group', 'aria-label': t('removeDuplicates.columns') } },
-    boxes.map((box, i) => el('label', { className: 'check-row' }, [box, labels[i]])),
-  );
-  const button = (key: string): HTMLButtonElement => textButton({ label: t(key), small: true });
-  const all = button('removeDuplicates.selectAll');
-  const none = button('removeDuplicates.selectNone');
-  return { nodes: [el('div', { className: 'form-inline' }, [all, none]), list], boxes, all, none, relabel };
 }
 
 /**
@@ -74,8 +43,13 @@ export function chooseRemoveDuplicates(
     null,
     (body, buttons, close) => {
       const headerRow = checkbox(input.offerHeaderRow);
-      const picker = columnPicker(input, headerRow);
-      const { boxes } = picker;
+      const columns = columnChecks(
+        t('removeDuplicates.columns'),
+        input.columns,
+        () => true,
+        () => void refresh(),
+      );
+      columns.relabel(headerRow.checked);
       const status = el('p', { attrs: { role: 'status', 'aria-live': 'polite' } });
       const notes = el('div');
       const apply = dialogButton(t('removeDuplicates.applyIdle'), true, false, () => commit());
@@ -86,7 +60,7 @@ export function chooseRemoveDuplicates(
         body.append(formCheck(headerRow, t('removeDuplicates.headerRow')));
       }
       body.append(
-        formSection(t('removeDuplicates.columns'), picker.nodes),
+        formSection(t('removeDuplicates.columns'), columns.nodes),
         status,
         notes,
         callout('tip', tFormatted('removeDuplicates.undoNote'), Undo2),
@@ -97,7 +71,7 @@ export function chooseRemoveDuplicates(
       let sequence = 0;
 
       const choice = (): RemoveDuplicatesChoice => ({
-        columns: boxes.flatMap((box, i) => (box.checked ? [i] : [])),
+        columns: columns.checked(),
         headerRow: input.offerHeaderRow && headerRow.checked,
       });
 
@@ -147,20 +121,11 @@ export function chooseRemoveDuplicates(
         }
       };
 
-      const setAll = (checked: boolean): void => {
-        for (const box of boxes) box.checked = checked;
-        void refresh();
-      };
-      picker.all.addEventListener('click', () => setAll(true));
-      picker.none.addEventListener('click', () => setAll(false));
-      for (const box of boxes) {
-        box.addEventListener('change', () => void refresh());
-      }
       headerRow.addEventListener('change', () => {
-        picker.relabel();
+        columns.relabel(headerRow.checked);
         void refresh();
       });
-      (input.offerHeaderRow ? headerRow : (boxes[0] ?? null))?.setAttribute('data-autofocus', 'true');
+      (input.offerHeaderRow ? headerRow : columns.boxes[0])?.setAttribute('data-autofocus', 'true');
       buttons.append(
         dialogButton(t('removeDuplicates.cancel'), false, false, () => {
           sequence += 1;

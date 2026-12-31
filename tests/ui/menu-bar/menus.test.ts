@@ -119,6 +119,7 @@ describe('menus by what they act on (design system D-54)', () => {
       'file.newJson',
       'file.newYaml',
       'file.newText',
+      'file.joinCsv',
     ]);
     expect(commandsIn(submenuOf(menu('menu.file').items, 'menu.file.export'))).toEqual([
       'file.saveOptions',
@@ -128,6 +129,7 @@ describe('menus by what they act on (design system D-54)', () => {
       'sheet.exportJson',
       'sheet.exportJsonl',
       'sheet.exportSheetText',
+      'file.splitCsv',
     ]);
   });
 
@@ -304,6 +306,7 @@ describe('menus by what they act on (design system D-54)', () => {
       'sheet.insertColLeft',
       'sheet.insertColRight',
       'sheet.deleteCols',
+      'data.addColumnsFromFile',
       'sheet.autoFitCols',
     ]);
   });
@@ -379,6 +382,7 @@ describe('menus by what they act on (design system D-54)', () => {
       'data.removeLineBreaks',
       'data.zeroPad',
       'data.replaceInColumn',
+      'data.splitColumn',
       'sheet.removeDuplicateRows',
       'sheet.removeLeadingNotes',
       'data.saveSteps',
@@ -389,6 +393,7 @@ describe('menus by what they act on (design system D-54)', () => {
       'data.validation',
       'data.checkValidation',
       'data.checkCharacters',
+      'data.checkValueChanges',
       'data.checkImport',
       'data.unlockCells',
     ]);

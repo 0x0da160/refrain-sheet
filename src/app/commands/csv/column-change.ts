@@ -10,6 +10,7 @@ import { changeColumns, tableWidth } from '../../../core/csv/column-change';
 import type { LosslessDocument } from '../../../core/csv/lossless-document';
 import { memoryHeld } from '../../../core/csv/memory-use';
 import { isCsv } from '../../../core/editor-document';
+import { columnLabel } from '../../../core/formula';
 import { runInSlices, stoppable, type PacedWork } from '../../../core/paced-work';
 import {
   filteredRowsOf,
@@ -22,12 +23,12 @@ import { entryAddedSince, logColumnChange } from '../../csv-step-log';
 import { t } from '../../i18n';
 import { inGiB } from '../../open-failure';
 import type { GridActionsPort } from '../../ports/grid-actions-port';
-import type { CsvTableDialogsPort, NotifyPort } from '../../ports/ui-port';
+import type { CsvTableDialogsPort, NotifyPort, TableColumn } from '../../ports/ui-port';
 import type { AppState, Tab } from '../../state';
 import { deleteColWidths, insertColWidths } from '../../state/col-widths';
 import { readShown } from '../long-read';
 import { betweenSaves } from '../one-save';
-import { LARGE_OP_CELLS, offerEditAccess, showProgress, withBusyIfLarge } from '../shared';
+import { headingsOf, LARGE_OP_CELLS, offerEditAccess, showProgress, withBusyIfLarge } from '../shared';
 import { viewNotices } from '../structure-notices';
 import { isMuchMemory } from './large-open';
 import { unsafeEncodingOf } from './row-deletion';
@@ -46,6 +47,12 @@ interface ColumnsStep {
   label: string;
   /** The document with the change made to it, or null when it cannot be made. */
   make: (doc: LosslessDocument) => PacedWork<LosslessDocument | null>;
+}
+
+/** The columns of the table in `doc`, each with what the first row of the table has in it. */
+export function tableColumnsOf(doc: LosslessDocument): TableColumn[] {
+  const headings = headingsOf(doc, doc.leadingNoteRows);
+  return headings.slice(0, tableWidth(doc)).map((heading, col) => ({ letter: columnLabel(col), heading }));
 }
 
 /**

@@ -14,6 +14,9 @@ import { t } from '../../i18n';
 import type { NotifyPort } from '../../ports/ui-port';
 import { LARGE_OPEN_BYTES, showProgress, withBusyIfLarge } from '../shared';
 
+/** The files a command that works on CSV files offers to pick. */
+export const CSV_FILE_TYPES = '.csv,.tsv,.txt,text/csv,text/tab-separated-values,text/plain';
+
 /** The document in `file`, and how sure its encoding is, or null when the user stopped the reading. */
 export function readCsvFile(
   ui: NotifyPort,

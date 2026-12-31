@@ -52,6 +52,8 @@ const LEFT_OUT = new Set<CommandId>([
   'file.newYaml',
   'file.newText',
   'file.importJsonTable',
+  'file.joinCsv',
+  'file.splitCsv',
   'file.reopenAs',
   'file.compareSaved',
   'file.print',

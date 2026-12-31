@@ -45,6 +45,7 @@ export function subscribeSurfaces(
     s.commentsPanel.render();
     s.validationCheckPanel.render();
     s.charCheckPanel.render();
+    s.valueChangePanel.render();
     s.importCheckPanel.render();
     s.objectsPanel.render();
     s.compareView.refresh();
@@ -124,6 +125,7 @@ export function subscribeSurfaces(
         s.commentsPanel.render();
         s.validationCheckPanel.render();
         s.charCheckPanel.render();
+        s.valueChangePanel.render();
         s.importCheckPanel.render();
         s.objectsPanel.render();
         return;
@@ -137,6 +139,7 @@ export function subscribeSurfaces(
     s.commentsPanel.refresh();
     s.validationCheckPanel.refresh();
     s.charCheckPanel.refresh();
+    s.valueChangePanel.refresh();
     s.importCheckPanel.refresh();
     s.objectsPanel.refresh();
   });
@@ -171,6 +174,7 @@ function refreshDocumentSurfaces(s: Surfaces, selectionChanged: boolean): void {
   s.commentsPanel.render();
   s.validationCheckPanel.render();
   s.charCheckPanel.render();
+  s.valueChangePanel.render();
   s.importCheckPanel.render();
   s.objectsPanel.render();
 }

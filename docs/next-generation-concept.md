@@ -2,13 +2,13 @@
 
 ## English summary
 
-A proposal for what Refrain Sheet should become next, written on 2026-12-30 against commit `003a178f` (after v0.15.1). The maintainer then asked for it to be built. Phases 1 to 3 are done as of 2027-01-01, except that nobody who hands over CSV files has tried phase 3 yet. Phase 4 is still a proposal, and each item of it needs the maintainer's go-ahead. This section is a summary; the Japanese text below is the full version, and its section 進み具合 says what was done and what differs from the proposal.
+A proposal for what Refrain Sheet should become next, written on 2026-12-30 against commit `003a178f` (after v0.15.1). The maintainer then asked for it to be built, and all four phases are done as of 2027-01-01. The proposal to let people who hand over CSV files try phase 3 was dropped by the maintainer's decision. This section is a summary; the Japanese text below is the full version, and its section 進み具合 says what was done and what differs from the proposal.
 
 - **Keep the app and change it in four phases.** Every problem found can be fixed inside today's layers. A rebuild would put the byte-for-byte preservation of CSV files at risk and would not remove the browser's limits.
 - **Phase 1: the screen states only what is known** (done). Saving, finding, the list of edited cells and the theme.
 - **Phase 2: large CSV files** (done). Read a file in pieces with the Rust parser as it is, and after a save read again only the pieces it changed. This needed no change to `wasm/`.
-- **Phase 3: one flow for handing over a CSV** (done, not tried by its users), joined from features that already existed. Measuring showed the detour: 11 steps to see the changes, know that the file keeps the rules and hand it over with a change record. It is 5 steps now.
-- **Phase 4: more CSV work without conversion** (not started), each item approved on its own.
+- **Phase 3: one flow for handing over a CSV** (done), joined from features that already existed. Measuring showed the detour: 11 steps to see the changes, know that the file keeps the rules and hand it over with a change record. It is 5 steps now.
+- **Phase 4: more CSV work without conversion** (done). Columns are inserted, deleted and split in the CSV file itself, and added from another CSV by a key. A file can be split into several, and files of the same shape joined. Values that other software changes when it opens the file are listed. Inserting rows still converts the file.
 
 What running the app in Chromium 161 showed before any of this, on a machine with 7.8 GiB of memory:
 
@@ -23,7 +23,7 @@ Not verified: Firefox, Safari, Windows, macOS, real phones, screen readers, a sl
 
 ## この資料の位置づけ
 
-Refrain Sheet を次にどう変えるかの案として、2026-12-30 に書きました。そのあとメンテナーの依頼を受けて、段階 1 から 3 までを実装しました。段階 4 は案のままで、1 項目ずつメンテナーの了承が必要です。今の状態は「[進み具合](#進み具合)」にあります。
+Refrain Sheet を次にどう変えるかの案として、2026-12-30 に書きました。そのあとメンテナーの依頼を受けて、段階 1 から 4 までを実装しました。今の状態は「[進み具合](#進み具合)」にあります。
 
 「現状」の章は、実装を始める前の記録です。設計の章で「今」と書いた所も、そのときの動きを指します。実装して案と変わった所は、それぞれの章に「実装」として書き足しました。
 
@@ -45,12 +45,12 @@ Refrain Sheet を次にどう変えるかの案として、2026-12-30 に書き�
 
 2027-01-01 の時点です。
 
-| 段階                            | 状態             | 残っていること                                                                                       |
-| ------------------------------- | ---------------- | ---------------------------------------------------------------------------------------------------- |
-| 1: 画面の表示を事実と一致させる | 完了             | 本物の Google ドライブ、Safari、Firefox での確認                                                     |
-| 2: 大きい CSV を安全に扱う      | 完了             | 確認を出す境目（端末のメモリの 4 分の 1）と、変更前の値を残す上限（50 万セル）が合っているかの見直し |
-| 3: 渡すまでをつなぐ             | 画面と操作は完了 | CSV を渡す仕事をする人に試してもらうこと                                                             |
-| 4: 変換せずにできる作業を増やす | 始めていない     | 作るかどうかの承認。1 項目ずつ                                                                       |
+| 段階                            | 状態 | 残っていること                                                                                       |
+| ------------------------------- | ---- | ---------------------------------------------------------------------------------------------------- |
+| 1: 画面の表示を事実と一致させる | 完了 | 本物の Google ドライブ、Safari、Firefox での確認                                                     |
+| 2: 大きい CSV を安全に扱う      | 完了 | 確認を出す境目（端末のメモリの 4 分の 1）と、変更前の値を残す上限（50 万セル）が合っているかの見直し |
+| 3: 渡すまでをつなぐ             | 完了 | なし。CSV を渡す仕事をする人に試してもらうことは、メンテナーの判断で行わない                         |
+| 4: 変換せずにできる作業を増やす | 完了 | 本物の Safari、Firefox、Windows、macOS での確認                                                      |
 
 承認が必要と書いた変更も、「次世代化に向けて実装を開始してください」という依頼に含まれるとして入れました。動きが変わる所は、それぞれの Pull Request に書いています。戻したい所があれば、そこだけを戻せます。
 
@@ -802,18 +802,27 @@ wasm       バイト単位の処理。TypeScript 版と同じ結果を返す
 | 完了の条件                                                                      | 結果                                                     |
 | ------------------------------------------------------------------------------- | -------------------------------------------------------- |
 | 3 つの作業の手数か見込みの時間が減り、ほかの 12 の作業が増えない                | 2 つが減り、1 つは同じ。ほかの 12 の作業は変わっていない |
-| 実際に CSV を渡す仕事をする人に試してもらい、「渡す前の確認」が必要かを確かめた | まだ。依頼する相手と方法を決める必要がある               |
+| 実際に CSV を渡す仕事をする人に試してもらい、「渡す前の確認」が必要かを確かめた | 行わない。メンテナーの判断（2027-01-01）                 |
 
 ### 段階 4: 変換せずにできる作業を増やす
 
-候補です。どれも、作るかどうかの承認を 1 つずつ得ます。元の案は [backlog.md](backlog.md) にあります。
+2027-01-01 にメンテナーが 4 つの候補をまとめて承認し、すべて実装しました。（実行）
 
-| 候補                               | 仕様の案                                                                                                           | 作る前に決めること                               |
-| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------ |
-| ほかのソフトで変わりやすい値の一覧 | 先頭の 0、長い数字、日付や指数に見える値、`=` などで始まる値を、列ごとに数える。押すとそのセルへ移る。値は変えない | 見分ける値の範囲。ファイルは変えない             |
-| 列の挿入、削除、分割               | 残る値のバイトを変えずに、行ごとに区切り文字と値だけを足すか除く。形の崩れた行があるときは、先に示して止める       | CSV の保持の保証を広げるか                       |
-| 別の CSV から列を引く              | キーの列を選び、一致しない行と重複するキーを先に示す。結果は通常の編集として書き、1 回で元に戻せる                 | 読み込んだ別のファイルをいつまで持つか           |
-| 分割と結合                         | 行数か列の値で分ける。見出しと形式が同じファイルだけをつなぐ                                                       | 途中で失敗したときに、書いたファイルをどうするか |
+| 候補                               | 実装                                                                                                                                                                                                         | 作る前に決めたこと                                                                                                   |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------- |
+| ほかのソフトで変わりやすい値の一覧 | 「データ > 入力規則 > ほかのソフトで変わる値のチェック…」。先頭の 0、12 桁以上の数字、指数や日付に見える値、`=` `+` `-` `@` で始まる値を、種類ごと、列ごとに数える。押すとそのセルへ移る。ファイルは変えない | よくある例だけを挙げる。1.50 や 1,234 のように書き方だけが変わる数字は、数字のある表のほとんどで当てはまるので除いた |
+| 列の挿入、削除、分割               | 「挿入 > 行と列」の挿入と削除、「データ > 値を整える > 列を分割…」。その列のバイトだけを足すか除く。値の数が違う行や、引用符が正しくない行があるときは、その行を示して止める                                 | [CSV の保持の保証](../knowledge/domains/csv-preservation-guarantee.md)を、列の追加と削除まで広げた                   |
+| 別の CSV から列を引く              | 「挿入 > 行と列 > 別のCSVから列を追加…」。キーの列を選び、見つかった行の数、見つからない行、2 回以上あるキーを先に示す                                                                                       | 読み込んだ別のファイルは、ダイアログを閉じて列を加えるまで持ち、そのあとは持たない                                   |
+| 分割と結合                         | 「ファイル > 書き出し > CSVファイルを分割…」と「ファイル > 新規TSV・JSONL・テキスト > CSVファイルを結合…」。行数か列の値で分ける。列、区切り文字、文字コードが同じファイルだけをつなぐ                       | 書けないファイルがあれば、そこで止め、いくつ書いたかを示す。書けたファイルは残す。元からあるファイルは置き換えない   |
+
+案と変わった所と、残った制限です。
+
+- 別の CSV から引いた値は、通常の編集としてではなく、加えた列の中身としてファイルに書きます。元に戻すのは 1 回でできます。文字コードにない文字を含む値だけは編集として残り、保存するときに確認します。
+- 列を変えたあとに保存すると、その保存より前には戻せなくなります。元に戻すために変更前のファイル全体を持っていて、書き込んだあとはファイルと合わなくなるためです。
+- 列を変えたあとは、保存するまで変更票を作れません。列を変えたあとに行った操作は、手順として保存できません。
+- 行の挿入、コピーしたセルの挿入、JSONL の列の変更は、今もスプレッドシートへの変換が必要です。
+- フォルダを選べないブラウザ（Safari、Firefox）では、分けたファイルを 1 つの ZIP でダウンロードします。
+- CSV だけの版には、列の挿入と削除だけを入れました。
 
 ## 測り方
 

@@ -12,6 +12,9 @@ import { pivotLinkOn, setPivotLinkOn } from '../../state/pivot-links';
 import type { Tab } from '../../state';
 import type { PivotCreateOutcome, PivotPreviewOutcome } from '../../ports/ui-port';
 import { convertText } from '../convert-text';
+import { addCsvColumnsFromFile } from '../csv/add-columns';
+import type { ColumnsDeps } from '../csv/column-change';
+import { splitCsvColumn } from '../csv/split-column';
 import { CsvStepsCommands } from '../csv/steps';
 import { CsvStepsBatchCommands } from '../csv/steps-batch';
 import { askAfterSave } from '../one-save';
@@ -21,6 +24,7 @@ import {
   hasCellSelection,
   hasSelection,
   linesOf,
+  oncePerPress,
   sceneOf,
   withTab,
   type CommandContext,
@@ -263,17 +267,28 @@ function stepsCommands(ctx: CommandContext): CsvStepsCommands {
   });
 }
 
-/** Data > Clean Up Values > Save as Steps… or Run Steps…: on a CSV file only. */
-function csvSteps(run: (ctx: CommandContext, tab: Tab) => unknown): CommandSpec {
+/** A command for a CSV or TSV file only. `reasonKey` is a text that says so, for a tab that holds another table. */
+function delimitedOnly(reasonKey: string, run: (ctx: CommandContext, tab: Tab) => unknown): CommandSpec {
   return {
     ...withTab(
       (ctx, tab) => askAfterSave(ctx, tab, () => run(ctx, tab)),
       (_, tab) => isDelimitedFile(tab.doc),
     ),
     disabledReason: (ctx) =>
-      sceneOf(ctx.tab) === 'grid' || sceneOf(ctx.tab) === 'csv' ? t('csvSteps.csvOnly') : null,
+      sceneOf(ctx.tab) === 'grid' || sceneOf(ctx.tab) === 'csv' ? t(reasonKey) : null,
   };
 }
+
+/** Data > Clean Up Values > Save as Steps… or Run Steps…. */
+const csvSteps = (run: (ctx: CommandContext, tab: Tab) => unknown): CommandSpec =>
+  delimitedOnly('csvSteps.csvOnly', run);
+
+/** What a change to the columns of a CSV file works with. */
+const columnsDeps = ({ state, ui, commands }: CommandContext): ColumnsDeps => ({
+  state,
+  ui,
+  grid: () => commands.gridActions,
+});
 
 export const DATA_COMMANDS = {
   'data.trimSpaces': cleanUp('trim'),
@@ -288,6 +303,14 @@ export const DATA_COMMANDS = {
     run: (ctx) => openCleanUp(ctx, 'zeroPad'),
   },
   'data.replaceInColumn': cleanUp('replace'),
+  'data.splitColumn': delimitedOnly('splitColumn.csvOnly', (ctx, tab) =>
+    splitCsvColumn(columnsDeps(ctx), tab),
+  ),
+  'data.addColumnsFromFile': oncePerPress(
+    delimitedOnly('addColumns.csvOnly', (ctx, tab) =>
+      addCsvColumnsFromFile(columnsDeps(ctx), ctx.parts.fileIo, tab),
+    ),
+  ),
   // Saved steps: a CSV file only, as Remove Duplicate Rows (knowledge/formats/csv-steps.md).
   'data.saveSteps': csvSteps((ctx, tab) => stepsCommands(ctx).save(tab)),
   'data.runSteps': csvSteps((ctx, tab) => stepsCommands(ctx).open(tab)),
@@ -323,6 +346,14 @@ export const DATA_COMMANDS = {
       (_, tab) => isCsv(tab.doc),
     ),
     disabledReason: (ctx) => (sceneOf(ctx.tab) === 'none' ? null : t('panel.checkChars.csvOnly')),
+  },
+  // Read-only too, for a file that other software opens as a CSV file.
+  'data.checkValueChanges': {
+    ...withTab(
+      (ctx) => ctx.commands.panelActions?.openValueChanges(),
+      (_, tab) => isDelimitedFile(tab.doc),
+    ),
+    disabledReason: (ctx) => (sceneOf(ctx.tab) === 'none' ? null : t('panel.valueChanges.csvOnly')),
   },
   // Read-only too, and a CSV file only: a check sheet describes the CSV
   // file another system imports, down to its encoding and line endings.

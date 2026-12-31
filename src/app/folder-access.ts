@@ -2,10 +2,11 @@
 /**
  * Folders for Run Steps on Several Files (knowledge/formats/csv-check-sheets.md,
  * decision 10): every CSV file in a folder the user picks, read one at a
- * time, and a folder the results are written into as new files. A file
- * that is already there is never replaced. Only browsers with the File
- * System Access API's folder picker (Chrome, Edge) can do this; elsewhere
- * files are picked one by one and the results are downloaded.
+ * time, and a folder the results are written into as new files. Split CSV
+ * File… writes into one too. A file that is already there is never replaced.
+ * Only browsers with the File System Access API's folder picker (Chrome, Edge)
+ * can do this; elsewhere files are picked one by one and the results are
+ * downloaded.
  */
 import { replaceContent } from './file-access';
 
@@ -77,6 +78,18 @@ export async function csvFilesIn(folder: PickedFolder, maxSize: number): Promise
     });
   }
   return files.sort((a, b) => a.name.localeCompare(b.name, 'en'));
+}
+
+/** `name` as systems see it that take upper and lower case for the same. */
+const sameName = (name: string): string => name.normalize('NFC').toLowerCase();
+
+/** The first of `names` that a file or folder in `folder` already has; null when none has. */
+export async function firstNameIn(folder: PickedFolder, names: readonly string[]): Promise<string | null> {
+  const taken = new Set<string>();
+  for await (const { name } of folder.values()) {
+    taken.add(sameName(name));
+  }
+  return names.find((name) => taken.has(sameName(name))) ?? null;
 }
 
 /**

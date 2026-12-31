@@ -1,15 +1,17 @@
 // SPDX-License-Identifier: MIT
 /** File and Google Drive commands (`file.*`, `drive.*`). */
-import { isCsv } from '../../../core/editor-document';
+import { isCsv, isDelimitedFile } from '../../../core/editor-document';
 import { KEEP_SAVE_OPTIONS } from '../../../core/csv/serializer';
 import { makeChangeRecord, type ChangeRecordDeps } from '../change-record';
 import { exportChangeList } from '../csv/change-export';
-import { hasNothingNewToSave } from '../one-save';
+import { joinCsvFiles } from '../csv/join-files';
+import { splitCsvFile } from '../csv/split-file';
+import { askAfterSave, hasNothingNewToSave } from '../one-save';
 import { canEncrypt } from '../rsf-io';
 import { fileSystemAccessAvailable } from '../../file-access';
 import { printAreaToText } from '../../../core/workbook/print-area';
 import { t } from '../../i18n';
-import { hasSaveOptions, tableFormatOf } from '../../table-format';
+import { hasSaveOptions, isJsonFormat, tableFormatOf } from '../../table-format';
 import { pickToOpen } from '../shared';
 import { canHoldPrintArea, printAreaOf, selectionPrintArea, setPrintArea } from '../../state/print-area';
 import { hasGridSelection, oncePerPress, withTab, type CommandContext, type CommandSpec } from './types';
@@ -39,6 +41,15 @@ export const FILE_COMMANDS = {
       await ctx.parts.fileIo.opening.importJsonTables(files);
     },
   },
+  // Files picked from disk, not open tabs, so it runs with none open.
+  'file.joinCsv': oncePerPress({ run: ({ parts, ui }) => joinCsvFiles(parts.fileIo, ui) }),
+  'file.splitCsv': oncePerPress({
+    ...withTab(
+      (ctx, tab) => askAfterSave(ctx, tab, () => splitCsvFile(ctx, tab)),
+      (_, tab) => isDelimitedFile(tab.doc) && !isJsonFormat(tableFormatOf(tab)),
+    ),
+    disabledReason: ({ tab }) => (tab ? t('splitFile.csvOnly') : null),
+  }),
   'file.openRecent': {
     // Only the File System Access API gives the app a local file it can
     // reopen; Google Drive (hosted build) lists its files there too.

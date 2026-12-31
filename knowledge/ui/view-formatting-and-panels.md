@@ -193,6 +193,9 @@ and its rules are in
 Beside it, **Remove Notes Above Table** (`sheet.removeLeadingNotes`, CSV
 only, enabled when the file starts with `#` notes) deletes those rows with
 no dialog; the notes banner above the table offers the same command.
+**Split Column…** (`data.splitColumn`, CSV only) comes after Replace in Column:
+its dialog shows what the first rows become and counts the values it divides,
+before it adds the columns.
 
 The minimal (CSV-only) edition leaves the whole `data.` group out, these
 tools included (`src/app/edition.ts`), but keeps Remove Duplicate Rows and
@@ -263,6 +266,15 @@ progress shown, and after a change keeps its list, marked out of date,
 until Check Again. At most 1,000 cells are listed for any set of kinds,
 with exact counts. Read-only, so it works on a protected file; not in the
 CSV-only edition (the `data.` group).
+
+**Data > Validation > Check Values Other Software Changes…** is the same kind
+of panel (`src/ui/value-change-panel.ts`, `src/core/csv/value-changes.ts`) for
+the values of a CSV file that a spreadsheet reads as something else when it
+opens the file: numbers that lose their leading zeros, or are shortened (12
+digits or more), what reads as an exponent, a date or a formula. It counts them
+by kind and by column, and a column can be listed alone. Quoted values count
+too, since quotation marks do not keep a value from it. The kinds are common
+cases, not a promise about any one program, and the panel says so.
 
 **Data > Validation > Check Import…** is the same kind of panel for a CSV
 file checked against a check sheet (`src/ui/import-check-panel.ts`,

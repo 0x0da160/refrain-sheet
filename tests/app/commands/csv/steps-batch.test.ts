@@ -19,7 +19,7 @@ import type {
   CsvStepsBatchResultInput,
 } from '../../../../src/app/ports/ui-port';
 import type { CsvSteps } from '../../../../src/core/csv/steps';
-import { utf8 } from '../../../support/helpers';
+import { memoryFolder } from '../../../support/memory-folder';
 import { stubUi } from '../../../support/stub-ui';
 
 const STEPS: CsvSteps = {
@@ -30,44 +30,6 @@ const STEPS: CsvSteps = {
     { tool: 'zeroPad', digits: 4, columns: [{ heading: 'id' }] },
   ],
 };
-
-/** A picked folder in memory: its files by name, and what was written into it. */
-function memoryFolder(name: string, files: Record<string, string>) {
-  const entries = new Map(Object.entries(files).map(([file, text]) => [file, utf8(text)]));
-  const written = new Map<string, string>();
-  const folder = {
-    name,
-    async *values() {
-      yield { kind: 'directory' as const, name: 'old.csv' };
-      for (const file of entries.keys()) {
-        yield { kind: 'file' as const, name: file };
-      }
-    },
-    async getFileHandle(file: string, options?: { create?: boolean }) {
-      const bytes = entries.get(file);
-      if (bytes) {
-        return { getFile: async () => new File([bytes.slice()], file) } as unknown as FileSystemFileHandle;
-      }
-      if (file === 'old.csv') {
-        throw new DOMException('a folder', 'TypeMismatchError');
-      }
-      if (!options?.create) {
-        throw new DOMException('not found', 'NotFoundError');
-      }
-      return {
-        createWritable: async () => ({
-          write: async (data: Uint8Array) => {
-            written.set(file, new TextDecoder().decode(data));
-            entries.set(file, new Uint8Array(data));
-          },
-          close: async () => undefined,
-        }),
-      } as unknown as FileSystemFileHandle;
-    },
-    isSameEntry: async (other: unknown) => other === folder,
-  };
-  return { folder, written, entries };
-}
 
 /** A UI that answers the batch dialog with `choices` in turn, recording each input. */
 function answering(choices: CsvStepsBatchChoice[]) {

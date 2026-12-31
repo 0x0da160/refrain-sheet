@@ -44,6 +44,9 @@ import type {
   WorkbookReplaceConfirmInput,
 } from '../../app/commands';
 import type {
+  AddColumnsDialogInput,
+  FileJoinDialogInput,
+  FileSplitDialogInput,
   AfterFailedSave,
   FailedSave,
   FormatWithoutSettings,
@@ -52,12 +55,16 @@ import type {
   PasswordRefusal,
   SparklinesDialogInput,
   SparklinesDialogResult,
+  SplitColumnDialogInput,
 } from '../../app/ports/ui-port';
 import type { IndentationChoice, IndentationDialogInput, NumberPlaces } from '../../app/ports/source-port';
 import { CircleHelp, Undo2 } from 'lucide';
 import { t, type LocaleId } from '../../app/i18n';
 import { joinNames } from '../../app/list-text';
 import type { DelimiterId } from '../../core/csv/byte-csv-parser';
+import type { LookupOptions } from '../../core/csv/column-lookup';
+import type { SplitOptions } from '../../core/csv/split-column';
+import type { FileSplit } from '../../core/csv/split-file';
 import type {
   BorderDash,
   BorderLineStyle,
@@ -99,6 +106,10 @@ import { chooseCleanUp } from './clean-up';
 import { chooseIndentation } from './indentation';
 import { chooseNumbers } from './insert-numbers';
 import { chooseRemoveDuplicates } from './remove-duplicates';
+import { chooseAddColumns } from './csv/add-columns';
+import { confirmFileJoin } from './csv/join-files';
+import { chooseSplitColumn } from './csv/split-column';
+import { chooseFileSplit } from './csv/split-file';
 import { problemTable, showUnsoundRows } from './csv/unsound-rows';
 import { chooseCsvStepsToRun, chooseCsvStepsToSave, showCsvStepsResult } from './csv/steps';
 import { chooseCsvStepsForFiles, showCsvStepsBatchResult } from './csv/steps-batch';
@@ -440,6 +451,26 @@ export class Dialogs {
   /** Why the columns of a CSV file cannot be changed (`./csv/unsound-rows.ts`). */
   showUnsoundRows(input: UnsoundRowsInput): Promise<{ row: number } | 'convert' | null> {
     return showUnsoundRows(input);
+  }
+
+  /** Split Column… (`./csv/split-column.ts`). */
+  chooseSplitColumn(input: SplitColumnDialogInput): Promise<SplitOptions | null> {
+    return chooseSplitColumn(input);
+  }
+
+  /** Add Columns from Another CSV… (`./csv/add-columns.ts`). */
+  chooseAddColumns(input: AddColumnsDialogInput): Promise<LookupOptions | null> {
+    return chooseAddColumns(input);
+  }
+
+  /** Split CSV File… (`./csv/split-file.ts`). */
+  chooseFileSplit(input: FileSplitDialogInput): Promise<FileSplit | null> {
+    return chooseFileSplit(input);
+  }
+
+  /** Join CSV Files… (`./csv/join-files.ts`). */
+  confirmFileJoin(input: FileJoinDialogInput): Promise<{ headerRow: boolean } | null> {
+    return confirmFileJoin(input);
   }
 
   /** Remove Duplicate Rows — see `chooseRemoveDuplicates` (`./remove-duplicates.ts`). */

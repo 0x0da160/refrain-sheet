@@ -104,6 +104,10 @@ What is not kept:
   version history.
 - Steps up to an insertion or deletion of rows or columns in a CSV file that
   was new then (File > New CSV), which swaps the whole table.
+- Steps up to a change of the columns of a CSV file (Insert Columns, Delete
+  Columns, Split Column…, Add Columns from Another CSV…), at the next save. The
+  step keeps the whole document of before, which is right for the file only
+  until it is written.
 
 The history lives in the tab. Closing the file, or the page, ends it.
 

@@ -28,7 +28,7 @@ import { betweenSaves, oneSave, unchangedFromNow, type SaveResult } from './one-
 import { canEncrypt, encodeRsfTabBytes, promptAndStartEncryption } from './rsf-io';
 import { saveAsRsf } from './save-as-rsf';
 import { typingPaused, watchTyping } from './typing-pause';
-import { saveTarget, writeTabFile } from './save-file';
+import { needsFile, saveTarget, writeTabFile } from './save-file';
 import type { WriteTarget } from './write-file';
 import type { SavedContent } from './save-result';
 
@@ -109,8 +109,8 @@ export class FileIoCommands {
     if (!hasSaveOptions(tab)) {
       return;
     }
-    // A new CSV and a text file are named in the Save dialog; any other tab without a file downloads.
-    const namesFileInDialog = (tab.neverSaved || tab.textFile !== null) && saveFilePickerAvailable();
+    // A table in no file and a text file are named in the Save dialog; any other tab without a file downloads.
+    const namesFileInDialog = (needsFile(tab) || tab.textFile !== null) && saveFilePickerAvailable();
     const willDownload = tab.handle || namesFileInDialog ? null : t('save.downloadNote', { name: tab.name });
     const options = await this.ui.chooseSaveOptions(tab, willDownload);
     if (!options) {
@@ -166,10 +166,10 @@ export class FileIoCommands {
       return 'stopped';
     }
 
-    // A new CSV (File > New CSV) opens the Save dialog here on its first save, so this
-    // stays before any await that is not the user's click.
+    // A table in no file (File > New CSV) opens the Save dialog here on its first save, so
+    // this stays before any await that is not the user's click.
     const kind = tableFormatOf(tab) ?? 'csv';
-    const target = tab.neverSaved ? await saveTarget(tab, kind) : { handle: tab.handle, kind };
+    const target = needsFile(tab) ? await saveTarget(tab, kind) : { handle: tab.handle, kind };
     if (!target) {
       return 'stopped';
     }

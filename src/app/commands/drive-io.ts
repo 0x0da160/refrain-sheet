@@ -157,14 +157,8 @@ export class DriveIoCommands {
       return;
     }
 
-    const before = this.state.activeTab;
-    await this.fileIo.openFiles([{ name, bytes, handle: null, size: bytes.length }]);
-    // Associate the tab the open produced, so a later save overwrites this
-    // same Drive file rather than creating a duplicate. Not the tab from
-    // before, when the file could not be opened, nor a new document made from
-    // the file, which has another name: neither may overwrite it.
-    const tab = this.state.activeTab;
-    if (tab && tab !== before && tab.name === name) tab.drive = { fileId, name, revision };
+    const drive = { fileId, name, revision };
+    await this.fileIo.openFiles([{ name, bytes, handle: null, size: bytes.length, drive }]);
     recordRecentDriveFile(fileId, name);
     this.state.emit('tabs');
   }

@@ -3,6 +3,7 @@ import type { LosslessDocument } from '../../core/csv/lossless-document';
 import { isCsv, isWorkbook } from '../../core/editor-document';
 import type { RsfDocument } from '../../core/rsf/document';
 import type { CellChange, Operation } from '../../core/workbook/history';
+import type { OpenedFile } from '../file-access';
 import type { AppState, Tab } from '../state';
 import type { NotifyPort } from '../ports/ui-port';
 import { joinList, withNote } from '../list-text';
@@ -175,6 +176,16 @@ export const LARGE_OP_CELLS = 20_000;
  * comparable scale.
  */
 export const LARGE_OPEN_BYTES = 200_000;
+
+/** What a tab takes from `file` when it shows that file itself, not a new document made from it. */
+export function fromFile({
+  bytes,
+  handle,
+  stamp,
+  drive,
+}: OpenedFile): Pick<Tab, 'diskStamp' | 'fileSize' | 'drive'> {
+  return { diskStamp: handle ? (stamp ?? null) : null, fileSize: bytes.length, drive: drive ?? null };
+}
 
 /**
  * Whole-number progress percentage for loading labels. Uses floor so 100% is

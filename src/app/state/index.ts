@@ -240,11 +240,11 @@ export class AppState {
    * Best-effort match for "the same file is already open": same name and
    * byte-identical original content. Strict file identity is not always
    * detectable through browser file APIs. Only CSV documents keep
-   * original bytes to compare.
+   * original bytes to compare. `others` are tabs known to show another file.
    */
-  findTabForFile(name: string, bytes: Uint8Array): Tab | null {
+  findTabForFile(name: string, bytes: Uint8Array, others: ReadonlySet<Tab> = new Set()): Tab | null {
     for (const tab of this.tabs) {
-      if (tab.name !== name || !isCsv(tab.doc) || tab.doc.bytes.length !== bytes.length) {
+      if (others.has(tab) || tab.name !== name || !isCsv(tab.doc) || tab.doc.bytes.length !== bytes.length) {
         continue;
       }
       let same = true;

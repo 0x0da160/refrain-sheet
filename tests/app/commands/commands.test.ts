@@ -228,6 +228,29 @@ describe('opening a file that is already open', () => {
     expect(ui.notify).toHaveBeenCalledWith(t('notify.sameFile', { name: 'doc.rsf' }), 'info');
   });
 
+  it('opens a file from another folder that has the same name and content', async () => {
+    const ui = stubUi();
+    const { state, commands } = setup(ui);
+    const [here, there] = [1, 2].map(() => diskHandle('a.csv', utf8('a,b\n')));
+    await commands.openFiles([here.opened(), there.opened()]);
+    expect(state.tabs).toHaveLength(2);
+    expect(state.activeTab?.handle).toBe(there.handle);
+    expect(ui.notify).not.toHaveBeenCalledWith(t('notify.sameFile', { name: 'a.csv' }), 'info');
+  });
+
+  it('goes by the name and content when the browser cannot tell whether it is the same file', async () => {
+    const ui = stubUi();
+    const { state, commands } = setup(ui);
+    const disk = diskHandle('a.csv', utf8('a,b\n'));
+    disk.handle.isSameEntry = async () => {
+      throw new DOMException('another context');
+    };
+    await commands.openFiles([disk.opened(), disk.opened(), opened('a.csv', utf8('a,b\n'))]);
+    expect(state.tabs).toHaveLength(1);
+    expect(ui.notify).toHaveBeenCalledTimes(2);
+    expect(ui.notify).toHaveBeenCalledWith(t('notify.sameFile', { name: 'a.csv' }), 'info');
+  });
+
   it('refuses a file another browser tab has open, for .csv and .rsf alike', async () => {
     // The "other tab" answers yes to every query.
     const channel = {

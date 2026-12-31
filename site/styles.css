@@ -148,8 +148,14 @@ img {
   .site-header .theme-switch {
     display: none;
   }
+  /* The label stays on one line; the language shown is only the other one. */
   .header-cta {
+    flex: none;
     padding-inline: var(--space-4);
+    white-space: nowrap;
+  }
+  .site-header .lang a[aria-current='page'] {
+    display: none;
   }
 }
 
@@ -176,8 +182,25 @@ img {
   color: var(--fg-default);
 }
 /* Japanese headings break between phrases where the browser supports it. */
-:lang(ja) :is(.rb-display, .rb-h2, .rb-h3, .case-problem, .specimen-text, .guide-name) {
+:lang(ja)
+  :is(
+    .rb-display,
+    .rb-h2,
+    .rb-h3,
+    .case-problem,
+    .specimen-text,
+    .guide-name,
+    .point-name,
+    .index-name,
+    .check-name,
+    .qa summary
+  ) {
   word-break: auto-phrase;
+}
+/* Short paragraphs of the lists: no last line of a character or two. */
+:is(.point, .mobile-points li, .index-item, .check, .qa, .guide-step) p,
+.case-answer {
+  text-wrap: pretty;
 }
 /* Sections on the white ground, between the Paper ones. */
 .use,
@@ -540,7 +563,7 @@ img {
 }
 
 /* =========================================================================
-   01 Why — what a CSV can turn into, and the everyday cases
+   01 Why, and 02 Use cases — what a CSV can turn into, and the everyday cases
    ========================================================================= */
 .specimens {
   display: grid;
@@ -685,33 +708,46 @@ img {
   color: var(--fg-muted);
 }
 
-/* ---------- 02 CSV band (dark) ---------- */
-.csv-band {
-  margin-inline: auto;
-  inline-size: min(100% - var(--brand-gutter) * 2, calc(var(--brand-content-max) + var(--space-16)));
-  border-radius: var(--brand-radius-panel);
-}
-.csv-grid {
+/* ---------- Copy beside a picture ----------
+   CSV, XLSX and text: the words and one capture, then the points below.
+   The flipped pair stands the picture on the other side on desktop; on a
+   phone the words always come first. */
+.duo {
   display: grid;
   gap: var(--space-10);
   align-items: center;
 }
 @media (min-width: 56.25em) {
-  .csv-grid {
+  .duo {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
   }
+  .duo--flip {
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  }
+  .duo--flip .duo-shot {
+    order: -1;
+  }
 }
-.csv-copy {
+.duo-copy {
   display: grid;
   gap: var(--space-5);
 }
-.csv-copy .rb-eyebrow,
-.csv-copy .rb-prose {
+.duo-copy .rb-eyebrow,
+.duo-copy .rb-prose {
   margin: 0;
-  color: var(--fg-muted);
 }
-.csv-copy .rb-eyebrow {
-  color: var(--accent-text);
+.band-points {
+  margin-block-start: clamp(var(--space-10), 5vw, var(--space-12));
+}
+
+/* ---------- 01 CSV band (dark) ---------- */
+.csv-band {
+  margin-inline: auto;
+  inline-size: min(100% - var(--brand-gutter) * 2, calc(var(--brand-content-max) + var(--space-16)));
+  border-radius: var(--brand-radius-panel);
+}
+.csv-band .duo-copy .rb-prose {
+  color: var(--fg-muted);
 }
 /* What is kept, as a ticked list. */
 .csv-kept {
@@ -744,49 +780,10 @@ img {
   border-width: 0 var(--stroke-medium) var(--stroke-medium) 0;
   transform: translateY(-0.1em) rotate(45deg);
 }
-.csv-features,
-.xlsx-features {
-  margin-block-start: clamp(var(--space-12), 6vw, var(--space-16));
-}
 /* The tools that clean up or check a CSV: a second head inside the band,
    then their points. */
 .csv-more {
   margin-block-start: clamp(var(--space-16), 8vw, var(--space-20));
-}
-.csv-more-head {
-  display: grid;
-  gap: var(--space-4);
-}
-.csv-more-head .rb-prose {
-  margin: 0;
-  color: var(--fg-muted);
-}
-.csv-more .csv-features {
-  margin-block-start: clamp(var(--space-8), 4vw, var(--space-10));
-}
-
-/* ---------- 03 XLSX ---------- */
-.xlsx-grid {
-  display: grid;
-  gap: var(--space-10);
-  align-items: center;
-}
-/* The picture stands on the other side than in the CSV band above. */
-@media (min-width: 56.25em) {
-  .xlsx-grid {
-    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
-  }
-  .xlsx-shot {
-    order: -1;
-  }
-}
-.xlsx-copy {
-  display: grid;
-  gap: var(--space-5);
-}
-.xlsx-copy .rb-eyebrow,
-.xlsx-copy .rb-prose {
-  margin: 0;
 }
 
 /* =========================================================================
@@ -1468,7 +1465,7 @@ img {
 }
 
 /* =========================================================================
-   04 Spreadsheet — the demos on a stage, then the feature index
+   03 Spreadsheet — the demos on a stage, then the feature index
    ========================================================================= */
 .stage {
   display: grid;
@@ -1519,7 +1516,7 @@ img {
   margin-block-start: 0;
 }
 
-/* The feature index: four groups, each a short list. */
+/* The feature index: three groups, each a short list. */
 .index {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
@@ -1634,6 +1631,7 @@ img {
   }
 }
 .check {
+  align-content: start;
   padding-block: var(--space-5);
   border-block-end: var(--stroke-thin) solid var(--border-default);
 }
@@ -1659,7 +1657,7 @@ img {
 }
 
 /* =========================================================================
-   07 Offline version — four steps, each over a small diagram of the files,
+   Offline version — four steps, each over a small diagram of the files,
    the address or the keys. A diagram is not a screen: no window, toolbar
    or other product's look, only names on the page's own paper.
    ========================================================================= */
@@ -1843,7 +1841,7 @@ img {
 }
 
 /* =========================================================================
-   08 Compare
+   07 Compare
    ========================================================================= */
 .cmp-scroll {
   overflow-x: auto;
@@ -1941,19 +1939,25 @@ img {
 }
 
 /* =========================================================================
-   09 FAQ
+   08 FAQ
    ========================================================================= */
 .faq {
   display: grid;
-  gap: 0 var(--space-12);
-  border-block-start: var(--stroke-thin) solid var(--border-strong);
+  gap: var(--space-12);
 }
-/* Two columns on desktop; each question keeps its own height when opened. */
+/* Four groups, in two columns on desktop; each question keeps its own height when opened. */
 @media (min-width: 56.25em) {
   .faq {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     align-items: start;
   }
+}
+.faq-label {
+  margin: 0;
+  padding-block-end: var(--space-3);
+  font-size: var(--brand-text-body);
+  line-height: 1.5;
+  border-block-end: var(--stroke-medium) solid var(--fg-default);
 }
 .qa {
   border-block-end: var(--stroke-thin) solid var(--border-default);

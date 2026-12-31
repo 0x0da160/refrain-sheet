@@ -15,10 +15,10 @@ export const I18N = {
     'og.alt':
       'Refrain Sheetの紹介画像。「CSVを壊さず編集できる、軽い表計算ソフト」の見出しと、CSVの1つのセルを直して保存しても、書き換わるのはそのセルのバイトだけだと示す図',
     'a11y.skip': '本文へスキップ',
-    'nav.features': '機能',
+    'nav.features': '表計算',
+    'nav.text': 'テキスト編集',
     'nav.csv': 'CSVの保持',
     'nav.security': 'セキュリティ',
-    'nav.compare': '比較',
     'nav.faq': 'よくある質問',
     'nav.cta': '無料で開く',
     'theme.label': 'テーマ',
@@ -28,7 +28,7 @@ export const I18N = {
     'hero.eyebrow': 'ブラウザで開くだけ。無料・インストール不要',
     'hero.h1': 'CSVを壊さず編集できる、\n軽い表計算ソフト',
     'hero.lead':
-      '先頭の「0」も、文字コードも、改行コードも、開いたときのまま。保存して変わるのは、直したセルだけです。数式やフィルターを使った集計もできます。',
+      '先頭の「0」も、文字コードも、改行コードも、開いたときのまま。保存して変わるのは、直したセルだけです。XLSXやテキストのファイルも、開いて編集できます。',
     'hero.cta1': 'ブラウザで開いてみる',
     'hero.cta2': 'オフライン版をダウンロード',
     'hero.badge1': 'Shift_JIS対応',
@@ -80,200 +80,173 @@ export const I18N = {
     'why.s1h': '先頭の0',
     'why.s1v': '0012',
     'why.s1x': '12',
-    'why.s1p': 'コードや社員番号は書かれたとおりの文字のまま扱います。',
+    'why.s1p': 'コードや社員番号は、書かれたとおりの文字のまま扱います。',
     'why.s2h': '長い番号',
     'why.s2v': '4901234567894',
     'why.s2x': '4.90123E+12',
-    'why.s2p': 'JANコードのような長い番号も書かれた桁のまま表示します。指数表記にはなりません。',
+    'why.s2p': 'JANコードのような長い番号も、書かれた桁のまま表示します。指数表記にはなりません。',
     'why.s3h': '文字コード',
     'why.s3v': '抹茶',
     'why.s3x': '謚ｹ闌ｶ',
     'why.s3p': '文字コードを判定して開き、同じ文字コードで保存します。',
     'feat.h2': '集計も、整理も、見比べも。\n表計算ソフトとして、ここまでできます。',
     'feat.lead':
-      '大きな表計算ソフトの代わりではありません。手元のデータを安全に、手早く扱うための表計算ソフトです。',
+      '並べ替え、フィルター、ピボットテーブルは、CSVのままでも使えます。数式や書式は、XLSXファイルか、CSVから変換したRSFスプレッドシートで使います。',
     'stage.label': 'デモ',
     'stage.csv': 'CSVの1つのセルを直す',
     'stage.rsf': '数式で計算する',
-    'feat.g1': '計算する',
-    'feat.g2': '整える・確かめる',
-    'feat.g3': 'CSVのほかのファイル',
-    'feat.g4': '手早く使う',
+    'feat.g1': '計算・集計する',
+    'feat.g2': '整える・見せる',
+    'feat.g3': '確かめる・渡す',
     'feat.f1h': '数式と508の関数',
     'feat.f1p':
-      'SUMIFS、XLOOKUP、FILTER、UNIQUEなど。シートをまたぐ参照や、値に名前を付けるLET、関数を自作するLAMBDAにも対応しています。入力中は関数の候補と、いま入力している引数を示します。',
+      'SUMIFS、XLOOKUP、FILTER、UNIQUEなどに対応しています。シートをまたぐ参照や、関数を自作するLAMBDAも使えます。入力中は、関数の候補と、いま入力している引数を示します。',
     'feat.f2h': '並べ替えとフィルター',
     'feat.f2p':
-      '必要な行だけを絞り込み、最大8つの列を組み合わせて並べ替えられます。今月や過去7日などの日付、上位10件でも絞り込めます。CSVのままでも使え、保存すると元と同じバイト列になります。',
+      '最大8つの列を組み合わせて並べ替えられます。フィルターでは、今月や過去7日などの日付、上位10件でも絞り込めます。',
     'feat.f3h': '入力規則と条件付き書式',
     'feat.f3p':
-      '入力できる値を一覧から選ぶ形式にしたり、日付や数値の範囲を指定したりできます。条件に合うセルに色をつけたり、数値の大きさをバーやアイコンで示したりもできます。規則は一覧で確かめて、順番を変えられます。',
+      '入力できる値を一覧や範囲で決められます。条件に合うセルに色を付けたり、数値の大きさをバーやアイコンで示したりもできます。',
     'feat.f4h': 'SQLで集計',
     'feat.f4p':
-      'SQLで表を検索し、結果を読み取り専用で表示します。SQLを書かなくても、列・条件・グループを選んでクエリを作れます。',
-    'feat.f5h': '2つの表の比較',
-    'feat.f5p': 'タブを並べて、どこが違うかを確かめられます。',
+      '表をSQLで検索し、結果を別の表で確かめられます。SQLを書かなくても、列・条件・グループを選んでクエリを作れます。',
+    'feat.f5h': '2つのファイルの比較',
+    'feat.f5p':
+      'ファイルを2つドロップすると、左右に並べて違いを示します。1つの表や、変更の一覧、文章としての比較にも切り替えられます。',
     'feat.f6h': 'コメントとバージョン履歴',
     'feat.f6p':
-      'セルにコメントを付けられます。前の版と比べて変わったセルを確かめ、その版に戻すこともできます。',
-    'feat.f7h': 'JSON・JSONLを表で',
-    'feat.f7p':
-      'JSONLファイルは表として開き、直した値だけを書き換えて保存します。JSONファイルも、オブジェクトを並べた形なら表のまま編集できます。表は、CSV・TSV・JSON・JSONL・XLSXに書き出せます。',
-    'feat.f8h': 'Markdownのメモ',
-    'feat.f8p':
-      'Markdownやテキストのファイルを開いて保存できます。Markdownでは、見出しや箇条書きなどの書式を表示したまま、編集や検索、置換ができます。チェックリストはクリックで印をつけられます。表示テーマは5種類から選べます。行間を調整したり、書体や色を変えて自分のテーマを作ったりもできます。',
+      'セルにコメントを付けられます。RSFファイルでは、過去の版と比べて変わったセルを確かめ、その版に戻すこともできます。',
     'feat.f9h': 'ピボットテーブル',
     'feat.f9p':
-      '行の項目を3段まで重ね、合計・件数・平均・中央値・重複なしの件数などを並べて集計できます。日付は年や月でまとめられ、総計に対する割合も出せます。CSVのままでも使え、元の表は変わりません。',
+      '行の項目を3段まで重ね、合計・件数・平均・中央値などを並べて集計できます。日付は年や月でまとめられます。元の表は変わりません。',
     'feat.f10h': 'グラフ・図形・画像',
     'feat.f10p':
-      'RSFとXLSXのスプレッドシートに、棒・折れ線・面・円・散布図・レーダー・バブルなどのグラフを作れます。セルの中の小さなグラフ（スパークライン）、図形、テキストボックス、画像も加えられます。',
-    'feat.f11h': '印刷・PDF',
+      '棒・折れ線・円・散布図・レーダーなどのグラフを作れます。セルの中の小さなグラフ（スパークライン）、図形、テキストボックス、画像も加えられます。',
+    'feat.f11h': '印刷とPDF',
     'feat.f11p':
-      '印刷範囲、用紙、余白、倍率を選んで印刷できます。見出しの行を各ページに繰り返したり、ヘッダーとフッターにページ番号や日付を入れたりもできます。何ページになるかは、プレビューで確かめられます。PDFにするときは、印刷画面で「PDFとして保存」を選びます。',
-    'feat.f13h': 'JSON・YAMLの設定ファイル',
-    'feat.f13p':
-      'JSONやYAMLのファイルも開いて保存できます。キーや値は色分けされ、行番号が付きます。文法に誤りがある行には印を付け、誤りの内容と直し方を示します。データの階層はツリー表示でも確認できます。',
-    'feat.f14h': '操作を名前で探せる',
-    'feat.f14p':
-      '「操作を検索」に名前や別の言い方（「ソート」など）を入れると、メニューのどの操作も見つかります。よく使う作業はキーボードだけでもできます。',
-    'feat.f15h': '「はじめに」と見本',
-    'feat.f15p':
-      '「ヘルプ > はじめに」では、CSVの修正や集計、ファイルの比較など、目的に合った操作方法を確認できます。保存方法や文字コードについては「用語と仕組み」で確認できます。喫茶店の売上表や常連名簿などの見本で、すぐに操作を試せます。',
-    'feat.f16h': 'ファイルに合ったツールバー',
-    'feat.f16p':
-      '表計算・CSV・Markdown・JSONとYAML・テキストのそれぞれで、ツールバーはそこで使える操作から並びます。並びは種類ごとに変えられます。',
-    'feat.f17h': 'デスクトップから開く',
-    'feat.f17p':
-      'パソコンのChromeかEdgeでWebアプリをインストールすると、CSVファイルを右クリックから開けます。既定のアプリにすれば、ダブルクリックでも開きます。',
-    'feat.f18h': 'テーブル・結合・リンク',
-    'feat.f18p':
-      '範囲をテーブルにして、見出しやしま模様の付いた見た目を選べます。セルの結合、行・列・シートの非表示、Webページや別のセルへのリンクにも対応しています。数値の表示形式は、見本を見ながら選べます。',
+      '用紙、余白、倍率を選び、何ページになるかをプレビューで確かめられます。見出しの行の繰り返しや、ページ番号にも対応しています。',
     'csv.h2': '変わるのは、直したセルだけ。\nほかは1バイトも変えません。',
     'csv.p':
-      '文字化けしない、先頭の0が消えない。会計や給与、受発注のシステムに取り込み直すCSVも、開いたときのまま保存します。何も変えずに保存すれば、元のファイルとバイト単位で同じです。',
-    'csv.p2':
-      '保存時に書き換えるのは、編集したフィールドに対応するバイトだけです。それ以外は元のファイルのバイト列をそのまま使います。',
+      '会計や給与、受発注のシステムに取り込み直すCSVも、開いたときのまま保存します。何も変えずに保存すれば、元のファイルとバイト単位で同じです。編集したときも、書き換えるのは直した値のバイトだけです。',
     'csv.k1': '先頭の0: そのまま',
     'csv.k2': '文字コード: そのまま',
     'csv.k3': '改行コード: そのまま',
     'csv.k5': '区切り文字・引用符: そのまま',
     'csv.k6': 'BOM・空白: そのまま',
-    'csv.k7': '壊れた箇所: 勝手に直さない',
-    'csv.k4': '変わるのは、直したセルだけ',
     'csv.alt': 'Refrain Sheetの画面。Shift_JISのCSVを開き、編集したセルだけが色づいている',
     'csv.cap':
       'Shift_JISの売上台帳を開いたところ。編集したセルだけが色づき、ステータスバーには文字コード・区切り文字・改行コードが表示されます。',
-    'csv.f1h': '文字コードを判定して、開き直せる',
+    'csv.f1h': '文字コードを判定。違えば選び直せる',
     'csv.f1p':
-      'UTF-8（BOMあり／なし）、UTF-16、Shift_JIS / CP932、EUC-JPを判定して開きます。違っていたら、文字コードを指定して開き直せます。元のバイトは変わりません。',
-    'csv.f2h': '保存するときに、形式を選べる',
-    'csv.f2p':
-      '「オプションを指定して保存」で、文字コード・BOM・改行コードを選べます。選んだ文字コードで保存できない文字があるときは、保存する前に止めて、対象のセルを知らせます。',
-    'csv.f3h': '数値や日付に変換しない',
-    'csv.f3p': '「0123」も「2024-01-01」も16桁の番号も、書かれたとおりの文字のまま扱います。',
+      'UTF-8、UTF-16、Shift_JIS / CP932、EUC-JPを判定して開きます。違っていたら、文字コードを指定して開き直せます。保存するときに、文字コード・BOM・改行コードを選んで変えることもできます。',
     'csv.f4h': '壊れたCSVは、直さずに診断',
     'csv.f4p':
-      '閉じていない引用符やフィールド数の違いを、行と列の位置つきで一覧にします。自動では直さず、開くかどうかを選べます。',
-    'csv.f5h': '開くときは、読み取り専用',
+      '閉じていない引用符や、列数の合わない行を、行と列の位置つきで一覧にします。自動では直さず、そのまま開くかどうかを選べます。',
+    'csv.f5h': '開いたファイルは保護された状態から',
     'csv.f5p':
-      '既存のファイルは保護された状態で開くので、うっかり書き換えません。直すときは、上の「編集を始める」を押します。そのまま入力して Enter キーを押しても、編集を始められます。',
-    'csv.f6h': '日本語入力とキーボード操作',
-    'csv.f6p':
-      '日本語の変換中は、Enter や矢印キーは文字の変換に使います。入力を確定すると、文字がセルに入ります。メニューのどの操作も、Alt+/（Macでは Option+/）で名前から探して、キーボードだけで実行できます。',
+      'うっかり書き換えないように、既存のファイルは保護された状態で開きます。直すときは「編集を始める」を押します。そのまま入力して Enter キーを押しても、編集を始められます。',
     'csv.more.h3': 'まとめて直しても、書き換わるのは直したセルだけ。',
     'csv.more.p':
-      '毎月届くCSVの手直しも、Refrain Sheetだけで済みます。列の値をまとめて整え、重複した行を消し、保存の前に変更を一覧で確かめられます。どの操作でも文字コードや改行コードは変わらず、手を付けていない行とセルは元のバイト列のまま保存します。',
+      '毎月届くCSVの手直しも、まとめて済ませられます。文字コードや改行コードは変わらず、手を付けていない行とセルは、元のバイト列のまま保存します。',
     'csv.more.alt':
       'Refrain Sheetの「編集済みセル」の画面。Shift_JISの会員名簿で、会員番号を6桁にゼロ埋めし、半角カナのフリガナを全角にした10セルの変更前と変更後が並び、文字コードと改行コードは変わらないと示している',
     'csv.more.cap':
       '会員番号をゼロ埋めし、フリガナの全角と半角をそろえたあとの、編集済みセルの一覧。変わる10セルの変更前と変更後に加えて、文字コード・改行コード・ほかのセルが変わらないことを示します。',
     'csv.m1h': '列の値を、まとめて整える',
     'csv.m1p':
-      '「データ > 値を整える」で、前後の空白、全角と半角、大文字と小文字、セル内の改行、ゼロ埋め、列の中の置換を、列ごとにまとめて直せます。変わるセルの数と前後の値を確かめてから実行し、元に戻すときは Ctrl+Z を1回押すだけです。',
-    'csv.m2h': '行の削除と、重複する行の削除',
-    'csv.m2p':
-      'CSVのまま行を削除できます。「重複する行を削除」は、選んだ列の値が同じ行のうち、最初の1行だけを残してほかを削除します。保存すると、削除した行のバイト列だけがなくなります。',
-    'csv.m3h': '毎月の作業を、手順にして繰り返す',
+      '「データ > 値を整える」で、前後の空白、全角と半角、セル内の改行、ゼロ埋めなどを、列ごとに直せます。変わるセルの数と前後の値を確かめてから実行し、Ctrl+Z でまとめて元に戻せます。',
+    'csv.m3h': '毎月の作業は手順にして繰り返す',
     'csv.m3p':
-      '「値を整える」と「重複する行を削除」で行った操作を「手順として保存」しておけば、来月の同じ形のCSVにも「手順を実行」で一度に行えます。列は見出しで探すので、列の順番が変わっても使えます。',
-    'csv.m4h': '表の上の注記行も、警告なしで開く',
-    'csv.m4p':
-      'Google アナリティクス 4のレポートのように、表の上に # で始まる注記行があるCSVも、そのまま開きます。注記行は表の上の帯から1回で削除でき、手順にも入れられます。',
-    'csv.m5h': '取り込みで困る文字を、先に見つける',
-    'csv.m5p':
-      '「データ > 入力規則 > 文字のチェック」で、①や㈱などの機種依存文字、ゼロ幅スペースなどの見えない文字、半角カナ、保存する文字コードで表せない文字があるセルを一覧にします。ファイルは変更しません。',
+      '「値を整える」と「重複する行を削除」で行った操作を手順として保存しておけば、来月の同じ形のCSVにも一度に行えます。列は見出しで探すので、順番が変わっても使えます。',
     'csv.m6h': '保存の前に、変わるセルを一覧で',
     'csv.m6p':
-      'ステータスバーの編集済みセルの数から、直したセルごとに変更前と変更後の値を確かめられます。一覧はCSVファイルに書き出して、確認する人に渡せます。',
-    'xlsx.h2': 'XLSXファイルも直して保存。\n変えたところだけ書き換える。',
+      'ステータスバーの「詳細」から、直したセルごとに変更前と変更後の値を確かめられます。一覧はCSVファイルに書き出して、確認する人に渡せます。',
+    'xlsx.h2': 'XLSXファイルも、直して保存。\n変えたところだけを書き換えます。',
     'xlsx.p':
-      'XLSXファイルを開き、値や数式、書式、グラフを直して、同じファイルに保存できます。書き換えるのは変更したところと、それを使う数式の結果だけです。',
+      'XLSXファイルを開き、値や数式、書式、グラフを直して、同じファイルに保存できます。書き換えるのは、変更したところと、それを使う数式の結果だけです。',
     'xlsx.p2':
       '元のファイルにあるピボットテーブルやマクロのように、このアプリで編集できないものもファイルに残ります。マクロは読み込まないので、実行されることはありません。',
     'xlsx.alt':
       'Refrain Sheetの画面。XLSXの売上表を開き、売上の列にデータバーを、表の下に売上の棒グラフを加えている',
     'xlsx.cap':
       '見本の売上表をXLSXで書き出して開き、データバーと棒グラフを加えたところ。もとの見本は、アプリのホーム画面の「見本で試す」から開けます。',
-    'xlsx.f1h': '書式を、ファイルの設定に合わせて表示',
+    'xlsx.f1h': '書式も、グラフも、規則も編集できる',
     'xlsx.f1p':
-      '数値の表示形式、罫線、セルの結合、テーブルの見た目、折り返しや縦書きなどを表示します。保存するときは変えた書式だけを書き込み、ほかの設定はファイルに残します。',
-    'xlsx.f2h': 'グラフ・図形・画像も編集できる',
-    'xlsx.f2p':
-      '棒・折れ線・円・散布図などのグラフ、図形、画像、スパークラインを表示します。位置や色、グラフの種類や軸を変えて、XLSXファイルに保存できます。',
-    'xlsx.f3h': '入力規則と条件付き書式が、そのまま働く',
-    'xlsx.f3p':
-      '一覧からの選択、入力できる値の制限、データバーやアイコンセットなどを、開いたときから使えます。規則を直したり加えたりして、保存することもできます。',
+      '数値の表示形式、セルの結合、テーブル、グラフ、図形、画像、入力規則、条件付き書式などを、ファイルの設定に合わせて表示し、編集できます。',
     'xlsx.f4h': '行・列・シートを動かしても、参照が合う',
     'xlsx.f4p':
       '行や列、シートを挿入・削除・移動すると、それを参照する数式、グラフ、印刷範囲なども合わせて書き換えます。',
     'xlsx.f5h': '保存できない変更は、保存の前に一覧で',
     'xlsx.f5p':
       'XLSXファイルに保存できない変更があるときは、書き込む前に一覧で示します。変更をすべて残したいときは、新しいRSFファイルとして保存できます。',
-    'xlsx.f6h': '大きなファイルも、短い時間で保存',
-    'xlsx.f6p':
-      '変更のない部分は、ファイルの中のデータをそのまま使います。当方のベンチマーク（10万行・200万セル）では、1つのセルを直したあとの保存が約0.6秒でした。',
-    'use.h2': '業務のCSVで、よくある困りごとに。',
-    'use.c1t': '経理・税務',
-    'use.c1h': '科目コードの「0」が消えて、取り込みでエラーになる',
+    'text.h2': '設定ファイルも、スクリプトも。\n直した行だけを書き換えます。',
+    'text.p':
+      'Markdown、JSON、YAML、テキストに加えて、SQL、Python、PowerShell、VBA、INI、ログなどのファイルも、そのまま開いて編集し、同じファイルに保存できます。',
+    'text.p2':
+      '文字コードと改行コードは、CSVと同じように、開いたときのままです。長いファイルも行番号を指定して移動できます。',
+    'text.alt':
+      'Refrain Sheetの画面。Pythonのファイルを開き、LEVELという名前を3か所まとめて選んでいる。行番号と色分けがあり、ステータスバーに「カーソル 3 か所」と表示されている',
+    'text.cap':
+      '同じ名前を3か所まとめて選んだところ。このまま入力すると、3か所が一度に変わります。ステータスバーには、文字コード、改行コード、字下げが表示されます。',
+    'text.t1h': '同じ文字を、まとめて直す',
+    'text.t1p':
+      '「編集 > 選択」で同じ文字をすべて選び、一度に書き換えられます。各行の末尾にカーソルを置いたり、Alt キーを押しながらドラッグして矩形に選んだりもできます。',
+    'text.t2h': '行を並べ替え、整える',
+    'text.t2p':
+      '「編集 > 行の操作」で、行の移動、複製、並べ替え、重複する行の削除、行末の空白の削除、字下げの変更、連番の入力ができます。',
+    'text.t3h': '見えない文字と改行コードを確かめる',
+    'text.t3p':
+      '「表示 > 見えない文字を表示」で、全角スペースやタブ、行末の空白に印を付けます。改行コードが混在しているファイルでは、行ごとの改行コードも示します。',
+    'text.t4h': '保存の前に、変えた行を比べる',
+    'text.t4p':
+      '「ファイル > このファイル > 保存済みのファイルと比較」で、まだ保存していない変更を、保存済みの内容と並べて確かめられます。',
+    'text.t5h': 'JSONとYAMLの誤りを、その行に示す',
+    'text.t5p':
+      '文法に誤りがある行に印を付け、内容と直し方を示します。階層はツリーでも見られます。JSONLと、オブジェクトを並べたJSONは、表として編集することもできます。',
+    'text.t6h': 'Markdownは見たまま編集',
+    'text.t6p':
+      '見出しや箇条書き、表を表示したまま、編集や検索、置換ができます。チェックリストはクリックで印を付けられます。表示テーマも選べます。',
+    'use.h2': '仕事のファイルで、よくある困りごとに。',
+    'use.c1t': '経理・人事・受発注',
+    'use.c1h': 'コードの「0」が消えて、取り込みでエラーになる',
     'use.c1p':
-      'コードは文字列のまま保つので、指定された列構成やShift_JISの文字コードを崩さずに、仕訳や提出用のCSVを直せます。',
-    'use.c2t': '人事・給与',
-    'use.c2h': '社員番号や時刻が、勝手に数値や日付に変わる',
-    'use.c2p':
-      '数字や時刻に見える値も自動変換しないので、社員番号・郵便番号の先頭の0や「HH:mm」の時刻も、書かれたとおりの文字のままです。',
-    'use.c3t': '受発注・EC',
-    'use.c3h': 'JANコードが 4.9E+12 のような表記になる',
-    'use.c3p':
-      '長い番号も書かれた桁のまま表示するので、指数表記になりません。取引先が指定した列の順・区切り文字・引用符もそのままです。',
+      '先頭の0も、JANコードのような長い番号も、「HH:mm」の時刻も、書かれたとおりの文字のまま保ちます。列の順、区切り文字、文字コードも変わりません。',
     'use.c4t': '集計・確認',
     'use.c4h': '書き出したCSVを、ちょっと集計して確かめたい',
     'use.c4p':
-      'CSVのままピボットテーブルやSQLで集計できます。数式を使うときは、RSFスプレッドシートに変換します。どちらも、元のCSVファイルは変更しません。',
+      'CSVのまま、ピボットテーブルやSQLで集計できます。数式を使うときは、RSFスプレッドシートに変換します。どちらも元のCSVファイルは変更しません。',
     'use.c5t': '原因の調査',
-    'use.c5h': 'どこが壊れているのか分からないCSVがある',
+    'use.c5h': '取り込めないCSVの、どこが悪いのか分からない',
     'use.c5p':
-      '閉じていない引用符やフィールド数の違いを、自動で直さずに、行と列の位置つきで確かめられます。①や㈱などの機種依存文字や、ゼロ幅スペースのような見えない文字があるセルも一覧にできます。',
+      '閉じていない引用符や、列数の合わない行を、行と列の位置つきで確かめられます。①や㈱などの機種依存文字や、ゼロ幅スペースのような見えない文字があるセルも、一覧にできます。',
     'use.c6t': '毎月の作業',
     'use.c6h': '毎月ダウンロードするCSVを、毎回同じ手順で直している',
     'use.c6p':
-      '空白の除去やゼロ埋め、重複した行の削除を手順として保存すれば、来月のファイルにも一度に行えます。Google アナリティクス 4のレポートの注記行も、手順の中で削除できます。',
+      '前後の空白の削除やゼロ埋め、重複する行の削除を手順として保存すれば、来月のファイルにも一度に行えます。Google アナリティクス 4のレポートの注記行も、手順の中で削除できます。',
+    'use.c7t': '変更の確認',
+    'use.c7h': '届き直したファイルの、どこが変わったのか知りたい',
+    'use.c7p':
+      '2つのファイルを左右に並べて比べられます。行の順番が変わっていても、番号や名前で同じ行を見つけ、値の違いと、書き方だけの違いを分けて示します。',
+    'use.c8t': '設定・スクリプト',
+    'use.c8h': '設定ファイルの1行だけを、ほかを変えずに直したい',
+    'use.c8p':
+      'JSON、YAML、INI、スクリプト、ログなどを、テキストのまま開いて直せます。文字コードも改行コードも変えず、保存で書き換えるのは直した行だけです。',
     'use.more': '困りごと別の使い方ガイドを見る',
-    'mobile.h2': 'スマートフォンやタブレットでも。\n操作は、指の届くところに。',
+    'mobile.h2': 'パソコンでも、スマートフォンでも。\nどの操作もすぐ見つかります。',
     'mobile.lead':
-      'ブラウザで開けば、スマートフォンやタブレットでも同じように使えます。画面の大きさと向きに合わせて、操作の置き場所が変わります。',
-    'mobile.p1h': '画面の下に、よく使う操作',
+      'ブラウザがあれば、パソコンでも、スマートフォンやタブレットでも使えます。画面の大きさと向きに合わせて、操作の置き場所が変わります。',
+    'mobile.p5h': '操作は名前で探せる',
+    'mobile.p5p':
+      '「操作を検索」（Alt+/）に名前や別の言い方（「ソート」など）を入れると、メニューのどの操作も見つかります。よく使う作業はキーボードだけでもできます。',
+    'mobile.p6h': 'デスクトップのファイルを直接開く',
+    'mobile.p6p':
+      'パソコンのChromeかEdgeでWebアプリをインストールすると、CSVファイルを右クリックから開けます。既定のアプリにすれば、ダブルクリックでも開きます。',
+    'mobile.p1h': 'スマートフォンでは画面の下に操作',
     'mobile.p1p':
-      'スマートフォンでは、元に戻す・入力・書式・挿入・すべての操作が、画面の下に並びます。「すべての操作」ではメニューのどの操作も選べ、名前で探すこともできます。',
-    'mobile.p2h': '入力中の文字は、キーボードのすぐ上に',
-    'mobile.p2p':
-      'スマートフォンでは、セルをタップしても選ぶだけで、キーボードは開きません。ダブルタップするか画面下の「入力」を押すと、セルの位置と入力中の文字がキーボードのすぐ上に出ます。その横に「破棄」と「確定」があります。',
+      '元に戻す・入力・書式・挿入・すべての操作が、画面の下に並びます。入力中の文字はキーボードのすぐ上に表示します。',
     'mobile.p3h': '指で選んで、長押しでメニュー',
     'mobile.p3p':
       '選んだ範囲の角にある丸いつまみをドラッグすると、範囲を広げたり狭めたりできます。長押しすると、右クリックと同じメニューが開きます。',
-    'mobile.p4h': 'タブレットでは、表の幅はそのまま',
-    'mobile.p4p':
-      '縦向きのタブレットでは、並べ替えやフィルターなどのパネルが表の下に開きます。横向きにすると、表の横に移ります。',
     'mobile.alt1':
       'スマートフォンでCSVを開き、1つのセルを直したところ。直したセルだけが色づき、画面の下に「元に戻す」「入力」「書式」「挿入」「すべての操作」が並んでいる',
     'mobile.alt2':
@@ -288,15 +261,12 @@ export const I18N = {
     'sec.c2h': 'スクリプトを実行しない',
     'sec.c2p':
       'セルの内容は常に文字として表示します。ファイルにHTMLやスクリプトが紛れ込んでいても、動き出すことはありません。',
-    'sec.c3h': 'ソースコードを公開',
+    'sec.c3h': 'ソースコードと、ビルドの出どころを公開',
     'sec.c3p':
-      'オープンソース（MITライセンス）なので、誰でも中身を確認できます。1つのHTMLファイルとして配布しています。',
-    'sec.c4h': '配布版はネットワークに接続しない',
+      'オープンソース（MITライセンス）なので、誰でも中身を確認できます。リリースには、SHA-256のチェックサム、SBOM、署名付きのビルドの来歴が付きます。',
+    'sec.c4h': 'オフライン版はネットワークに接続しない',
     'sec.c4p':
       'ダウンロードして使うオフライン版は、Content Security Policyでネットワーク接続そのものを禁止しています。',
-    'sec.c5h': '依存を減らし、出どころを示す',
-    'sec.c5p':
-      '外部ライブラリは最小限に絞り、インストール時のスクリプトは実行しません。リリースにはSHA-256、SBOM、ビルドの来歴の署名が付きます。',
     'sec.c6h': 'Google ドライブ連携は、使うときだけ',
     'sec.c6p':
       'Webアプリで「ドライブから開く」「ドライブに保存」を選んだときだけ、Googleと通信します。アクセスできるのは、この機能で開いたファイルと作ったファイルだけです（drive.file）。',
@@ -329,25 +299,19 @@ export const I18N = {
     'off.cta': 'リリース一覧を開く',
     'cmp.h2': '一般的な表計算ソフトとの違い',
     'cmp.lead':
-      '大きな表計算ソフトの代わりではありません。違いはCSVを開いて保存するときの扱いと、使いはじめるまでの手間です。',
+      '大きな表計算ソフトの代わりではありません。違いは、CSVを開いて保存するときの扱いと、使いはじめるまでの手間です。',
     'cmp.col0': '比べるところ',
     'cmp.col1': '一般的な表計算ソフト',
     'cmp.col2': 'Refrain Sheet',
-    'cmp.r1': '何も変えずに保存したとき',
+    'cmp.r1': '保存したとき',
     'cmp.r1a': '開き方や設定によっては、文字コード・引用符・改行コードが変わることがある',
-    'cmp.r1b': '元のファイルとバイト単位で同じ',
-    'cmp.r2': '1つのセルだけ直したとき',
-    'cmp.r2a': '製品や設定による',
-    'cmp.r2b': '直したセル以外のバイトはそのまま',
+    'cmp.r1b': '変えていないバイトは元のまま。何も変えなければ、元のファイルとバイト単位で同じ',
     'cmp.r3': '先頭の0・日付・長い番号',
     'cmp.r3a': '表示や計算のために、数値や日付に変換されることがある',
     'cmp.r3b': '書かれたとおりの文字のまま',
     'cmp.r4': 'Shift_JISのCSV',
     'cmp.r4a': '開き方によっては文字化けすることがある',
     'cmp.r4b': '文字コードを判定し、同じ文字コードで保存',
-    'cmp.r5': '壊れたCSV',
-    'cmp.r5a': '製品による',
-    'cmp.r5b': '自動で直さず、問題の位置を示して開く',
     'cmp.r6': '数式・関数・書式',
     'cmp.r6a': '豊富にそろっている',
     'cmp.r6b': '508の関数、ピボットテーブル、グラフ。数式と書式はRSFかXLSXのスプレッドシートで使う',
@@ -357,12 +321,16 @@ export const I18N = {
     'cmp.note':
       '※ 一般的な表計算ソフトの動きは、製品・バージョン・設定によって異なります。Refrain Sheetの動きは、リポジトリのREADMEとテストで確かめられます。',
     'faq.h2': 'よくある質問',
+    'faq.g1': '使いはじめる前に',
+    'faq.g2': 'CSVを扱う',
+    'faq.g3': 'ほかの形式のファイル',
+    'faq.g4': '保存と安全',
     'faq.q0': 'Refrain Sheetとは何ですか？',
     'faq.a0':
-      'Refrain Sheetは、CSVを開いたときのまま編集・保存できる、無料の表計算ソフト（CSVエディタ）です。保存して変わるのは直したセルだけで、先頭の0、文字コード（UTF-8、Shift_JIS、EUC-JP）、改行コード、引用符はそのまま残ります。CSVで数式や複数のシートを使うときは、RSFスプレッドシートに変換します。XLSXファイルも開いて編集し、同じファイルに保存できます。ブラウザで動くWebアプリと、ネットワークにつながずに使えるオフライン版があり、どちらもインストールやアカウント登録はいりません。MITライセンスのオープンソースです。',
-    'faq.q10': '無料で使えますか？',
+      'Refrain Sheetは、CSVを開いたときのまま編集・保存できる、無料の表計算ソフト（CSVエディタ）です。保存して変わるのは直したセルだけで、先頭の0、文字コード（UTF-8、Shift_JIS、EUC-JP）、改行コード、引用符はそのまま残ります。CSVで数式や複数のシートを使うときは、RSFスプレッドシートに変換します。XLSXファイルや、Markdown・JSON・YAML・テキストのファイルも開いて編集し、同じファイルに保存できます。ブラウザで動くWebアプリと、ネットワークにつながずに使えるオフライン版があり、どちらもインストールやアカウント登録はいりません。MITライセンスのオープンソースです。',
+    'faq.q10': '無料で使えますか？ログインやアカウント登録は必要ですか？',
     'faq.a10':
-      'はい、無料です。MITライセンスのオープンソースで、アカウントの登録もいりません。ブラウザで開くWebアプリと、ダウンロードして使うオフライン版があります。',
+      '無料で、ログインもアカウント登録もいりません。ブラウザでWebアプリを開けば、すぐに使えます。Google ドライブ連携を使うときだけ、Google アカウントへのサインインを求めます。MITライセンスのオープンソースで、ダウンロードして使うオフライン版もあります。',
     'faq.q2': 'Excelの代わりになりますか？',
     'faq.a2':
       '用途によります。Refrain Sheetは元のデータをできるだけ保って編集するための軽量な表計算ソフトです。Excelとの互換性は保証していません。CSVはそのまま編集し、数式や書式を使うときはRSFスプレッドシートに変換します。XLSXファイルは、変更したところだけを書き換えて保存します。',
@@ -383,7 +351,10 @@ export const I18N = {
       '残ります。保存するときに書き換えるのは、変更したところと、それを使う数式の結果だけです。ピボットテーブルやマクロ、グラフの影のように、このアプリで編集できないものもファイルに残ります。マクロは読み込まないので、実行されることはありません。XLSXファイルに保存できない変更があるときは、保存する前に一覧でお知らせします。その変更も残したいときは、新しいRSFファイルとして保存できます。',
     'faq.q26': 'JSONファイルを表として開けますか？',
     'faq.a26':
-      '開けます。「データ > JSONを表として読み込む…」か、ホーム画面のボタンから選びます。読み込めるのは、1行分のデータを { } に書き、それを [ ] の中に並べたJSONファイルです。キーの名前が1行目の見出しになります。元のJSONファイルは変更せず、新しいRSFスプレッドシートとして開きます。読み込めない形とその直し方は、「ヘルプ > 表として読み込めるJSON」で確かめられます。JSONのテキストのまま開いて編集することもできます。',
+      '開けます。表のまま編集して同じファイルに保存するときは、JSONファイルを開き、「書式 > JSON・YAML > 表として編集」を選びます。保存では、編集した値だけを書き換えます。元のファイルを変えずに新しいRSFスプレッドシートを作るときは、「データ > JSONを表として読み込む…」を選びます。どちらも、1行分のデータを { } に書き、それを [ ] の中に並べたJSONファイルが対象で、キーの名前が1行目の見出しになります。読み込めない形とその直し方は、「ヘルプ > 表として読み込めるJSON」で確かめられます。',
+    'faq.q27': 'テキストやプログラムのファイルも編集できますか？',
+    'faq.a27':
+      'できます。Markdown、JSON、YAML、テキストに加えて、SQL、Python、JavaScript、HTML、PowerShell、VBA、INI、ログなどのファイルを開き、同じファイルに保存できます。行番号と、言語ごとの色が付きます。文字コードと改行コードは開いたときのままで、保存で書き換えるのは直した行だけです。プログラムを実行する機能はありません。',
     'faq.q6': 'CSVのまま数式や色を付けられますか？',
     'faq.a6':
       'CSVのままでは、数式や書式（太字・色・罫線など）は使えません。使うときは、RSFスプレッドシートに変換します。確認なしに変換することはありません。並べ替え・フィルター・ピボットテーブル、「値を整える」、行の削除と重複する行の削除は、CSVのままでも使えます。変換しても元のCSVファイルは変更されず、書式設定はセルの値・数式の結果・CSVの書き出しを変えません。',
@@ -404,16 +375,13 @@ export const I18N = {
       'ファイルサイズの上限は初期設定で512MiBです。設定で16MiB〜2GiBの範囲に変更できます。上限を超えるファイルは読み込みません。画面に表示する範囲を中心に描画しますが、数百MBのファイルでは、環境によって表示や編集に時間がかかることがあります。RSFスプレッドシートは、変更したセルに関係する数式を中心に再計算します。当方のベンチマーク（100万行・数式200万個）では、変更後の再計算が約0.1秒でした。',
     'faq.q9': '壊れたCSVでも開けますか？',
     'faq.a9':
-      '開けます。閉じていない引用符やフィールド数の不一致などを、行と列の位置つきで示します。自動では直さず、開くかどうかを選べます。壊れた箇所は、編集しない限り元のバイトのまま残ります。ただし、壊れたままのデータを取り込み先のシステムが受け付けるとは限りません。',
+      '開けます。閉じていない引用符や、列数の合わない行などを、行と列の位置つきで示します。自動では直さず、開くかどうかを選べます。壊れた箇所は、編集しない限り元のバイトのまま残ります。ただし、壊れたままのデータを取り込み先のシステムが受け付けるとは限りません。',
     'faq.q5': '元のファイルに上書き保存できますか？',
     'faq.a5':
       'Chromium系のブラウザ（Chrome・Edgeなど）では、元のファイルに直接上書きできます。Firefox・Safariでは、元のファイルを上書きせずにダウンロードして保存します。ダウンロードが始まると通知が表示されます。',
     'faq.q7': 'この紹介ページにアクセス解析は入っていますか？',
     'faq.a7':
       'この紹介ページ（refrain-sheet.com）のみ、訪問数を把握するためにGoogle Analyticsを使う場合があります。読み込まれるのは、ページ下部の同意バナーで「同意する」を選んだ場合のみで、フッターの「Cookie設定」からいつでも選び直せます。CSVを編集するアプリ本体（app.refrain-sheet.com）はこの紹介ページとは別に配信されており、アクセス解析は含まれません。',
-    'faq.q12': 'ログインやアカウント登録は必要ですか？',
-    'faq.a12':
-      'いりません。ブラウザでWebアプリを開けば、すぐに使えます。Google ドライブ連携を使うときだけ、Google アカウントへのサインインを求めます。',
     'faq.q13': '英語の画面やダークテーマはありますか？',
     'faq.a13':
       'あります。画面の言語は日本語と英語を切り替えられ、テーマはシステムの設定に合わせるほか、ライトやダークを選べます。表示の設定を変えても、ファイルの中身は変わりません。',
@@ -438,11 +406,11 @@ export const I18N = {
     'start.h2': '使いはじめは、3ステップ。',
     'start.s1h': 'ブラウザで開く',
     'start.s1p': 'インストールもアカウント登録も不要です。ログインせずに使えます。',
-    'start.s2h': 'CSVをドラッグ＆ドロップ',
-    'start.s2p': '文字コードを確かめて開きます。ファイルはパソコンの外に送られません。',
+    'start.s2h': 'ファイルをドラッグ＆ドロップ',
+    'start.s2p':
+      '文字コードを確かめて開きます。ファイルはパソコンの外に送られません。手元にファイルがなければ、「見本で試す」から見本を開けます。',
     'start.s3h': '直して、保存',
-    'start.s3p':
-      '画面上部の「編集を始める」を押し、セルの値を直して保存します。書き換わるのは、編集したセルだけです。',
+    'start.s3p': '「編集を始める」を押し、値を直して保存します。書き換わるのは、直したところだけです。',
     'start.cta1': 'ブラウザで開いてみる',
     'start.cta2': 'オフライン版をダウンロード',
     'start.cta3': 'GitHubでソースコードを見る',
@@ -725,10 +693,10 @@ export const I18N = {
     'og.alt':
       'Refrain Sheet: edit CSV without breaking it. A figure shows that fixing and saving one cell of a CSV rewrites only that cell’s bytes',
     'a11y.skip': 'Skip to main content',
-    'nav.features': 'Features',
+    'nav.features': 'Spreadsheet',
+    'nav.text': 'Text',
     'nav.csv': 'CSV',
     'nav.security': 'Security',
-    'nav.compare': 'Compare',
     'nav.faq': 'FAQ',
     'nav.cta': 'Open free',
     'theme.label': 'Theme',
@@ -738,7 +706,7 @@ export const I18N = {
     'hero.eyebrow': 'Runs in your browser. Free, nothing to install.',
     'hero.h1': 'A lightweight spreadsheet that edits CSV without breaking it',
     'hero.lead':
-      'Leading zeros, encoding and line endings stay exactly as they were. Saving changes only the cells you edited. Sort, filter and total your data with formulas, too.',
+      'Leading zeros, encoding and line endings stay exactly as they were. Saving changes only the cells you edited. It opens and edits XLSX and text files, too.',
     'hero.cta1': 'Open in your browser',
     'hero.cta2': 'Download the offline version',
     'hero.badge1': 'UTF-8, Shift_JIS & more',
@@ -801,120 +769,76 @@ export const I18N = {
     'why.s3p': 'The encoding is detected when the file opens and kept when you save.',
     'feat.h2': 'Total it, tidy it, compare it —\nall in a lightweight spreadsheet.',
     'feat.lead':
-      "It isn't meant to replace a full office suite. It's for working with the data in front of you, safely and quickly.",
+      'Sorting, filtering and pivot tables work on a CSV as it is. Formulas and formatting are used in an XLSX file, or in an RSF spreadsheet converted from the CSV.',
     'stage.label': 'Demo',
     'stage.csv': 'Fix a CSV cell',
     'stage.rsf': 'Use a formula',
-    'feat.g1': 'Calculate',
-    'feat.g2': 'Tidy and check',
-    'feat.g3': 'Beyond CSV',
-    'feat.g4': 'Work faster',
+    'feat.g1': 'Calculate and total',
+    'feat.g2': 'Arrange and show',
+    'feat.g3': 'Check and hand over',
     'feat.f1h': 'Formulas and 508 functions',
     'feat.f1p':
-      '508 functions including SUMIFS, XLOOKUP, FILTER and UNIQUE, with references across sheets, LET to name a value and LAMBDA to make a function of your own. As you type, functions are suggested and the argument you are on is shown.',
+      'SUMIFS, XLOOKUP, FILTER, UNIQUE and more, with references across sheets and LAMBDA to make a function of your own. As you type, functions are suggested and the argument you are on is shown.',
     'feat.f2h': 'Sort and filter',
     'feat.f2p':
-      'Narrow down to the rows you need and sort by up to eight columns at once. Filter by dates such as this month or the last 7 days, or keep the top 10. Works on a CSV as it is, and saving writes the same bytes as before.',
+      'Sort by up to eight columns at once. Filter by dates such as this month or the last 7 days, or keep the top 10.',
     'feat.f3h': 'Data validation and conditional formatting',
     'feat.f3p':
-      'Limit what can be entered, such as a choice from a list or a range of dates or numbers. Color the cells that match a rule, and show how large numbers are with bars and icons. See every rule in one list and change their order.',
+      'Limit what can be entered to a list or a range. Color the cells that match a rule, and show how large numbers are with bars and icons.',
     'feat.f4h': 'Totals with SQL',
     'feat.f4p':
-      'Query your tables with SQL and see the results in a read-only view. You can also build a query by choosing columns, conditions and groups, without typing SQL.',
-    'feat.f5h': 'Compare two tables',
-    'feat.f5p': 'Put two tabs side by side and see exactly what differs.',
+      'Query your tables with SQL and check the results in a table of their own. You can also build a query by choosing columns, conditions and groups, without typing SQL.',
+    'feat.f5h': 'Compare two files',
+    'feat.f5p':
+      'Drop two files to see how they differ, side by side. Switch to a single table, a list of changes or a comparison as text.',
     'feat.f6h': 'Comments and version history',
-    'feat.f6p': 'Leave notes on cells, see which cells changed since an earlier version, and restore it.',
-    'feat.f7h': 'JSON and JSONL as tables',
-    'feat.f7p':
-      'A JSONL file opens as a table, and saving rewrites only the values you edited. A JSON file that lists objects can be edited as a table, too. Export a table as CSV, TSV, JSON, JSONL or XLSX.',
-    'feat.f8h': 'Markdown notes',
-    'feat.f8p':
-      'Open and save Markdown and plain-text files as they are. Edit Markdown as it looks, find and replace in that same view, and tick checklist items with a click. Pick one of five display themes and a line spacing, or make a theme of your own with the typeface and colors you like.',
+    'feat.f6p':
+      'Leave notes on cells. In an RSF file, see which cells changed since an earlier version, and restore it.',
     'feat.f9h': 'Pivot tables',
     'feat.f9p':
-      'Nest up to three row fields and set values side by side: sum, count, average, median, distinct count and more. Group dates by year or month, and show a share of the total. Works on a CSV too, and the original table is not changed.',
+      'Nest up to three row fields and set sum, count, average, median and more side by side. Group dates by year or month. The original table is not changed.',
     'feat.f10h': 'Charts, shapes and pictures',
     'feat.f10p':
-      'In an RSF or XLSX spreadsheet, make bar, line, area, pie, scatter, radar, bubble and other charts. Add small charts inside cells (sparklines), shapes, text boxes and pictures, too.',
+      'Make bar, line, pie, scatter, radar and other charts. Add small charts inside cells (sparklines), shapes, text boxes and pictures, too.',
     'feat.f11h': 'Printing and PDF',
     'feat.f11p':
-      'Choose the print area, paper size, margins and scale. Repeat heading rows on every page, and put page numbers or the date in the header and footer. The preview shows how many pages it takes. To make a PDF, choose Save as PDF in the print dialog.',
-    'feat.f13h': 'JSON and YAML files',
-    'feat.f13p':
-      'Open and save JSON and YAML files as they are, with keys and values in color and line numbers down the side. A syntax error is marked on its line, with what is wrong and how to fix it. See the structure as a tree, too.',
-    'feat.f14h': 'Find any command by name',
-    'feat.f14p':
-      'Type a name, or another word for it such as "dark mode", into Search Actions to find any menu command. Common tasks can be done with the keyboard alone.',
-    'feat.f15h': 'Getting Started and samples',
-    'feat.f15p':
-      'In Help > Getting Started, choose a task such as editing a CSV, summarizing data or comparing files. Terms and How It Works explains saving and encodings. Try the sample files, including a café’s sales and customer lists.',
-    'feat.f16h': 'A toolbar for each kind of file',
-    'feat.f16p':
-      'Spreadsheets, CSV files, Markdown, JSON and YAML, and plain text each get a toolbar that starts with what works there. Rearrange each one to suit you.',
-    'feat.f17h': 'Open from the desktop',
-    'feat.f17p':
-      'Install the web app from Chrome or Edge on a computer, and open a CSV file from its right-click menu, or with a double-click once Refrain Sheet is the default app.',
-    'feat.f18h': 'Tables, merged cells and links',
-    'feat.f18p':
-      'Turn a range into a table and pick its look, with headers and banded rows. Merge cells, hide rows, columns and sheets, and link to a web page or another cell. Choose a number format with a preview.',
+      'Choose the paper, margins and scale, and see in the preview how many pages it takes. Repeat heading rows and add page numbers, too.',
     'csv.h2': 'Only the cells you edit change.\nEvery other byte stays the same.',
     'csv.p':
-      'No garbled text, no lost leading zeros. CSV files headed back into accounting, payroll or ordering systems are saved just as they were opened. Save without editing and you get a byte-for-byte identical file.',
-    'csv.p2':
-      "Under the hood, only the edited field's byte range is rewritten; everything else is written back byte for byte from the original file.",
+      'CSV files headed back into accounting, payroll or ordering systems are saved just as they were opened. Save without editing and you get a byte-for-byte identical file. Edit it, and only the bytes of the values you changed are rewritten.',
     'csv.k1': 'Leading zeros: kept',
     'csv.k2': 'Encoding: kept',
     'csv.k3': 'Line endings: kept',
     'csv.k5': 'Delimiters and quotes: kept',
     'csv.k6': 'BOM and spaces: kept',
-    'csv.k7': 'Broken parts: never auto-repaired',
-    'csv.k4': 'Only the cells you edit change',
     'csv.alt': 'Refrain Sheet with a Shift_JIS CSV open; only the edited cell is highlighted',
     'csv.cap':
       'A Shift_JIS sales ledger open in Refrain Sheet. Only the edited cell is highlighted, and the status bar shows the encoding, delimiter and line endings.',
-    'csv.f1h': 'Encoding detection, and reopen with another',
+    'csv.f1h': 'Encoding detected, and yours to correct',
     'csv.f1p':
-      'UTF-8 (with or without BOM), UTF-16, Shift_JIS / CP932 and EUC-JP are detected on open. If the guess is wrong, reopen the file with the encoding you choose. The original bytes do not change.',
-    'csv.f2h': 'Choose the format when you save',
-    'csv.f2p':
-      'Save with Options lets you pick the encoding, BOM and line endings. If the chosen encoding cannot represent a character, the save stops first and tells you which cells.',
-    'csv.f3h': 'No conversion to numbers or dates',
-    'csv.f3p': '"0123", "2024-01-01" and 16-digit IDs all stay exactly as written.',
+      'UTF-8, UTF-16, Shift_JIS / CP932 and EUC-JP are detected on open. If the guess is wrong, reopen the file with the encoding you choose. You can also change the encoding, BOM and line endings when you save.',
     'csv.f4h': 'Broken CSV is diagnosed, not repaired',
     'csv.f4p':
-      'Unclosed quotes and field-count mismatches are listed with their rows and columns. Nothing is fixed automatically, and you decide whether to open the file.',
-    'csv.f5h': 'Files open read-only',
+      'Unclosed quotes and rows with the wrong number of columns are listed with their rows and columns. Nothing is fixed automatically, and you decide whether to open the file.',
+    'csv.f5h': 'Files open protected',
     'csv.f5p':
-      'Existing files open protected, so nothing changes by accident. To make an edit, press Start Editing at the top, or just type and press Enter to start editing.',
-    'csv.f6h': 'Japanese input and the keyboard',
-    'csv.f6p':
-      'While you compose Japanese text, Enter and the arrow keys belong to the input method; the cell only receives the confirmed text. Press Alt+/ (Option+/ on a Mac) to find any menu command by name and run it from the keyboard alone.',
+      'Existing files open protected, so nothing changes by accident. To make an edit, press Start Editing, or just type and press Enter.',
     'csv.more.h3': 'Fix a whole column at once, and still only those cells change.',
     'csv.more.p':
-      "The monthly clean-up of a CSV file can happen right here. Tidy a column's values, delete duplicate rows, and check every change in a list before you save. Whatever you do, the encoding and line endings stay, and every row and cell you did not touch is saved byte for byte.",
+      'Fix a monthly CSV file in one go. The encoding and line endings stay, and every row and cell you did not touch is saved byte for byte.',
     'csv.more.alt':
       "Refrain Sheet's Edited Cells list for a Shift_JIS member list: the 10 cells changed by padding member numbers to six digits and making half-width katakana readings full-width, before and after, with the encoding and line endings shown as unchanged",
     'csv.more.cap':
       'The edited-cells list after padding member numbers with zeros and evening out full-width and half-width readings: the 10 changed cells before and after, and the encoding, line endings and other cells that stay as they are.',
     'csv.m1h': 'Tidy a column in one step',
     'csv.m1p':
-      'Data > Clean Up Values fixes a whole column at once: spaces before and after values, full-width and half-width characters, letter case, line breaks in cells, padding numbers with zeros, and replacing text in the column. Before anything changes, see how many cells will and the first few before and after; one Ctrl+Z undoes it all.',
-    'csv.m2h': 'Delete rows, and duplicate rows',
-    'csv.m2p':
-      'Delete rows from a CSV file as it is. Remove Duplicate Rows deletes each row whose values in the columns you choose repeat an earlier row, keeping the first. Saving drops only the bytes of the deleted rows.',
+      'Data > Clean Up Values fixes a whole column at once: spaces before and after values, full-width and half-width characters, line breaks in cells, padding with zeros and more. See how many cells will change, with a few before and after, and undo it all with one Ctrl+Z.',
     'csv.m3h': 'Save the work as steps for next month',
     'csv.m3p':
-      "Save what you did with Clean Up Values and Remove Duplicate Rows with Save as Steps, and Run Steps does it all again to next month's CSV of the same shape. Columns are found by their headings, so it still works when they move.",
-    'csv.m4h': 'Notes above the table open without a warning',
-    'csv.m4p':
-      'A CSV file with # notes above its table, such as a Google Analytics 4 report, opens as it is. Remove the notes in one step from the bar above the table, and save that as a step too.',
-    'csv.m5h': 'Spot characters that may not import',
-    'csv.m5p':
-      'Data > Validation > Check Characters lists the cells that hold platform-dependent characters such as ① and ㈱, invisible ones such as zero-width spaces, half-width katakana, or characters the encoding you save in cannot hold. It only reads the file.',
+      'Save what you did with Clean Up Values and Remove Duplicate Rows as steps, and run it all again on next month’s CSV of the same shape. Columns are found by their headings, so it still works when they move.',
     'csv.m6h': 'See every change before you save',
     'csv.m6p':
-      'The edited-cell count in the status bar opens a list of each edited cell with its value before and after. Export the list as a CSV file for whoever checks the changes.',
+      'Details in the status bar opens a list of each edited cell with its value before and after. Export the list as a CSV file for whoever checks the changes.',
     'xlsx.h2': 'Edit XLSX files, too.\nSaving rewrites only what you changed.',
     'xlsx.p':
       'Open an XLSX file, change its values, formulas, formatting or charts, and save it to the same file. Only what you changed, and the results of the formulas that use it, is rewritten.',
@@ -924,65 +848,82 @@ export const I18N = {
       'Refrain Sheet with an XLSX sales table open: data bars have been added to the Sales column, and a bar chart of the sales below the table',
     'xlsx.cap':
       'The sample sales table, exported as XLSX and opened again, with data bars and a bar chart added. Open the sample itself from Try a sample on the home screen of the app.',
-    'xlsx.f1h': 'Formatting shown as the file sets it',
+    'xlsx.f1h': 'Edit formatting, charts and rules',
     'xlsx.f1p':
-      'Number formats, borders, merged cells, table styles, wrapped and vertical text and more are shown. Saving writes only the formatting you changed and leaves the other settings in the file.',
-    'xlsx.f2h': 'Charts, shapes and pictures you can edit',
-    'xlsx.f2p':
-      'Bar, line, pie, scatter and other charts, shapes, pictures and sparklines are shown. Change where they are, their colors, or a chart’s type and axes, and save that in the XLSX file.',
-    'xlsx.f3h': 'Validation and conditional formatting that work',
-    'xlsx.f3p':
-      'Choices from a list, limits on what can be entered, data bars, icon sets and more work as soon as the file opens. Change the rules or add your own, and save them, too.',
+      'Number formats, merged cells, tables, charts, shapes, pictures, data validation, conditional formatting and more are shown as the file sets them, and can be edited.',
     'xlsx.f4h': 'References follow rows, columns and sheets',
     'xlsx.f4p':
       'When you insert, delete or move rows, columns or sheets, the formulas, charts, print areas and more that refer to them are rewritten to match.',
     'xlsx.f5h': 'What cannot be saved is listed first',
     'xlsx.f5p':
       'If the XLSX file cannot hold some of your changes, they are listed before anything is written. To keep every change, save as a new RSF file instead.',
-    'xlsx.f6h': 'Large files save quickly',
-    'xlsx.f6p':
-      'The parts you did not change are reused as they are in the file. In our benchmark, a file of 100,000 rows and two million cells was saved in about 0.6 seconds after one cell was edited.',
-    'use.h2': 'For the everyday trouble with business CSV files.',
-    'use.c1t': 'Accounting and tax',
-    'use.c1h': 'Account codes lose their leading zero and the import fails',
+    'text.h2': 'Settings files and scripts, too.\nOnly the lines you edit are rewritten.',
+    'text.p':
+      'Open Markdown, JSON, YAML and plain text, as well as SQL, Python, PowerShell, VBA, INI, log and other files, edit them as they are and save to the same file.',
+    'text.p2':
+      'As with a CSV, the encoding and line endings stay as they were. In a long file, go straight to a line by its number.',
+    'text.alt':
+      'Refrain Sheet with a Python file open and the name LEVEL selected in three places at once, with line numbers, colors and the number of cursors in the status bar',
+    'text.cap':
+      'One name selected in all three places. Type, and all three change at once. The status bar shows the encoding, line endings and indentation.',
+    'text.t1h': 'Change every match at once',
+    'text.t1p':
+      'Select every match from Edit > Select and type over them all. Put a cursor at the end of each line, or hold Alt and drag to select a rectangle.',
+    'text.t2h': 'Sort and tidy lines',
+    'text.t2p':
+      'Edit > Lines moves, duplicates and sorts lines, removes repeated lines and spaces at line ends, changes the indentation and fills in numbers.',
+    'text.t3h': 'See invisible characters and line endings',
+    'text.t3p':
+      'View > Show Invisible Characters marks full-width spaces, tabs and spaces at line ends. In a file with mixed line endings, each line shows its own.',
+    'text.t4h': 'Compare with the saved file first',
+    'text.t4p': 'File > This File > Compare with Saved File puts your unsaved changes beside what is saved.',
+    'text.t5h': 'JSON and YAML errors, on their lines',
+    'text.t5p':
+      'A line with a syntax error is marked, with what is wrong and how to fix it. See the structure as a tree. JSONL, and JSON that lists objects, can be edited as a table, too.',
+    'text.t6h': 'Edit Markdown as it looks',
+    'text.t6p':
+      'Edit, find and replace with headings, lists and tables shown as they look. Tick checklist items with a click, and choose a display theme.',
+    'use.h2': 'For the everyday trouble with files at work.',
+    'use.c1t': 'Accounting, HR and orders',
+    'use.c1h': 'Codes lose their leading zero and the import fails',
     'use.c1p':
-      'Codes stay as text, so you can fix journal and filing CSVs without disturbing the required columns or the Shift_JIS encoding.',
-    'use.c2t': 'HR and payroll',
-    'use.c2h': 'Employee IDs and times turn into numbers or dates',
-    'use.c2p':
-      'Values are never type-inferred, so leading zeros in employee IDs and postal codes, and "HH:mm" times, stay exactly as written.',
-    'use.c3t': 'Orders and e-commerce',
-    'use.c3h': 'A barcode number shows up as 4.9E+12',
-    'use.c3p':
-      'Long numbers show every digit as written, never in scientific notation. Your partner’s column order, delimiter and quoting stay as they were.',
+      'Leading zeros, long numbers such as barcodes and "HH:mm" times all stay exactly as written. The column order, delimiter and encoding do not change either.',
     'use.c4t': 'Totals and checks',
     'use.c4h': 'You want to total an exported CSV to check it',
     'use.c4p':
       'Total it on the CSV itself with a pivot table or SQL. For formulas, convert it to an RSF spreadsheet. Neither changes the original CSV file.',
     'use.c5t': 'Troubleshooting',
-    'use.c5h': 'A CSV is broken and you can’t tell where',
+    'use.c5h': 'A CSV will not import and you can’t tell why',
     'use.c5p':
-      'See unclosed quotes and mismatched field counts with their row and column, without any automatic repair. Cells with platform-dependent characters such as ① and ㈱, or invisible ones such as zero-width spaces, can be listed too.',
+      'See unclosed quotes and rows with the wrong number of columns, each with its position. Cells with platform-dependent characters such as ① and ㈱, or invisible ones such as zero-width spaces, can be listed too.',
     'use.c6t': 'Monthly reports',
     'use.c6h': 'You fix the same monthly CSV download the same way every time',
     'use.c6p':
       "Save trimming spaces, padding with zeros and removing duplicate rows as steps, and run them on next month's file in one go. The notes above a Google Analytics 4 report can be removed as one of the steps.",
+    'use.c7t': 'Checking changes',
+    'use.c7h': 'You received a file again and need to know what changed',
+    'use.c7p':
+      'Compare two files side by side. Rows are matched by an ID or a name even when their order has changed, and changed values are kept apart from differences in notation only.',
+    'use.c8t': 'Settings and scripts',
+    'use.c8h': 'You need to change one line of a settings file and nothing else',
+    'use.c8p':
+      'Open JSON, YAML, INI, scripts, logs and more as text. The encoding and line endings stay, and saving rewrites only the lines you edited.',
     'use.more': 'See the how-to guides for these problems',
-    'mobile.h2': 'On a phone or tablet, too.\nEvery command, within reach.',
+    'mobile.h2': 'On a computer or on a phone,\nevery command is easy to find.',
     'mobile.lead':
-      'Open it in the browser on a phone or tablet and it works the same way. Where the controls sit follows the size and orientation of the screen.',
-    'mobile.p1h': 'Everyday commands at the bottom',
+      'All it needs is a browser, on a computer, a phone or a tablet. Where the controls sit follows the size and orientation of the screen.',
+    'mobile.p5h': 'Find any command by name',
+    'mobile.p5p':
+      'Type a name, or another word for it such as "dark mode", into Search actions (Alt+/) to find any menu command. Common tasks can be done with the keyboard alone.',
+    'mobile.p6h': 'Open files from the desktop',
+    'mobile.p6p':
+      'Install the web app from Chrome or Edge on a computer, and open a CSV file from its right-click menu, or with a double-click once Refrain Sheet is the default app.',
+    'mobile.p1h': 'On a phone, commands at the bottom',
     'mobile.p1p':
-      'On a phone, Undo, Type, Format, Insert and All Actions sit at the bottom of the screen. All Actions lists every menu command, and finds one by name too.',
-    'mobile.p2h': 'What you type, above the keyboard',
-    'mobile.p2p':
-      "On a phone, tapping a cell only selects it, so the keyboard stays out of the way. Double-tap, or press Type at the bottom, and the cell's reference and your text show right above the keyboard, with Discard and Apply beside them.",
+      'Undo, Type, Format, Insert and All Actions sit at the bottom of the screen, and what you type shows right above the keyboard.',
     'mobile.p3h': 'Drag to select, hold for the menu',
     'mobile.p3p':
       'Drag the round grip at the corner of the selection to make it bigger or smaller. Press and hold to open the menu that a right-click opens.',
-    'mobile.p4h': 'On a tablet, the table keeps its width',
-    'mobile.p4p':
-      'On a tablet held upright, panels such as Sort and Filter open below the table, and move beside it when you turn the tablet sideways.',
     'mobile.alt1':
       'Refrain Sheet on a phone with a CSV file open and one cell edited: only that cell is highlighted, and Undo, Type, Format, Insert and All Actions sit at the bottom of the screen',
     'mobile.alt2':
@@ -996,15 +937,12 @@ export const I18N = {
       'Files are processed inside your browser. Nothing is sent anywhere unless you choose to use Google Drive.',
     'sec.c2h': 'No scripts are run',
     'sec.c2p': 'Cell contents are always shown as plain text. HTML or scripts hidden in a file never run.',
-    'sec.c3h': 'Open source',
+    'sec.c3h': 'Open source, with known origins',
     'sec.c3p':
-      'Open source under the MIT license, so anyone can inspect it. Distributed as a single HTML file.',
+      'Open source under the MIT license, so anyone can inspect it. Releases come with SHA-256 checksums, an SBOM and signed build provenance.',
     'sec.c4h': 'The offline version never connects',
     'sec.c4p':
       'The downloadable offline version blocks every network connection with its Content Security Policy.',
-    'sec.c5h': 'Few dependencies, known origins',
-    'sec.c5p':
-      'Third-party libraries are kept to a minimum and no install scripts are run. Releases come with SHA-256 checksums, an SBOM and signed build provenance.',
     'sec.c6h': 'Google Drive, only when you use it',
     'sec.c6p':
       'The web app talks to Google only when you choose Open from Drive or Save to Drive. It can reach only the files opened or created through this feature (drive.file).',
@@ -1042,21 +980,15 @@ export const I18N = {
     'cmp.col0': 'What to compare',
     'cmp.col1': 'Typical spreadsheet apps',
     'cmp.col2': 'Refrain Sheet',
-    'cmp.r1': 'Saving without any edits',
+    'cmp.r1': 'Saving',
     'cmp.r1a': 'Depending on how the file is opened, encoding, quotes or line endings may change',
-    'cmp.r1b': 'Byte-for-byte identical to the original',
-    'cmp.r2': 'Fixing a single cell',
-    'cmp.r2a': 'Depends on the product and settings',
-    'cmp.r2b': 'Every byte outside the edited cell is kept',
+    'cmp.r1b': 'Bytes you did not change are kept; with no edits, the file is byte-for-byte identical',
     'cmp.r3': 'Leading zeros, dates, long IDs',
     'cmp.r3a': 'May be converted to numbers or dates for display or calculation',
     'cmp.r3b': 'Stay exactly as written',
     'cmp.r4': 'Shift_JIS CSV files',
     'cmp.r4a': 'Text may be garbled depending on how the file is opened',
     'cmp.r4b': 'Encoding detected and kept on save',
-    'cmp.r5': 'Broken CSV files',
-    'cmp.r5a': 'Depends on the product',
-    'cmp.r5b': 'Opened as they are, with the problems pointed out',
     'cmp.r6': 'Formulas, functions, formatting',
     'cmp.r6a': 'A very wide range',
     'cmp.r6b':
@@ -1067,12 +999,16 @@ export const I18N = {
     'cmp.note':
       "Typical spreadsheet apps behave differently by product, version and settings. Refrain Sheet's behavior can be checked against its README and test suite.",
     'faq.h2': 'Frequently asked questions',
+    'faq.g1': 'Before you start',
+    'faq.g2': 'Working with CSV',
+    'faq.g3': 'Other kinds of files',
+    'faq.g4': 'Saving and safety',
     'faq.q0': 'What is Refrain Sheet?',
     'faq.a0':
-      'Refrain Sheet is a free, lightweight spreadsheet and CSV editor that edits and saves CSV files just as they were opened. Saving changes only the cells you edited: leading zeros, the character encoding (UTF-8, Shift_JIS, EUC-JP), line endings and quotes stay as they were. To use formulas and multiple sheets with a CSV, you convert it to an RSF spreadsheet. XLSX files can also be opened, edited and saved to the same file. It comes as a web app that runs in your browser and as an offline version that works without a network, and neither needs an install or an account. It is open source under the MIT license.',
-    'faq.q10': 'Is it free?',
+      'Refrain Sheet is a free, lightweight spreadsheet and CSV editor that edits and saves CSV files just as they were opened. Saving changes only the cells you edited: leading zeros, the character encoding (UTF-8, Shift_JIS, EUC-JP), line endings and quotes stay as they were. To use formulas and multiple sheets with a CSV, you convert it to an RSF spreadsheet. XLSX files, and Markdown, JSON, YAML and text files, can also be opened, edited and saved to the same file. It comes as a web app that runs in your browser and as an offline version that works without a network, and neither needs an install or an account. It is open source under the MIT license.',
+    'faq.q10': 'Is it free? Do I need an account?',
     'faq.a10':
-      'Yes. It is open source under the MIT license, with no account needed. Use the web app in your browser, or download the offline version.',
+      'It is free, with no sign-in and no account. Open the web app in your browser and start right away. You are asked to sign in to a Google account only when you use the Google Drive integration. It is open source under the MIT license, and there is an offline version to download.',
     'faq.q2': 'Is it a replacement for Excel?',
     'faq.a2':
       'No — it has a different purpose. Refrain Sheet is a lightweight spreadsheet for handling your data without breaking it, and Excel compatibility is not claimed. CSV files are edited as they are; for formulas and formatting you convert to an RSF spreadsheet. In an XLSX file, saving rewrites only what you changed.',
@@ -1093,7 +1029,10 @@ export const I18N = {
       'Yes. Saving rewrites only what you changed and the results of the formulas that use it. What the app cannot edit, such as pivot tables, macros or the shadow of a chart, stays in the file. Macros are never loaded, so they never run. Changes an XLSX file cannot hold are listed before you save; to keep those too, save everything as a new RSF file.',
     'faq.q26': 'Can it open a JSON file as a table?',
     'faq.a26':
-      'Yes. Choose Data > Import JSON as Table…, or the button on the home screen. The file must be a list in [ ] with the data of each row in { }. The names of the keys become the headings in row 1. The original JSON file is not changed; the table opens as a new RSF spreadsheet. Help > JSON That Opens as a Table shows which shapes do not work and how to fix them. You can also open a JSON file as text and edit it as it is.',
+      'Yes. To edit it as a table and save to the same file, open the JSON file and choose Format > JSON and YAML > Edit as Table; saving rewrites only the values you edited. To make a new RSF spreadsheet and leave the file as it is, choose Data > Import JSON as Table…. Either way the file must be a list in [ ] with the data of each row in { }, and the names of the keys become the headings in row 1. Help > JSON That Opens as a Table shows which shapes do not work and how to fix them.',
+    'faq.q27': 'Can I edit text and code files?',
+    'faq.a27':
+      'Yes. Open Markdown, JSON, YAML and plain text, as well as SQL, Python, JavaScript, HTML, PowerShell, VBA, INI, log and other files, and save to the same file. They have line numbers and their language’s colors. The encoding and line endings stay as they were, and saving rewrites only the lines you edited. It does not run programs.',
     'faq.q6': 'Can I add formulas or colors while keeping the file a CSV?',
     'faq.a6':
       'Not in the CSV itself. To use formulas and formatting (bold, color, borders), you convert it to an RSF spreadsheet, and the app always asks before it does. Sorting, filtering, pivot tables, Clean Up Values, and deleting rows or duplicate rows work on a CSV as it is. Converting does not change the original CSV file, and formatting never changes a cell’s value, formula results or CSV export.',
@@ -1114,16 +1053,13 @@ export const I18N = {
       'The default limit is 512 MiB (adjustable from 16 MiB to 2 GiB) and oversized files are refused before their bytes are read. Rendering is virtualized, but files of hundreds of megabytes can still feel slow. An RSF spreadsheet recalculates mainly the formulas that depend on the cell you change; in our benchmark, a workbook with one million rows and two million formulas recalculated in about 0.1 seconds after an edit.',
     'faq.q9': 'Can I open a broken CSV file?',
     'faq.a9':
-      'Yes. Problems such as unclosed quotes or field-count mismatches are listed with their rows and columns, and you choose whether to open the file without any automatic repair. Broken regions are kept byte-for-byte unless you edit them, but there is no guarantee the receiving system will accept the damaged data.',
+      'Yes. Problems such as unclosed quotes or rows with the wrong number of columns are listed with their positions, and you choose whether to open the file without any automatic repair. Broken parts are kept byte for byte unless you edit them, but there is no guarantee the receiving system will accept the damaged data.',
     'faq.q5': 'Can it overwrite the original file?',
     'faq.a5':
       'In Chromium-based browsers (Chrome, Edge and others), yes. Firefox and Safari save by downloading instead, and the app tells you which kind of save happened.',
     'faq.q7': 'Does this introduction page use analytics?',
     'faq.a7':
       'Only this introduction page (refrain-sheet.com) may use Google Analytics, to measure visits. It loads only if you choose "Accept" in the consent banner at the bottom of the page, and you can change that choice anytime from "Cookie settings" in the footer. The app itself (app.refrain-sheet.com), where you edit CSVs, is served separately and contains no analytics.',
-    'faq.q12': 'Do I need to sign in or create an account?',
-    'faq.a12':
-      'No. Open the web app in your browser and start right away. You are asked to sign in to a Google account only when you use the Google Drive integration.',
     'faq.q13': 'Is there an English interface or a dark theme?',
     'faq.a13':
       'Yes. The interface switches between Japanese and English, and the theme can follow your system setting or be set to light or dark. Display settings never change the contents of your files.',
@@ -1148,10 +1084,11 @@ export const I18N = {
     'start.h2': 'Get started in three steps.',
     'start.s1h': 'Open it in your browser',
     'start.s1p': 'No install, no sign-in, no account.',
-    'start.s2h': 'Drag and drop a CSV file',
-    'start.s2p': 'The encoding is checked as it opens. Your file never leaves your computer.',
+    'start.s2h': 'Drag and drop a file',
+    'start.s2p':
+      'The encoding is checked as it opens. Your file never leaves your computer. No file at hand? Open one from Try a sample.',
     'start.s3h': 'Edit and save',
-    'start.s3p': 'Press Start Editing at the top, then make your changes. Only what you changed is changed.',
+    'start.s3p': 'Press Start Editing, make your changes and save. Only what you changed is rewritten.',
     'start.cta1': 'Open in your browser',
     'start.cta2': 'Download the offline version',
     'start.cta3': 'View the source on GitHub',

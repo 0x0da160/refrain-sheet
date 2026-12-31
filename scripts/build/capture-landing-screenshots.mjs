@@ -16,7 +16,9 @@
 //     Japanese;
 //   - site/partials/xlsx.html: the app's own sales sample (Help > Open a
 //     Sample) exported as an .xlsx file and opened again, with data bars and
-//     a chart added, once per language.
+//     a chart added, once per language;
+//   - site/partials/text.html: a small Python file open in the text editor
+//     with one name selected in several places, once per language.
 // It writes each shot into site/assets/ as a master-resolution .webp plus
 // the smaller responsive srcset variants the partials already reference. Re-run this whenever the UI changes enough
 // that the screenshot looks stale; it always overwrites the same file
@@ -409,6 +411,79 @@ async function captureXlsx(browser, locale) {
   await page.context().close();
 }
 
+// A small script around the same kind of ledger: its colours, indentation and
+// line numbers all show, and one name stands in three places, so several
+// cursors have work to do. The window is narrower than the tables' ones, so
+// the code reads at the size the page shows it.
+const TEXT = { viewport: { width: 760, height: 640 }, deviceScaleFactor: 2 };
+const SCRIPT_TEXT = {
+  ja: { load: '受注CSVを読み込む', low: '在庫が基準以下の行だけを返す', report: '在庫が{LEVEL}点以下の商品' },
+  en: {
+    load: 'Read the order CSV',
+    low: 'Return the rows at or below the level',
+    report: 'Stock at or below {LEVEL}',
+  },
+};
+const scriptText = ({ load, low, report }) =>
+  [
+    'import csv',
+    'from pathlib import Path',
+    '',
+    'SOURCE = Path("orders.csv")',
+    'ENCODING = "cp932"',
+    'LEVEL = 12',
+    '',
+    '',
+    'def load_orders(path):',
+    `    """${load}"""`,
+    '    with path.open(encoding=ENCODING, newline="") as file:',
+    '        return list(csv.DictReader(file))',
+    '',
+    '',
+    'def low_stock(orders):',
+    `    """${low}"""`,
+    '    return [',
+    '        row for row in orders',
+    '        if int(row["qty"]) <= LEVEL',
+    '    ]',
+    '',
+    '',
+    'if __name__ == "__main__":',
+    `    print(f"${report}")`,
+    '    for row in low_stock(load_orders(SOURCE)):',
+    '        print(row["code"], row["name"], row["qty"])',
+    '',
+  ].join('\n');
+
+/**
+ * The text chapter's shot: a Python file, one name selected in all three
+ * places it stands, ready to be typed over once.
+ */
+async function captureText(browser, locale) {
+  const page = await newPage(browser, { locale, theme: 'light', device: TEXT });
+  const [chooser] = await Promise.all([
+    page.waitForEvent('filechooser'),
+    page.locator('button.welcome-open.primary').click(),
+  ]);
+  await chooser.setFiles({
+    name: 'low_stock.py',
+    mimeType: 'text/x-python',
+    buffer: Buffer.from(scriptText(SCRIPT_TEXT[locale]), 'utf8'),
+  });
+  await page.locator('.start-editing').click();
+  // Inside the text: the editor is a layer over it, not a field of its own.
+  await page.mouse.click(300, 300);
+  // To the start of line 6, then its first word.
+  await page.keyboard.press('Control+Home');
+  for (let line = 1; line < 6; line++) await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Control+Shift+ArrowRight');
+  await page.waitForTimeout(200);
+  await page.keyboard.press('Control+Shift+L');
+  await page.waitForTimeout(300);
+  await writeWebp(`text-editor-${locale}`, await page.screenshot(), DESKTOP_WIDTHS);
+  await page.context().close();
+}
+
 // The README's moving image: GitHub shows README images at most about 880
 // CSS pixels wide, so this desktop window is narrower than the landing
 // page's, and captured at 2x so the text stays sharp on a high-density screen.
@@ -476,6 +551,7 @@ async function main() {
     for (const locale of ['ja', 'en']) await capturePhone(browser, locale);
     for (const locale of ['ja', 'en']) await captureXlsx(browser, locale);
     await captureChangesList(browser);
+    for (const locale of ['ja', 'en']) await captureText(browser, locale);
   } finally {
     await browser.close();
   }

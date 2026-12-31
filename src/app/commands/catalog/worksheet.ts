@@ -9,10 +9,9 @@
 import { workbookOf } from '../../../core/editor-document';
 import type { RsfDocument } from '../../../core/rsf/document';
 import type { Tab } from '../../state';
-import { pickFiles } from '../../file-access';
 import { t } from '../../i18n';
-import { getMaxFileSize } from '../../settings';
 import { hideActiveSheet, hideSheetBlocked, showHiddenSheets } from '../hidden';
+import { pickToOpen } from '../shared';
 import { shownBeside } from '../worksheets';
 import { oncePerPress, type CommandContext, type CommandSpec } from './types';
 
@@ -46,8 +45,8 @@ export const WORKSHEET_COMMANDS = {
     }
   }),
   'worksheet.addFromCsv': oncePerPress(
-    onWorkbook(async ({ dom, parts }, tab) => {
-      const files = await pickFiles(dom, getMaxFileSize(), CSV_FILE_TYPES);
+    onWorkbook(async ({ dom, ui, parts }, tab) => {
+      const files = await pickToOpen(dom, ui, CSV_FILE_TYPES);
       await parts.fileIo.opening.addCsvSheets(tab, files);
     }),
   ),

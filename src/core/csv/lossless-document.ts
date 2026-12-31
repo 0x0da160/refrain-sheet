@@ -1,15 +1,7 @@
 // SPDX-License-Identifier: MIT
-import {
-  FIELD_STRIDE,
-  RECORD_STRIDE,
-  type DelimiterId,
-  type Diagnostic,
-  type FieldNode,
-  type ParsedIndex,
-} from './byte-csv-parser';
+import type { DelimiterId, Diagnostic, FieldNode } from './byte-csv-parser';
 import { getCsvEngine } from './engine';
-import { checkClean, hasUtf8Bom, startsWithBom, type EncodingId } from './encoding';
-import { fieldNode, fieldValue } from './field-node';
+import { hasUtf8Bom, startsWithBom, type EncodingId } from './encoding';
 import { countLeadingNoteRows } from './leading-notes';
 import { readRecords, type JsonlEdit, type JsonlProblem, type JsonlTable } from './jsonl';
 import { readIndex } from './pieces';
@@ -23,18 +15,11 @@ import {
 import { ReplacedFields } from './replaced-fields';
 import { deletedRanges, deletionProblem, TO_DELETE, type RowDeletionCheck } from './row-deletion';
 import { RowOverlay } from './row-overlay';
+import type { RecordSpan, TableIndex } from './table-index';
 import { TableProblems } from './table-problems';
 import { runAtOnce } from '../paced-work';
 import type { SheetFilter } from '../workbook/filter';
 import type { SheetSort } from '../workbook/sort';
-
-export interface RecordSpan {
-  start: number;
-  end: number;
-  termStart: number;
-  termEnd: number;
-  fieldCount: number;
-}
 
 /** An edited cell in the rows that remain. */
 export interface CellEdit {
@@ -51,7 +36,7 @@ export interface CellEdit {
 /** What is known of the file while the document holds rows that an earlier save left out of it. */
 interface FileFacts {
   bytes: Uint8Array;
-  lineEndings: ParsedIndex['lineEndings'];
+  lineEndings: TableIndex['lineEndings'];
   hasFinalNewline: boolean;
   /** Its rows of notes above the table. */
   notes: number;
@@ -105,8 +90,6 @@ export class LosslessDocument {
   readonly hasBom: boolean;
   readonly delimiter: DelimiterId;
   readonly bomLength: number;
-  /** Highest field count over all records of the original parse. */
-  private readonly allColumnCount: number;
   /** Name of the engine that parsed this document ('wasm' or 'js'). */
   readonly engineName: string;
   /**
@@ -122,7 +105,8 @@ export class LosslessDocument {
   /** Bumped on every value change, so views can cache per revision. */
   private revision = 0;
 
-  private readonly index: ParsedIndex;
+  /** Where the records and fields are in {@link tableBytes}. */
+  readonly index: TableIndex;
   private rows: RowOverlay;
   private file: FileFacts | null = null;
   private readonly edits = new Map<string, string>();
@@ -133,7 +117,6 @@ export class LosslessDocument {
   /** How many of them were in another encoding, so that their bytes mean nothing in the file as it is now. */
   private bytesHoldFrom = 0;
   private readonly fieldCache = new Map<number, FieldNode>();
-  private undecodableCache: boolean | null = null;
   private columnCountCache: number | null = null;
   private problems: TableProblems;
   /**
@@ -144,13 +127,13 @@ export class LosslessDocument {
 
   /**
    * `source` holds the table bytes when the caller already has them, or the records of a JSONL file or a JSON
-   * array, and `parsed` the index of the table bytes when it was made before.
+   * array, and `index` is the one of the table bytes when it was made before.
    */
   constructor(
     bytes: Uint8Array,
     interpretation: DocumentInterpretation,
     source: Uint8Array | JsonlTable = tableBytesOf(bytes, interpretation.encoding),
-    parsed?: ParsedIndex,
+    index?: TableIndex,
   ) {
     const jsonl = 'tableBytes' in source ? source : null;
     const tableBytes = 'tableBytes' in source ? source.tableBytes : source;
@@ -162,16 +145,11 @@ export class LosslessDocument {
     this.hasBom = interpretation.hasBom;
     this.delimiter = interpretation.delimiter;
     this.engineName = getCsvEngine().name;
-    this.index = parsed ?? runAtOnce(readIndex(tableBytes, this.delimiter, this.tableEncoding === 'utf-8'));
-    this.rows = new RowOverlay(this.index.records.length / RECORD_STRIDE);
+    const how = { delimiter: this.delimiter, encoding: this.tableEncoding };
+    this.index = index ?? runAtOnce(readIndex(tableBytes, how));
+    this.rows = new RowOverlay(this.index.recordCount);
     this.bomLength = jsonl ? (this.hasBom ? 3 : 0) : this.index.bomLength;
-    let maxFields = 0;
-    const records = this.index.records;
-    for (let i = RECORD_STRIDE - 1; i < records.length; i += RECORD_STRIDE) {
-      if (records[i] > maxFields) maxFields = records[i];
-    }
-    this.allColumnCount = maxFields;
-    this.noteRecords = jsonl ? 0 : countLeadingNoteRows(tableBytes, this.index);
+    this.noteRecords = jsonl ? 0 : countLeadingNoteRows(this.index);
     this.problems = this.findProblems();
   }
 
@@ -185,10 +163,8 @@ export class LosslessDocument {
   }
 
   /** The document of a file that {@link readTable} read. */
-  static fromTable(bytes: Uint8Array, table: TableRead): LosslessDocument {
-    const doc = new LosslessDocument(bytes, table, table.tableBytes, table.index);
-    doc.undecodableCache = !table.isClean;
-    return doc;
+  static fromTable(bytes: Uint8Array, table: Omit<TableRead, 'detection'>): LosslessDocument {
+    return new LosslessDocument(bytes, table, table.tableBytes, table.index);
   }
 
   /**
@@ -213,7 +189,7 @@ export class LosslessDocument {
     return this.file?.bytes ?? this.sourceBytes;
   }
 
-  get lineEndings(): ParsedIndex['lineEndings'] {
+  get lineEndings(): TableIndex['lineEndings'] {
     return (this.file ?? this.jsonl ?? this.index).lineEndings;
   }
 
@@ -226,7 +202,6 @@ export class LosslessDocument {
     const all = new LosslessDocument(this.sourceBytes, this, this.jsonl ?? this.tableBytes, this.index);
     this.edits.forEach((value, key) => all.edits.set(key, value));
     this.editBytes.forEach((bytes, key) => all.editBytes.set(key, bytes));
-    all.undecodableCache = this.undecodableCache;
     return all;
   }
 
@@ -279,8 +254,7 @@ export class LosslessDocument {
   goOnFrom(doc: LosslessDocument, keepsBytes: boolean): void {
     const cells = Array.from(doc.edits.keys(), (key) => {
       const [record, col] = key.split(',').map(Number);
-      const field = doc.fieldIndexOf(record, col);
-      return { record, col, value: doc.decodeField(field), bytes: doc.originalBytes(record, col) };
+      return { record, col, value: doc.index.valueOf(record, col), bytes: doc.originalBytes(record, col) };
     });
     // A save that rewrote nothing leaves every value the file had where it was.
     this.replaced =
@@ -300,11 +274,7 @@ export class LosslessDocument {
 
   /** The bytes of a cell in the file: a field of the CSV, or a value of a JSON record (none for a key it has not). */
   private originalBytes(record: number, col: number): Uint8Array {
-    if (this.jsonl !== null) {
-      return this.jsonl.valueBytes(record, col);
-    }
-    const f = this.fieldIndexOf(record, col) * FIELD_STRIDE;
-    return this.tableBytes.subarray(this.index.fields[f], this.index.fields[f + 1]);
+    return this.jsonl?.valueBytes(record, col) ?? this.index.bytesOf(record, col);
   }
 
   /**
@@ -372,14 +342,12 @@ export class LosslessDocument {
   /** Highest field count over the rows that remain. */
   get columnCount(): number {
     if (!this.rows.hidesAny) {
-      return this.allColumnCount;
+      return this.index.columnCount;
     }
     if (this.columnCountCache === null) {
-      const records = this.index.records;
       let max = 0;
       for (const record of this.rows.shown()) {
-        const count = records[record * RECORD_STRIDE + 5];
-        if (count > max) max = count;
+        max = Math.max(max, this.index.fieldCount(record));
       }
       this.columnCountCache = max;
     }
@@ -405,35 +373,17 @@ export class LosslessDocument {
   /** Number of fields in one row (0 for out-of-range rows). */
   fieldCount(row: number): number {
     const record = this.rows.recordOf(row);
-    if (record < 0 || record >= this.recordCount) {
-      return 0;
-    }
-    return this.index.records[record * RECORD_STRIDE + 5];
+    return record < 0 || record >= this.recordCount ? 0 : this.index.fieldCount(record);
   }
 
   /** Byte spans of one row's record in the table bytes, including its terminator. */
   recordSpan(row: number): RecordSpan | null {
     const record = this.rows.recordOf(row);
-    if (record < 0 || record >= this.recordCount) {
-      return null;
-    }
-    return this.spanOfRecord(record);
-  }
-
-  private spanOfRecord(record: number): RecordSpan {
-    const base = record * RECORD_STRIDE;
-    const records = this.index.records;
-    return {
-      start: records[base],
-      end: records[base + 1],
-      termStart: records[base + 2],
-      termEnd: records[base + 3],
-      fieldCount: records[base + 5],
-    };
+    return record < 0 || record >= this.recordCount ? null : this.index.spanOf(record);
   }
 
   /**
-   * Structural diagnostics (materialized lazily from the parse index), with
+   * Structural diagnostics (made lazily from {@link index}), with
    * row numbers of the rows that remain; those in deleted rows are left out.
    * They describe the file as opened: a field-count mismatch is counted
    * against the original first row, or the table's first row when notes
@@ -454,41 +404,25 @@ export class LosslessDocument {
   }
 
   /**
-   * Materialize one field lazily: offsets come from the flat index, the
-   * value is decoded on demand and cached (bounded cache).
+   * Materialize one field lazily: where it is comes from {@link index}, and
+   * its value is decoded on demand and cached (bounded cache).
    */
   getField(row: number, col: number): FieldNode | null {
-    const fieldIndex = this.fieldIndexOf(this.rows.recordOf(row), col);
-    if (fieldIndex < 0) {
+    const record = this.rows.recordOf(row);
+    const at = this.index.fieldAt(record, col);
+    if (at < 0) {
       return null;
     }
-    const cached = this.fieldCache.get(fieldIndex);
+    const cached = this.fieldCache.get(at);
     if (cached) {
       return cached;
     }
-    const { fields } = this.index;
-    const node = fieldNode(
-      this.tableBytes,
-      fields,
-      fieldIndex,
-      this.tableEncoding,
-      this.hasUndecodableAnywhere(),
-    );
+    const node = this.index.nodeOf(record, col);
     if (this.fieldCache.size >= FIELD_CACHE_LIMIT) {
       this.fieldCache.clear();
     }
-    this.fieldCache.set(fieldIndex, node);
+    this.fieldCache.set(at, node);
     return node;
-  }
-
-  /** Flat index of a field in the parse index, or -1 when (record, col) holds none. */
-  private fieldIndexOf(record: number, col: number): number {
-    const records = this.index.records;
-    const base = record * RECORD_STRIDE;
-    if (record < 0 || base >= records.length || col < 0 || col >= records[base + 5]) {
-      return -1;
-    }
-    return records[base + 4] + col;
   }
 
   /** The edit-overlay key of a visible cell: its record and column. */
@@ -496,20 +430,17 @@ export class LosslessDocument {
     return `${this.rows.recordOf(row)},${col}`;
   }
 
-  /** The displayed value of one field, as the file has it. */
-  private decodeField(fieldIndex: number): string {
-    return fieldValue(this.tableBytes, this.index.fields, fieldIndex, this.tableEncoding);
+  /** The value the file has at a place of the original parse, or nothing where that has no field. */
+  private valueAt(record: number, col: number): string {
+    // Value-only reads (whole-sheet scans, conversion, rendering) skip the
+    // FieldNode and its cache: decoding is cheaper than the bookkeeping.
+    const at = this.index.fieldAt(record, col);
+    return at < 0 ? '' : (this.fieldCache.get(at)?.value ?? this.index.valueOf(record, col));
   }
 
   /** Original decoded value of a cell. */
   getOriginalValue(row: number, col: number): string {
-    // Value-only reads (whole-sheet scans, conversion, rendering) skip the
-    // FieldNode and its cache: decoding is cheaper than the bookkeeping.
-    const fieldIndex = this.fieldIndexOf(this.rows.recordOf(row), col);
-    if (fieldIndex < 0) {
-      return '';
-    }
-    return this.fieldCache.get(fieldIndex)?.value ?? this.decodeField(fieldIndex);
+    return this.valueAt(this.rows.recordOf(row), col);
   }
 
   /** Current value of a cell: the edited value if present, otherwise the original. */
@@ -588,16 +519,10 @@ export class LosslessDocument {
 
   /** The values `record` (original numbering, deleted or not) holds in the file as opened, or [] outside the records. */
   originalRecordValues(record: number): string[] {
-    const records = this.index.records;
-    const base = record * RECORD_STRIDE;
-    if (!Number.isInteger(record) || record < 0 || base >= records.length) {
+    if (!Number.isInteger(record) || record < 0 || record >= this.recordCount) {
       return [];
     }
-    const first = records[base + 4];
-    return Array.from(
-      { length: records[base + 5] },
-      (_, col) => this.fieldCache.get(first + col)?.value ?? this.decodeField(first + col),
-    );
+    return Array.from({ length: this.index.fieldCount(record) }, (_, col) => this.valueAt(record, col));
   }
 
   /** The records deleted since the last save, ascending: what `restoreRecords` takes to bring them back. */
@@ -701,7 +626,7 @@ export class LosslessDocument {
       return { ok: false, reason: 'all-rows' };
     }
     const reason = deletionProblem(this.tableBytes, this.bomLength > 0, combined, (r) =>
-      this.spanOfRecord(r),
+      this.index.spanOf(r),
     );
     if (reason !== null) {
       return { ok: false, reason };
@@ -730,7 +655,7 @@ export class LosslessDocument {
 
   /** Byte ranges of the deleted records in the table bytes, in file order (see `deletedRanges`). */
   deletedByteRanges(): Array<{ start: number; end: number }> {
-    return deletedRanges(this.rows.deletedFlags, (record) => this.spanOfRecord(record));
+    return deletedRanges(this.rows.deletedFlags, (record) => this.index.spanOf(record));
   }
 
   /**
@@ -747,11 +672,11 @@ export class LosslessDocument {
     if (!this.rows.isDeleted(total - 1) || this.rowCount === 0 || wasKept) {
       return false;
     }
-    const removed = this.spanOfRecord(total - 1);
+    const removed = this.index.spanOf(total - 1);
     if (removed.termStart < removed.termEnd) {
       return false;
     }
-    const last = this.spanOfRecord(this.rows.shown()[this.rowCount - 1]);
+    const last = this.index.spanOf(this.rows.shown()[this.rowCount - 1]);
     const isEmptyAgain = last.fieldCount === 1 && this.ownBytes(this.rowCount - 1, 0)?.length === 0;
     return last.end > last.start && !isEmptyAgain && last.termStart < last.termEnd;
   }
@@ -759,12 +684,11 @@ export class LosslessDocument {
   /**
    * True when the file contains byte sequences the current encoding cannot
    * decode. Structural bytes (quotes, delimiters, terminators, BOM) are
-   * ASCII and always decodable, so a whole-file check is equivalent to
-   * checking every field, without materializing any of them.
+   * ASCII and always decodable, so checking whole pieces of the file is
+   * equivalent to checking every field, without materializing any of them.
    */
   hasUndecodableAnywhere(): boolean {
-    this.undecodableCache ??= !runAtOnce(checkClean(this.tableBytes, this.tableEncoding));
-    return this.undecodableCache;
+    return !this.index.isClean;
   }
 }
 

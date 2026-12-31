@@ -39,6 +39,20 @@ export async function runInSlices<T>(work: PacedWork<T>, onProgress?: (done: num
   }
 }
 
+/** `work`, which ends with null once `isStopped` says so where it can pause. */
+export function* stoppable<T>(work: PacedWork<T>, isStopped: () => boolean): PacedWork<T | null> {
+  for (;;) {
+    const step = work.next();
+    if (step.done) {
+      return step.value;
+    }
+    yield step.value;
+    if (isStopped()) {
+      return null;
+    }
+  }
+}
+
 /** `work` as one part of a larger one, which it takes from `from` to `to`. */
 export function* asPart<T>(work: PacedWork<T>, from: number, to: number): PacedWork<T> {
   for (;;) {

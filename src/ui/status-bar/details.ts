@@ -77,20 +77,24 @@ function whenText(ms: number): string {
   });
 }
 
-/** How the last save ended, which a notification says only for a moment. Nothing until the tab is saved. */
-function lastSaveRows({ lastSave, handle, drive }: Tab): DetailRow[] {
+/** How the last save ended, which a notification says only for a moment. Null until the tab is saved. */
+export function lastSaveText({ lastSave, handle, drive }: Tab): string | null {
   if (!lastSave) {
-    return [];
+    return null;
   }
   const when = whenText(lastSave.at);
-  const name = t('status.detail.lastSave');
   if (lastSave.how === 'failed') {
     const { key, params } = lastSave.why;
-    return [[name, t('status.lastSave.failed', { when, why: t(key, params) })]];
+    return t('status.lastSave.failed', { when, why: t(key, params) });
   }
   // A download leaves the file the tab is saved to, if it has one, as it was.
   const how = lastSave.how === 'downloaded' && (handle || drive) ? 'notOverwritten' : lastSave.how;
-  return [[name, t(`status.lastSave.${how}`, { when })]];
+  return t(`status.lastSave.${how}`, { when });
+}
+
+function lastSaveRows(tab: Tab): DetailRow[] {
+  const text = lastSaveText(tab);
+  return text === null ? [] : [[t('status.detail.lastSave'), text]];
 }
 
 function kindText(tab: Tab): string {

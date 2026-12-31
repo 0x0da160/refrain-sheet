@@ -28,6 +28,7 @@ import {
 import { isRsfEncryptedContainer, type RsfEncryptionSession } from '../../core/rsf/encryption';
 import { isValidSheetName } from '../../core/formula';
 import type { LosslessDocument } from '../../core/csv/lossless-document';
+import { memoryToOpen } from '../../core/csv/memory-use';
 import { MAX_WORKSHEETS, RsfDocument, RSF_EXTENSION, RSF_LEGACY_EXTENSION } from '../../core/rsf/document';
 import { validateDocument } from '../../core/csv/validation';
 import { parseJsonWorkbook, type JsonImportError } from '../../core/interchange/json-import';
@@ -35,6 +36,7 @@ import type { Tab } from '../state';
 import { defaultSheetName } from '../state/defaults';
 import { isSameEntry, readFileObject, type OpenedFile } from '../file-access';
 import { isOpenInAnotherTab } from '../open-elsewhere';
+import { openFailedText } from '../open-failure';
 import {
   clearRecentFiles,
   ensureReadPermission,
@@ -55,6 +57,7 @@ import {
   warnProtectedAndOfferUnlock,
   withBusyIfLarge,
 } from './shared';
+import { mayOpenCsv } from './csv/large-open';
 import { readCsvFile } from './csv/read-file';
 import { loadRecords } from './jsonl-open';
 import { betweenSaves } from './one-save';
@@ -240,13 +243,7 @@ export class FileOpening {
       try {
         files.push(await readFileObject(fileList[i], handles[i] ?? null, maxSize));
       } catch (err) {
-        this.core.ui.notify(
-          t('notify.openFailed', {
-            name: fileList[i].name,
-            error: err instanceof Error ? err.message : String(err),
-          }),
-          'error',
-        );
+        this.core.ui.notify(openFailedText(fileList[i].name, err), 'error');
       }
     }
     await this.openFiles(files);
@@ -293,8 +290,16 @@ export class FileOpening {
       return;
     }
     const choice = await this.choiceFor(file);
-    if (choice !== null && !(await this.alreadyOpen(file))) {
+    if (choice === null || (await this.alreadyOpen(file))) {
+      return;
+    }
+    if (choice === 'csv' && !(await mayOpenCsv(this.core, file))) {
+      return;
+    }
+    try {
       await this.openAs(file, choice);
+    } catch (err) {
+      this.core.ui.notify(openFailedText(file.name, err), 'error');
     }
   }
 
@@ -367,8 +372,8 @@ export class FileOpening {
   }
 
   /**
-   * A CSV document from `file`'s bytes, or null when they could not be read or
-   * the user declines the problems found in them (the reason is shown first).
+   * A CSV document from `file`'s bytes, or null when they could not be read, or the user stopped that or
+   * declines the problems found in them (the reason is shown first).
    */
   private async loadCsv(file: OpenedFile): Promise<LosslessDocument | null> {
     const doc = await this.readCsv(file);
@@ -387,14 +392,14 @@ export class FileOpening {
     try {
       read = await readCsvFile(this.core.ui, file);
     } catch (err) {
-      this.core.ui.notify(
-        t('notify.openFailed', { name: file.name, error: err instanceof Error ? err.message : String(err) }),
-        'error',
-      );
+      const text = openFailedText(file.name, err, () => memoryToOpen(file.bytes));
+      this.core.ui.notify(text, 'error');
       return null;
     }
-    await this.warnAboutEncoding(file, read.detection);
-    return read.doc;
+    if (read) {
+      await this.warnAboutEncoding(file, read.detection);
+    }
+    return read?.doc ?? null;
   }
 
   private async openRsfFile(file: OpenedFile): Promise<void> {
@@ -615,7 +620,7 @@ export class FileOpening {
    * both; otherwise the same name and content do. A file on Google Drive that
    * has other content by now opens in a second tab.
    */
-  private async findExistingTab(file: OpenedFile): Promise<Tab | null> {
+  async findExistingTab(file: OpenedFile): Promise<Tab | null> {
     const { state } = this.core;
     const others = new Set<Tab>();
     for (const tab of state.tabs) {

@@ -70,6 +70,10 @@ really is internal, rather than inventing an entry to satisfy it.
   - ja: **ステータスバーの「詳細」で、最後の保存の結果を確かめられます。** 右端のⓘを押すと、保存した時刻を表示します。ダウンロードを開始しただけのときは、保存できたかどうかをアプリで確かめられないため、そのことを示します。ファイルに書き込めなかったときは、理由を表示します。これまでは、しばらくすると消えるメッセージでしか分かりませんでした。
 - **A file that was only downloaded has a ○ on its tab, and you can reopen it after you close it.** Browsers that cannot write to your file, such as Safari and Firefox, download it when you save, and the app cannot know whether the file was saved. The ○ says so. When you close such a file, a message offers to reopen it. **Reopen Closed File** in the right-click menu of a file tab and in the search of actions does the same later, for the last file you closed. Very large files and files with a password cannot be reopened, so the app asks before it closes them. Before, the tab looked as it does after a file was saved, and if the download had failed, closing the tab lost your changes.
   - ja: **ダウンロードしただけのファイルは、タブに○を付け、閉じたあとも開き直せるようにしました。** SafariやFirefoxのように元のファイルへ書き込めないブラウザでは、保存するとファイルをダウンロードします。保存できたかどうかはアプリで確かめられないため、○でそのことを示します。閉じたときに表示されるメッセージの「開き直す」か、ファイルタブの右クリックメニューや「操作を検索」にある **「閉じたファイルを開き直す」** から、最後に閉じた1つを開き直せます。とても大きいファイルとパスワードを付けたファイルは開き直せないため、閉じる前に確認します。以前は、保存できたときと同じ表示になり、ダウンロードできていないまま閉じると、変更が失われていました。
+- **Before a CSV or TSV file that needs much memory opens, the app says about how much.** When there is not enough memory, the browser may close the app, and unsaved changes in the other files are lost. The app can save those files first. While a large file is being read, **Cancel** or Esc stops it.
+  - ja: **多くのメモリを使うCSVやTSVのファイルを開く前に、必要なメモリの目安を示して確認するようにしました。** メモリが足りないと、ブラウザがこのアプリを終了し、ほかのファイルの未保存の変更が失われることがあるためです。未保存のファイルを先に保存してから開くこともできます。大きいファイルを読み込んでいる間は、「キャンセル」かEscキーでやめられます。
+- **The list of edited cells says whether the file is ready to hand over.** It shows what **Check Import** finds in the file as it is now, and how the last save ended. When the file does not meet the check sheet, or was not checked against it yet, a button takes you to **Check Import**. A change record has this result too, also when that panel is closed.
+  - ja: **「編集済みセル」の画面で、ファイルを渡す前に確かめることがそろうようにしました。** 今の内容が検品表に合っているかと、最後の保存の結果を表示します。合っていないときや、まだ検品していないときは、ボタンから「取り込み前の検品」に移れます。変更票にも、検品の画面を閉じたまま検品の結果を載せられるようにしました。
 
 ### Changed
 
@@ -196,12 +200,20 @@ really is internal, rather than inventing an entry to satisfy it.
     - ja: テキストで、`X*` のような正規表現が文字のない位置に一致しても、「次を検索」で先に進みます。以前は、同じ位置から進みませんでした。
 - **A large CSV or TSV file opens without holding the screen, and with less memory.** The app reads it in parts and shows how much has been read. This also goes for comparing files and for adding a CSV file as a sheet. Before, the screen stood still until the whole file was read.
   - ja: **大きいCSVやTSVのファイルを開いている間に画面が止まらないようにし、使うメモリも減らしました。** ファイルを少しずつ読み、どこまで読んだかを表示します。ファイルを比較するときや、CSVファイルをシートとして追加するときも同じです。以前は、すべて読み終わるまで画面が止まっていました。
+- **Saving a few changes in a large CSV or TSV file is several times faster, and takes less than half the memory.** After a save, the app reads only what the save changed. Before, it read the whole file again, and the screen stood still. With a file of several hundred megabytes, the browser could then close the app: the file had been written, but unsaved changes in the other files were lost.
+  - ja: **大きいCSVやTSVのファイルで少しだけ直したとき、数倍速く、半分以下のメモリで保存できるようにしました。** 保存したあとは、変わったところだけを読み込みます。以前はファイル全体を読み込み直していたため、その間は画面が止まりました。数百MBのファイルでは、ブラウザがこのアプリを終了することもありました。保存はできていましたが、ほかのファイルの未保存の変更が失われていました。
+- **When a file cannot be opened, the message says why, as far as the app knows, and what you can do.** Before, it could show words that say nothing to you, such as "unreachable". When you choose several files and one of them cannot be read, the others open. Before, none of them did, and nothing said so.
+  - ja: **ファイルを開けないとき、分かる範囲の理由と、できる対処を表示するようにしました。** 以前は「unreachable」のような、意味の分からない言葉を表示することがありました。また、いくつかのファイルを選び、そのうちの1つを読み込めないときも、ほかのファイルは開くようにしました。以前は、どのファイルも開かず、そのことも表示していませんでした。
 - **What you are typing stays when another file opens.** A large file or a file from Google Drive takes a while to open. If you are typing in another file by then, your text is entered there first. This also goes for a comparison that opens and for a CSV file that is added as a sheet. Before, the text was lost.
   - ja: **入力している間に別のファイルが開いても、入力中の文字が残るようにしました。** 大きいファイルやGoogle ドライブのファイルは、開くまでに時間がかかります。その間に別のファイルで入力していると、入力中の文字をそのファイルに確定してから、開いたファイルを表示します。比較を開くときや、CSVファイルをシートとして追加するときも同じです。以前は、入力中の文字が消えていました。
 - **Add Sheet from CSV File…** adds every file you chose, also when you go to another tab while they are read. Before, the rest were left out without a message.
   - ja: **「CSVファイルからシートを追加…」** で選んだファイルを読んでいる間に別のタブに移っても、すべてのファイルを追加するようにしました。以前は、残りのファイルが追加されず、そのことも表示していませんでした。
 - The number of replacements stays in sight after **Replace All**, until your next action. Before, the count of the matches left took its place at once.
   - ja: **「すべて置換」** のあと、置換した件数を次の操作まで表示するようにしました。以前は、すぐに「一致なし」などの表示に変わっていました。
+- When you press a cell in the list of **Check Import**, **Check Characters**, **Check Data**, **Comments** or the edited cells, what you type next goes into that cell. Before, you had to press the cell in the sheet first.
+  - ja: 「取り込み前の検品」「文字のチェック」「データのチェック」「コメント」「編集済みセル」の一覧でセルを押したあとに入力すると、そのセルに入るようにしました。以前は、シートのセルも押さないと入力できませんでした。
+- When you open one of two compared files in a tab of its own and turn to another tab meanwhile, the comparison keeps the right file. Before, it could go on with the file you had turned to.
+  - ja: 比較しているファイルを別のタブで開いている間にほかのタブに移っても、比較するファイルが変わらないようにしました。以前は、移った先のファイルに替わることがありました。
 
 ## [0.15.2] - 2026-12-30
 

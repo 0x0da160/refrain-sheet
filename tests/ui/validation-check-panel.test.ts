@@ -88,6 +88,22 @@ describe('ValidationCheckPanel', () => {
     expect(tab.doc).toBe(workbook);
   });
 
+  it('types into the cell after a press on its entry, and keeps the keyboard on the list for a key', () => {
+    const { state, workbook, panel } = setup();
+    workbook.setCell(2, 1, 'x');
+    workbook.setValidationsOn(undefined, [
+      { top: 2, left: 1, bottom: 2, right: 1, rule: { kind: 'number' } },
+    ]);
+    panel.open();
+    const row = panel.element.querySelector<HTMLElement>('.result-row')!;
+    row.focus();
+    row.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+    expect(state.activeTab?.selection).toMatchObject({ row: 2, col: 1 });
+    expect(document.activeElement).toBe(row);
+    row.click();
+    expect(document.activeElement?.className).toContain('sink');
+  });
+
   it('says when there are no rules, when everything is valid, and on a CSV tab', () => {
     const { state, workbook, panel } = setup();
     panel.open();

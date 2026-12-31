@@ -10,10 +10,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppState } from '../../../../src/app/state';
 import { getLocale, setLocale, t } from '../../../../src/app/i18n';
 import { Dialogs } from '../../../../src/ui/dialogs';
+import type { ImportCheckStatus } from '../../../../src/ui/dialogs/csv/changes';
 import { shimDialogElement } from '../../../support/dialog-shim';
-import { deleteRows, doc, saved, utf8 } from '../../../support/helpers';
+import { deleteRows, doc, savedAndRead, utf8 } from '../../../support/helpers';
 import type { LosslessDocument } from '../../../../src/core/csv/lossless-document';
-import { savedDocument } from '../../../../src/core/csv/saved-document';
 
 function csvTab(csv: string | Uint8Array, edits: Array<[number, number, string]>) {
   const csvDoc = doc(csv);
@@ -89,8 +89,7 @@ describe('edited cells before saving', () => {
     const state = new AppState();
     const tab = state.addTab('data.csv', doc('a\n1\n2\n'), null);
     state.deleteRows(tab, 1, 1);
-    const edited = tab.doc as LosslessDocument;
-    state.tableSaved(tab, savedDocument(edited, saved(edited)), null);
+    state.tableSaved(tab, savedAndRead(tab.doc as LosslessDocument).after(null), null);
     state.undo(tab);
     const choice = new Dialogs().reviewCsvChanges(
       tab,
@@ -105,6 +104,53 @@ describe('edited cells before saving', () => {
     expect(dialog.textContent).toContain(t('csvChanges.recordRestoredRows'));
     button(dialog, t('dialog.close')).click();
     await choice;
+  });
+
+  it('says what Check Import knows of the file, and opens it where there is more to see', async () => {
+    const tab = csvTab('a,b\n1,2\n', [[1, 1, '3']]);
+    const dialogs = new Dialogs();
+    const review = (check: ImportCheckStatus | null) => {
+      const choice = dialogs.reviewCsvChanges(tab, undefined, check);
+      const dialog = openDialog();
+      return { choice, dialog, last: effectLines(dialog).pop() };
+    };
+    const counts = { state: 'checked', sheet: 'Shop', rules: 2, cells: 0 } as const;
+    for (const [check, line, label] of [
+      [{ state: 'unchecked', sheet: 'Shop' }, 'Not checked against "Shop" yet', 'Check'],
+      [
+        { state: 'changed', sheet: 'Shop' },
+        'The file has changed since it was checked against "Shop"',
+        'Check Again',
+      ],
+      [counts, 'Rules of "Shop" not met: 2', 'Open Check Import'],
+      [{ ...counts, cells: 5 }, 'Rules of "Shop" not met: 2. Cells that fail a rule: 5', 'Open Check Import'],
+    ] as const) {
+      const { choice, dialog, last } = review(check);
+      expect(last).toBe(`Check Import: ${line}${label}`);
+      button(dialog, label).click();
+      await expect(choice).resolves.toEqual({ kind: 'check' });
+    }
+
+    // Nothing more to see there: no button. Without a check sheet, no line.
+    const met = review({ ...counts, rules: 0 });
+    expect(met.last).toBe('Check Import: Meets every rule of "Shop"');
+    button(met.dialog, t('dialog.close')).click();
+    await met.choice;
+    expect(review(null).last).toContain('Cells you did not edit');
+  });
+
+  it('says how the last save ended', () => {
+    const tab = csvTab('a,b\n1,2\n', [[1, 1, '3']]);
+    tab.lastSave = { at: Date.now(), how: 'written' };
+    void new Dialogs().reviewCsvChanges(tab);
+    const written = openDialog();
+    expect(effectLines(written).pop()).toMatch(/^Last save: Saved at /);
+    expect(written.querySelector('.csv-save-effect-line:last-child')?.className).toContain('effect-kept');
+    tab.lastSave = { at: Date.now(), how: 'failed', why: { key: 'dialog.saveFailed.reason.no-space' } };
+    void new Dialogs().reviewCsvChanges(tab);
+    expect(openDialog().querySelector('.csv-save-effect-attention')?.textContent).toMatch(
+      /^Last saveCould not save at /,
+    );
   });
 
   it('goes to a cell from its position, or saves', async () => {

@@ -11,9 +11,11 @@ import type { FileIoCommands } from '../../../src/app/commands/file-io';
 import { LARGE_OPEN_BYTES } from '../../../src/app/commands/shared';
 import type { OpenedFile } from '../../../src/app/file-access';
 import { t } from '../../../src/app/i18n';
+import { inGiB } from '../../../src/app/open-failure';
 import type { GridActionsPort } from '../../../src/app/ports/grid-actions-port';
 import { AppState } from '../../../src/app/state';
 import { LosslessDocument } from '../../../src/core/csv/lossless-document';
+import { memoryToOpen } from '../../../src/core/csv/memory-use';
 import type { RsfDocument } from '../../../src/core/rsf/document';
 import { concat, utf8 } from '../../support/helpers';
 import { stubUi } from '../../support/stub-ui';
@@ -36,6 +38,10 @@ function setup(overrides: Partial<UiPort> = {}) {
 /** A table that counts as large, so that the indicator is shown. */
 const LARGE = 'id,name\n' + '1,'.padEnd(80, 'x').concat('\n').repeat(3000);
 const BROKEN = '"a,b\n1,2\n';
+
+/** That `big.csv` could not be opened for want of memory, and how much it takes. */
+const noMemory = (content: string): string =>
+  t('notify.openFailed.no-memory-for', { name: 'big.csv', memory: inGiB(memoryToOpen(utf8(content))) });
 
 /** What the indicator showed, in order; null where it was taken away. */
 const shown = (ui: UiPort): Array<[string | null, number | null | undefined]> =>
@@ -67,12 +73,98 @@ describe('a large CSV file', () => {
       throw new RangeError('Array buffer allocation failed');
     });
     await commands.openFiles([file('big.csv', LARGE), file('small.csv', 'a,b\n')]);
-    expect(ui.notify).toHaveBeenCalledWith(
-      t('notify.openFailed', { name: 'big.csv', error: 'Array buffer allocation failed' }),
-      'error',
-    );
+    expect(ui.notify).toHaveBeenCalledWith(noMemory(LARGE), 'error');
     expect(shown(ui).pop()?.[0]).toBeNull();
     expect(names()).toEqual(['small.csv']);
+  });
+
+  it('can be stopped while it is read, and the next file opens', async () => {
+    let clock = 0;
+    vi.spyOn(performance, 'now').mockImplementation(() => (clock += 1000));
+    const { ui, commands, names } = setup({
+      setBusy: vi.fn((_label, _progress, onCancel) => onCancel?.()),
+    });
+    await commands.openFiles([file('big.csv', LARGE), file('small.csv', 'a,b\n')]);
+    expect(vi.mocked(ui.notify).mock.calls).toEqual([
+      [t('notify.openCancelled', { name: 'big.csv' }), 'info'],
+    ]);
+    expect(shown(ui).pop()?.[0]).toBeNull();
+    expect(names()).toEqual(['small.csv']);
+  });
+});
+
+describe('a CSV file that takes much of the memory of the device', () => {
+  /** On a device with so little memory that every file does. */
+  function onSmallDevice(answer: 'open' | 'saveAndOpen' | 'cancel') {
+    vi.stubGlobal('navigator', { deviceMemory: 0.5 });
+    return setup({ confirmLargeOpen: vi.fn(async () => answer) });
+  }
+  /** Two files open, the first with a change that is not saved. */
+  async function withUnsaved(answer: 'open' | 'saveAndOpen' | 'cancel') {
+    const app = onSmallDevice('open');
+    await app.commands.openFiles([file('edited.csv', 'a,b\n'), file('same.csv', 'c\n')]);
+    const [edited] = app.state.tabs;
+    app.state.setReadOnly(edited, false);
+    app.state.editCell(edited, 0, 0, 'x');
+    vi.mocked(app.ui.confirmLargeOpen).mockReset().mockResolvedValue(answer);
+    return { ...app, edited };
+  }
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('is asked about with its size, the memory it takes and how many files are not saved', async () => {
+    const { ui, commands } = await withUnsaved('open');
+    await commands.openFiles([{ ...file('big.csv', LARGE), size: 3_000_000 }]);
+    expect(ui.confirmLargeOpen).toHaveBeenCalledExactlyOnceWith({
+      name: 'big.csv',
+      size: 3,
+      memory: inGiB(memoryToOpen(utf8(LARGE))),
+      unsaved: 1,
+    });
+  });
+
+  it('is not opened, and nothing is saved, when the answer is Cancel', async () => {
+    const { commands, names, edited } = await withUnsaved('cancel');
+    await commands.openFiles([file('big.csv', LARGE)]);
+    expect(names()).toEqual(['edited.csv', 'same.csv']);
+    expect(edited.doc.isDirty).toBe(true);
+  });
+
+  it('is opened beside the changes when they are not to be saved', async () => {
+    const { commands, names, edited } = await withUnsaved('open');
+    await commands.openFiles([file('big.csv', LARGE)]);
+    expect(names()).toEqual(['edited.csv', 'same.csv', 'big.csv']);
+    expect(edited.doc.isDirty).toBe(true);
+  });
+
+  it('is opened once the files with changes are saved', async () => {
+    const { commands, names, edited } = await withUnsaved('saveAndOpen');
+    const save = vi.spyOn(commands, 'save').mockImplementation(async () => {
+      expect(names()).not.toContain('big.csv');
+      return true;
+    });
+    await commands.openFiles([file('big.csv', LARGE)]);
+    expect(save.mock.calls.map(([tab]) => tab)).toEqual([edited]);
+    expect(names()).toEqual(['edited.csv', 'same.csv', 'big.csv']);
+  });
+
+  it('is not opened when one of them could not be saved', async () => {
+    const { ui, commands, names } = await withUnsaved('saveAndOpen');
+    vi.spyOn(commands, 'save').mockResolvedValue(false);
+    await commands.openFiles([file('big.csv', LARGE)]);
+    expect(names()).toEqual(['edited.csv', 'same.csv']);
+    expect(ui.notify).toHaveBeenLastCalledWith(
+      t('notify.notOpenedUnsaved', { name: 'big.csv', unsaved: 'edited.csv' }),
+      'warn',
+    );
+  });
+
+  it('is not asked about on a device with enough memory, nor when it is open already', async () => {
+    vi.stubGlobal('navigator', {});
+    const { ui, commands } = setup();
+    await commands.openFiles([file('big.csv', LARGE)]);
+    vi.stubGlobal('navigator', { deviceMemory: 0.5 });
+    await commands.openFiles([file('big.csv', LARGE)]);
+    expect(ui.confirmLargeOpen).not.toHaveBeenCalled();
   });
 });
 
@@ -173,9 +265,6 @@ describe('a CSV file that is added to a workbook as a sheet', () => {
     });
     await opening.addCsvSheets(tab, [file('big.csv', LARGE), file('good.csv', 'a,b\n')]);
     expect((tab.doc as RsfDocument).sheets.map((sheet) => sheet.name)).toEqual(['Sheet1', 'good']);
-    expect(ui.notify).toHaveBeenCalledWith(
-      t('notify.openFailed', { name: 'big.csv', error: 'Array buffer allocation failed' }),
-      'error',
-    );
+    expect(ui.notify).toHaveBeenCalledWith(noMemory(LARGE), 'error');
   });
 });

@@ -136,7 +136,7 @@ export function createSurfaces(
     openComments: () => panels.commentsPanel.open(),
     openValidationCheck: () => panels.validationCheckPanel.open(),
     openCharacterCheck: () => panels.charCheckPanel.open(),
-    openImportCheck: (sheet) => panels.importCheckPanel.open(sheet),
+    openImportCheck: (how) => panels.importCheckPanel.open(how),
     openObjects: (settings, focus) => (settings ? objectsPanel.openSettings(focus) : objectsPanel.open()),
     openPrint: () => openPrint(state, (text) => toasts.notify(text, 'warn')),
     openActionSearch: () => menuBar.openSearch(),
@@ -445,7 +445,11 @@ function wireCommandActions(
     autoFitSelectedColumns: () => grid.autoFitSelectedColumns(),
     autoFitAllColumns: (tab) => grid.autoFitAllColumns(tab),
     fitFilterHeadings: (tab) => grid.fitFilterHeadings(tab),
-    goToCell: (row, col) => grid.reveal(row, col),
+    goToCell: (row, col) => {
+      grid.reveal(row, col);
+      // The list of edited cells, opened from the file's details, leaves the keyboard on the page.
+      if (document.activeElement === document.body) grid.focusGridSilently();
+    },
     commitTyping,
   };
   commands.objectGeometry = {

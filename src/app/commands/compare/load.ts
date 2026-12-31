@@ -59,7 +59,7 @@ export async function loadToCompare(core: FileIoCommands, file: OpenedFile): Pro
     return null;
   }
   if (kind === 'csv') {
-    return holding((await readCsvFile(core.ui, file)).doc);
+    return holding((await readCsvFile(core.ui, file))?.doc);
   }
   if (kind === 'jsonl') {
     const read = await loadRecords(core.ui, file, 'jsonl');

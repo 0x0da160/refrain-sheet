@@ -16,7 +16,8 @@ export interface ResultRowOptions {
   content: string | Node[];
   /** The row's accessible name: what a press does. */
   label: string;
-  onOpen: () => void;
+  /** `isPressed` is false when a key opened it. */
+  onOpen: (isPressed: boolean) => void;
 }
 
 export function resultRow({ ref, place, content, label, onOpen }: ResultRowOptions): HTMLLIElement {
@@ -31,11 +32,11 @@ export function resultRow({ ref, place, content, label, onOpen }: ResultRowOptio
       el('div', { className: 'result-row-text' }, typeof content === 'string' ? [content] : content),
     ],
   );
-  row.addEventListener('click', onOpen);
+  row.addEventListener('click', () => onOpen(true));
   row.addEventListener('keydown', (event) => {
     if (event.key === 'Enter' || event.key === ' ') {
       event.preventDefault();
-      onOpen();
+      onOpen(false);
     }
   });
   return row;

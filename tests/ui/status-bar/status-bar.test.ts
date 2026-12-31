@@ -21,9 +21,8 @@ import { StatusBar } from '../../../src/ui/status-bar';
 import { formatFileSize } from '../../../src/ui/status-bar/format';
 import { LosslessDocument } from '../../../src/core/csv/lossless-document';
 import { decodeTextFile } from '../../../src/core/interchange/text-file';
-import { savedDocument } from '../../../src/core/csv/saved-document';
 import { RsfDocument } from '../../../src/core/rsf/document';
-import { asCsv, doc, saved, utf8 } from '../../support/helpers';
+import { asCsv, doc, savedAndRead, utf8 } from '../../support/helpers';
 
 beforeEach(() => {
   document.body.textContent = '';
@@ -476,8 +475,7 @@ describe('StatusBar items, zoom, full screen and protection', () => {
     // The dot on the file's tab says so, and Details does.
     expect(statusBar.element.textContent).not.toContain(t('status.unsaved'));
     // Undo past a save: the row is one the file does not have, the cell one it has another value for.
-    const edited = asCsv(tab.doc);
-    state.tableSaved(tab, savedDocument(edited, saved(edited)), null);
+    state.tableSaved(tab, savedAndRead(asCsv(tab.doc)).after(null), null);
     statusBar.render();
     expect(statusBar.element.querySelector('button.status-edits')).toBeNull();
     state.undo(tab);

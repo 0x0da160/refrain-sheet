@@ -66,15 +66,25 @@ function offerStep(toasts: Toasts, grid: Grid, text: string, step: Parameters<Ui
   toasts.notify(text, 'info', { label: step.label, applies: step.applies, run });
 }
 
-/** Show the busy indicator with `label`, or hide it. */
-function showBusy(overlay: LoadingOverlay, label: string | null, progress?: number | null): void {
+/** Show the busy indicator with `label`, or hide it. Its Cancel button is gone once pressed, so the keyboard goes on in the sheet. */
+function showBusy(
+  overlay: LoadingOverlay,
+  grid: () => Grid,
+  ...[label, progress, onCancel]: Parameters<UiPort['setBusy']>
+): void {
   // An operation is starting: a context menu built against the pre-operation
   // state must not survive into it.
   if (label !== null) {
     closeAllContextMenus();
     closeColumnMenu();
   }
-  overlay.set(label, progress);
+  const cancel =
+    onCancel &&
+    (() => {
+      onCancel();
+      grid().focusGridSilently();
+    });
+  overlay.set(label, progress, cancel);
 }
 
 export function createUiPort({
@@ -93,11 +103,13 @@ export function createUiPort({
     pinnedRowCount: (tab) => grid().pinnedRowCount(tab),
     confirmValidation: (name, summary) => dialogs.confirmValidation(name, summary),
     confirmUnsaved: (names) => dialogs.confirmUnsaved(names),
+    confirmLargeOpen: (file) => dialogs.confirmLargeOpen(file),
     confirmChangedOnDisk: (name) => dialogs.confirmChangedOnDisk(name),
     confirmChangedOnDrive: (name) => dialogs.confirmChangedOnDrive(name),
     chooseAfterFailedSave: (failed) => askAfterFailedSave(dialogs, toasts, failed),
     chooseSaveOptions: (tab, note) => dialogs.chooseSaveOptions(tab, note),
-    reviewCsvChanges: (tab, exportList) => dialogs.reviewCsvChanges(tab, exportList),
+    reviewCsvChanges: (tab, exportList) =>
+      dialogs.reviewCsvChanges(tab, exportList, importCheckPanel().statusFor(tab)),
     askChangeRecord: (name) => dialogs.askChangeRecord(name),
     offerChangeRecord: (name, record, after, write) => dialogs.offerChangeRecord(name, record, after, write),
     importCheckSummary: (tab) => importCheckPanel().summaryFor(tab),
@@ -189,6 +201,6 @@ export function createUiPort({
     chooseMarkdownCopy: (picked) => chooseMarkdownCopy(picked),
     chooseMarkdownLink: (current) => chooseMarkdownLink(current),
     chooseMarkdownTableEdit: (place) => chooseMarkdownTableEdit(place),
-    setBusy: (label, progress) => showBusy(loadingOverlay, label, progress),
+    setBusy: (...busy) => showBusy(loadingOverlay, grid, ...busy),
   };
 }

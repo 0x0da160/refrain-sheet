@@ -10,6 +10,8 @@ import { vi } from 'vitest';
 export class Disk {
   bytes: Uint8Array;
   writes = 0;
+  /** In how many parts the last write came. */
+  parts = 0;
   /** How many times what it holds was read, which a look at its size and time is not. */
   reads = 0;
   errors: unknown[] = [];
@@ -64,17 +66,24 @@ export class Disk {
       };
       return Object.assign(file, { arrayBuffer });
     },
-    createWritable: async () => ({
-      write: async (data: Uint8Array) => {
-        if (this.errors.length > 0) {
-          throw this.errors.shift();
-        }
-        this.touch(data.slice());
-        this.writes += 1;
-        this.afterWrite?.();
-      },
-      close: async () => undefined,
-    }),
+    createWritable: async () => {
+      const parts: Uint8Array[] = [];
+      return {
+        write: async (data: Uint8Array) => {
+          if (this.errors.length > 0) {
+            throw this.errors.shift();
+          }
+          parts.push(data.slice());
+        },
+        // Only now the file has it, all at once.
+        close: async () => {
+          this.touch(new Uint8Array(Buffer.concat(parts)));
+          this.parts = parts.length;
+          this.writes += 1;
+          this.afterWrite?.();
+        },
+      };
+    },
   } as unknown as FileSystemFileHandle;
 }
 

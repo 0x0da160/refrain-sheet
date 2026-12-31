@@ -5,7 +5,7 @@
  * (see knowledge/domains/csv-preservation-guarantee.md). `LosslessDocument` keeps the
  * flags; these functions only read them.
  */
-import type { RecordSpan } from './lossless-document';
+import type { RecordSpan } from './table-index';
 
 const CR = 0x0d;
 const LF = 0x0a;

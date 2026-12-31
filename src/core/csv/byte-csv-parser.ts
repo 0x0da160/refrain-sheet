@@ -434,16 +434,15 @@ export function parseCsvIndexJs(
   };
 }
 
-/** Materialize the Diagnostic list from a flat index. */
-export function materializeDiagnostics(index: ParsedIndex): Diagnostic[] {
+/** The diagnostics in a flat list of them, whose rows count from the one after `rowsBefore`. */
+export function readDiagnostics(list: Uint32Array, rowsBefore: number): Diagnostic[] {
   const out: Diagnostic[] = [];
-  const d = index.diagnostics;
-  for (let i = 0; i < d.length; i += DIAG_STRIDE) {
-    const type = DIAG_TYPES[d[i + 2]];
-    const diag: Diagnostic = { row: d[i], column: d[i + 1], type };
+  for (let i = 0; i < list.length; i += DIAG_STRIDE) {
+    const type = DIAG_TYPES[list[i + 2]];
+    const diag: Diagnostic = { row: list[i] + rowsBefore, column: list[i + 1], type };
     if (type === 'inconsistent-field-count') {
-      diag.expected = d[i + 3];
-      diag.actual = d[i + 4];
+      diag.expected = list[i + 3];
+      diag.actual = list[i + 4];
     }
     out.push(diag);
   }

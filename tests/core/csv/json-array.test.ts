@@ -7,8 +7,7 @@
 import { describe, expect, it } from 'vitest';
 import { LosslessDocument } from '../../../src/core/csv/lossless-document';
 import { jsonToJsonl } from '../../../src/core/interchange/jsonl-export';
-import { savedDocument } from '../../../src/core/csv/saved-document';
-import { deleteRows, enc, saved, utf8 } from '../../support/helpers';
+import { deleteRows, enc, saved, savedAndRead, utf8 } from '../../support/helpers';
 
 const SHOP = `[
   {
@@ -105,10 +104,10 @@ describe('a JSON array as a table', () => {
     const json = '[\n  1,\n  2,\n  3\n]'.replace(/\d/g, '{ "n": $& }');
     const doc = open(json);
     deleteRows(doc, rows);
-    const bytes = saved(doc);
+    const { bytes, after } = savedAndRead(doc);
     expect(text(bytes)).toBe(left.replace(/\d/g, '{ "n": $& }'));
     // The file goes on as the table it was, its key still there without a row.
-    expect(rowsOf(savedDocument(doc, bytes).doc)).toEqual(rowsOf(doc));
+    expect(rowsOf(after(null).doc)).toEqual(rowsOf(doc));
   });
 
   it('writes an edit in the object before deleted ones', () => {

@@ -28,7 +28,8 @@ performance engineering for Refrain Sheet.
   Issue #408).
 - [Performance measurements](performance-measurements.md) — how to
   reproduce the benchmark suite, and the measured numbers for a specific
-  revision. Time-sensitive: re-run `npm run bench` before relying on the
+  revision, with those of large CSV files in a browser. Time-sensitive:
+  re-run `npm run bench` or `npm run bench:large-csv` before relying on the
   numbers for a new decision.
 - [Million-row demo workbook and browser benchmark](million-row-demo.md) —
   the deterministic sales-analysis workbook (one million detail rows), how

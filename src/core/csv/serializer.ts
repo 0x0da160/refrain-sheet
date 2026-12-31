@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-import { RECORD_STRIDE, type DelimiterId, type FieldNode } from './byte-csv-parser';
+import type { DelimiterId, FieldNode } from './byte-csv-parser';
 import { getCsvEngine } from './engine';
 import {
   UTF8_BOM,
@@ -12,9 +12,10 @@ import {
 } from './encoding';
 import type { JsonlTable } from './jsonl';
 import type { LosslessDocument } from './lossless-document';
-import { readIndex } from './pieces';
+import { readAgain, readIndex, type ReplacedParts } from './pieces';
+import type { TableIndex } from './table-index';
 import { tableBytesToUtf16 } from './utf16';
-import { runAtOnce } from '../paced-work';
+import { runAtOnce, type PacedWork } from '../paced-work';
 
 export interface SaveOptions {
   encoding: 'keep' | EncodingId;
@@ -37,11 +38,24 @@ export interface NcrCellReport {
   count: number;
 }
 
-export type SerializeResult =
-  | { ok: true; bytes: Uint8Array; mode: 'identity' | 'patch' | 'reencode'; ncrReplacements: NcrCellReport[] }
-  | { ok: false; unrepresentable: UnrepresentableCell[] };
+/** What a save writes. */
+export interface Serialized {
+  ok: true;
+  bytes: Uint8Array;
+  mode: 'identity' | 'patch' | 'reencode';
+  ncrReplacements: NcrCellReport[];
+  /**
+   * The index of the table in `bytes`, for which only what the save changed is read again. Left out when the
+   * save did not keep the other bytes as they were (`reencode`), and for a file that is no CSV (`jsonl.ts`).
+   */
+  readBack?: () => PacedWork<TableIndex>;
+}
+
+export type SerializeResult = Serialized | { ok: false; unrepresentable: UnrepresentableCell[] };
 
 const NO_BYTES = new Uint8Array(0);
+
+const NOTHING_REPLACED: ReplacedParts = { ranges: new Uint32Array(0), lengths: new Uint32Array(0) };
 
 /**
  * Thrown by `serializeDocument` when a save with deleted rows would not read
@@ -186,28 +200,26 @@ interface Replacement {
   bytes: Uint8Array;
 }
 
-/**
- * Apply byte-range replacements through the CSV engine (Rust/WASM
- * serialization planning, with an identical JS fallback). Bytes outside the
- * replaced ranges are copied verbatim from the original input.
- */
-function applyReplacements(bytes: Uint8Array, replacements: Replacement[]): Uint8Array {
+/** `replacements` as the engine takes them, in the order they stand in the table. */
+function partsOf(replacements: Replacement[]): ReplacedParts & { payload: Uint8Array } {
+  // As the engine orders them: what goes in between two bytes comes before what is replaced from there on.
+  replacements.sort((a, b) => a.start - b.start || a.end - b.end);
   const ranges = new Uint32Array(replacements.length * 2);
-  const payloadLens = new Uint32Array(replacements.length);
-  let payloadTotal = 0;
-  for (let i = 0; i < replacements.length; i++) {
-    ranges[i * 2] = replacements[i].start;
-    ranges[i * 2 + 1] = replacements[i].end;
-    payloadLens[i] = replacements[i].bytes.length;
-    payloadTotal += replacements[i].bytes.length;
+  const lengths = new Uint32Array(replacements.length);
+  let total = 0;
+  replacements.forEach(({ start, end, bytes }, i) => {
+    ranges[i * 2] = start;
+    ranges[i * 2 + 1] = end;
+    lengths[i] = bytes.length;
+    total += bytes.length;
+  });
+  const payload = new Uint8Array(total);
+  let at = 0;
+  for (const { bytes } of replacements) {
+    payload.set(bytes, at);
+    at += bytes.length;
   }
-  const payload = new Uint8Array(payloadTotal);
-  let off = 0;
-  for (const r of replacements) {
-    payload.set(r.bytes, off);
-    off += r.bytes.length;
-  }
-  return getCsvEngine().applyReplacements(bytes, ranges, payload, payloadLens);
+  return { ranges, lengths, payload };
 }
 
 /**
@@ -448,9 +460,12 @@ function serializePatched(doc: LosslessDocument, options: SaveOptions, allowNcr:
   }
 
   if (replacements.length === 0) {
-    return { ok: true, bytes: doc.sourceBytes, mode: 'identity', ncrReplacements };
+    const readBack = (): PacedWork<TableIndex> => readAgain(doc.index, NOTHING_REPLACED, doc.tableBytes);
+    return { ok: true, bytes: doc.sourceBytes, mode: 'identity', ncrReplacements, readBack };
   }
-  const bytes = applyReplacements(doc.tableBytes, replacements);
+  const { payload, ...parts } = partsOf(replacements);
+  const bytes = getCsvEngine().applyReplacements(doc.tableBytes, parts.ranges, payload, parts.lengths);
+  let readBack = (): PacedWork<TableIndex> => readAgain(doc.index, parts, bytes);
   if (doc.leavesRowsOut) {
     const bomBytes =
       options.bom === 'remove' ? 0 : options.bom === 'add' && encoding === 'utf-8' ? 3 : doc.bomLength;
@@ -458,18 +473,20 @@ function serializePatched(doc: LosslessDocument, options: SaveOptions, allowNcr:
     if (rewriteFirst) {
       written.add(0);
     }
-    checkSurvivors(doc, bytes, encoding, bomBytes, written, true);
+    const index = runAtOnce(readBack());
+    checkSurvivors(doc, index, bomBytes, written, true);
+    readBack = () => readAgain(index, NOTHING_REPLACED, bytes);
   }
-  return { ok: true, bytes: fileBytesOf(bytes, doc.encoding), mode: 'patch', ncrReplacements };
+  return { ok: true, bytes: fileBytesOf(bytes, doc.encoding), mode: 'patch', ncrReplacements, readBack };
 }
 
 /**
- * The safety net for a save with deleted rows: parse `out` the way the
- * saved file will be read (same delimiter, `encoding`) and confirm it holds
- * exactly the rows that remain — the same number of rows, the same number
- * of fields in each, and the BOM expected. With `compareBytes` (the patch
- * path), every row without an edit must also have exactly its original
- * bytes. Throws rather than returning bytes that would read differently.
+ * The safety net for a save with deleted rows: confirm that what it writes,
+ * read back as `out`, holds exactly the rows that remain — the same number of
+ * rows, the same number of fields in each, and the BOM expected. With
+ * `compareBytes` (the patch path), every row without an edit must also have
+ * exactly its original bytes. Throws rather than returning bytes that would
+ * read differently.
  *
  * A save without deleted rows does not run this check: what it guards
  * against there (an emptied row that would read as no row or join the row
@@ -478,39 +495,32 @@ function serializePatched(doc: LosslessDocument, options: SaveOptions, allowNcr:
  */
 function checkSurvivors(
   doc: LosslessDocument,
-  out: Uint8Array,
-  encoding: EncodingId,
+  out: TableIndex,
   bomLength: number,
   editedRows: ReadonlySet<number>,
   compareBytes: boolean,
 ): void {
-  const index = runAtOnce(readIndex(out, doc.delimiter, encoding === 'utf-8'));
-  const records = index.records;
   const fail = (): never => {
     throw new ReadBackError();
   };
-  const rows = doc.rowCount;
-  const parsed = records.length / RECORD_STRIDE;
-  if (parsed !== rows || (encoding === 'utf-8' && index.bomLength !== bomLength)) {
+  if (out.recordCount !== doc.rowCount || (out.encoding === 'utf-8' && out.bomLength !== bomLength)) {
     fail();
   }
-  for (let row = 0; row < rows; row++) {
-    const base = row * RECORD_STRIDE;
-    if (records[base + 5] !== doc.fieldCount(row)) {
+  for (let row = 0; row < doc.rowCount; row++) {
+    if (out.fieldCount(row) !== doc.fieldCount(row)) {
       fail();
     }
     if (!compareBytes || editedRows.has(row)) {
       continue;
     }
+    const { start, end } = out.spanOf(row);
     const span = doc.recordSpan(row);
-    const start = records[base];
-    const length = records[base + 1] - start;
-    if (!span || span.end - span.start !== length) {
+    if (!span || span.end - span.start !== end - start) {
       fail();
       return;
     }
-    for (let i = 0; i < length; i++) {
-      if (out[start + i] !== doc.tableBytes[span.start + i]) {
+    for (let i = start, was = span.start; i < end; i++, was++) {
+      if (out.bytes[i] !== doc.tableBytes[was]) {
         fail();
       }
     }
@@ -586,7 +596,8 @@ function serializeReencoded(
   }
   if (doc.leavesRowsOut) {
     const editedRows = new Set(doc.listEdits().map((edit) => edit.row));
-    checkSurvivors(doc, out, tableEncoding, wantBom ? UTF8_BOM.length : 0, editedRows, false);
+    const index = runAtOnce(readIndex(out, { delimiter: doc.delimiter, encoding: tableEncoding }));
+    checkSurvivors(doc, index, wantBom ? UTF8_BOM.length : 0, editedRows, false);
   }
   return { ok: true, bytes: fileBytesOf(out, encoding), mode: 'reencode', ncrReplacements };
 }

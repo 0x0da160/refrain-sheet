@@ -118,6 +118,17 @@ describe('CharCheckPanel', () => {
     expect(csv.isDirty).toBe(false);
   });
 
+  it('types into the cell after a press on its entry, and keeps the keyboard on the list for a key', () => {
+    const { panel } = setup('a,ｱ\n');
+    panel.open();
+    const row = panel.element.querySelector<HTMLElement>('.result-row')!;
+    row.focus();
+    row.dispatchEvent(new KeyboardEvent('keydown', { key: ' ' }));
+    expect(document.activeElement).toBe(row);
+    row.click();
+    expect(document.activeElement?.className).toContain('sink');
+  });
+
   it('says it works on CSV files only on a spreadsheet tab', () => {
     const { state, panel } = setup('a\n');
     panel.open();

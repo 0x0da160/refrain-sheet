@@ -3,7 +3,9 @@ import type { LosslessDocument } from '../../core/csv/lossless-document';
 import { isCsv, isWorkbook } from '../../core/editor-document';
 import type { RsfDocument } from '../../core/rsf/document';
 import type { CellChange, Operation } from '../../core/workbook/history';
-import type { OpenedFile } from '../file-access';
+import { pickFiles, type OpenedFile } from '../file-access';
+import { openFailedText } from '../open-failure';
+import { getMaxFileSize } from '../settings';
 import type { AppState, Tab } from '../state';
 import type { NotifyPort } from '../ports/ui-port';
 import { joinList, withNote } from '../list-text';
@@ -16,6 +18,12 @@ export const TSV_EXTENSION = '.tsv';
 export const JSONL_EXTENSION = '.jsonl';
 export const XLSX_EXTENSION = '.xlsx';
 import { t } from '../i18n';
+
+/** The files the user picks to open. One that cannot be read is told, and the others are opened. */
+export function pickToOpen(dom: Document, ui: NotifyPort, accept?: string): Promise<OpenedFile[]> {
+  const tell = (name: string, err: unknown): void => ui.notify(openFailedText(name, err), 'error');
+  return pickFiles(dom, getMaxFileSize(), accept, tell);
+}
 
 /**
  * Whether `tab`'s active sheet is a grid — the only kind column widths mean
@@ -196,17 +204,17 @@ export function pct(done: number, total: number): number {
   return total > 0 ? Math.min(100, Math.floor((done / total) * 100)) : 0;
 }
 
-/** Show with `label` how much of the work is done, and `detail` after it. */
+/** Show with `label` how much of the work is done, and `detail` after it. With `onCancel`, the user can stop it. */
 export function showProgress(
   ui: NotifyPort,
   label: string,
   done: number,
   total: number,
-  detail?: string,
+  { detail, onCancel }: { detail?: string; onCancel?: () => void } = {},
 ): void {
   const percent = pct(done, total);
   const parts = [`${percent}%`, ...(detail === undefined ? [] : [detail])];
-  ui.setBusy(withNote(label, joinList(parts)), percent);
+  ui.setBusy(withNote(label, joinList(parts)), percent, ...(onCancel ? [onCancel] : []));
 }
 
 /**

@@ -7,9 +7,8 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { AppState, type Tab } from '../../../src/app/state';
 import { initCsvEngine } from '../../../src/core/csv/engine';
 import { LosslessDocument } from '../../../src/core/csv/lossless-document';
-import { savedDocument } from '../../../src/core/csv/saved-document';
 import { KEEP_SAVE_OPTIONS, type SaveOptions } from '../../../src/core/csv/serializer';
-import { asCsv, concat, doc as csv, saved, utf8 } from '../../support/helpers';
+import { asCsv, concat, doc as csv, docInPieces, saved, savedAndRead, utf8 } from '../../support/helpers';
 
 const text = (bytes: Uint8Array): string => new TextDecoder().decode(bytes);
 
@@ -56,11 +55,11 @@ class Open {
   beginSave(options: SaveOptions = KEEP_SAVE_OPTIONS): () => this {
     const { doc, state, tab } = this;
     const [then, done, revision] = [doc.copy(), [...tab.history.entries], doc.revisionCounter];
-    const file = saved(then, options);
+    const { bytes, after } = savedAndRead(then, options);
     return () => {
       const isEdited = doc.revisionCounter !== revision;
-      const next = savedDocument(then, file, options, isEdited ? doc : null);
-      this.file = file;
+      const next = after(isEdited ? doc : null);
+      this.file = bytes;
       if (isEdited && !next.goesOn) {
         doc.markUnsaved();
       } else {
@@ -423,9 +422,11 @@ describe('any edits, deletions, saves, undos and redos', () => {
       fc.property(
         fc.array(line, { minLength: 1, maxLength: 7 }),
         fc.constantFrom('', 'end', 'e,"f"'),
+        fc.integer({ min: 3, max: 60 }),
         fc.array(action, { maxLength: 25 }),
-        (lines, last, actions) => {
-          check(open(lines.map(([fields, end]) => fields.join(',') + end).join('') + last), actions);
+        (lines, last, piece, actions) => {
+          const source = lines.map(([fields, end]) => fields.join(',') + end).join('') + last;
+          check(new Open(docInPieces(source, piece)), actions);
         },
       ),
       { numRuns: 600 },

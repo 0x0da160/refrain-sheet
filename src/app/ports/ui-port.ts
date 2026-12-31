@@ -106,9 +106,9 @@ export type ConvertReason =
  * `UiPort.chooseVersionHistory`): either the enabled/cap settings were
  * confirmed, or a specific snapshot's Restore action was chosen.
  */
-/** What the edited-cells list was closed with: save the file, or go to one of the cells. */
+/** What the edited-cells list was closed with: save the file, go to one of the cells, or open Check Import. */
 export type CsvChangesChoice =
-  { kind: 'save' } | { kind: 'record' } | { kind: 'goTo'; row: number; col: number };
+  { kind: 'save' | 'record' | 'check' } | { kind: 'goTo'; row: number; col: number };
 
 /** The Help menu's side panels other than Formula and Function Help, by the end of their `help.*` command id. */
 export type HelpSection = 'about' | 'shortcuts' | 'gettingStarted' | 'jsonTable' | 'releaseNotes' | 'terms';
@@ -358,14 +358,28 @@ export interface NotifyPort {
    * `progress` is a real completion percentage (0-100) when the caller has
    * one to report — it shows a determinate progress bar in place of the
    * indeterminate spinner. Omit it when no honest percentage exists.
+   * With `onCancel`, a button on it stops the operation, as Escape does.
    */
-  setBusy(label: string | null, progress?: number | null): void;
+  setBusy(label: string | null, progress?: number | null, onCancel?: () => void): void;
+}
+
+/** A CSV file that takes much of the memory of the device. */
+export interface LargeOpen {
+  name: string;
+  /** Its size in MB. */
+  size: number;
+  /** About how much memory it takes, in GB. */
+  memory: string;
+  /** How many of the open files have changes that are not saved. */
+  unsaved: number;
 }
 
 /** Opening, saving, converting, exporting and reopening files. */
 export interface FileDialogsPort extends ExportDialogsPort {
   confirmValidation(name: string, summary: ValidationSummary): Promise<boolean>;
   confirmUnsaved(names: string[]): Promise<'save' | 'discard' | 'cancel'>;
+  /** Whether to open a CSV file that takes much of the memory, and to save the files with changes first. */
+  confirmLargeOpen(file: LargeOpen): Promise<'open' | 'saveAndOpen' | 'cancel'>;
   /**
    * The file `name` was changed on disk (another browser tab or app) after
    * this tab opened or last saved it. Overwrite it anyway, save to a
@@ -383,7 +397,7 @@ export interface FileDialogsPort extends ExportDialogsPort {
   /**
    * The edited cells of a CSV file, each with its value before and after,
    * and what a save keeps (encoding, line endings, the other cells' bytes).
-   * Resolves with Save, Save and Make Change Record, a cell to go to, or null when closed. With
+   * Resolves with Save, Save and Make Change Record, Check Import, a cell to go to, or null when closed. With
    * `exportList`, the list offers to write itself to a CSV file, staying
    * open: it resolves with the line to show after it, or null when cancelled.
    */
@@ -400,7 +414,7 @@ export interface FileDialogsPort extends ExportDialogsPort {
     after: import('../../core/csv/change-record-html').ChangeRecordSources['after'],
     write: () => Promise<string | null>,
   ): Promise<void>;
-  /** The Check Import result the panel shows for `tab`'s file as it is now, or null. */
+  /** The Check Import result for `tab`'s file as it is now, or null. */
   importCheckSummary(tab: Tab): import('../../core/csv/change-record').ChangeRecordCheck | null;
   /**
    * Ask for the filename to create in Google Drive, preselected with

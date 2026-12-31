@@ -41,9 +41,10 @@ actually does from the user's side.
 
 ## Undo past a save
 
-A CSV tab goes on after a save with a new document, read from the bytes just
-written (`savedDocument` in `src/core/csv/saved-document.ts`). Three things
-make the entries from before the save still fit it:
+A CSV tab goes on after a save with a new document of the bytes just written,
+of which only what the save changed is read again (`readSaved` in
+`src/core/csv/saved-document.ts`). Three things make the entries from before the
+save still fit it:
 
 - **Values.** In a CSV entry, `null` stands for "the value the file has". A
   save changes what that is, so the new document keeps, for every cell the
@@ -64,11 +65,12 @@ make the entries from before the save still fit it:
   table holds the values typed until then, and no file does
   (`LosslessDocument.markUnsaved`).
 
-A CSV table edited while a save is under way goes on in the same way. The file
-gets the table as it was when the save began (`LosslessDocument.copy`), and in
-the new document only what differs from that is an edit, a deleted row or a row
-brought back (`changeAsSince`). So an edit that was written is no change any
-more, and one that was written and undone meanwhile is. Undo takes back what was
+A CSV table edited while a save is under way, or until the new document is
+ready, goes on in the same way. The file gets the table as it was when the save
+began (`LosslessDocument.copy`), and in the new document only what differs from
+that is an edit, a deleted row or a row brought back (`changeAsSince`). So an
+edit that was written is no change any more, and one that was written and undone
+meanwhile is. Undo takes back what was
 done during the save first (`History.saved`). Where a save cannot keep the
 history (see below), the tab keeps the table it has, with all its steps, and
 counts as unsaved until the next save, and the list of changes is off: what it

@@ -5,11 +5,11 @@ import { KEEP_SAVE_OPTIONS } from '../../../core/csv/serializer';
 import { makeChangeRecord, type ChangeRecordDeps } from '../change-record';
 import { exportChangeList } from '../csv/change-export';
 import { hasNothingNewToSave } from '../one-save';
-import { fileSystemAccessAvailable, pickFiles } from '../../file-access';
-import { getMaxFileSize } from '../../settings';
+import { fileSystemAccessAvailable } from '../../file-access';
 import { printAreaToText } from '../../../core/workbook/print-area';
 import { t } from '../../i18n';
 import { hasSaveOptions, tableFormatOf } from '../../table-format';
+import { pickToOpen } from '../shared';
 import { canHoldPrintArea, printAreaOf, selectionPrintArea, setPrintArea } from '../../state/print-area';
 import { hasGridSelection, oncePerPress, withTab, type CommandContext, type CommandSpec } from './types';
 
@@ -27,14 +27,14 @@ export const FILE_COMMANDS = {
   'file.open': {
     once: true,
     run: async (ctx) => {
-      const files = await pickFiles(ctx.dom, getMaxFileSize());
+      const files = await pickToOpen(ctx.dom, ctx.ui);
       await ctx.commands.openFiles(files);
     },
   },
   'file.importJsonTable': {
     once: true,
     run: async (ctx) => {
-      const files = await pickFiles(ctx.dom, getMaxFileSize());
+      const files = await pickToOpen(ctx.dom, ctx.ui);
       await ctx.parts.fileIo.opening.importJsonTables(files);
     },
   },
@@ -83,14 +83,16 @@ export const FILE_COMMANDS = {
       if (!choice || ctx.state.activeTab !== tab) {
         return;
       }
-      if (choice.kind === 'save') {
+      if (choice.kind === 'goTo') {
+        ctx.commands.gridActions?.goToCell(choice.row, choice.col);
+      } else if (choice.kind === 'save') {
         await ctx.commands.save(tab, KEEP_SAVE_OPTIONS);
       } else if (choice.kind === 'record') {
         const save: ChangeRecordDeps['save'] = (saving, onSaved) =>
           ctx.commands.save(saving, KEEP_SAVE_OPTIONS, onSaved);
         await makeChangeRecord({ ui: ctx.ui, dom: ctx.dom, save }, tab);
       } else {
-        ctx.commands.gridActions?.goToCell(choice.row, choice.col);
+        ctx.commands.panelActions?.openImportCheck('again');
       }
     },
     // Edits of a table that is in no file say nothing about one.

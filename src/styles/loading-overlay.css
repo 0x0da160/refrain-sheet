@@ -69,6 +69,10 @@
   box-shadow: var(--shadow-float);
 }
 
+.loading-overlay .button {
+  pointer-events: auto;
+}
+
 @keyframes loading-reveal {
   from {
     opacity: 0;

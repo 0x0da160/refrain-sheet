@@ -12,16 +12,22 @@
  *   rows still in it, which is made here and never written anywhere;
  * - what was changed while the file was written is a change of it: the file
  *   does not have that yet.
+ *
+ * What the save left alone is not read again (`Serialized.readBack`), and the
+ * work can pause: the tab can be changed all the while.
  */
-import type { EncodingId } from './encoding';
+import { startsWithBom, type EncodingId } from './encoding';
 import { LosslessDocument } from './lossless-document';
+import { readTable } from './read-table';
 import {
   KEEP_SAVE_OPTIONS,
   QUOTED_EMPTY,
   ReadBackError,
   serializeDocument,
   type SaveOptions,
+  type Serialized,
 } from './serializer';
+import type { PacedWork } from '../paced-work';
 
 /** A table larger than this does not keep the rows a save leaves out: that takes its size in memory again. */
 const MAX_BYTES_WITH_LEFT_OUT_ROWS = 32 * 1024 * 1024;
@@ -36,29 +42,33 @@ export interface SavedTable {
 }
 
 /**
- * The document of the tab once a save of `doc` with `options` has written `bytes`. `now` is what `doc` has
- * become since, when it was changed meanwhile; a document that does not go on from `doc` is without these changes.
+ * The document of the tab once a save has written its table. `now` is what the one saved has become since, when
+ * it was changed meanwhile; a document that does not go on from it is without these changes. Each call gives a
+ * document of its own.
  */
-export function savedDocument(
+export type TableAfterSave = (now: LosslessDocument | null) => SavedTable;
+
+/** Reads again what a save of `doc` with `options` has `written`, for the tab to go on with. */
+export function* readSaved(
   doc: LosslessDocument,
-  bytes: Uint8Array,
+  written: Serialized,
   options: SaveOptions = KEEP_SAVE_OPTIONS,
-  now: LosslessDocument | null = null,
-): SavedTable {
+): PacedWork<TableAfterSave> {
   const encoding = options.encoding === 'keep' ? doc.encoding : options.encoding;
-  const file = reread(doc, bytes, encoding);
-  if (doc.overlaySize > MAX_REPLACED_CELLS) {
-    return { doc: file, goesOn: false };
+  const file = yield* reread(doc, written, encoding);
+  const isTooMuch = doc.overlaySize > MAX_REPLACED_CELLS;
+  const every = doc.leavesRowsOut && !isTooMuch ? yield* withLeftOutRows(doc, file, options, encoding) : file;
+  if (isTooMuch || every === null || every.recordCount !== doc.recordCount) {
+    return () => ({ doc: file.copy(), goesOn: false });
   }
-  const next = doc.leavesRowsOut ? withLeftOutRows(doc, file, options, encoding) : file;
-  if (next === null || next.recordCount !== doc.recordCount) {
-    return { doc: file, goesOn: false };
-  }
-  next.goOnFrom(doc, encoding === doc.encoding && file.hasBom === doc.hasBom);
-  if (now !== null) {
-    changeAsSince(next, doc, now);
-  }
-  return { doc: next, goesOn: true };
+  every.goOnFrom(doc, encoding === doc.encoding && file.hasBom === doc.hasBom);
+  return (now) => {
+    const next = every.copy();
+    if (now !== null) {
+      changeAsSince(next, doc, now);
+    }
+    return { doc: next, goesOn: true };
+  };
 }
 
 /** Change `next`, the file as a save of `then` wrote it, in all that `now` differs from `then`. */
@@ -77,17 +87,26 @@ function changeAsSince(next: LosslessDocument, then: LosslessDocument, now: Loss
   next.deleteRecords(now.leftOutRecords());
 }
 
-/** `bytes` read as `doc` was: with the same delimiter, or the same columns in a JSONL file or a JSON array. */
-function reread(doc: LosslessDocument, bytes: Uint8Array, encoding: EncodingId): LosslessDocument {
-  if (doc.jsonl === null) {
-    return LosslessDocument.fromBytes(bytes, { encoding, delimiter: doc.delimiter });
+/** What was `written`, read as `doc` was: with the same delimiter, or the same columns in a JSONL file or a JSON array. */
+function* reread(
+  doc: LosslessDocument,
+  { bytes, readBack }: Serialized,
+  encoding: EncodingId,
+): PacedWork<LosslessDocument> {
+  const { delimiter, jsonl } = doc;
+  if (jsonl !== null) {
+    const read = LosslessDocument.fromRecords(bytes, jsonl.format, jsonl.keys);
+    if (!read.ok) {
+      throw new Error(`the saved ${jsonl.format} file does not read back (${read.problem.kind})`);
+    }
+    return read.doc;
   }
-  const { format, keys } = doc.jsonl;
-  const read = LosslessDocument.fromRecords(bytes, format, keys);
-  if (!read.ok) {
-    throw new Error(`the saved ${format} file does not read back (${read.problem.kind})`);
+  if (!readBack) {
+    return LosslessDocument.fromTable(bytes, yield* readTable(bytes, { encoding, delimiter }));
   }
-  return read.doc;
+  const index = yield* readBack();
+  const hasBom = startsWithBom(bytes, encoding);
+  return LosslessDocument.fromTable(bytes, { encoding, hasBom, delimiter, tableBytes: index.bytes, index });
 }
 
 /** `doc` with every row back, whose emptied rows are written as the save wrote them into `file`. */
@@ -117,12 +136,12 @@ function bytesOf(doc: LosslessDocument): Uint8Array | null {
  * give exactly the bytes of `file`: an emptied row after a deleted one that ends
  * in a lone CR has to be written as `""` here, and not in `file`.
  */
-function withLeftOutRows(
+function* withLeftOutRows(
   doc: LosslessDocument,
   file: LosslessDocument,
   options: SaveOptions,
   encoding: EncodingId,
-): LosslessDocument | null {
+): PacedWork<LosslessDocument | null> {
   if (doc.tableBytes.length > MAX_BYTES_WITH_LEFT_OUT_ROWS) {
     return null;
   }
@@ -131,7 +150,7 @@ function withLeftOutRows(
     if (!every.ok) {
       return null;
     }
-    const next = reread(doc, every.bytes, encoding);
+    const next = yield* reread(doc, every, encoding);
     next.leaveOut(doc.leftOutRecords(), file);
     const left = next.jsonl ? next.jsonl.save([], next.leftOutRecords()) : bytesOf(next);
     return left?.length === file.bytes.length && left.every((byte, i) => byte === file.bytes[i])

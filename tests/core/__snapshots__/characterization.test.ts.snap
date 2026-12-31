@@ -15,8 +15,8 @@ exports[`core export surface > keeps every core module exporting the same names 
     "RECORD_STRIDE",
     "asciiString",
     "detectDelimiter",
-    "materializeDiagnostics",
     "parseCsvIndexJs",
+    "readDiagnostics",
     "unescapeQuotedBytes",
   ],
   "cell-comment": [

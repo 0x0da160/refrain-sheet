@@ -104,20 +104,28 @@ describe('theme preference', () => {
     expect(document.documentElement.getAttribute('data-theme')).toBe('dark');
   });
 
-  it('tracks runtime system theme changes while the choice is system', () => {
-    setSystemDark(false);
-    applyTheme('system');
+  it.each([
+    ['a user who never chose a theme', undefined, 'hybrid'],
+    ['the hybrid choice', 'hybrid', 'hybrid'],
+    ['the system choice', 'system', 'dark'],
+  ] as const)('tracks runtime system theme changes for %s', (_who, choice, dark) => {
+    applyTheme(choice);
     expect(document.documentElement.getAttribute('data-theme')).toBe('light');
     // The OS flips to dark → the root follows with no further user action.
     setSystemDark(true);
-    expect(document.documentElement.getAttribute('data-theme')).toBe('dark');
+    expect(document.documentElement.getAttribute('data-theme')).toBe(dark);
+    expect(document.documentElement.style.getPropertyValue('color-scheme')).toBe('dark');
     setSystemDark(false);
     expect(document.documentElement.getAttribute('data-theme')).toBe('light');
+    expect(document.documentElement.style.getPropertyValue('color-scheme')).toBe('light');
   });
 
   it('ignores runtime system changes once an explicit theme is chosen', () => {
     applyTheme('light');
     setSystemDark(true);
     expect(document.documentElement.getAttribute('data-theme')).toBe('light');
+    applyTheme('dark');
+    setSystemDark(false);
+    expect(document.documentElement.getAttribute('data-theme')).toBe('dark');
   });
 });

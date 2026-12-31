@@ -11,16 +11,14 @@
  * (`design-system/`, loaded by `src/styles/index.css`), so no per-element
  * work is needed.
  *
- * When the choice is `"system"` the resolved theme follows
+ * When the choice is `"system"` or `"hybrid"` the resolved theme follows
  * `prefers-color-scheme`, and a `matchMedia` listener re-applies it live when
  * the OS/browser theme changes. Nothing is ever sent anywhere.
  *
- * `"hybrid"` resolves the same way `"system"` does (so the UI chrome still
- * follows the OS/browser preference), but when that resolves dark the root
- * gets `data-theme="hybrid"` instead of `"dark"`: the design system's hybrid
- * theme, a dark shell around a light canvas, so the spreadsheet area stays
- * light independent of the rest of the UI (#363). The root also carries
- * `data-theme-choice` with the raw choice.
+ * When `"hybrid"` resolves dark, the root gets `data-theme="hybrid"` instead of
+ * `"dark"`: the design system's hybrid theme, a dark shell around a light
+ * canvas, so the spreadsheet area stays light independent of the rest of the
+ * UI (#363). The root also carries `data-theme-choice` with the raw choice.
  */
 import { safeStorageGet, safeStorageSet } from './storage';
 
@@ -77,7 +75,7 @@ let mediaListenerAttached = false;
  * needs nothing here; this exists for the few things CSS cannot express — the
  * theme-specific application icon, whose `src` is a different asset per theme
  * (see `src/ui/app-icon.ts`). Notified for explicit switches *and* for
- * `prefers-color-scheme` changes while the choice is `"system"`.
+ * `prefers-color-scheme` changes while the choice follows them.
  */
 const resolvedListeners = new Set<(resolved: 'light' | 'dark') => void>();
 let lastNotified: 'light' | 'dark' | null = null;
@@ -132,24 +130,21 @@ function applyResolved(): void {
 
 /**
  * Apply a theme to the document root. Attaches a one-time `matchMedia`
- * listener so a `"system"` choice tracks OS/browser theme changes at runtime.
- * Safe to call without a DOM (non-DOM tests): it simply does nothing visible.
+ * listener so a `"system"` or `"hybrid"` choice tracks OS/browser theme changes
+ * at runtime. Safe to call without a DOM (non-DOM tests): it simply does
+ * nothing visible.
  */
 export function applyTheme(choice: ThemeChoice = getTheme()): void {
   currentChoice = isThemeChoice(choice) ? choice : DEFAULT_THEME;
   if (!mediaListenerAttached) {
     const media = darkMedia();
     if (media) {
-      const onSystemChange = (): void => {
-        if (currentChoice === 'system') {
-          applyResolved();
-        }
-      };
+      // Whatever the choice is: light and dark resolve to themselves, so nothing changes for them.
       if (typeof media.addEventListener === 'function') {
-        media.addEventListener('change', onSystemChange);
+        media.addEventListener('change', applyResolved);
       } else if (typeof (media as { addListener?: (fn: () => void) => void }).addListener === 'function') {
         // Safari < 14 / older engines.
-        (media as { addListener: (fn: () => void) => void }).addListener(onSystemChange);
+        (media as { addListener: (fn: () => void) => void }).addListener(applyResolved);
       }
       mediaListenerAttached = true;
     }

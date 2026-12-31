@@ -110,6 +110,17 @@ describe('theme-aware application icon', () => {
 });
 
 describe('theme-aware application logotype', () => {
+  it('follows the system theme for a user who never chose a theme', () => {
+    applyTheme();
+    const img = createAppLogotype('app-logotype', 22);
+    document.body.append(img);
+    expect(img.getAttribute('src')).toBe(logotypeUrl);
+    setSystemDark(true);
+    expect(img.getAttribute('src')).toBe(logotypeDarkUrl);
+    setSystemDark(false);
+    expect(img.getAttribute('src')).toBe(logotypeUrl);
+  });
+
   it('selects the light asset in the light theme', () => {
     setTheme('light');
     expect(appLogotypeUrl()).toBe(logotypeUrl);

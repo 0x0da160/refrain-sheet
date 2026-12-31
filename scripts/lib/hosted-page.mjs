@@ -15,7 +15,7 @@
 export const HOSTED_TITLE = 'Refrain Sheet — CSVを壊さず編集できる表計算アプリ | Free CSV editor';
 
 export const HOSTED_DESCRIPTION =
-  'CSVを壊さず編集できる無料の表計算アプリ。先頭ゼロ・文字コード（Shift_JISなど）・改行コードを変えずに編集でき、インストールもログインも不要です。' +
+  'CSVを壊さず編集できる無料の表計算アプリ。先頭の0・文字コード（Shift_JISなど）・改行コードを変えずに編集でき、インストールもログインも不要です。' +
   ' A free CSV editor and spreadsheet that runs in your browser, keeping leading zeros, encoding and line endings. No install, no sign-in.';
 
 /** Escape text for an HTML element body or a double-quoted attribute value. */

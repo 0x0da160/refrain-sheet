@@ -1,7 +1,7 @@
 {
   "name": "Refrain Sheet",
   "short_name": "Refrain",
-  "description": "先頭ゼロ・文字コード・改行コードを変えずにCSVを編集できる、無料の表計算ソフト。",
+  "description": "先頭の0・文字コード・改行コードを変えずにCSVを編集できる、無料の表計算ソフト。",
   "lang": "ja",
   "start_url": "/",
   "display": "standalone",

@@ -296,81 +296,58 @@ jobs:
 
           ## English
 
-          A local-first, format-preserving CSV and spreadsheet editor. It runs fully
-          offline from a single static HTML file — no installation, server, or network
-          connection.
+          A local-first, format-preserving CSV and spreadsheet editor. It runs fully offline from a single static HTML file — no installation, server, or network connection.
 
           ## 日本語
 
-          ローカル環境で動作する、書式を保持する CSV・スプレッドシートエディタです。
-          単一の静的 HTML ファイルから完全にオフラインで動作し、インストール・サーバー・
-          ネットワーク接続はいずれも不要です。
+          CSVを元の形式のまま編集できる表計算ソフトです。ファイルは、お使いの端末の中だけで処理します。1つのHTMLファイルで動き、インストール、サーバー、ネットワーク接続はいりません。
 
-          ## Verify the download / ダウンロードの検証
+          ## Verify the download / ダウンロードしたファイルの確認
+
+          Check that the ZIP was not damaged on the way (it was not if the result is OK):
+          ZIPがダウンロードの途中で壊れていないことを確かめます（「OK」と表示されれば壊れていません）。
 
           \`\`\`sh
           sha256sum -c ${ZIP_NAME}.sha256
           \`\`\`
 
           Verify the build provenance attestation (requires the GitHub CLI):
+          署名付きのビルドの来歴を確かめます（GitHub CLIが必要です）。
 
           \`\`\`sh
           gh attestation verify ${ZIP_NAME} --repo ${GITHUB_REPOSITORY}
           \`\`\`
 
-          ## Supply-chain artifacts / サプライチェーン成果物
+          ## SBOM and build provenance / SBOMとビルドの来歴
 
-          - **English — SBOM:** \`${SBOM_NAME}\` (CycloneDX) lists the production
-            dependency set. It is attached to this release and also bundled
-            inside the ZIP. **Provenance:** a signed SLSA-style build-provenance
-            attestation for the ZIP is published with this release.
-          - **日本語 — SBOM:** \`${SBOM_NAME}\` (CycloneDX) に本番依存関係の一覧が
-            含まれます。このリリースに添付され、ZIP にも同梱されています。
-            **来歴 (Provenance):** ZIP に対する SLSA 形式の署名付きビルド来歴証明を
-            このリリースで公開しています。
+          - **English — SBOM:** \`${SBOM_NAME}\` (CycloneDX) lists the production JavaScript packages. It is attached to this release and also bundled inside the ZIP. **Provenance:** a signed SLSA-style build-provenance attestation for the ZIP is published with this release.
+          - **日本語 — SBOM:** \`${SBOM_NAME}\`（CycloneDX形式）に、本番で使うJavaScriptのパッケージを載せています。このリリースに添付し、ZIPの中にも入れています。**ビルドの来歴:** ZIPには、GitHub Actionsが署名したビルドの来歴（SLSA形式のattestation）があります。
 
           ## How to use / 使い方
 
           ### English
 
           1. Download and extract \`${ZIP_NAME}\`.
-          2. Open \`index.html\` directly in a browser (double-click, or
-             drag it onto a browser window). No installation, server, or
-             network connection is required — everything runs offline.
-          3. Open CSV files via File > Open or drag & drop, edit cell
-             values, and save.
+          2. Open \`index.html\` directly in a browser: double-click it, or drag it onto a browser window.
+          3. Open a CSV file with File > Open… or drag & drop, select Start Editing, edit the cells, and save.
 
           ### 日本語
 
           1. \`${ZIP_NAME}\` をダウンロードして展開します。
-          2. \`index.html\` をブラウザで直接開きます (ダブルクリック、または
-             ブラウザウィンドウにドラッグ)。インストール・サーバー・ネットワーク接続は
-             不要で、すべてオフラインで動作します。
-          3. File > Open またはドラッグ＆ドロップで CSV を開き、セルを編集して
-             保存します。
+          2. \`index.html\` をダブルクリックするか、ブラウザのウィンドウにドラッグして開きます。
+          3. 「ファイル > 開く…」かドラッグ＆ドロップでCSVファイルを開き、「編集を始める」を押してセルを編集し、保存します。
 
-          ## Save limitations under file:// and browser permissions / file:// での保存の制限
+          ## How saving works in each browser / ブラウザごとの保存のしかた
 
           ### English
 
-          - In Chromium-based browsers, files opened through the file picker
-            can usually be overwritten in place (File System Access API).
-            The browser asks for write permission first.
-          - Where the API is unavailable (Firefox, Safari, some file://
-            contexts) or permission is denied, saving falls back to a
-            **download**: the browser chooses the download location and the
-            original file is NOT overwritten. The app tells you which kind
-            of save happened.
+          - In Chromium-based browsers such as Chrome and Edge, an opened file can usually be overwritten in place (File System Access API). The browser asks for write permission first.
+          - Where the API is unavailable (Firefox, Safari, some file:// contexts) or permission is denied, saving falls back to a **download**: the browser chooses the download location and the original file is NOT overwritten. The app tells you which kind of save happened.
 
           ### 日本語
 
-          - Chromium 系ブラウザでは、ファイルピッカーで開いたファイルは通常その場で
-            上書きできます (File System Access API)。上書き前にブラウザが書き込み
-            許可を求めます。
-          - この API が使えない場合 (Firefox、Safari、一部の file:// 環境) や許可が
-            拒否された場合は、**ダウンロード**による保存に切り替わります。この場合は
-            保存先をブラウザが決定し、元のファイルは上書きされません。どちらの方法で
-            保存されたかはアプリが表示します。
+          - ChromeやEdgeなどのChromium系ブラウザでは、開いたファイルは、ふつうはそのまま上書き保存できます（File System Access API）。上書きの前に、書き込んでよいかをブラウザが尋ねます。
+          - この機能を使えないとき（Firefox、Safari、一部の環境で \`index.html\` を直接開いたとき）や、書き込みを許可しなかったときは、代わりに**ダウンロード**します。保存先はブラウザが決め、元のファイルは変わりません。上書きしたかダウンロードしたかは、アプリに表示します。
           EOF
 
       - name: Create GitHub Release

@@ -228,6 +228,16 @@ describe('SafePattern', () => {
     expect(performance.now() - started).toBeLessThan(4_000);
   });
 
+  it('says up to which length a text takes no time: the shorter, the more ways the pattern can be tried', () => {
+    const quick = (source: string): number => new SafePattern(source).quickLength;
+    expect(quick('foo')).toBeGreaterThan(200);
+    expect(quick('a+b')).toBeGreaterThan(20);
+    expect(quick('a+b')).toBeLessThan(quick('foo'));
+    expect(quick('(a+)+b')).toBeLessThan(10);
+    // So many ways that even an empty text may take a while.
+    expect(quick('(?:(?:|a){9}){9}')).toBe(-1);
+  });
+
   it('refuses what RegExp refuses', () => {
     expect(() => new SafePattern('(')).toThrow(SyntaxError);
   });

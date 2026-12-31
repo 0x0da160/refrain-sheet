@@ -1035,6 +1035,24 @@ export const STATES = [
     },
   },
   dialog('replace', 'Find and replace', 'search.replace'),
+  {
+    id: 'find-ended-early',
+    group: 'dialogs',
+    title: 'Find and replace, ended at a cell that takes the regular expression too long',
+    doc: 'csv',
+    typing: true,
+    act: async (app) => {
+      await app.page.evaluate(() => {
+        globalThis.madeFile = `code,note\r\nab,first\r\naab,second\r\n${'a'.repeat(3000)},third\r\nab,last\r\n`;
+      });
+      await editDropped(app, 'codes.csv');
+      await app.command('search.replace');
+      const panel = app.page.locator('.find-panel');
+      await panel.locator('input[type="checkbox"]').nth(1).check();
+      await panel.locator('.find-input').fill('(a+)+\\1?b');
+      await panel.locator('.find-error', { hasText: /./ }).waitFor();
+    },
+  },
   dialog('go-to-cell', 'Go to cell', 'search.goToCell'),
   dialog('go-to-line', 'Go to line of a text sheet', 'search.goToLine', 'json'),
   dialog('filter', 'Filter', 'sheet.filter', 'csv'),

@@ -257,6 +257,11 @@ yield between slices), applied uniformly by the command layer:
    no honest percentage show a labeled indeterminate state instead.
 4. The busy indicator is always cleared in a `finally`, success or not.
 
+The search of Find is not one of these: it goes on beside what the user does,
+without a busy indicator, and waits its turn behind everything else
+(`yieldInBackground`). See
+[find-replace-and-goto.md](../ui/find-replace-and-goto.md).
+
 ## Where to add things
 
 | You want to…                      | Put the logic in…                                       | Wire it via…                                         |

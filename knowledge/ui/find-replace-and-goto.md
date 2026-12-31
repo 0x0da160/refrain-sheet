@@ -1,10 +1,13 @@
 ---
 type: ui-concept
 title: Find, Replace, Go to Cell, and Go to Line
-description: The small find bar Ctrl+F opens, the Find and Replace side panel it widens into, Find Next / Find All with its result list, match case, bounded regex mode, Replace vs Replace All, occurrence search and highlights in text worksheets, RSF's workbook-wide search scope, and Go to Line in text worksheets.
+description: The small find bar Ctrl+F opens, the Find and Replace side panel it widens into, Find Next / Find All with its result list, how a large file is searched to its last row, match case, bounded regex mode, Replace vs Replace All, occurrence search and highlights in text worksheets, RSF's workbook-wide search scope, and Go to Line in text worksheets.
 sources:
   - resource: ../../src/core/search.ts
+  - resource: ../../src/core/search-run.ts
   - resource: ../../src/ui/find/bar.ts
+  - resource: ../../src/ui/find/search.ts
+  - resource: ../../src/ui/find/words.ts
   - resource: ../../src/ui/find/searched-text.ts
   - resource: ../../src/core/markdown/shown-text.ts
 status: stable
@@ -20,7 +23,8 @@ generated:
 **Ctrl+F / Cmd+F** opens the **small find bar** above the table
 (`src/ui/find/strip.ts`, design system D-53): one row under the formula bar,
 so it narrows nothing and covers no cell. It holds the find field, where
-the find is ("3 of 12"; "No matches"; a short "Check the search text" for
+the find is ("3 of 12"; "No matches"; "Searching…" with the percentage read
+while a large file is searched; a short "Check the search text" for
 a query that cannot run, with the reason as its tooltip), Find Previous and
 Find Next, **Replace and Find All**, and Close. Typing goes to the first
 match at or after the selection as soon as there is one; Enter / Shift+Enter
@@ -49,20 +53,48 @@ the panel.
 - **Find Next / Find Previous** (buttons, **F3 / Shift+F3** from anywhere,
   or Enter / Shift+Enter in the find field) move the selection to the
   next/previous matching cell (or, in a text worksheet, occurrence) with
-  wrap-around, starting from the current selection. F3 opens the small
-  find bar if neither it nor the panel is open.
+  wrap-around, starting from the current selection, also one made by hand
+  since the last move. The count line says when the search wrapped past
+  either end. F3 opens the small find bar if neither it nor the panel is open.
 - **Find All** lists every matching cell under the buttons: its reference,
   its worksheet in workbook scope, and its text. Clicking a row (or Enter /
   Space on it) selects and reveals that cell; the current match is marked
   in the list. After Find All the list follows the query as you edit it,
   until the query is cleared. The list shows the first 1,000 matching cells
   and says so when there are more; the count line always reports the total.
-- Match counts (occurrences and matching cells) update live as you type.
+- Match counts (occurrences and matching cells) update live as you type,
+  about 0.1 seconds after the last key. Enter or a button searches at once.
 - Moving to a match is a view change only, never an edit, so it is not on
   the undo history.
 - Search looks at each cell's **input**: the formula text for a formula
   cell, not its calculated result, so a replacement can only rewrite text
   the user typed.
+
+## Large files are read to the last row
+
+A search reads every row, however many there are. It runs about 12
+milliseconds at a time and waits its turn among everything else the page has
+to do, so typing, scrolling and closing come first (`FindSearch`,
+`src/ui/find/search.ts`). A new query, an edit or another worksheet starts it
+over, and closing Find ends it.
+
+- **"No matches" and a total appear only once every row was read.** Until then
+  the number has another name in the code (`partial` instead of `value`, the
+  type `Scan` in `src/core/search-run.ts`), so it cannot be shown as the total.
+- **Progress.** A search that takes longer than 0.15 seconds says "Searching…".
+  The panel adds the rows read, the percentage and the matches so far, with
+  **Stop Searching** beside them. The small bar has room for the percentage
+  only; closing it stops the search.
+- **After Stop Searching** the count line says "so far" with the rows searched,
+  and the button becomes **Continue Searching**, which goes on from there.
+  Find All continues too.
+- **Moves do not wait for the whole file.** Next, Previous and Replace read the
+  rows on their way before any others, and go to the match as soon as it is
+  read, also after Stop Searching. The place ("3 of 12") follows once the total
+  is known. A move that still waits for its rows is dropped when the user
+  clicks or types elsewhere.
+- **Memory.** Of many matches only the number is kept, by runs of rows. A run is
+  read again when a move or the list needs its matches.
 
 ## Match case and regex mode
 
@@ -72,9 +104,13 @@ the panel.
   supports `$1`–`$9`, `${name}`, `$&`, and `$$`. Invalid patterns show the
   compile error inline instead of crashing.
 - **Safeguard against catastrophic backtracking:** patterns are limited to
-  **1024 characters**, and a search stops with a warning if it exceeds a
-  time budget. This mirrors the same bounded-search discipline the formula
-  engine's wildcard matcher uses (`src/core/formula/criteria.ts`) — regex is never allowed to hang the UI on adversarial input.
+  **1024 characters**, and the work a pattern may take for one cell is limited
+  too (`SafePattern`, `src/core/pattern/`). A cell that takes more ends the
+  search there: what was found up to it is shown as "so far", with a message
+  that asks for a simpler pattern. This mirrors the same bounded-search
+  discipline the formula engine's wildcard matcher uses
+  (`src/core/formula/criteria.ts`) — regex is never allowed to hang the UI on
+  adversarial input.
 
 ## Replace vs. Replace All
 
@@ -110,8 +146,7 @@ Closing Find with Esc selects the match in the document.
 - **Next / Previous** select the next or previous occurrence in the editor
   and scroll it into view; keyboard focus stays in the panel. Next continues
   from the end of the selection and Previous from its start, so a caret the
-  user moved by hand is respected. Past either end the search wraps, and the
-  count line says so.
+  user moved by hand is respected.
 - **Find All** lists each occurrence by its line and column (such as `2:9`),
   or in a formatted Markdown worksheet, which shows no line numbers, by its
   number in the list, with its line shown and that occurrence marked. A line longer than 120
@@ -143,7 +178,7 @@ In workbook scope:
 
 - Match counts name how many worksheets contain matches.
 - Next / Previous activate the worksheet a match lives on before revealing
-  it, and wrapping past the last match back to the first is announced.
+  it, and wrapping past the last match to the first, or back, is announced.
 - Workbook-wide **Replace All** first shows a confirmation stating how many
   worksheets and cells it will change, applies across every matching
   worksheet as **one** undoable step, and reports any cells skipped because

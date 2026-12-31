@@ -18,8 +18,8 @@
  * `src` of every tagged element in place: the element itself is never
  * replaced, its intrinsic `width`/`height` attributes never change, and the
  * box is fixed in CSS — so switching themes cannot shift layout, distort,
- * clip, or re-run the entrance of the image. A `"system"` theme choice tracks
- * `prefers-color-scheme` live through the same observer.
+ * clip, or re-run the entrance of the image. A `"system"` or `"hybrid"` theme
+ * choice tracks `prefers-color-scheme` live through the same observer.
  *
  * `createAppIcon` instances are decorative: adjacent text always states the
  * product name, so they carry `alt=""` plus `aria-hidden="true"` and never

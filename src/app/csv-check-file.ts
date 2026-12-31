@@ -12,7 +12,8 @@ import {
   type CsvCheckFileProblem,
   type CsvCheckSheet,
 } from '../core/csv/check';
-import { pickFiles, requestSaveHandle, saveBytes } from './file-access';
+import { writeCopy, type WriteDeps } from './commands/write-file';
+import { pickFiles } from './file-access';
 import { t } from './i18n';
 
 /** The ending of a check sheet file's name; it is JSON. */
@@ -25,31 +26,23 @@ export function csvCheckFileName(name: string): string {
   return `${base || 'check'}${CSV_CHECK_FILE_SUFFIX}`;
 }
 
-/** What saving a check sheet file did, in a sentence, or null when the user cancelled. */
-export type SavedCheckFile = { saved: boolean; message: string; fileName: string } | null;
+/** What saving a check sheet file did, in a sentence, or null when nothing was written. */
+export type SavedCheckFile = { message: string; fileName: string } | null;
 
 /**
  * Save `sheet` as a check sheet file, where the user picks (or as a
  * download). Must be called from the click that chose to save: the save
  * picker needs it.
  */
-export async function saveCsvCheckFile(dom: Document, sheet: CsvCheckSheet): Promise<SavedCheckFile> {
+export async function saveCsvCheckFile(deps: WriteDeps, sheet: CsvCheckSheet): Promise<SavedCheckFile> {
   const name = csvCheckFileName(sheet.name);
   const bytes = new TextEncoder().encode(serializeCsvCheckSheet(sheet));
-  try {
-    const handle = await requestSaveHandle(name, 'json');
-    const outcome = await saveBytes(dom, name, bytes, handle);
-    const fileName = outcome.handle?.name ?? name;
-    return outcome.mode === 'download'
-      ? { saved: true, fileName: name, message: t('checkImport.file.downloaded', { name }) }
-      : { saved: true, fileName, message: t('checkImport.file.saved', { name: fileName }) };
-  } catch (err) {
-    if (err instanceof DOMException && err.name === 'AbortError') {
-      return null;
-    }
-    const error = err instanceof Error ? err.message : String(err);
-    return { saved: false, fileName: name, message: t('checkImport.file.saveFailed', { name, error }) };
+  const written = await writeCopy(deps, { name, bytes, of: 'extra' }, 'json');
+  if (!written) {
+    return null;
   }
+  const key = written.mode === 'download' ? 'checkImport.file.downloaded' : 'checkImport.file.saved';
+  return { fileName: written.name, message: t(key, { name: written.name }) };
 }
 
 /** A check sheet read from a file, or why the file was not read. */

@@ -41,18 +41,6 @@ export async function readFileStamp(handle: FileSystemFileHandle): Promise<FileS
   }
 }
 
-type SaveMode = 'overwrite' | 'download';
-
-export interface SaveOutcome {
-  mode: SaveMode;
-  /** Filename used for a download save. */
-  downloadName?: string;
-  /** The download is in the place of a file that could not be written. */
-  fellBack: boolean;
-  /** Handle obtained from a save picker, reusable for future saves. */
-  handle?: FileSystemFileHandle;
-}
-
 /** Why a file could not be written, as far as the browser says. */
 type WriteFailureReason =
   | 'not-permitted'
@@ -78,7 +66,8 @@ const REASON_OF_ERROR: ReadonlyMap<string, WriteFailureReason> = new Map([
   ['AbortError', 'stopped-while-writing'],
 ]);
 
-function failureOf(err: unknown, otherwise: WriteFailureReason): WriteFailure {
+/** Why an attempt to write a file ended with `err`, which is `otherwise` when the browser does not say. */
+export function failureOf(err: unknown, otherwise: WriteFailureReason): WriteFailure {
   return {
     reason: (err instanceof DOMException && REASON_OF_ERROR.get(err.name)) || otherwise,
     details: err instanceof Error ? err.message || err.name : String(err),
@@ -276,57 +265,23 @@ export function isWritable(handle: FileSystemFileHandle | null): handle is FileS
 /**
  * Make `bytes` all that the file of `handle` holds. The browser writes them to
  * a file beside it, which takes its place once it is complete, so that a write
- * that fails leaves the file as it was.
+ * that fails leaves the file as it was. Resolves to null once they are
+ * written, or to why they are not.
  */
-async function overwrite(handle: FileSystemFileHandle, bytes: Uint8Array): Promise<void> {
-  // Copied before the file is opened: when there is no memory for it, nothing was begun.
-  const copy = bytes.slice();
-  const writable = await handle.createWritable();
-  await writable.write(copy);
-  await writable.close();
-}
-
-/** Make `bytes` all that the file of `handle` holds. Resolves to null once they are written, or to why they are not. */
 export async function writeThrough(
   handle: FileSystemFileHandle,
   bytes: Uint8Array,
 ): Promise<WriteFailure | null> {
   try {
-    await overwrite(handle, bytes);
+    // Copied before the file is opened: when there is no memory for it, nothing was begun.
+    const copy = bytes.slice();
+    const writable = await handle.createWritable();
+    await writable.write(copy);
+    await writable.close();
     return null;
   } catch (err) {
     return failureOf(err, 'unknown');
   }
-}
-
-/**
- * Save bytes to the file of `handle`, or as a download when there is none or
- * it cannot be written. The outcome reports which mode actually happened, so
- * the caller never treats a download as an in-place overwrite. A tab's own
- * file is saved by `src/app/commands/save-file.ts` instead, which asks what to
- * do when it cannot be written.
- */
-export async function saveBytes(
-  doc: Document,
-  name: string,
-  bytes: Uint8Array,
-  handle: FileSystemFileHandle | null,
-): Promise<SaveOutcome> {
-  if (isWritable(handle)) {
-    try {
-      await overwrite(handle, bytes);
-      return { mode: 'overwrite', fellBack: false, handle };
-    } catch (err) {
-      if (err instanceof DOMException && err.name === 'AbortError') {
-        throw err;
-      }
-      // NotAllowedError, SecurityError, quota problems, etc.: fall back.
-      downloadBytes(doc, name, bytes);
-      return { mode: 'download', downloadName: name, fellBack: true };
-    }
-  }
-  downloadBytes(doc, name, bytes);
-  return { mode: 'download', downloadName: name, fellBack: false };
 }
 
 const SAVE_PICKER_TYPES = {
@@ -440,34 +395,4 @@ export function requestSaveHandle(name: string, kind: SavePickerKind): Promise<F
  */
 export function pickerRefusal(err: unknown): WriteFailure | null {
   return err instanceof DOMException && err.name === 'AbortError' ? null : failureOf(err, 'no-save-dialog');
-}
-
-/**
- * Save to a user-chosen location. Where the File System Access API save
- * picker exists, the user picks the destination and the returned handle is
- * reported for reuse; otherwise this falls back to a download (the original
- * file is never overwritten). AbortError (user cancelled) is rethrown.
- *
- * Note: this calls the picker *after* being invoked, so it is only safe from
- * flows with no async work before the save. Flows that compress or show a
- * dialog first must instead acquire the handle up front with
- * {@link requestSaveHandle} and then write through {@link saveBytes}.
- */
-export async function saveBytesAs(
-  doc: Document,
-  name: string,
-  bytes: Uint8Array,
-  kind: SavePickerKind,
-): Promise<SaveOutcome> {
-  const picker = (globalThis as FilePickerCapableWindow).showSaveFilePicker;
-  if (typeof picker === 'function') {
-    const handle = await picker.call(globalThis, {
-      suggestedName: name,
-      types: SAVE_PICKER_TYPES[kind],
-    });
-    await overwrite(handle, bytes);
-    return { mode: 'overwrite', fellBack: false, handle };
-  }
-  downloadBytes(doc, name, bytes);
-  return { mode: 'download', downloadName: name, fellBack: false };
 }

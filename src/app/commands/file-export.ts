@@ -23,10 +23,11 @@ import { buildJsonExport } from '../../core/interchange/json-export';
 import { buildJsonlExport, jsonlToJson, jsonToJsonl } from '../../core/interchange/jsonl-export';
 import { tableFileBaseName, workbookFileBaseName } from '../../core/interchange/open-kind';
 import type { Tab } from '../state';
-import { saveBytesAs, type SavePickerKind } from '../file-access';
+import type { SavePickerKind } from '../file-access';
 import { getLocale, t } from '../i18n';
 import { LARGE_OP_CELLS, showProgress, withBusyIfLarge } from './shared';
 import { serializeTable } from './table-encoding';
+import { writeCopy } from './write-file';
 import { xlsxFont, xlsxSheetLook } from './xlsx-look';
 import { exportLossReport } from './xlsx-report';
 
@@ -388,10 +389,10 @@ export class FileExporting {
   }
 
   /**
-   * Write an export's bytes as `name` and say where they went: `saved` when
-   * the file was written in place, `downloaded` (with the download's name)
-   * when it went to the browser's downloads. False when the write failed or
-   * was cancelled.
+   * Write an export's bytes to a file the user picks and say where they went:
+   * `saved` when the file was written, `downloaded` when the browser was given
+   * them to download. False when nothing was written, which the user knows:
+   * they cancelled, or were asked what to do when it failed.
    */
   private async saveExport(
     name: string,
@@ -399,17 +400,11 @@ export class FileExporting {
     kind: SavePickerKind,
     [saved, downloaded]: readonly [string, string],
   ): Promise<boolean> {
-    const written = await this.core.runSaveStep(name, () => saveBytesAs(this.core.dom, name, bytes, kind));
-    if (!written.ok) {
+    const written = await writeCopy(this.core, { name, bytes, of: 'export' }, kind);
+    if (!written) {
       return false;
     }
-    const outcome = written.value;
-    this.core.ui.notify(
-      outcome.mode === 'overwrite'
-        ? t(saved, { name })
-        : t(downloaded, { name: outcome.downloadName ?? name }),
-      'info',
-    );
+    this.core.ui.notify(t(written.mode === 'overwrite' ? saved : downloaded, { name: written.name }), 'info');
     return true;
   }
 }

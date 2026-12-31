@@ -58,7 +58,7 @@ import { isDelimitedFile } from '../../../core/editor-document';
 import { columnLabel } from '../../../core/formula';
 import type { Operation } from '../../../core/workbook/history';
 import { loggedSteps, logStep } from '../../csv-step-log';
-import { pickFiles, requestSaveHandle, saveBytes } from '../../file-access';
+import { pickFiles } from '../../file-access';
 import { t } from '../../i18n';
 import { getSavedCsvChecks } from '../../saved-csv-checks';
 import {
@@ -85,6 +85,7 @@ import {
   warnProtectedAndOfferUnlock,
   withBusyIfLarge,
 } from '../shared';
+import { writeCopy, type WriteDeps } from '../write-file';
 
 /** The ending of a steps file's name; it is JSON. */
 const CSV_STEPS_FILE_SUFFIX = '.steps.json';
@@ -246,7 +247,7 @@ export async function readStepsFile(dom: Document, ui: NotifyPort): Promise<CsvS
 export class CsvStepsCommands {
   constructor(
     private readonly state: AppState,
-    private readonly ui: NotifyPort & RangeDialogsPort,
+    private readonly ui: NotifyPort & RangeDialogsPort & WriteDeps['ui'],
     private readonly dom: Document,
     private readonly followUp: CsvStepsFollowUp | null = null,
   ) {}
@@ -466,31 +467,19 @@ export class CsvStepsCommands {
     return true;
   }
 
-  /** Save `steps` as a steps file, where the user picks (or as a download). True when written. */
+  /**
+   * Save `steps` as a steps file, where the user picks (or as a download).
+   * True when written. Call it straight from the click that chose to save.
+   */
   private async saveToFile(steps: CsvSteps): Promise<boolean> {
     const name = csvStepsFileName(steps.name);
     const bytes = new TextEncoder().encode(serializeCsvSteps(steps));
-    try {
-      // Asked for at once: the save picker needs the click that chose to save.
-      const handle = await requestSaveHandle(name, 'json');
-      const outcome = await saveBytes(this.dom, name, bytes, handle);
-      this.ui.notify(
-        outcome.mode === 'download'
-          ? t('csvSteps.file.downloaded', { name })
-          : t('csvSteps.file.saved', { name: outcome.handle?.name ?? name }),
-        'info',
-      );
-      return true;
-    } catch (err) {
-      if (err instanceof DOMException && err.name === 'AbortError') {
-        return false;
-      }
-      this.ui.notify(
-        t('csvSteps.file.saveFailed', { name, error: err instanceof Error ? err.message : String(err) }),
-        'error',
-      );
-      return false;
+    const written = await writeCopy({ dom: this.dom, ui: this.ui }, { name, bytes, of: 'extra' }, 'json');
+    if (written) {
+      const key = written.mode === 'download' ? 'csvSteps.file.downloaded' : 'csvSteps.file.saved';
+      this.ui.notify(t(key, { name: written.name }), 'info');
     }
+    return written !== null;
   }
 
   /** Read a steps file the user picks: its steps, or null (cancelled, or not read, with a notice saying why). */

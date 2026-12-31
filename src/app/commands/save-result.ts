@@ -8,15 +8,16 @@
  */
 import type { NcrCellReport } from '../../core/csv/serializer';
 import { isWorkbook } from '../../core/editor-document';
-import { readFileStamp, type SaveOutcome } from '../file-access';
+import { readFileStamp } from '../file-access';
 import { t } from '../i18n';
 import type { FileDialogsPort, NotifyPort } from '../ports/ui-port';
 import { recordRecentFile } from '../recent-files';
 import type { AppState, Tab } from '../state';
 import type { SaveResult } from './one-save';
+import type { Written } from './write-file';
 
 /** Where the bytes of a save went. */
-export type SavedTo = SaveOutcome | { mode: 'drive'; file: { fileId: string; name: string } };
+export type SavedTo = Written | { mode: 'drive'; file: { fileId: string; name: string } };
 
 /** What a save wrote, and how its tab goes on with it. */
 export interface SavedContent {
@@ -41,12 +42,12 @@ export async function settleSave(
   to: SavedTo,
   { bytes, isUnchanged, goOn, replaced = [] }: SavedContent,
 ): Promise<SaveResult> {
-  const isInstead = to.mode === 'download' && to.fellBack;
+  const isInstead = to.mode === 'download' && to.isInstead;
   if (!isInstead) {
     tab.fileSize = bytes.length;
   }
   const isPicked = to.mode === 'overwrite' && to.handle !== tab.handle;
-  if (to.mode === 'overwrite' && to.handle) {
+  if (to.mode === 'overwrite') {
     await followFile(state, tab, to.handle);
   }
   if (to.mode === 'drive') {
@@ -103,7 +104,7 @@ function tellWhere(ui: NotifyPort, tab: Tab, to: SavedTo, isPicked: boolean): vo
   } else if (to.mode === 'drive') {
     ui.notify(t('notify.drive.saved', { name: to.file.name }), 'info');
   } else {
-    const name = to.downloadName ?? tab.name;
-    ui.notify(t(to.fellBack ? 'notify.savedDownloadInstead' : 'notify.savedDownload', { name }), 'info');
+    const { name, isInstead } = to;
+    ui.notify(t(isInstead ? 'notify.savedDownloadInstead' : 'notify.savedDownload', { name }), 'info');
   }
 }

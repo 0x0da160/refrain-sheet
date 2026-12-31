@@ -22,6 +22,7 @@ describe('createUiPort', () => {
 
   it('does not leave the note of an earlier save beside the question about one that failed', async () => {
     const failed: FailedSave = {
+      of: 'tab',
       name: 'a.csv',
       reason: 'no-space',
       details: '',

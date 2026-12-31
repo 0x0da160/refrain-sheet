@@ -9,10 +9,10 @@
 import { isWorkbook } from '../../core/editor-document';
 import type { SheetImage } from '../../core/workbook/sheet/images';
 import type { SheetObject } from '../../core/workbook/sheet/objects';
-import { requestSaveHandle, saveBytes } from '../file-access';
 import { t } from '../i18n';
 import type { AppState, Tab } from '../state';
 import type { NotifyPort } from '../ports/ui-port';
+import { pickFile, writeOrAsk, type WriteDeps } from './write-file';
 
 export type ObjectImageFormat = 'png' | 'svg';
 
@@ -52,7 +52,7 @@ export function objectImageName(objects: readonly SheetObject[], format: ObjectI
  */
 export async function exportObjectImage(
   state: AppState,
-  ui: NotifyPort,
+  ui: NotifyPort & WriteDeps['ui'],
   dom: Document,
   tab: Tab,
   format: ObjectImageFormat,
@@ -63,25 +63,20 @@ export async function exportObjectImage(
     return false;
   }
   const name = objectImageName(objects, format);
-  try {
-    const handle = await requestSaveHandle(name, format);
-    const bytes = await port.render(tab, objects, format);
-    if (!bytes) {
-      ui.notify(t('notify.objectImageFailed'), 'error');
-      return false;
-    }
-    const outcome = await saveBytes(dom, name, bytes, handle);
-    ui.notify(
-      outcome.mode === 'download'
-        ? t('notify.objectImageDownload', { name })
-        : t('notify.objectImageSaved', { name: outcome.handle?.name ?? name }),
-      'info',
-    );
-    return true;
-  } catch (err) {
-    if (err instanceof DOMException && err.name === 'AbortError') {
-      return false;
-    }
-    throw err;
+  const to = await pickFile(name, format);
+  if (!to) {
+    return false;
   }
+  const bytes = await port.render(tab, objects, format);
+  if (!bytes) {
+    ui.notify(t('notify.objectImageFailed'), 'error');
+    return false;
+  }
+  const written = await writeOrAsk({ dom, ui }, to, { name, bytes, of: 'extra' });
+  if (!written) {
+    return false;
+  }
+  const key = written.mode === 'download' ? 'notify.objectImageDownload' : 'notify.objectImageSaved';
+  ui.notify(t(key, { name: written.name }), 'info');
+  return true;
 }

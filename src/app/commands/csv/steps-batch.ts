@@ -17,7 +17,7 @@
 import { initCsvEngine } from '../../../core/csv/engine';
 import { runStepsOnBytes } from '../../../core/csv/routine-run';
 import type { CsvSteps } from '../../../core/csv/steps';
-import { pickFiles, saveBytes } from '../../file-access';
+import { downloadBytes, pickFiles } from '../../file-access';
 import {
   csvFilesIn,
   folderPickerAvailable,
@@ -180,7 +180,7 @@ export class CsvStepsBatchCommands {
           return { ...row, problem: { kind: 'exists' } };
         }
       } else {
-        await saveBytes(this.dom, file.name, result.output, null);
+        downloadBytes(this.dom, file.name, result.output);
       }
       return { ...row, savedAs: file.name };
     } catch (err) {

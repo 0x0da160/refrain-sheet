@@ -16,9 +16,9 @@ import { isCsv } from '../../../core/editor-document';
 import { listCellChanges } from '../../../core/csv/save-preview';
 import type { LosslessDocument } from '../../../core/csv/lossless-document';
 import { cellLabel } from '../../../core/formula';
-import { saveBytesAs } from '../../file-access';
 import { t } from '../../i18n';
 import type { Tab } from '../../state';
+import { writeCopy, type WriteDeps } from '../write-file';
 
 /**
  * UTF-8 with a BOM and CRLF row ends: the form spreadsheet programs on
@@ -46,11 +46,11 @@ export function changeListName(tab: Tab): string {
 
 /**
  * Write the list of `tab`'s edited cells to a new CSV file. Resolves with
- * the line the list shows afterwards (written, downloading, or why it could
- * not be written), or null when the save picker was cancelled. Call it
- * straight from the click: the save picker needs the user's gesture.
+ * the line the list shows afterwards (written, or downloading), or null when
+ * nothing was written. Call it straight from the click: the save picker needs
+ * the user's gesture.
  */
-export async function exportChangeList(dom: Document, tab: Tab): Promise<string | null> {
+export async function exportChangeList(deps: WriteDeps, tab: Tab): Promise<string | null> {
   if (!isCsv(tab.doc)) {
     return null;
   }
@@ -60,15 +60,10 @@ export async function exportChangeList(dom: Document, tab: Tab): Promise<string 
     // UTF-8 holds every character, so this is never reached.
     return null;
   }
-  try {
-    const outcome = await saveBytesAs(dom, name, encoded.bytes, 'csv');
-    return outcome.mode === 'overwrite'
-      ? t('csvChanges.exported', { name })
-      : t('csvChanges.exportedDownload', { name: outcome.downloadName ?? name });
-  } catch (err) {
-    if (err instanceof DOMException && err.name === 'AbortError') {
-      return null;
-    }
-    return t('notify.saveFailed', { name, error: err instanceof Error ? err.message : String(err) });
+  const written = await writeCopy(deps, { name, bytes: encoded.bytes, of: 'export' }, 'csv');
+  if (!written) {
+    return null;
   }
+  const key = written.mode === 'overwrite' ? 'csvChanges.exported' : 'csvChanges.exportedDownload';
+  return t(key, { name: written.name });
 }

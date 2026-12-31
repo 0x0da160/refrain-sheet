@@ -13,11 +13,13 @@ import {
   saveCsvCheckFile,
 } from '../../src/app/csv-check-file';
 import { getLocale, setLocale, t } from '../../src/app/i18n';
+import type { FailedSave } from '../../src/app/ports/ui-port';
 import {
   CSV_CHECK_FILE_MAX_BYTES,
   parseCsvCheckFile,
   serializeCsvCheckSheet,
 } from '../../src/core/csv/check';
+import { Disk, refusal, withSaveDialog } from '../support/disk';
 
 const locale = getLocale();
 beforeEach(() => setLocale('en'));
@@ -89,32 +91,9 @@ describe('checkFileProblemText', () => {
   });
 });
 
-/** A save picker that writes into `written`, suggesting the name it was given, or fails with `error`. */
-function stubSavePicker(error?: Error): { written: () => string | null; suggested: () => string | null } {
-  let text: string | null = null;
-  let suggested: string | null = null;
-  vi.stubGlobal(
-    'showSaveFilePicker',
-    vi.fn(async (options: { suggestedName: string }) => {
-      suggested = options.suggestedName;
-      if (error) {
-        throw error;
-      }
-      return {
-        name: options.suggestedName,
-        createWritable: async () => ({
-          write: async (data: Uint8Array) => {
-            text = new TextDecoder().decode(data);
-          },
-          close: async () => undefined,
-        }),
-      };
-    }),
-  );
-  return { written: () => text, suggested: () => suggested };
-}
-
 describe('saveCsvCheckFile', () => {
+  const chooseAfterFailedSave = vi.fn(async (_failed: FailedSave) => 'keep' as const);
+  const deps = { dom: document, ui: { chooseAfterFailedSave } };
   const sheet = (parseCsvCheckFile(SHEET_TEXT) as { sheet: Parameters<typeof saveCsvCheckFile>[1] }).sheet;
 
   it('names the file after the check sheet, without characters file systems refuse', () => {
@@ -123,25 +102,27 @@ describe('saveCsvCheckFile', () => {
   });
 
   it('writes the check sheet file where the user picks and says where', async () => {
-    const picker = stubSavePicker();
-    const saved = await saveCsvCheckFile(document, sheet);
-    expect(picker.suggested()).toBe('Payroll.check.json');
-    expect(picker.written()).toBe(SHEET_TEXT);
+    const picked = new Disk('For Sato.json');
+    const dialog = withSaveDialog(picked);
+    const saved = await saveCsvCheckFile(deps, sheet);
+    expect(dialog.mock.calls[0][0].suggestedName).toBe('Payroll.check.json');
+    expect(picked.text).toBe(SHEET_TEXT);
     expect(saved).toEqual({
-      saved: true,
-      fileName: 'Payroll.check.json',
-      message: t('checkImport.file.saved', { name: 'Payroll.check.json' }),
+      fileName: 'For Sato.json',
+      message: t('checkImport.file.saved', { name: 'For Sato.json' }),
     });
   });
 
-  it('gives nothing when the user cancels, and says when saving fails', async () => {
-    stubSavePicker(new DOMException('cancelled', 'AbortError'));
-    expect(await saveCsvCheckFile(document, sheet)).toBeNull();
-    stubSavePicker(new Error('disk full'));
-    expect(await saveCsvCheckFile(document, sheet)).toEqual({
-      saved: false,
-      fileName: 'Payroll.check.json',
-      message: t('checkImport.file.saveFailed', { name: 'Payroll.check.json', error: 'disk full' }),
-    });
+  it('gives nothing when the user cancels, or leaves it at that when it cannot be written', async () => {
+    withSaveDialog(refusal('AbortError'));
+    expect(await saveCsvCheckFile(deps, sheet)).toBeNull();
+    expect(chooseAfterFailedSave).not.toHaveBeenCalled();
+    const full = new Disk('Payroll.check.json');
+    full.errors = [refusal('QuotaExceededError')];
+    withSaveDialog(full);
+    expect(await saveCsvCheckFile(deps, sheet)).toBeNull();
+    expect(chooseAfterFailedSave.mock.calls).toMatchObject([
+      [{ of: 'extra', name: 'Payroll.check.json', reason: 'no-space' }],
+    ]);
   });
 });

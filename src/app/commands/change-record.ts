@@ -29,11 +29,11 @@ import {
 } from '../../core/csv/change-record';
 import { buildChangeRecordHtml } from '../../core/csv/change-record-html';
 import { loggedSteps } from '../csv-step-log';
-import { saveBytesAs } from '../file-access';
 import { getLocale, t } from '../i18n';
 import type { Tab } from '../state';
 import type { UiPort } from '../ports/ui-port';
 import { stepTitle } from './csv/steps';
+import { writeCopy, type WriteDeps } from './write-file';
 
 /** What making a record needs from the command layer. */
 export interface ChangeRecordDeps {
@@ -54,21 +54,16 @@ function encodePage(record: ChangeRecord, stepLines: readonly string[]): Promise
 
 /**
  * Write the record to a file of its own. Resolves with the line the dialog
- * shows afterwards (saved, downloading, or why it could not be written), or
- * null when the save picker was cancelled. Call it straight from the click.
+ * shows afterwards (saved, or downloading), or null when nothing was written.
+ * Call it straight from the click.
  */
-async function writeChangeRecord(dom: Document, name: string, bytes: Uint8Array): Promise<string | null> {
-  try {
-    const outcome = await saveBytesAs(dom, name, bytes, 'html');
-    return outcome.mode === 'overwrite'
-      ? t('changeRecord.written', { name })
-      : t('changeRecord.writtenDownload', { name: outcome.downloadName ?? name });
-  } catch (err) {
-    if (err instanceof DOMException && err.name === 'AbortError') {
-      return null;
-    }
-    return t('notify.saveFailed', { name, error: err instanceof Error ? err.message : String(err) });
+async function writeChangeRecord(deps: WriteDeps, name: string, bytes: Uint8Array): Promise<string | null> {
+  const written = await writeCopy(deps, { name, bytes, of: 'extra' }, 'html');
+  if (!written) {
+    return null;
   }
+  const key = written.mode === 'overwrite' ? 'changeRecord.written' : 'changeRecord.writtenDownload';
+  return t(key, { name: written.name });
 }
 
 /** The file before, or null (with a message) when this browser cannot hash. */
@@ -141,5 +136,5 @@ export async function makeChangeRecord(deps: ChangeRecordDeps, tab: Tab): Promis
   };
   const bytes = await encodePage(record, stepLines);
   const name = changeRecordFileName(tab.name);
-  await deps.ui.offerChangeRecord(tab.name, name, () => writeChangeRecord(deps.dom, name, bytes));
+  await deps.ui.offerChangeRecord(tab.name, name, () => writeChangeRecord(deps, name, bytes));
 }

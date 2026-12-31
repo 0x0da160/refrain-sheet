@@ -1291,6 +1291,23 @@ export const STATES = [
     },
   },
   {
+    id: 'export-failed',
+    group: 'dialogs',
+    title: 'Exporting when the browser does not open its Save dialog',
+    doc: 'rsf',
+    act: async (app) => {
+      // What a browser answers when the click is too long ago, as after a slow export.
+      await app.page.evaluate(() => {
+        globalThis.showSaveFilePicker = async () => {
+          throw new DOMException('Must be handling a user gesture.', 'SecurityError');
+        };
+      });
+      await app.command('sheet.exportCsv');
+      await app.click('dialog[open] .dialog-buttons button.primary');
+      await app.page.locator('dialog[open] .dialog-title', { hasText: '.csv' }).waitFor();
+    },
+  },
+  {
     id: 'delete-sheet',
     group: 'dialogs',
     title: 'Delete a sheet',

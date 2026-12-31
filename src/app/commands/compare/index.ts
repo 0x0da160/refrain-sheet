@@ -9,7 +9,7 @@ import { isCsv, isWorkbook } from '../../../core/editor-document';
 import { DEFAULT_CSV_EXPORT_OPTIONS, encodeCsvExport } from '../../../core/interchange/csv-export';
 import { tableFileBaseName, workbookFileBaseName } from '../../../core/interchange/open-kind';
 import { textFileBaseName } from '../../../core/interchange/text-file';
-import { pickFiles, readFileObject, saveBytesAs, type OpenedFile } from '../../file-access';
+import { pickFiles, readFileObject, type OpenedFile } from '../../file-access';
 import { t } from '../../i18n';
 import type { CompareFileChoice } from '../../ports/compare-port';
 import type { GridActionsPort } from '../../ports/grid-actions-port';
@@ -24,6 +24,7 @@ import {
   type Comparison,
 } from '../../state/comparisons';
 import type { FileIoCommands } from '../file-io';
+import { writeCopy } from '../write-file';
 
 import { sharedWays } from './content';
 import { differenceRows } from './export';
@@ -151,14 +152,14 @@ export class CompareCommands {
       return; // unreachable for UTF-8, kept for type-safety with encodeCsvExport's signature
     }
     const name = `${tableFileBaseName(workbookFileBaseName(comparedName(comparison.right)))}-diff.csv`;
-    try {
-      await saveBytesAs(this.dom, name, encoded.bytes, 'csv');
-    } catch (err) {
-      if (err instanceof DOMException && err.name === 'AbortError') {
-        return; // the save dialog was cancelled
-      }
-      const error = err instanceof Error ? err.message : String(err);
-      this.ui.notify(t('notify.saveFailed', { name, error }), 'error');
+    const written = await writeCopy(
+      { dom: this.dom, ui: this.ui },
+      { name, bytes: encoded.bytes, of: 'export' },
+      'csv',
+    );
+    if (written) {
+      const key = written.mode === 'overwrite' ? 'compare.exported' : 'compare.exportedDownload';
+      this.ui.notify(t(key, { name: written.name }), 'info');
     }
   }
 

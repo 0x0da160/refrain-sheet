@@ -49,6 +49,7 @@ function stubSavePicker(): { name: () => string; bytes: () => Uint8Array | null 
     vi.fn(async (options: { suggestedName: string }) => {
       name = options.suggestedName;
       return {
+        name,
         createWritable: async () => ({
           write: async (data: Uint8Array) => {
             bytes = new Uint8Array(data);

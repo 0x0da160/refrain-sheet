@@ -193,6 +193,16 @@ describe('columns of a CSV file', () => {
     expect(wouldSave(tab)).toBe(',id,name \r\n,9, "Ann" \r\n,2,Bob\r\n,3,Cy\r\n');
   });
 
+  it('leave a table that is in no file unsaved after all changes are reverted', async () => {
+    const { state, commands, tab } = await open('a,b\n1,2\n', stubUi(), 'joined.csv');
+    asCsv(tab.doc).markUnsaved();
+    selectColumns(state, tab, 0);
+    await commands.run('sheet.insertColLeft');
+    await commands.run('edit.revertAll');
+    expect(wouldSave(tab)).toBe('a,b\n1,2\n');
+    expect(tab.doc.isDirty).toBe(true);
+  });
+
   it('are the ones of the file once it is saved', async () => {
     URL.createObjectURL = vi.fn(() => 'blob:fake');
     URL.revokeObjectURL = vi.fn();

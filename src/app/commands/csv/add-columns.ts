@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MIT
 /**
- * Data > Add Columns from Another CSV…: columns of a file the user picks,
- * looked up by a column both files have and added to the open CSV file as
- * one undoable step (`src/core/csv/column-lookup.ts`). The other file is only
- * read, and is let go of when the dialog closes. How many rows find their
- * values, and which do not, is shown before anything changes.
+ * Insert > Rows & Columns > Add Columns from Another CSV…: columns of a file
+ * the user picks, looked up by a column both files have and added to the open
+ * CSV file as one undoable step (`src/core/csv/column-lookup.ts`). The other
+ * file is only read, and is let go of when the dialog closes. How many rows
+ * find their values, and which do not, is shown before anything changes.
  */
 import {
   addLookedUpColumns,

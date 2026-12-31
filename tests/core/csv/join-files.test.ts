@@ -111,6 +111,19 @@ describe('what keeps CSV files from being joined', () => {
     ]);
   });
 
+  it('is a BOM, which says the encoding even where every character is in both', () => {
+    const marked = source(concat(BOM, utf8('id,name\n1,a\n')));
+    const japanese = source(enc('id,name\n2,京\n', 'shift_jis'), { encoding: 'shift_jis' });
+    expect(problems([marked, japanese])).toEqual([
+      null,
+      { kind: 'encoding', encoding: 'shift_jis', expected: 'utf-8' },
+    ]);
+    expect(problems([japanese, marked])).toEqual([
+      null,
+      { kind: 'encoding', encoding: 'utf-8', expected: 'shift_jis' },
+    ]);
+  });
+
   it('is another number of columns, or another heading', () => {
     const wider = source('id,name,note\n2,b,\n');
     const renamed = source('id,Name\n2,b\n');

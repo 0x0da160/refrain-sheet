@@ -6,7 +6,6 @@
  * "Atomic history"), guarded by {@link WriteGuards} before anything is
  * applied, and a committed line break turns wrapping on inside the same entry.
  */
-import { LosslessDocument } from '../../core/csv/lossless-document';
 import { isCsv, isWorkbook } from '../../core/editor-document';
 import { enteredFormats } from '../../core/workbook/entered-format';
 import { filtersEqual } from '../../core/workbook/filter';
@@ -430,8 +429,7 @@ export class EditingState {
     }
     if (doc.columns !== null) {
       doc.sort = null; // Undo brings the filter back but, as in a workbook, not the sort
-      const { bytes: file, encoding, delimiter } = doc;
-      const after = LosslessDocument.fromBytes(file, { encoding, delimiter });
+      const after = doc.reinterpret({}); // what the file has, read the same way
       const colWidths = { before: tab.colWidths.slice(), after: [] };
       return this.pushEntry(tab, {
         label: 'history.revertAll',

@@ -6,7 +6,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DRIVE_SCOPE, driveConfigured, RESUMABLE_THRESHOLD_BYTES } from '../../../src/app/drive/config';
 import { __testing as pickerTesting } from '../../../src/app/drive/picker';
-import { DriveApiError, DriveAuthExpired, downloadFile, uploadFile } from '../../../src/app/drive/client';
+import {
+  DriveApiError,
+  DriveAuthExpired,
+  downloadFile,
+  getMetadata,
+  uploadFile,
+} from '../../../src/app/drive/client';
 import { loadExternalScript, resetLoadedScriptsForTests } from '../../../src/app/drive/script-loader';
 
 describe('Drive availability', () => {
@@ -139,7 +145,23 @@ describe('Drive client', () => {
     expect(calls[1].url).toContain('/files/existing');
   });
 
-  it('never sets parents when overwriting — Drive rejects that', async () => {
+  it('asks which version of the file is the current one, with its name and with an upload', async () => {
+    const asked: Array<string | null> = [];
+    const answer = vi.fn(async (url: string, _init?: RequestInit) => {
+      asked.push(new URL(url).searchParams.get('fields'));
+      return jsonResponse({ id: 'd1', name: 'n', headRevisionId: 'v2' });
+    });
+    vi.stubGlobal('fetch', answer);
+    expect(await getMetadata('d1', 'tok')).toMatchObject({ name: 'n', headRevisionId: 'v2' });
+    // An answer the browser kept would hide a change made since.
+    expect(answer.mock.calls[0][1]?.cache).toBe('no-store');
+    const file = { name: 'n', bytes: new Uint8Array([1]), mimeType: 'text/csv', fileId: 'd1' };
+    expect(await uploadFile(file, 'tok')).toMatchObject({ headRevisionId: 'v2' });
+    // Drive gives only what it is asked for.
+    expect(asked.map((fields) => fields?.split(',').includes('headRevisionId'))).toEqual([true, true]);
+  });
+
+  it('sends nothing but the content when overwriting: the name may be another one now, and parents are rejected', async () => {
     const bodies: FormData[] = [];
     vi.stubGlobal(
       'fetch',
@@ -158,8 +180,23 @@ describe('Drive client', () => {
       },
       'tok',
     );
-    const metadata = JSON.parse(await (bodies[0].get('metadata') as Blob).text());
-    expect(metadata.parents).toBeUndefined();
+    expect(JSON.parse(await (bodies[0].get('metadata') as Blob).text())).toEqual({});
+  });
+
+  it('names a new file, and puts it in the folder it is given', async () => {
+    const bodies: FormData[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (_url: string, init: RequestInit) => {
+        bodies.push(init.body as FormData);
+        return jsonResponse({ id: 'id', name: 'n' });
+      }),
+    );
+    const file = { name: 'n', bytes: new Uint8Array([1]), mimeType: 'text/csv' };
+    await uploadFile(file, 'tok');
+    await uploadFile({ ...file, parentId: 'folder-1' }, 'tok');
+    const sent = bodies.map(async (body) => JSON.parse(await (body.get('metadata') as Blob).text()));
+    expect(await Promise.all(sent)).toEqual([{ name: 'n' }, { name: 'n', parents: ['folder-1'] }]);
   });
 
   it('switches to a resumable session for a large upload and follows 308s', async () => {

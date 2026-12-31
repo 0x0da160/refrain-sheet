@@ -217,15 +217,26 @@ export class Dialogs {
   }
 
   confirmChangedOnDisk(name: string): Promise<'overwrite' | 'saveAs' | 'cancel'> {
+    return this.confirmChanged(name, 'changedOnDisk');
+  }
+
+  confirmChangedOnDrive(name: string): Promise<'overwrite' | 'saveAs' | 'cancel'> {
+    return this.confirmChanged(name, 'changedOnDrive');
+  }
+
+  private confirmChanged(
+    name: string,
+    where: 'changedOnDisk' | 'changedOnDrive',
+  ): Promise<'overwrite' | 'saveAs' | 'cancel'> {
     return openDialog<'overwrite' | 'saveAs' | 'cancel'>(
-      t('dialog.changedOnDisk.title'),
+      t(`dialog.${where}.title`),
       'cancel',
       (body, buttons, close) => {
-        body.append(tFormattedParagraph('dialog.changedOnDisk.message', { name }));
+        body.append(tFormattedParagraph(`dialog.${where}.message`, { name }));
         buttons.append(
           atStart(dialogButton(t('dialog.changedOnDisk.overwrite'), false, false, () => close('overwrite'))),
           dialogButton(t('dialog.changedOnDisk.cancel'), false, true, () => close('cancel')),
-          dialogButton(t('dialog.changedOnDisk.saveAs'), true, false, () => close('saveAs')),
+          dialogButton(t(`dialog.${where}.saveAs`), true, false, () => close('saveAs')),
         );
       },
       // Three buttons do not fit one row of a small dialog (D-50).

@@ -66,6 +66,7 @@ describe('dialog and panel details', () => {
   it.each([
     ['closing with unsaved changes', (d: Dialogs) => d.confirmUnsaved(['a.csv'])],
     ['saving over a file changed elsewhere', (d: Dialogs) => d.confirmChangedOnDisk('a.csv')],
+    ['saving over a Google Drive file changed there', (d: Dialogs) => d.confirmChangedOnDrive('a.csv')],
     ['a file that could not be written', (d: Dialogs) => d.chooseAfterFailedSave(FAILED_SAVE)],
   ] as const)('opens the three-button confirmation for %s at medium width', async (_, open) => {
     const promise = open(new Dialogs());

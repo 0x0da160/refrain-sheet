@@ -8,6 +8,7 @@ import { columnLabel, isFormula, shiftFormulaRefs } from '../../core/formula';
 import { forEachIndexSliced } from '../../core/scheduler';
 import type { Selection, Tab } from '../state';
 import { t } from '../i18n';
+import { readShown } from './long-read';
 import { LARGE_OP_CELLS, nextPaint, pct, withBusy } from './shared';
 
 import type { CopiedCells } from '../state/entered';
@@ -164,7 +165,6 @@ export class InsertCopiedCommands {
     if (height * width <= LARGE_OP_CELLS) {
       return copied;
     }
-    const doc = tab.doc;
     const deltaRow = origin ? at.row - origin.row : 0;
     const deltaCol = origin ? at.col - origin.col : 0;
     const totalCells = height * width;
@@ -175,9 +175,8 @@ export class InsertCopiedCommands {
     // momentary indeterminate spinner.
     this.core.ui.setBusy(t(labelKey, { done: 0, total: totalCells.toLocaleString('en-US'), pct: 0 }), 0);
     await nextPaint();
-    let completed: boolean;
-    try {
-      completed = await forEachIndexSliced(
+    const shift = (_doc: unknown, shouldStop: () => boolean): Promise<boolean> =>
+      forEachIndexSliced(
         height,
         (i) => {
           const out = matrix[i].slice();
@@ -200,15 +199,13 @@ export class InsertCopiedCommands {
               }),
               pct(done, total),
             ),
-          shouldStop: () => tab.doc !== doc,
+          shouldStop,
         },
       );
+    try {
+      return (await readShown(this.core.state, tab, shift)) ? { matrix: shifted, origin: null } : null;
     } finally {
       this.core.ui.setBusy(null);
     }
-    if (!completed || tab.doc !== doc) {
-      return null;
-    }
-    return { matrix: shifted, origin: null };
   }
 }

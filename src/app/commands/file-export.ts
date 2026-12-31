@@ -23,8 +23,10 @@ import { buildJsonExport } from '../../core/interchange/json-export';
 import { buildJsonlExport, jsonlToJson, jsonToJsonl } from '../../core/interchange/jsonl-export';
 import { tableFileBaseName, workbookFileBaseName } from '../../core/interchange/open-kind';
 import type { Tab } from '../state';
+import { currentTable } from '../state/after-save';
 import type { SavePickerKind } from '../file-access';
 import { getLocale, t } from '../i18n';
+import { readUnchanged } from './long-read';
 import { LARGE_OP_CELLS, showProgress, withBusyIfLarge } from './shared';
 import { serializeTable } from './table-encoding';
 import { writeCopy } from './write-file';
@@ -68,14 +70,27 @@ async function exportTable(
     : null;
 }
 
-/** The table a one-table export writes. */
-interface ExportTable {
+/** A table as it is now. */
+interface TableNow {
   rowCount: number;
   columnCount: number;
   getValue: (row: number, col: number) => string;
+}
+
+/** What a one-table export writes. */
+interface ExportTable {
   /** The exported file's name, without its extension. */
   base: string;
+  /** The table as the tab holds it when asked, after a save too. Null once it is gone from there. */
+  now: () => TableNow | null;
 }
+
+const tableNow = (
+  { rowCount, columnCount }: Pick<TableNow, 'rowCount' | 'columnCount'>,
+  getValue: TableNow['getValue'],
+): TableNow => ({ rowCount, columnCount, getValue });
+
+const isLarge = ({ rowCount, columnCount }: TableNow): boolean => rowCount * columnCount > LARGE_OP_CELLS;
 
 export class FileExporting {
   constructor(private readonly core: FileIoCommands) {}
@@ -99,44 +114,28 @@ export class FileExporting {
   }
 
   private async exportSeparated(tab: Tab, format: 'csv' | 'tsv'): Promise<boolean> {
-    const doc = tab.doc;
     const table = await this.chooseTable(tab);
     if (!table) {
       return false;
     }
+    const { delimiter } = tab.doc;
     const options =
       format === 'tsv'
         ? await this.core.ui.chooseExportTsv(tab.name)
-        : await this.core.ui.chooseExportCsv(tab.name, doc.delimiter);
-    if (!options || tab.doc !== doc) {
+        : await this.core.ui.chooseExportCsv(tab.name, delimiter);
+    const chosen = table.now();
+    if (!options || !chosen) {
       return false;
     }
     const name = `${table.base}.${format}`;
     const label = t('loading.exporting', { name });
-    const large = table.rowCount * table.columnCount > LARGE_OP_CELLS;
-
-    // Sliced, read-only scan of the chosen worksheet's displayed (calculated)
-    // values. Aborts — producing nothing — if the tab's document changes.
-    const scanValues = async (allowNcr: boolean): Promise<CsvExportScan | null> => {
-      const scan = newCsvExportScan();
-      const completed = await forEachIndexSliced(
-        table.rowCount,
-        (r) => {
-          const values: string[] = [];
-          for (let c = 0; c < table.columnCount; c++) {
-            values.push(table.getValue(r, c));
-          }
-          scanCsvExportRow(scan, r, values, options.encoding, allowNcr);
-        },
-        {
-          onProgress: (done, total) => showProgress(this.core.ui, label, done, total),
-          shouldStop: () => tab.doc !== doc,
-        },
+    const large = isLarge(chosen);
+    const scanValues = (allowNcr: boolean): Promise<CsvExportScan | null> =>
+      this.readRows(tab, table, label, newCsvExportScan, (scan, r, values) =>
+        scanCsvExportRow(scan, r, values, options.encoding, allowNcr),
       );
-      return completed && tab.doc === doc ? scan : null;
-    };
 
-    let scan = await withBusyIfLarge(large, this.core.ui, label, () => scanValues(false));
+    let scan = await scanValues(false);
     if (!scan) {
       return false;
     }
@@ -149,7 +148,7 @@ export class FileExporting {
       if (!proceed) {
         return false; // cancel by default; the document is untouched
       }
-      scan = await withBusyIfLarge(large, this.core.ui, label, () => scanValues(true));
+      scan = await scanValues(true);
       if (!scan) {
         return false;
       }
@@ -157,7 +156,7 @@ export class FileExporting {
     }
     const rows = scan.rows;
     const bytes = await withBusyIfLarge(large, this.core.ui, label, () =>
-      buildCsvExportBytes(rows, doc.delimiter, options),
+      buildCsvExportBytes(rows, delimiter, options),
     );
     if (!(await this.saveExport(name, bytes, format, ['notify.exportedCsv', 'notify.exportedCsvDownload']))) {
       return false;
@@ -178,9 +177,10 @@ export class FileExporting {
    * it saved.
    */
   async exportXlsx(tab: Tab): Promise<boolean> {
-    const doc = tab.doc;
-    const choice = await this.core.ui.chooseExportXlsx(tab.name, isWorkbook(doc));
-    if (!choice || tab.doc !== doc) {
+    const before = tab.doc;
+    const choice = await this.core.ui.chooseExportXlsx(tab.name, isWorkbook(before));
+    const doc = currentTable(tab, before);
+    if (!choice || !doc) {
       return false;
     }
     const base = tableFileBaseName(workbookFileBaseName(tab.name));
@@ -189,23 +189,27 @@ export class FileExporting {
     const cells = isWorkbook(doc)
       ? doc.sheets.reduce((sum, sheet) => sum + sheet.rowCount * sheet.columnCount, 0)
       : doc.rowCount * doc.columnCount;
-    const slices: SliceOptions = {
-      onProgress: (done, total) => showProgress(this.core.ui, label, done, total),
-      shouldStop: () => tab.doc !== doc,
-    };
     const made = await withBusyIfLarge(cells > LARGE_OP_CELLS, this.core.ui, label, async () => {
       await initCsvEngine(); // compression runs in the WASM codec when available
-      return isWorkbook(doc)
-        ? exportWorkbook(doc, {
-            font: xlsxFont(doc),
-            values: choice.values,
-            look: (sheet) => xlsxSheetLook(tab, doc, sheet),
-            toPng: this.core.toPng,
-            ...slices,
-          })
-        : exportTable(doc, base, tab, slices);
+      return readUnchanged(tab, async (isChanged) => {
+        const now = currentTable(tab, doc);
+        const slices: SliceOptions = {
+          onProgress: (done, total) => showProgress(this.core.ui, label, done, total),
+          shouldStop: isChanged,
+        };
+        if (!now || !isWorkbook(now)) {
+          return now && exportTable(now, base, tab, slices);
+        }
+        return exportWorkbook(now, {
+          font: xlsxFont(now),
+          values: choice.values,
+          look: (sheet) => xlsxSheetLook(tab, now, sheet),
+          toPng: this.core.toPng,
+          ...slices,
+        });
+      });
     });
-    if (!made || tab.doc !== doc) {
+    if (!made) {
       return false;
     }
     if (
@@ -216,9 +220,9 @@ export class FileExporting {
     ) {
       return false;
     }
-    const before = tab.xlsx?.notCarried ?? [];
-    if (made.losses.length + before.length > 0) {
-      await this.core.ui.showLossReport(exportLossReport(name, made.losses, before));
+    const notCarried = tab.xlsx?.notCarried ?? [];
+    if (made.losses.length + notCarried.length > 0) {
+      await this.core.ui.showLossReport(exportLossReport(name, made.losses, notCarried));
     }
     return true;
   }
@@ -245,45 +249,22 @@ export class FileExporting {
   }
 
   private async exportRecords(tab: Tab, format: 'json' | 'jsonl'): Promise<boolean> {
-    const doc = tab.doc;
     const table = await this.chooseTable(tab);
     if (!table) {
       return false;
     }
-    const { rowCount, columnCount, getValue } = table;
 
     const confirmed = await (format === 'json'
       ? this.core.ui.confirmExportJson(tab.name)
       : this.core.ui.confirmExportJsonl(tab.name));
-    if (!confirmed || tab.doc !== doc) {
+    const chosen = table.now();
+    if (!confirmed || !chosen) {
       return false;
     }
 
     const name = `${table.base}.${format}`;
     const label = t('loading.exporting', { name });
-    const large = rowCount * columnCount > LARGE_OP_CELLS;
-
-    // Sliced, read-only scan of the chosen worksheet's displayed (calculated)
-    // values. Aborts — producing nothing — if the tab's document changes.
-    const scanRows = async (): Promise<string[][] | null> => {
-      const rows: string[][] = [];
-      const completed = await forEachIndexSliced(
-        rowCount,
-        (r) => {
-          const values: string[] = [];
-          for (let c = 0; c < columnCount; c++) {
-            values.push(getValue(r, c));
-          }
-          rows.push(values);
-        },
-        {
-          onProgress: (done, total) => showProgress(this.core.ui, label, done, total),
-          shouldStop: () => tab.doc !== doc,
-        },
-      );
-      return completed && tab.doc === doc ? rows : null;
-    };
-
+    const { doc } = tab;
     let build: () => Uint8Array;
     if (isCsv(doc) && doc.jsonl !== null) {
       const file = serializeTable(this.core.ui, tab, doc, KEEP_SAVE_OPTIONS, false);
@@ -294,14 +275,59 @@ export class FileExporting {
       build = () =>
         from === format ? file.bytes : from === 'json' ? jsonToJsonl(file.bytes) : jsonlToJson(file.bytes);
     } else {
-      const rows = await withBusyIfLarge(large, this.core.ui, label, scanRows);
+      const rows = await this.readRows(
+        tab,
+        table,
+        label,
+        (): string[][] => [],
+        (all, _row, values) => all.push(values),
+      );
       if (!rows) {
         return false;
       }
       build = () => (format === 'json' ? buildJsonExport(rows) : buildJsonlExport(rows).bytes);
     }
-    const bytes = await withBusyIfLarge(large, this.core.ui, label, build);
+    const bytes = await withBusyIfLarge(isLarge(chosen), this.core.ui, label, build);
     return this.saveExport(name, bytes, format, ['notify.exportedJson', 'notify.exportedJsonDownload']);
+  }
+
+  /**
+   * Read the displayed (calculated) values of `table` in slices into what `start` makes, a row at a time with `add`,
+   * and again from the start when they are edited or saved meanwhile. Null when the table is gone.
+   */
+  private async readRows<T>(
+    tab: Tab,
+    table: ExportTable,
+    label: string,
+    start: () => T,
+    add: (into: T, row: number, values: string[]) => void,
+  ): Promise<T | null> {
+    const first = table.now();
+    return withBusyIfLarge(first !== null && isLarge(first), this.core.ui, label, () =>
+      readUnchanged(tab, async (isChanged) => {
+        const now = table.now();
+        if (!now) {
+          return null;
+        }
+        const { rowCount, columnCount, getValue } = now;
+        const into = start();
+        const completed = await forEachIndexSliced(
+          rowCount,
+          (row) => {
+            const values: string[] = [];
+            for (let col = 0; col < columnCount; col++) {
+              values.push(getValue(row, col));
+            }
+            add(into, row, values);
+          },
+          {
+            onProgress: (done, total) => showProgress(this.core.ui, label, done, total),
+            shouldStop: isChanged,
+          },
+        );
+        return completed ? into : null;
+      }),
+    );
   }
 
   /**
@@ -339,10 +365,11 @@ export class FileExporting {
     const doc = tab.doc;
     if (!isWorkbook(doc)) {
       return {
-        rowCount: doc.rowCount,
-        columnCount: doc.columnCount,
-        getValue: (row, col) => doc.getDisplayValue(row, col),
         base: tableFileBaseName(tab.name),
+        now: () => {
+          const now = currentTable(tab, doc);
+          return now && tableNow(now, (row, col) => now.getDisplayValue(row, col));
+        },
       };
     }
     const sheet = await this.chooseGridSheet(tab, doc);
@@ -351,10 +378,11 @@ export class FileExporting {
     }
     const base = workbookFileBaseName(tab.name);
     return {
-      rowCount: sheet.rowCount,
-      columnCount: sheet.columnCount,
-      getValue: (row, col) => doc.getSheetDisplayValue(sheet.id, row, col),
       base: doc.sheetCount > 1 ? `${base}-${sheet.name}` : base,
+      now: () => {
+        const isThere = tab.doc === doc && doc.sheetById(sheet.id) !== null;
+        return isThere ? tableNow(sheet, (row, col) => doc.getSheetDisplayValue(sheet.id, row, col)) : null;
+      },
     };
   }
 

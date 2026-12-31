@@ -23,9 +23,11 @@ import { FileOpening, type RecentDriveOpener } from './file-open';
 import { NewDocuments } from './new-documents';
 import { FileExporting } from './file-export';
 import { encodeTable, type EncodedTable, type OnTableSaved } from './table-encoding';
+import { readUnchanged } from './long-read';
 import { betweenSaves, oneSave, unchangedFromNow, type SaveResult } from './one-save';
 import { encodeRsfTabBytes, promptAndStartEncryption } from './rsf-io';
 import { saveAsRsf } from './save-as-rsf';
+import { typingPaused, watchTyping } from './typing-pause';
 import { saveTarget, writeTabFile } from './save-file';
 import type { WriteTarget } from './write-file';
 import type { SavedContent } from './save-result';
@@ -47,6 +49,9 @@ export class FileIoCommands {
 
   /** Saving a tab back into the `.xlsx` file it was opened from. */
   readonly xlsx: XlsxSaving;
+
+  /** The tabs whose CSV file is becoming a spreadsheet: a formula typed meanwhile is part of what it is made of. */
+  readonly converting = new WeakSet<Tab>();
 
   /** Draws a picture of a type that `.xlsx` files do not have as one they do. */
   readonly toPng: ToPng = async (image) => this.objectImages()?.toPng(image) ?? null;
@@ -451,7 +456,9 @@ export class FileIoCommands {
 
   /**
    * Ensure the tab holds an RSF spreadsheet document, asking for the
-   * explicit conversion when it is still CSV. Never converts silently.
+   * explicit conversion when it is still CSV. Never converts silently. What
+   * needs the spreadsheet goes on at the cells that were selected when it was
+   * asked for, also when others were selected while a large file was read.
    */
   async ensureRsf(tab: Tab, reason: ConvertReason): Promise<RsfDocument | null> {
     if (isWorkbook(tab.doc)) {
@@ -462,14 +469,29 @@ export class FileIoCommands {
     if (tab.readOnly && !(await warnProtectedAndOfferUnlock(this.ui, this.state, tab, 'book'))) {
       return null;
     }
-    const ok = await this.ui.confirmConvert(reason, tab.name);
-    return ok ? betweenSaves(this.ui, tab, () => this.convertToRsf(tab)) : null;
+    if (!(await this.ui.confirmConvert(reason, tab.name))) {
+      return null;
+    }
+    const { selection, anchor, selectionKind } = tab;
+    this.converting.add(tab);
+    try {
+      const doc = await betweenSaves(this.ui, tab, () => this.convertToRsf(tab));
+      if (doc) {
+        this.state.setSelection(tab, selection, anchor, selectionKind, true);
+        this.state.clampSelection(tab);
+      }
+      return doc;
+    } finally {
+      this.converting.delete(tab);
+    }
   }
 
   private async convertToRsf(tab: Tab): Promise<RsfDocument | null> {
+    if (isWorkbook(tab.doc)) {
+      return tab.doc; // converted for something else, which this waited for
+    }
     // Large documents build the converted copy in cooperative time slices
     // behind a percentage progress label; the in-place swap is then atomic.
-    // If the scan aborts (the tab changed meanwhile) nothing is modified.
     let prebuilt: RsfDocument | undefined;
     if (tab.doc.rowCount * Math.max(1, tab.doc.columnCount) > LARGE_OP_CELLS) {
       const label = t('loading.converting', { name: tab.name });
@@ -478,6 +500,8 @@ export class FileIoCommands {
         return null;
       }
       prebuilt = built;
+    } else {
+      this.takeTyping(tab);
     }
     const doc = this.state.convertToRsf(tab, prebuilt);
     if (doc) {
@@ -489,12 +513,29 @@ export class FileIoCommands {
   /**
    * Collect a CSV document's current values and build the equivalent RSF
    * document. Large documents are scanned in cooperative time slices with a
-   * percentage progress label so the conversion never blocks the main thread;
-   * small ones convert synchronously. Returns null when the sliced scan was
-   * abandoned because the tab's document changed while yielding — nothing has
-   * been created or modified in that case.
+   * percentage progress label so the conversion never blocks the main thread,
+   * and scanned again when they are edited meanwhile, so that no edit is left
+   * out; small ones convert synchronously. Null when the tab holds no CSV any
+   * more: nothing has been created or modified in that case.
    */
-  private async buildRsfSliced(tab: Tab, label: string): Promise<RsfDocument | null> {
+  private buildRsfSliced(tab: Tab, label: string): Promise<RsfDocument | null> {
+    return readUnchanged(tab, async (isChanged) => {
+      const built = await this.buildRsf(tab, label, isChanged);
+      if (built) {
+        this.takeTyping(tab);
+      }
+      return built;
+    });
+  }
+
+  /** Enters what is being typed in `tab`, which the spreadsheet that takes its place would take away. */
+  private takeTyping(tab: Tab): void {
+    if (this.state.activeTab === tab) {
+      this.gridActions()?.commitTyping();
+    }
+  }
+
+  private async buildRsf(tab: Tab, label: string, isChanged: () => boolean): Promise<RsfDocument | null> {
     const doc = tab.doc;
     if (!isCsv(doc)) {
       return null;
@@ -503,6 +544,7 @@ export class FileIoCommands {
     if (doc.rowCount * columnCount <= LARGE_OP_CELLS) {
       return RsfDocument.fromLossless(doc, tab.name, defaultSheetName(), getLocale());
     }
+    watchTyping(this.dom);
     const rows: string[][] = [];
     const completed = await forEachIndexSliced(
       doc.rowCount,
@@ -522,12 +564,13 @@ export class FileIoCommands {
               total: total.toLocaleString('en-US'),
             }),
           }),
-        shouldStop: () => tab.doc !== doc,
+        shouldStop: isChanged,
       },
     );
-    if (!completed || tab.doc !== doc) {
+    if (!completed) {
       return null;
     }
+    await typingPaused(this.dom); // the caller enters what is being typed
     return RsfDocument.fromValues(
       tab.name,
       doc.delimiter,

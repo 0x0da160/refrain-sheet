@@ -5,10 +5,10 @@
  * while its file is written is not taken for saved, and what puts another
  * document in the tab takes turns with its saves.
  */
-import type { EditorDocument } from '../../core/editor-document';
+import { isCsv, type EditorDocument } from '../../core/editor-document';
 import { t } from '../i18n';
 import type { NotifyPort } from '../ports/ui-port';
-import type { Tab } from '../state';
+import type { AppState, Tab } from '../state';
 import { withBusy } from './shared';
 
 /**
@@ -75,6 +75,24 @@ export async function oneSave(tab: Tab, kind: SaveKind, save: () => Promise<bool
   }
 }
 
+const saveEnded = (ui: NotifyPort, tab: Tab): Promise<unknown> =>
+  withBusy(ui, t('loading.savingRsf', { name: tab.name }), () => underWay.get(tab)?.saved.catch(() => false));
+
+/**
+ * Runs `ask`, which asks the user what to do with the CSV-kind table of `tab`: at once, or after the save of it that
+ * is under way, which puts another document in the tab than the one the answer would be for. Null when the user
+ * went to another tab meanwhile.
+ */
+export function askAfterSave<T>(
+  { state, ui }: { state: AppState; ui: NotifyPort },
+  tab: Tab,
+  ask: () => T | Promise<T>,
+): T | Promise<T | null> {
+  return isCsv(tab.doc) && underWay.has(tab)
+    ? saveEnded(ui, tab).then(() => (state.activeTab === tab ? askAfterSave({ state, ui }, tab, ask) : null))
+    : ask();
+}
+
 /**
  * Runs `work` between two saves of `tab`: once the one under way has ended,
  * and with the next one waiting for it. For what takes the tab's file away
@@ -87,9 +105,7 @@ export async function oneSave(tab: Tab, kind: SaveKind, save: () => Promise<bool
  */
 export async function betweenSaves<T>(ui: NotifyPort, tab: Tab, work: () => Promise<T>): Promise<T> {
   while (underWay.has(tab)) {
-    await withBusy(ui, t('loading.savingRsf', { name: tab.name }), () =>
-      underWay.get(tab)?.saved.catch(() => false),
-    );
+    await saveEnded(ui, tab);
   }
   // Nothing is awaited before `work` begins, so no save can begin first.
   const done = work();

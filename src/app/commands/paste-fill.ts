@@ -27,6 +27,7 @@ import { csvCellChange, fitsInCsv, growOps, LARGE_OP_CELLS, pct, waitsForEditing
 import { tellAfterPaste } from './cell-hints';
 import { FillCommands } from './fill';
 import { InsertCopiedCommands } from './insert-copied';
+import { readShown } from './long-read';
 
 /** What a paste is given of {@link CopiedCells}. */
 export type PastedCells = [
@@ -156,31 +157,48 @@ export class PasteFillCommands {
       }
       return this.applyPasteChanges(tab, paste, changes);
     }
-    const doc = tab.doc;
-    const totalCells = height * width;
     return withBusy(this.ui, t('loading.pasting'), async () => {
-      const changes: CellChange[] = [];
-      const completed = await forEachIndexSliced(
-        height,
-        (i) => this.buildPasteRowChanges(doc, paste, i, changes),
-        {
-          onProgress: (done, total) =>
-            this.ui.setBusy(
-              t('loading.pastingCells', {
-                done: (done * width).toLocaleString('en-US'),
-                total: totalCells.toLocaleString('en-US'),
-                pct: pct(done, total),
-              }),
-              pct(done, total),
-            ),
-          shouldStop: () => tab.doc !== doc,
-        },
+      const changes = await readShown(this.state, tab, (doc, isChanged) =>
+        this.scanPaste(tab, doc, paste, isChanged),
       );
-      if (!completed || tab.doc !== doc) {
-        return false;
-      }
-      return this.applyPasteChanges(tab, paste, changes);
+      return changes !== null && this.applyPasteChanges(tab, paste, changes);
     });
+  }
+
+  /** The changes of a large paste, collected in slices. Null when stopped, or when its cells are gone from a CSV. */
+  private async scanPaste(
+    tab: Tab,
+    doc: Tab['doc'],
+    paste: Paste,
+    shouldStop: () => boolean,
+  ): Promise<CellChange[] | null> {
+    const { at, height, width } = paste;
+    if (
+      isCsv(doc) &&
+      !fitsInCsv(doc, { top: at.row, bottom: at.row + height - 1, right: at.col + width - 1 })
+    ) {
+      return null;
+    }
+    paste.hidden = this.state.hiddenRows(tab);
+    const totalCells = height * width;
+    const changes: CellChange[] = [];
+    const completed = await forEachIndexSliced(
+      height,
+      (i) => this.buildPasteRowChanges(doc, paste, i, changes),
+      {
+        onProgress: (done, total) =>
+          this.ui.setBusy(
+            t('loading.pastingCells', {
+              done: (done * width).toLocaleString('en-US'),
+              total: totalCells.toLocaleString('en-US'),
+              pct: pct(done, total),
+            }),
+            pct(done, total),
+          ),
+        shouldStop,
+      },
+    );
+    return completed ? changes : null;
   }
 
   /** Take over the pictures of copied cells, which may come from another file that is open. */

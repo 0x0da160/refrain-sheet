@@ -460,8 +460,8 @@ export class Commands {
 
   /**
    * Commit a cell edit from the grid or formula bar. Entering a formula
-   * (`=...`) into a CSV document offers the explicit RSF conversion; if
-   * declined, the text is kept as a plain literal value.
+   * (`=...`) into a CSV document offers the explicit RSF conversion, unless it
+   * is under way; if declined, the text is kept as a plain literal value.
    *
    * `runs` is the cell's rich text from the cell editor (null clears it);
    * when left out, formatted parts carry over through the edit (see
@@ -476,7 +476,7 @@ export class Commands {
     runs?: TextRun[] | null,
     year?: number,
   ): Promise<boolean> {
-    if (isCsv(tab.doc) && isFormula(value)) {
+    if (isCsv(tab.doc) && isFormula(value) && !this.parts.fileIo.converting.has(tab)) {
       await this.ensureRsf(tab, 'formula');
     }
     if (waitsForEditing(this.state, tab, () => void this.commitCellEdit(tab, row, col, value, runs, year))) {

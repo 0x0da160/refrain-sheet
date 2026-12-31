@@ -34,6 +34,7 @@ import {
   showSelected,
 } from '../hidden';
 import { isGridSurface } from '../shared';
+import { askAfterSave } from '../one-save';
 import type { SheetOpId } from '../worksheets';
 import { cellsOrMarkdownTable } from './markdown';
 import {
@@ -290,7 +291,7 @@ export const SHEET_COMMANDS = {
   // A CSV file only, in both editions: the rows go as Delete Rows deletes them.
   'sheet.removeDuplicateRows': {
     ...withTab(
-      (ctx, tab) => ctx.parts.removeDuplicates.open(tab),
+      (ctx, tab) => askAfterSave(ctx, tab, () => ctx.parts.removeDuplicates.open(tab)),
       (_, tab) => isCsv(tab.doc),
     ),
     disabledReason: (ctx) => (sceneOf(ctx.tab) === 'grid' ? t('removeDuplicates.csvOnly') : null),

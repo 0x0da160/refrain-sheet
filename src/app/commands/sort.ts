@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: MIT
 import type { NotifyPort, RangeDialogsPort } from '../ports/ui-port';
-import { sortFilterOwnerOf } from '../../core/editor-document';
 import {
   computeSortOrder,
   validateSort,
@@ -12,6 +11,7 @@ import { printAreaToText } from '../../core/workbook/print-area';
 import { cellLabel, columnLabel } from '../../core/formula';
 import type { AppState, Tab } from '../state';
 import { sortReader } from '../state/cell-text';
+import { currentTable, shownFromNow } from '../state/after-save';
 import { mergesOf } from '../state/merged-cells';
 import { t } from '../i18n';
 import type { SortDialogInput, SortDialogResult } from '../commands';
@@ -116,13 +116,14 @@ export class SortCommands {
       hasActiveSort: existing !== null,
       startColumn: Math.min(Math.max(tab.selection.col, left), right),
     };
-    const sheet = sortFilterOwnerOf(doc);
+    const isShown = shownFromNow(this.state, tab);
     return applyWhileOpen<SortDialogResult>(
       (onApply) => this.ui.chooseSort(input, onApply),
       async (result) => {
-        if (tab.doc !== doc || this.state.activeTab !== tab || sortFilterOwnerOf(doc) !== sheet) {
+        if (!isShown()) {
           return false; // replaced document, or the user switched away: nothing changes
         }
+        const { doc } = tab; // a save may have put the saved table in the tab
         if (result.action === 'clear') {
           return this.clearSort(tab);
         }
@@ -154,7 +155,8 @@ export class SortCommands {
    * Compute `sort`'s display order (behind an indeterminate busy indicator
    * for large ranges — the sort comparator interleaves reads unpredictably,
    * so no honest percentage is available) and apply it. Aborts — changing
-   * nothing — if the document is replaced while the busy indicator is shown.
+   * nothing — if the document is replaced while the busy indicator is shown,
+   * other than by a save of it.
    * Refused where merged cells reach over several of the rows.
    */
   async applySort(tab: Tab, sort: SheetSort, announce = true): Promise<boolean> {
@@ -165,10 +167,11 @@ export class SortCommands {
       return false;
     }
     const rows = sort.bottom - sort.top + 1;
-    const order = await withBusyIfLarge(rows > LARGE_OP_CELLS, this.ui, t('loading.sorting'), () =>
-      computeSortOrder(sort, doc.rowCount, this.state.hiddenRows(tab), sortReader(doc)),
-    );
-    if (tab.doc !== doc) {
+    const order = await withBusyIfLarge(rows > LARGE_OP_CELLS, this.ui, t('loading.sorting'), () => {
+      const now = currentTable(tab, doc);
+      return now && computeSortOrder(sort, now.rowCount, this.state.hiddenRows(tab), sortReader(now));
+    });
+    if (!order) {
       return false;
     }
     this.state.seedSortOrder(sort, order);

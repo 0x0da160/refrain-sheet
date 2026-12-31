@@ -79,7 +79,10 @@ export async function settleSave(
     await followFile(state, tab, to);
   }
   if (to.mode === 'drive') {
+    // The tab has one file. One on this device that it was opened from is left as it is from here on.
     tab.drive = to.file;
+    tab.handle = null;
+    tab.diskStamp = null;
     // Save As asks for a name; the tab label follows the Drive file's name.
     state.adoptSavedName(tab, to.file.name);
   }
@@ -139,6 +142,7 @@ async function followFile(
   tab.diskStamp = stamp;
   if (handle !== tab.handle) {
     tab.handle = handle;
+    tab.drive = null;
     // The picker lets the user type a different file name; the tab follows it.
     state.adoptSavedName(tab, handle.name);
     await recordRecentFile(handle, tab.name);

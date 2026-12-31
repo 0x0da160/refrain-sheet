@@ -13,8 +13,8 @@ import { hasTab, linesOf, sceneOf, withTab, type CommandContext, type CommandSpe
  * history entry. A workbook also takes the name of cells.
  */
 async function promptAndGoToCell(ctx: CommandContext, tab: Tab): Promise<void> {
-  const doc = tab.doc;
   const validate = (text: string): string | null => {
+    const { doc } = tab; // a save may have put the saved table in the tab since the dialog opened
     const at = parseRef(text.trim());
     if (!at) {
       return ctx.parts.names.cellsOf(tab, text)
@@ -35,7 +35,7 @@ async function promptAndGoToCell(ctx: CommandContext, tab: Tab): Promise<void> {
   if (answer === null) {
     return;
   }
-  if (validate(answer) !== null || tab.doc !== doc) {
+  if (validate(answer) !== null) {
     return;
   }
   const at = parseRef(answer.trim());

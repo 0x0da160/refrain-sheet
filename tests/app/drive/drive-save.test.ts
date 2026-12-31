@@ -37,6 +37,7 @@ import { Commands, type UiPort } from '../../../src/app/commands';
 import { AppState } from '../../../src/app/state';
 import { initCsvEngine } from '../../../src/core/csv/engine';
 import { KEEP_SAVE_OPTIONS } from '../../../src/core/csv/serializer';
+import { Disk, withSaveDialog } from '../../support/disk';
 import { stubUi } from '../../support/stub-ui';
 
 const text = (bytes: Uint8Array): string => new TextDecoder().decode(bytes);
@@ -76,6 +77,39 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
+
+describe('a file that is on Google Drive or on this device', () => {
+  const crlf = {
+    chooseSaveOptions: vi.fn(async () => ({ ...KEEP_SAVE_OPTIONS, lineEnding: 'crlf' as const })),
+  };
+
+  it('is the one on this device once a file was picked there', async () => {
+    const { commands, tab, uploads } = await open('a.md', '# a\n', crlf);
+    tab.drive = { fileId: 'd1', name: 'a.md' };
+    const picked = new Disk('b.md');
+    withSaveDialog(picked);
+    await commands.run('file.saveOptions');
+    expect([picked.text, tab.name, tab.drive]).toEqual(['# a\r\n', 'b.md', null]);
+    expect(await commands.save(tab, KEEP_SAVE_OPTIONS)).toBe(true);
+    expect([picked.writes, uploads]).toEqual([2, []]);
+  });
+
+  it('is the one on Google Drive once it was saved there, and the one on this device is left', async () => {
+    const { state, commands, tab } = await open('a.csv', 'a,b\n', crlf);
+    const local = new Disk('a.csv', tab.doc.kind === 'csv' ? tab.doc.bytes : undefined);
+    tab.handle = local.handle;
+    const saving = commands.run('drive.saveAs');
+    await uploading();
+    finishUpload();
+    await saving;
+    state.editCell(tab, 0, 0, 'for Drive');
+    await commands.run('file.saveOptions');
+    expect([local.text, local.writes]).toEqual(['a,b\n', 0]);
+    expect(downloads).toEqual(['a.csv']);
+    expect([tab.handle, tab.doc.isDirty]).toEqual([null, true]);
+  });
 });
 
 describe('saving to Google Drive', () => {

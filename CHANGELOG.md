@@ -214,6 +214,14 @@ really is internal, rather than inventing an entry to satisfy it.
   - ja: 「取り込み前の検品」「文字のチェック」「データのチェック」「コメント」「編集済みセル」の一覧でセルを押したあとに入力すると、そのセルに入るようにしました。以前は、シートのセルも押さないと入力できませんでした。
 - When you open one of two compared files in a tab of its own and turn to another tab meanwhile, the comparison keeps the right file. Before, it could go on with the file you had turned to.
   - ja: 比較しているファイルを別のタブで開いている間にほかのタブに移っても、比較するファイルが変わらないようにしました。以前は、移った先のファイルに替わることがありました。
+- **What you type while a large file is converted, exported or copied is kept.** It is in the RSF spreadsheet, also when you have not pressed Enter yet, in the exported file, and in the copy that **Duplicate Sheet…** makes. Before, it was missing there, and it was lost when the spreadsheet took the place of the CSV file in its tab, for a formula or a new row for example.
+  - ja: **大きいファイルを変換したり、書き出したり、シートを複製したりしている間に入力した内容も、残るようにしました。** 変換したRSFスプレッドシート、書き出したファイル、複製したシートに入ります。変換では、Enterキーをまだ押していない入力中の文字も残ります。以前は入らず、数式や行の挿入などのためにCSVファイルのタブをRSFスプレッドシートに変換したときは、入力した内容が失われていました。
+- **What you do in a large file is done where you began it**, also when you select another cell or go to another sheet while the app works. This goes for pasting, Flash Fill, filters, and rows and columns inserted into a CSV file. Before, a new row could go to the cell you had selected since, and a paste into the sheet you had gone to.
+  - ja: **大きいファイルでの操作は、始めたときの場所に行うようにしました。** 処理している間に別のセルを選択したり、別のシートに移ったりしても変わりません。貼り付け、フラッシュフィル、フィルター、CSVファイルへの行と列の挿入が対象です。以前は、あとから選択したセルの位置に行が入ったり、移った先のシートに貼り付けたりすることがありました。
+- **What you choose while a CSV, TSV or JSONL file is being saved is done too.** The tools in **Data > Clean Up Values**, **Remove Duplicate Rows…** and the corrections in **Check Import** wait until the save has ended. A filter, a sort or a cell to go to that you were choosing when the save ended, and a large paste, are done as well. Before, nothing changed, and no message said so.
+  - ja: **CSV・TSV・JSONLのファイルを保存している間に選んだ操作も、行うようにしました。** 「データ > 値を整える」の操作、「重複する行を削除…」、「取り込み前の検品」での修正は、保存が終わってから始めます。フィルター、並べ替え、移動先のセルを選んでいる間に保存が終わっても、選んだとおりに行います。大きい範囲の貼り付けも同じです。以前は、何も変わらず、そのことも表示していませんでした。
+- **After you save a file to another place, the app goes on with the file there.** After **Save to Drive as…**, the file on your device stays as it is. Before, **Save with Options…** then wrote over it without a question. When you save a text file from Google Drive to a file on your device with **Save with Options…**, the next save goes to that file too. Before, it went to Google Drive.
+  - ja: **別の場所に保存したあとは、その場所のファイルに保存を続けるようにしました。** 端末のファイルを「ドライブに名前を付けて保存…」で保存したあとは、端末の元のファイルを変えません。以前は、続けて「オプションを指定して保存…」を選ぶと、確認なしで上書きしていました。Google ドライブのテキストファイルを「オプションを指定して保存…」で端末のファイルに保存したときは、次の保存もそのファイルに行います。以前は、Google ドライブのファイルに保存していました。
 
 ## [0.15.2] - 2026-12-30
 

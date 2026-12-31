@@ -14,6 +14,7 @@ import type { PivotCreateOutcome, PivotPreviewOutcome } from '../../ports/ui-por
 import { convertText } from '../convert-text';
 import { CsvStepsCommands } from '../csv/steps';
 import { CsvStepsBatchCommands } from '../csv/steps-batch';
+import { askAfterSave } from '../one-save';
 import type { PivotSheet, PivotSource } from '../pivot';
 import { textReason } from './source';
 import {
@@ -225,12 +226,14 @@ function updatePivot(
   };
 }
 
+const openCleanUp = (ctx: CommandContext, tool: CleanUpTool): unknown => {
+  const { tab, parts } = ctx;
+  return tab && askAfterSave(ctx, tab, () => parts.cleanUp.open(tab, tool));
+};
+
 /** Data > Clean Up Values: one tool's dialog, on a CSV file or a spreadsheet sheet of cells. */
 function cleanUp(tool: CleanUpTool): CommandSpec {
-  return {
-    enabled: hasCellSelection,
-    run: ({ tab, parts }) => tab && parts.cleanUp.open(tab, tool),
-  };
+  return { enabled: hasCellSelection, run: (ctx) => openCleanUp(ctx, tool) };
 }
 
 /** One of the tools that change characters whatever they stand for: on a text sheet too. */
@@ -241,7 +244,7 @@ function convertCharacters(tool: 'width' | 'case'): CommandSpec {
     disabledReason: (ctx) => (isText(ctx) ? textReason(ctx) : null),
     run: (ctx) => {
       if (!isText(ctx)) {
-        return ctx.tab && ctx.parts.cleanUp.open(ctx.tab, tool);
+        return openCleanUp(ctx, tool);
       }
       const editor = linesOf(ctx);
       return editor && textReason(ctx) === null && convertText(ctx.ui, editor, tool);
@@ -263,7 +266,10 @@ function stepsCommands(ctx: CommandContext): CsvStepsCommands {
 /** Data > Clean Up Values > Save as Steps… or Run Steps…: on a CSV file only. */
 function csvSteps(run: (ctx: CommandContext, tab: Tab) => unknown): CommandSpec {
   return {
-    ...withTab(run, (_, tab) => isDelimitedFile(tab.doc)),
+    ...withTab(
+      (ctx, tab) => askAfterSave(ctx, tab, () => run(ctx, tab)),
+      (_, tab) => isDelimitedFile(tab.doc),
+    ),
     disabledReason: (ctx) =>
       sceneOf(ctx.tab) === 'grid' || sceneOf(ctx.tab) === 'csv' ? t('csvSteps.csvOnly') : null,
   };
@@ -279,7 +285,7 @@ export const DATA_COMMANDS = {
   'data.zeroPad': {
     enabled: (ctx) => hasCellSelection(ctx) && sceneOf(ctx.tab) === 'csv',
     disabledReason: (ctx) => (sceneOf(ctx.tab) === 'grid' ? t('cleanUp.zeroPad.csvOnly') : null),
-    run: ({ tab, parts }) => tab && parts.cleanUp.open(tab, 'zeroPad'),
+    run: (ctx) => openCleanUp(ctx, 'zeroPad'),
   },
   'data.replaceInColumn': cleanUp('replace'),
   // Saved steps: a CSV file only, as Remove Duplicate Rows (knowledge/formats/csv-steps.md).

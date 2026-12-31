@@ -32,6 +32,7 @@ export type SheetOpId =
   | 'sheet.insertColLeft'
   | 'sheet.insertColRight'
   | 'sheet.deleteCols';
+import { readUnchanged } from './long-read';
 import { LARGE_OP_CELLS, offerEditAccess, showProgress, withBusy } from './shared';
 
 /**
@@ -301,9 +302,10 @@ export class WorksheetCommands {
 
   /**
    * Duplicate the active worksheet. Large worksheets are copied in cooperative
-   * time slices behind a percentage progress label; the copy is built to the
-   * side and only inserted once it is complete, so cancelling (or a tab
-   * change) leaves the workbook exactly as it was.
+   * time slices behind a percentage progress label, and again from the start
+   * when the workbook is edited meanwhile; the copy is built to the side and
+   * only inserted once it is complete, so stopping leaves the workbook
+   * exactly as it was.
    */
   async duplicateWorksheet(tab: Tab): Promise<void> {
     const doc = tab.doc;
@@ -322,18 +324,20 @@ export class WorksheetCommands {
     let prebuilt: Worksheet | undefined;
     if (source.rowCount * source.columnCount > LARGE_OP_CELLS) {
       const label = t('loading.duplicatingSheet', { name: source.name });
-      const built = await withBusy(this.ui, label, async () => {
-        const shell = doc.duplicateWorksheetShell(source.id, finalName);
-        if (!shell) {
-          return null;
-        }
-        const completed = await forEachIndexSliced(source.rowCount, (r) => source.copyRowInto(r, shell), {
-          onProgress: (done, total) => showProgress(this.ui, label, done, total),
-          shouldStop: () => tab.doc !== doc,
-        });
-        // An abandoned copy is simply discarded: nothing was inserted.
-        return completed && tab.doc === doc ? shell : null;
-      });
+      const built = await withBusy(this.ui, label, () =>
+        readUnchanged(tab, async (isChanged) => {
+          const shell = tab.doc === doc ? doc.duplicateWorksheetShell(source.id, finalName) : null;
+          if (!shell) {
+            return null;
+          }
+          const completed = await forEachIndexSliced(source.rowCount, (r) => source.copyRowInto(r, shell), {
+            onProgress: (done, total) => showProgress(this.ui, label, done, total),
+            shouldStop: isChanged,
+          });
+          // An abandoned copy is simply discarded: nothing was inserted.
+          return completed ? shell : null;
+        }),
+      );
       if (!built) {
         return;
       }

@@ -18,9 +18,11 @@ import { forEachIndexSliced } from '../../core/scheduler';
 import type { LosslessDocument } from '../../core/csv/lossless-document';
 import { type EditorDocument, isCsv } from '../../core/editor-document';
 import type { Tab } from '../state';
+import { currentTable } from '../state/after-save';
 import { broughtFormats, formatIn, styleOps } from '../state/entered';
 import { growTable } from '../state/table-growth';
 import { t } from '../i18n';
+import { readShown } from './long-read';
 import {
   csvCellChange,
   fitsInCsv,
@@ -201,8 +203,9 @@ export class FillCommands {
    * fill has the target field; otherwise the explicit conversion is offered
    * first, as in {@link applyFill}, and declining it leaves the document
    * unchanged. The candidate agreement scan
-   * runs in cooperative time slices with honest progress for large blocks;
-   * cancellation (preview rejection, tab/document change while yielding, no
+   * runs in cooperative time slices with honest progress for large blocks,
+   * and again when the document is edited or saved meanwhile;
+   * cancellation (preview rejection, another document in the tab, no
    * reliable pattern) always leaves the document untouched. Non-empty target
    * cells below the examples are never overwritten silently: any overwrite
    * is counted, called out in the preview, and requires the same explicit
@@ -249,9 +252,10 @@ export class FillCommands {
       return false;
     }
 
-    // Agreement scan over the fill rows (read-only, sliced for large blocks;
-    // aborts without touching anything when the document changes meanwhile).
-    const scan = await this.scanFlashFill(tab, doc, candidates, firstFill, bottom, targetCol);
+    // Agreement scan over the fill rows (read-only, sliced for large blocks).
+    const scan = await readShown(this.core.state, tab, (now, isChanged) =>
+      this.scanFlashFill(tab, now, candidates, { firstFill, bottom, targetCol }, isChanged),
+    );
     if (!scan) {
       return false;
     }
@@ -283,12 +287,13 @@ export class FillCommands {
       })),
     };
     const confirmed = await this.core.ui.confirmFlashFill(preview);
-    if (!confirmed || tab.doc !== doc) {
+    const now = currentTable(tab, doc);
+    if (!confirmed || !now) {
       return false; // rejected preview (or replaced document): unchanged
     }
     const applied = this.core.state.bulkEdit(
       tab,
-      isCsv(doc) ? csvChanges(doc, changes) : changes,
+      isCsv(now) ? csvChanges(now, changes) : changes,
       'history.flashFill',
     );
     if (applied) {
@@ -300,15 +305,14 @@ export class FillCommands {
   /**
    * Evaluate the Flash Fill candidates on every fill row: the changes they
    * agree on, how many would overwrite a value, or the first disagreement.
-   * Null when a long, sliced scan was cancelled or the document changed.
+   * Null when a long, sliced scan was stopped because the document changed.
    */
   private async scanFlashFill(
     tab: Tab,
     doc: EditorDocument,
     candidates: FlashFillOp[],
-    firstFill: number,
-    bottom: number,
-    targetCol: number,
+    { firstFill, bottom, targetCol }: { firstFill: number; bottom: number; targetCol: number },
+    isChanged: () => boolean,
   ): Promise<{
     changes: CellChange[];
     overwriteCount: number;
@@ -350,10 +354,10 @@ export class FillCommands {
       const completed = await withBusy(this.core.ui, label, () =>
         forEachIndexSliced(rowCount, scanRow, {
           onProgress: (done, total) => showProgress(this.core.ui, label, done, total),
-          shouldStop: () => tab.doc !== doc || conflict !== null,
+          shouldStop: () => isChanged() || conflict !== null,
         }),
       );
-      if ((!completed && !conflict) || tab.doc !== doc) {
+      if (!completed && !conflict) {
         return null;
       }
     } else {

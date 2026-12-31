@@ -187,6 +187,15 @@ source `.csv` is never modified:
   silently overwritten. A save under way ends first, and one asked for
   meanwhile saves the spreadsheet. The spreadsheet is in no file yet, so the tab
   counts as unsaved at once, whatever becomes of the edit it was converted for.
+  That edit goes to the cells that were selected when it was asked for, also when
+  others were selected while a large file was read.
+
+Either way, what is typed while a large file is read is in the spreadsheet,
+entered or not: the file is read again (`readUnchanged` in
+`src/app/commands/long-read.ts`), and the spreadsheet comes once the typing
+pauses (`src/app/commands/typing-pause.ts`), so that no word is cut in two. A
+formula typed while the tab itself is converted does not bring the question up
+again.
 
 Converting is always a **lossy** move from the byte-preserving CSV model to
 the spreadsheet values-only model — never a byte-identical copy — as

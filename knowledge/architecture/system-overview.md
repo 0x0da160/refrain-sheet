@@ -268,8 +268,16 @@ yield between slices), applied uniformly by the command layer:
 
 1. **Slicing only wraps read-only scan phases.** Mutations are applied
    afterwards, synchronously, as one atomic, singly-undoable history entry.
-2. **Stale-result rejection.** Every sliced operation checks `tab.doc !== doc`
-   at each yield and again after completion.
+2. **No stale result, and no lost edit.** Every sliced operation checks at each
+   yield, and again after completion, that it still reads what the tab holds. A
+   conversion, an export and a copy of a sheet read the document again when it
+   was edited or saved meanwhile (`readUnchanged` in
+   `src/app/commands/long-read.ts`). A paste, a filter and Flash Fill do so too,
+   and go back to the sheet they began on (`readShown`). Other work ends without
+   changing anything when `tab.doc !== doc`. What asks the user about a CSV file
+   waits for a save under way first (`askAfterSave` in
+   `src/app/commands/one-save.ts`), because the save puts another document in
+   the tab.
 3. **Honest progress.** 100% is never shown while work remains; phases with
    no honest percentage show a labeled indeterminate state instead.
 4. The busy indicator is always cleared in a `finally`, success or not.

@@ -65,6 +65,8 @@ does, and the app says what a conversion leaves out.
   writes a new `.rsf` file instead and leaves the original untouched, on
   Google Drive too. The original stays the tab's own file until the new one is
   written (`src/app/commands/save-as-rsf.ts`, which an `.xlsx` file uses as well).
+  A tab has one file, on this device or on Google Drive: the last one it was
+  saved to (`src/app/commands/save-result.ts`).
   **File > New TSV, JSONL or Text File** (and the start screen) opens the same editor with
   no file behind it: its first Save opens the browser's Save dialog, where the
   file is named, and the tab keeps the file picked so later saves overwrite

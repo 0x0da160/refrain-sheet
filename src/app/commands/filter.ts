@@ -15,11 +15,13 @@ import {
 import { cellLabel, columnLabel } from '../../core/formula';
 import { forEachIndexSliced } from '../../core/scheduler';
 import type { AppState, Tab } from '../state';
+import { shownFromNow } from '../state/after-save';
 import { filterSourceOf } from '../state/filter-source';
 import { t } from '../i18n';
 import type { ColumnMenuInput, FilterDialogInput, FilterDialogResult } from '../commands';
 import { compareSortValues, validateSort, type SheetSort } from '../../core/workbook/sort';
-import { applyWhileOpen, LARGE_OP_CELLS, showProgress, withBusy } from './shared';
+import { readShown } from './long-read';
+import { applyWhileOpen, LARGE_OP_CELLS, showProgress, withBusyIfLarge } from './shared';
 import type { SortCommands } from './sort';
 
 /** An inclusive rectangle of document cells. */
@@ -105,7 +107,7 @@ export class FilterCommands {
     if (!tab.selection) {
       return false;
     }
-    const doc = tab.doc;
+    let { doc } = tab;
     const existing = doc.filter;
 
     // The filtered rectangle. An active filter fixes it (clear all filters
@@ -128,10 +130,11 @@ export class FilterCommands {
     const col = Math.max(left, Math.min(right, targetCol ?? tab.selection.col));
 
     const dataTop = headerRow ? Math.min(top + 1, bottom) : top;
-    const scanned = await this.distinctValues(tab, doc, col, dataTop, bottom);
+    const scanned = await this.distinctValues(tab, col, dataTop, bottom);
     if (!scanned) {
       return false;
     }
+    doc = tab.doc; // a save may have put the saved table in the tab
 
     const input: FilterDialogInput = {
       col,
@@ -146,13 +149,14 @@ export class FilterCommands {
       counts: scanned.counts,
       valuesTruncated: scanned.valuesTruncated,
     };
-    const sheet = sortFilterOwnerOf(doc);
+    const isShown = shownFromNow(this.state, tab);
     return applyWhileOpen<FilterDialogResult>(
       (onApply) => this.ui.chooseFilter(input, onApply),
       async (result) => {
-        if (tab.doc !== doc || this.state.activeTab !== tab || sortFilterOwnerOf(doc) !== sheet) {
+        if (!isShown()) {
           return false; // replaced document, or the user switched away: nothing changes
         }
+        const { doc } = tab;
         if (result.action === 'clearAll') {
           return this.clearAllFilters(tab);
         }
@@ -248,18 +252,18 @@ export class FilterCommands {
    * column already has (set in the Filter panel) are kept as they are.
    */
   async columnMenu(tab: Tab, col: number, anchor: ColumnMenuInput['anchor']): Promise<boolean> {
-    const doc = tab.doc;
-    const filter = doc.filter;
+    const { filter } = tab.doc;
     if (filter === null) {
       return false;
     }
     if (col < filter.left || col > filter.right) {
       return false;
     }
-    const scanned = await this.distinctValues(tab, doc, col, filterDataTop(filter), filter.bottom);
+    const scanned = await this.distinctValues(tab, col, filterDataTop(filter), filter.bottom);
     if (!scanned) {
       return false;
     }
+    const { doc } = tab; // a save may have put the saved table in the tab
     const existing = filter.columns.find((c) => c.col === col) ?? null;
     const input: ColumnMenuInput = {
       col,
@@ -274,12 +278,12 @@ export class FilterCommands {
       hasColumnFilter: existing !== null,
       sorted: sortDirectionOn(doc.sort, filter, col),
     };
-    const sheet = sortFilterOwnerOf(doc);
+    const isShown = shownFromNow(this.state, tab);
     const result = await this.ui.chooseColumnMenu(input);
-    if (!result || tab.doc !== doc || this.state.activeTab !== tab || sortFilterOwnerOf(doc) !== sheet) {
+    if (!result || !isShown()) {
       return false; // dismissed, replaced document, or the user switched away
     }
-    const current = doc.filter;
+    const current = tab.doc.filter;
     if (!current || col < current.left || col > current.right) {
       return false; // the filter was removed or changed while the menu was open
     }
@@ -291,12 +295,11 @@ export class FilterCommands {
       case 'clearSort':
         return this.sort.clearSort(tab);
       case 'sort':
-        return this.sortFromColumnMenu(tab, doc, current, col, result.ascending);
+        return this.sortFromColumnMenu(tab, current, col, result.ascending);
       case 'clearColumn':
       case 'apply':
         return this.applyColumnMenuValues(
           tab,
-          doc,
           current,
           col,
           result.action === 'apply' ? result.values : null,
@@ -389,7 +392,6 @@ export class FilterCommands {
    */
   private sortFromColumnMenu(
     tab: Tab,
-    doc: EditorDocument,
     current: SheetFilter,
     col: number,
     ascending: boolean,
@@ -403,8 +405,8 @@ export class FilterCommands {
         headerRow: current.headerRow,
         keys: [{ col, ascending }],
       },
-      doc.rowCount,
-      doc.columnCount,
+      tab.doc.rowCount,
+      tab.doc.columnCount,
     );
     if (!next) {
       return Promise.resolve(false);
@@ -419,7 +421,6 @@ export class FilterCommands {
    */
   private async applyColumnMenuValues(
     tab: Tab,
-    doc: EditorDocument,
     current: SheetFilter,
     col: number,
     values: string[] | null,
@@ -437,8 +438,8 @@ export class FilterCommands {
     const columns = conditions.length > 0 || values !== null ? [...kept, column] : kept;
     const next = validateFilter(
       { ...current, columns: columns.sort((a, b) => a.col - b.col) },
-      doc.rowCount,
-      doc.columnCount,
+      tab.doc.rowCount,
+      tab.doc.columnCount,
     );
     if (!next) {
       await this.ui.showMessage(t('dialog.filter.title'), t('dialog.filter.invalid'));
@@ -500,17 +501,22 @@ export class FilterCommands {
    * (so numbers list numerically). With an active filter, only the rows the
    * *other* columns' criteria leave visible count — read straight off the
    * hidden-row snapshot when the column itself has no criteria. Sliced with
-   * progress for large ranges; a list read before is reused while the
-   * document and its filter are unchanged. Null when the document is
-   * replaced while yielding.
+   * progress for large ranges, and read again when the table is edited or
+   * saved meanwhile; a list read before is reused while the document and its
+   * filter are unchanged. Null when the document is replaced while yielding.
    */
-  private async distinctValues(
+  private distinctValues(tab: Tab, col: number, dataTop: number, bottom: number): Promise<ValueScan | null> {
+    return readShown(this.state, tab, (doc, isChanged) =>
+      this.scanValues(tab, doc, { col, dataTop, bottom }, isChanged),
+    );
+  }
+
+  private scanValues(
     tab: Tab,
     doc: EditorDocument,
-    col: number,
-    dataTop: number,
-    bottom: number,
-  ): Promise<ValueScan | null> {
+    { col, dataTop, bottom }: { col: number; dataTop: number; bottom: number },
+    isChanged: () => boolean,
+  ): ValueScan | Promise<ValueScan | null> {
     const filter = doc.filter;
     const owner = sortFilterOwnerOf(doc);
     const hidden = this.state.hiddenRows(tab);
@@ -543,30 +549,24 @@ export class FilterCommands {
         counts.set(value, 1);
       }
     };
+    const listValues = (): ValueScan => {
+      const values = [...counts.keys()].sort(compareSortValues);
+      const scan: ValueScan = { values, counts: values.map((v) => counts.get(v) ?? 0), valuesTruncated };
+      const list = this.scans.get(doc) ?? [];
+      list.unshift({ key, owner, filter, hidden, scan });
+      list.length = Math.min(list.length, VALUE_SCAN_CACHE_SIZE);
+      this.scans.set(doc, list);
+      return scan;
+    };
     if (scanRows > LARGE_OP_CELLS) {
-      const label = t('loading.filterValues');
-      const completed = await withBusy(this.ui, label, () =>
-        forEachIndexSliced(scanRows, collectRow, {
-          maxSlice: FILTER_SLICE_ROWS,
-          onProgress: (done, total) => showProgress(this.ui, label, done, total),
-          shouldStop: () => tab.doc !== doc,
-        }),
+      return this.forEachRow(scanRows, 'loading.filterValues', collectRow, isChanged).then((isRead) =>
+        isRead ? listValues() : null,
       );
-      if (!completed || tab.doc !== doc) {
-        return null;
-      }
-    } else {
-      for (let i = 0; i < scanRows; i++) {
-        collectRow(i);
-      }
     }
-    const values = [...counts.keys()].sort(compareSortValues);
-    const scan: ValueScan = { values, counts: values.map((v) => counts.get(v) ?? 0), valuesTruncated };
-    const list = this.scans.get(doc) ?? [];
-    list.unshift({ key, owner, filter, hidden, scan });
-    list.length = Math.min(list.length, VALUE_SCAN_CACHE_SIZE);
-    this.scans.set(doc, list);
-    return scan;
+    for (let i = 0; i < scanRows; i++) {
+      collectRow(i);
+    }
+    return listValues();
   }
 
   /**
@@ -596,37 +596,27 @@ export class FilterCommands {
    * Evaluate `filter` (time-sliced with progress for large ranges) and apply
    * it as one atomic, undoable history entry — or, when `filter` is the
    * active filter itself (Reapply), refresh what it hides without one.
-   * Aborts — changing nothing — if the document is replaced while yielding.
+   * Evaluated again when the table is edited or saved meanwhile. Aborts —
+   * changing nothing — if the document is replaced while yielding.
    */
   private async applyFilter(tab: Tab, filter: SheetFilter, notifyKey = 'notify.filtered'): Promise<boolean> {
-    const doc = tab.doc;
     const dataTop = filterDataTop(filter);
     const rows = filter.bottom - dataTop + 1;
-    const hidden = new Set<number>();
-    const matches = compileFilter(filter, filterSourceOf(doc));
-    const evaluateRow = (i: number): void => {
-      const row = dataTop + i;
-      if (!matches(row)) {
-        hidden.add(row);
-      }
-    };
-    if (rows > LARGE_OP_CELLS) {
-      const label = t('loading.filtering');
-      const completed = await withBusy(this.ui, label, () =>
-        forEachIndexSliced(rows, evaluateRow, {
-          maxSlice: FILTER_SLICE_ROWS,
-          onProgress: (done, total) => showProgress(this.ui, label, done, total),
-          shouldStop: () => tab.doc !== doc,
-        }),
-      );
-      if (!completed || tab.doc !== doc) {
-        return false;
-      }
-    } else {
-      for (let i = 0; i < rows; i++) {
-        evaluateRow(i);
-      }
+    const hidden = await readShown(this.state, tab, async (now, isChanged) => {
+      const found = new Set<number>();
+      const matches = compileFilter(filter, filterSourceOf(now));
+      const evaluateRow = (i: number): void => {
+        const row = dataTop + i;
+        if (!matches(row)) {
+          found.add(row);
+        }
+      };
+      return (await this.forEachRow(rows, 'loading.filtering', evaluateRow, isChanged)) ? found : null;
+    });
+    if (!hidden) {
+      return false;
     }
+    const { doc } = tab;
     // Seed the snapshot before the atomic apply so the grid never recomputes.
     this.state.seedHiddenRows(filter, hidden);
     let applied: boolean;
@@ -649,6 +639,24 @@ export class FilterCommands {
       this.ui.notify(t(notifyKey, { shown: rows - hidden.size, total: rows }), 'info');
     }
     return applied;
+  }
+
+  /** Calls `visit` for each of `rows` rows, in time slices with progress when there are many. False when stopped. */
+  private forEachRow(
+    rows: number,
+    labelKey: string,
+    visit: (i: number) => void,
+    shouldStop: () => boolean,
+  ): Promise<boolean> {
+    const label = t(labelKey);
+    const isLarge = rows > LARGE_OP_CELLS;
+    return withBusyIfLarge(isLarge, this.ui, label, () =>
+      forEachIndexSliced(rows, visit, {
+        maxSlice: FILTER_SLICE_ROWS,
+        onProgress: isLarge ? (done, total) => showProgress(this.ui, label, done, total) : undefined,
+        shouldStop,
+      }),
+    );
   }
 
   /** Data > Clear All Filters: every row becomes visible again (undoable). */

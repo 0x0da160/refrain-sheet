@@ -7,7 +7,7 @@
  */
 import type { LosslessDocument } from '../../core/csv/lossless-document';
 import type { SavedTable } from '../../core/csv/saved-document';
-import { isCsv, isWorkbook, type EditorDocument } from '../../core/editor-document';
+import { isCsv, isWorkbook, sortFilterOwnerOf, type EditorDocument } from '../../core/editor-document';
 import { validateFilter } from '../../core/workbook/filter';
 import type { HistoryEntry } from '../../core/workbook/history';
 import { validateSort } from '../../core/workbook/sort';
@@ -30,6 +30,23 @@ const tables = new WeakMap<EditorDocument, object>();
 export function isTableAfterSave(doc: EditorDocument, before: EditorDocument): boolean {
   const table = tables.get(doc);
   return table !== undefined && table === tables.get(before);
+}
+
+/**
+ * What `tab` holds now of `doc`, which work or an open panel began with: `doc` itself, or the table one or more
+ * saves went on with from it. Null once the tab holds something else.
+ */
+export function currentTable({ doc: now }: Tab, doc: EditorDocument): EditorDocument | null {
+  return now === doc || isTableAfterSave(now, doc) ? now : null;
+}
+
+/** Tells, when asked later, whether the user still has the table, or the worksheet, before them that `tab` shows now. */
+export function shownFromNow(state: AppState, tab: Tab): () => boolean {
+  const { doc } = tab;
+  const owner = sortFilterOwnerOf(doc);
+  return () =>
+    state.activeTab === tab &&
+    (tab.doc === doc ? sortFilterOwnerOf(doc) === owner : currentTable(tab, doc) !== null);
 }
 
 /**

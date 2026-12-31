@@ -40,8 +40,9 @@ async function openEdited(
   });
   const state = new AppState();
   const commands = new Commands(state, ui, document);
-  const opened: OpenedFile = { name: 'members.csv', bytes, handle: disk?.handle ?? null, size: bytes.length };
-  await commands.openFiles([opened]);
+  const size = bytes.length;
+  const opened: OpenedFile = { name: 'members.csv', bytes, handle: disk?.handle ?? null, size };
+  await commands.openFiles([{ ...opened, ...(disk && { stamp: { lastModified: 0, size } }) }]);
   const tab = state.activeTab!;
   state.setReadOnly(tab, false);
   return { disk: disk ?? new Disk('none'), ui, state, commands, tab };
@@ -281,7 +282,7 @@ describe('what a change record says of its files', () => {
     const { disk, ui, state, commands, tab } = await openEdited(utf8('a,b\n1,2\n'), {
       chooseAfterFailedSave: vi.fn(async (failed) => {
         asked.push(failed);
-        return 'retry' as const;
+        return 'keep' as const;
       }),
       confirmChangedOnDisk: vi.fn(async () => 'cancel' as const),
     });
@@ -295,16 +296,55 @@ describe('what a change record says of its files', () => {
         name: 'members.csv',
         reason: 'differs',
         details: '',
-        original: 'unknown',
+        original: 'overwritten',
         next: ['retry'],
       },
     ]);
     expect(ui.offerChangeRecord).not.toHaveBeenCalled();
     expect(tab.doc.isDirty).toBe(true);
     expect(tab.lastSave).toMatchObject({ how: 'failed', why: { key: 'dialog.saveFailed.reason.differs' } });
-    // What is in the file now is not written over without a question.
+    // What is in the file now is not written over by a later save without a question.
+    expect(await commands.save(tab, KEEP_SAVE_OPTIONS)).toBe(false);
     expect(ui.confirmChangedOnDisk).toHaveBeenCalledExactlyOnceWith('members.csv');
     expect([disk.writes, disk.text]).toEqual([1, 'a,b\n1,9\n']);
+  });
+
+  it('is made once trying again wrote the file, which asks nothing more', async () => {
+    const { disk, ui, state, commands, tab } = await openEdited(utf8('a,b\n1,2\n'), {
+      chooseAfterFailedSave: vi.fn(async () => 'retry' as const),
+      confirmChangedOnDisk: vi.fn(async () => 'cancel' as const),
+    });
+    disk.afterWrite = () => {
+      disk.afterWrite = null;
+      disk.touch(utf8('a,b\n1,9\n'));
+    };
+    state.editCell(tab, 1, 1, '3');
+    await commands.run('file.reviewChanges');
+    expect(ui.chooseAfterFailedSave).toHaveBeenCalledOnce();
+    expect(ui.confirmChangedOnDisk).not.toHaveBeenCalled();
+    expect(offered(ui)).toEqual(['members.csv', 'members.change.html', 'checked']);
+    expect([disk.writes, disk.text]).toEqual([2, 'a,b\n1,3\n']);
+    const { page } = await writtenRecord(ui);
+    expect(recordJson(page).after.sha256).toBe(sha256(disk.bytes));
+  });
+
+  it('leaves a change made right after that check to be noticed by the next save', async () => {
+    const { disk, ui, state, commands, tab } = await openEdited(utf8('a,b\n1,2\n'), {
+      confirmChangedOnDisk: vi.fn(async () => 'cancel' as const),
+    });
+    disk.afterWrite = () => {
+      disk.afterLook = () => {
+        disk.afterLook = null;
+        disk.touch(utf8('from,elsewhere\n'));
+      };
+    };
+    state.editCell(tab, 1, 1, '3');
+    await commands.run('file.reviewChanges');
+    expect(offered(ui)).toEqual(['members.csv', 'members.change.html', 'checked']);
+    state.editCell(tab, 1, 1, '4');
+    expect(await commands.save(tab, KEEP_SAVE_OPTIONS)).toBe(false);
+    expect(ui.confirmChangedOnDisk).toHaveBeenCalledOnce();
+    expect(disk.text).toBe('from,elsewhere\n');
   });
 
   it('names the file that was picked when its own could not be written', async () => {

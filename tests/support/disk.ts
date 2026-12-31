@@ -17,13 +17,19 @@ export class Disk {
   isThere = true;
   /** What happens to the file right after a write, before the app can look at it. */
   afterWrite: (() => void) | null = null;
+  /** What happens to it right after the app looked at it. */
+  afterLook: (() => void) | null = null;
+  /** How many looks still show the file as it was before it last changed, as a slow disk may. */
+  lateLooks = 0;
   private changes = 0;
+  private earlier: Uint8Array;
 
   constructor(
     readonly name: string,
     bytes: Uint8Array = new Uint8Array(0),
   ) {
     this.bytes = bytes;
+    this.earlier = bytes;
   }
 
   get text(): string {
@@ -32,6 +38,7 @@ export class Disk {
 
   /** Another app writes `bytes`. */
   touch(bytes: Uint8Array): void {
+    this.earlier = this.bytes;
     this.bytes = bytes;
     this.changes += 1;
   }
@@ -44,8 +51,12 @@ export class Disk {
       if (!this.isThere) {
         throw new DOMException('It is gone.', 'NotFoundError');
       }
-      const bytes = this.bytes.slice();
-      const file = new File([bytes], this.name, { lastModified: this.changes });
+      const isLate = this.lateLooks > 0;
+      this.lateLooks -= isLate ? 1 : 0;
+      const bytes = (isLate ? this.earlier : this.bytes).slice();
+      const lastModified = this.changes - (isLate ? 1 : 0);
+      const file = new File([bytes], this.name, { lastModified });
+      this.afterLook?.();
       // jsdom's File has no way to read it.
       const arrayBuffer = async (): Promise<ArrayBufferLike> => {
         this.reads += 1;

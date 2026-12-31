@@ -16,11 +16,12 @@ export interface FailedSave extends WriteFailure {
   /** The file that could not be written. */
   name: string;
   /**
-   * The file that was to be overwritten, read again after the failure:
-   * `unchanged`, or `unknown` when it is not certain. Null when there was none,
-   * since the file was just picked, or the browser did not let one be picked.
+   * The file that was to be overwritten, looked at again after the failure:
+   * `unchanged`, `overwritten` when it was written but does not hold what it
+   * should, or `unknown` when it is not certain. Null when there was none, since
+   * the file was just picked, or the browser did not let one be picked.
    */
-  original: 'unchanged' | 'unknown' | null;
+  original: 'unchanged' | 'overwritten' | 'unknown' | null;
   /** What may help, the best first. A download and going on editing are always offered. */
   next: ReadonlyArray<'retry' | 'saveAs'>;
 }

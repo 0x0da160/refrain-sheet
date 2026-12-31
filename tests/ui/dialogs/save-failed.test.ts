@@ -59,6 +59,16 @@ describe('the dialog of a save that could not write its file', () => {
     }
   });
 
+  it('says what trying again does to a file that holds something else than was written', () => {
+    const { title, text } = open({ reason: 'size-differs', original: 'overwritten' });
+    expect(title).toBe('Could Not Overwrite "a.csv"');
+    expect(text).toContain(
+      'Your changes are still in this tab. Trying again replaces what the file holds now.',
+    );
+    // A key pressed by chance does not do it.
+    expect(document.activeElement?.textContent).toBe('Keep Editing');
+  });
+
   it('speaks of overwriting only when there was a file to overwrite', () => {
     expect(open({ original: 'unknown' }).title).toBe('Could Not Overwrite "a.csv"');
     document.querySelector('dialog')!.remove();

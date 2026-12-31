@@ -31,11 +31,17 @@ export function sameFileStamp(a: FileStamp, b: FileStamp): boolean {
   return a.lastModified === b.lastModified && a.size === b.size;
 }
 
+const stampOf = ({ lastModified, size }: File): FileStamp => ({ lastModified, size });
+
 /** The current stamp of `handle`'s file, or null when it cannot be read (deleted, permission). */
 export async function readFileStamp(handle: FileSystemFileHandle): Promise<FileStamp | null> {
+  const file = await fileNow(handle);
+  return file && stampOf(file);
+}
+
+async function fileNow(handle: FileSystemFileHandle): Promise<File | null> {
   try {
-    const file = await handle.getFile();
-    return { lastModified: file.lastModified, size: file.size };
+    return await handle.getFile();
   } catch {
     return null;
   }
@@ -49,11 +55,15 @@ type WriteFailureReason =
   | 'moved-or-deleted'
   | 'stopped-while-writing'
   | 'no-save-dialog'
+  | 'size-differs'
   | 'differs'
   | 'unknown';
 
 export interface WriteFailure {
-  /** `differs`: it was written, but holds something else when it is read again ({@link holdsBytes}). */
+  /**
+   * `size-differs` and `differs`: the browser wrote it, but it holds something
+   * else when it is looked at again ({@link checkWritten}).
+   */
   reason: WriteFailureReason;
   /** What the browser said, in its own words. */
   details: string;
@@ -286,13 +296,59 @@ export async function writeThrough(
   }
 }
 
-/** Whether the file of `handle` holds exactly `bytes`, or null when it cannot be read. */
-export async function holdsBytes(handle: FileSystemFileHandle, bytes: Uint8Array): Promise<boolean | null> {
-  try {
-    const file = await handle.getFile();
-    if (file.size !== bytes.length) {
-      return false;
+/** How often a file that has another size than was written is looked at again, and how long before each time. */
+const MORE_LOOKS = 2;
+const BEFORE_NEXT_LOOK_MS = 200;
+
+/** A file that was written, as it is now. */
+interface CheckedFile {
+  /** Null when it cannot be looked at. */
+  stamp: FileStamp | null;
+  /** Whether it was read, and holds exactly what was written. */
+  isRead: boolean;
+}
+
+/**
+ * Look at the file of `handle` once `bytes` were written to it. It must have
+ * their size, and hold them when it is read as well (`isReadBack`). A file that
+ * cannot be looked at counts as written, since the browser said so.
+ */
+export async function checkWritten(
+  handle: FileSystemFileHandle,
+  bytes: Uint8Array,
+  isReadBack: boolean,
+): Promise<CheckedFile | WriteFailure> {
+  const file = await fileOfSize(handle, bytes.length);
+  if (!file) {
+    return { stamp: null, isRead: false };
+  }
+  if (file.size !== bytes.length) {
+    return { reason: 'size-differs', details: '' };
+  }
+  const isSame = isReadBack ? await holdsBytes(file, bytes) : null;
+  return isSame === false
+    ? { reason: 'differs', details: '' }
+    : { stamp: stampOf(file), isRead: isSame === true };
+}
+
+/**
+ * The file of `handle`, or null when it cannot be looked at. One of another
+ * size than `size` is looked at again a little later: a save must not be said
+ * to have failed because a disk, such as one on a network, shows the new size late.
+ */
+async function fileOfSize(handle: FileSystemFileHandle, size: number): Promise<File | null> {
+  for (let looksLeft = MORE_LOOKS; ; looksLeft -= 1) {
+    const file = await fileNow(handle);
+    if (!file || file.size === size || looksLeft === 0) {
+      return file;
     }
+    await new Promise((resolve) => setTimeout(resolve, BEFORE_NEXT_LOOK_MS));
+  }
+}
+
+/** Whether `file` holds exactly `bytes`, or null when it cannot be read. */
+async function holdsBytes(file: File, bytes: Uint8Array): Promise<boolean | null> {
+  try {
     const held = new Uint8Array(await file.arrayBuffer());
     return held.length === bytes.length && held.every((byte, i) => byte === bytes[i]);
   } catch {

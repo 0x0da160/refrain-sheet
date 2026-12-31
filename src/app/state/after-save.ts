@@ -22,11 +22,22 @@ export function replaceDocument(state: AppState, tab: Tab, doc: EditorDocument):
   state.emit('doc');
 }
 
+/** What a table has in common with the one a save went on from it with (`isTableAfterSave`). */
+const tables = new WeakMap<EditorDocument, object>();
+
+/** Whether `doc` is what one or more saves went on with from `before`, so that it shows the same rows. */
+export function isTableAfterSave(doc: EditorDocument, before: EditorDocument): boolean {
+  const table = tables.get(doc);
+  return table !== undefined && table === tables.get(before);
+}
+
 /** Go on with the CSV-kind table `next`, which a save wrote; it shows the rows as they were, sorted and filtered. */
 export function goOnAfterSave(state: AppState, tab: Tab, next: SavedTable, rewrote: Tab['savedEdits']): void {
   if (isCsv(tab.doc)) {
     keepSortFilter(tab.doc, next.doc);
   }
+  const table = tables.get(tab.doc) ?? {};
+  tables.set(tab.doc, table).set(next.doc, table);
   tab.doc = next.doc;
   tab.savedEdits = rewrote;
   if (next.goesOn) {

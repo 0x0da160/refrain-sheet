@@ -262,12 +262,17 @@ describe('the version history', () => {
     expect(heard).toHaveBeenCalledTimes(2);
     state.editCell(tab, 0, 0, 'v3');
     expect(heard).toHaveBeenCalledTimes(2);
+    state.adoptSavedName(tab, 'saved-as.rsf');
+    expect(file.name()).toBe('saved-as.rsf');
+    expect(heard).toHaveBeenCalledTimes(3);
+    state.editCell(tab, 0, 0, 'v4');
+    expect(heard).toHaveBeenCalledTimes(3);
     state.closeTab(tab.id);
     expect(file.isGone()).toBe(true);
-    expect(heard).toHaveBeenCalledTimes(3);
+    expect(heard).toHaveBeenCalledTimes(4);
     stop();
     state.restoreTab(tab);
-    expect(heard).toHaveBeenCalledTimes(3);
+    expect(heard).toHaveBeenCalledTimes(4);
   });
 
   it.each([

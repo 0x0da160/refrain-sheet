@@ -28,6 +28,7 @@ import type { AppState, FormulaRefTarget, Tab } from '../../app/state';
 import type { Commands } from '../../app/commands';
 import { t } from '../../app/i18n';
 import type { CellRange } from '../../core/clipboard';
+import type { EditorDocument } from '../../core/editor-document';
 import type { FormulaRefRange } from '../../core/formula';
 import type { WrapMeasure } from '../../core/text-wrap';
 import type { ContextMenu } from '../context-menu';
@@ -154,7 +155,7 @@ export class GridCore {
   readonly metrics: GridMetrics;
   /** Nudges the viewport while a drag's pointer sits at the grid's edge. */
   readonly autoScroll: EdgeAutoScroller;
-  lastDoc: unknown = null;
+  lastDoc: EditorDocument | null = null;
   window: RenderWindow | null = null;
   /** An editor closed since the cells were last drawn. */
   editorClosed = false;

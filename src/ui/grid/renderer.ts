@@ -9,6 +9,7 @@
  * `this.core`.
  */
 import type { Tab } from '../../app/state';
+import { isTableAfterSave } from '../../app/state/after-save';
 import { unseenCols } from '../../app/state/hidden-lines';
 import { mergesOf } from '../../app/state/merged-cells';
 import { showsTypeColors } from '../../app/state/view-layers';
@@ -75,7 +76,12 @@ export class GridRenderer {
       // it (in place when the layout still matches the last grid shown).
       return;
     }
-    if (tab.doc !== this.core.lastDoc) {
+    const { lastDoc } = this.core;
+    if (lastDoc !== null && isTableAfterSave(tab.doc, lastDoc)) {
+      // The same rows go on after a save: the place in the sheet stays, and so
+      // does a cell that is being typed in.
+      this.core.lastDoc = tab.doc;
+    } else if (tab.doc !== lastDoc) {
       this.core.editing.closeEditor(false);
       this.core.pointer.closeContextMenu();
       this.core.element.scrollTop = 0;

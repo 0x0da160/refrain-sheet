@@ -341,7 +341,8 @@ export class AppState {
    * Adopt the file name the user chose when saving (the save picker's file
    * name, or the name typed for a Drive upload) as the tab's name, so the
    * tab label and later downloads follow the saved file.
-   * An empty name is ignored. Emits `tabs` only when the name changed.
+   * An empty name is ignored. The same file stays in front, so this emits `doc`
+   * and not `tabs`, which would drop what is being typed in a cell just now.
    */
   adoptSavedName(tab: Tab, name: string): void {
     if (!name || tab.name === name) {
@@ -351,7 +352,7 @@ export class AppState {
     if (isWorkbook(tab.doc)) {
       tab.doc.name = name;
     }
-    this.emit('tabs');
+    this.emit('doc');
   }
 
   // ----- Edits and undo/redo — see `EditingState` -----

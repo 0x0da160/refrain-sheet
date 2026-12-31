@@ -824,12 +824,16 @@ describe('saving and exporting RSF', () => {
     const restore = withSavePicker(vi.fn(async () => handle));
     try {
       const { state, commands, tab } = await converted('a,b\n1,2\n');
-      const events: string[] = [];
-      state.subscribe((event) => events.push(event));
+      const before = tab.name;
+      const events: Array<[string, string]> = [];
+      state.subscribe((event) => events.push([event, tab.name]));
       expect(await commands.save(tab, KEEP)).toBe(true);
       expect(tab.name).toBe('Budget 2026.rsf');
       expect(tab.doc.kind === 'rsf' && tab.doc.name).toBe('Budget 2026.rsf');
-      expect(events).toContain('tabs');
+      // Told as soon as it is known, so that the file tab shows it; not as `tabs`,
+      // which would drop what is being typed in a cell (tests/ui/shell/save-keeps-place.test.ts).
+      expect(events.find(([, name]) => name !== before)).toEqual(['doc', 'Budget 2026.rsf']);
+      expect(events.map(([event]) => event)).not.toContain('tabs');
     } finally {
       restore();
     }

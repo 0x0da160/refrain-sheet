@@ -169,13 +169,17 @@ function panelFileOf({ state }: CommandContext, tab: Tab, doc: RsfDocument): Pan
     isGone: () => tab.doc !== doc || !state.tabs.includes(tab),
     isProtected: () => tab.readOnly,
     unprotect: () => state.setReadOnly(tab, false),
-    onChange: (listener) =>
-      state.subscribe((event) => {
-        // An edit changes none of these; a file read again does.
-        if (event === 'tabs' || event === 'active' || (event === 'doc' && tab.doc !== doc)) {
+    onChange: (listener) => {
+      let { name } = tab;
+      return state.subscribe((event) => {
+        // An edit changes none of these; a file read again, or saved under another name, does.
+        const isChanged = tab.doc !== doc || tab.name !== name;
+        ({ name } = tab);
+        if (event === 'tabs' || event === 'active' || (event === 'doc' && isChanged)) {
           listener();
         }
-      }),
+      });
+    },
   };
 }
 

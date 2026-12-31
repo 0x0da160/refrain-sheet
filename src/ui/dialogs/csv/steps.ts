@@ -40,10 +40,11 @@ import { emptyState } from '../../components/empty-state';
 
 const number = (n: number): string => n.toLocaleString('en-US');
 
-const UNSAVABLE: Record<'range' | 'filtered' | 'fixedCells' | 'tooLarge', string> = {
+const UNSAVABLE: Record<'range' | 'filtered' | 'fixedCells' | 'columns' | 'tooLarge', string> = {
   range: 'csvSteps.save.unsavable.range',
   filtered: 'csvSteps.save.unsavable.filtered',
   fixedCells: 'csvSteps.save.unsavable.fixedCells',
+  columns: 'csvSteps.save.unsavable.columns',
   tooLarge: 'csvSteps.save.unsavable.tooLarge',
 };
 

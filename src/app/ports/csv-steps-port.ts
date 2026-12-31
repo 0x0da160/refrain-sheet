@@ -26,7 +26,7 @@ export interface CsvStepsSaveItem {
    * the rows a filter showed, only on the cells Fix Cells fixed, or it
    * names more than a steps file holds.
    */
-  unsavable: 'range' | 'filtered' | 'fixedCells' | 'tooLarge' | null;
+  unsavable: 'range' | 'filtered' | 'fixedCells' | 'columns' | 'tooLarge' | null;
 }
 
 /**

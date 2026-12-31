@@ -189,7 +189,7 @@ export class Commands {
       links,
       tables: new TableCommands(state, ui, ensureRsf),
       objects,
-      worksheets: new WorksheetCommands(state, ui, ensureRsf),
+      worksheets: new WorksheetCommands(state, ui, ensureRsf, () => this.gridActions),
       folders: new SheetFolderCommands(state, ui),
       pasteFill: new PasteFillCommands(
         state,

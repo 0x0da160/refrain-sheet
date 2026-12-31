@@ -27,35 +27,51 @@ export interface LoggedStep {
   /**
    * Why the step cannot be saved as it was done, or null: it ran on a
    * selected range, which means nothing in another file, on the rows a
-   * filter showed, which another file would not repeat, or only on the
-   * cells Fix Cells fixed, when on the whole column it would change others.
+   * filter showed, which another file would not repeat, only on the cells
+   * Fix Cells fixed, when on the whole column it would change others, or
+   * after columns were added or deleted, which another file still has as
+   * they were.
    */
-  unsavable: 'range' | 'filtered' | 'fixedCells' | null;
+  unsavable: 'range' | 'filtered' | 'fixedCells' | 'columns' | null;
 }
 
 /** The most steps kept per tab; the oldest go first. */
 const MAX_LOGGED = 200;
 
-const logs = new WeakMap<Tab, Array<{ entry: HistoryEntry; logged: LoggedStep }>>();
+/** What was done by a history entry: a step, or null when columns were added or deleted. */
+interface Logged {
+  entry: HistoryEntry;
+  logged: LoggedStep | null;
+}
+
+const logs = new WeakMap<Tab, Logged[]>();
+
+function add(tab: Tab, done: Logged): void {
+  const log = [...(logs.get(tab) ?? []), done];
+  const forgotten = log.splice(0, log.length - MAX_LOGGED);
+  // That the columns are other ones since then is not forgotten with the steps.
+  logs.set(tab, [...forgotten.filter(({ logged }) => logged === null).slice(-1), ...log]);
+}
 
 /** Note `logged`, done to `tab` by the history entry `entry`. */
 export function logStep(tab: Tab, entry: HistoryEntry, logged: LoggedStep): void {
-  let log = logs.get(tab);
-  if (!log) {
-    log = [];
-    logs.set(tab, log);
-  }
-  log.push({ entry, logged });
-  if (log.length > MAX_LOGGED) {
-    log.splice(0, log.length - MAX_LOGGED);
-  }
+  add(tab, { entry, logged });
+}
+
+/** Note that `entry` added or deleted columns of `tab`'s file: a step after it is about other columns than the file had. */
+export function logColumnChange(tab: Tab, entry: HistoryEntry): void {
+  add(tab, { entry, logged: null });
 }
 
 /** The steps done to `tab` and not undone, oldest first. */
 export function loggedSteps(tab: Tab): LoggedStep[] {
-  return (logs.get(tab) ?? [])
-    .filter(({ entry }) => !tab.history.isUndone(entry))
-    .map(({ logged }) => logged);
+  const done = (logs.get(tab) ?? []).filter(({ entry }) => !tab.history.isUndone(entry));
+  const changedAt = done.findIndex(({ logged }) => logged === null);
+  return done.flatMap(({ logged }, i) =>
+    logged
+      ? [changedAt >= 0 && i > changedAt ? { ...logged, unsavable: logged.unsavable ?? 'columns' } : logged]
+      : [],
+  );
 }
 
 /**

@@ -69,6 +69,7 @@ function noOpUiPort(): UiPort {
     chooseIndentation: async () => null,
     chooseNumbers: async () => null,
     chooseRemoveDuplicates: async () => null,
+    showUnsoundRows: async () => null,
     chooseCsvStepsToSave: async () => null,
     chooseCsvStepsToRun: async () => null,
     showCsvStepsResult: async () => false,

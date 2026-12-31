@@ -10,6 +10,7 @@ import { getLocale, t } from '../../app/i18n';
 import type { AppState, Tab } from '../../app/state';
 import { isJsonFormat, tableFormatOf } from '../../app/table-format';
 import { APP_VERSION_DISPLAY } from '../../app/version';
+import { addedColumnCount } from '../../core/csv/file-columns';
 import type { LosslessDocument } from '../../core/csv/lossless-document';
 import { isCsv, isWorkbook } from '../../core/editor-document';
 import type { RsfDocument } from '../../core/rsf/document';
@@ -132,17 +133,14 @@ function indentationRows(indentation: Indentation | null): DetailRow[] {
 
 function editRows(doc: LosslessDocument): DetailRow[] {
   const action = reviewEditsAction();
-  const rows: DetailRow[] = [];
-  if (doc.editCount > 0) {
-    rows.push([t('status.detail.edits'), count(doc.editCount), action]);
-  }
-  if (doc.deletedRowCount > 0) {
-    rows.push([t('status.detail.deletedRows'), count(doc.deletedRowCount), action]);
-  }
-  if (doc.restoredRowCount > 0) {
-    rows.push([t('status.detail.restoredRows'), count(doc.restoredRowCount), action]);
-  }
-  return rows;
+  const counts: Array<[key: string, n: number]> = [
+    ['status.detail.edits', doc.editCount],
+    ['status.detail.deletedRows', doc.deletedRowCount],
+    ['status.detail.restoredRows', doc.restoredRowCount],
+    ['csvChanges.addedColumns', addedColumnCount(doc.columns)],
+    ['csvChanges.deletedColumns', doc.columns?.deleted.length ?? 0],
+  ];
+  return counts.filter(([, n]) => n > 0).map(([key, n]) => [t(key), count(n), action]);
 }
 
 /** What is in the sheet shown: a text sheet's lines and characters, or a grid's cells and view. */

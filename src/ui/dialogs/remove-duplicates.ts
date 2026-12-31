@@ -16,6 +16,7 @@ import { t } from '../../app/i18n';
 import { Undo2 } from 'lucide';
 import { el } from '../dom';
 import { callout } from '../callout';
+import { columnName } from '../column-name';
 import { tFormatted } from '../formatted-text';
 import { formCheck, formSection } from './form-layout';
 import { dialogButton, helpDetails, openDialog } from './shared';
@@ -23,23 +24,10 @@ import { textButton } from '../components/button';
 
 const number = (n: number): string => n.toLocaleString('en-US');
 
-/** A heading longer than this shows its start and an ellipsis. */
-const HEADING_CHARS = 60;
-
 function checkbox(checked: boolean): HTMLInputElement {
   const box = el('input', { attrs: { type: 'checkbox' } });
   box.checked = checked;
   return box;
-}
-
-/** "A" or "A: name", the heading cut short when long. */
-function columnText(letter: string, heading: string, headerRow: boolean): string {
-  if (!headerRow || heading === '') {
-    return letter;
-  }
-  const chars = Array.from(heading);
-  const shown = chars.length > HEADING_CHARS ? `${chars.slice(0, HEADING_CHARS).join('')}…` : heading;
-  return t('removeDuplicates.column', { letter, heading: shown });
 }
 
 /** One checkbox per column (all checked), with buttons to check all or none; labels follow `headerRow`. */
@@ -57,7 +45,7 @@ function columnPicker(
   const labels = input.columns.map(() => el('span', { className: 'check-row-text' }));
   const relabel = (): void => {
     input.columns.forEach((column, i) => {
-      labels[i].textContent = columnText(column.letter, column.heading, headerRow.checked);
+      labels[i].textContent = headerRow.checked ? columnName(column) : column.letter;
     });
   };
   relabel();

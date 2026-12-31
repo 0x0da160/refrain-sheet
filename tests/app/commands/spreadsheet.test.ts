@@ -481,12 +481,12 @@ describe('row and column operations', () => {
     expect(ui.notify).toHaveBeenCalled();
   });
 
-  it('structural commands on a CSV tab require conversion first', async () => {
+  it('inserting rows on a CSV tab requires conversion first', async () => {
     const ui = stubUi({ confirmConvert: vi.fn(async () => false) });
     const { state, commands, tab } = setup('a,b\nc,d\n', ui);
     state.setSelection(tab, { row: 0, col: 0 }, null);
     await commands.run('sheet.insertRowBelow');
-    expect(ui.confirmConvert).toHaveBeenCalledWith('structure', 'data.csv');
+    expect(ui.confirmConvert).toHaveBeenCalledWith('insertRows', 'data.csv');
     expect(tab.doc.kind).toBe('csv');
     expect(tab.doc.rowCount).toBe(2);
   });
@@ -530,7 +530,7 @@ describe('row and column operations', () => {
     expect(state.selectedRange(tab)).toBeNull();
     expect(commands.isEnabled('sheet.addRow')).toBe(true);
     await commands.run('sheet.addRow');
-    expect(ui.confirmConvert).toHaveBeenCalledWith('structure', 'data.csv');
+    expect(ui.confirmConvert).toHaveBeenCalledWith('insertRows', 'data.csv');
     expect(tab.doc.kind).toBe('rsf');
     expect(tab.doc.rowCount).toBe(2);
     expect(tab.doc.columnCount).toBe(1);
@@ -637,18 +637,18 @@ describe('structural edits on a brand-new, unsaved CSV (#479)', () => {
     }
   });
 
-  it('a CSV tab that is not "never saved" is unaffected: it still requires explicit conversion', async () => {
+  it('a CSV tab that is not "never saved" is unaffected: inserting rows still requires explicit conversion', async () => {
     const ui = stubUi({ confirmConvert: vi.fn(async () => false) });
     const { state, commands, tab } = setup('a,b\n', ui);
     expect(tab.neverSaved).toBe(false);
     state.setSelection(tab, { row: 0, col: 0 }, null);
     await commands.run('sheet.insertRowBelow');
-    expect(ui.confirmConvert).toHaveBeenCalledWith('structure', 'data.csv');
+    expect(ui.confirmConvert).toHaveBeenCalledWith('insertRows', 'data.csv');
     expect(tab.doc.kind).toBe('csv');
     expect(tab.doc.rowCount).toBe(1);
   });
 
-  it('a real save ends the exception: further structural edits require conversion again', async () => {
+  it('a real save ends the exception: inserting rows requires conversion again', async () => {
     const ui = stubUi();
     const { state, commands } = setup('a\n', ui);
     const tab = commands.newCsvDocument();
@@ -672,7 +672,7 @@ describe('structural edits on a brand-new, unsaved CSV (#479)', () => {
     const savedName = tab.name;
     (ui.confirmConvert as ReturnType<typeof vi.fn>).mockClear();
     await commands.run('sheet.addRow');
-    expect(ui.confirmConvert).toHaveBeenCalledWith('structure', savedName);
+    expect(ui.confirmConvert).toHaveBeenCalledWith('insertRows', savedName);
   });
 });
 

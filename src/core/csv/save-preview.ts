@@ -5,11 +5,12 @@
  * the line endings and the bytes of the unedited cells stay as they are. It
  * reads the document and the save options only; nothing is saved here. The
  * rules mirror `serializeDocument` (`serializer.ts`): a save that keeps the
- * encoding copies every byte outside the edited cells and the deleted rows
- * (and, when asked, the row ends) from the original file; a new encoding
- * rewrites the whole file.
+ * encoding copies every byte outside the edited cells, the deleted rows and
+ * the columns that were added or deleted (and, when asked, the row ends)
+ * from the original file; a new encoding rewrites the whole file.
  */
 import { isUtf16, type EncodingId } from './encoding';
+import { addedColumnCount, type DeletedColumn } from './file-columns';
 import type { LosslessDocument } from './lossless-document';
 import type { SaveOptions } from './serializer';
 
@@ -36,6 +37,10 @@ export interface SaveEffect {
   deletedRows: number;
   /** Rows written back that the file does not have now: Undo brought them back from before the last save. */
   restoredRows: number;
+  /** Columns the file does not have now. */
+  addedColumns: number;
+  /** Columns left out of the file. */
+  deletedColumns: readonly DeletedColumn[];
   encoding: { from: EncodingId; to: EncodingId };
   /** Whether the file starts with a BOM, now and after the save. */
   bom: { from: boolean; to: boolean };
@@ -69,6 +74,8 @@ export function saveEffect(doc: LosslessDocument, options: SaveOptions): SaveEff
     editedCells: doc.editCount,
     deletedRows: doc.deletedRowCount,
     restoredRows: doc.restoredRowCount,
+    addedColumns: addedColumnCount(doc.columns),
+    deletedColumns: doc.columns?.deleted ?? [],
     encoding: { from: doc.encoding, to },
     bom: { from: bomFrom, to: bomTo },
     lineEndingsTo: changedLineEnding(doc, options.lineEnding),

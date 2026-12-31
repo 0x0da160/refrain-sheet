@@ -58,6 +58,7 @@ export function stubUi(overrides: Partial<UiPort> = {}): UiPort {
     chooseIndentation: vi.fn(async () => null),
     chooseNumbers: vi.fn(async () => null),
     chooseRemoveDuplicates: vi.fn(async () => null),
+    showUnsoundRows: vi.fn(async () => null),
     chooseCsvStepsToSave: vi.fn(async () => null),
     chooseCsvStepsToRun: vi.fn(async () => null),
     showCsvStepsResult: vi.fn(async () => false),

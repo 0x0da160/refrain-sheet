@@ -4,6 +4,7 @@ import type { TableCopyFormat } from '../../../core/clipboard';
 import { isCsv } from '../../../core/editor-document';
 import { t } from '../../i18n';
 import { localDateStamp } from '../../shortcuts';
+import { LARGE_OP_CELLS, withBusyIfLarge } from '../shared';
 import { workbookFormatting } from './format';
 import {
   hasCellSelection,
@@ -105,14 +106,21 @@ export const EDIT_COMMANDS = {
     run: ({ tab, state }) => tab?.selection && state.revertCell(tab, tab.selection.row, tab.selection.col),
   },
   'edit.revertAll': withTab(
-    (ctx, tab) => {
-      // Deleted rows come back too (knowledge/domains/csv-preservation-guarantee.md),
-      // which clears an active filter or sort.
-      const rows = isCsv(tab.doc) ? tab.doc.deletedRowCount : 0;
+    async (ctx, tab) => {
+      // Deleted rows and the file's own columns come back too
+      // (knowledge/domains/csv-preservation-guarantee.md), which clears an
+      // active filter or sort.
+      const [rows, columns] = isCsv(tab.doc)
+        ? [tab.doc.deletedRowCount, tab.doc.columns !== null]
+        : [0, false];
       const view = tab.doc.filter !== null || tab.doc.sort !== null;
-      if (!ctx.state.revertAll(tab)) return;
+      const large = columns && tab.doc.rowCount * tab.doc.columnCount > LARGE_OP_CELLS;
+      const isReverted = await withBusyIfLarge(large, ctx.ui, t('loading.revertAll'), () =>
+        ctx.state.revertAll(tab),
+      );
+      if (!isReverted) return;
       ctx.ui.notify(rows > 0 ? t('notify.revertedRows', { n: rows }) : t('notify.reverted'), 'info');
-      if (rows > 0 && view) ctx.ui.notify(t('notify.viewClearedByRestore'), 'info');
+      if ((rows > 0 || columns) && view) ctx.ui.notify(t('notify.viewClearedByRestore'), 'info');
     },
     (_, tab) => isCsv(tab.doc) && tab.doc.hasEdits,
   ),

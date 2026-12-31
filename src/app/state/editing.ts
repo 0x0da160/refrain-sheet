@@ -6,6 +6,7 @@
  * "Atomic history"), guarded by {@link WriteGuards} before anything is
  * applied, and a committed line break turns wrapping on inside the same entry.
  */
+import { LosslessDocument } from '../../core/csv/lossless-document';
 import { isCsv, isWorkbook } from '../../core/editor-document';
 import { enteredFormats } from '../../core/workbook/entered-format';
 import { filtersEqual } from '../../core/workbook/filter';
@@ -419,12 +420,23 @@ export class EditingState {
    * that Undo brought back from before the save go again, as one undoable step
    * (with any edits made in them before they were deleted). This
    * renumbers the rows below, so an active filter and sort are cleared, as a
-   * row deletion clears a sort.
+   * row deletion clears a sort. Once columns were added or deleted, the
+   * file is shown as it was read.
    */
   revertAll(tab: Tab): boolean {
     const doc = tab.doc;
     if (!isCsv(doc)) {
       return false;
+    }
+    if (doc.columns !== null) {
+      doc.sort = null; // Undo brings the filter back but, as in a workbook, not the sort
+      const { bytes: file, encoding, delimiter } = doc;
+      const after = LosslessDocument.fromBytes(file, { encoding, delimiter });
+      const colWidths = { before: tab.colWidths.slice(), after: [] };
+      return this.pushEntry(tab, {
+        label: 'history.revertAll',
+        ops: [{ type: 'csvStructure', before: doc, after, colWidths }],
+      });
     }
     const revertEdits = (): CellChange[] =>
       doc.listEdits().map(({ row, col, value }) => ({ row, col, before: value, after: null }));

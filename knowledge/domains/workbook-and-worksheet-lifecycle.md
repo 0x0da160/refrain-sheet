@@ -184,8 +184,9 @@ source `.csv` is never modified:
   rows/columns, or filling. After a confirmation, the current tab is
   converted in place: renamed to `.rsf` and detached from the original file,
   on this device or on Google Drive, so the source `.csv` can never be
-  silently overwritten. The spreadsheet is in no file yet, so the tab counts
-  as unsaved at once, whatever becomes of the edit it was converted for.
+  silently overwritten. A save under way ends first, and one asked for
+  meanwhile saves the spreadsheet. The spreadsheet is in no file yet, so the tab
+  counts as unsaved at once, whatever becomes of the edit it was converted for.
 
 Converting is always a **lossy** move from the byte-preserving CSV model to
 the spreadsheet values-only model — never a byte-identical copy — as

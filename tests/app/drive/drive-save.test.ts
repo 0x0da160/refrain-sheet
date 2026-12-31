@@ -167,6 +167,19 @@ describe('saving to Google Drive', () => {
     expect([tab.drive, tab.doc.isDirty]).toEqual([{ fileId: 'new-1', name: 'a.rsf' }, false]);
   });
 
+  it('leaves a CSV file as it is when its tab becomes an RSF spreadsheet during the upload', async () => {
+    const { state, commands, tab, uploads } = await open();
+    tab.drive = { fileId: 'd1', name: 'a.csv' };
+    state.editCell(tab, 0, 0, 'first');
+    const saving = commands.save(tab, KEEP_SAVE_OPTIONS);
+    await uploading();
+    const converting = commands.commitCellEdit(tab, 0, 1, '=1+1');
+    finishUpload();
+    expect([await saving, await converting]).toEqual([true, true]);
+    expect([tab.name, tab.drive, tab.doc.getValue(0, 0)]).toEqual(['a.rsf', null, 'first']);
+    expect(uploads.map(({ name }) => name)).toEqual(['a.csv']);
+  });
+
   it('makes a new .rsf file of a text file with a second worksheet, and leaves the text file', async () => {
     const promptDriveName = vi.fn<UiPort['promptDriveName']>();
     const { state, commands, tab, uploads } = await open('a.md', '# a\n', { promptDriveName });

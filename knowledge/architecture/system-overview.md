@@ -77,7 +77,9 @@ places take the second as the press already made:
   second half of a double click does not press what the first one put under the
   pointer, and a held key repeats only the commands that go one step further.
 - **A save** (`src/app/commands/one-save.ts`): one at a time for each tab. A
-  file changed while it is written stays unsaved.
+  file changed while it is written stays unsaved. What puts another document in
+  the tab, a conversion or reading the file again, takes turns with its saves
+  (`betweenSaves`), so no save gives the new document the file of the old one.
 
 ## Data flow and document kinds
 

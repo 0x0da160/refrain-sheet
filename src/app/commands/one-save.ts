@@ -1,11 +1,15 @@
 // SPDX-License-Identifier: MIT
 /**
  * Saving a tab takes time, on Google Drive most of all, and the tab can be
- * used meanwhile. So a tab has one save under way at most, and what is typed
- * while its file is written is not taken for saved.
+ * used meanwhile. So a tab has one save under way at most, what is typed
+ * while its file is written is not taken for saved, and what puts another
+ * document in the tab takes turns with its saves.
  */
 import type { EditorDocument } from '../../core/editor-document';
+import { t } from '../i18n';
+import type { NotifyPort } from '../ports/ui-port';
 import type { Tab } from '../state';
+import { withBusy } from './shared';
 
 /**
  * What became of a save: `saved`; `edited` when the file was written but the
@@ -27,7 +31,8 @@ export function unchangedFromNow(tab: Tab): () => boolean {
 type SaveKind = 'save' | 'withOptions' | 'encrypt' | 'driveCopy';
 
 interface SaveUnderWay {
-  kind: SaveKind;
+  /** Null for what a save only waits for ({@link betweenSaves}). */
+  kind: SaveKind | null;
   saved: Promise<boolean>;
   isUnchanged: () => boolean;
 }
@@ -65,6 +70,36 @@ export async function oneSave(tab: Tab, kind: SaveKind, save: () => Promise<bool
   underWay.set(tab, { kind, saved, isUnchanged });
   try {
     return await saved;
+  } finally {
+    underWay.delete(tab);
+  }
+}
+
+/**
+ * Runs `work` between two saves of `tab`: once the one under way has ended,
+ * and with the next one waiting for it. For what takes the tab's file away
+ * from it, or reads that file again. A save that ended only after a table
+ * became a spreadsheet would give the tab the CSV file back, for the next
+ * save to write a spreadsheet into, and a file read again before it was
+ * written would be shown as it was. Ask before it, not in `work`, whether the
+ * tab's changes may go: a save asked for while that question is open is meant
+ * to keep them.
+ */
+export async function betweenSaves<T>(ui: NotifyPort, tab: Tab, work: () => Promise<T>): Promise<T> {
+  while (underWay.has(tab)) {
+    await withBusy(ui, t('loading.savingRsf', { name: tab.name }), () =>
+      underWay.get(tab)?.saved.catch(() => false),
+    );
+  }
+  // Nothing is awaited before `work` begins, so no save can begin first.
+  const done = work();
+  const saved = done.then(
+    () => false,
+    () => false,
+  );
+  underWay.set(tab, { kind: null, saved, isUnchanged: () => false });
+  try {
+    return await done;
   } finally {
     underWay.delete(tab);
   }

@@ -18,8 +18,8 @@ import type { AppState, CatalogText, Tab } from '../state';
 import type { SaveResult } from './one-save';
 import type { Written } from './write-file';
 
-/** Where the bytes of a save went. */
-export type SavedTo = Written | { mode: 'drive'; file: { fileId: string; name: string } };
+/** Where the bytes of a save went. `isChecked`: the file is known to hold exactly these bytes. */
+export type SavedTo = Written | { mode: 'drive'; file: { fileId: string; name: string }; isChecked: boolean };
 
 /** What a save wrote, and how its tab goes on with it. */
 export interface SavedContent {
@@ -38,6 +38,11 @@ export interface SavedContent {
   goOnEdited?: () => (() => void) | null;
   /** The cells some of whose characters were written as references, which the user is told. */
   replaced?: NcrCellReport[];
+  /**
+   * Told where the bytes went, before the tab goes on with them. For a change record, which says what the file
+   * holds: with it, a file is read again once it is written.
+   */
+  onWritten?: (to: SavedTo) => void;
 }
 
 export interface SettleDeps {
@@ -55,7 +60,7 @@ export async function settleSave(
   { state, ui }: SettleDeps,
   tab: Tab,
   to: SavedTo,
-  { bytes, isUnchanged, goOn, goOnEdited, replaced = [] }: SavedContent,
+  { bytes, isUnchanged, goOn, goOnEdited, replaced = [], onWritten }: SavedContent,
 ): Promise<SaveResult> {
   const isDownload = to.mode === 'download';
   // The file the tab is saved to, if it has one, is as it was, whatever made this save a download.
@@ -64,6 +69,7 @@ export async function settleSave(
     tab.fileSize = bytes.length;
   }
   tab.lastSave = { at: Date.now(), how: isDownload ? 'downloaded' : 'written' };
+  onWritten?.(to);
   const isPicked = to.mode === 'overwrite' && to.handle !== tab.handle;
   if (to.mode === 'overwrite') {
     await followFile(state, tab, to.handle);

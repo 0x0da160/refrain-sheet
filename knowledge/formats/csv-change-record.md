@@ -1,11 +1,12 @@
 ---
 type: format-concept
 title: CSV change record
-description: The .change.html file that lists what one save changed in a CSV file and holds the SHA-256 of the file before and after, how it is locked down, and what it does not prove.
+description: The .change.html file that lists what one save changed in a CSV file and holds the SHA-256 of the file before and after, what these are worked out from, how it is locked down, and what it does not prove.
 sources:
   - resource: ../../src/core/csv/change-record.ts
   - resource: ../../src/core/csv/change-record-html.ts
   - resource: ../../src/core/csv/change-record-page.ts
+  - resource: ../../src/app/commands/change-record.ts
 status: stable
 ---
 
@@ -24,14 +25,17 @@ the file before or the file after.
    dropped files.
 2. **What it holds:** the file's name, when the record was made, the app's version;
    for the file before and after, its SHA-256, size, encoding, BOM, line endings and
-   number of rows; each edited cell (row, column, heading, value before and after);
-   each deleted row; the steps run since the file was opened; the Check Import
-   result, when the panel showed one for the file as saved; and an optional note.
+   number of rows, and what these were worked out from (decision 11); each edited
+   cell (row, column, heading, value before and after); each deleted row; the steps
+   run since the file was opened; the Check Import result, when the panel showed one
+   for the file as saved; and an optional note.
 3. **Made only with the save it describes.** **Save and Make Change Record…** saves
-   as File > Save does and then writes the record. The "before" hash is of the
-   bytes as opened or last saved, the "after" hash of the bytes the save wrote, so
-   "after" always names a file on disk. Not for a file never saved, and not for RSF
-   workbooks.
+   as File > Save does and then writes the record. The changes, the "before" hash
+   and the "after" hash all come from what that save wrote, which it hands over, and
+   not from the tab, which can be edited or saved again before the record is ready.
+   A save already under way is waited for. When it saved all the changes, there is
+   nothing left to record, and the app says so. Not for a file never saved, and not
+   for RSF workbooks.
 4. **Dropped files are checked with the browser's WebCrypto**
    (`crypto.subtle.digest`) and read only in the page. Without `crypto.subtle` the
    record says so and shows the hashes to compare by hand.
@@ -56,3 +60,19 @@ the file before or the file after.
    2,000 characters, and 20 MB.
 10. **Not done:** signatures, sending a record anywhere, and records for RSF
     workbooks or for two files not edited in the app (Data > Compare covers that).
+11. **It says what each hash was worked out from.** The app knows what it wrote, not
+    always what the file holds, so the first row of the files table says which it is:
+    - _The saved file, found to hold what was written_: the file was read again after
+      the save, and every byte is the same. On Google Drive, the SHA-256 that Drive
+      gives for the uploaded file is the same.
+    - _What was written to the file_: the file could not be read again, or Drive gave
+      no hash.
+    - _What was given to the browser to download_: only the browser knows whether it
+      was saved. The dialog tells how to check the downloaded file with the record.
+      When the last save before this one was a download, the file "before" is such
+      content too.
+
+    A file that holds something else when it is read again is a save that failed: the
+    app asks what to do next, the changes stay unsaved, and no record is made. Only a
+    save for a record reads the file again, since that takes time with a large one.
+    These rows are in the page only; the JSON (version 1) has no key for them.

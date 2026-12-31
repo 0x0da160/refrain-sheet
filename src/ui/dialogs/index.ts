@@ -264,8 +264,8 @@ export class Dialogs {
   }
 
   /** Save and Make Change Record… (`change-record.ts`): the saved file's record, ready to save. */
-  offerChangeRecord(name: string, record: string, write: () => Promise<string | null>): Promise<void> {
-    return offerChangeRecord(name, record, write);
+  offerChangeRecord(...args: Parameters<typeof offerChangeRecord>): Promise<void> {
+    return offerChangeRecord(...args);
   }
 
   confirmUnrepresentable(

@@ -18,6 +18,8 @@ export interface DriveFileMeta {
   id: string;
   name: string;
   mimeType?: string;
+  /** The SHA-256 hash of what an uploaded file holds, 64 hexadecimal digits, when Drive gives it. */
+  sha256Checksum?: string;
 }
 
 /** The access token was rejected; the caller should re-authorize and retry. */
@@ -123,7 +125,7 @@ function uploadUrl(options: UploadOptions, uploadType: string): string {
   const base = options.fileId
     ? `${DRIVE_UPLOAD_ENDPOINT}/${encodeURIComponent(options.fileId)}`
     : DRIVE_UPLOAD_ENDPOINT;
-  return `${base}?uploadType=${uploadType}&fields=id,name,mimeType`;
+  return `${base}?uploadType=${uploadType}&fields=id,name,mimeType,sha256Checksum`;
 }
 
 async function uploadMultipart(options: UploadOptions, token: string): Promise<DriveFileMeta> {

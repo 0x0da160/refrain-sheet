@@ -87,7 +87,7 @@ export function createUiPort({
     chooseSaveOptions: (tab, note) => dialogs.chooseSaveOptions(tab, note),
     reviewCsvChanges: (tab, exportList) => dialogs.reviewCsvChanges(tab, exportList),
     askChangeRecord: (name) => dialogs.askChangeRecord(name),
-    offerChangeRecord: (name, record, write) => dialogs.offerChangeRecord(name, record, write),
+    offerChangeRecord: (name, record, after, write) => dialogs.offerChangeRecord(name, record, after, write),
     importCheckSummary: (tab) => importCheckPanel().summaryFor(tab),
     promptDriveName: (suggested) => dialogs.promptDriveName(suggested),
     promptFilePassword: (name, refused) => dialogs.promptFilePassword(name, refused),

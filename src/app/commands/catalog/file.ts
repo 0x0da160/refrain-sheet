@@ -2,7 +2,7 @@
 /** File and Google Drive commands (`file.*`, `drive.*`). */
 import { isCsv, isWorkbook } from '../../../core/editor-document';
 import { KEEP_SAVE_OPTIONS } from '../../../core/csv/serializer';
-import { makeChangeRecord } from '../change-record';
+import { makeChangeRecord, type ChangeRecordDeps } from '../change-record';
 import { exportChangeList } from '../csv/change-export';
 import { hasNothingNewToSave } from '../one-save';
 import { fileSystemAccessAvailable, pickFiles } from '../../file-access';
@@ -86,7 +86,8 @@ export const FILE_COMMANDS = {
       if (choice.kind === 'save') {
         await ctx.commands.save(tab, KEEP_SAVE_OPTIONS);
       } else if (choice.kind === 'record') {
-        const save = (saving: typeof tab): Promise<boolean> => ctx.commands.save(saving, KEEP_SAVE_OPTIONS);
+        const save: ChangeRecordDeps['save'] = (saving, onSaved) =>
+          ctx.commands.save(saving, KEEP_SAVE_OPTIONS, onSaved);
         await makeChangeRecord({ ui: ctx.ui, dom: ctx.dom, save }, tab);
       } else {
         ctx.commands.gridActions?.goToCell(choice.row, choice.col);

@@ -52,6 +52,7 @@ import type { FlashFillPreview } from './fill';
 import { type PastedCells, PasteFillCommands } from './paste-fill';
 import { RangeOpsCommands, type ReplaceAllReport } from './range-ops';
 import { isGridSurface, LARGE_OP_CELLS, waitsForEditing } from './shared';
+import type { OnTableSaved } from './table-encoding';
 import type { ColumnMenuInput, ConvertReason, RecentFileChoice, UiPort } from '../ports/ui-port';
 import type { MarkdownEditorPort } from '../ports/markdown-port';
 import type { DataSheetKind, SourceSheetPort, TextLinesPort } from '../ports/source-port';
@@ -387,13 +388,13 @@ export class Commands {
    * the originally loaded bytes verbatim; with edits, only edited field
    * ranges are reserialized. RSF: the document is saved in the versioned
    * .rsf JSON format (never silently into the original .csv).
-   * Returns true when the file was actually saved.
+   * Returns true when the file was actually saved. `onSaved` is for a change record of a table.
    */
-  async save(tab: Tab, options: SaveOptions): Promise<boolean> {
+  async save(tab: Tab, options: SaveOptions, onSaved?: OnTableSaved): Promise<boolean> {
     if (tab.drive && this.parts.drive?.available()) {
-      return this.parts.drive.save(tab);
+      return this.parts.drive.save(tab, onSaved);
     }
-    return this.parts.fileIo.save(tab, options);
+    return this.parts.fileIo.save(tab, options, onSaved);
   }
 
   /** Explicit, confirmed lossy CSV export of an RSF document. */

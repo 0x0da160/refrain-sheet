@@ -9,6 +9,7 @@
 import {
   downloadBytes,
   failureOf,
+  holdsBytes,
   isWritable,
   pickerRefusal,
   readFileStamp,
@@ -44,6 +45,8 @@ interface FileToWrite {
   bytes: Uint8Array;
   /** What the file is, which the words of the question depend on. */
   of: FailedSave['of'];
+  /** Whether the file is read again once it is written: one that then holds something else was not written. */
+  isReadBack?: boolean;
   /** Looks at the file again before another try; null when it must be left as it is. */
   recheck?: (to: WriteTarget) => Promise<WriteTarget | null>;
   /** Told of every write that failed, before the user is asked about it. */
@@ -52,7 +55,8 @@ interface FileToWrite {
 
 /** Where the bytes went. */
 export type Written =
-  | { mode: 'overwrite'; name: string; handle: FileSystemFileHandle }
+  /** `isChecked`: the file was read again, and holds exactly these bytes. */
+  | { mode: 'overwrite'; name: string; handle: FileSystemFileHandle; isChecked: boolean }
   /** Handed to the browser. `isInstead`: in the place of a file that could not be written. */
   | { mode: 'download'; name: string; isInstead: boolean };
 
@@ -112,7 +116,14 @@ async function writeOnce(
   if (!isWritable(handle)) {
     return startDownload(dom, file, false);
   }
-  return (await writeThrough(handle, file.bytes)) ?? { mode: 'overwrite', name: handle.name, handle };
+  const failure = await writeThrough(handle, file.bytes);
+  if (failure) {
+    return failure;
+  }
+  const isSame = file.isReadBack ? await holdsBytes(handle, file.bytes) : null;
+  return isSame === false
+    ? { reason: 'differs', details: '' }
+    : { mode: 'overwrite', name: handle.name, handle, isChecked: isSame === true };
 }
 
 function startDownload(

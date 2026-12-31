@@ -10,9 +10,13 @@ import { vi } from 'vitest';
 export class Disk {
   bytes: Uint8Array;
   writes = 0;
+  /** How many times what it holds was read, which a look at its size and time is not. */
+  reads = 0;
   errors: unknown[] = [];
   /** Whether the file can still be looked at. */
   isThere = true;
+  /** What happens to the file right after a write, before the app can look at it. */
+  afterWrite: (() => void) | null = null;
   private changes = 0;
 
   constructor(
@@ -40,7 +44,14 @@ export class Disk {
       if (!this.isThere) {
         throw new DOMException('It is gone.', 'NotFoundError');
       }
-      return new File([this.bytes.slice()], this.name, { lastModified: this.changes });
+      const bytes = this.bytes.slice();
+      const file = new File([bytes], this.name, { lastModified: this.changes });
+      // jsdom's File has no way to read it.
+      const arrayBuffer = async (): Promise<ArrayBufferLike> => {
+        this.reads += 1;
+        return bytes.buffer;
+      };
+      return Object.assign(file, { arrayBuffer });
     },
     createWritable: async () => ({
       write: async (data: Uint8Array) => {
@@ -49,6 +60,7 @@ export class Disk {
         }
         this.touch(data.slice());
         this.writes += 1;
+        this.afterWrite?.();
       },
       close: async () => undefined,
     }),

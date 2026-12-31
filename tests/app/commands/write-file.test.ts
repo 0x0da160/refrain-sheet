@@ -173,7 +173,7 @@ const FILES: FileMade[] = [
       await editedCsv(app);
       ui.reviewCsvChanges = async () => ({ kind: 'record' });
       ui.askChangeRecord = async () => ({ note: '', values: true, headingRow: true });
-      ui.offerChangeRecord = async (_name, _record, write) => {
+      ui.offerChangeRecord = async (_name, _record, _after, write) => {
         const said = await write();
         if (said !== null) ui.notify(said, 'info');
       };
@@ -291,7 +291,8 @@ describe('a file the app makes', () => {
     picked.errors = [refusal('AbortError'), refusal('QuotaExceededError')];
     const dialog = withSaveDialog(picked);
     const app = appThatAnswers(['retry', 'retry']);
-    expect(await writeIt(app)).toEqual({ mode: 'overwrite', name: 'for Ann.csv', handle: picked.handle });
+    const { handle } = picked;
+    expect(await writeIt(app)).toEqual({ mode: 'overwrite', name: 'for Ann.csv', handle, isChecked: false });
     expect(app.asked.map(({ reason }) => reason)).toEqual(['stopped-while-writing', 'no-space']);
     expect(picked.text).toBe('1\n');
     expect(dialog).toHaveBeenCalledOnce();

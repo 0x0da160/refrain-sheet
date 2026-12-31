@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: MIT
 /** File and Google Drive commands (`file.*`, `drive.*`). */
-import { isCsv, isWorkbook } from '../../../core/editor-document';
+import { isCsv } from '../../../core/editor-document';
 import { KEEP_SAVE_OPTIONS } from '../../../core/csv/serializer';
 import { makeChangeRecord, type ChangeRecordDeps } from '../change-record';
 import { exportChangeList } from '../csv/change-export';
 import { hasNothingNewToSave } from '../one-save';
+import { canEncrypt } from '../rsf-io';
 import { fileSystemAccessAvailable } from '../../file-access';
 import { printAreaToText } from '../../../core/workbook/print-area';
 import { t } from '../../i18n';
@@ -55,16 +56,16 @@ export const FILE_COMMANDS = {
   ),
   'file.toggleProtect': withTab((ctx, tab) => ctx.state.setReadOnly(tab, !tab.readOnly)),
   // Turns encryption on with a new password, then saves the file encrypted. A Drive file uploads encrypted.
-  'file.encrypt': oncePerPress(
-    withTab(
+  'file.encrypt': oncePerPress({
+    ...withTab(
       (ctx, tab) =>
         tab.drive && ctx.parts.drive?.available()
           ? ctx.parts.drive.encryptAndSave(tab)
           : ctx.parts.fileIo.encryptAndSave(tab),
-      // An .rsf file that is not encrypted yet; an encrypted file stays encrypted.
-      (_, tab) => isWorkbook(tab.doc) && !tab.encryption && !tab.xlsx,
+      (_, tab) => canEncrypt(tab),
     ),
-  ),
+    disabledReason: ({ tab }) => (tab && !tab.encryption ? t('menu.file.encryptTooltip') : null),
+  }),
   'file.save': {
     ...withTab((ctx, tab) => ctx.commands.save(tab, KEEP_SAVE_OPTIONS)),
     // What was typed since the last press is saved, however soon the next one comes.

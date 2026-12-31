@@ -26,6 +26,7 @@
   "menu.file.compareSavedTooltip": "未保存の変更があるテキスト・Markdown・JSON・YAMLのファイルで使えます。",
   "menu.file.protectBook": "ファイルを保護",
   "menu.file.encrypt": "パスワードで暗号化…",
+  "menu.file.encryptTooltip": "スプレッドシート（.rsf）のファイルだけで使えます。",
   "menu.file.unprotectBook": "ファイルの保護を解除",
   "menu.file.save": "保存",
   "menu.file.saveOptions": "オプションを指定して保存…",

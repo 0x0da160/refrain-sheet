@@ -26,6 +26,7 @@
   "menu.file.compareSavedTooltip": "For a text, Markdown, JSON or YAML file with unsaved changes.",
   "menu.file.protectBook": "Protect File",
   "menu.file.encrypt": "Encrypt with Password…",
+  "menu.file.encryptTooltip": "For spreadsheet (.rsf) files only.",
   "menu.file.unprotectBook": "Unprotect File",
   "menu.file.save": "Save",
   "menu.file.saveOptions": "Save with Options…",

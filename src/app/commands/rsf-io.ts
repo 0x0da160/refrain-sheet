@@ -34,6 +34,15 @@ export interface LoadedRsf {
 }
 
 /**
+ * Whether the file of `tab` can be encrypted: a spreadsheet saved as .rsf that
+ * is not encrypted yet (an encrypted one stays encrypted). A file of any other
+ * kind has no encrypted form.
+ */
+export function canEncrypt(tab: Tab): boolean {
+  return isWorkbook(tab.doc) && tab.textFile === null && !tab.xlsx && !tab.encryption;
+}
+
+/**
  * Serialize + compress a tab's RSF document behind the busy indicator and return
  * the finished bytes, or null when the encode was cancelled (the tab changed
  * while yielding, or the person kept the versions it would drop). Split out so a

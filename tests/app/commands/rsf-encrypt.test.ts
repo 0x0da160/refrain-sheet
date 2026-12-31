@@ -12,7 +12,6 @@ import { AppState } from '../../../src/app/state';
 import { Commands, type UiPort } from '../../../src/app/commands';
 import { setLocale, t } from '../../../src/app/i18n';
 import { initCsvEngine } from '../../../src/core/csv/engine';
-import { isWorkbook } from '../../../src/core/editor-document';
 import { RsfDocument } from '../../../src/core/rsf/document';
 import { openEncryptedRsf } from '../../../src/core/rsf/encrypted-file';
 import { defaultRsfEncryptionDeps, isRsfEncryptedContainer } from '../../../src/core/rsf/encryption';
@@ -201,11 +200,32 @@ describe('encrypting an open .rsf file', () => {
     expect(written).toHaveLength(0);
   });
 
-  it('is not offered for a CSV tab', async () => {
-    const ui = spyUi();
+  it.each([
+    ['data.csv', 'a,b\n1,2\n'],
+    ['notes.md', '# Notes\n'],
+    ['notes.txt', 'Notes\n'],
+    ['data.json', '{"a": 1}\n'],
+    ['data.yaml', 'a: 1\n'],
+  ])('is not offered for %s, and says it is for spreadsheets', async (name, text) => {
+    const written: Uint8Array[] = [];
+    const current = { bytes: new TextEncoder().encode(text) };
+    const promptNewRsfPassword = vi.fn(async () => PASSWORD);
+    const ui = spyUi({ promptNewRsfPassword });
     const { state, commands } = setup(ui);
-    await commands.openFiles([openedFile('data.csv', new TextEncoder().encode('a,b\n1,2\n'))]);
-    expect(state.activeTab && isWorkbook(state.activeTab.doc)).toBe(false);
+    await commands.openFiles([openedFile(name, current.bytes, fileHandle(current, written))]);
+    expect(state.activeTab!.name).toBe(name);
     expect(commands.isEnabled('file.encrypt')).toBe(false);
+    expect(commands.disabledReason('file.encrypt')).toBe(t('menu.file.encryptTooltip'));
+    await commands.run('file.encrypt');
+    expect(promptNewRsfPassword).not.toHaveBeenCalled();
+    expect(written).toHaveLength(0);
+    expect(state.activeTab!.name).toBe(name);
+    expect(state.activeTab!.encryption ?? null).toBeNull();
+  });
+
+  it('is offered for a new spreadsheet', () => {
+    const { commands } = setup(spyUi());
+    commands.newDocument();
+    expect(commands.isEnabled('file.encrypt')).toBe(true);
   });
 });

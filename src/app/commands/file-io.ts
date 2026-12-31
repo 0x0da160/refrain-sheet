@@ -25,7 +25,7 @@ import { FileExporting } from './file-export';
 import { encodeTable, type EncodedTable, type OnTableSaved } from './table-encoding';
 import { readUnchanged } from './long-read';
 import { betweenSaves, oneSave, unchangedFromNow, type SaveResult } from './one-save';
-import { encodeRsfTabBytes, promptAndStartEncryption } from './rsf-io';
+import { canEncrypt, encodeRsfTabBytes, promptAndStartEncryption } from './rsf-io';
 import { saveAsRsf } from './save-as-rsf';
 import { typingPaused, watchTyping } from './typing-pause';
 import { saveTarget, writeTabFile } from './save-file';
@@ -323,7 +323,7 @@ export class FileIoCommands {
     return oneSave(
       tab,
       'encrypt',
-      async () => !tab.encryption && (await this.saveRsf(tab, true)) === 'saved',
+      async () => canEncrypt(tab) && (await this.saveRsf(tab, true)) === 'saved',
     );
   }
 

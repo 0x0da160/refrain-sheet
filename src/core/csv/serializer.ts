@@ -74,11 +74,13 @@ const LINE_ENDING_BYTES = {
   cr: new Uint8Array([0x0d]),
 } as const;
 
-function needsQuoting(value: string, delimiter: DelimiterId): boolean {
+/** Whether `value` can only be written between quotes. */
+export function needsQuoting(value: string, delimiter: DelimiterId): boolean {
   return value.includes(delimiter) || value.includes('"') || value.includes('\r') || value.includes('\n');
 }
 
-function escapeQuotes(value: string): string {
+/** `value` as it stands between quotes. */
+export function escapeQuotes(value: string): string {
   return value.replace(/"/g, '""');
 }
 

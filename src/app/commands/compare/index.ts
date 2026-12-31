@@ -47,7 +47,7 @@ export class CompareCommands {
     private readonly ui: UiPort,
     private readonly dom: Document,
     private readonly fileIo: FileIoCommands,
-    /** The grid, which shows the row of a change in its file. */
+    /** The grid, which shows the row of a change in its file, and takes what is typed before the comparison is shown. */
     private readonly grid: () => GridActionsPort | null,
   ) {}
 
@@ -211,6 +211,7 @@ export class CompareCommands {
       this.ui.notify(t('notify.compareTableAndText', names), 'warn');
       return false;
     }
+    this.grid()?.commitTyping(); // reading the files may have taken a while
     this.state.comparisons.open(left, right);
     return true;
   }

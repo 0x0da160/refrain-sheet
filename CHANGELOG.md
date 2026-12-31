@@ -194,6 +194,12 @@ really is internal, rather than inventing an entry to satisfy it.
     - ja: 「前を検索」で先頭の一致箇所から末尾に移ったときは、「末尾に移りました」と表示します。以前は「先頭に戻りました」と表示していました。
   - In a text, Find Next goes on when a regular expression such as `X*` matches a place with no text. Before, it stayed there.
     - ja: テキストで、`X*` のような正規表現が文字のない位置に一致しても、「次を検索」で先に進みます。以前は、同じ位置から進みませんでした。
+- **A large CSV or TSV file opens without holding the screen, and with less memory.** The app reads it in parts and shows how much has been read. This also goes for comparing files and for adding a CSV file as a sheet. Before, the screen stood still until the whole file was read.
+  - ja: **大きいCSVやTSVのファイルを開いている間に画面が止まらないようにし、使うメモリも減らしました。** ファイルを少しずつ読み、どこまで読んだかを表示します。ファイルを比較するときや、CSVファイルをシートとして追加するときも同じです。以前は、すべて読み終わるまで画面が止まっていました。
+- **What you are typing stays when another file opens.** A large file or a file from Google Drive takes a while to open. If you are typing in another file by then, your text is entered there first. This also goes for a comparison that opens and for a CSV file that is added as a sheet. Before, the text was lost.
+  - ja: **入力している間に別のファイルが開いても、入力中の文字が残るようにしました。** 大きいファイルやGoogle ドライブのファイルは、開くまでに時間がかかります。その間に別のファイルで入力していると、入力中の文字をそのファイルに確定してから、開いたファイルを表示します。比較を開くときや、CSVファイルをシートとして追加するときも同じです。以前は、入力中の文字が消えていました。
+- **Add Sheet from CSV File…** adds every file you chose, also when you go to another tab while they are read. Before, the rest were left out without a message.
+  - ja: **「CSVファイルからシートを追加…」** で選んだファイルを読んでいる間に別のタブに移っても、すべてのファイルを追加するようにしました。以前は、残りのファイルが追加されず、そのことも表示していませんでした。
 - The number of replacements stays in sight after **Replace All**, until your next action. Before, the count of the matches left took its place at once.
   - ja: **「すべて置換」** のあと、置換した件数を次の操作まで表示するようにしました。以前は、すぐに「一致なし」などの表示に変わっていました。
 

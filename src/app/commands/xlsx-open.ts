@@ -139,7 +139,7 @@ export async function readXlsxFile(
  * once it is open.
  */
 export async function showXlsx(core: FileIoCommands, file: OpenedFile): Promise<Tab | null> {
-  const { ui, state, opening } = core;
+  const { ui, opening } = core;
   const read = await readXlsxFile(ui, file);
   if (!read) {
     return null;
@@ -151,7 +151,7 @@ export async function showXlsx(core: FileIoCommands, file: OpenedFile): Promise<
   if (!original) {
     doc.markUnsaved();
   }
-  const tab = state.addTab(name, doc, handle, true, {
+  const tab = core.show(name, doc, handle, {
     rsfSaveExplained: true, // opened as a spreadsheet file; no explanation needed
     freeze: doc.activeSheet.view.freeze,
     ...(original && {

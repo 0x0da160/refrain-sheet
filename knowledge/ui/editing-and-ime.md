@@ -1,12 +1,13 @@
 ---
 type: ui-concept
 title: Editing and IME safety
-description: Inline cell editing, the formula bar as a second edit surface, multi-line editing, function suggestions and the argument hint, editing a protected file through the protection banner, and the user-facing flow behind the IME-safe hidden "sink" textarea.
+description: Inline cell editing, the formula bar as a second edit surface, multi-line editing, function suggestions and the argument hint, editing a protected file through the protection banner, text being typed when a file opens, and the user-facing flow behind the IME-safe hidden "sink" textarea.
 sources:
   - resource: ../../src/ui/grid/index.ts
   - resource: ../../tests/ui/grid/ime-composition.test.ts
   - resource: ../../src/ui/banners/protection.ts
   - resource: ../../tests/ui/banners/protection.test.ts
+  - resource: ../../tests/ui/shell/open-while-typing.test.ts
   - resource: ../../src/ui/formula-autocomplete.ts
 status: stable
 generated:
@@ -101,6 +102,19 @@ else about the worksheet stay locked. Clear Formatting leaves the setting. Tab
 and Shift+Tab go from one such cell to the next, row by row, and from the last one
 out of the grid (`src/app/state/unlocked-cells.ts`). The ranges an `.xlsx` file
 lets anyone edit become such cells; those that take a password stay locked.
+
+## When something opens while you type
+
+What takes long comes to the front by itself, without a click: a large file, a
+file from Google Drive, a comparison of two files, a sheet made from a CSV file.
+The user may be typing in another file by then. What is typed so far is taken
+into that file first, as clicking elsewhere does, whether it is in a cell, the
+formula bar, a text sheet, a sheet's name or a shape
+(`GridActionsPort.commitTyping`, implemented in `src/ui/shell/surfaces.ts`). It
+is one undoable step there. The keyboard then goes to the sheet, so what comes
+to the front can be used with it at once. `FileIoCommands.show` does it for
+every file that opens in a tab; whatever else changes the tab or the sheet in
+front after a wait calls it too (`tests/ui/shell/open-while-typing.test.ts`).
 
 ## Multi-line editing
 

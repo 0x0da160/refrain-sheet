@@ -2,42 +2,31 @@
 import {
   FIELD_STRIDE,
   RECORD_STRIDE,
-  detectDelimiter,
   type DelimiterId,
   type Diagnostic,
   type FieldNode,
   type ParsedIndex,
 } from './byte-csv-parser';
 import { getCsvEngine } from './engine';
-import {
-  decodesCleanly,
-  detectEncoding,
-  hasUtf8Bom,
-  isUtf16,
-  startsWithBom,
-  type EncodingId,
-} from './encoding';
+import { checkClean, hasUtf8Bom, startsWithBom, type EncodingId } from './encoding';
 import { fieldNode, fieldValue } from './field-node';
 import { countLeadingNoteRows } from './leading-notes';
 import { readRecords, type JsonlEdit, type JsonlProblem, type JsonlTable } from './jsonl';
+import { readIndex } from './pieces';
+import {
+  readTable,
+  tableBytesOf,
+  tableEncodingOf,
+  type DocumentInterpretation,
+  type TableRead,
+} from './read-table';
 import { ReplacedFields } from './replaced-fields';
 import { deletedRanges, deletionProblem, TO_DELETE, type RowDeletionCheck } from './row-deletion';
 import { RowOverlay } from './row-overlay';
 import { TableProblems } from './table-problems';
-import { utf16ToTableBytes } from './utf16';
+import { runAtOnce } from '../paced-work';
 import type { SheetFilter } from '../workbook/filter';
 import type { SheetSort } from '../workbook/sort';
-
-export interface DocumentInterpretation {
-  encoding: EncodingId;
-  hasBom: boolean;
-  delimiter: DelimiterId;
-}
-
-/** The bytes the engine reads for a file in `encoding`: the file's own, except for UTF-16 (see `utf16.ts`). */
-function tableBytesOf(bytes: Uint8Array, encoding: EncodingId): Uint8Array {
-  return isUtf16(encoding) ? utf16ToTableBytes(bytes, encoding) : bytes;
-}
 
 export interface RecordSpan {
   start: number;
@@ -169,12 +158,11 @@ export class LosslessDocument {
     this.tableBytes = tableBytes;
     this.jsonl = jsonl;
     this.encoding = interpretation.encoding;
-    this.tableEncoding = isUtf16(this.encoding) ? 'utf-8' : this.encoding;
+    this.tableEncoding = tableEncodingOf(this.encoding);
     this.hasBom = interpretation.hasBom;
     this.delimiter = interpretation.delimiter;
-    const engine = getCsvEngine();
-    this.engineName = engine.name;
-    this.index = parsed ?? engine.parseIndex(tableBytes, this.delimiter, this.tableEncoding === 'utf-8');
+    this.engineName = getCsvEngine().name;
+    this.index = parsed ?? runAtOnce(readIndex(tableBytes, this.delimiter, this.tableEncoding === 'utf-8'));
     this.rows = new RowOverlay(this.index.records.length / RECORD_STRIDE);
     this.bomLength = jsonl ? (this.hasBom ? 3 : 0) : this.index.bomLength;
     let maxFields = 0;
@@ -192,19 +180,15 @@ export class LosslessDocument {
     return new TableProblems(this.index, this.rows, first);
   }
 
-  static fromBytes(bytes: Uint8Array, interpretation?: Partial<DocumentInterpretation>): LosslessDocument {
-    const detected = detectEncoding(bytes);
-    const encoding = interpretation?.encoding ?? detected.encoding;
-    const tableBytes = tableBytesOf(bytes, encoding);
-    return new LosslessDocument(
-      bytes,
-      {
-        encoding,
-        hasBom: interpretation?.hasBom ?? startsWithBom(bytes, encoding),
-        delimiter: interpretation?.delimiter ?? detectDelimiter(tableBytes),
-      },
-      tableBytes,
-    );
+  static fromBytes(bytes: Uint8Array, known?: Partial<DocumentInterpretation>): LosslessDocument {
+    return LosslessDocument.fromTable(bytes, runAtOnce(readTable(bytes, known)));
+  }
+
+  /** The document of a file that {@link readTable} read. */
+  static fromTable(bytes: Uint8Array, table: TableRead): LosslessDocument {
+    const doc = new LosslessDocument(bytes, table, table.tableBytes, table.index);
+    doc.undecodableCache = !table.isClean;
+    return doc;
   }
 
   /**
@@ -779,7 +763,7 @@ export class LosslessDocument {
    * checking every field, without materializing any of them.
    */
   hasUndecodableAnywhere(): boolean {
-    this.undecodableCache ??= !decodesCleanly(this.tableBytes, this.tableEncoding);
+    this.undecodableCache ??= !runAtOnce(checkClean(this.tableBytes, this.tableEncoding));
     return this.undecodableCache;
   }
 }

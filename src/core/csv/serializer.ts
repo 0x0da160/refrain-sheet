@@ -12,7 +12,9 @@ import {
 } from './encoding';
 import type { JsonlTable } from './jsonl';
 import type { LosslessDocument } from './lossless-document';
+import { readIndex } from './pieces';
 import { tableBytesToUtf16 } from './utf16';
+import { runAtOnce } from '../paced-work';
 
 export interface SaveOptions {
   encoding: 'keep' | EncodingId;
@@ -482,7 +484,7 @@ function checkSurvivors(
   editedRows: ReadonlySet<number>,
   compareBytes: boolean,
 ): void {
-  const index = getCsvEngine().parseIndex(out, doc.delimiter, encoding === 'utf-8');
+  const index = runAtOnce(readIndex(out, doc.delimiter, encoding === 'utf-8'));
   const records = index.records;
   const fail = (): never => {
     throw new ReadBackError();

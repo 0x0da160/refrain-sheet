@@ -11,7 +11,7 @@
 import { isMinimalEdition } from '../edition';
 import { isCsv, isDelimitedFile, isWorkbook, type EditorDocument } from '../../core/editor-document';
 import { initCsvEngine } from '../../core/csv/engine';
-import { detectEncoding, type EncodingDetection } from '../../core/csv/encoding';
+import type { EncodingDetection } from '../../core/csv/encoding';
 import {
   decodeTextFile,
   textFileKindOf,
@@ -27,7 +27,7 @@ import {
 } from '../../core/interchange/open-kind';
 import { isRsfEncryptedContainer, type RsfEncryptionSession } from '../../core/rsf/encryption';
 import { isValidSheetName } from '../../core/formula';
-import { LosslessDocument } from '../../core/csv/lossless-document';
+import type { LosslessDocument } from '../../core/csv/lossless-document';
 import { MAX_WORKSHEETS, RsfDocument, RSF_EXTENSION, RSF_LEGACY_EXTENSION } from '../../core/rsf/document';
 import { validateDocument } from '../../core/csv/validation';
 import { parseJsonWorkbook, type JsonImportError } from '../../core/interchange/json-import';
@@ -55,6 +55,7 @@ import {
   warnProtectedAndOfferUnlock,
   withBusyIfLarge,
 } from './shared';
+import { readCsvFile } from './csv/read-file';
 import { loadRecords } from './jsonl-open';
 import { betweenSaves } from './one-save';
 import { csvRows, sheetNameBase } from './tab-as-sheet';
@@ -102,6 +103,9 @@ export interface RecentDriveOpener {
 const DRIVE_ID_PREFIX = 'drive:';
 
 export class FileOpening {
+  /** Settles once the files that are being opened are open, or could not be opened. */
+  private opening: Promise<unknown> = Promise.resolve();
+
   constructor(private readonly core: FileIoCommands) {}
 
   /**
@@ -118,8 +122,18 @@ export class FileOpening {
     await this.core.gridActions()?.autoFitAllColumns(tab);
   }
 
-  /** Open picked or dropped files. Every entry point (menu, shortcut, drop) funnels through here. */
-  async openFiles(files: OpenedFile[]): Promise<void> {
+  /**
+   * Open picked or dropped files. Every entry point (menu, shortcut, drop)
+   * funnels through here. A large file takes a while: what is opened meanwhile
+   * comes after it, and the same file again is then found in its tab.
+   */
+  openFiles(files: OpenedFile[]): Promise<void> {
+    const opened = this.opening.then(() => this.openInTurn(files));
+    this.opening = opened.catch(() => undefined);
+    return opened;
+  }
+
+  private async openInTurn(files: OpenedFile[]): Promise<void> {
     for (const file of files) {
       await this.openFile(file);
       // Only a file opened through the File System Access API can be read
@@ -338,7 +352,7 @@ export class FileOpening {
   }
 
   private async openTable(file: OpenedFile, doc: LosslessDocument): Promise<void> {
-    await this.autoFitOnOpen(this.core.state.addTab(file.name, doc, file.handle, true, fromFile(file)));
+    await this.autoFitOnOpen(this.core.show(file.name, doc, file.handle, fromFile(file)));
   }
 
   /** Open a JSON Lines file or a JSON array as a table, or as text, saying why, when a part of it cannot be a row. */
@@ -357,31 +371,8 @@ export class FileOpening {
    * the user declines the problems found in them (the reason is shown first).
    */
   private async loadCsv(file: OpenedFile): Promise<LosslessDocument | null> {
-    await this.warnAboutEncoding(file, detectEncoding(file.bytes));
-
-    let doc: LosslessDocument;
-    try {
-      doc = await withBusyIfLarge(
-        file.size > LARGE_OPEN_BYTES,
-        this.core.ui,
-        t('loading.opening', { name: file.name }),
-        async () => {
-          // The embedded WASM engine initializes in the background at startup;
-          // parsing waits for it here (idempotent, usually already resolved) so
-          // the first open still uses the fast engine.
-          await initCsvEngine();
-          return LosslessDocument.fromBytes(file.bytes);
-        },
-      );
-    } catch (err) {
-      this.core.ui.notify(
-        t('notify.openFailed', { name: file.name, error: err instanceof Error ? err.message : String(err) }),
-        'error',
-      );
-      return null;
-    }
-
-    if (doc.diagnostics.length > 0) {
+    const doc = await this.readCsv(file);
+    if (doc && doc.diagnostics.length > 0) {
       const openAnyway = await this.core.ui.confirmValidation(file.name, validateDocument(doc));
       if (!openAnyway) {
         return null;
@@ -390,12 +381,28 @@ export class FileOpening {
     return doc;
   }
 
+  /** {@link loadCsv} without the question about the problems in the file. */
+  private async readCsv(file: OpenedFile): Promise<LosslessDocument | null> {
+    let read: Awaited<ReturnType<typeof readCsvFile>>;
+    try {
+      read = await readCsvFile(this.core.ui, file);
+    } catch (err) {
+      this.core.ui.notify(
+        t('notify.openFailed', { name: file.name, error: err instanceof Error ? err.message : String(err) }),
+        'error',
+      );
+      return null;
+    }
+    await this.warnAboutEncoding(file, read.detection);
+    return read.doc;
+  }
+
   private async openRsfFile(file: OpenedFile): Promise<void> {
     const loaded = await this.loadRsf(file);
     if (!loaded) {
       return;
     }
-    this.core.state.addTab(file.name, loaded.doc, file.handle, true, {
+    this.core.show(file.name, loaded.doc, file.handle, {
       ...fromFile(file),
       rsfSaveExplained: true, // opened as a spreadsheet file; no explanation needed
       encryption: loaded.encryption, // an encrypted file's saves stay encrypted
@@ -464,7 +471,7 @@ export class FileOpening {
    */
   private async openTextFile(file: OpenedFile, kind: TextFileKind): Promise<void> {
     const { doc, textFile } = await this.loadText(file, kind);
-    this.core.state.addTab(file.name, doc, file.handle, true, { ...fromFile(file), textFile });
+    this.core.show(file.name, doc, file.handle, { ...fromFile(file), textFile });
   }
 
   /** A plain-text file's document (one worksheet of `kind`), and how its bytes are laid out. */
@@ -535,24 +542,25 @@ export class FileOpening {
       getLocale(),
     );
     doc.markUnsaved();
-    const tab = this.core.state.addTab(name, doc, null, true);
-    tab.rsfSaveExplained = true; // opened as a spreadsheet file; no explanation needed
+    // Opened as a spreadsheet file; what saving it means needs no explanation.
+    const tab = this.core.show(name, doc, null, { rsfSaveExplained: true });
     this.core.ui.notify(t('notify.jsonImported', { name }), 'info');
     await this.autoFitOnOpen(tab);
   }
 
   /**
    * Sheet > Add Sheet from CSV File…: add each picked CSV file to `tab`'s
-   * workbook as a new sheet after the active one, named after the file. The
-   * file is read with the same encoding detection as opening it; the file
-   * itself is only read, never linked to the workbook.
+   * workbook as a new sheet after the active one, named after the file, also
+   * when the user goes to another tab meanwhile. The file is read with the
+   * same encoding detection as opening it; the file itself is only read,
+   * never linked to the workbook.
    */
   async addCsvSheets(tab: Tab, files: OpenedFile[]): Promise<void> {
+    const { doc } = tab;
+    if (!isWorkbook(doc)) {
+      return;
+    }
     for (const file of files) {
-      const doc = tab.doc;
-      if (!isWorkbook(doc) || this.core.state.activeTab !== tab) {
-        return;
-      }
       if (doc.sheetCount >= MAX_WORKSHEETS) {
         this.core.ui.notify(t('notify.sheetLimit', { max: MAX_WORKSHEETS }), 'warn');
         return;
@@ -560,27 +568,15 @@ export class FileOpening {
       if (await this.refuseTooLarge(file)) {
         continue;
       }
-      await this.warnAboutEncoding(file, detectEncoding(file.bytes));
-      let csv: LosslessDocument;
-      try {
-        csv = await withBusyIfLarge(
-          file.size > LARGE_OPEN_BYTES,
-          this.core.ui,
-          t('loading.opening', { name: file.name }),
-          async () => {
-            await initCsvEngine();
-            return LosslessDocument.fromBytes(file.bytes);
-          },
-        );
-      } catch (err) {
-        this.core.ui.notify(
-          t('notify.openFailed', {
-            name: file.name,
-            error: err instanceof Error ? err.message : String(err),
-          }),
-          'error',
-        );
+      const csv = await this.readCsv(file);
+      if (!csv) {
         continue;
+      }
+      if (tab.doc !== doc || !this.core.state.tabs.includes(tab)) {
+        return; // closed, or replaced by another document, while the file was read
+      }
+      if (this.core.state.activeTab === tab) {
+        this.core.gridActions()?.commitTyping();
       }
       const base = tableFileBaseName(file.name).trim();
       const name = doc.uniqueSheetName(base && isValidSheetName(base) ? base : defaultSheetName());
@@ -602,6 +598,7 @@ export class FileOpening {
     const existing = await this.findExistingTab(file);
     if (existing) {
       existing.drive = file.drive ?? existing.drive; // Drive may count the same content as a newer version
+      this.core.gridActions()?.commitTyping();
       this.core.state.activateTab(existing.id);
       this.core.ui.notify(t('notify.sameFile', { name: file.name }), 'info');
       return true;

@@ -116,7 +116,9 @@ export function createSurfaces(
     document,
     (range) => grid.setCopySource(range),
   );
-  wireCommandActions(state, commands, grid, clipboard, toasts);
+  wireCommandActions(state, commands, grid, clipboard, toasts, () =>
+    commitTyping(grid, sourceSheetViews, [formulaBar, sheetBar]),
+  );
   setDocumentColorSource(() => (state.activeTab ? documentColorsOf(state.activeTab.doc) : []));
   const sourceSheetViews = [markdownSheetView, jsonSheetView, yamlSheetView, textSheetView];
   const sourceElements = sourceSheetViews.map((view) => view.element);
@@ -411,6 +413,7 @@ function wireCommandActions(
   grid: Grid,
   clipboard: ClipboardController,
   toasts: Toasts,
+  commitTyping: () => void,
 ): void {
   // On a Markdown, JSON, YAML or text sheet, Cut/Copy/Paste act on its text
   // editor, never on the cell holding the whole text (text-field-clipboard.ts).
@@ -443,6 +446,7 @@ function wireCommandActions(
     autoFitAllColumns: (tab) => grid.autoFitAllColumns(tab),
     fitFilterHeadings: (tab) => grid.fitFilterHeadings(tab),
     goToCell: (row, col) => grid.reveal(row, col),
+    commitTyping,
   };
   commands.objectGeometry = {
     objectPosition: (tab, o) => grid.objectPosition(tab, o),
@@ -462,6 +466,28 @@ function wireCommandActions(
   // Entering or leaving full screen (the View menu, or Escape) refreshes the
   // View menu's check mark.
   document.addEventListener('fullscreenchange', () => state.emit('view'));
+}
+
+/**
+ * Take what is being typed into the tab in front. The name of a sheet and the
+ * text on a shape are only taken when their field is left. The keyboard goes
+ * to the sheet, so that the next tab can be used with it at once.
+ */
+function commitTyping(
+  grid: Grid,
+  texts: ReadonlyArray<{ flushCommit: () => void }>,
+  bars: ReadonlyArray<{ element: HTMLElement }>,
+): void {
+  grid.commitEditor();
+  for (const text of texts) {
+    text.flushCommit();
+  }
+  const field = document.activeElement;
+  const isOfFile = [grid, ...bars].some(({ element }) => element.contains(field));
+  if (field instanceof HTMLElement && isOfFile && !grid.isNavigating()) {
+    field.blur();
+    grid.focusGridSilently();
+  }
 }
 
 /** The active JSON or YAML sheet's editor, or null when neither is active. */

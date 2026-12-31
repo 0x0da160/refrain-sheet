@@ -186,6 +186,13 @@ used when WebAssembly is unavailable. There are no Web Workers: the engine is
 synchronous, and long scans are time-sliced on the main thread instead (see
 below).
 
+The memory of a WASM instance only grows, and the engine needs several times
+the bytes it is given. So it gets a CSV file over 2 MiB in pieces of 2 MiB, and
+the memory follows the piece, not the file (`readIndex` in
+`src/core/csv/pieces.ts`). The index put together from them is the one the
+engine gives for the whole file; `tests/core/csv/pieces.test.ts` compares the
+two.
+
 ## Data packed into the script
 
 The app is one script, so what is not code travels inside it: the two WASM
@@ -257,6 +264,15 @@ yield between slices), applied uniformly by the command layer:
    no honest percentage show a labeled indeterminate state instead.
 4. The busy indicator is always cleared in a `finally`, success or not.
 
+Work that is no run over indices is a generator that says how far it is
+whenever it can pause (`PacedWork` in `src/core/paced-work.ts`). `runInSlices`
+gives the browser its turn there, and `runAtOnce` does the same work in one go,
+for a caller that needs the result now. Reading a CSV file is such work
+(`readTable` in `src/core/csv/read-table.ts`): its encoding, its index, and
+whether all of it can be decoded. `readCsvFile`
+(`src/app/commands/csv/read-file.ts`) is the one way in for opening, comparing
+and adding a sheet.
+
 The search of Find is not one of these: it goes on beside what the user does,
 without a busy indicator, and waits its turn behind everything else
 (`yieldInBackground`). See
@@ -268,6 +284,6 @@ without a busy indicator, and waits its turn behind everything else
 | --------------------------------- | ------------------------------------------------------- | ---------------------------------------------------- |
 | Add a new user command            | a `CommandSpec` in `src/app/commands/catalog/`          | menu-bar/shortcut tables; `enabled` for state        |
 | Add a document operation          | `LosslessDocument` / `RsfDocument` + `AppState`         | a `HistoryEntry` so it is atomically undoable        |
-| Add a heavy scan                  | a pure function in `src/core/`                          | `forEachIndexSliced` + the busy/progress rules       |
+| Add a heavy scan                  | a pure function in `src/core/`                          | `forEachIndexSliced` / `PacedWork` + progress rules  |
 | Add a dialog                      | `Dialogs` + a `UiPort` method                           | called from the command layer only                   |
 | Accelerate a byte-level primitive | `wasm/src/` + a JS fallback in `src/core/csv/engine.ts` | parity tests in `tests/core/csv/wasm-engine.test.ts` |

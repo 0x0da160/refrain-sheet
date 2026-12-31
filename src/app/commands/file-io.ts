@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
+import type { GridActionsPort } from '../ports/grid-actions-port';
 import type { NotifyPort, FileDialogsPort } from '../ports/ui-port';
-import { isCsv, isWorkbook } from '../../core/editor-document';
+import { isCsv, isWorkbook, type EditorDocument } from '../../core/editor-document';
 import { saveTextFile, textFileSource, type TextFileFormat } from '../../core/interchange/text-file';
 import { forEachIndexSliced } from '../../core/scheduler';
 import { RsfDocument, RSF_EXTENSION } from '../../core/rsf/document';
@@ -30,11 +31,6 @@ import type { SavedContent } from './save-result';
 
 type ToPng = NonNullable<XlsxExportOptions['toPng']>;
 
-/** The subset of `Commands.gridActions` file I/O needs to auto-fit a newly opened tab. */
-interface GridAutoFitPort {
-  autoFitAllColumns(tab: Tab): Promise<void>;
-}
-
 /**
  * File I/O and CSV/RSF conversion: opening, saving, exporting, closing tabs,
  * and converting a CSV document to the RSF spreadsheet format.
@@ -58,13 +54,22 @@ export class FileIoCommands {
     readonly state: AppState,
     readonly ui: NotifyPort & FileDialogsPort,
     readonly dom: Document,
-    readonly gridActions: () => GridAutoFitPort | null,
+    readonly gridActions: () => Pick<GridActionsPort, 'autoFitAllColumns' | 'commitTyping'> | null,
     private readonly objectImages: () => { toPng: ToPng } | null,
   ) {
     this.opening = new FileOpening(this);
     this.exporting = new FileExporting(this);
     this.creating = new NewDocuments(this);
     this.xlsx = new XlsxSaving(this);
+  }
+
+  /**
+   * Show an opened file, or what was made from it, in a new tab. The user may
+   * have gone on in another one meanwhile: what is typed there is taken first.
+   */
+  show(name: string, doc: EditorDocument, handle: FileSystemFileHandle | null, more: Partial<Tab>): Tab {
+    this.gridActions()?.commitTyping();
+    return this.state.addTab(name, doc, handle, true, more);
   }
 
   /** Open picked or dropped files. */

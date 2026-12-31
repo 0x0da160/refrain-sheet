@@ -114,7 +114,7 @@ export const EDIT_COMMANDS = {
       ctx.ui.notify(rows > 0 ? t('notify.revertedRows', { n: rows }) : t('notify.reverted'), 'info');
       if (rows > 0 && view) ctx.ui.notify(t('notify.viewClearedByRestore'), 'info');
     },
-    (_, tab) => isCsv(tab.doc) && tab.doc.isDirty,
+    (_, tab) => isCsv(tab.doc) && tab.doc.hasEdits,
   ),
   // Flash Fill and Move Range stay clickable on a CSV tab: running one
   // explains that it needs an RSF spreadsheet document and offers to convert.

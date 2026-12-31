@@ -1,12 +1,8 @@
 // SPDX-License-Identifier: MIT
 import {
   FIELD_STRIDE,
-  FLAG_MALFORMED,
-  FLAG_QUOTED,
   RECORD_STRIDE,
-  asciiString,
   detectDelimiter,
-  unescapeQuotedBytes,
   type DelimiterId,
   type Diagnostic,
   type FieldNode,
@@ -14,7 +10,6 @@ import {
 } from './byte-csv-parser';
 import { getCsvEngine } from './engine';
 import {
-  decodeBytes,
   decodesCleanly,
   detectEncoding,
   hasUtf8Bom,
@@ -22,6 +17,7 @@ import {
   startsWithBom,
   type EncodingId,
 } from './encoding';
+import { fieldNode, fieldValue } from './field-node';
 import { countLeadingNoteRows } from './leading-notes';
 import { readRecords, type JsonlEdit, type JsonlProblem, type JsonlTable } from './jsonl';
 import { ReplacedFields } from './replaced-fields';
@@ -132,6 +128,8 @@ export class LosslessDocument {
    */
   sort: SheetSort | null = null;
   filter: SheetFilter | null = null;
+  /** What this was read from is in no file, so there is something to save without any edit ({@link markUnsaved}). */
+  isInNoFile = false;
   /** Bumped on every value change, so views can cache per revision. */
   private revision = 0;
 
@@ -325,11 +323,13 @@ export class LosslessDocument {
 
   /** Reinterpret the same original bytes with a different encoding or delimiter. Edits and deleted rows are not carried over. */
   reinterpret(interpretation: Partial<DocumentInterpretation>): LosslessDocument {
-    return new LosslessDocument(this.bytes, {
+    const doc = new LosslessDocument(this.bytes, {
       encoding: interpretation.encoding ?? this.encoding,
       hasBom: interpretation.encoding ? startsWithBom(this.bytes, interpretation.encoding) : this.hasBom,
       delimiter: interpretation.delimiter ?? this.delimiter,
     });
+    doc.isInNoFile = this.isInNoFile;
+    return doc;
   }
 
   /** Rows that remain: the records of the original parse less the deleted ones. */
@@ -444,44 +444,14 @@ export class LosslessDocument {
     if (cached) {
       return cached;
     }
-    const f = fieldIndex * FIELD_STRIDE;
-    const fields = this.index.fields;
-    const start = fields[f];
-    const end = fields[f + 1];
-    const contentStart = fields[f + 2];
-    const contentEnd = fields[f + 3];
-    const flags = fields[f + 6];
-    const quoted = (flags & FLAG_QUOTED) !== 0;
-    const malformed = (flags & FLAG_MALFORMED) !== 0;
-    const suffixStart = fields[f + 5];
-    const value = this.decodeField(fieldIndex);
-    // A file that decodes cleanly as a whole has no undecodable field (see
-    // hasUndecodableAnywhere), so the per-field strict decode only runs for
-    // the rare file that does contain undecodable bytes.
-    let hasUndecodable = false;
-    if (this.hasUndecodableAnywhere()) {
-      const raw = quoted
-        ? unescapeQuotedBytes(this.tableBytes.subarray(contentStart, contentEnd))
-        : this.tableBytes.subarray(contentStart, contentEnd);
-      hasUndecodable = !decodesCleanly(raw, this.tableEncoding);
-      if (quoted && malformed && suffixStart < end) {
-        hasUndecodable =
-          hasUndecodable || !decodesCleanly(this.tableBytes.subarray(suffixStart, end), this.tableEncoding);
-      }
-    }
-
-    const node: FieldNode = {
-      start,
-      end,
-      quoted,
-      contentStart,
-      contentEnd,
-      prefixEnd: fields[f + 4],
-      suffixStart,
-      value,
-      hasUndecodable,
-      malformed,
-    };
+    const { fields } = this.index;
+    const node = fieldNode(
+      this.tableBytes,
+      fields,
+      fieldIndex,
+      this.tableEncoding,
+      this.hasUndecodableAnywhere(),
+    );
     if (this.fieldCache.size >= FIELD_CACHE_LIMIT) {
       this.fieldCache.clear();
     }
@@ -504,38 +474,9 @@ export class LosslessDocument {
     return `${this.rows.recordOf(row)},${col}`;
   }
 
-  /**
-   * Decode one field's displayed value. Short all-ASCII fields — the bulk of
-   * a typical CSV — are built directly from the bytes: every supported
-   * encoding maps ASCII bytes to the same code points, so this is exactly
-   * what `TextDecoder` returns, without a view allocation and a native call
-   * per field. Anything else goes through the encoding's decoder.
-   */
+  /** The displayed value of one field, as the file has it. */
   private decodeField(fieldIndex: number): string {
-    const f = fieldIndex * FIELD_STRIDE;
-    const fields = this.index.fields;
-    const contentStart = fields[f + 2];
-    const contentEnd = fields[f + 3];
-    const flags = fields[f + 6];
-    const bytes = this.tableBytes;
-    if ((flags & FLAG_QUOTED) === 0) {
-      return (
-        asciiString(bytes, contentStart, contentEnd, false) ??
-        decodeBytes(bytes.subarray(contentStart, contentEnd), this.tableEncoding)
-      );
-    }
-    let value =
-      asciiString(bytes, contentStart, contentEnd, true) ??
-      decodeBytes(unescapeQuotedBytes(bytes.subarray(contentStart, contentEnd)), this.tableEncoding);
-    const end = fields[f + 1];
-    const suffixStart = fields[f + 5];
-    if ((flags & FLAG_MALFORMED) !== 0 && suffixStart < end) {
-      // Junk after the closing quote is part of the displayed value.
-      value +=
-        asciiString(bytes, suffixStart, end, false) ??
-        decodeBytes(bytes.subarray(suffixStart, end), this.tableEncoding);
-    }
-    return value;
+    return fieldValue(this.tableBytes, this.index.fields, fieldIndex, this.tableEncoding);
   }
 
   /** Original decoded value of a cell. */
@@ -658,8 +599,18 @@ export class LosslessDocument {
     return this.rows.fileRowsOf(records).map((row, i) => ({ row, record: records[i] }));
   }
 
-  /** Whether a save would write other bytes than the file has. */
+  /** Count this as unsaved, edited or not. The tab goes on from a save with another document, which is not. */
+  markUnsaved(): void {
+    this.isInNoFile = true;
+  }
+
+  /** Whether there is something to save: edits, or a table that is in no file. */
   get isDirty(): boolean {
+    return this.isInNoFile || this.hasEdits;
+  }
+
+  /** Whether a save would write other bytes than this was read from. */
+  get hasEdits(): boolean {
     if (this.rows.deletedCount > 0 || this.rows.restoredCount > 0) {
       return true;
     }

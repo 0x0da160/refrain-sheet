@@ -493,6 +493,8 @@ export class StructuralOpsState {
       encoding: before.encoding,
       delimiter: before.delimiter,
     });
+    // The values typed so far are no edits any more, but still in no file.
+    after.markUnsaved();
     return this.state.pushEntry(tab, {
       label,
       ops: [{ type: 'csvStructure', before, after, ...(colWidths ? { colWidths } : {}) }],

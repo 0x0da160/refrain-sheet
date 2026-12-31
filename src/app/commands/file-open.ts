@@ -729,6 +729,9 @@ export class FileOpening {
    * The view (zoom, widths, selection) stays where it was.
    */
   private replaceDocument(tab: Tab, { doc, textFile }: LoadedDocument, source: OpenedFile): void {
+    if (!source.handle && isCsv(tab.doc) && tab.doc.isInNoFile) {
+      doc.markUnsaved(); // read again from what the tab holds, not from a file
+    }
     this.core.state.setBaseline(tab, doc);
     tab.textFile = textFile;
     tab.fileSize = source.bytes.length;

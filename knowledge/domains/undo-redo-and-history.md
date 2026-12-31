@@ -59,7 +59,10 @@ make the entries from before the save still fit it:
   brings the row back where it was. A save then writes it again.
 - **Unsaved changes.** A CSV document is changed while a value differs from
   the file's, a row of the file is deleted, or a row the file does not have is
-  back. Redoing up to the save shows it as saved again.
+  back. Redoing up to the save shows it as saved again. A new CSV whose rows or
+  columns were inserted or deleted is changed without any edit: the rebuilt
+  table holds the values typed until then, and no file does
+  (`LosslessDocument.markUnsaved`).
 
 A workbook is one object before and after the save, so its entries fit it as
 they are; it counts as changed after any undo or redo since the save, also

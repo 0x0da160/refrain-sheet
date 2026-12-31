@@ -92,6 +92,8 @@ really is internal, rather than inventing an entry to satisfy it.
 
 - The logotype on the home screen follows a theme chosen in Settings at once. Before, it kept the colours of the theme before it, so that the name could not be read after a change from light to dark or back.
   - ja: 設定でテーマを変えると、ホーム画面のロゴの色もすぐに切り替わるようにしました。以前は変更前のテーマの色のまま残り、ライトとダークを切り替えるとロゴの文字が読めなくなっていました。
+- **A new CSV, TSV or JSONL file stays marked as unsaved when you insert or delete rows or columns in it**, and closing it asks first. Before, the mark on its tab went away, and closing the file lost what you had typed without a question.
+  - ja: **新規のCSV・TSV・JSONLファイルで行や列を挿入・削除しても、未保存の印が残るようにしました。** 閉じる前に確認も表示します。以前は印が消え、そのまま閉じると、それまでに入力した内容が確認なしで失われていました。
 - Changing the timezone, or the date and weekday language, of an RSF file in **File > This File** counts as an unsaved change, so the app asks before you close the file. Before, the setting was lost without a question. XLSX, text, Markdown, JSON and YAML files cannot store these settings, and the dialogs say so.
   - ja: 「ファイル > このファイル」の「タイムゾーン…」と「日付と曜日の言語…」でRSFファイルの設定を変えると、未保存の変更として扱い、閉じる前に確認するようにしました。以前は確認なしで設定が消えていました。XLSX・テキスト・Markdown・JSON・YAMLのファイルにはこれらの設定を保存できないため、設定を変える画面にそのことを表示します。
 - **When a file cannot be saved, you choose what to do.** The app says why, as far as the browser tells it, and offers **Try Again**, **Save As…** and **Download**. Before, it downloaded the file on its own, which could leave a copy in a place you had not chosen, and it said that writing was not allowed even when there was another reason, such as a full disk. When the browser stopped the writing, it said nothing at all.

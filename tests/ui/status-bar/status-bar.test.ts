@@ -449,6 +449,12 @@ describe('StatusBar items, zoom, full screen and protection', () => {
     statusBar.render();
     expect(statusBar.element.querySelector('button.status-edits')).toBeNull();
     expect(statusBar.element.textContent).toContain('1 edited cells');
+
+    // Inserting a row makes another table of it: still unsaved, but with no edited cell to count.
+    state.insertRows(tab, 0, 1);
+    expect(tab.doc.isDirty).toBe(true);
+    statusBar.render();
+    expect(statusBar.element.querySelector('.status-edits')).toBeNull();
     setStatusItemPlace('edits', 'details');
   });
 

@@ -115,6 +115,27 @@ describe('CSV structural edits require "never saved" (#479)', () => {
     expect(tab.doc.rowCount).toBe(2);
     expect(tab.doc.getValue(0, 0)).toBe('a');
   });
+
+  it.each<[string, (state: AppState, tab: Tab) => boolean]>([
+    ['inserting rows', (state, tab) => state.insertRows(tab, 0, 1)],
+    ['inserting columns', (state, tab) => state.insertCols(tab, 0, 1)],
+    ['deleting rows', (state, tab) => state.deleteRows(tab, 1, 1)],
+    ['deleting columns', (state, tab) => state.deleteCols(tab, 1, 1)],
+  ])('%s keeps what was typed before unsaved, until both are undone', (_, change) => {
+    const state = new AppState();
+    const tab = state.addTab('new.csv', doc('a,b\nc,d\n'), null, false, { neverSaved: true });
+    state.editCell(tab, 0, 0, 'typed');
+    expect(change(state, tab)).toBe(true);
+    expect(tab.doc.isDirty).toBe(true);
+    state.undo(tab);
+    expect(tab.doc.getValue(0, 0)).toBe('typed');
+    expect(tab.doc.isDirty).toBe(true);
+    state.undo(tab);
+    expect(tab.doc.isDirty).toBe(false);
+    state.redo(tab);
+    state.redo(tab);
+    expect(tab.doc.isDirty).toBe(true);
+  });
 });
 
 describe('read-only protection', () => {

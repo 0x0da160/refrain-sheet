@@ -266,6 +266,11 @@ pieces and still read all of it after a save:
 | Save after Replace All changed 200,000 cells of 105.2 MB                   | 2.9–3.1 s, stop 3.05 s            | 2.7 s, stop 1.42 s                |
 | Save after a row was deleted from 32.0 MB                                  | 1.8–2.0 s                         | 0.72–0.75 s                       |
 
+Moving and editing are about as fast as before. In the file of 105.2 MB, with
+1 million rows, an arrow key takes 7 ms, going to the last row 27 ms and
+confirming an edit 14 ms (medians of three runs; before, 7, 23 and 13 ms). Saved
+as a download, that file took 0.24–0.38 s, against 1.45 s before.
+
 What still stops the page is putting the bytes of the new file together and, with
 very many changed cells, writing their values. Not measured: other browsers and
 systems, a file on a slow or shared disk, and real data.

@@ -77,6 +77,10 @@ results.
 ## Document tabs (above the grid)
 
 - Multiple files open as tabs; a newly opened file always becomes active.
+  They open one after the other, in the order they were asked for: a large file
+  takes a while, and a small one chosen meanwhile comes after it
+  (`FileOpening.openFiles`). What is being typed when a file opens is kept (see
+  [editing-and-ime.md](editing-and-ime.md)).
 - **File > Open Recent…** (also **Show All…** on the home screen, which
   lists the five newest recent files itself) lists the
   last 10 files opened or saved through the File System Access API, newest
@@ -190,7 +194,9 @@ as a new worksheet after the active one, named after the file and
 de-duplicated like any new name, one undoable step per file. The file is
 read with the same encoding detection and warnings as opening it, and its
 values go in as Convert to RSF puts them; the file itself is never linked
-to the workbook or changed (`FileOpening.addCsvSheets`).
+to the workbook or changed (`FileOpening.addCsvSheets`). The sheets also come
+when the user goes to another tab while a large file is read; only closing the
+workbook ends it.
 
 **Tab colors.** Sheet > Sheet Tab Color… (also in the tab's context menu)
 gives the active worksheet's tab a color, drawn as a bar along the tab's

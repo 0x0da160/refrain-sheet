@@ -62,7 +62,8 @@ async function open(options: { book?: TestBook; ui?: UiPort; granted?: boolean; 
   const commands = new Commands(state, ui, document);
   // The columns are fitted to their contents when a file without widths is opened.
   const autoFitAllColumns = async (tab: Tab): Promise<void> => void (tab.colWidths = [120, 90]);
-  commands.gridActions = { autoFitAllColumns } as unknown as GridActionsPort;
+  const commitTyping = (): void => undefined;
+  commands.gridActions = { autoFitAllColumns, commitTyping } as unknown as GridActionsPort;
   const disk = onDisk(await xlsxFile(book), granted);
   const open = async (): Promise<Tab> => {
     const { bytes, modified } = disk.file;

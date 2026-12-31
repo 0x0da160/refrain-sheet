@@ -84,7 +84,7 @@ export interface ParsedIndex {
 
 export const RECORD_STRIDE = 6;
 export const FIELD_STRIDE = 7;
-const DIAG_STRIDE = 5;
+export const DIAG_STRIDE = 5;
 
 export const FLAG_QUOTED = 1;
 export const FLAG_MALFORMED = 2;
@@ -101,7 +101,7 @@ const DIAG_TYPES: readonly DiagnosticType[] = [
 const DIAG_UNCLOSED_QUOTE = 0;
 const DIAG_TEXT_AFTER_QUOTE = 1;
 const DIAG_BARE_QUOTE = 2;
-const DIAG_INCONSISTENT_FIELD_COUNT = 3;
+export const DIAG_INCONSISTENT_FIELD_COUNT = 3;
 const DIAG_AMBIGUOUS = 4;
 
 function isFieldWhitespace(byte: number, delimiter: number): boolean {

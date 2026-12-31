@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MIT
+import Encoding from 'encoding-japanese';
 import { describe, expect, it } from 'vitest';
 import {
   decodeBytes,
@@ -9,8 +10,9 @@ import {
   hasUtf8Bom,
   replaceUnrepresentableChars,
   UTF8_BOM,
+  type EncodingId,
 } from '../../../src/core/csv/encoding';
-import { concat, enc, utf8 } from '../../support/helpers';
+import { concat, doc, enc, utf8 } from '../../support/helpers';
 
 describe('encoding detection', () => {
   it('detects a UTF-8 BOM reliably', () => {
@@ -92,6 +94,69 @@ describe('encoding detection', () => {
     const detected = detectEncoding(junk);
     expect(detected.encoding).toBe('shift_jis');
     expect(detected.uncertain).toBe(true);
+  });
+});
+
+describe('a file of more than a megabyte, which is looked at in parts', () => {
+  /** What the library says of all of the bytes at once, and what is made of it. */
+  const MEANING = {
+    SJIS: { encoding: 'shift_jis', uncertain: false, unsupportedCandidate: null },
+    EUCJP: { encoding: 'euc-jp', uncertain: false, unsupportedCandidate: null },
+    UNICODE: { encoding: 'shift_jis', uncertain: true, unsupportedCandidate: 'UTF-16/UTF-32' },
+    BINARY: { encoding: 'shift_jis', uncertain: true, unsupportedCandidate: null },
+  } as const;
+  const MEGABYTE = 1024 * 1024;
+
+  /** Lines of `text` in `encoding`, somewhat more than a megabyte of them. */
+  function many(text: string, encoding: EncodingId): Uint8Array {
+    const line = enc(text, encoding);
+    const count = Math.ceil((1.1 * MEGABYTE) / line.length);
+    const bytes = new Uint8Array(line.length * count);
+    for (let i = 0; i < count; i++) {
+      bytes.set(line, i * line.length);
+    }
+    return bytes;
+  }
+
+  const SJIS = many('日本語の長いテキスト,カタカナ,ひらがな\n', 'shift_jis');
+  const EUC = many('日本語の長いテキスト,漢字とかな\n', 'euc-jp');
+  /** Half-width katakana in Shift_JIS, whose bytes are kanji in EUC-JP. */
+  const EITHER = many('ｱｲ,ｴｵ\n', 'shift_jis');
+
+  it.each([
+    ['SJIS', 'Shift_JIS', SJIS],
+    ['EUCJP', 'EUC-JP', EUC],
+    ['EUCJP', 'EUC-JP with lines that end with a CR', many('日本語,漢字とかな\r', 'euc-jp')],
+    ['EUCJP', 'EUC-JP without a line break', many('日本語,漢字とかな,', 'euc-jp')],
+    ['SJIS', 'Shift_JIS without a line break', many('日本語,カタカナ,', 'shift_jis')],
+    ['EUCJP', 'text that could be either to its end', EITHER],
+    ['SJIS', 'text that could be either, and then is Shift_JIS', concat(EITHER, SJIS)],
+    ['EUCJP', 'text that could be either, and then is EUC-JP', concat(EITHER, EUC)],
+    ['UNICODE', 'Shift_JIS, and then EUC-JP', concat(SJIS, EUC)],
+    ['UNICODE', 'EUC-JP that ends in half a character', concat(EUC, enc('東', 'euc-jp').subarray(0, 1))],
+    ['BINARY', 'Shift_JIS with a zero byte near its end', concat(SJIS, enc('あ\0あ', 'shift_jis'))],
+    ['SJIS', 'Shift_JIS with an escape character', concat(SJIS, utf8('\x1b$B\n'), SJIS)],
+  ] as const)('is %s when it is %s', (name, _what, bytes) => {
+    expect(Encoding.detect(bytes)).toBe(name);
+    expect(detectEncoding(bytes)).toEqual({ ...MEANING[name], hasBom: false });
+  });
+
+  it('is clean when a character lies across two of the parts', () => {
+    // The first part ends after 1, 2 and 3 of the 4 bytes of a character.
+    for (const before of [1, 2, 3]) {
+      const bytes = utf8(`${'x'.repeat(MEGABYTE - before)}😀,東京\n`);
+      expect(doc(bytes).hasUndecodableAnywhere()).toBe(false);
+      expect(detectEncoding(bytes)).toMatchObject({ encoding: 'utf-8', uncertain: false });
+    }
+  });
+
+  it('is not clean when a character is cut at the end of the file or between two parts', () => {
+    const cutAtEnd = utf8(`${'x\n'.repeat(MEGABYTE / 2)}東`).subarray(0, -1);
+    const cutBetween = utf8(`${'大阪\n'.repeat(20)}${'x'.repeat(MEGABYTE - 142)}東京\n`);
+    expect(doc(cutAtEnd, { encoding: 'utf-8' }).hasUndecodableAnywhere()).toBe(true);
+    expect(doc(cutBetween).hasUndecodableAnywhere()).toBe(false);
+    const broken = concat(cutBetween.subarray(0, MEGABYTE), cutBetween.subarray(MEGABYTE + 1));
+    expect(doc(broken, { encoding: 'utf-8' }).hasUndecodableAnywhere()).toBe(true);
   });
 });
 

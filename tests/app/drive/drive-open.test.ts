@@ -69,7 +69,7 @@ describe('a Google Drive file', () => {
         'c.csv': 'z\n',
       });
       const autoFitAllColumns = vi.fn(async () => state.activateTab(local.id));
-      commands.gridActions = { autoFitAllColumns } as unknown as GridActionsPort;
+      commands.gridActions = { autoFitAllColumns, commitTyping: vi.fn() } as unknown as GridActionsPort;
       await openFromDrive();
       expect(autoFitAllColumns).toHaveBeenCalled();
       expect(linksOf(state)).toEqual([

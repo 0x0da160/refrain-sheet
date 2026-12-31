@@ -183,7 +183,7 @@ export class XlsxSaving {
 
   /** Convert to RSF…: what `tab` holds now as a new `.rsf` file in a tab of its own. */
   async copyAsRsf(tab: Tab): Promise<void> {
-    const { state, ui } = this.core;
+    const { ui } = this.core;
     if (!(await ui.confirmConvert('command', tab.name, tab.xlsx?.hasPassword))) {
       return;
     }
@@ -201,7 +201,7 @@ export class XlsxSaving {
     copy.doc.markUnsaved();
     copy.doc.sheets.forEach((sheet, i) => (sheet.view.freeze = doc.sheets[i].view.freeze));
     // The conversion itself says what saving as .rsf means.
-    state.addTab(name, copy.doc, null, false, { rsfSaveExplained: true, freeze });
+    this.core.show(name, copy.doc, null, { readOnly: false, rsfSaveExplained: true, freeze });
     ui.notify(t('notify.convertedNewTab', { name }), 'info');
     await tellNotCarried(ui, tab.name, tab.xlsx);
   }

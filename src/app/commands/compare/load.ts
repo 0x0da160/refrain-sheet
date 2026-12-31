@@ -4,8 +4,6 @@
  * without a tab, and without the questions about its encoding or its rows that
  * matter only to someone about to edit it.
  */
-import { initCsvEngine } from '../../../core/csv/engine';
-import { LosslessDocument } from '../../../core/csv/lossless-document';
 import type { EditorDocument } from '../../../core/editor-document';
 import { isUtf16, detectEncoding } from '../../../core/csv/encoding';
 import { sniffContentKind, type OpenAsKind } from '../../../core/interchange/open-kind';
@@ -16,9 +14,10 @@ import { getLocale, t } from '../../i18n';
 import type { LoadedFile } from '../../state/comparisons';
 import { defaultSheetName } from '../../state/defaults';
 import type { FileIoCommands } from '../file-io';
+import { readCsvFile } from '../csv/read-file';
 import { kindOfName } from '../file-open';
 import { loadRecords } from '../jsonl-open';
-import { LARGE_OPEN_BYTES, withBusyIfLarge, XLSX_EXTENSION } from '../shared';
+import { XLSX_EXTENSION } from '../shared';
 import { readXlsxFile } from '../xlsx-open';
 
 /** Whether the bytes are not text: a zero byte, outside UTF-16, stands in no text file. */
@@ -60,15 +59,7 @@ export async function loadToCompare(core: FileIoCommands, file: OpenedFile): Pro
     return null;
   }
   if (kind === 'csv') {
-    return withBusyIfLarge(
-      file.size > LARGE_OPEN_BYTES,
-      core.ui,
-      t('loading.opening', { name: file.name }),
-      async () => {
-        await initCsvEngine();
-        return holding(LosslessDocument.fromBytes(file.bytes));
-      },
-    );
+    return holding((await readCsvFile(core.ui, file)).doc);
   }
   if (kind === 'jsonl') {
     const read = await loadRecords(core.ui, file, 'jsonl');

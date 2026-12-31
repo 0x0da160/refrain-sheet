@@ -15,4 +15,9 @@ export interface GridActionsPort {
   fitFilterHeadings: (tab: Tab) => void;
   /** Select a cell and scroll it into view ("Go to Cell…"). */
   goToCell: (row: number, col: number) => void;
+  /**
+   * Take what is being typed into the file in front, as clicking elsewhere
+   * does. Called before something else is shown that took a while to come.
+   */
+  commitTyping: () => void;
 }

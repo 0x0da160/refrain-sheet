@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 import Encoding from 'encoding-japanese';
+import { runAtOnce, type PacedWork } from '../paced-work';
 import { UTF16_BOMS, utf16WithoutBom, type Utf16Encoding } from './utf16';
 
 /** Text encodings supported by Refrain Sheet, in the order choices list them. */
@@ -33,6 +34,8 @@ export function startsWithBom(bytes: Uint8Array, encoding: EncodingId): boolean 
 export interface EncodingDetection {
   encoding: EncodingId;
   hasBom: boolean;
+  /** True when all of the file was already read as `encoding`, and nothing in it cannot be. */
+  isClean?: true;
   /** Detection confidence was low; CP932 is presented as a candidate. */
   uncertain: boolean;
   /** The input looks like an encoding outside the supported range (UTF-32, ISO-2022-JP). */
@@ -43,16 +46,27 @@ export function hasUtf8Bom(bytes: Uint8Array): boolean {
   return startsWithBom(bytes, 'utf-8');
 }
 
-function isValidUtf8(bytes: Uint8Array): boolean {
+/** How much of a file is decoded or looked through at once. */
+const SCAN_CHUNK_BYTES = 1 << 20;
+
+/**
+ * Whether all of a file decodes without an error. It is decoded in parts:
+ * the text of a whole large file takes as much memory again as the file.
+ */
+export function* checkClean(bytes: Uint8Array, encoding: EncodingId): PacedWork<boolean> {
+  const decoder = new TextDecoder(DECODER_LABEL[encoding], { fatal: true });
   try {
-    new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+    for (let at = 0; at < bytes.length; at += SCAN_CHUNK_BYTES) {
+      decoder.decode(bytes.subarray(at, at + SCAN_CHUNK_BYTES), { stream: true });
+      yield at / bytes.length;
+    }
+    decoder.decode();
     return true;
   } catch {
     return false;
   }
 }
 
-const SCAN_CHUNK_BYTES = 1 << 20;
 /** Broken characters after which a file that does not look like UTF-8 is not read any further. */
 const ENOUGH_BROKEN = 1000;
 /** What six Japanese characters add up to: with fewer, chance can make another encoding look like UTF-8. */
@@ -66,7 +80,7 @@ const ENOUGH_WHOLE = 12;
  * three bytes, so one of those counts twice. A file with only a few such
  * characters is left to the Japanese encodings when it has no error in one.
  */
-function isUtf8WithBrokenCharacters(bytes: Uint8Array): boolean {
+function* isUtf8WithBrokenCharacters(bytes: Uint8Array): PacedWork<boolean> {
   const decoder = new TextDecoder('utf-8');
   let whole = 0;
   let broken = 0;
@@ -85,12 +99,57 @@ function isUtf8WithBrokenCharacters(bytes: Uint8Array): boolean {
     if (broken >= ENOUGH_BROKEN && broken * 4 > whole) {
       return false;
     }
+    yield at / bytes.length;
   }
   count(decoder.decode());
   if (broken * 4 > whole) {
     return false;
   }
-  return whole >= ENOUGH_WHOLE || !(decodesCleanly(bytes, 'shift_jis') || decodesCleanly(bytes, 'euc-jp'));
+  return (
+    whole >= ENOUGH_WHOLE ||
+    !((yield* checkClean(bytes, 'shift_jis')) || (yield* checkClean(bytes, 'euc-jp')))
+  );
+}
+
+/**
+ * What `Encoding.detect` says of a file that is not UTF-8. That looks through
+ * all of the file at once, several times, so a large file is looked at in
+ * parts here: whole lines, whose ends are never half of a character. It is in
+ * a Japanese encoding when each of its parts is. Only bytes that no such text
+ * has ({@link hasControlByte}) can make it something else for where they are.
+ */
+function* detectWithoutUtf8(bytes: Uint8Array): PacedWork<string | false> {
+  if (bytes.length <= SCAN_CHUNK_BYTES) {
+    return Encoding.detect(bytes);
+  }
+  // In the order in which `Encoding.detect` looks for them.
+  let left: Array<'EUCJP' | 'SJIS'> = ['EUCJP', 'SJIS'];
+  for (let at = 0; at < bytes.length;) {
+    let end = Math.min(at + SCAN_CHUNK_BYTES, bytes.length);
+    while (end < bytes.length && bytes[end - 1] !== 0x0a && bytes[end - 1] !== 0x0d) {
+      end += 1;
+    }
+    const part = bytes.subarray(at, end);
+    if (hasControlByte(part)) {
+      return Encoding.detect(bytes);
+    }
+    left = left.filter((encoding) => Encoding.detect(part, encoding) === encoding);
+    at = end;
+    yield at / bytes.length;
+  }
+  return left[0] ?? 'UNICODE';
+}
+
+/** Whether a byte is there that makes `Encoding.detect` take a file for a binary one, UTF-16, UTF-32 or ISO-2022-JP. */
+function hasControlByte(bytes: Uint8Array): boolean {
+  // A loop: `some` takes four times as long, for each byte of a large file.
+  for (let i = 0; i < bytes.length; i++) {
+    const byte = bytes[i];
+    if (byte <= 0x07 || byte === 0x1b || byte === 0xff) {
+      return true;
+    }
+  }
+  return false;
 }
 
 /** True for the UTF-32 byte-order marks; the little-endian one starts with UTF-16's. */
@@ -106,9 +165,10 @@ function isUtf32WithBom(bytes: Uint8Array): boolean {
  * then UTF-16 without one, by where its NUL bytes are; then UTF-8, also when
  * a few of its characters are broken; Japanese legacy encodings are detected
  * heuristically via encoding-japanese.
- * Detection never alters the input bytes.
+ * Detection never alters the input bytes. The work can pause, for a file that
+ * may be large; {@link detectEncoding} does it at once.
  */
-export function detectEncoding(bytes: Uint8Array): EncodingDetection {
+export function* findEncoding(bytes: Uint8Array): PacedWork<EncodingDetection> {
   if (hasUtf8Bom(bytes)) {
     return { encoding: 'utf-8', hasBom: true, uncertain: false, unsupportedCandidate: null };
   }
@@ -124,11 +184,13 @@ export function detectEncoding(bytes: Uint8Array): EncodingDetection {
   if (utf16 !== null) {
     return { encoding: utf16, hasBom: false, uncertain: false, unsupportedCandidate: null };
   }
-  if (isValidUtf8(bytes) || isUtf8WithBrokenCharacters(bytes)) {
+  if (yield* checkClean(bytes, 'utf-8')) {
+    return { encoding: 'utf-8', hasBom: false, isClean: true, uncertain: false, unsupportedCandidate: null };
+  }
+  if (yield* isUtf8WithBrokenCharacters(bytes)) {
     return { encoding: 'utf-8', hasBom: false, uncertain: false, unsupportedCandidate: null };
   }
-  const detected = Encoding.detect(bytes);
-  switch (detected) {
+  switch (yield* detectWithoutUtf8(bytes)) {
     case 'SJIS':
       return { encoding: 'shift_jis', hasBom: false, uncertain: false, unsupportedCandidate: null };
     case 'EUCJP':
@@ -143,6 +205,11 @@ export function detectEncoding(bytes: Uint8Array): EncodingDetection {
       // Undecodable or ambiguous content: present CP932 as the candidate.
       return { encoding: 'shift_jis', hasBom: false, uncertain: true, unsupportedCandidate: null };
   }
+}
+
+/** {@link findEncoding} at once. */
+export function detectEncoding(bytes: Uint8Array): EncodingDetection {
+  return runAtOnce(findEncoding(bytes));
 }
 
 const DECODER_LABEL: Record<EncodingId, string> = {

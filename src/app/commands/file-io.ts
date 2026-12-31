@@ -21,7 +21,7 @@ import { FileOpening, type RecentDriveOpener } from './file-open';
 import { NewDocuments } from './new-documents';
 import { FileExporting } from './file-export';
 import { encodeTable, type EncodedTable } from './table-encoding';
-import { oneSave, unchangedFromNow, type SaveResult } from './one-save';
+import { betweenSaves, oneSave, unchangedFromNow, type SaveResult } from './one-save';
 import { encodeRsfTabBytes, promptAndStartEncryption } from './rsf-io';
 import { saveAsRsf } from './save-as-rsf';
 import { saveTarget, writeTabFile } from './save-file';
@@ -434,9 +434,10 @@ export class FileIoCommands {
       return null;
     }
     const ok = await this.ui.confirmConvert(reason, tab.name);
-    if (!ok) {
-      return null;
-    }
+    return ok ? betweenSaves(this.ui, tab, () => this.convertToRsf(tab)) : null;
+  }
+
+  private async convertToRsf(tab: Tab): Promise<RsfDocument | null> {
     // Large documents build the converted copy in cooperative time slices
     // behind a percentage progress label; the in-place swap is then atomic.
     // If the scan aborts (the tab changed meanwhile) nothing is modified.

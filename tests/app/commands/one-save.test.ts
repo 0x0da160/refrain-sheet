@@ -2,8 +2,9 @@
 // @vitest-environment jsdom
 /**
  * Saving while a save is under way (src/app/commands/one-save.ts): a second
- * press does not write a second file, and what is typed meanwhile is neither
- * dropped nor called saved.
+ * press does not write a second file, what is typed meanwhile is neither
+ * dropped nor called saved, and what puts another document in the tab takes
+ * turns with its saves.
  */
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Commands, type UiPort } from '../../../src/app/commands';
@@ -12,10 +13,12 @@ import { AppState, type Tab } from '../../../src/app/state';
 import { initCsvEngine } from '../../../src/core/csv/engine';
 import { KEEP_SAVE_OPTIONS } from '../../../src/core/csv/serializer';
 import { RsfDocument } from '../../../src/core/rsf/document';
+import { Disk, withSaveDialog } from '../../support/disk';
 import { stubUi } from '../../support/stub-ui';
 import { rowsXml, xlsxFile } from '../../support/xlsx-files';
 
 const utf8 = (text: string): Uint8Array => new TextEncoder().encode(text);
+const textOf = (bytes: Uint8Array): string => new TextDecoder().decode(bytes);
 
 /** A file whose writes each wait until they are let through. */
 function slowFile(name: string, bytes: Uint8Array) {
@@ -134,6 +137,67 @@ describe.each(FILES)('saving %s', (name, bytes) => {
     finishWrite();
     expect(await again).toBe(true);
     expect(written).toHaveLength(2);
+    expect(tab.doc.isDirty).toBe(false);
+  });
+});
+
+describe('a CSV file that is saved while its tab gets another document', () => {
+  it('is not written over when the table became a spreadsheet during the save', async () => {
+    const { state, commands, tab, save, writing, finishWrite, written } = await open('a.csv', utf8('1,2\n'));
+    state.editCell(tab, 0, 0, 'first');
+    const saving = save();
+    await writing();
+    const converting = commands.commitCellEdit(tab, 0, 1, '=1+1');
+    finishWrite();
+    expect([await saving, await converting]).toEqual([true, true]);
+    expect([tab.name, tab.handle, tab.doc.isDirty]).toEqual(['a.rsf', null, true]);
+    expect([tab.doc.getValue(0, 0), tab.doc.getValue(0, 1)]).toEqual(['first', '=1+1']);
+
+    const dialog = withSaveDialog(new Disk('a.rsf'));
+    expect(await save()).toBe(true);
+    expect([dialog.mock.calls.length, written.map(textOf)]).toEqual([1, ['first,2\n']]);
+  });
+
+  it('is not written over by a save that began while a large table became a spreadsheet', async () => {
+    const { commands, tab, save, written } = await open('a.csv', utf8('1\n'.repeat(25_000)));
+    const book = new Disk('a.rsf');
+    withSaveDialog(book);
+    const converting = commands.commitCellEdit(tab, 0, 0, '=1+1');
+    await new Promise((resolve) => setTimeout(resolve)); // it is made in slices, and the first is done
+    expect(tab.doc.kind).toBe('csv');
+    const saving = save();
+    expect([await converting, await saving]).toEqual([true, true]);
+    expect([tab.handle, tab.doc.isDirty, written, book.writes]).toEqual([book.handle, false, [], 1]);
+  });
+
+  it.each([
+    ['file.reopen', 'before'],
+    ['file.reopen', 'after'],
+    ['file.reopenAs', 'before'],
+    ['file.reopenAs', 'after'],
+  ] as const)('is read again as saved (%s, the save asked for %s its question)', async (command, order) => {
+    let saving: Promise<boolean> | undefined;
+    const answer =
+      <T>(choice: T) =>
+      async (): Promise<T> => {
+        saving ??= file.save();
+        return choice;
+      };
+    const file = await open('a.csv', utf8('1,2\n'), {
+      chooseReopen: answer({ encoding: 'shift_jis', delimiter: ',' } as const),
+      chooseFileType: answer('text' as const),
+    });
+    const { state, commands, tab, save, writing, finishWrite, written } = file;
+    state.editCell(tab, 0, 0, 'first');
+    if (order === 'before') {
+      saving = save();
+    }
+    const reading = commands.run(command);
+    await writing();
+    finishWrite();
+    await Promise.all([saving, reading]);
+    expect(written.map(textOf)).toEqual(['first,2\n']);
+    expect(tab.doc.getValue(0, 0)).toBe(command === 'file.reopen' ? 'first' : 'first,2\n');
     expect(tab.doc.isDirty).toBe(false);
   });
 });

@@ -21,6 +21,7 @@ import {
 import {
   isJsonlName,
   sniffContentKind,
+  sniffWorkbookKind,
   tableFileBaseName,
   type OpenAsKind,
 } from '../../core/interchange/open-kind';
@@ -54,6 +55,7 @@ import {
   withBusyIfLarge,
 } from './shared';
 import { loadRecords } from './jsonl-open';
+import { betweenSaves } from './one-save';
 import { csvRows, sheetNameBase } from './tab-as-sheet';
 import { showXlsx } from './xlsx-open';
 import { showRsfInvalid, unlockEncryptedRsf, type LoadedRsf } from './rsf-io';
@@ -643,9 +645,14 @@ export class FileOpening {
     if (!choice) {
       return;
     }
-    const doc = tab.doc.reinterpret(choice);
-    this.core.state.setBaseline(tab, doc);
-    if (doc.diagnostics.length > 0) {
+    const doc = await betweenSaves(this.core.ui, tab, async () => {
+      const read = isDelimitedFile(tab.doc) ? tab.doc.reinterpret(choice) : null;
+      if (read) {
+        this.core.state.setBaseline(tab, read);
+      }
+      return read;
+    });
+    if (doc && doc.diagnostics.length > 0) {
       await this.core.ui.confirmValidation(tab.name, validateDocument(doc));
     }
   }
@@ -661,27 +668,11 @@ export class FileOpening {
     if (tab.readOnly && !(await warnProtectedAndOfferUnlock(this.core.ui, this.core.state, tab, 'book'))) {
       return;
     }
-    const source = await this.tabSource(tab);
-    if (source === null) {
-      this.core.ui.notify(t('notify.reopenUnavailable', { name: tab.name }), 'warn');
-      return;
-    }
-    if (await this.refuseTooLarge(source)) {
-      return;
-    }
-    const content = sniffContentKind(source.bytes);
-    if (content === 'rsf' || content === 'xlsx') {
-      this.core.ui.notify(t('notify.reopenWorkbook', { name: tab.name }), 'warn');
-      return;
-    }
-    // The dialog itself warns that unsaved edits are discarded.
-    const kind = await this.core.ui.chooseFileType(tab.name, 'reopen');
-    if (kind === null) {
-      return;
-    }
-    const loaded = await this.loadAs(source, kind);
-    if (loaded) {
-      this.replaceDocument(tab, loaded, source);
+    // The dialog itself warns that unsaved edits are discarded. A save asked
+    // for while it is open is not held back, so that it saves those edits.
+    const kind = (await this.sourceToRead(tab)) && (await this.core.ui.chooseFileType(tab.name, 'reopen'));
+    if (kind) {
+      await this.readAgain(tab, kind);
     }
   }
 
@@ -707,20 +698,33 @@ export class FileOpening {
         return;
       }
     }
-    const source = await this.tabSource(tab);
-    if (source === null) {
-      this.core.ui.notify(t('notify.reopenUnavailable', { name: tab.name }), 'warn');
-      return;
-    }
-    if (await this.refuseTooLarge(source)) {
-      return;
-    }
-    const loaded = await this.loadAs(source, 'jsonTable');
-    if (loaded) {
-      this.replaceDocument(tab, loaded, source);
+    if (await this.readAgain(tab, 'jsonTable')) {
       await this.autoFitOnOpen(tab);
       this.core.ui.notify(t('notify.jsonAsTable', { name: tab.name }), 'info');
     }
+  }
+
+  /** Read the tab's file again as `kind`, between its saves, and show it so. True when that was done. */
+  private readAgain(tab: Tab, kind: OpenAsKind): Promise<boolean> {
+    return betweenSaves(this.core.ui, tab, async () => {
+      const source = await this.sourceToRead(tab);
+      const loaded = source && (await this.loadAs(source, kind));
+      if (loaded) {
+        this.replaceDocument(tab, loaded, source);
+      }
+      return !!loaded;
+    });
+  }
+
+  /** The tab's file to read as another kind, or null, with the reason shown, when that cannot be done. */
+  private async sourceToRead(tab: Tab): Promise<OpenedFile | null> {
+    const source = await this.tabSource(tab);
+    if (!source || sniffWorkbookKind(source.bytes)) {
+      const reason = source ? 'notify.reopenWorkbook' : 'notify.reopenUnavailable';
+      this.core.ui.notify(t(reason, { name: tab.name }), 'warn');
+      return null;
+    }
+    return (await this.refuseTooLarge(source)) ? null : source;
   }
 
   /**

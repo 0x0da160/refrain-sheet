@@ -106,20 +106,22 @@ function isJsonDocument(bytes: Uint8Array): boolean {
 }
 
 /**
- * The kind the first bytes of a file give it, or null when they do not settle
- * it. The signatures are checked from the most specific to the least: an
- * RSF file, then an XLSX workbook (a ZIP archive that holds the workbook
- * part, or a file that holds an encrypted one), then a JSON document.
+ * The kind of workbook the first bytes of a file say it is, or null when they
+ * do not say so. The signatures are checked from the most specific to the
+ * least: an RSF file, then an XLSX workbook (a ZIP archive that holds the
+ * workbook part, or a file that holds an encrypted one).
  */
-export function sniffContentKind(bytes: Uint8Array): ContentKind | null {
+export function sniffWorkbookKind(bytes: Uint8Array): Exclude<ContentKind, 'json'> | null {
   if (startsWithBytes(bytes, RSF_MAGIC)) {
     return 'rsf';
   }
   if (startsWithBytes(bytes, ZIP_MAGIC) && containsAscii(bytes, XLSX_WORKBOOK_PART)) {
     return 'xlsx';
   }
-  if (holdsEncryptedXlsx(bytes)) {
-    return 'xlsx';
-  }
-  return isJsonDocument(bytes) ? 'json' : null;
+  return holdsEncryptedXlsx(bytes) ? 'xlsx' : null;
+}
+
+/** The kind a file's content gives it, a workbook or else a JSON document, or null when it does not settle it. */
+export function sniffContentKind(bytes: Uint8Array): ContentKind | null {
+  return sniffWorkbookKind(bytes) ?? (isJsonDocument(bytes) ? 'json' : null);
 }

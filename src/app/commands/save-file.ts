@@ -41,7 +41,8 @@ export async function writeTabFile(
   const onFailure = ({ reason, details }: FailedSave): void =>
     noteFailedSave(tab, { key: `dialog.saveFailed.reason.${reason}`, params: { details } });
   const to = await recheck(target);
-  const file = { name: tab.name, bytes: content.bytes, of: 'tab', recheck, onFailure } as const;
+  const isReadBack = content.onWritten !== undefined;
+  const file = { name: tab.name, bytes: content.bytes, of: 'tab', isReadBack, recheck, onFailure } as const;
   const written = to && (await writeOrAsk(deps, to, file));
   return written ? settleSave(deps, tab, written, content) : 'stopped';
 }

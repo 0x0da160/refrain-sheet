@@ -14,6 +14,7 @@
 
 import type { NotifyPort, FileDialogsPort } from '../ports/ui-port';
 import type { AppState, CatalogText, Tab } from '../state';
+import { sha256Hex } from '../../core/csv/change-record';
 import { getMaxFileSize } from '../settings';
 import { t } from '../i18n';
 import { DriveAuthCancelled, DriveAuthError, forgetToken, getAccessToken, signOut } from '../drive/auth';
@@ -34,6 +35,7 @@ import { DriveScriptError } from '../drive/script-loader';
 import type { FileIoCommands } from './file-io';
 import { saveAsRsf } from './save-as-rsf';
 import { noteFailedSave, settleSave } from './save-result';
+import type { OnTableSaved } from './table-encoding';
 import { withBusy } from './shared';
 
 /**
@@ -54,6 +56,17 @@ function messageOf(err: unknown): CatalogText | null {
     return { key: 'notify.drive.apiFailed', params: { status: String(err.status) } };
   }
   return { key: 'notify.drive.unknownFailed' };
+}
+
+/** Whether Drive says that `file` holds exactly `bytes`; false when it does not say. Throws when it holds others. */
+async function isSame({ sha256Checksum }: DriveFileMeta, bytes: Uint8Array): Promise<boolean> {
+  if (!sha256Checksum) {
+    return false;
+  }
+  if (sha256Checksum.toLowerCase() !== (await sha256Hex(bytes))) {
+    throw new Error('Google Drive has other bytes than were sent');
+  }
+  return true;
 }
 
 export class DriveIoCommands {
@@ -150,12 +163,15 @@ export class DriveIoCommands {
   /**
    * Overwrite the Drive file this tab came from. Falls through to
    * {@link saveAs} when the tab has no Drive association yet. Returns true
-   * when the file was actually saved, with all the tab holds.
+   * when the file was actually saved, with all the tab holds. `onSaved` is for
+   * a change record, as in `FileIoCommands.save`.
    */
-  async save(tab: Tab): Promise<boolean> {
+  async save(tab: Tab, onSaved?: OnTableSaved): Promise<boolean> {
     if (!this.available()) return false;
-    return oneSave(tab, 'save', async () => {
-      const result = tab.drive ? await this.upload(tab, { ...tab.drive }) : await this.saveCopy(tab);
+    return oneSave(tab, onSaved ? 'record' : 'save', async () => {
+      const result = tab.drive
+        ? await this.upload(tab, { ...tab.drive }, onSaved)
+        : await this.saveCopy(tab, onSaved);
       return result === 'saved';
     });
   }
@@ -189,15 +205,19 @@ export class DriveIoCommands {
     return oneSave(tab, 'driveCopy', async () => (await this.saveCopy(tab)) === 'saved');
   }
 
-  private async saveCopy(tab: Tab): Promise<SaveResult> {
+  private async saveCopy(tab: Tab, onSaved?: OnTableSaved): Promise<SaveResult> {
     const name = await this.ui.promptDriveName(tab.drive?.name ?? tab.name);
-    return name === null ? 'stopped' : this.upload(tab, { name });
+    return name === null ? 'stopped' : this.upload(tab, { name }, onSaved);
   }
 
-  private async upload(tab: Tab, target: { fileId?: string; name: string }): Promise<SaveResult> {
+  private async upload(
+    tab: Tab,
+    target: { fileId?: string; name: string },
+    onSaved?: OnTableSaved,
+  ): Promise<SaveResult> {
     try {
       const isUnchanged = unchangedFromNow(tab);
-      const encoded = await this.fileIo.encodeForUpload(tab);
+      const encoded = await this.fileIo.encodeForUpload(tab, onSaved);
       if (!encoded) return 'stopped';
       if (encoded === 'rsf') {
         return await saveAsRsf(this, tab, () => this.saveCopy(tab));
@@ -225,9 +245,10 @@ export class DriveIoCommands {
           ),
       );
 
+      const isChecked = encoded.onWritten !== undefined && (await isSame(meta, encoded.bytes));
       recordRecentDriveFile(meta.id, meta.name);
       const file = { fileId: meta.id, name: meta.name };
-      return await settleSave(this, tab, { mode: 'drive', file }, { ...encoded, isUnchanged });
+      return await settleSave(this, tab, { mode: 'drive', file, isChecked }, { ...encoded, isUnchanged });
     } catch (err) {
       const why = messageOf(err);
       if (why) {

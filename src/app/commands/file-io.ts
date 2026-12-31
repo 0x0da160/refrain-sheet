@@ -20,7 +20,7 @@ import type { XlsxExportOptions } from '../../core/interchange/xlsx/export';
 import { FileOpening, type RecentDriveOpener } from './file-open';
 import { NewDocuments } from './new-documents';
 import { FileExporting } from './file-export';
-import { encodeTable, type EncodedTable } from './table-encoding';
+import { encodeTable, type EncodedTable, type OnTableSaved } from './table-encoding';
 import { betweenSaves, oneSave, unchangedFromNow, type SaveResult } from './one-save';
 import { encodeRsfTabBytes, promptAndStartEncryption } from './rsf-io';
 import { saveAsRsf } from './save-as-rsf';
@@ -112,14 +112,15 @@ export class FileIoCommands {
    * ranges are reserialized, and in a JSONL file only the edited values. A new
    * CSV, TSV or JSONL file names its file in the Save dialog on its first save. RSF: the document is saved in the versioned .rsf JSON format
    * (never silently into the original .csv).
-   * Returns true when the file was actually saved, with all the tab holds.
+   * Returns true when the file was actually saved, with all the tab holds. `onSaved` is for a change record of
+   * the save, which begins once an ordinary one has ended, instead of being the same.
    */
-  save(tab: Tab, options: SaveOptions): Promise<boolean> {
-    const kind = options === KEEP_SAVE_OPTIONS ? 'save' : 'withOptions';
-    return oneSave(tab, kind, async () => (await this.saveNow(tab, options)) === 'saved');
+  save(tab: Tab, options: SaveOptions, onSaved?: OnTableSaved): Promise<boolean> {
+    const kind = onSaved ? 'record' : options === KEEP_SAVE_OPTIONS ? 'save' : 'withOptions';
+    return oneSave(tab, kind, async () => (await this.saveNow(tab, options, onSaved)) === 'saved');
   }
 
-  private async saveNow(tab: Tab, options: SaveOptions): Promise<SaveResult> {
+  private async saveNow(tab: Tab, options: SaveOptions, onSaved?: OnTableSaved): Promise<SaveResult> {
     if (tab.xlsx) {
       return this.xlsx.save(tab, tab.xlsx);
     }
@@ -164,6 +165,7 @@ export class FileIoCommands {
       isUnchanged,
       replaced: encoded.ncrReports,
       ...goesOnWith(encoded),
+      onWritten: onSaved && ((to) => onSaved(to, encoded)),
     });
   }
 
@@ -355,7 +357,7 @@ export class FileIoCommands {
    * `.rsf` file (`saveAsRsf`): the user chose one for the changes an `.xlsx`
    * file cannot hold, or a text file cannot hold the worksheets there are now.
    */
-  async encodeForUpload(tab: Tab): Promise<Upload | 'rsf' | null> {
+  async encodeForUpload(tab: Tab, onSaved?: OnTableSaved): Promise<Upload | 'rsf' | null> {
     if (tab.xlsx) {
       return this.xlsx.encodeForUpload(tab, tab.xlsx);
     }
@@ -383,6 +385,7 @@ export class FileIoCommands {
         bytes: encoded.bytes,
         mimeType: encoded.mimeType ?? 'text/csv',
         ...goesOnWith(encoded),
+        onWritten: onSaved && ((to) => onSaved(to, encoded)),
       }
     );
   }

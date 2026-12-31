@@ -27,8 +27,8 @@ export function unchangedFromNow(tab: Tab): () => boolean {
   return () => tab.doc === doc && doc.revisionCounter === revision;
 }
 
-/** What a save was asked for: the same again needs no second save. */
-type SaveKind = 'save' | 'withOptions' | 'encrypt' | 'driveCopy';
+/** What a save was asked for: the same again needs no second save. `record` is a save a change record is made of. */
+type SaveKind = 'save' | 'withOptions' | 'encrypt' | 'driveCopy' | 'record';
 
 interface SaveUnderWay {
   /** Null for what a save only waits for ({@link betweenSaves}). */

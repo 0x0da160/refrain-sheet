@@ -49,9 +49,11 @@ type WriteFailureReason =
   | 'moved-or-deleted'
   | 'stopped-while-writing'
   | 'no-save-dialog'
+  | 'differs'
   | 'unknown';
 
 export interface WriteFailure {
+  /** `differs`: it was written, but holds something else when it is read again ({@link holdsBytes}). */
   reason: WriteFailureReason;
   /** What the browser said, in its own words. */
   details: string;
@@ -281,6 +283,20 @@ export async function writeThrough(
     return null;
   } catch (err) {
     return failureOf(err, 'unknown');
+  }
+}
+
+/** Whether the file of `handle` holds exactly `bytes`, or null when it cannot be read. */
+export async function holdsBytes(handle: FileSystemFileHandle, bytes: Uint8Array): Promise<boolean | null> {
+  try {
+    const file = await handle.getFile();
+    if (file.size !== bytes.length) {
+      return false;
+    }
+    const held = new Uint8Array(await file.arrayBuffer());
+    return held.length === bytes.length && held.every((byte, i) => byte === bytes[i]);
+  } catch {
+    return null;
   }
 }
 

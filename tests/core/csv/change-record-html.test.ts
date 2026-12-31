@@ -9,6 +9,7 @@ import {
   CHANGE_RECORD_TEXT_KEYS,
   changeRecordPolicy,
   jsonForScript,
+  type ChangeRecordSources,
 } from '../../../src/core/csv/change-record-html';
 import { escapeHtml } from '../../../src/core/html-escape';
 import { CHANGE_RECORD_SCRIPT, CHANGE_RECORD_STYLE } from '../../../src/core/csv/change-record-page';
@@ -54,11 +55,21 @@ function hostileRecord(values = true): ChangeRecord {
 }
 
 const STEP_LINES = ['Trim spaces in <C>', 'Remove duplicate rows'];
+const SAVED: ChangeRecordSources = { before: 'opened', after: 'checked' };
 
-async function build(record: ChangeRecord): Promise<{ html: string; page: Document }> {
-  const html = await buildChangeRecordHtml(record, { lang: 'en', t, stepLines: STEP_LINES });
+async function build(
+  record: ChangeRecord,
+  sources: ChangeRecordSources = SAVED,
+): Promise<{ html: string; page: Document }> {
+  const html = await buildChangeRecordHtml(record, { lang: 'en', t, stepLines: STEP_LINES, sources });
   return { html, page: new DOMParser().parseFromString(html, 'text/html') };
 }
+
+/** The rows of the table of the two files, cell by cell. */
+const filesOn = (page: Document): Array<Array<string | null>> =>
+  [...page.querySelectorAll('table[aria-labelledby="files"] tr')].map((row) =>
+    [...row.children].map((cell) => cell.textContent),
+  );
 
 const base64Sha256 = (text: string): string => createHash('sha256').update(text, 'utf8').digest('base64');
 
@@ -157,10 +168,13 @@ describe('buildChangeRecordHtml', () => {
       'Made 2026-12-16 17:40:00 (UTC+09:00) with Refrain Sheet 0.10.19.',
     );
     expect(page.querySelector('.note')?.textContent).toBe("<script>alert('note')</script>\nsecond line �");
-    const files = [...page.querySelectorAll('table[aria-labelledby="files"] tbody tr')].map((row) =>
-      [...row.children].map((cell) => cell.textContent),
-    );
-    expect(files).toEqual([
+    expect(filesOn(page)).toEqual([
+      ['', 'Before the changes', 'After the changes'],
+      [
+        'Worked out from',
+        'The file as it was opened or last saved',
+        'The saved file, found to hold what was written',
+      ],
       ['SHA-256', '0'.repeat(64), 'f'.repeat(64)],
       ['Size', '1,234 bytes', '1,234 bytes'],
       ['Encoding', 'UTF-8', 'UTF-8'],
@@ -172,8 +186,22 @@ describe('buildChangeRecordHtml', () => {
     const text = page.body.textContent ?? '';
     expect(text).toContain('Check sheet: "Members" <x>');
     expect(text).toContain('Rules not met: 2. Cells that fail a rule: 15.');
-    expect(text).toContain('Cells are named by where they are in the file after the save.');
+    expect(text).toContain('Cells are named by where they are in the file after the changes.');
     expect(text).toContain('anyone can edit this page and its hashes');
+  });
+
+  it('says when a hash is not known to be that of a file, on the page only', async () => {
+    const downloads = await build(hostileRecord(), { before: 'downloaded', after: 'downloaded' });
+    const given = 'What was given to the browser to download (whether it was saved is not known)';
+    expect(filesOn(downloads.page)[1]).toEqual(['Worked out from', given, given]);
+
+    const unread = await build(hostileRecord(), { before: 'opened', after: 'unchecked' });
+    expect(filesOn(unread.page)[1][2]).toBe(
+      'What was written to the file (the file could not be checked afterwards)',
+    );
+    // Version 1 of the JSON has no key for it, and is refused with one it does not know.
+    const json = (page: Document) => page.getElementById('change-record')?.textContent;
+    expect(json(unread.page)).toBe(json(downloads.page));
   });
 
   it('gives the script its messages, with the names and hashes left for it to fill in', async () => {
@@ -191,7 +219,7 @@ describe('buildChangeRecordHtml', () => {
       'failed',
       'noCrypto',
     ]);
-    expect(messages.before).toBe('✓ {name} is the file before the save. SHA-256: {hash}');
+    expect(messages.before).toBe('✓ {name} is the file before the changes. SHA-256: {hash}');
     expect(page.getElementById('checker')?.hidden).toBe(true);
     expect(page.querySelector('noscript')).not.toBeNull();
   });
@@ -228,12 +256,15 @@ describe('buildChangeRecordHtml', () => {
   it('says the check passed when no rule is broken', async () => {
     const record = { ...hostileRecord(), check: { sheet: 'Members', rules: 0, cells: 0 } };
     const { page } = await build(record);
-    expect(page.body.textContent).toContain('The file as saved meets every rule of the check sheet.');
+    expect(page.body.textContent).toContain(
+      'The file after the changes meets every rule of the check sheet.',
+    );
   });
 
   it('is written in Japanese with the Japanese catalog', async () => {
     setLocale('ja');
-    const html = await buildChangeRecordHtml(hostileRecord(), { lang: 'ja', t, stepLines: STEP_LINES });
+    const text = { lang: 'ja', t, stepLines: STEP_LINES, sources: SAVED };
+    const html = await buildChangeRecordHtml(hostileRecord(), text);
     const page = new DOMParser().parseFromString(html, 'text/html');
     expect(page.documentElement.lang).toBe('ja');
     expect(page.title).toBe('変更票: evilU+202Etxt.csv<b>');
@@ -254,7 +285,7 @@ describe('buildChangeRecordHtml', () => {
       expect(text).not.toMatch(/<\/|<!--/);
     }
     await expect(
-      buildChangeRecordHtml(hostileRecord(), { lang: 'en', t, stepLines: [] }, null),
+      buildChangeRecordHtml(hostileRecord(), { lang: 'en', t, stepLines: [], sources: SAVED }, null),
     ).rejects.toThrow('needs-webcrypto');
   });
 });

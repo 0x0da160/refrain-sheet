@@ -8,6 +8,7 @@
  */
 import type { ChangeRecordOptions } from '../../core/csv/change-record';
 import { CHANGE_RECORD_NOTE_MAX } from '../../core/csv/change-record';
+import type { ChangeRecordSources } from '../../core/csv/change-record-html';
 import { t } from '../../app/i18n';
 import { oneAtATime } from '../components/button';
 import { el } from '../dom';
@@ -59,18 +60,20 @@ export function askChangeRecord(name: string): Promise<ChangeRecordOptions | nul
 }
 
 /**
- * `name` was saved and its record `record` is ready: Save Change Record…
- * calls `write` inside its click and shows the line it resolves with. The
- * dialog stays open until closed, so the record can be saved again.
+ * The record `record` of the file `name` is ready, with what is known of
+ * that file (`after`): Save Change Record… calls `write` inside its click
+ * and shows the line it resolves with. The dialog stays open until closed,
+ * so the record can be saved again.
  */
 export function offerChangeRecord(
   name: string,
   record: string,
+  after: ChangeRecordSources['after'],
   write: () => Promise<string | null>,
 ): Promise<void> {
   return openDialog<void>(t('changeRecord.ready.title'), undefined, (body, buttons, close) => {
     const status = el('p', { className: 'dialog-note', attrs: { role: 'status' } });
-    body.append(el('p', { text: t('changeRecord.ready.body', { name, record }) }), status);
+    body.append(el('p', { text: t(`changeRecord.ready.${after}`, { name, record }) }), status);
     buttons.append(
       dialogButton(t('dialog.close'), false, false, () => close(undefined)),
       dialogButton(

@@ -18,6 +18,7 @@ import { t } from '../i18n';
 import type { Tab } from '../state';
 import { tableFormatOf, tableMimeType } from '../table-format';
 import type { FileDialogsPort, NotifyPort } from '../ports/ui-port';
+import type { SavedTo } from './save-result';
 import { csvRows } from './tab-as-sheet';
 
 /** What a save of a CSV-kind tab writes. */
@@ -31,6 +32,9 @@ export interface EncodedTable {
   /** The document the written file is, for the tab to go on with (`savedDocument` says what `now` is). */
   reread: (now: LosslessDocument | null) => SavedTable;
 }
+
+/** Told what a save of a CSV-kind tab wrote, and where, before the tab goes on with it. */
+export type OnTableSaved = (to: SavedTo, table: EncodedTable) => void;
 
 /**
  * The file a CSV-kind document saves as, after asking about the characters

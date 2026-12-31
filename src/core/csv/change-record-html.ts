@@ -34,6 +34,11 @@ export const CHANGE_RECORD_TEXT_KEYS = [
   'changeRecord.files',
   'changeRecord.fileBefore',
   'changeRecord.fileAfter',
+  'changeRecord.source',
+  'changeRecord.source.opened',
+  'changeRecord.source.checked',
+  'changeRecord.source.unchecked',
+  'changeRecord.source.downloaded',
   'changeRecord.sha256',
   'changeRecord.size',
   'changeRecord.sizeValue',
@@ -85,6 +90,20 @@ export const CHANGE_RECORD_TEXT_KEYS = [
 
 type ChangeRecordTextKey = (typeof CHANGE_RECORD_TEXT_KEYS)[number];
 
+/**
+ * What the hashes of the record's two files were worked out from, which the page says and the JSON does not
+ * (its version 1 has no key for it):
+ *
+ * - `opened`: the file as it was opened or last saved;
+ * - `checked`: the saved file, read again and found to hold what was written;
+ * - `unchecked`: what was written to a file that could not be read again;
+ * - `downloaded`: what the browser was given to download, saved or not.
+ */
+export interface ChangeRecordSources {
+  before: 'opened' | 'downloaded';
+  after: 'checked' | 'unchecked' | 'downloaded';
+}
+
 /** What the page needs from the app besides the record. */
 export interface ChangeRecordPageText {
   /** The page's language, for `<html lang>` and number formatting. */
@@ -93,6 +112,7 @@ export interface ChangeRecordPageText {
   t: (key: ChangeRecordTextKey, params?: Record<string, string | number>) => string;
   /** One line per step of the record, in its order, as the app words it. */
   stepLines: readonly string[];
+  sources: ChangeRecordSources;
 }
 
 /** Markup built here from fixed strings and escaped text, never from a raw value. */
@@ -187,15 +207,11 @@ function lineEndingsText(kind: ChangeRecordLineEndings, t: ChangeRecordPageText[
 }
 
 function filesSection(record: ChangeRecord, text: ChangeRecordPageText, count: (n: number) => string): Html {
-  const { t } = text;
-  const row = (label: string, cell: (file: ChangeRecordFile) => Html | string): Html =>
-    h(
-      'tr',
-      null,
-      h('th', { scope: 'row' }, label),
-      h('td', null, cell(record.before)),
-      h('td', null, cell(record.after)),
-    );
+  const { t, sources } = text;
+  const row = (label: string, before: Html | string, after: Html | string): Html =>
+    h('tr', null, h('th', { scope: 'row' }, label), h('td', null, before), h('td', null, after));
+  const fact = (label: string, cell: (file: ChangeRecordFile) => Html | string): Html =>
+    row(label, cell(record.before), cell(record.after));
   return join([
     h('h2', { id: 'files' }, t('changeRecord.files')),
     h(
@@ -215,12 +231,17 @@ function filesSection(record: ChangeRecord, text: ChangeRecordPageText, count: (
       h(
         'tbody',
         null,
-        row(t('changeRecord.sha256'), (file) => h('span', { class: 'hash' }, file.sha256)),
-        row(t('changeRecord.size'), (file) => t('changeRecord.sizeValue', { n: count(file.bytes) })),
-        row(t('changeRecord.encoding'), (file) => t(`encoding.${file.encoding}`)),
-        row(t('changeRecord.bom'), (file) => t(file.bom ? 'changeRecord.bomYes' : 'changeRecord.bomNo')),
-        row(t('changeRecord.lineEndings'), (file) => lineEndingsText(file.lineEndings, t)),
-        row(t('changeRecord.rows'), (file) => count(file.rows)),
+        row(
+          t('changeRecord.source'),
+          t(`changeRecord.source.${sources.before}`),
+          t(`changeRecord.source.${sources.after}`),
+        ),
+        fact(t('changeRecord.sha256'), (file) => h('span', { class: 'hash' }, file.sha256)),
+        fact(t('changeRecord.size'), (file) => t('changeRecord.sizeValue', { n: count(file.bytes) })),
+        fact(t('changeRecord.encoding'), (file) => t(`encoding.${file.encoding}`)),
+        fact(t('changeRecord.bom'), (file) => t(file.bom ? 'changeRecord.bomYes' : 'changeRecord.bomNo')),
+        fact(t('changeRecord.lineEndings'), (file) => lineEndingsText(file.lineEndings, t)),
+        fact(t('changeRecord.rows'), (file) => count(file.rows)),
       ),
     ),
   ]);

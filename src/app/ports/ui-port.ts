@@ -388,8 +388,16 @@ export interface FileDialogsPort extends ExportDialogsPort {
   reviewCsvChanges(tab: Tab, exportList?: () => Promise<string | null>): Promise<CsvChangesChoice | null>;
   /** Save and Make Change Record…: ask for the note, the values and the heading row of `name`'s record, or null. */
   askChangeRecord(name: string): Promise<import('../../core/csv/change-record').ChangeRecordOptions | null>;
-  /** The saved file's record is ready: `write` saves it as `record`, called in a click; resolves when closed. */
-  offerChangeRecord(name: string, record: string, write: () => Promise<string | null>): Promise<void>;
+  /**
+   * The record of the file `name` is ready, and `after` says what is known of that file. `write` saves the
+   * record as `record`, called in a click; resolves when closed.
+   */
+  offerChangeRecord(
+    name: string,
+    record: string,
+    after: import('../../core/csv/change-record-html').ChangeRecordSources['after'],
+    write: () => Promise<string | null>,
+  ): Promise<void>;
   /** The Check Import result the panel shows for `tab`'s file as it is now, or null. */
   importCheckSummary(tab: Tab): import('../../core/csv/change-record').ChangeRecordCheck | null;
   /**

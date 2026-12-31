@@ -109,7 +109,7 @@ describe('the change record dialogs', () => {
 
   it('saves the record from its own click and says where it went, staying open', async () => {
     const write = vi.fn(async () => 'Saved the change record as members.change.html.');
-    const closed = new Dialogs().offerChangeRecord('members.csv', 'members.change.html', write);
+    const closed = new Dialogs().offerChangeRecord('members.csv', 'members.change.html', 'checked', write);
     const dialog = openDialog();
     expect(dialog.textContent).toContain(
       'members.csv was saved. Save its change record, members.change.html,',
@@ -126,6 +126,24 @@ describe('the change record dialogs', () => {
     await expect(closed).resolves.toBeUndefined();
   });
 
+  it.each([
+    [
+      'downloaded',
+      'Started downloading members.csv. Refrain Sheet cannot tell whether the browser saved it.',
+      'drop the downloaded file on it',
+    ],
+    [
+      'unchecked',
+      'members.csv was saved, but whether the saved file holds what was written could not be checked.',
+      'drop the file on it',
+    ],
+  ] as const)('does not call a file saved that is only %s, and says how to check it', (after, what, how) => {
+    void new Dialogs().offerChangeRecord('members.csv', 'members.change.html', after, async () => null);
+    const text = openDialog().textContent;
+    expect(text).toContain(what);
+    expect(text).toContain(`save the change record, members.change.html, open it in a browser and ${how}`);
+  });
+
   it('writes the record once for a double click', async () => {
     let cancel = (): void => {};
     const write = vi.fn(
@@ -134,7 +152,7 @@ describe('the change record dialogs', () => {
           cancel = () => resolve(null);
         }),
     );
-    void new Dialogs().offerChangeRecord('members.csv', 'members.change.html', write);
+    void new Dialogs().offerChangeRecord('members.csv', 'members.change.html', 'checked', write);
     const save = button(openDialog(), 'Save Change Record…');
     save.click();
     save.click();

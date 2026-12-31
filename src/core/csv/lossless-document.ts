@@ -764,8 +764,9 @@ export class LosslessDocument {
    * True when saving drops the line ending of the row that is now last, so
    * a file without a final newline still ends without one: its last record
    * is deleted and had no line ending. Not when the new last row is empty,
-   * because dropping its line ending would drop the row itself. When an
-   * earlier save left that record out, the file as it was saved then says.
+   * or Undo made it the empty line it was, because dropping its line ending
+   * would drop the row itself. When an earlier save left that record out, the
+   * file as it was saved then says.
    */
   get dropsLastLineEnding(): boolean {
     const total = this.recordCount;
@@ -778,7 +779,8 @@ export class LosslessDocument {
       return false;
     }
     const last = this.spanOfRecord(this.rows.shown()[this.rowCount - 1]);
-    return last.end > last.start && last.termStart < last.termEnd;
+    const isEmptyAgain = last.fieldCount === 1 && this.ownBytes(this.rowCount - 1, 0)?.length === 0;
+    return last.end > last.start && !isEmptyAgain && last.termStart < last.termEnd;
   }
 
   /**

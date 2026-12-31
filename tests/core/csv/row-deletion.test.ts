@@ -2,7 +2,7 @@
 // Deleting whole rows from a plain CSV: every byte outside the deleted rows
 // stays as it was (knowledge/domains/csv-preservation-guarantee.md). Example-based; the
 // properties are in row-deletion-fuzz.test.ts.
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { UTF8_BOM } from '../../../src/core/csv/encoding';
 import { LosslessDocument } from '../../../src/core/csv/lossless-document';
 import { serializeDocument } from '../../../src/core/csv/serializer';
@@ -168,9 +168,21 @@ describe('deletions that would change how the remaining rows read are refused', 
     expect(check).toEqual({ ok: true, records: Uint32Array.from([1, 3]) });
   });
 
-  it('refuses to return bytes that read differently even if the check was skipped', () => {
+  it('writes a blank row behind a bare CR as `""` when the check was skipped, so the row stays', () => {
     const d = doc('a\rb\n\nc\n');
     d.deleteRecords(Uint32Array.from([1]));
+    for (const encoding of ['keep', 'shift_jis'] as const) {
+      const bytes = saved(d, { encoding, bom: 'keep', lineEnding: 'keep' });
+      expect(text(bytes)).toBe('a\r""\nc\n');
+      expect(readRows(doc(bytes)).map(([[value]]) => value)).toEqual(['a', '', 'c']);
+    }
+  });
+
+  it('refuses to return bytes that read differently, whatever made them so', () => {
+    const d = doc('a\nb\nc\n');
+    deleteRows(d, [1]);
+    // Nothing is known that gets this far, so the rows that remain are given a field more than is written.
+    vi.spyOn(d, 'fieldCount').mockReturnValue(2);
     expect(() => serializeDocument(d)).toThrow(/would not read back/);
     expect(() => serializeDocument(d, { encoding: 'shift_jis', bom: 'keep', lineEnding: 'keep' })).toThrow(
       /would not read back/,

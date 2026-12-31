@@ -69,9 +69,11 @@ function reread(doc: LosslessDocument, bytes: Uint8Array, encoding: EncodingId):
 function withEveryRow(doc: LosslessDocument, file: LosslessDocument): LosslessDocument {
   const every = doc.withEveryRow();
   const records = doc.listRecordEdits().map(({ record }) => record);
-  doc.listEdits().forEach(({ row, col, value }, i) => {
+  doc.listEdits().forEach(({ row, col, value, bytes }, i) => {
     // Whether such a row needs `""` depends on its neighbours (`serializeDocument`), which are others here.
-    const span = value === '' && file.fieldCount(row) === 1 ? file.recordSpan(row) : null;
+    // One that Undo made the empty line it was needs none: here it has the neighbours it had then.
+    const isEmptied = value === '' && bytes?.length !== 0;
+    const span = isEmptied && file.fieldCount(row) === 1 ? file.recordSpan(row) : null;
     if (span && span.end - span.start === QUOTED_EMPTY.length) {
       every.restoreValue(records[i], col, value, QUOTED_EMPTY, 0);
     }

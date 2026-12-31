@@ -27,7 +27,7 @@
 // by id.
 
 /* The page.evaluate() callbacks below run in the browser, not in Node. */
-/* global DataTransfer, DragEvent, File, URL */
+/* global DataTransfer, DOMException, DragEvent, File, URL */
 
 import { zip } from '../lib/zip.mjs';
 
@@ -1254,6 +1254,42 @@ export const STATES = [
     },
   },
   dialog('close-unsaved', 'Closing a file with unsaved changes', 'file.closeTab'),
+  {
+    id: 'save-failed',
+    group: 'dialogs',
+    title: 'Saving to a disk that has become full',
+    doc: 'rsf',
+    act: async (app) => {
+      // In place of the browser's Save dialog, which a script cannot answer: a file that takes one save only.
+      await app.page.evaluate(() => {
+        const name = 'price-list.rsf';
+        let saved = null;
+        const handle = {
+          kind: 'file',
+          name,
+          isSameEntry: async () => false,
+          getFile: async () => new File(saved ? [saved] : [], name, { lastModified: 0 }),
+          createWritable: async () => {
+            if (saved) throw new DOMException('The disk is full.', 'QuotaExceededError');
+            return {
+              write: async (bytes) => {
+                saved = bytes;
+              },
+              close: async () => {},
+            };
+          },
+        };
+        globalThis.showSaveFilePicker = async () => handle;
+      });
+      await app.press('Control+s');
+      await app.click('dialog[open] .dialog-buttons button.primary');
+      await app.page.locator('.tab-bar', { hasText: 'price-list.rsf' }).waitFor();
+      await app.select(1, 2, 1, 2);
+      await app.paste('130');
+      await app.press('Control+s');
+      await app.page.locator('dialog[open]', { hasText: 'price-list.rsf' }).waitFor();
+    },
+  },
   {
     id: 'delete-sheet',
     group: 'dialogs',

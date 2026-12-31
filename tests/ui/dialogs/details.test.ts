@@ -12,6 +12,14 @@ import { getLocale, setLocale, t } from '../../../src/app/i18n';
 import { Dialogs } from '../../../src/ui/dialogs';
 import { shimDialogElement } from '../../support/dialog-shim';
 
+const FAILED_SAVE = {
+  name: 'a.csv',
+  reason: 'no-space',
+  details: '',
+  original: 'unchanged',
+  next: ['retry', 'saveAs'],
+} as const;
+
 function dialogButton(dialog: HTMLElement, label: string): HTMLButtonElement {
   const button = Array.from(dialog.querySelectorAll('button')).find((b) => b.textContent === label);
   if (!button) {
@@ -57,6 +65,7 @@ describe('dialog and panel details', () => {
   it.each([
     ['closing with unsaved changes', (d: Dialogs) => d.confirmUnsaved(['a.csv'])],
     ['saving over a file changed elsewhere', (d: Dialogs) => d.confirmChangedOnDisk('a.csv')],
+    ['a file that could not be written', (d: Dialogs) => d.chooseAfterFailedSave(FAILED_SAVE)],
   ] as const)('opens the three-button confirmation for %s at medium width', async (_, open) => {
     const promise = open(new Dialogs());
     const dialog = document.querySelector<HTMLDialogElement>('dialog[open]')!;

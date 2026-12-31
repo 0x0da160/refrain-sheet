@@ -1,0 +1,26 @@
+// SPDX-License-Identifier: MIT
+/**
+ * The part of the UI port (`./ui-port.ts`, which re-exports it) that a save
+ * uses when it cannot write the file of a tab.
+ */
+import type { WriteFailure } from '../file-access';
+
+/** A save that made its bytes but could not write them (see `chooseAfterFailedSave`). */
+export interface FailedSave extends WriteFailure {
+  /** The file that could not be written. */
+  name: string;
+  /**
+   * The file that was to be overwritten, read again after the failure:
+   * `unchanged`, or `unknown` when it is not certain. Null when there was none,
+   * since the file was just picked, or the browser did not let one be picked.
+   */
+  original: 'unchanged' | 'unknown' | null;
+  /** What may help, the best first. A download and going on editing are always offered. */
+  next: ReadonlyArray<'retry' | 'saveAs'>;
+}
+
+/**
+ * What to do about a save that failed: `retry` it, save to another file
+ * (`saveAs`), `download` the file, or `keep` the changes unsaved.
+ */
+export type AfterFailedSave = 'retry' | 'saveAs' | 'download' | 'keep';

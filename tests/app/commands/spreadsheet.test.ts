@@ -812,7 +812,7 @@ describe('saving and exporting RSF', () => {
       expect(sink.bytes).not.toBeNull();
       // The handle is retained so subsequent saves overwrite without a picker.
       expect(tab.handle).toBe(handle);
-      expect(ui.notify).toHaveBeenCalledWith(expect.stringContaining('Saved to the original file'), 'info');
+      expect(ui.notify).toHaveBeenCalledWith(`Saved as "${tab.name}".`, 'info');
     } finally {
       restore();
     }
@@ -855,19 +855,16 @@ describe('saving and exporting RSF', () => {
       expect(tab.handle).toBeNull(); // association untouched
       expect(tab.doc.isDirty).toBe(true); // still unsaved
       // No misleading save-success notification.
-      expect(ui.notify).not.toHaveBeenCalledWith(
-        expect.stringContaining('Saved to the original file'),
-        'info',
-      );
+      expect(ui.notify).not.toHaveBeenCalledWith(expect.stringContaining('Saved'), 'info');
       expect(ui.notify).not.toHaveBeenCalledWith(expect.stringContaining('download'), 'info');
     } finally {
       restore();
     }
   });
 
-  it('a non-cancellation picker failure reports notify.saveFailed and leaves the document dirty', async () => {
+  it('a picker the browser refuses to open is asked about, and the document stays dirty', async () => {
     const picker = vi.fn(async () => {
-      throw new Error('disk full');
+      throw new Error('not now');
     });
     const restore = withSavePicker(picker);
     try {
@@ -879,8 +876,13 @@ describe('saving and exporting RSF', () => {
       expect(ok).toBe(false);
       expect(tab.handle).toBeNull(); // association untouched
       expect(tab.doc.isDirty).toBe(true); // still unsaved
-      expect(ui.notify).toHaveBeenCalledWith(expect.stringContaining('disk full'), 'error');
-      expect(ui.notify).toHaveBeenCalledWith(expect.stringContaining(`"${tab.name}"`), 'error');
+      expect(ui.chooseAfterFailedSave).toHaveBeenCalledExactlyOnceWith({
+        name: tab.name,
+        reason: 'no-save-dialog',
+        details: 'not now',
+        original: null,
+        next: ['saveAs'],
+      });
     } finally {
       restore();
     }

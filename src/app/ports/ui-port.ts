@@ -34,6 +34,7 @@ import type { LinkDialogPort } from './link-port';
 import type { TableDialogPort } from './table-port';
 import type { ColorDialogResult, FormatDialogsPort } from './format-port';
 import type { LossReport, XlsxSaveQuestion } from './xlsx-port';
+import type { AfterFailedSave, FailedSave } from './save-port';
 
 export type * from './conditional-format-port';
 export type * from './pivot-port';
@@ -46,6 +47,7 @@ export type * from './link-port';
 export type * from './table-port';
 export type * from './format-port';
 export type * from './xlsx-port';
+export type * from './save-port';
 import type { SqlRunOutcome, SqlSource } from '../commands/sql';
 import type { FlashFillPreview } from '../commands/fill';
 import type { LocalSettings } from '../settings';
@@ -368,6 +370,11 @@ export interface FileDialogsPort extends ExportDialogsPort {
    * different file instead, or cancel the save.
    */
   confirmChangedOnDisk(name: string): Promise<'overwrite' | 'saveAs' | 'cancel'>;
+  /**
+   * A save made its bytes, but the file could not be written: say why, and ask
+   * what to do. Closing the dialog keeps the changes unsaved and writes nothing.
+   */
+  chooseAfterFailedSave(failed: FailedSave): Promise<AfterFailedSave>;
   chooseSaveOptions(tab: Tab, downloadNote: string | null): Promise<SaveOptions | null>;
   /**
    * The edited cells of a CSV file, each with its value before and after,

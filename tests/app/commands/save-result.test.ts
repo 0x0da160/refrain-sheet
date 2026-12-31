@@ -6,7 +6,8 @@
  */
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Commands, type UiPort } from '../../../src/app/commands';
-import { setLocale, t } from '../../../src/app/i18n';
+import { setLocale } from '../../../src/app/i18n';
+import type { AfterFailedSave } from '../../../src/app/ports/ui-port';
 import { AppState, type Tab } from '../../../src/app/state';
 import { initCsvEngine } from '../../../src/core/csv/engine';
 import { isCsv } from '../../../src/core/editor-document';
@@ -96,16 +97,23 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe.each(FILES)('when %s cannot be overwritten and is downloaded instead', (name, make) => {
-  it('keeps the changes unsaved, and the next save writes them', async () => {
+/** Answers a save that fails with `answer`. */
+const answering = (answer: AfterFailedSave): Partial<UiPort> => ({
+  chooseAfterFailedSave: vi.fn(async () => answer),
+});
+
+const ANSWERS = ['download', 'keep'] as const;
+
+describe.each(FILES)('when %s cannot be overwritten', (name, make) => {
+  it.each(ANSWERS)('keeps the changes unsaved after "%s", and the next save writes them', async (answer) => {
     const original = await make();
-    const { file, state, ui, commands, tab } = await open(name, original);
+    const { file, state, commands, tab } = await open(name, original, answering(answer));
     const { fileSize } = tab;
     type(state, tab, 'changed');
     await commands.run('file.save');
 
-    expect(downloads).toEqual([name]);
-    expect(ui.notify).toHaveBeenCalledWith(t('notify.savedDownloadInstead', { name }), 'warn');
+    const downloaded = answer === 'download' ? [name] : [];
+    expect(downloads).toEqual(downloaded);
     expect(file.bytes).toEqual(original);
     expect(tab.doc.isDirty).toBe(true);
     expect(tab.fileSize).toBe(fileSize);
@@ -114,7 +122,7 @@ describe.each(FILES)('when %s cannot be overwritten and is downloaded instead', 
     file.refuses = false;
     await pauseBetweenPresses();
     await commands.run('file.save');
-    expect(downloads).toHaveLength(1);
+    expect(downloads).toEqual(downloaded);
     expect(file.writes).toBe(1);
     expect(tab.doc.isDirty).toBe(false);
     expect(typed(tab)).toBe('changed');
@@ -125,7 +133,7 @@ describe.each(FILES)('when %s cannot be overwritten and is downloaded instead', 
   });
 
   it('can still undo to what the file holds', async () => {
-    const { state, commands, tab } = await open(name, await make());
+    const { state, commands, tab } = await open(name, await make(), answering('download'));
     const before = typed(tab);
     type(state, tab, 'changed');
     await commands.run('file.save');
@@ -137,24 +145,24 @@ describe.each(FILES)('when %s cannot be overwritten and is downloaded instead', 
     }
   });
 
-  it('downloads it once for a double press, and again for what is typed after it', async () => {
-    const { state, commands, tab } = await open(name, await make());
+  it('asks once for a double press, and again for what is typed after it', async () => {
+    const { state, ui, commands, tab } = await open(name, await make());
     type(state, tab, 'changed');
     await commands.run('file.save');
     await commands.run('file.save');
-    expect(downloads).toHaveLength(1);
+    expect(ui.chooseAfterFailedSave).toHaveBeenCalledTimes(1);
     type(state, tab, 'more');
     await commands.run('file.save');
-    expect(downloads).toHaveLength(2);
+    expect(ui.chooseAfterFailedSave).toHaveBeenCalledTimes(2);
   });
 
-  it('does not close the tab for Save and Close', async () => {
+  it.each(ANSWERS)('does not close the tab for Save and Close after "%s"', async (answer) => {
     const { state, commands, tab } = await open(name, await make(), {
+      ...answering(answer),
       confirmUnsaved: vi.fn(async () => 'save' as const),
     });
     type(state, tab, 'changed');
     await commands.closeTab(tab);
-    expect(downloads).toEqual([name]);
     expect(state.tabs).toEqual([tab]);
     expect(tab.doc.isDirty).toBe(true);
   });
@@ -178,7 +186,7 @@ describe('a CSV file that cannot be overwritten', () => {
     );
     try {
       const state = new AppState();
-      const commands = new Commands(state, stubUi(), document);
+      const commands = new Commands(state, stubUi(answering('download')), document);
       await commands.run('file.newCsv');
       const tab = state.activeTab!;
       state.editCell(tab, 0, 0, 'x');

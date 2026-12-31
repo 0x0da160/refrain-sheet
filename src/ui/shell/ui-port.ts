@@ -6,6 +6,7 @@
  */
 import type { NoticeStep } from '../../app/commands/cell-hints';
 import type { UiPort } from '../../app/commands';
+import type { AfterFailedSave, FailedSave } from '../../app/ports/ui-port';
 import type { Tab } from '../../app/state';
 import { closeColumnMenu } from '../column-menu';
 import { closeAllContextMenus } from '../context-menu';
@@ -50,6 +51,12 @@ export interface UiPortParts {
   importCheckPanel: () => ImportCheckPanel;
 }
 
+/** What to do about a save that failed. A note that an earlier one went well would contradict the question. */
+function askAfterFailedSave(dialogs: Dialogs, toasts: Toasts, failed: FailedSave): Promise<AfterFailedSave> {
+  toasts.dismissInfo();
+  return dialogs.chooseAfterFailedSave(failed);
+}
+
 export function createUiPort({
   dialogs,
   toasts,
@@ -67,6 +74,7 @@ export function createUiPort({
     confirmValidation: (name, summary) => dialogs.confirmValidation(name, summary),
     confirmUnsaved: (names) => dialogs.confirmUnsaved(names),
     confirmChangedOnDisk: (name) => dialogs.confirmChangedOnDisk(name),
+    chooseAfterFailedSave: (failed) => askAfterFailedSave(dialogs, toasts, failed),
     chooseSaveOptions: (tab, note) => dialogs.chooseSaveOptions(tab, note),
     reviewCsvChanges: (tab, exportList) => dialogs.reviewCsvChanges(tab, exportList),
     askChangeRecord: (name) => dialogs.askChangeRecord(name),

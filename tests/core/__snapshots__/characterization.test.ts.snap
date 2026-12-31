@@ -457,6 +457,8 @@ exports[`core export surface > keeps every core module exporting the same names 
     "KEEP_SAVE_OPTIONS",
     "QUOTED_EMPTY",
     "ReadBackError",
+    "escapeQuotes",
+    "needsQuoting",
     "serializeDocument",
   ],
   "settings-cascade": [

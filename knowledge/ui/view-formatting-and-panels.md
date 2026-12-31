@@ -137,10 +137,10 @@ to edit again. Row/column insertion or deletion drops the sort outright.
 **Data > Clean Up Values** holds six tools that rewrite values, each in
 its own dialog: Trim Spaces, Full-width and Half-width, Uppercase or
 Lowercase, Remove Line Breaks in Cells, Pad Numbers with Zeros, and
-Replace in Column. A column header's right-click menu has the same six
-under Clean Up Values. The transforms are pure functions of one value
-(`src/core/clean-up.ts`); the command side (`src/app/commands/clean-up.ts`)
-decides the target and applies the result.
+Replace in Column. A column header's right-click menu has the same six,
+and Split Column… (below), under Clean Up Values. The transforms are pure
+functions of one value (`src/core/clean-up.ts`); the command side
+(`src/app/commands/clean-up.ts`) decides the target and applies the result.
 
 - **Target.** The selected range; or, when one cell or whole columns are
   selected, the whole columns down to the last row with data, with row 1

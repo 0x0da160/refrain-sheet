@@ -509,9 +509,9 @@ function cleanUpItems(): Array<MenuItemDef | 'separator'> {
 }
 
 /**
- * The tools of Clean Up Values that rewrite the values of a column: the
- * first part of Data > Clean Up Values, and the whole of the submenu of the
- * same name on a column header's right-click menu.
+ * The tools of Clean Up Values that rewrite or divide the values of a
+ * column: the first part of Data > Clean Up Values, and the whole of the
+ * submenu of the same name on a column header's right-click menu.
  */
 export function cleanUpValueItems(): Array<MenuItemDef | 'separator'> {
   return [

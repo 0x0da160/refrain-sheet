@@ -25,7 +25,7 @@ import { tableFileBaseName, workbookFileBaseName } from '../../core/interchange/
 import type { Tab } from '../state';
 import { saveBytesAs, type SavePickerKind } from '../file-access';
 import { getLocale, t } from '../i18n';
-import { LARGE_OP_CELLS, pct, withBusyIfLarge } from './shared';
+import { LARGE_OP_CELLS, showProgress, withBusyIfLarge } from './shared';
 import { serializeTable } from './table-encoding';
 import { xlsxFont, xlsxSheetLook } from './xlsx-look';
 import { exportLossReport } from './xlsx-report';
@@ -128,8 +128,7 @@ export class FileExporting {
           scanCsvExportRow(scan, r, values, options.encoding, allowNcr);
         },
         {
-          onProgress: (done, total) =>
-            this.core.ui.setBusy(`${label} (${pct(done, total)}%)`, pct(done, total)),
+          onProgress: (done, total) => showProgress(this.core.ui, label, done, total),
           shouldStop: () => tab.doc !== doc,
         },
       );
@@ -190,7 +189,7 @@ export class FileExporting {
       ? doc.sheets.reduce((sum, sheet) => sum + sheet.rowCount * sheet.columnCount, 0)
       : doc.rowCount * doc.columnCount;
     const slices: SliceOptions = {
-      onProgress: (done, total) => this.core.ui.setBusy(`${label} (${pct(done, total)}%)`, pct(done, total)),
+      onProgress: (done, total) => showProgress(this.core.ui, label, done, total),
       shouldStop: () => tab.doc !== doc,
     };
     const made = await withBusyIfLarge(cells > LARGE_OP_CELLS, this.core.ui, label, async () => {
@@ -277,8 +276,7 @@ export class FileExporting {
           rows.push(values);
         },
         {
-          onProgress: (done, total) =>
-            this.core.ui.setBusy(`${label} (${pct(done, total)}%)`, pct(done, total)),
+          onProgress: (done, total) => showProgress(this.core.ui, label, done, total),
           shouldStop: () => tab.doc !== doc,
         },
       );

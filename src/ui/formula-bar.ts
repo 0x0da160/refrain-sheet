@@ -5,6 +5,7 @@ import type { Commands } from '../app/commands';
 import { textToEdit, yearChoices } from '../app/state/entered';
 import { nameChoices } from '../app/state/names';
 import { t } from '../app/i18n';
+import { joinList } from '../app/list-text';
 import { getEditHints } from '../app/settings';
 import { extractFormulaRefs, type FormulaRefRange } from '../core/formula';
 import { selectionRefLabel } from '../core/selection-label';
@@ -218,7 +219,7 @@ export class FormulaBar implements FormulaRefTarget {
     const value = this.textarea.value;
     const refs = value.startsWith('=') ? extractFormulaRefs(value) : [];
     this.refsDescEl.textContent =
-      refs.length > 0 ? t('formulaBar.refsLabel', { list: refs.map((r) => r.text).join(', ') }) : '';
+      refs.length > 0 ? t('formulaBar.refsLabel', { list: joinList(refs.map((r) => r.text)) }) : '';
     this.onRefsChange(refs);
   }
 

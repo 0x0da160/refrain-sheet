@@ -9,6 +9,7 @@ const WORDS: ChartWords = {
   noData: 'Nothing',
   trend: (kind, name) => `${kind} ${name}`,
   unit: String,
+  note: (text, note) => `${text} (${note})`,
 };
 
 /** The chart `spec` of `data`, 480 × 300 pixels large. */

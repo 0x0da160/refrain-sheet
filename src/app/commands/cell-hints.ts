@@ -27,6 +27,7 @@ import type { CellChange, Operation, StyleChange } from '../../core/workbook/his
 import type { RsfDocument } from '../../core/rsf/document';
 import type { Worksheet } from '../../core/workbook/worksheet';
 import { t } from '../i18n';
+import { joinList } from '../list-text';
 import type { AppState, Selection, Tab } from '../state';
 import { styleOps, textsAsNumbers } from '../state/entered';
 import type { NotifyPort } from '../ports/ui-port';
@@ -45,7 +46,7 @@ export function hintedDoc(tab: Tab): RsfDocument | null {
 /** How many numbers a formula of `sheet` passes over, and where the first one is. */
 export function textNumbersMessage({ count, first, functions }: TextNumbers, sheet: Worksheet): string {
   return t('cellHint.skipped.message', {
-    functions: functions.join(', '),
+    functions: joinList(functions),
     n: count.toLocaleString('en-US'),
     cell: placeLabel(first, sheet),
   });

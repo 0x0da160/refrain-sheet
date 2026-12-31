@@ -18,6 +18,7 @@ import {
 } from '../../core/workbook/validation/rule';
 import type { ConvertReason, DataValidationDialogInput, DataValidationDialogResult } from '../commands';
 import { t } from '../i18n';
+import { joinList } from '../list-text';
 import type { NotifyPort, RangeDialogsPort, ValidationScope } from '../ports/ui-port';
 import type { AppState, Tab } from '../state';
 import { applyWhileOpen } from './shared';
@@ -26,10 +27,14 @@ import { applyWhileOpen } from './shared';
 const MAX_NAMED_AREAS = 3;
 
 const namesOf = (areas: readonly PrintArea[]): string =>
-  areas
-    .slice(0, MAX_NAMED_AREAS)
-    .map((area) => printAreaToText(area))
-    .join(', ') + (areas.length > MAX_NAMED_AREAS ? ', …' : '');
+  joinList(
+    areas.slice(0, MAX_NAMED_AREAS).map((area) => printAreaToText(area)),
+    areas.length,
+  );
+
+/** The columns of `range` as their headers name them: `B`, or `B–D`. */
+const columnsOf = ({ left, right }: PrintArea): string =>
+  left === right ? columnLabel(left) : t('list.range', { from: columnLabel(left), to: columnLabel(right) });
 
 /**
  * Data-validation commands for spreadsheet documents: the panel that sets a
@@ -111,7 +116,7 @@ export class ValidationCommands {
           ? { all: { label: namesOf(areas), checked: areas.reduce(outside, [range]).length === 0 } }
           : {}),
         columns: {
-          label: `${columnLabel(range.left)}:${columnLabel(range.right)}`,
+          label: columnsOf(range),
           checked: existing ? isColumns : isWhole,
           headerRow: isColumns ? exact.top > 0 : true,
         },

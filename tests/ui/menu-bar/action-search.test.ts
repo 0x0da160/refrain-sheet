@@ -113,6 +113,23 @@ describe('what the action search finds', () => {
     );
   });
 
+  it('finds a Japanese name whatever particle joins its words, or none', () => {
+    setLocale('ja');
+    for (const query of ['シートを複製', 'シートの複製', 'シート複製']) {
+      expect(ids(query)).toEqual(['worksheet.duplicate']);
+    }
+    expect(ids('行に移動')[0]).toBe('search.goToLine');
+    // The ノ of ノート is not one: without it, every シート would match.
+    expect(ids('ノート')).not.toContain('worksheet.duplicate');
+  });
+
+  it('finds a command by the name it had before', () => {
+    setLocale('ja');
+    expect(ids('縞模様の行')).toEqual(['view.bandedRows']);
+    expect(ids('前後の空白を除く')).toEqual(['data.trimSpaces']);
+    expect(ids('文法を確かめる', onText)).toEqual(['source.checkSyntax']);
+  });
+
   it('finds the commands of a submenu by its name, and needs every word to match', () => {
     expect(ids('export')).toEqual(expect.arrayContaining(['sheet.exportCsv', 'sheet.exportXlsx']));
     expect(ids('number zzz')).toEqual([]);

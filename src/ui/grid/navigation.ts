@@ -394,7 +394,7 @@ export class Navigator {
     }
     // Every other Ctrl/Cmd combination is left to the application shortcut
     // layer (`app/shortcuts.ts`) except Ctrl+Home / Ctrl+End, which are grid
-    // navigation (jump to A1 / the last used cell) and so belong here
+    // navigation (jump to A1 / the last cell) and so belong here
     // alongside the other navigation keys below.
     if (event.altKey && !mod && event.key === 'ArrowDown' && this.openCellMenuFromKey(tab)) {
       event.preventDefault();

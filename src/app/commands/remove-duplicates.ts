@@ -24,7 +24,13 @@ import type {
   RemoveDuplicatesPreview,
 } from '../ports/ui-port';
 import { refusesCsvRowDeletion } from './csv/row-deletion';
-import { headingsOf, LARGE_OP_CELLS, pct, warnProtectedAndOfferUnlock, withBusyIfLarge } from './shared';
+import {
+  headingsOf,
+  LARGE_OP_CELLS,
+  showProgress,
+  warnProtectedAndOfferUnlock,
+  withBusyIfLarge,
+} from './shared';
 
 const number = (n: number): string => n.toLocaleString('en-US');
 
@@ -86,11 +92,7 @@ export class RemoveDuplicatesCommands {
         hidden,
         choice,
         () => !unchanged(),
-        large
-          ? (done, total) => {
-              this.ui.setBusy(`${label} (${pct(done, total)}%)`, pct(done, total));
-            }
-          : undefined,
+        large ? (done, total) => showProgress(this.ui, label, done, total) : undefined,
       ),
     );
     if (!found || !unchanged()) {

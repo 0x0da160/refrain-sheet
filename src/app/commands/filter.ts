@@ -19,7 +19,7 @@ import { filterSourceOf } from '../state/filter-source';
 import { t } from '../i18n';
 import type { ColumnMenuInput, FilterDialogInput, FilterDialogResult } from '../commands';
 import { compareSortValues, validateSort, type SheetSort } from '../../core/workbook/sort';
-import { applyWhileOpen, LARGE_OP_CELLS, pct, withBusy } from './shared';
+import { applyWhileOpen, LARGE_OP_CELLS, showProgress, withBusy } from './shared';
 import type { SortCommands } from './sort';
 
 /** An inclusive rectangle of document cells. */
@@ -548,7 +548,7 @@ export class FilterCommands {
       const completed = await withBusy(this.ui, label, () =>
         forEachIndexSliced(scanRows, collectRow, {
           maxSlice: FILTER_SLICE_ROWS,
-          onProgress: (done, total) => this.ui.setBusy(`${label} (${pct(done, total)}%)`, pct(done, total)),
+          onProgress: (done, total) => showProgress(this.ui, label, done, total),
           shouldStop: () => tab.doc !== doc,
         }),
       );
@@ -615,7 +615,7 @@ export class FilterCommands {
       const completed = await withBusy(this.ui, label, () =>
         forEachIndexSliced(rows, evaluateRow, {
           maxSlice: FILTER_SLICE_ROWS,
-          onProgress: (done, total) => this.ui.setBusy(`${label} (${pct(done, total)}%)`, pct(done, total)),
+          onProgress: (done, total) => showProgress(this.ui, label, done, total),
           shouldStop: () => tab.doc !== doc,
         }),
       );

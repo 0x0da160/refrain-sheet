@@ -29,6 +29,7 @@ import {
   type SwatchPaletteId,
 } from '../app/prefs/color';
 import { t } from '../app/i18n';
+import { withNote } from '../app/list-text';
 import { normalizeHexColor } from '../core/workbook/cell/style';
 import { openAnchoredPopover } from './anchored-popover';
 import { CSS_NAMED_COLORS } from './css-named-colors';
@@ -92,7 +93,7 @@ function paletteName(color: string): string | undefined {
 
 function swatch(color: string, current: string | null, pick: (color: string) => void): HTMLButtonElement {
   const name = paletteName(color) ?? colorName(color);
-  const label = name ? `${name} (${color})` : color;
+  const label = name ? withNote(name, color) : color;
   const button = partButton('color-swatch', {
     attrs: {
       'aria-label': label,

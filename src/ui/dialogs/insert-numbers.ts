@@ -5,6 +5,7 @@
  */
 import type { NumberPlaces } from '../../app/ports/source-port';
 import { t } from '../../app/i18n';
+import { joinList } from '../../app/list-text';
 import { numbersFrom } from '../../core/source/numbering';
 import { el } from '../dom';
 import { formField, formFieldWithStatus, formSection, textInput } from './form-layout';
@@ -38,7 +39,7 @@ export function chooseNumbers({ count, lineStarts }: NumberPlaces): Promise<stri
         status.className = made ? '' : 'dialog-error';
         status.textContent = made
           ? t('numbers.preview', {
-              list: made.slice(0, SHOWN).join(', ') + (count > SHOWN ? ` … ${made[count - 1]}` : ''),
+              list: joinList(made.slice(0, SHOWN)) + (count > SHOWN ? ` … ${made[count - 1]}` : ''),
             })
           : t('numbers.noNumber');
       };

@@ -304,7 +304,7 @@ describe('column schema through the dialog', () => {
     state.setSelection(tab, { row: 1, col: 0 }, { row: 1, col: 0 });
     expect(await commands.validationDialog(tab)).toBe(true);
     const input = vi.mocked(ui.chooseDataValidation).mock.calls[0][0];
-    expect(input.columns).toEqual({ label: 'A:A', checked: false, headerRow: true });
+    expect(input.columns).toEqual({ label: 'A', checked: false, headerRow: true });
     expect(doc.validations).toEqual([
       { top: 1, left: 0, bottom: 2, right: 0, rule: whole, required: true, toEnd: true },
     ]);
@@ -338,7 +338,7 @@ describe('column schema through the dialog', () => {
     await commands.validationDialog(tab);
     const reopened = choose.mock.calls[1][0];
     expect(reopened.existing).toEqual({ rule: { kind: 'list', values: ['a'] } });
-    expect(reopened.columns).toEqual({ label: 'A:A', checked: true, headerRow: false });
+    expect(reopened.columns).toEqual({ label: 'A', checked: true, headerRow: false });
     expect(doc.validations).toHaveLength(1);
     expect(doc.validations[0]).toMatchObject({
       top: 1,

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** The words in a chart that come from the application. */
 import { t } from '../../app/i18n';
+import { withNote } from '../../app/list-text';
 import type { ChartWords } from './parts';
 
 /** The numbers that have a name when an axis is in so many of them. */
@@ -23,4 +24,5 @@ export const CHART_WORDS: ChartWords = {
   },
   trend: (kind, name) => t(`chart.trend.${kind}`, { name }),
   unit: (n) => t(`chart.unit.${UNIT_NAMES[n] ?? 'other'}`, { n: n.toLocaleString() }),
+  note: withNote,
 };

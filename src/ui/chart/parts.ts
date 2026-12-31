@@ -27,6 +27,8 @@ export interface ChartWords {
   trend: (kind: TrendKind, series: string) => string;
   /** What so many of something are called. */
   unit: (n: number) => string;
+  /** `text` with `note` after it in brackets. */
+  note: (text: string, note: string) => string;
   /** The language weekdays are written in, when it is not the usual one. */
   language?: DisplayLanguageId;
 }

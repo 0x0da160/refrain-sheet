@@ -78,7 +78,13 @@ import type {
   RangeDialogsPort,
 } from '../../ports/ui-port';
 import { refusesCsvRowDeletion } from './row-deletion';
-import { headingsOf, LARGE_OP_CELLS, pct, warnProtectedAndOfferUnlock, withBusyIfLarge } from '../shared';
+import {
+  headingsOf,
+  LARGE_OP_CELLS,
+  showProgress,
+  warnProtectedAndOfferUnlock,
+  withBusyIfLarge,
+} from '../shared';
 
 /** The ending of a steps file's name; it is JSON. */
 const CSV_STEPS_FILE_SUFFIX = '.steps.json';
@@ -591,9 +597,7 @@ export class CsvStepsCommands {
       planCsvSteps(doc, resolved, {
         headerRow: steps.headerRow,
         shouldStop: () => !unchanged(),
-        onProgress: large
-          ? (done, total) => this.ui.setBusy(`${label} (${pct(done, total)}%)`, pct(done, total))
-          : undefined,
+        onProgress: large ? (done, total) => showProgress(this.ui, label, done, total) : undefined,
       }),
     );
     if (!planned || !unchanged()) {

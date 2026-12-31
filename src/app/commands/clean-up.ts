@@ -31,7 +31,7 @@ import { t } from '../i18n';
 import type { AppState, Tab } from '../state';
 import { isOneCell } from '../state/merged-cells';
 import type { CleanUpPreview, NotifyPort, RangeDialogsPort } from '../ports/ui-port';
-import { headingsOf, LARGE_OP_CELLS, offerEditAccess, pct, withBusyIfLarge } from './shared';
+import { headingsOf, LARGE_OP_CELLS, offerEditAccess, showProgress, withBusyIfLarge } from './shared';
 
 /** How many changes the dialog shows before and after. */
 const SAMPLE_SIZE = 6;
@@ -284,9 +284,7 @@ export class CleanUpCommands {
         }
       },
       () => false,
-      large
-        ? (done, total) => this.ui.setBusy(`${label} (${pct(done, total)}%)`, pct(done, total))
-        : undefined,
+      large ? (done, total) => showProgress(this.ui, label, done, total) : undefined,
     );
     return done ? changes : null;
   }

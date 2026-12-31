@@ -2,6 +2,7 @@
 /** The side panel with how two files are shown and compared. It stays open while the comparison changes. */
 import { Download, SlidersHorizontal } from 'lucide';
 import { t } from '../../app/i18n';
+import { joinList } from '../../app/list-text';
 import {
   COMPARE_LEVELS,
   COMPARE_PALETTES,
@@ -311,5 +312,5 @@ function columnState(column: ComparedColumn, isKey: boolean): string {
   const parts: string[] = [];
   if (column.changed > 0) parts.push(t('compare.column.changed', { n: number(column.changed) }));
   if (column.restyled > 0) parts.push(t('compare.column.restyled', { n: number(column.restyled) }));
-  return parts.length > 0 ? parts.join(', ') : t('compare.column.same');
+  return parts.length > 0 ? joinList(parts) : t('compare.column.same');
 }

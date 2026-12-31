@@ -7,7 +7,7 @@ import { isComposingKey } from '../ime';
 import { formattedParagraph } from '../formatted-text';
 import { playOpening } from '../opening-motion';
 import { t } from '../../app/i18n';
-import { joinList } from '../../app/list-text';
+import { joinList, withNote } from '../../app/list-text';
 import { cellLabel } from '../../core/formula';
 import { textButton } from '../components/button';
 
@@ -56,7 +56,7 @@ export function cellList(
 ): string {
   const shown = cells.slice(0, 10).map(({ row, col }, i) => {
     const cell = cellLabel(row, col);
-    return note ? t('list.cellNote', { cell, note: note(i) }) : cell;
+    return note ? withNote(cell, note(i)) : cell;
   });
   return joinList(shown, cells.length);
 }

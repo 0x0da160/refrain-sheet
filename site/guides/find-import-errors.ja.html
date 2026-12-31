@@ -8,7 +8,7 @@
     <meta content="#147F43" name="theme-color" />
     <title>CSVの取り込みでエラーになる行を探して直す｜Refrain Sheet</title>
     <meta
-      content="CSVの取り込みがエラーで止まるとき、原因の多くは列の数がずれた行、崩れた引用符、全角の数字や空欄です。Refrain SheetはCSVを開くときに構造の問題を行と列つきで一覧にし、残りは検索とフィルターで見つけられます。"
+      content="CSVの取り込みがエラーで止まるとき、原因の多くは列の数がずれた行、崩れた引用符、全角の数字や空のセルです。Refrain SheetはCSVを開くときに構造の問題を行と列つきで一覧にし、残りは検索とフィルターで見つけられます。"
       name="description"
     />
     <link href="favicon.svg" rel="icon" type="image/svg+xml" />
@@ -23,7 +23,7 @@
           <nav class="howto-trail" data-guide-trail></nav>
           <h1>CSVの取り込みでエラーになる行を探して直す</h1>
           <p class="lede">
-            会計ソフトやネットショップの管理画面にCSVを取り込んだら、エラーで止まった。けれど、どの行が悪いのか分からない。取り込みのエラーの多くは、列の数がずれた行、崩れた引用符、取り込み先が受け付けない値（全角の数字や空欄など）のどれかです。Refrain
+            会計ソフトやネットショップの管理画面にCSVを取り込んだら、エラーで止まった。けれど、どの行が悪いのか分からない。取り込みのエラーの多くは、列の数がずれた行、崩れた引用符、取り込み先が受け付けない値（全角の数字や空のセルなど）のどれかです。Refrain
             Sheetは、前の2つをCSVを開くときに一覧にします。残りは検索とフィルターで探せます。
           </p>
 
@@ -52,7 +52,7 @@
               <tbody>
                 <tr>
                   <td>4</td>
-                  <td><span data-app-i18n="diag.text-after-quote">閉じ引用符の後の余分な文字</span></td>
+                  <td><span data-app-i18n="diag.text-after-quote">閉じ引用符のあとの余分な文字</span></td>
                   <td>開くときの一覧</td>
                 </tr>
                 <tr>
@@ -70,13 +70,13 @@
                 </tr>
                 <tr>
                   <td>7</td>
-                  <td>数量が空欄</td>
+                  <td>数量が空</td>
                   <td>フィルター</td>
                 </tr>
                 <tr>
                   <td>8</td>
                   <td>
-                    <span data-app-i18n="diag.bare-quote">引用符で囲まれていないフィールド内の引用符</span>
+                    <span data-app-i18n="diag.bare-quote">引用符で囲まれていない値の中の引用符</span>
                   </td>
                   <td>開くときの一覧</td>
                 </tr>
@@ -125,7 +125,7 @@
                 >」を押すと、当てはまるセルの一覧が出ます。
               </p>
               <p>
-                空欄は、数量の列のセルを選んでツールバーの「<span
+                空のセルは、数量の列のセルを選んでツールバーの「<span
                   data-app-i18n="menu.sheet.filter"
                   data-app-i18n-button
                   >フィルター</span

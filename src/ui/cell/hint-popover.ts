@@ -14,6 +14,7 @@ import {
   textNumbersMessage,
 } from '../../app/commands/cell-hints';
 import { getLocale, t } from '../../app/i18n';
+import { joinList } from '../../app/list-text';
 import { getTypeColors, setTypeColors } from '../../app/settings';
 import type { AppState, Selection, Tab } from '../../app/state';
 import { columnLabel } from '../../core/formula';
@@ -184,7 +185,7 @@ function tellTextNumbers(
 function nearMatchParts(functions: readonly string[]): HTMLElement[] {
   const exact = functions.every((name) => name === 'MATCH') ? '0' : 'FALSE';
   return [
-    callout('info', tFormatted('cellHint.nearMatch.message', { functions: functions.join(', ') })),
+    callout('info', tFormatted('cellHint.nearMatch.message', { functions: joinList(functions) })),
     callout('tip', tFormatted('cellHint.nearMatch.exact', { exact })),
   ];
 }

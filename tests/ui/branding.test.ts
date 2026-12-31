@@ -142,7 +142,7 @@ describe('About panel links', () => {
   it('localizes the link labels', () => {
     setLocale('ja');
     const jaLabels = openAbout().map((a) => a.textContent);
-    expect(jaLabels).toEqual(['ウェブアプリ', 'リリース']);
+    expect(jaLabels).toEqual(['Webアプリ', 'リリース']);
     document.querySelectorAll('dialog, .side-panel').forEach((d) => d.remove());
     setLocale('en');
     const enLabels = openAbout().map((a) => a.textContent);

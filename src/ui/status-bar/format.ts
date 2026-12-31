@@ -5,6 +5,7 @@
  * Details, and a text sheet's line and character counts.
  */
 import { t } from '../../app/i18n';
+import { withNote } from '../../app/list-text';
 import type { LosslessDocument } from '../../core/csv/lossless-document';
 import type { TextFileFormat } from '../../core/interchange/text-file';
 import type { CaretPosition } from '../../core/text-editing';
@@ -34,7 +35,7 @@ export function lineEndingLabel(doc: LosslessDocument, full: boolean): string {
   else if (kinds > 1) label = t('status.lineEndings.mixed');
   else label = crlf > 0 ? 'CRLF' : lf > 0 ? 'LF' : 'CR';
   if (full && doc.rowCount > 0 && !doc.hasFinalNewline && kinds > 0) {
-    label += ` (${t('status.noFinalNewline')})`;
+    label = withNote(label, t('status.noFinalNewline'));
   }
   return label;
 }

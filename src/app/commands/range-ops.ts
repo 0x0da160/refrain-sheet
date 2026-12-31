@@ -28,7 +28,7 @@ import { announceSplit } from '../state/merged-cells';
 import { nameRewrites } from '../state/name-rewrites';
 import { t } from '../i18n';
 import type { ConvertReason } from '../commands';
-import { LARGE_OP_CELLS, pct, withBusy } from './shared';
+import { LARGE_OP_CELLS, showProgress, withBusy } from './shared';
 
 /** What a Replace All actually did, for the find bar's status line. */
 export interface ReplaceAllReport {
@@ -359,7 +359,7 @@ export class RangeOpsCommands {
           }
         },
         {
-          onProgress: (done, total) => this.ui.setBusy(`${label} (${pct(done, total)}%)`, pct(done, total)),
+          onProgress: (done, total) => showProgress(this.ui, label, done, total),
           // The document was replaced or the tab closed while yielding: abort
           // without touching anything.
           shouldStop: () => tab.doc !== doc,
@@ -442,11 +442,14 @@ export class RangeOpsCommands {
         },
         {
           onProgress: (done, count) =>
-            this.ui.setBusy(
-              `${label} (${pct(done, count)}%) — ${t('find.scopeProgress', {
+            showProgress(
+              this.ui,
+              label,
+              done,
+              count,
+              t('find.scopeProgress', {
                 sheet: doc.locateFlatRow(Math.min(done, count - 1))?.sheet.name ?? '',
-              })}`,
-              pct(done, count),
+              }),
             ),
           shouldStop: () => tab.doc !== doc || !sheetsUnchanged(doc, sheetIds),
         },

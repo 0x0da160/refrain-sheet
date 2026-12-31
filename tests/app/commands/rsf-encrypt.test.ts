@@ -108,7 +108,7 @@ describe('encrypting an open .rsf file', () => {
   });
 
   it(
-    'downloads the encrypted copy when the file cannot be written in place, and the tab stays encrypted',
+    'downloads the encrypted copy when the file cannot be written in place, and the tab still has the encryption to save',
     async () => {
       const current = { bytes: plainBook() };
       const original = current.bytes;
@@ -132,6 +132,7 @@ describe('encrypting an open .rsf file', () => {
       ]);
       expect(current.bytes).toBe(original);
       expect(state.activeTab!.encryption).toBeTruthy();
+      expect(state.activeTab!.doc.isDirty).toBe(true);
       expect(blobs).toHaveLength(1);
       const downloaded = await new Promise<Uint8Array>((resolve) => {
         const reader = new FileReader();

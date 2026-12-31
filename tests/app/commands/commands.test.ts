@@ -431,7 +431,7 @@ describe('saving', () => {
     const { state, commands } = setup(ui);
     await commands.openFiles([opened('a.csv', utf8('a,b\n'), fake.handle)]);
     const ok = await commands.save(state.activeTab!, KEEP);
-    expect(ok).toBe(true);
+    expect(ok).toBe(false);
     expect(URL.createObjectURL).toHaveBeenCalledOnce();
   });
 
@@ -1515,7 +1515,7 @@ describe('saving a new CSV file', () => {
     const tab = state.activeTab!;
     state.setReadOnly(tab, false);
     state.editCell(tab, 1, 1, 'Bo');
-    expect(await commands.save(tab, KEEP)).toBe(true);
+    expect(await commands.save(tab, KEEP)).toBe(false);
     expect(downloads).toHaveBeenCalledTimes(1);
     expect(vi.mocked(ui.notify).mock.calls).toEqual([
       [t('notify.savedDownloadInstead', { name: 'people.csv' }), 'warn'],

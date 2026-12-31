@@ -4,6 +4,7 @@ import { isCsv, isWorkbook } from '../../../core/editor-document';
 import { KEEP_SAVE_OPTIONS } from '../../../core/csv/serializer';
 import { makeChangeRecord } from '../change-record';
 import { exportChangeList } from '../csv/change-export';
+import { hasNothingNewToSave } from '../one-save';
 import { fileSystemAccessAvailable, pickFiles } from '../../file-access';
 import { getMaxFileSize } from '../../settings';
 import { printAreaToText } from '../../../core/workbook/print-area';
@@ -67,7 +68,7 @@ export const FILE_COMMANDS = {
   'file.save': {
     ...withTab((ctx, tab) => ctx.commands.save(tab, KEEP_SAVE_OPTIONS)),
     // What was typed since the last press is saved, however soon the next one comes.
-    once: ({ tab }) => !tab?.doc.isDirty,
+    once: ({ tab }) => !tab || hasNothingNewToSave(tab),
   },
   'file.saveOptions': withTab(
     (ctx, tab) => ctx.parts.fileIo.saveWithOptions(tab),

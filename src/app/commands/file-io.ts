@@ -299,6 +299,11 @@ export class FileIoCommands {
     const result = await this.explainAndWriteRsf(tab, handle);
     if (result === 'stopped') {
       tab.encryption = null;
+    } else if (result === 'downloaded') {
+      // Only the downloaded copy is encrypted. The file is still plain, even
+      // when nothing else changed, so the tab has that left to save.
+      tab.doc.markUnsaved();
+      this.state.emit('doc');
     }
     return result;
   }

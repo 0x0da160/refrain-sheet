@@ -2,7 +2,9 @@
 /**
  * What a finished save means for its tab. Every save of a tab ends here,
  * whether it wrote a file on this device, one on Google Drive or a download,
- * so that all of them agree on when a tab has nothing left to save.
+ * so that all of them agree on when a tab has nothing left to save. A download
+ * in the place of a file that could not be overwritten is not that: the file is
+ * as it was, so the tab keeps all that differs from it, as unsaved changes.
  */
 import type { NcrCellReport } from '../../core/csv/serializer';
 import { isWorkbook } from '../../core/editor-document';
@@ -39,7 +41,10 @@ export async function settleSave(
   to: SavedTo,
   { bytes, isUnchanged, goOn, replaced = [] }: SavedContent,
 ): Promise<SaveResult> {
-  tab.fileSize = bytes.length;
+  const isInstead = to.mode === 'download' && to.fellBack;
+  if (!isInstead) {
+    tab.fileSize = bytes.length;
+  }
   if (to.mode === 'overwrite' && to.handle) {
     await followFile(state, tab, to.handle);
   }
@@ -51,6 +56,9 @@ export async function settleSave(
   tellWhere(ui, tab, to);
   if (replaced.length > 0) {
     await ui.notifyNcr(replaced);
+  }
+  if (isInstead) {
+    return 'downloaded';
   }
   if (!isUnchanged()) {
     state.emit('doc'); // the file's name and size may be new

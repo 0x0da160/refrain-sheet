@@ -28,7 +28,7 @@ export function applyInitialPreferences(): void {
   // Apply the persisted spreadsheet font before first paint (pure CSS var).
   applySheetFont(getSheetFont());
   // Resolve and apply the color theme before first paint (no flash of the
-  // wrong theme); a "system" choice tracks OS changes live via matchMedia.
+  // wrong theme); a "system" or "hybrid" choice tracks OS changes live.
   applyTheme(getTheme());
   // The grid look (bands, gridlines, highlights): this browser's, until a
   // document is open and its own levels apply.
@@ -40,8 +40,8 @@ export function applyInitialPreferences(): void {
     void listRecentFiles();
     getSqlHistory();
   }
-  // Keep every product-identity icon on the theme's variant, including live
-  // `prefers-color-scheme` changes while the choice is "system".
+  // Keep every product-identity icon on the theme's variant, also when the OS
+  // changes it.
   initAppIcons();
   // Works around an iOS Safari bug where the page stays visually shifted
   // upward after the on-screen keyboard closes (#402) — see

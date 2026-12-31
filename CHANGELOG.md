@@ -144,6 +144,8 @@ really is internal, rather than inventing an entry to satisfy it.
   - ja: 貼り付ける内容を読み取れなかったとき、そのことと、できる対処を表示するようにしました。スマートフォンでは、キー操作ではなく画面でできる対処を示します。以前は、何もコピーしていないときも、ブラウザが許可しなかったと表示していました。
 - When unsaved changes hold back an update of the app, the message puts each file name in quotation marks. Before, you could not tell where one name ended when a name had a comma in it.
   - ja: 未保存の変更があってアプリを更新できないとき、対象のファイル名を1つずつ「」で囲んで表示するようにしました。以前は、名前にカンマが入っていると、どこまでが1つの名前か分かりませんでした。
+- When your device turns dark or light, such as in the evening, the app follows at once, also with the theme **Hybrid**, which it uses until you choose another one. Before, Hybrid followed only when you opened the app again.
+  - ja: テーマが最初の設定の「ハイブリッド」のときも、端末の表示がダークやライトに切り替わると、アプリの色もすぐに変わるようにしました。以前は、アプリを開き直すまで変わりませんでした。
 - On a small screen, such as a phone held sideways, you can read the whole list of the changes that an XLSX file cannot store before you save. Before, the list could be cut off or not show at all.
   - ja: 横向きのスマートフォンなどの小さい画面でも、XLSXファイルに保存できない変更の一覧を、保存する前に最後まで読めるようにしました。以前は一覧が途中で切れたり、まったく見えなかったりすることがありました。
 - More fits on a small screen, such as a phone:

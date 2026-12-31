@@ -4,7 +4,7 @@ import type { EditorDocument } from '../../core/editor-document';
 import type { History } from '../../core/workbook/history';
 import type { SavedEdits } from './saved-edits';
 import type { FreezePanes } from '../../core/workbook/worksheet';
-import type { FileStamp } from '../file-access';
+import type { DriveFile, FileStamp } from '../file-access';
 import type { TextFileFormat } from '../../core/interchange/text-file';
 import type { RsfEncryptionSession } from '../../core/rsf/encryption';
 import type { PrintArea } from '../../core/print-layout';
@@ -107,11 +107,10 @@ export interface Tab {
    * The Google Drive file this tab is associated with, set when the document
    * was opened from Drive or saved to it. Lets a later save overwrite the same
    * file instead of creating a duplicate. Null for any tab that has never
-   * touched Drive — which is every tab in the offline build. `revision` is
-   * Drive's id of the version this tab opened or last saved, so that a save
-   * can tell whether the file was changed since; left out when Drive gave none.
+   * touched Drive — which is every tab in the offline build. Its `revision` is
+   * how a save can tell whether the file was changed since.
    */
-  drive: { fileId: string; name: string; revision?: string } | null;
+  drive: DriveFile | null;
   /**
    * The pivot table sheets on this tab whose source is a CSV tab, by sheet id:
    * the source and settings each was made or last updated with, so Data > Pivot

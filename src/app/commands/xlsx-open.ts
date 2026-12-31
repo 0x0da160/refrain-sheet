@@ -17,7 +17,7 @@ import type { FileDialogsPort, NotifyPort, PasswordRefusal } from '../ports/ui-p
 import type { Tab } from '../state';
 import type { FileIoCommands } from './file-io';
 import { rsfNameOf } from './save-as-rsf';
-import { LARGE_OPEN_BYTES, withBusy, withBusyIfLarge } from './shared';
+import { fromFile, LARGE_OPEN_BYTES, withBusy, withBusyIfLarge } from './shared';
 import { xlsxShown } from './xlsx-look';
 import { importLossReport } from './xlsx-report';
 
@@ -138,10 +138,7 @@ export async function readXlsxFile(
  * behind it. What the workbook could not take over from the file is listed
  * once it is open.
  */
-export async function showXlsx(
-  core: FileIoCommands,
-  file: Pick<OpenedFile, 'name' | 'bytes' | 'handle' | 'stamp'>,
-): Promise<Tab | null> {
+export async function showXlsx(core: FileIoCommands, file: OpenedFile): Promise<Tab | null> {
   const { ui, state, opening } = core;
   const read = await readXlsxFile(ui, file);
   if (!read) {
@@ -163,8 +160,7 @@ export async function showXlsx(
         notCarried: [...losses, ...fileOnly],
         ...{ accepted: new Set(), zoomed: new Set() },
       },
-      diskStamp: handle ? (file.stamp ?? null) : null,
-      fileSize: file.bytes.length,
+      ...fromFile(file),
     }),
   });
   const opened = hasPassword ? 'notify.xlsxOpenedWithPassword' : 'notify.xlsxOpened';

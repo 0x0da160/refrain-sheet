@@ -33,7 +33,7 @@ import { validateDocument } from '../../core/csv/validation';
 import { parseJsonWorkbook, type JsonImportError } from '../../core/interchange/json-import';
 import type { Tab } from '../state';
 import { defaultSheetName } from '../state/defaults';
-import { readFileObject, type OpenedFile } from '../file-access';
+import { isSameEntry, readFileObject, type OpenedFile } from '../file-access';
 import { isOpenInAnotherTab } from '../open-elsewhere';
 import {
   clearRecentFiles,
@@ -49,6 +49,7 @@ import {
   CSV_EXTENSION,
   TSV_EXTENSION,
   XLSX_EXTENSION,
+  fromFile,
   isGridSurface,
   LARGE_OPEN_BYTES,
   warnProtectedAndOfferUnlock,
@@ -337,10 +338,7 @@ export class FileOpening {
   }
 
   private async openTable(file: OpenedFile, doc: LosslessDocument): Promise<void> {
-    const tab = this.core.state.addTab(file.name, doc, file.handle, true);
-    tab.diskStamp = file.handle ? (file.stamp ?? null) : null;
-    tab.fileSize = file.bytes.length;
-    await this.autoFitOnOpen(tab);
+    await this.autoFitOnOpen(this.core.state.addTab(file.name, doc, file.handle, true, fromFile(file)));
   }
 
   /** Open a JSON Lines file or a JSON array as a table, or as text, saying why, when a part of it cannot be a row. */
@@ -397,11 +395,11 @@ export class FileOpening {
     if (!loaded) {
       return;
     }
-    const tab = this.core.state.addTab(file.name, loaded.doc, file.handle, true);
-    tab.diskStamp = file.handle ? (file.stamp ?? null) : null;
-    tab.fileSize = file.bytes.length;
-    tab.rsfSaveExplained = true; // opened as a spreadsheet file; no explanation needed
-    tab.encryption = loaded.encryption; // an encrypted file's saves stay encrypted
+    this.core.state.addTab(file.name, loaded.doc, file.handle, true, {
+      ...fromFile(file),
+      rsfSaveExplained: true, // opened as a spreadsheet file; no explanation needed
+      encryption: loaded.encryption, // an encrypted file's saves stay encrypted
+    });
     // No auto-fit: an RSF workbook's worksheets keep the widths they were
     // saved with, and fitting them to content gave unintended widths.
   }
@@ -466,12 +464,7 @@ export class FileOpening {
    */
   private async openTextFile(file: OpenedFile, kind: TextFileKind): Promise<void> {
     const { doc, textFile } = await this.loadText(file, kind);
-    const tab = this.core.state.addTab(file.name, doc, file.handle, true);
-    tab.diskStamp = file.handle ? (file.stamp ?? null) : null;
-    tab.textFile = textFile;
-    tab.fileSize = file.bytes.length;
-    // The tab was shown before it knew its kind: show it again (the status bar names the kind).
-    this.core.state.emit('tabs');
+    this.core.state.addTab(file.name, doc, file.handle, true, { ...fromFile(file), textFile });
   }
 
   /** A plain-text file's document (one worksheet of `kind`), and how its bytes are laid out. */
@@ -608,6 +601,7 @@ export class FileOpening {
   private async alreadyOpen(file: OpenedFile): Promise<boolean> {
     const existing = await this.findExistingTab(file);
     if (existing) {
+      existing.drive = file.drive ?? existing.drive; // Drive may count the same content as a newer version
       this.core.state.activateTab(existing.id);
       this.core.ui.notify(t('notify.sameFile', { name: file.name }), 'info');
       return true;
@@ -619,20 +613,24 @@ export class FileOpening {
     return false;
   }
 
+  /**
+   * The tab that shows `file`. Where a file is decides when that is known of
+   * both; otherwise the same name and content do. A file on Google Drive that
+   * has other content by now opens in a second tab.
+   */
   private async findExistingTab(file: OpenedFile): Promise<Tab | null> {
-    if (file.handle) {
-      for (const tab of this.core.state.tabs) {
-        if (!tab.handle) continue;
-        try {
-          if (await file.handle.isSameEntry(tab.handle)) {
-            return tab;
-          }
-        } catch {
-          // isSameEntry can fail across contexts; fall through to the heuristic.
-        }
+    const { state } = this.core;
+    const others = new Set<Tab>();
+    for (const tab of state.tabs) {
+      const isSame = file.handle && tab.handle ? await isSameEntry(file.handle, tab.handle) : null;
+      if (isSame) {
+        return tab;
+      }
+      if (isSame === false || file.drive?.fileId !== tab.drive?.fileId) {
+        others.add(tab);
       }
     }
-    return this.core.state.findTabForFile(file.name, file.bytes);
+    return state.findTabForFile(file.name, file.bytes, others);
   }
 
   async reopen(tab: Tab): Promise<void> {

@@ -68,6 +68,12 @@ Google Drive sync.
   `etag`](https://developers.google.com/drive/api/guides/v2-to-v3-reference),
   so an upload cannot be made to depend on the version. It sends the
   content alone, since the name it knows would undo a rename.
+- **Only the tab that shows the file overwrites it.** The file's id reaches
+  the tab with the file itself (`OpenedFile.drive`, `fromFile` in
+  `src/app/commands/shared.ts`), not through the tab in front when the file
+  is open: the user may have gone to another one by then. A document made
+  from the file, such as an `.rsf` file, gets no id. A file on this device
+  with the same name and content is another file.
 - **No stored credential.** Sign-in uses the Google Identity Services
   _token_ model: an access token only, roughly one hour, with **no refresh
   token and no offline access requested**. The token lives in a

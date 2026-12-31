@@ -16,6 +16,16 @@ export interface OpenedFile {
   tooLarge?: boolean;
   /** The file's modification time and size when it was read (see {@link FileStamp}). */
   stamp?: FileStamp;
+  /** Present only when it was read from Google Drive. */
+  drive?: DriveFile;
+}
+
+/** A file on Google Drive, as the app opened or last saved it. */
+export interface DriveFile {
+  fileId: string;
+  name: string;
+  /** Drive's id of that version of its content; left out when Drive gave none. */
+  revision?: string;
 }
 
 /**
@@ -32,6 +42,15 @@ export function sameFileStamp(a: FileStamp, b: FileStamp): boolean {
 }
 
 const stampOf = ({ lastModified, size }: File): FileStamp => ({ lastModified, size });
+
+/** Whether both are one file on this device; null when the browser cannot tell, as across contexts. */
+export async function isSameEntry(a: FileSystemFileHandle, b: FileSystemFileHandle): Promise<boolean | null> {
+  try {
+    return await a.isSameEntry(b);
+  } catch {
+    return null;
+  }
+}
 
 /** The current stamp of `handle`'s file, or null when it cannot be read (deleted, permission). */
 export async function readFileStamp(handle: FileSystemFileHandle): Promise<FileStamp | null> {

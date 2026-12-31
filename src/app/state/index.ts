@@ -18,6 +18,7 @@ import { resolveWrap, resolveZoom } from './view-layers';
 import { EditingState } from './editing';
 import type { FormulaRefTarget, Selection, SelectionKind, StateEventType, Tab } from './types';
 import { goOnAfterSave, markWorkbookSaved, replaceDocument } from './after-save';
+import { ClosedTab } from './closed-tab';
 import { ComparisonsState } from './comparisons';
 import { SheetFoldersState } from './sheet-folders';
 import { ObjectSelection } from './object-selection';
@@ -92,6 +93,9 @@ export class AppState {
 
   /** The open comparisons of two files — see `ComparisonsState`. */
   readonly comparisons = new ComparisonsState(this);
+
+  /** The closed file that can be opened again — see `ClosedTab`. */
+  readonly closedTab = new ClosedTab(this);
 
   /** Which objects (shapes) are picked — see `ObjectSelection`. */
   readonly objectSelection = new ObjectSelection(this);
@@ -174,15 +178,6 @@ export class AppState {
     this.activeTabId = tab.id;
     this.emit('tabs');
     return tab;
-  }
-
-  /** Put a closed tab back, as it was when it was closed, and show it. */
-  restoreTab(tab: Tab): void {
-    if (!this.tabs.includes(tab)) {
-      this.tabs.push(tab);
-    }
-    this.activeTabId = tab.id;
-    this.emit('tabs');
   }
 
   closeTab(id: string): void {

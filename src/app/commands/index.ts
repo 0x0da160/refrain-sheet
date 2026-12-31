@@ -27,6 +27,7 @@ import { ValidationCommands } from './data-validation';
 import { NameCommands } from './names';
 import { SparklineCommands } from './sparklines';
 import { type CopiedCells, typedInput } from '../state/entered';
+import { closeFile } from './close-file';
 import { FileIoCommands } from './file-io';
 import type { NewTextFileKind } from './new-documents';
 import { addSheetFromTab } from './tab-as-sheet';
@@ -416,7 +417,8 @@ export class Commands {
   }
 
   async closeTab(tab: Tab): Promise<void> {
-    return this.parts.fileIo.closeTab(tab, () => this.save(tab, KEEP_SAVE_OPTIONS));
+    const { state, ui } = this;
+    return closeFile({ state, ui }, tab, () => this.save(tab, KEEP_SAVE_OPTIONS));
   }
 
   /**

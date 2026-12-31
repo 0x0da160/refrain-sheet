@@ -68,6 +68,8 @@ really is internal, rather than inventing an entry to satisfy it.
   - ja: RSFファイルの保存で古い版を削除する前の確認は、非表示にしたあとでも、**「ファイル > 設定…」** の「ファイル」でまた表示できます。これまでは、「次回からこの確認を表示しない」を選ぶと、確認をまた表示する方法がありませんでした。
 - **Details says how the last save ended.** Press the ⓘ button at the right end of the status bar to see when the file was last saved. When the save only started a download, it says so, because the app cannot know whether the file was saved. When the file could not be written, it says why. Before, only a message said this, and messages go away.
   - ja: **ステータスバーの「詳細」で、最後の保存の結果を確かめられます。** 右端のⓘを押すと、保存した時刻を表示します。ダウンロードを開始しただけのときは、保存できたかどうかをアプリで確かめられないため、そのことを示します。ファイルに書き込めなかったときは、理由を表示します。これまでは、しばらくすると消えるメッセージでしか分かりませんでした。
+- **A file that was only downloaded has a ○ on its tab, and you can reopen it after you close it.** Browsers that cannot write to your file, such as Safari and Firefox, download it when you save, and the app cannot know whether the file was saved. The ○ says so. When you close such a file, a message offers to reopen it. **Reopen Closed File** in the right-click menu of a file tab and in the search of actions does the same later, for the last file you closed. Very large files and files with a password cannot be reopened, so the app asks before it closes them. Before, the tab looked as it does after a file was saved, and if the download had failed, closing the tab lost your changes.
+  - ja: **ダウンロードしただけのファイルは、タブに○を付け、閉じたあとも開き直せるようにしました。** SafariやFirefoxのように元のファイルへ書き込めないブラウザでは、保存するとファイルをダウンロードします。保存できたかどうかはアプリで確かめられないため、○でそのことを示します。閉じたときに表示されるメッセージの「開き直す」か、ファイルタブの右クリックメニューや「操作を検索」にある **「閉じたファイルを開き直す」** から、最後に閉じた1つを開き直せます。とても大きいファイルとパスワードを付けたファイルは開き直せないため、閉じる前に確認します。以前は、保存できたときと同じ表示になり、ダウンロードできていないまま閉じると、変更が失われていました。
 
 ### Changed
 
@@ -110,6 +112,10 @@ really is internal, rather than inventing an entry to satisfy it.
   - ja: XLSXファイルやテキストファイルに保存できない内容があり、新しい `.rsf` ファイルに保存するとき、タブの保存先が、実際に書き込んだファイルと合うようにしました。書き込んでいる間に入力しても新しいファイルのままで、保存を取り消したときは元のファイルのままです。以前は、XLSXファイルのタブは途中で入力すると元のファイルに戻り、テキストファイルのタブは取り消しても元のファイルに戻りませんでした。
 - For a CSV file opened in a browser that cannot write to it, such as Firefox or Safari, Details says that a save downloads it. Before, it said "Not saved yet".
   - ja: FirefoxやSafariのように元のファイルへ書き込めないブラウザで開いたCSVファイルについて、「詳細」の「保存先」に、保存するとダウンロードになることを表示するようにしました。以前は「まだ保存していません」と表示していました。
+- **Save with Options…** on a CSV file from Google Drive downloads the file, and now your changes stay unsaved, as the file on Google Drive does not have them. Before, the app showed them as saved, so you could close the tab without a question.
+  - ja: Google ドライブから開いたCSVファイルで「ファイル > オプションを指定して保存…」を選ぶと、ファイルをダウンロードし、変更は未保存のまま残すようにしました。Google ドライブのファイルは変わらないためです。以前は保存済みと表示し、確認なしでタブを閉じられました。
+- When a save only downloads a CSV file, the status bar no longer says how many places were rewritten. It says so when the app has written your file.
+  - ja: CSVファイルの保存がダウンロードになったときは、ステータスバーに「3か所だけを書き換えました」のような表示を出さないようにしました。この表示は、ファイルに書き込めたときだけ出します。
 - **A save leaves the sheet where it is, and what you are typing.** A CSV, TSV or JSONL file stays where you scrolled it. Before, every save took you back to the first row. When a save finishes while you type in a cell or in the formula bar, the text you have not entered yet stays too, in every kind of file. Before, it could be lost.
   - ja: **保存しても、見ている場所と入力中の文字がそのまま残るようにしました。** CSV・TSV・JSONLのファイルは、スクロールした位置のままです。以前は、保存するたびに先頭の行に戻っていました。セルや数式バーに入力している途中で保存が終わっても、入力中の文字は残ります。以前は、どの種類のファイルでも消えることがありました。
 - Help, tooltips and messages say that formulas, formatting, shapes and pictures work in XLSX files too. Before, some of them named RSF files only.

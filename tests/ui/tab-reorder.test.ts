@@ -225,4 +225,21 @@ describe('TabBar drag-and-drop reordering', () => {
     expect(labels).toContain(t('menu.view.moveTabFirst'));
     expect(labels[labels.length - 1]).toBe(t('tab.close'));
   });
+
+  it('offers to open a closed file again only while there is one', () => {
+    const { state, bar } = setup();
+    const lastItem = (): string | null | undefined => {
+      tabEl(bar, 'b.csv').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+      const items = document.querySelectorAll<HTMLElement>('.context-menu > .menu-item');
+      return items[items.length - 1]?.querySelector('.label')?.textContent;
+    };
+    expect(lastItem()).toBe(t('tab.close'));
+    const closed = state.tabs.find(({ name }) => name === 'a.csv')!;
+    state.closedTab.keep(closed);
+    expect(lastItem()).toBe(t('menu.file.reopenClosed'));
+    const items = document.querySelectorAll<HTMLElement>('.context-menu > .menu-item');
+    items[items.length - 1].click();
+    expect(state.tabs[0]).toBe(closed);
+    expect(lastItem()).toBe(t('tab.close'));
+  });
 });

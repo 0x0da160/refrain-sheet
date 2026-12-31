@@ -200,6 +200,13 @@ export interface Tab {
   /** How the last save ended, for Details; none until the tab is saved. */
   lastSave?: LastSave | null;
   /**
+   * What the tab holds, but for later changes, was handed to the browser as a
+   * download, and is in no file the tab is saved to. Whether it was saved
+   * cannot be told, so the tab says that, and stays in memory once it is
+   * closed (`closed-tab.ts`).
+   */
+  isUnconfirmed?: boolean;
+  /**
    * A CSV table's print area (`state/print-area.ts`): a CSV file has nowhere
    * to keep one, so the tab remembers it until it is closed. A workbook
    * keeps each worksheet's in the file instead.

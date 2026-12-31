@@ -121,7 +121,7 @@ export class CompareCommands {
   async showFile(comparison: Comparison, side: CompareSide, row: number | null): Promise<void> {
     const file = comparison[side];
     if (file.tab) {
-      this.state.restoreTab(file.tab);
+      this.state.closedTab.restore(file.tab);
     } else if (file.loaded) {
       await this.fileIo.openFiles([file.loaded.file]);
       const tab = this.state.activeTab;

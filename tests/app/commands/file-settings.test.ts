@@ -271,7 +271,7 @@ describe('the version history', () => {
     expect(file.isGone()).toBe(true);
     expect(heard).toHaveBeenCalledTimes(4);
     stop();
-    state.restoreTab(tab);
+    state.closedTab.restore(tab);
     expect(heard).toHaveBeenCalledTimes(4);
   });
 

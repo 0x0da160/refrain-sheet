@@ -44,4 +44,28 @@ describe('createUiPort', () => {
     expect(chooseAfterFailedSave).toHaveBeenCalledWith(failed);
     expect(seen).toEqual([0]);
   });
+
+  it('offers a step on a notice, which goes once the step was taken or no longer applies', () => {
+    const toasts = new Toasts();
+    const focusGridSilently = vi.fn();
+    const port = createUiPort({ toasts, grid: () => ({ focusGridSilently }) } as unknown as UiPortParts);
+    const button = (): HTMLElement | null => toasts.element.querySelector('.toast-action');
+    let applies = true;
+    const run = vi.fn();
+    const offer = (): void => port.offer('Closed "a.csv".', { label: 'Reopen', run, applies: () => applies });
+
+    offer();
+    expect(button()?.textContent).toBe('Reopen');
+    button()!.click();
+    expect(run).toHaveBeenCalledTimes(1);
+    expect(focusGridSilently).toHaveBeenCalledTimes(1);
+    expect(toasts.element.children).toHaveLength(0);
+
+    offer();
+    toasts.refresh();
+    expect(button()).not.toBeNull();
+    applies = false;
+    toasts.refresh();
+    expect(toasts.element.children).toHaveLength(0);
+  });
 });

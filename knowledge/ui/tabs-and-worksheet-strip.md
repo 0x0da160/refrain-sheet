@@ -90,7 +90,13 @@ results.
   enabled in every browser. A Drive file that is gone is dropped. See
   [../operations/security-threat-model.md](../operations/security-threat-model.md)
   for what the list stores.
-- Unsaved tabs show a `●` dirty indicator.
+- Unsaved tabs show a `●` dirty indicator. A file that was only downloaded
+  shows a `○` instead, "Save not confirmed": a page cannot tell whether the
+  browser saved the file (`Tab.isUnconfirmed`, set in
+  `src/app/commands/save-result.ts`; design system D-103). An edit turns it
+  into a `●`, and saving to a file takes it away. A tab that has a file, on
+  this device or on Google Drive, keeps its `●` when it is downloaded, as that
+  file does not have the changes.
 - A [comparison of two files](comparing-two-files.md) has a tab after the files.
   It is reached and closed as they are, but cannot be moved, saved or renamed.
 - Close a tab with its × button, **File > Close File** or a key: Ctrl+W in
@@ -115,6 +121,15 @@ results.
   stays open. When leaving the page with modified tabs, browsers do not allow
   custom dialogs, so the browser's own standard leave-page confirmation
   appears instead.
+- Closing a tab with a `○` asks nothing, as every save in Safari, in Firefox
+  and on an iPhone is a download, and a question at each would soon go unread.
+  The file stays in memory instead, and a notice offers to **Reopen** it, in
+  its old place and with its undo history (`src/app/commands/close-file.ts`,
+  `src/app/state/closed-tab.ts`). **Reopen Closed File** in a file tab's
+  right-click menu and in the action search does the same later. Only the last
+  one is kept, until the page is closed or reloaded. A file over 32 MiB, a
+  workbook of over 500,000 cells and a file with a password are not kept, so
+  closing one of them asks first.
 - Closing the **last** tab returns the app to its home screen: under the
   logotype, the version, which opens the release notes (design system D-95),
   and a Getting Started button with a book icon, which opens the guide (design system D-91; the minimal edition, which has no
@@ -235,7 +250,8 @@ disabled — converting to RSF is what unlocks multiple worksheets.
 ## Close-tab and delete-worksheet confirmation flows
 
 - **Closing a document tab** with unsaved changes: **Save / Discard /
-  Cancel**.
+  Cancel**. One that was only downloaded closes without a question and can be
+  opened again; it asks **Close / Cancel** when it cannot be kept (above).
 - **Deleting a worksheet** that holds content, a filter, or non-default
   display settings asks for confirmation first, and the confirmation
   states how many formulas elsewhere in the workbook will become `#REF!`.

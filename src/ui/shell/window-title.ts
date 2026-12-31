@@ -40,6 +40,8 @@ function fileParts(tab: Tab): string[] {
   // "Not saved yet" says it already.
   if (tab.doc.isDirty && locationText(tab) !== t('status.location.none')) {
     parts.push(t('status.unsaved'));
+  } else if (tab.isUnconfirmed && !tab.doc.isDirty) {
+    parts.push(t('tab.unconfirmed'));
   }
   return parts;
 }

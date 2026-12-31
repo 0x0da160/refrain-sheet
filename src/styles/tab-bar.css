@@ -24,10 +24,13 @@
   white-space: nowrap;
 }
 
-/* Amber says "changed" on a cell, so it says it on the file too. */
+/* Amber says "changed" on a cell, so it says it on the file too. One that was only downloaded has no changes. */
+.tab :is(.dirty-mark, .unconfirmed-mark) {
+  font-weight: var(--weight-bold);
+}
+
 .tab .dirty-mark {
   color: var(--warning);
-  font-weight: var(--weight-bold);
 }
 
 /* Where the file is, and the lock of a protected one. */

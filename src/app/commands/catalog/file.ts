@@ -130,6 +130,12 @@ export const FILE_COMMANDS = {
       return tab ? commands.closeTab(tab) : active && state.comparisons.close(active.id);
     },
   },
+  // Puts back the file closed last that only a download may hold (`commands/close-file.ts`).
+  'file.reopenClosed': {
+    enabled: ({ state }) => state.closedTab.tab !== null,
+    disabledReason: () => t('menu.file.reopenClosedTooltip'),
+    run: ({ state: { closedTab } }) => closedTab.tab && closedTab.restore(closedTab.tab),
+  },
   'drive.open': {
     enabled: driveAvailable,
     run: (ctx) => ctx.parts.drive?.open(),

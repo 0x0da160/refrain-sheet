@@ -53,12 +53,13 @@ const OBJECT_COMMANDS: ReadonlyArray<[CommandId, string]> = [
   ['object.delete', 'menu.insert.deleteObject'],
 ];
 
-/** Moving a file tab: on the tab's right-click menu only (D-54). */
+/** Moving a file tab, and bringing back a closed one: on a tab's right-click menu only (D-54, D-103). */
 const FILE_TAB_COMMANDS: ReadonlyArray<[CommandId, string]> = [
   ['tab.moveFirst', 'menu.view.moveTabFirst'],
   ['tab.moveLeft', 'menu.view.moveTabLeft'],
   ['tab.moveRight', 'menu.view.moveTabRight'],
   ['tab.moveLast', 'menu.view.moveTabLast'],
+  ['file.reopenClosed', 'menu.file.reopenClosed'],
 ];
 
 /** Every command in `menus`, in menu order, then the right-click-only ones. */

@@ -264,6 +264,40 @@ export class LosslessDocument {
   }
 
   /**
+   * This document with `count` records more, the first of them as `record`: read from `bytes`, whose table is
+   * `index`. They do not show until {@link restoreRecords} is given them, and the file has them from the save after
+   * that on. All else goes along but the sort and the filter; `edits` are made in the new records.
+   */
+  withRecords(
+    bytes: Uint8Array,
+    index: TableIndex,
+    { record: first, count }: { record: number; count: number },
+    edits: ReadonlyArray<{ record: number; col: number; value: string }> = [],
+  ): LosslessDocument {
+    const next = new LosslessDocument(bytes, this, index.bytes, index);
+    const { lineEndings, hasFinalNewline, noteRecords: notes } = this;
+    next.columns = this.columns;
+    next.file = this.file ?? { bytes: this.sourceBytes, lineEndings, hasFinalNewline, notes };
+    next.isInNoFile = this.isInNoFile;
+    next.noteRecords = first < notes ? notes + count : notes;
+    next.rows = this.rows.withAdded(first, count);
+    next.problems = next.findProblems();
+    next.replaced = this.replaced.map((fields) => fields.moved(first, count));
+    next.bytesHoldFrom = this.bytesHoldFrom;
+    for (const [key, value] of this.edits) {
+      const [record, col] = key.split(',').map(Number);
+      const to = `${record < first ? record : record + count},${col}`;
+      next.edits.set(to, value);
+      const own = this.editBytes.get(key);
+      if (own) next.editBytes.set(to, own);
+    }
+    for (const { record, col, value } of edits) {
+      next.edits.set(`${record},${col}`, value);
+    }
+    return next;
+  }
+
+  /**
    * The cells that hold something else than in `before`, an earlier {@link copy} of this document, in all rows,
    * deleted ones included: what each holds now, or null for the value the file has.
    */
@@ -553,9 +587,19 @@ export class LosslessDocument {
     return this.rows.deletedCount;
   }
 
-  /** Rows that Undo brought back and the file as last saved does not have. */
-  get restoredRowCount(): number {
+  /** Rows that the file, as read or as last saved, does not have: new ones, and ones that Undo brought back. */
+  get addedRowCount(): number {
     return this.rows.restoredCount;
+  }
+
+  /** Those rows, by where they show. */
+  listAddedRows(): number[] {
+    return Array.from(this.rows.restoredRecords(), (record) => this.rows.rowOf(record));
+  }
+
+  /** The record that shows at `row`. */
+  recordAt(row: number): number {
+    return this.rows.recordOf(row);
   }
 
   /** The records of the original parse that are notes above the table (`countLeadingNoteRows`). */
@@ -586,8 +630,8 @@ export class LosslessDocument {
     return this.rows.deletedRecords();
   }
 
-  /** The rows that Undo brought back and the file does not have: what `deleteRecords` takes to leave them out again. */
-  restoredRecords(): Uint32Array {
+  /** The records of {@link addedRowCount}, ascending: what `deleteRecords` takes to leave them out. */
+  addedRecords(): Uint32Array {
     return this.rows.restoredRecords();
   }
 

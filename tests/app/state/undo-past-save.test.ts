@@ -138,7 +138,7 @@ describe('undo past a save of a CSV file', () => {
     const book = open(source).edit(3, 1, '5').deleteRow(3).deleteRow(0).save();
     expect([book.now, book.doc.deletedRowCount, book.doc.fileRowCount]).toEqual(['h,i\r\n1,"2"', 0, 2]);
     book.undo();
-    expect([book.doc.isDirty, book.doc.restoredRowCount, book.doc.editCount]).toEqual([true, 1, 0]);
+    expect([book.doc.isDirty, book.doc.addedRowCount, book.doc.editCount]).toEqual([true, 1, 0]);
     expect(book.now).toBe('# note\r\nh,i\r\n1,"2"');
     expect(book.undo().now).toBe('# note\r\nh,i\r\n1,"2"\r\n3,5');
     expect(book.undo().save().now).toBe(source);
@@ -147,7 +147,7 @@ describe('undo past a save of a CSV file', () => {
 
   it('takes Discard All Edits as going back to the file as last saved', () => {
     const book = open('a\nb\nc\n').deleteRow(1).edit(0, 0, 'x').save().undo(2).edit(2, 0, 'z').deleteRow(0);
-    expect([book.now, book.doc.restoredRowCount, book.doc.deletedRowCount]).toEqual(['b\nz\n', 1, 1]);
+    expect([book.now, book.doc.addedRowCount, book.doc.deletedRowCount]).toEqual(['b\nz\n', 1, 1]);
     book.state.revertAll(book.tab);
     expect([book.now, book.doc.isDirty]).toEqual(['x\nc\n', false]);
     expect([book.undo().now, book.undo(2).now]).toEqual(['b\nz\n', 'a\nb\nc\n']);
@@ -268,7 +268,7 @@ describe('a CSV file edited while a save of it is under way', () => {
     book.undo(2).edit(1, 0, 'B').deleteRow(0);
     finish();
     expect([text(book.file), book.now]).toEqual(['a\nc\n', 'B\nc\nd\n']);
-    expect([book.doc.restoredRowCount, book.doc.deletedRowCount]).toEqual([2, 1]);
+    expect([book.doc.addedRowCount, book.doc.deletedRowCount]).toEqual([2, 1]);
     expect([book.save().now, book.undo(2).now]).toEqual(['B\nc\nd\n', 'a\nb\nc\nd\n']);
   });
 

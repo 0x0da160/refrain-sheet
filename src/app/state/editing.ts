@@ -438,7 +438,7 @@ export class EditingState {
     }
     const revertEdits = (): CellChange[] =>
       doc.listEdits().map(({ row, col, value }) => ({ row, col, before: value, after: null }));
-    if (doc.deletedRowCount === 0 && doc.restoredRowCount === 0) {
+    if (doc.deletedRowCount === 0 && doc.addedRowCount === 0) {
       return this.bulkEdit(tab, revertEdits(), 'history.revertAll');
     }
     // A cell in a sorted range cannot be written, as for any edit.
@@ -451,7 +451,7 @@ export class EditingState {
     return this.pushSteps(tab, 'history.revertAll', undefined, [
       () => [
         { type: 'csvRows', action: 'restore', records: doc.deletedRecords(), ...filter },
-        { type: 'csvRows', action: 'delete', records: doc.restoredRecords() },
+        { type: 'csvRows', action: 'delete', records: doc.addedRecords() },
       ],
       () => {
         const changes = revertEdits();

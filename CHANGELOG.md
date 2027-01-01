@@ -52,6 +52,16 @@ really is internal, rather than inventing an entry to satisfy it.
 
 ## [Unreleased]
 
+### Added
+
+- Rows can be added to a CSV or TSV file without converting it to a spreadsheet: with **Insert Row Above** and **Insert Row Below**, the **+** below the table, **Insert Copied Rows**, and a paste that reaches past the last row. A new row is written like the row above it, with the same line ending and quotation marks, and every other byte of the file stays as it was. Undo takes the rows back, also after a save.
+  - ja: CSV・TSVファイルに、スプレッドシートに変換しないで行を追加できるようにしました。**「上に行を挿入」**・**「下に行を挿入」**、表の下の **「+」**、**「コピーした行を挿入」**、最後の行からはみ出す貼り付けで追加できます。新しい行は、すぐ上の行と同じ改行コードと引用符で書き込みます。ほかの部分のバイト列は変わりません。保存したあとでも「元に戻す」で取り消せます。
+
+### Fixed
+
+- A value that is still being typed is part of the file when you save with the menu, the toolbar or the shortcut.
+  - ja: 入力中の値が、メニュー・ツールバー・ショートカットキーでの保存に含まれるようにしました。
+
 ## [0.16.0] - 2026-12-31
 
 ### Added

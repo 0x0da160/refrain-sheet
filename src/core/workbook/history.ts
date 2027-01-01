@@ -419,6 +419,30 @@ export class History {
     return this.sinceSave.map(({ did }) => did);
   }
 
+  /**
+   * The CSV table `doc` goes on as `next`, which has `count` records more at `from` (`LosslessDocument.withRecords`):
+   * what was done to it names the records from there on by the numbers they have now.
+   */
+  tableGrown(doc: LosslessDocument, next: LosslessDocument, from: number, count: number): void {
+    const stack = [...this.undoStack, ...this.redoStack].flatMap(({ ops }) => ops);
+    const since = this.undoStack.map(swapsDocument).lastIndexOf(true) + 1;
+    const moved = new Set(
+      [...this.undoStack.slice(since), ...this.redoStack].flatMap(({ ops }) =>
+        ops.flatMap((op) => (op.type === 'csvRows' ? [op.records] : [])),
+      ),
+    );
+    for (const records of moved) {
+      records.forEach((record, i) => {
+        if (record >= from) records[i] = record + count;
+      });
+    }
+    for (const op of stack) {
+      if (op.type !== 'csvStructure') continue;
+      if (op.after === doc) op.after = next;
+      if (op.before === doc) op.before = next;
+    }
+  }
+
   /** The entry the next Undo would undo, or null. */
   get latest(): HistoryEntry | null {
     return this.undoStack[this.undoStack.length - 1] ?? null;

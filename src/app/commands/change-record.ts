@@ -132,8 +132,8 @@ async function recordableTable({ ui }: ChangeRecordDeps, tab: Tab): Promise<Loss
     ui.notify(t('changeRecord.nothingLeft', { name: tab.name }), 'info');
     return null;
   }
-  if (doc.restoredRowCount > 0) {
-    ui.notify(t('csvChanges.recordRestoredRows'), 'warn');
+  if (doc.addedRowCount > 0) {
+    ui.notify(t('csvChanges.recordAddedRows'), 'warn');
     return null;
   }
   if (doc.columns !== null) {

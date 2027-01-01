@@ -7,7 +7,9 @@
  * A record can also be *absent*: a save left it out, so the file does not
  * have it, but it is kept so that Undo still reaches the deletion
  * (`saved-document.ts`). An absent record that shows again is *restored*:
- * the next save puts it back into the file.
+ * the next save puts it back into the file. A row that is added to the table
+ * (`row-insertion.ts`) is such a record too, from the start: absent and
+ * deleted until it is restored, so Undo and Redo treat it as any other.
  */
 export class RowOverlay {
   /** One flag per record, 1 when deleted; null while none is. */
@@ -30,6 +32,25 @@ export class RowOverlay {
     copy.absentTotal = this.absentTotal;
     copy.restored = this.restored;
     return copy;
+  }
+
+  /** This overlay for a table that has `count` records more, which do not show yet: the first of them as `record`. */
+  withAdded(record: number, count: number): RowOverlay {
+    const next = new RowOverlay(this.recordCount + count);
+    const grown = (flags: Uint8Array | null): Uint8Array => {
+      const out = new Uint8Array(next.recordCount);
+      if (flags) {
+        out.set(flags.subarray(0, record), 0);
+        out.set(flags.subarray(record), record + count);
+      }
+      return out.fill(1, record, record + count);
+    };
+    next.flags = grown(this.flags);
+    next.deleted = this.deleted + count;
+    next.absentFlags = grown(this.absentFlags);
+    next.absentTotal = this.absentTotal + count;
+    next.restored = this.restored;
+    return next;
   }
 
   get rowCount(): number {

@@ -3,16 +3,20 @@
  * Edit > Insert Copied Cells / Rows / Columns: shift the existing cells out
  * of the way and insert the most recent copy, as one undoable operation.
  */
-import { isWorkbook } from '../../core/editor-document';
+import { tableWidth } from '../../core/csv/column-change';
+import { isCsv, isWorkbook } from '../../core/editor-document';
 import { columnLabel, isFormula, shiftFormulaRefs } from '../../core/formula';
 import { forEachIndexSliced } from '../../core/scheduler';
 import type { Selection, Tab } from '../state';
 import { t } from '../i18n';
+import { isMinimalEdition } from '../edition';
+import { mayInsertRows } from './csv/row-insertion';
 import { readShown } from './long-read';
 import { LARGE_OP_CELLS, nextPaint, pct, withBusy } from './shared';
 
 import type { CopiedCells } from '../state/entered';
 import type { PasteFillCommands } from './paste-fill';
+import { viewNotices } from './structure-notices';
 
 /** The inputs to insert, and where they were copied while their references are still to be shifted. */
 type PreparedCells = Pick<CopiedCells, 'matrix' | 'origin'>;
@@ -78,9 +82,9 @@ export class InsertCopiedCommands {
    * unknown origin starts at column A (row 1). Existing rows/columns shift
    * without data loss; formula references adjust exactly like Insert
    * Rows/Columns, and relative references inside the inserted formulas shift
-   * by their offset from the copied location. Structural insertion is a
-   * spreadsheet operation, so a plain CSV document asks for the explicit RSF
-   * conversion first; declining (or an aborted preparation) leaves the
+   * by their offset from the copied location. A CSV takes rows as they are
+   * ({@link insertRowsIntoCsv}); for anything else it asks for the explicit RSF
+   * conversion first, and declining (or an aborted preparation) leaves the
    * document untouched. The whole insertion is one atomic, undoable entry,
    * and large ranges run behind the percentage progress indicator.
    */
@@ -92,6 +96,10 @@ export class InsertCopiedCommands {
     if (!copied || copied.matrix.length === 0 || copied.matrix[0].length === 0) {
       this.core.ui.notify(t('notify.nothingToInsert'), 'warn');
       return false;
+    }
+    const inCsv = axis === 'rows' ? await this.insertRowsIntoCsv(tab, copied) : null;
+    if (inCsv !== null) {
+      return inCsv;
     }
     const doc = await this.core.ensureRsf(tab, 'insertCopied');
     if (!doc) {
@@ -138,6 +146,35 @@ export class InsertCopiedCommands {
       );
     }
     return applied;
+  }
+
+  /**
+   * Inserts copied rows into a CSV where it stands, which then has every
+   * other byte as it was. Null when that takes a spreadsheet: for a formula,
+   * for more columns than the table has, and where a row cannot be added.
+   */
+  private async insertRowsIntoCsv(tab: Tab, { matrix, origin }: CopiedCells): Promise<boolean | null> {
+    const { state, ui } = this.core;
+    const col = origin?.col ?? 0;
+    const { doc } = tab;
+    const fits = isCsv(doc) && (tab.neverSaved || col + matrix[0].length <= tableWidth(doc));
+    if (!fits || doc.jsonl !== null || matrix.some((row) => row.some(isFormula))) {
+      return null;
+    }
+    const answer = await mayInsertRows({ state, ui }, tab, !isMinimalEdition());
+    const range = state.selectedRange(tab);
+    if (answer !== 'change' || !range) {
+      return answer === 'convert' ? null : false;
+    }
+    const tellViewChanges = viewNotices(ui, tab);
+    const before = Array<string>(col).fill('');
+    const insertion = { at: range.top, count: matrix.length, values: (n: number) => [...before, ...matrix[n]] };
+    if (!state.insertCsvRows(tab, insertion)) {
+      return null;
+    }
+    tellViewChanges();
+    ui.notify(t('notify.insertedRows', { n: matrix.length, row: range.top + 1 }), 'info');
+    return true;
   }
 
   /**

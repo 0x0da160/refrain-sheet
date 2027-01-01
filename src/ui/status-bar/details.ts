@@ -136,7 +136,7 @@ function editRows(doc: LosslessDocument): DetailRow[] {
   const counts: Array<[key: string, n: number]> = [
     ['status.detail.edits', doc.editCount],
     ['status.detail.deletedRows', doc.deletedRowCount],
-    ['status.detail.restoredRows', doc.restoredRowCount],
+    ['csvChanges.addedRows', doc.addedRowCount],
     ['csvChanges.addedColumns', addedColumnCount(doc.columns)],
     ['csvChanges.deletedColumns', doc.columns?.deleted.length ?? 0],
   ];

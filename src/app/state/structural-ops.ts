@@ -5,12 +5,14 @@ import { tableFileBaseName } from '../../core/interchange/open-kind';
 import { isFormula, shiftFormulaRefs } from '../../core/formula';
 import type { CellChange, HistoryEntry, Operation } from '../../core/workbook/history';
 import { LosslessDocument } from '../../core/csv/lossless-document';
+import { makeRowsReady, type RowInsertion } from '../../core/csv/row-insertion';
+import { runAtOnce } from '../../core/paced-work';
 import { applyCellStylePatch } from '../../core/workbook/cell/style';
 import { RsfDocument, RSF_EXTENSION } from '../../core/rsf/document';
 import type { FreezePanes } from '../../core/workbook/worksheet';
 import type { AppState } from './index';
 import type { WorksheetsState } from './worksheets';
-import { keepSortFilter } from './after-save';
+import { goesOnAs, keepSortFilter } from './after-save';
 import type { Selection, Tab } from './types';
 import { defaultSheetName, STICKY_COL_KEY, STICKY_KEY } from './defaults';
 import { getLocale, t } from '../i18n';
@@ -24,7 +26,13 @@ import { planAxisMove } from './axis-move';
 import { broughtFormats, type CopiedCells, formatIn, pastedCells, styleOps } from './entered';
 import { insertedLinks } from './links';
 import { deletionSnapshots, formulaRewrites, type StructuralRewrites } from './structural-rewrites';
-import { filterAfterRowBlocksDeleted, type SheetFilter } from '../../core/workbook/filter';
+import {
+  filterAfterRowBlocksDeleted,
+  shiftFilter,
+  shiftHiddenRows,
+  validateFilter,
+  type SheetFilter,
+} from '../../core/workbook/filter';
 
 /**
  * Structural operations on RSF spreadsheet documents — row/column insert and
@@ -62,13 +70,7 @@ export class StructuralOpsState {
   insertRows(tab: Tab, index: number, count: number): boolean {
     const doc = tab.doc;
     if (isCsv(doc)) {
-      if (!tab.neverSaved || count < 1) {
-        return false;
-      }
-      const rows = this.csvMatrix(doc);
-      const blankRow = (): string[] => Array.from({ length: doc.columnCount }, () => '');
-      rows.splice(index, 0, ...Array.from({ length: count }, blankRow));
-      return this.pushCsvStructure(tab, doc, rows, 'history.insertRows');
+      return count > 0 && this.insertCsvRows(tab, { at: index, count });
     }
     if (!isWorkbook(doc) || count < 1) {
       return false;
@@ -94,6 +96,54 @@ export class StructuralOpsState {
       ],
     };
     return this.state.pushEntry(tab, entry);
+  }
+
+  /**
+   * Insert rows into a CSV where it stands and keep every other byte of its
+   * file (knowledge/domains/csv-preservation-guarantee.md). False, changing
+   * nothing, where that cannot be done (`makeRowsReady`). A filter moves with
+   * its rows, as in a workbook; an active sort is cleared. `changes` to cells
+   * above the new rows join the step. A new CSV, which is in no file yet, is
+   * written anew, and gets the columns that the values need too.
+   */
+  insertCsvRows(
+    tab: Tab,
+    insertion: RowInsertion,
+    changes: CellChange[] = [],
+    label = 'history.insertRows',
+  ): boolean {
+    const before = tab.doc;
+    if (isCsv(before) && tab.neverSaved) {
+      return this.pushCsvStructure(tab, before, this.grownMatrix(before, insertion, changes), label);
+    }
+    const made = isCsv(before) ? runAtOnce(makeRowsReady(before, insertion)) : null;
+    if (!made || !isCsv(before)) {
+      return false;
+    }
+    const { doc, records } = made;
+    doc.filter = before.filter;
+    doc.sort = before.sort;
+    goesOnAs(before, doc);
+    tab.history.tableGrown(before, doc, records[0], records.length);
+    tab.doc = doc;
+    const { at, count } = insertion;
+    let filter: { before: SheetFilter; after: SheetFilter | null } | undefined;
+    if (doc.filter !== null) {
+      const shifted = shiftFilter(doc.filter, 'row', 'insert', at, count);
+      const after = shifted && validateFilter(shifted.filter, doc.rowCount + count, doc.columnCount);
+      if (after) {
+        const hidden = this.worksheets.hiddenRows(tab) ?? new Set<number>();
+        this.worksheets.seedHiddenRows(after, shiftHiddenRows(hidden, 'insert', at, count));
+      }
+      filter = { before: doc.filter, after };
+    }
+    return this.state.pushEntry(tab, {
+      label,
+      ops: [
+        { type: 'csvRows', action: 'restore', records, ...(filter ? { filter } : {}) },
+        ...(changes.length > 0 ? [{ type: 'cells' as const, changes }] : []),
+      ],
+    });
   }
 
   /** Delete rows (never all of them). Referencing formulas get #REF! or clamped ranges. */
@@ -446,6 +496,22 @@ export class StructuralOpsState {
       }
     }
     return false;
+  }
+
+  /** {@link csvMatrix} with `insertion` and the `changes` made, as wide as they need it. */
+  private grownMatrix(
+    doc: LosslessDocument,
+    { at, count, values }: RowInsertion,
+    changes: readonly CellChange[],
+  ): string[][] {
+    const now = this.csvMatrix(doc);
+    const added = Array.from({ length: count }, (_, n) => [...(values?.(n) ?? [])]);
+    for (const { row, col, after } of changes) {
+      now[row][col] = after ?? doc.getOriginalValue(row, col);
+    }
+    const rows = [...now.slice(0, at), ...added, ...now.slice(at)];
+    const width = rows.reduce((most, row) => Math.max(most, row.length), doc.columnCount);
+    return rows.map((row) => Array.from({ length: width }, (_, col) => row[col] ?? ''));
   }
 
   /** The full current values of a CSV document as a row-major matrix, rectangular at `columnCount`. */

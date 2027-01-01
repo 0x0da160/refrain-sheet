@@ -274,13 +274,6 @@ describe('Delete Rows on a saved CSV file', () => {
     expect(await commands.save(tab, KEEP_SAVE_OPTIONS)).toBe(true);
     expect(text(disk.written())).toBe('a,b\n3,4\n');
   });
-
-  it('still asks to convert before inserting rows into a saved CSV', async () => {
-    const { state, commands, tab, ui } = await open('a\nb\n');
-    selectRows(state, tab, 0);
-    await commands.run('sheet.insertRowAbove');
-    expect(ui.confirmConvert).toHaveBeenCalled();
-  });
 });
 
 describe('Discard All Edits with deleted rows', () => {

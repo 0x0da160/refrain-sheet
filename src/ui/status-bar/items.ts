@@ -127,12 +127,12 @@ export function reviewEditsAction(): DetailAction {
   return { command: 'file.reviewChanges', hint: t('status.edits.review') };
 }
 
-/** The count of edited cells, of deleted rows, of rows Undo brought back and of other columns, each only when there are any. */
+/** The count of edited cells, and of deleted and added rows and columns, each only when there are any. */
 function editsText(doc: LosslessDocument): string {
   const counts: Array<[key: string, n: number]> = [
     ['status.edits', doc.editCount],
     ['status.deletedRows', doc.deletedRowCount],
-    ['status.restoredRows', doc.restoredRowCount],
+    ['status.addedRows', doc.addedRowCount],
     ['status.addedColumns', addedColumnCount(doc.columns)],
     ['status.deletedColumns', doc.columns?.deleted.length ?? 0],
   ];

@@ -26,6 +26,12 @@ export function replaceDocument(state: AppState, tab: Tab, doc: EditorDocument):
 /** What a table has in common with the one a save went on from it with (`isTableAfterSave`). */
 const tables = new WeakMap<EditorDocument, object>();
 
+/** Take `next` as the table `doc` still is, though another document: as what a save went on with, or with room for rows. */
+export function goesOnAs(doc: EditorDocument, next: EditorDocument): void {
+  const table = tables.get(doc) ?? {};
+  tables.set(doc, table).set(next, table);
+}
+
 /** Whether `doc` is what one or more saves went on with from `before`, so that it shows the same rows. */
 export function isTableAfterSave(doc: EditorDocument, before: EditorDocument): boolean {
   const table = tables.get(doc);
@@ -63,8 +69,7 @@ export function goOnAfterSave(
   if (isCsv(tab.doc)) {
     keepSortFilter(tab.doc, next.doc);
   }
-  const table = tables.get(tab.doc) ?? {};
-  tables.set(tab.doc, table).set(next.doc, table);
+  goesOnAs(tab.doc, next.doc);
   tab.doc = next.doc;
   tab.savedEdits = rewrote;
   if (next.goesOn) {

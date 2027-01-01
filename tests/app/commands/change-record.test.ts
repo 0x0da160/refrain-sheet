@@ -161,7 +161,7 @@ describe('Save and Make Change Record…', () => {
     state.undo(tab);
     await commands.run('file.reviewChanges');
     expect(ui.askChangeRecord).not.toHaveBeenCalled();
-    expect(ui.notify).toHaveBeenLastCalledWith(t('csvChanges.recordRestoredRows'), 'warn');
+    expect(ui.notify).toHaveBeenLastCalledWith(t('csvChanges.recordAddedRows'), 'warn');
     expect(tab.doc.isDirty).toBe(true);
   });
 

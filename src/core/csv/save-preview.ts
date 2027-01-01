@@ -35,8 +35,8 @@ export interface SaveEffect {
   editedCells: number;
   /** Rows left out of the file; every other row keeps its bytes. */
   deletedRows: number;
-  /** Rows written back that the file does not have now: Undo brought them back from before the last save. */
-  restoredRows: number;
+  /** Rows the file does not have now: new ones, and ones that Undo brought back from before the last save. */
+  addedRows: number;
   /** Columns the file does not have now. */
   addedColumns: number;
   /** Columns left out of the file. */
@@ -73,7 +73,7 @@ export function saveEffect(doc: LosslessDocument, options: SaveOptions): SaveEff
   return {
     editedCells: doc.editCount,
     deletedRows: doc.deletedRowCount,
-    restoredRows: doc.restoredRowCount,
+    addedRows: doc.addedRowCount,
     addedColumns: addedColumnCount(doc.columns),
     deletedColumns: doc.columns?.deleted ?? [],
     encoding: { from: doc.encoding, to },

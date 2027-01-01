@@ -96,12 +96,10 @@ describe('edited cells before saving', () => {
       vi.fn(async () => null),
     );
     const dialog = openDialog();
-    expect(effectLines(dialog)[1]).toBe(
-      'Rows brought back: 1, deleted before the last save and now written back where they were',
-    );
-    expect(dialog.textContent).toContain(t('csvChanges.exportNoRestored', { n: '1' }));
+    expect(effectLines(dialog)[1]).toBe('Rows added: 1, which the file does not have yet');
+    expect(dialog.textContent).toContain(t('csvChanges.exportNoAdded', { n: '1' }));
     expect(button(dialog, t('csvChanges.record')).disabled).toBe(true);
-    expect(dialog.textContent).toContain(t('csvChanges.recordRestoredRows'));
+    expect(dialog.textContent).toContain(t('csvChanges.recordAddedRows'));
     button(dialog, t('dialog.close')).click();
     await choice;
   });

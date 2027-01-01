@@ -8,8 +8,9 @@ import { AppState, type Tab } from '../../../src/app/state';
 import { PAUSE_MS } from '../../../src/app/commands/typing-pause';
 import { DEFAULT_CSV_EXPORT_OPTIONS } from '../../../src/core/interchange/csv-export';
 import { KEEP_SAVE_OPTIONS } from '../../../src/core/csv/serializer';
+import { LosslessDocument } from '../../../src/core/csv/lossless-document';
 import { RsfDocument } from '../../../src/core/rsf/document';
-import { doc } from '../../support/helpers';
+import { doc, utf8 } from '../../support/helpers';
 import { stubUi } from '../../support/stub-ui';
 
 const ROWS = 5_000;
@@ -19,9 +20,17 @@ function largeCsv(): string {
   return Array.from({ length: ROWS }, (_, r) => `r${r},b,c,d,e,f`).join('\n') + '\n';
 }
 
+/** The same rows as JSON Lines, under the names of their columns. */
+function largeJsonl(): LosslessDocument {
+  const lines = Array.from({ length: ROWS - 1 }, (_, r) => `{"a":"r${r + 1}","b":"b","c":"c","d":1,"e":2,"f":3}\n`);
+  const read = LosslessDocument.fromRecords(utf8(lines.join('')), 'jsonl');
+  if (!read.ok) throw new Error('not read');
+  return read.doc;
+}
+
 /** A tab with a large table, and `meanwhile` done once, after the first rows were read. */
 function open(
-  kind: 'csv' | 'rsf',
+  kind: 'csv' | 'jsonl' | 'rsf',
   meanwhile: (state: AppState, tab: Tab) => void,
   answers: Partial<UiPort> = {},
 ) {
@@ -37,11 +46,11 @@ function open(
     }),
   });
   const commands = new Commands(state, ui, document);
-  const table = doc(largeCsv());
+  const table = kind === 'jsonl' ? largeJsonl() : doc(largeCsv());
   const tab =
-    kind === 'csv'
-      ? state.addTab('big.csv', table, null)
-      : state.addTab('big.rsf', RsfDocument.fromLossless(table, 'big.rsf', 'Sheet1', 'en'), null);
+    kind === 'rsf'
+      ? state.addTab('big.rsf', RsfDocument.fromLossless(table, 'big.rsf', 'Sheet1', 'en'), null)
+      : state.addTab(`big.${kind}`, table, null);
   return { state, ui, commands, tab, wasDone: () => isDone };
 }
 
@@ -130,9 +139,9 @@ describe('what is typed while a large file is read', () => {
   });
 });
 
-describe('a row inserted into a large CSV file, which becomes a spreadsheet first', () => {
+describe('a row inserted into a large JSON Lines file, which becomes a spreadsheet first', () => {
   it('goes where it was asked for, wherever the selection went meanwhile', async () => {
-    const { state, commands, tab, wasDone } = open('csv', () => {
+    const { state, commands, tab, wasDone } = open('jsonl', () => {
       state.setSelection(tab, { row: 10, col: 2 });
     });
     state.setSelection(tab, { row: 3, col: 0 });
@@ -144,7 +153,7 @@ describe('a row inserted into a large CSV file, which becomes a spreadsheet firs
 
   it('is inserted twice when it is asked for again meanwhile', async () => {
     let again: Promise<unknown> | undefined;
-    const { state, commands, tab } = open('csv', () => {
+    const { state, commands, tab } = open('jsonl', () => {
       again = commands.run('sheet.insertRowAbove');
     });
     state.setSelection(tab, { row: 3, col: 0 });
@@ -155,7 +164,7 @@ describe('a row inserted into a large CSV file, which becomes a spreadsheet firs
 
   it('moves a formula typed meanwhile with its row, and asks only once', async () => {
     let typing: Promise<unknown> | undefined;
-    const { state, ui, commands, tab } = open('csv', () => {
+    const { state, ui, commands, tab } = open('jsonl', () => {
       typing = commands.commitCellEdit(tab, 10, 2, '=A11');
     });
     state.setSelection(tab, { row: 3, col: 0 });

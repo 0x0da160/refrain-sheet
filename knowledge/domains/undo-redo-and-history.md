@@ -57,10 +57,12 @@ save still fit it:
 - **Rows.** An entry names rows by their record in the file. A row a save left
   out stays in the new document as a record the file does not have
   (`src/core/csv/row-overlay.ts`), so records keep their numbers, and Undo
-  brings the row back where it was. A save then writes it again.
+  brings the row back where it was. A save then writes it again. A row that is
+  inserted is such a record from the start. The entries of before get the
+  numbers their rows have with it (`History.tableGrown`).
 - **Unsaved changes.** A CSV document is changed while a value differs from
   the file's, a row of the file is deleted, or a row the file does not have is
-  back. Redoing up to the save shows it as saved again. A new CSV whose rows or
+  there. Redoing up to the save shows it as saved again. A new CSV whose rows or
   columns were inserted or deleted is changed without any edit: the rebuilt
   table holds the values typed until then, and no file does
   (`LosslessDocument.markUnsaved`).

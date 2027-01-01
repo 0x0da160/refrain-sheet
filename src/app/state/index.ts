@@ -7,6 +7,7 @@ import { type CellValidation, findValidation } from '../../core/workbook/validat
 import type { SheetFilter } from '../../core/workbook/filter';
 import { History, type CellChange, type HistoryEntry, type Operation } from '../../core/workbook/history';
 import type { RsfDocument } from '../../core/rsf/document';
+import type { RowInsertion } from '../../core/csv/row-insertion';
 import type { SavedTable } from '../../core/csv/saved-document';
 import type { SheetSort } from '../../core/workbook/sort';
 import type { FreezePanes, Worksheet } from '../../core/workbook/worksheet';
@@ -402,6 +403,11 @@ export class AppState {
    */
   insertRows(tab: Tab, index: number, count: number): boolean {
     return this.structuralOps.insertRows(tab, index, count);
+  }
+
+  /** Insert rows, with what they hold, into a CSV where it stands. See `StructuralOpsState.insertCsvRows`. */
+  insertCsvRows(tab: Tab, insertion: RowInsertion, changes?: CellChange[], label?: string): boolean {
+    return this.structuralOps.insertCsvRows(tab, insertion, changes, label);
   }
 
   /** Delete rows (never all of them). */

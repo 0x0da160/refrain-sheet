@@ -4,7 +4,7 @@ import type { ColorDialogResult, SheetNameResult } from '../../app/ports/ui-port
 import { t } from '../../app/i18n';
 import { MAX_SHEET_NAME_LENGTH } from '../../core/formula';
 import type { CaretPosition } from '../../core/text-editing';
-import type { AddSheetKind } from '../../core/workbook/grid-paper';
+import type { WorksheetKind } from '../../core/workbook/worksheet';
 import { MAX_ROW_HEIGHT, MIN_ROW_HEIGHT } from '../../core/workbook/row-heights';
 import { openFormPopover, popoverPlacement } from '../anchored-popover';
 import { buildColorPicker } from '../color-picker';
@@ -19,7 +19,7 @@ import { KIND_ICONS } from '../kind-icons';
 import { textButton } from '../components/button';
 
 /** The kinds Add Sheet offers, in order; each has the name and icon of its worksheet tab. */
-const ADD_SHEET_KINDS: readonly AddSheetKind[] = ['grid', 'csv', 'paper', 'markdown', 'json', 'yaml', 'text'];
+const ADD_SHEET_KINDS: readonly WorksheetKind[] = ['grid', 'markdown', 'json', 'yaml', 'text'];
 
 /**
  * The Add Sheet dialog's sheet kinds, as a radio group of cards; `choose`
@@ -27,8 +27,8 @@ const ADD_SHEET_KINDS: readonly AddSheetKind[] = ['grid', 'csv', 'paper', 'markd
  * files instead (`fromCsv`: the file chooser opens next).
  */
 function kindPicker(
-  initial: AddSheetKind,
-  choose: (kind: AddSheetKind) => void,
+  initial: WorksheetKind,
+  choose: (kind: WorksheetKind) => void,
   fromCsv: () => void,
 ): HTMLElement {
   const cards = ADD_SHEET_KINDS.map((kind) => {
@@ -129,13 +129,13 @@ export class SheetOpsDialogs {
     mode: 'add' | 'rename' | 'duplicate',
     current: string,
     validate: (name: string) => string | null,
-    kindOptions?: { initialKind: AddSheetKind; suggestName: (kind: AddSheetKind) => string },
+    kindOptions?: { initialKind: WorksheetKind; suggestName: (kind: WorksheetKind) => string },
   ): Promise<SheetNameResult | null> {
     return openDialog<SheetNameResult | null>(
       t(`dialog.sheetName.title.${mode}`),
       null,
       (body, buttons, close) => {
-        let selectedKind: AddSheetKind = kindOptions?.initialKind ?? 'grid';
+        let selectedKind: WorksheetKind = kindOptions?.initialKind ?? 'grid';
         let nameTouchedByUser = false;
 
         const inputId = 'sheet-name-input';

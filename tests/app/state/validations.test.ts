@@ -76,7 +76,7 @@ describe('a value that breaks a rule', () => {
     expect(state.editCell(tab, 0, 0, '=B1*2')).toBe(false);
     expect(doc.getValue(0, 0)).toBe('');
     expect(state.editCell(tab, 0, 0, '=B1+1')).toBe(true);
-    // What the other cell then does to the result is for Check Data to tell.
+    // What the other cell then does to the result is for Check Cells to tell.
     expect(state.editCell(tab, 0, 1, '80')).toBe(true);
     expect(doc.getDisplayValue(0, 0)).toBe('81');
   });

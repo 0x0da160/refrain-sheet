@@ -55,6 +55,8 @@ const LEFT_OUT = new Set<CommandId>([
   'file.joinCsv',
   'file.splitCsv',
   'file.reopenAs',
+  'file.check',
+  'file.openAndCheck',
   'file.compareSaved',
   'file.print',
   'file.setPrintArea',
@@ -111,13 +113,9 @@ const LEFT_OUT = new Set<CommandId>([
   'help.releaseNotes',
   // About file.importJsonTable, which this edition has not.
   'help.jsonTable',
-  // The samples but the CSV and TSV ones: each opens in a format this edition has not.
+  // The samples but the CSV one: each opens in a format this edition has not.
   'help.sampleSales',
-  'help.sampleDiary',
   'help.sampleNotes',
-  'help.sampleBooks',
-  'help.sampleRecipe',
-  'help.sampleNotice',
 ]);
 
 /** Whether this edition has `id` at all. Menus, the toolbar and shortcuts leave out a command it lacks. */

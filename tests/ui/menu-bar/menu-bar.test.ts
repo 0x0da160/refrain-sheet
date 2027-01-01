@@ -28,8 +28,8 @@ describe('menu-bar dropdown keyboard navigation', () => {
     // Convert, and the export commands are no longer flat File-menu items —
     // they live inside the Export/Document submenus (#518), whose *parent*
     // entries stay clickable regardless of what's disabled inside them. So
-    // New, New CSV, Open, Export, Document, and Settings all stay enabled;
-    // only Save is skipped.
+    // New, Open, Export, Document, and Settings all stay enabled; only Save
+    // and Check Before Sending are skipped.
     const bar = buildBar();
     const fileButton = Array.from(
       bar.element.querySelectorAll<HTMLButtonElement>('.menu-row .menu > button'),
@@ -37,22 +37,12 @@ describe('menu-bar dropdown keyboard navigation', () => {
     fileButton.click();
 
     const newItem = Array.from(bar.element.querySelectorAll<HTMLButtonElement>('.menu-item')).find((b) =>
-      b.textContent?.includes(t('menu.file.new')),
+      b.textContent?.includes(t('menu.file.newFile')),
     )!;
     expect(newItem.disabled).toBe(false);
     newItem.focus();
 
-    // New CSV sits directly after New, both enabled, so this single step
-    // lands there without skipping anything.
     newItem.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
-    expect(document.activeElement?.textContent).toContain(t('menu.file.newCsv'));
-    expect((document.activeElement as HTMLButtonElement).disabled).toBe(false);
-
-    document.activeElement?.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
-    // Then the New Markdown / JSON / YAML submenu.
-    expect(document.activeElement?.textContent).toContain(t('menu.file.newOther'));
-
-    document.activeElement?.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
     // The very next command in menu order (Open) is enabled, so this lands
     // there directly.
     expect(document.activeElement?.textContent).toContain(t('menu.file.open'));
@@ -193,7 +183,7 @@ describe('menu-bar disabled-item tooltips (#293)', () => {
     fileButton.click();
 
     const newItem = Array.from(bar.element.querySelectorAll<HTMLButtonElement>('.menu-item')).find((b) =>
-      b.textContent?.includes(t('menu.file.new')),
+      b.textContent?.includes(t('menu.file.open')),
     )!;
     expect(newItem.disabled).toBe(false);
     expect(newItem.dataset.tooltip).toBeUndefined();

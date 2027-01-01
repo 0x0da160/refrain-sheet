@@ -13,6 +13,7 @@ import { closeAllContextMenus } from '../context-menu';
 import type { Dialogs } from '../dialogs';
 import { showDefinedNames } from '../dialogs/defined-names';
 import { chooseFilesToCompare } from '../dialogs/compare-files';
+import { choosePackedFiles } from '../dialogs/file-list';
 import { chooseTextLayout } from '../dialogs/text-layout';
 import type { FindBar } from '../find/bar';
 import type { Grid } from '../grid';
@@ -132,6 +133,7 @@ export function createUiPort({
     chooseReopen: (tab) => dialogs.chooseReopen(tab),
     chooseFileType: (name, purpose) => dialogs.chooseFileType(name, purpose),
     chooseRecentFile: (entries) => dialogs.chooseRecentFile(entries),
+    choosePackedFiles,
     confirmConvert: (reason, name, losesPassword) => dialogs.confirmConvert(reason, name, losesPassword),
     explainRsfSave: (name) => dialogs.explainRsfSave(name),
     chooseExportCsv: (name, currentDelimiter) => dialogs.chooseExportCsv(name, currentDelimiter),

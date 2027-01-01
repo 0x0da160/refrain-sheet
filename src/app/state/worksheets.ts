@@ -27,7 +27,6 @@ import type { HistoryEntry, Operation } from '../../core/workbook/history';
 import { MAX_WORKSHEETS, NEW_DOC_COLS, NEW_DOC_ROWS, type RsfDocument } from '../../core/rsf/document';
 import { computeSortOrder, sortsEqual, type SheetSort } from '../../core/workbook/sort';
 import type { Worksheet } from '../../core/workbook/worksheet';
-import { PAPER_COLUMNS, PAPER_ROWS, PAPER_SQUARE } from '../../core/workbook/grid-paper';
 import type { AppState } from './index';
 import type { Tab } from './types';
 import { decidedBySheet, resolveWrap, resolveZoom } from './view-layers';
@@ -437,15 +436,6 @@ export class WorksheetsState {
             ? doc.createYamlWorksheet(name, text)
             : doc.createTextWorksheet(name, text),
     );
-  }
-
-  /** Add a new, empty grid-paper sheet (see `grid-paper.ts`) after the active one, like {@link addSheet}. */
-  addPaperSheet(tab: Tab, name: string): Worksheet | null {
-    return this.addBuilt(tab, 'history.addSheet', (doc) => {
-      const sheet = doc.createWorksheet(name, PAPER_ROWS, PAPER_COLUMNS);
-      sheet.paper = PAPER_SQUARE;
-      return sheet;
-    });
   }
 
   /** Insert the worksheet `build` makes after the active one as one undoable step, and activate it. */

@@ -35,6 +35,8 @@ export function setup() {
   const openObjects = vi.fn();
   commands.panelActions = {
     openComments: vi.fn(),
+    openChecks: vi.fn(),
+    openColumns: vi.fn(),
     openValidationCheck: vi.fn(),
     openCharacterCheck: vi.fn(),
     openValueChanges: vi.fn(),

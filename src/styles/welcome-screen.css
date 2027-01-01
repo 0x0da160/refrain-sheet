@@ -5,12 +5,12 @@
    is visible the document-specific surfaces (tab strip, formula bar, find
    bar, grid) are hidden entirely, so no empty tab strip or stale document
    state remains on screen. Built by src/ui/welcome-screen.ts: a centered
-   column of the header, the recent files, the Open and New groups (side by
-   side above the phone width), the samples, and the drop hint. `.welcome-action` and
-   `.welcome-text-action` are also hooks for tests, scripts/ui-check/ and
-   scripts/build/capture-landing-screenshots.mjs. */
+   column of the header, the jobs, the recent files or the samples, the kinds
+   of new document, and the drop hint. `.welcome-open`, `.welcome-action`,
+   `.welcome-text-action` and `.welcome-sample` are also hooks for tests,
+   scripts/ui-check/ and scripts/build/capture-landing-screenshots.mjs. */
 
-/* White cards on paper; the groups around them have no box of their own. */
+/* White cards on a grey page; what is around them has no box of its own. */
 .welcome-screen {
   --choice-bg: var(--bg-raised);
   --choice-hover: var(--bg-item-hover);
@@ -71,56 +71,44 @@
   font-size: var(--text-caption);
 }
 
-.welcome-groups {
+/* The jobs, side by side while each has room for its name on one line. */
+.welcome-jobs {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
-  gap: var(--space-8);
+  grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+  gap: var(--space-3);
 }
 
-.welcome-group {
-  display: flex;
-  flex-direction: column;
-  gap: var(--stack-gap);
-}
-
-.welcome-group-title {
+.welcome-title {
   margin: 0;
   color: var(--fg-muted);
   font-size: var(--text-caption);
   font-weight: var(--weight-regular);
 }
 
-.welcome-group-items {
+.welcome-samples {
   display: grid;
   gap: var(--space-2);
 }
 
-/* Four tiles in a row, each wide enough for スプレッドシート on one line, and three in a narrower window. */
-.welcome-new-group .welcome-group-items {
-  grid-template-columns: repeat(auto-fill, minmax(7.5rem, 1fr));
-}
-
-/* Open: full-width buttons, the file picker filled. */
-.welcome-open {
-  justify-content: flex-start;
-  text-align: start;
-}
-
-/* A button and the "?" that explains it. */
-.welcome-open-row {
+/* In line with the jobs above it. */
+.welcome-sample-list {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+  gap: var(--space-2) var(--space-3);
+}
+
+/* New: the heading and every kind in one row, which wraps in a narrow window. */
+.welcome-new {
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
+  gap: var(--space-1) var(--space-3);
+}
+
+.welcome-new-kinds {
+  display: flex;
+  flex-wrap: wrap;
   gap: var(--space-1);
-}
-
-/* Try a sample: under both groups, a card for each file format, four in a row. */
-.welcome-samples-group {
-  grid-column: 1 / -1;
-}
-
-.welcome-samples-group .welcome-group-items {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
 }
 
 /* Recent files: one card per file, name left, place and time right. */
@@ -144,18 +132,13 @@
   font-size: var(--text-caption);
 }
 
-/* Phone width: one column, three New tiles per row → two. */
 @media (max-width: 43.75em) {
   .welcome-screen {
     padding: var(--space-6) var(--space-4);
   }
 
-  .welcome-groups {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  :is(.welcome-new-group, .welcome-samples-group) .welcome-group-items {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+  .welcome-inner {
+    gap: var(--space-6);
   }
 
   /* Drag and drop is a desktop gesture. A phone opens files from the picker,

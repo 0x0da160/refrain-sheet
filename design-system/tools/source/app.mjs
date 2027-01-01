@@ -13,21 +13,23 @@
 export const canvas = {
   'canvas-bg': ['paper.0', 'ink.925', 'Cell background; also source-editor background'],
   'canvas-row-alt-light': [
-    { ref: 'paper.50', alpha: 0.5 },
+    { ref: 'stone.50', alpha: 0.6 },
     { ref: 'ink.900', alpha: 0.5 },
     'Banded rows, light strength (the default); drawn over canvas-bg',
   ],
-  'canvas-row-alt': ['paper.50', 'ink.900', 'Banded rows, medium strength (bands are off by default)'],
-  'canvas-row-alt-strong': ['paper.100', 'ink.800', 'Banded rows, dark strength'],
-  'canvas-header-bg': ['paper.25', 'ink.850', 'Row and column headers'],
+  'canvas-row-alt': ['stone.50', 'ink.900', 'Banded rows, medium strength (bands are off by default)'],
+  'canvas-row-alt-strong': ['stone.100', 'ink.800', 'Banded rows, dark strength'],
+  'canvas-header-bg': ['stone.25', 'ink.850', 'Row and column headers'],
   'canvas-header-text': ['ink.400', 'ink.150', ''],
   'canvas-header-selected-bg': ['moss.100', 'moss.800', 'Header of a selected row/column'],
   'canvas-header-selected-text': ['green.800', 'green.200', ''],
-  'canvas-grid': ['paper.150', 'ink.750', 'Grid lines'],
-  'canvas-grid-strong': ['paper.200', 'ink.650', 'Header edge lines, and the lines between headers'],
-  'canvas-outside': ['paper.100', 'ink.950', 'Area past the last row and column'],
+  'canvas-grid': ['stone.150', 'ink.750', 'Grid lines'],
+  'canvas-grid-strong': ['stone.200', 'ink.650', 'Header edge lines, and the lines between headers'],
+  'canvas-heading-bg': ['stone.75', 'ink.800', 'The row of a file that names its columns (D-110)'],
+  'canvas-heading-rule': ['ink.300', 'ink.350', 'The line under that row'],
+  'canvas-outside': ['stone.50', 'ink.900', 'Area past the last row and column: as quiet as the bars, so the sheet stands out (D-109)'],
   'canvas-frozen-divider': ['ink.300', 'ink.350', 'Line after frozen rows/columns'],
-  'canvas-text': ['ink.900', 'paper.50', 'Cell text in the default style'],
+  'canvas-text': ['ink.900', 'stone.50', 'Cell text in the default style'],
   'canvas-text-muted': ['ink.500', 'ink.150', 'Placeholder and secondary text inside the canvas'],
   'canvas-selection': ['green.25', 'moss.900', 'Solid selection fill (single items)'],
   'canvas-range-fill': ['green.75', 'moss.850', 'Selected range'],
@@ -40,7 +42,7 @@ export const canvas = {
   ],
   'canvas-find-current': ['amber.600', 'amber.300', 'Find: outline of the current match'],
   'canvas-error-text': ['red.700', 'red.300', 'Formula error values (#DIV/0! etc.), bold'],
-  'canvas-formula-text': ['ink.900', 'paper.50', 'Text of a cell whose value is computed: the mark says it, not the colour'],
+  'canvas-formula-text': ['ink.900', 'stone.50', 'Text of a cell whose value is computed: the mark says it, not the colour'],
   'canvas-formula-mark': ['green.500', 'green.400', 'Formula corner mark (bottom-left)'],
   'canvas-edited-mark': ['amber.600', 'amber.500', 'Edited-cell change bar (inline-start edge)'],
   'canvas-comment-mark': ['blue.600', 'blue.300', 'Comment corner mark (top-right)'],
@@ -83,32 +85,40 @@ export const canvas = {
    ------------------------------------------------------------------------- */
 const NONE = [
   { ref: 'ink.900', alpha: 0 },
-  { ref: 'paper.50', alpha: 0 },
+  { ref: 'stone.50', alpha: 0 },
 ];
 export const shell = {
-  'bg-shell': ['paper.25', 'ink.900', 'The bars round the sheet: menus, tabs, toolbar, formula bar, status'],
-  'bg-shell-hover': ['paper.100', 'ink.700', 'Hover and open state of a control on a bar'],
-  'bg-item-hover': ['paper.75', { ref: 'paper.50', alpha: 0.07 }, 'Hover and open state of an item in a menu or list'],
-  'bg-fill': ['paper.75', { ref: 'paper.50', alpha: 0.07 }, 'A part with no outline: a choice, a track, a selected category, a literal'],
+  'bg-shell': ['stone.25', 'ink.900', 'The bars round the sheet: menus, tabs, toolbar, formula bar, status'],
+  'bg-shell-hover': ['stone.100', 'ink.700', 'Hover and open state of a control on a bar'],
+  'bg-item-hover': ['stone.75', { ref: 'stone.50', alpha: 0.07 }, 'Hover and open state of an item in a menu or list'],
+  'bg-fill': ['stone.75', { ref: 'stone.50', alpha: 0.07 }, 'A part with no outline: a choice, a track, a selected category, a literal'],
   'border-bar': [...NONE, 'Between two bars: none, they are one surface'],
   'border-shell': [
     { ref: 'ink.900', alpha: 0.09 },
-    { ref: 'paper.50', alpha: 0.09 },
+    { ref: 'stone.50', alpha: 0.09 },
     'The one hairline: between the bars and the sheet, two rows, two sections',
   ],
   'border-float': [...NONE, 'Outline of a menu, a small window or a dialog: none, its shadow has the edge'],
 };
 
 /* ---------------------------------------------------------------------------
-   Shared surfaces the app sets for itself: [light, dark]. The app's shell is
-   one step quieter than the landing site's, which keeps the values in
-   foundations.mjs and does not load these (app/css/app-surfaces.css).
+   Shared surfaces the app sets for itself: [light, dark]. They are neutral
+   (D-109), and the app's shell is one step quieter than the landing site's,
+   which keeps the values on paper in foundations.mjs and does not load these
+   (app/css/app-surfaces.css).
    ------------------------------------------------------------------------- */
 export const surfaces = {
-  'bg-page': ['paper.25', 'ink.900'],
+  'bg-page': ['stone.25', 'ink.900'],
   'bg-surface': ['paper.0', 'ink.850'],
   'bg-raised': ['paper.0', 'ink.750'],
-  'bg-hover': ['paper.100', 'ink.650'],
+  'bg-sunken': ['stone.100', 'ink.950'],
+  'bg-hover': ['stone.100', 'ink.650'],
+  'bg-pressed': ['stone.200', 'ink.500'],
+  'border-default': ['stone.200', 'ink.600'],
+  'border-strong': ['stone.300', 'ink.500'],
+  'fg-default': ['ink.900', 'stone.50'],
+  'inverse-bg': ['ink.800', 'stone.100'],
+  'inverse-text': ['stone.50', 'ink.900'],
   'border-control': ['ink.300', 'ink.325'],
   overlay: [
     { ref: 'ink.900', alpha: 0.28 },
@@ -123,14 +133,14 @@ export const surfaces = {
    one would not show. [light, dark, description].
    ------------------------------------------------------------------------- */
 export const elevation = {
-  'shadow-edge': [[[0, 0, 0, 1, 'ink.900', 0.1]], [[0, 0, 0, 1, 'paper.50', 0.13]], 'A field that lies on the shell: an edge, not lifted'],
+  'shadow-edge': [[[0, 0, 0, 1, 'ink.900', 0.1]], [[0, 0, 0, 1, 'stone.50', 0.13]], 'A field that lies on the shell: an edge, not lifted'],
   'shadow-raise': [
     [
       [0, 0, 0, 1, 'ink.900', 0.1],
       [0, 1, 2, 0, 'ink.900', 0.06],
     ],
     [
-      [0, 0, 0, 1, 'paper.50', 0.13],
+      [0, 0, 0, 1, 'stone.50', 0.13],
       [0, 1, 2, 0, '#000000', 0.2],
     ],
     'A part on the shell: the tab in front, a card, a button',
@@ -142,7 +152,7 @@ export const elevation = {
       [0, 8, 24, -6, 'ink.900', 0.16],
     ],
     [
-      [0, 0, 0, 1, 'paper.50', 0.12],
+      [0, 0, 0, 1, 'stone.50', 0.12],
       [0, 1, 2, 0, '#000000', 0.3],
       [0, 10, 28, -6, '#000000', 0.6],
     ],
@@ -155,7 +165,7 @@ export const elevation = {
       [0, 24, 56, -12, 'ink.900', 0.28],
     ],
     [
-      [0, 0, 0, 1, 'paper.50', 0.12],
+      [0, 0, 0, 1, 'stone.50', 0.12],
       [0, 2, 6, 0, '#000000', 0.3],
       [0, 24, 56, -12, '#000000', 0.75],
     ],
@@ -340,6 +350,9 @@ export const contrastPairs = [
   ['canvas-text-muted', 'canvas-bg', 4.5, 'Muted text in the canvas'],
   ['canvas-header-text', 'canvas-header-bg', 4.5, 'Row/column header label'],
   ['canvas-header-selected-text', 'canvas-header-selected-bg', 4.5, 'Selected header label'],
+  ['canvas-text', 'canvas-heading-bg', 4.5, 'The name of a column'],
+  ['canvas-header-text', 'canvas-heading-bg', 4.5, 'The mark of a column beside its name'],
+  ['canvas-heading-rule', 'canvas-bg', 3, 'The line under the names of the columns'],
   ['canvas-error-text', 'canvas-bg', 4.5, 'Formula error value'],
   ['canvas-formula-text', 'canvas-bg', 4.5, 'Computed value'],
   ['canvas-formula-text', 'canvas-range-fill', 4.5, 'Computed value inside a selection'],

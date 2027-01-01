@@ -6,7 +6,7 @@
  * colours, language, editing tips, fitting columns on open) are in File >
  * Settings… (`app.settings`, design system D-54).
  */
-import { workbookOf } from '../../../core/editor-document';
+import { isCsv, workbookOf } from '../../../core/editor-document';
 import type { GridLook } from '../../../core/grid-look';
 import type { Worksheet } from '../../../core/workbook/worksheet';
 import { getBrowserGridLook, setBrowserGridLook } from '../../grid-look';
@@ -22,6 +22,7 @@ import {
   setTypeColors,
 } from '../../settings';
 import { setBrowserSheetFont, type SheetFontId } from '../../sheet-font';
+import { getHeadingRowShown, type RowSpacing, setHeadingRowShown, setRowSpacing } from '../../table-view';
 import { getToolbarShown, setToolbarShown } from '../../prefs/toolbar';
 import { hasTab, linesOf, sceneOf, withTab, type CommandContext, type CommandSpec } from './types';
 
@@ -91,22 +92,24 @@ function gridLook(key: Exclude<keyof GridLook, 'bandLevel'>): CommandSpec {
   };
 }
 
+/** A choice of how a file without formats shows, off with `tooltip` on a worksheet, which has its own. */
+function plainFileLook(tooltip: string, set: () => void): CommandSpec {
+  const isOff = ({ tab }: CommandContext): boolean => tab === null || !isCsv(tab.doc);
+  return {
+    enabled: (ctx) => !isOff(ctx),
+    disabledReason: (ctx) => (isOff(ctx) ? t(tooltip) : null),
+    ...preference(set),
+  };
+}
+
+const rowSpacing = (spacing: RowSpacing): CommandSpec =>
+  plainFileLook('menu.view.rowSpacingTooltip', () => setRowSpacing(spacing));
+
 /** The active worksheet, when it is one of cells: only it can say whether zeros show. */
 const cellSheet = ({ tab }: CommandContext): Worksheet | null => {
   const sheet = workbookOf(tab?.doc)?.activeSheet;
   return sheet?.kind === 'grid' ? sheet : null;
 };
-
-/** Have the user choose the picture behind the cells of the active worksheet. */
-async function chooseBackground(ctx: CommandContext): Promise<void> {
-  const { state, tab, parts, dom } = ctx;
-  const doc = workbookOf(tab?.doc);
-  const sheet = cellSheet(ctx);
-  const image = sheet && (await parts.objects.pickImage(dom));
-  if (tab && doc && image && tab.doc === doc && doc.sheetById(sheet.id) === sheet) {
-    state.setSheetBackground(tab, sheet.id, doc.images.add(image));
-  }
-}
 
 /**
  * Show the whole app full screen, or leave full screen. Uses the page's own
@@ -193,6 +196,12 @@ export const VIEW_COMMANDS = {
   'view.gridlines': gridLook('gridlines'),
   'view.highlightRow': gridLook('rowHighlight'),
   'view.highlightCol': gridLook('colHighlight'),
+  'view.headingRow': plainFileLook('menu.view.headingRowTooltip', () =>
+    setHeadingRowShown(!getHeadingRowShown()),
+  ),
+  'view.rowSpacing.narrow': rowSpacing('narrow'),
+  'view.rowSpacing.regular': rowSpacing('regular'),
+  'view.rowSpacing.wide': rowSpacing('wide'),
   'view.zeros': {
     enabled: (ctx) => cellSheet(ctx) !== null,
     disabledReason: (ctx) => (cellSheet(ctx) ? null : t('menu.cellsOnlyTooltip')),
@@ -202,12 +211,6 @@ export const VIEW_COMMANDS = {
       sheet.displayLook = hidesZeros ? look : { ...look, hidesZeros: true };
       ctx.state.emit('view');
     },
-  },
-  'view.background': {
-    enabled: (ctx) => cellSheet(ctx) !== null,
-    disabledReason: (ctx) => (cellSheet(ctx) ? null : t('menu.cellsOnlyTooltip')),
-    once: true,
-    run: chooseBackground,
   },
   'view.removeBackground': {
     enabled: (ctx) => cellSheet(ctx)?.background !== undefined,

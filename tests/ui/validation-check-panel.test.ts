@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 // @vitest-environment jsdom
-/** The Data > Check Data… panel, which lists the values that break their data-validation rule. */
+/** The Data > Check Values > Check Cells… panel, which lists the formula errors and the values that break their rule. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppState } from '../../src/app/state';
 import { Commands } from '../../src/app/commands';

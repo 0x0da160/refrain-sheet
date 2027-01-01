@@ -5,6 +5,8 @@
  * inside a rendered cell's text.
  */
 import { t } from '../../app/i18n';
+import type { Tab } from '../../app/state';
+import { savedCellAge } from '../../app/state/saved-edits';
 import { autoAlign } from '../../core/auto-align';
 import {
   BORDER_SIDES,
@@ -28,6 +30,7 @@ import { type ShownLook, shownStyle } from '../../core/workbook/conditional/show
 import { dashLayer, drawings, fillLayers, type Layer, paintLayers } from '../cell/layers';
 import { el } from '../dom';
 import { paintFont } from '../font-choices';
+import { setTooltip } from '../tooltip';
 
 /** Render a resolved border side as a CSS `border-*` shorthand value (`''` when unset). */
 export function cssBorder(border: BorderSideValue | null): string {
@@ -44,7 +47,7 @@ export function paintTextLook(cell: HTMLElement, style: CellStyle | null): void 
 }
 
 /** Human-readable explanation of a malformed field's structural problem(s). */
-export function malformedFieldTooltip(doc: LosslessDocument, row: number, col: number): string {
+function malformedFieldTooltip(doc: LosslessDocument, row: number, col: number): string {
   const diags = doc.getFieldDiagnostics(row, col);
   if (diags.length === 0) {
     return '';
@@ -179,7 +182,7 @@ export function paintAlign(cell: HTMLElement, align: HorizontalAlign): void {
  * `styles/grid.css`). `age` is the time since that save, or null for a cell it
  * did not rewrite; a cell drawn again meanwhile goes on from where it was.
  */
-export function paintJustSaved(cell: HTMLElement, age: number | null): void {
+function paintJustSaved(cell: HTMLElement, age: number | null): void {
   if (cell.classList.toggle('just-saved', age !== null)) {
     cell.style.animationDelay ||= `${-Math.round(age ?? 0)}ms`;
   } else if (cell.style.animationDelay !== '') {
@@ -272,4 +275,24 @@ function valueTextNodes(cell: HTMLElement): Text[] {
     }
   }
   return nodes;
+}
+
+/** What became of a CSV cell: that it was changed or has just been saved, and what is wrong with it in the file. */
+export function paintCsvCell(
+  cell: HTMLElement,
+  tab: Tab,
+  doc: LosslessDocument,
+  row: number,
+  col: number,
+): void {
+  const field = doc.getField(row, col);
+  // A brand-new CSV has no original file to differ from, so its edits
+  // are not highlighted until the first save sets a baseline.
+  const edited = !tab.neverSaved && doc.isEdited(row, col);
+  cell.classList.toggle('edited', edited);
+  paintJustSaved(cell, edited ? null : savedCellAge(tab.savedEdits, row, col));
+  cell.classList.toggle('malformed', field?.malformed ?? false);
+  // Text-only tooltips: the original value, or the structural parsing problem.
+  const original = edited ? t('grid.originalTitle', { value: doc.getOriginalValue(row, col) }) : '';
+  setTooltip(cell, original || (field?.malformed ? malformedFieldTooltip(doc, row, col) : ''));
 }

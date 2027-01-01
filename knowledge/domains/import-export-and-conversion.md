@@ -67,25 +67,34 @@ does, and the app says what a conversion leaves out.
   written (`src/app/commands/save-as-rsf.ts`, which an `.xlsx` file uses as well).
   A tab has one file, on this device or on Google Drive: the last one it was
   saved to (`src/app/commands/save-result.ts`).
-  **File > New TSV, JSONL or Text File** (and the start screen) opens the same editor with
+  **File > New** (and the start screen) opens the same editor with
   no file behind it: its first Save opens the browser's Save dialog, where the
   file is named, and the tab keeps the file picked so later saves overwrite
   it. A browser without the File System Access API downloads it instead.
-  **File > New CSV**, **New TSV** and **New JSONL** work the same way for a blank
+  **CSV**, **TSV** and **JSONL** in it work the same way for a blank
   table. A new JSONL file is written as lines on its first save, by the rules
   of [Export as JSONL](#json-lines), and not before it has a row with values:
   a file without a line could not hold the keys. **Help ▸ Open a
   Sample** (and the home screen's Try a sample) does too, with something in
-  it: one small document for each kind File > New makes (RSF, CSV, TSV, JSONL,
-  Markdown, JSON, YAML, plain text), written in the display language from the
+  it: three small documents, one for each kind of work (an RSF workbook, a CSV
+  file and a Markdown file), written in the display language from the
   locale text (`sample.*`; `src/app/commands/samples.ts`). They are the papers
   of one made-up café, 喫茶リフレイン (Café Refrain): data as an office keeps
   it, with the jokes in the names and the remarks, and each paper refers to the
   others (`tests/app/commands/samples.test.ts` checks that they agree). The
   English ones are written anew, not translated. There is no XLSX sample; the
   RSF one can be exported as one. An untouched sample closes without asking.
-  The minimal edition has the CSV and TSV samples only. A new kind of document
-  gets a sample too.
+  The minimal edition has the CSV sample only.
+- **From a ZIP or gz file** (`src/core/interchange/packed-files.ts`,
+  `src/app/commands/packed-open.ts`): tables are often handed over in one. File >
+  Open, a drop, Google Drive and Compare Two Files take it. An only file opens at
+  once. Of several, a list by folder asks for one or for all of them, and leaves
+  out what the app cannot open. Names in Shift_JIS are read as such. What is
+  opened is a file of its own with no place on disk, so a save never goes into the
+  packed file. It is untrusted input: nothing is unpacked before it is asked for
+  or past the size it declares, which the size limit of files looks at first, and
+  its CRC-32 must match. A file with a password is refused, with the reason. The
+  minimal edition leaves this out.
 - **From the operating system** (hosted build, installed from Chromium on a
   computer): the web app manifest lists the app as an opener for `.csv`,
   `.tsv`, `.jsonl`/`.ndjson`, `.rsf`, `.md`/`.markdown`, `.json` and
@@ -97,7 +106,7 @@ does, and the app says what a conversion leaves out.
   (the app's icon) opens nothing. The offline `file://` build cannot be
   installed and has none of this (`npm run check:dist` asserts it).
 - **JSON as a table** (`src/core/interchange/json-import.ts`):
-  **Data > Import JSON as Table…** accepts a `.json`
+  **File > New > Import JSON as Table…** accepts a `.json`
   file containing a top-level array of flat (non-nested) objects — the keys
   in row 1, then one array element per row, columns as the union of every
   object's keys in first-seen order. JSON export reads its field names from
@@ -141,8 +150,10 @@ ordinary to the TypeScript reader; without WebAssembly that one reads all.
 
 - **Nothing changes silently.** What the model cannot hold
   (macros, a filter's unknown condition, a link that leads nowhere, …) is counted by kind with its first place
-  (`xlsx/losses.ts`) and listed in a dialog after the file opens. A new gap
-  gets a kind there and a line in both locale files, never a silent skip.
+  (`xlsx/losses.ts`). The file opens at once, a message says that not all of it
+  can be shown, and **Show List** in it opens the list, which Check Before
+  Sending leads to as well. A new gap gets a kind there and a line in both
+  locale files, never a silent skip.
 - **A formula never shows another result than the file did.** The file stores
   each formula's last result. After the load, `xlsx/result-check.ts` computes
   every formula from the stored results of the others and compares. One that
@@ -180,6 +191,12 @@ ordinary to the TypeScript reader; without WebAssembly that one reads all.
   the stored result of a `SUBTOTAL` counts the rows the file shows.
 - **Looks are not repeated** when they equal the app's defaults, so an
   ordinary file does not fill the workbook with styles.
+- **There is room to go on typing.** A file says how far its values reach, often
+  a few rows. A sheet that is opened to be worked on gets empty cells up to the
+  size of a new one, 100 rows by 26 columns, unless that makes more than 500,000
+  cells (`giveRoom` in `src/app/commands/xlsx-open.ts`). Empty cells are not
+  written, so they change nothing in the file. A file that is only compared stays
+  as large as it says.
 
 XLSX import is strictly bounded against decompression bombs and oversized
 grids; see

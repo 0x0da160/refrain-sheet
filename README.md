@@ -61,15 +61,23 @@ Notes**, and **Help > About Refrain Sheet** shows the version you are running.
 - **Encodings.** UTF-8, UTF-16, Shift_JIS/CP932, and EUC-JP are detected, and a
   file can be reopened with the encoding or delimiter you choose. The encoding,
   BOM, and line endings change only when you ask for it.
+- **A check before it leaves your hands.** Check Before Sending lists in one
+  place what is worth a look: garbled characters, values that other software
+  changes (such as 0123), duplicate rows, and uneven columns. Each entry leads to
+  its place, and nothing in the file changes. It works on XLSX and RSF files too,
+  where it also finds formula errors and hidden rows, columns, and sheets.
+- **A table that looks like one.** The header row is pinned and bold, with sorting
+  and filtering on each name. The Column List shows the kind, the blank cells, and
+  the range of every column.
 - **Clean-up.** Clean Up Values (spaces, character widths, leading zeros, and
   more), Remove Duplicate Rows, and Check Characters work on a CSV file as it
   is. The steps you took can be saved and run on the next file.
 - **Columns and files.** A column can be split at a separator, and columns can be
   added from another CSV file by a key. A file can be split into several, and
   files with the same columns joined, with the bytes of every row as they are.
-- **A check before saving.** Existing files open protected, and the edited
-  cells can be listed with the value before and after. Values that other
-  software would change, such as 0123, can be listed too.
+  Files inside a ZIP or gz file open without unpacking it first.
+- **Protected until you edit.** Existing files open protected, and the edited
+  cells can be listed with the value before and after.
 
 ### Spreadsheets
 
@@ -125,7 +133,7 @@ Notes**, and **Help > About Refrain Sheet** shows the version you are running.
 - **Light, Dark, and Hybrid themes.** Hybrid, the default for new installs,
   follows the system for the UI and keeps the spreadsheet grid light.
 - **Samples to try things on.** The home screen and **Help > Open a Sample**
-  open the papers of a made-up café in each kind of file.
+  open the papers of a made-up café: a spreadsheet, a CSV file, and Markdown notes.
 
 ### CSV injection warning
 

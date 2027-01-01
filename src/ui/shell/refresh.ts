@@ -42,6 +42,8 @@ export function subscribeSurfaces(
     s.routineBanner.render();
     s.typeColorsBanner.render();
     s.statusBar.render();
+    s.checkPanel.render();
+    s.columnsPanel.render();
     s.commentsPanel.render();
     s.validationCheckPanel.render();
     s.charCheckPanel.render();
@@ -102,6 +104,7 @@ export function subscribeSurfaces(
         return;
       case 'selection':
         s.grid.refreshSelection();
+        s.columnsPanel.refreshSelection();
         s.formulaBar.refresh(true);
         s.statusBar.render();
         s.toolbar.render();
@@ -122,6 +125,8 @@ export function subscribeSurfaces(
         s.applySourceSheetDisplay();
         s.typeColorsBanner.render();
         s.grid.refresh();
+        s.checkPanel.render();
+        s.columnsPanel.render();
         s.commentsPanel.render();
         s.validationCheckPanel.render();
         s.charCheckPanel.render();
@@ -136,6 +141,8 @@ export function subscribeSurfaces(
     document.documentElement.lang = getLocale();
     refreshAll(false);
     s.findBar.refresh();
+    s.checkPanel.refresh();
+    s.columnsPanel.refresh();
     s.commentsPanel.refresh();
     s.validationCheckPanel.refresh();
     s.charCheckPanel.refresh();
@@ -171,6 +178,8 @@ function refreshDocumentSurfaces(s: Surfaces, selectionChanged: boolean): void {
   s.notesBanner.render();
   s.routineBanner.render();
   s.typeColorsBanner.render();
+  s.checkPanel.render();
+  s.columnsPanel.render();
   s.commentsPanel.render();
   s.validationCheckPanel.render();
   s.charCheckPanel.render();

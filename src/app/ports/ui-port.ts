@@ -17,7 +17,7 @@ import type { SortKey } from '../../core/workbook/sort';
 import type { NcrCellReport, SaveOptions, UnrepresentableCell } from '../../core/csv/serializer';
 import type { ValidationSummary } from '../../core/csv/validation';
 import type { RsfHistorySnapshot } from '../../core/rsf/history';
-import type { AddSheetKind } from '../../core/workbook/grid-paper';
+import type { WorksheetKind } from '../../core/workbook/worksheet';
 import type { CaretPosition } from '../../core/text-editing';
 import type { Tab } from '../state';
 import type { LocaleId } from '../i18n';
@@ -31,6 +31,7 @@ import type { IndentationChoice, IndentationDialogInput, NumberPlaces } from './
 import type { CsvStepsDialogsPort } from './csv-steps-port';
 import type { CsvTableDialogsPort } from './csv-table-port';
 import type { ExportDialogsPort } from './export-port';
+import type { PackedFilesPort } from './packed-files-port';
 import type { DefinedNamesPort } from './defined-names-port';
 import type { LinkDialogPort } from './link-port';
 import type { TableDialogPort } from './table-port';
@@ -47,6 +48,7 @@ export type * from './remove-duplicates-port';
 export type * from './csv-steps-port';
 export type * from './csv-table-port';
 export type * from './export-port';
+export type * from './packed-files-port';
 export type * from './link-port';
 export type * from './table-port';
 export type * from './format-port';
@@ -244,6 +246,8 @@ export interface ColumnMenuInput {
   hasConditions: boolean;
   /** True when this column carries any criteria at all. */
   hasColumnFilter: boolean;
+  /** Whether a filter is on, which could be applied again. */
+  hasFilter: boolean;
   /** This column's direction in the active sort, or null when it is not the sort key. */
   sorted: 'asc' | 'desc' | null;
 }
@@ -382,7 +386,7 @@ export interface LargeOpen {
 }
 
 /** Opening, saving, converting, exporting and reopening files. */
-export interface FileDialogsPort extends ExportDialogsPort, ChangeRecordDialogsPort {
+export interface FileDialogsPort extends ExportDialogsPort, ChangeRecordDialogsPort, PackedFilesPort {
   confirmValidation(name: string, summary: ValidationSummary): Promise<boolean>;
   confirmUnsaved(names: string[]): Promise<'save' | 'discard' | 'cancel'>;
   /** Whether to open a CSV file that takes much of the memory, and to save the files with changes first. */
@@ -674,7 +678,7 @@ export interface WorksheetDialogsPort {
     mode: 'add' | 'rename' | 'duplicate',
     current: string,
     validate: (name: string) => string | null,
-    kindOptions?: { initialKind: AddSheetKind; suggestName: (kind: AddSheetKind) => string },
+    kindOptions?: { initialKind: WorksheetKind; suggestName: (kind: WorksheetKind) => string },
   ): Promise<SheetNameResult | null>;
   /**
    * Confirm deleting a worksheet that holds content, a filter, or non-default
@@ -690,7 +694,7 @@ export interface WorksheetDialogsPort {
  */
 export interface SheetNameResult {
   name: string;
-  kind: AddSheetKind;
+  kind: WorksheetKind;
   fromCsv?: true;
 }
 

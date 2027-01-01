@@ -9,6 +9,7 @@
  */
 import { widthOfText } from '../../app/cell-measure';
 import type { Tab } from '../../app/state';
+import { headingLook, shownHeading } from '../../app/state/heading-row';
 import { shownLook, shownValue } from '../../app/state/shown-look';
 import { isWorkbook } from '../../core/editor-document';
 import { t } from '../../app/i18n';
@@ -96,7 +97,7 @@ export class AutoFitter {
       tab,
       cols,
       measurer: this.core.wrap.buildWrapMeasurer(),
-      look: isWorkbook(doc) ? shownLook(this.core.state, tab) : null,
+      look: isWorkbook(doc) ? shownLook(this.core.state, tab) : headingLook(doc),
       metrics: this.core.metrics,
       setBusy: (label, pct) => this.core.commands.setBusy(label, pct),
       shouldStop: () => this.core.state.activeTab !== tab || tab.doc !== doc,
@@ -138,31 +139,36 @@ export class AutoFitter {
   /**
    * Widen each column whose heading in the active filter's header row no
    * longer fits beside its filter button, so turning a filter on never cuts
-   * a heading down to a letter or two. Only widens, never narrows, and only
+   * a heading down to a letter or two; without a filter, the columns the rows
+   * are ordered by, whose headings say so. Only widens, never narrows, and only
    * as far as the heading needs; like every column width this is per-tab
    * view state, never document content, and not an undo step.
    */
   fitFilterHeadings(tab: Tab): void {
-    const filter = tab.doc.filter;
-    if (!filter?.headerRow || this.core.state.activeTab !== tab) {
+    const { filter, sort } = tab.doc;
+    const top = filter ? (filter.headerRow ? filter.top : null) : (shownHeading(tab.doc)?.row ?? null);
+    if (top === null || this.core.state.activeTab !== tab) {
       return;
     }
+    const cols = filter
+      ? Array.from({ length: filter.right - filter.left + 1 }, (_, i) => filter.left + i)
+      : (sort?.keys.slice(0, 1).map((key) => key.col) ?? []);
     const measurer = this.core.wrap.buildWrapMeasurer();
     if (!measurer) {
       return;
     }
     const zoom = this.core.metrics.zoomOf(tab);
     const chrome = filterHeadingChrome(this.core.canvas, measurer, zoom);
-    const look = isWorkbook(tab.doc) ? shownLook(this.core.state, tab) : null;
+    const look = isWorkbook(tab.doc) ? shownLook(this.core.state, tab) : headingLook(tab.doc);
     let changed = false;
-    for (let col = filter.left; col <= filter.right; col++) {
-      const text = shownValue(tab.doc, filter.top, col);
+    for (const col of cols) {
+      const text = shownValue(tab.doc, top, col);
       if (text === '') {
         continue;
       }
       const needed = Math.min(
         MAX_COL_WIDTH,
-        Math.ceil((widthOfText(measurer, text, look?.(filter.top, col) ?? null) + chrome) / zoom),
+        Math.ceil((widthOfText(measurer, text, look?.(top, col) ?? null) + chrome) / zoom),
       );
       if (needed > (tab.colWidths[col] ?? COL_WIDTH)) {
         tab.colWidths[col] = needed;

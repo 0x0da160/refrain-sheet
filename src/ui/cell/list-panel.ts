@@ -9,6 +9,7 @@ import {
   buildSidePanelChrome,
   hideDockedPanel,
   showDockedPanel,
+  uncoverSheet,
   type SidePanelChrome,
 } from '../dialogs/side-panel';
 import { formField } from '../dialogs/form-layout';
@@ -47,7 +48,7 @@ export interface CellListPanelOptions {
 
 /**
  * A side panel listing cells, with a scope picker between the active
- * worksheet and the whole file: Comments and Check Data. A dockable panel
+ * worksheet and the whole file: Comments and Check Cells. A dockable panel
  * created once and opened and closed (`showDockedPanel`), closed only from
  * its header ×, and re-rendered whenever the document may have changed.
  *
@@ -111,12 +112,14 @@ export class CellListPanel {
     return !this.element.hidden;
   }
 
-  open(): void {
-    if (this.isOpen) {
-      this.render();
-      return;
+  /** Open the panel, with `scope` on that one; otherwise on the one it was on. */
+  open(scope?: CellListScope): void {
+    if (scope) {
+      this.scopeSelect.value = scope;
     }
-    showDockedPanel(this.element);
+    if (!this.isOpen || scope) {
+      showDockedPanel(this.element);
+    }
     this.render();
   }
 
@@ -192,6 +195,7 @@ export class CellListPanel {
     if (tab.doc.activeSheetId !== target.sheetId) {
       this.state.setActiveSheet(tab, target.sheetId);
     }
+    uncoverSheet();
     this.grid.reveal(target.row, target.col);
     if (isPressed) {
       this.grid.focusGridSilently();

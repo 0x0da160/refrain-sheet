@@ -1,14 +1,17 @@
 // SPDX-License-Identifier: MIT
 /**
  * The phone's bottom action bar (design system D-56), where the thumb
- * reaches when the phone is held in one hand: Undo, Type (start typing in
- * the selected cell, or in the text of a text sheet), Format and Insert (All
- * Actions opened on that menu), and All Actions. Desktop-width CSS hides it;
- * the menu bar is there instead. With no file open (the home screen), only
- * All Actions can be pressed: Format and Insert have nothing to act on.
+ * reaches when the phone is held in one hand: Check (the status bar's own
+ * button makes way at this width, D-111), Type (start typing in the selected
+ * cell, or in the text of a text sheet), Format and Insert (All Actions
+ * opened on that menu), and All Actions. Undo and Redo are in the toolbar.
+ * Desktop-width CSS hides the bar; the menu bar is there instead. With no
+ * file open (the home screen), only All Actions can be pressed: Format and
+ * Insert have nothing to act on.
  */
-import { LayoutGrid, Paintbrush, PencilLine, SquarePlus, Undo2, type IconNode } from 'lucide';
+import { LayoutGrid, Paintbrush, PencilLine, ShieldCheck, SquarePlus, Undo2, type IconNode } from 'lucide';
 import type { Commands } from '../../app/commands';
+import { isCommandAvailable } from '../../app/edition';
 import { t } from '../../app/i18n';
 import { el } from '../dom';
 import { createIcon } from '../icon';
@@ -35,6 +38,18 @@ interface BarAction {
   enabled?: () => boolean;
 }
 
+/** What the bar starts with: Check, or Undo in an edition without it. */
+function firstAction(commands: Commands): BarAction {
+  const command = isCommandAvailable('file.check') ? 'file.check' : 'edit.undo';
+  return {
+    ...(command === 'file.check'
+      ? { id: 'check', labelKey: 'actionBar.check', icon: ShieldCheck }
+      : { id: 'undo', labelKey: 'actionBar.undo', icon: Undo2 }),
+    run: () => void commands.run(command),
+    enabled: () => commands.isEnabled(command),
+  };
+}
+
 export class ActionBar {
   readonly element: HTMLElement;
   private readonly actions: BarAction[];
@@ -42,13 +57,7 @@ export class ActionBar {
 
   constructor(commands: Commands, host: ActionBarHost) {
     this.actions = [
-      {
-        id: 'undo',
-        labelKey: 'actionBar.undo',
-        icon: Undo2,
-        run: () => void commands.run('edit.undo'),
-        enabled: () => commands.isEnabled('edit.undo'),
-      },
+      firstAction(commands),
       {
         id: 'type',
         labelKey: 'actionBar.type',

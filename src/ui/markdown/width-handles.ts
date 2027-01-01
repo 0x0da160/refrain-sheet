@@ -9,7 +9,7 @@
  * View > Markdown > Text Width… offers the same with named widths. A phone has
  * no edges to drag: its text always fills the screen (`markdown-sheet.css`).
  */
-import { MARKDOWN_THEME_RANGES, ownMarkdownWidth, type MarkdownTextWidth } from '../../core/markdown/theme';
+import { MARKDOWN_MEASURE, ownMarkdownWidth, type MarkdownTextWidth } from '../../core/markdown/theme';
 import { t } from '../../app/i18n';
 import { el } from '../dom';
 import { markdownTextWidthName } from './popovers';
@@ -98,7 +98,7 @@ export class WidthHandles {
     const { left, right, character } = this.textBox();
     this.left.style.left = `${left - this.left.offsetWidth}px`;
     this.right.style.left = `${right}px`;
-    const { min, max } = MARKDOWN_THEME_RANGES.measure;
+    const { min, max } = MARKDOWN_MEASURE;
     const now = Math.round((right - left) / character);
     this.right.setAttribute('aria-valuemin', String(min));
     this.right.setAttribute('aria-valuemax', String(Math.max(max, now)));
@@ -158,7 +158,7 @@ export class WidthHandles {
     const widths: Record<string, MarkdownTextWidth> = {
       ArrowLeft: ownMarkdownWidth(Math.round(now) - KEY_STEP),
       ArrowRight: ownMarkdownWidth(Math.round(now) + KEY_STEP),
-      Home: MARKDOWN_THEME_RANGES.measure.min,
+      Home: MARKDOWN_MEASURE.min,
       End: 'full',
     };
     const width = widths[event.key];

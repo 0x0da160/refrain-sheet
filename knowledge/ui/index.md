@@ -45,6 +45,9 @@ it.
 - [Comparing two files](comparing-two-files.md) — two files dropped together,
   the comparison's own tab, how rows are matched, what counts as a change, and
   the ways to show it on a computer and on a phone.
+- [Checking a file before it is sent, and the column list](checking-before-sending.md) —
+  the two panels that look through a whole file without changing it: what is
+  worth a look before it goes to somebody else, and what each column holds.
 - [Column resize and auto-fit](column-resize-and-autofit.md) — manual
   drag-resize, single- and multi-column auto-fit, what auto-fit actually
   measures, and the virtualized sampling strategy for huge sheets.
@@ -63,10 +66,10 @@ it.
   labeling, focus management, and never signaling state by color alone.
 - [Theming and the visual system](theming-and-visual-system.md) — System/
   Light/Dark/Hybrid themes, live `prefers-color-scheme` tracking, the
-  Markdown display themes and their editor, the spreadsheet font choice,
+  Markdown display themes, the spreadsheet font choice,
   vertical text centering, and conditional row-height wrapping.
 - [Task measurements](task-measurements.md) — the twelve representative
-  tasks and the three of handing over a CSV file that `npm run ui:tasks`
+  tasks and the five of handing over a CSV file that `npm run ui:tasks`
   performs, how it counts steps and the menus and panels opened, the
   keystroke-level time estimate, and the values before the UI overhaul.
 - [UI writing and wording rules](ui-writing-and-wording.md) — how in-app

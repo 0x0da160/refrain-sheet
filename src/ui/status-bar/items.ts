@@ -5,7 +5,7 @@
  * of edited cells, which lists them before and after. Each is a chip while
  * its command can run, and plain text otherwise.
  */
-import { Check, FileDiff, TriangleAlert } from 'lucide';
+import { Check, FileDiff, ShieldCheck, TriangleAlert } from 'lucide';
 import type { CommandId } from '../../app/commands';
 import { t } from '../../app/i18n';
 import type { EncodingId } from '../../core/csv/encoding';
@@ -128,7 +128,7 @@ export function reviewEditsAction(): DetailAction {
 }
 
 /** The count of edited cells, and of deleted and added rows and columns, each only when there are any. */
-function editsText(doc: LosslessDocument): string {
+export function editsText(doc: LosslessDocument): string {
   const counts: Array<[key: string, n: number]> = [
     ['status.edits', doc.editCount],
     ['status.deletedRows', doc.deletedRowCount],
@@ -148,6 +148,21 @@ function editsText(doc: LosslessDocument): string {
  */
 export function editsItem(doc: LosslessDocument, commands: StatusBarCommands | null): HTMLElement {
   return commandItem(editsText(doc), 'status-edits', reviewEditsAction(), commands);
+}
+
+/** Looking through the file before it goes to somebody else, as a chip that opens the list of it. */
+export function checkItem(commands: StatusBarCommands | null): HTMLElement | null {
+  const command = 'file.check';
+  if (!commands?.isEnabled(command)) {
+    return null;
+  }
+  return barButton({
+    label: t('status.check'),
+    icon: ShieldCheck,
+    className: 'status-chip status-check',
+    attrs: { 'data-tooltip': t('status.check.hint') },
+    onClick: () => void commands.run(command),
+  });
 }
 
 /** Showing a text file's unsaved changes beside the saved file. */

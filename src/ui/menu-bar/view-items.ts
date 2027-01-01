@@ -56,9 +56,18 @@ export function hiddenLineItems(): Array<MenuItemDef | 'separator'> {
   ];
 }
 
-/** View > Grid Look: the grid's bands, lines, and selected row/column tint. */
+/** How far apart the rows of a file without formats are. */
+const rowSpacingItems = (checks: MenuChecks): MenuItemDef[] =>
+  (['narrow', 'regular', 'wide'] as const).map((spacing) => ({
+    labelKey: `menu.view.rowSpacing.${spacing}`,
+    command: `view.rowSpacing.${spacing}` as const,
+    checked: () => checks.rowSpacing() === spacing,
+  }));
+
+/** View > Grid Look: the heading, bands, lines, selected row/column tint, and how far apart the rows are. */
 export function gridLookItems(checks: MenuChecks): Array<MenuItemDef | 'separator'> {
   return [
+    { labelKey: 'menu.view.headingRow', command: 'view.headingRow', checked: checks.headingRow },
     { labelKey: 'menu.view.bandedRows', command: 'view.bandedRows', checked: checks.bandedRows },
     { labelKey: 'menu.view.gridlines', command: 'view.gridlines', checked: checks.gridlines },
     { labelKey: 'menu.view.zeros', command: 'view.zeros', checked: checks.zeros },
@@ -66,8 +75,9 @@ export function gridLookItems(checks: MenuChecks): Array<MenuItemDef | 'separato
     { labelKey: 'menu.view.highlightCol', command: 'view.highlightCol', checked: checks.highlightCol },
     'separator',
     { labelKey: 'menu.view.typeColors', command: 'view.typeColors', checked: checks.typeColors },
+    { labelKey: 'menu.view.rowSpacing', heading: true },
+    ...rowSpacingItems(checks),
     'separator',
-    { labelKey: 'menu.view.background', command: 'view.background' },
     { labelKey: 'menu.view.removeBackground', command: 'view.removeBackground' },
   ];
 }

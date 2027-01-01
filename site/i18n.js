@@ -243,7 +243,7 @@ export const I18N = {
       'パソコンのChromeかEdgeでWebアプリをインストールすると、CSVファイルを右クリックから開けます。既定のアプリにすれば、ダブルクリックでも開きます。',
     'mobile.p1h': 'スマートフォンでは画面の下に操作',
     'mobile.p1p':
-      '元に戻す・入力・書式・挿入・すべての操作が、画面の下に並びます。入力中の文字はキーボードのすぐ上に表示します。',
+      '入力・書式・挿入・すべての操作などのボタンが、画面の下に並びます。入力中の文字はキーボードのすぐ上に表示します。',
     'mobile.p3h': '指で選んで、長押しでメニュー',
     'mobile.p3p':
       '選んだ範囲の角にある丸いつまみをドラッグすると、範囲を広げたり狭めたりできます。長押しすると、右クリックと同じメニューが開きます。',
@@ -351,7 +351,7 @@ export const I18N = {
       '残ります。保存するときに書き換えるのは、変更したところと、それを使う数式の結果だけです。ピボットテーブルやマクロ、グラフの影のように、このアプリで編集できないものもファイルに残ります。マクロは読み込まないので、実行されることはありません。XLSXファイルに保存できない変更があるときは、保存する前に一覧でお知らせします。その変更も残したいときは、新しいRSFファイルとして保存できます。',
     'faq.q26': 'JSONファイルを表として開けますか？',
     'faq.a26':
-      '開けます。表のまま編集して同じファイルに保存するときは、JSONファイルを開き、「書式 > JSON・YAML > 表として編集」を選びます。保存では、編集した値だけを書き換えます。元のファイルを変えずに新しいRSFスプレッドシートを作るときは、「データ > JSONを表として読み込む…」を選びます。どちらも、1行分のデータを { } に書き、それを [ ] の中に並べたJSONファイルが対象で、キーの名前が1行目の見出しになります。読み込めない形とその直し方は、「ヘルプ > 表として読み込めるJSON」で確かめられます。',
+      '開けます。表のまま編集して同じファイルに保存するときは、JSONファイルを開き、「書式 > JSON・YAML > 表として編集」を選びます。保存では、編集した値だけを書き換えます。元のファイルを変えずに新しいRSFスプレッドシートを作るときは、「ファイル > 新規作成 > JSONを表として読み込む…」を選びます。どちらも、1行分のデータを { } に書き、それを [ ] の中に並べたJSONファイルが対象で、キーの名前が1行目の見出しになります。読み込めない形とその直し方は、「ヘルプ > 表として読み込めるJSON」で確かめられます。',
     'faq.q27': 'テキストやプログラムのファイルも編集できますか？',
     'faq.a27':
       'できます。Markdown、JSON、YAML、テキストに加えて、SQL、Python、JavaScript、HTML、PowerShell、VBA、INI、ログなどのファイルを開き、同じファイルに保存できます。行番号と、言語ごとの色が付きます。文字コードと改行コードは開いたときのままで、保存で書き換えるのは直した行だけです。プログラムを実行する機能はありません。',
@@ -396,7 +396,7 @@ export const I18N = {
       'はい。ステータスバーの「詳細」にある編集済みセルの数を押すと、直したセルの一覧が開き、セルごとに変更前と変更後の値を確かめられます。文字コード、改行コード、編集していないセルのバイト列が変わらないことも示します。「一覧をCSVで書き出す」で、この一覧をUTF-8のCSVファイルとして保存でき、確認する人に渡せます。元のファイルは変更しません。',
     'faq.q22': '機種依存文字や見えない文字が入っていないか確かめられますか？',
     'faq.a22':
-      'はい。CSVファイルなら「データ > 入力規則 > 文字のチェック」で確かめられます。①・㈱・髙のような機種依存文字（Shift_JIS / CP932の拡張部分にある文字）、ゼロ幅スペースや制御文字のような見えない文字、半角カナ、保存する文字コードで表せない文字があるセルを一覧にし、選ぶとそのセルに移動します。ファイルは読むだけで変更しないので、保護された状態のままでも使えます。',
+      'はい。CSVファイルなら「データ > 値を確かめる > 文字のチェック」で確かめられます。①・㈱・髙のような機種依存文字（Shift_JIS / CP932の拡張部分にある文字）、ゼロ幅スペースや制御文字のような見えない文字、半角カナ、保存する文字コードで表せない文字があるセルを一覧にし、選ぶとそのセルに移動します。ファイルは読むだけで変更しないので、保護された状態のままでも使えます。',
     'faq.q23': 'Google アナリティクス 4（GA4）からダウンロードしたCSVを開けますか？',
     'faq.a23':
       '開けます。GA4のレポートのように、表の上に # で始まる注記行（レポート名や期間など）があるCSVも、警告を出さずに開きます。表の上の帯の「注記行を削除」を押すと、注記行を1回の操作で削除でき、Ctrl+Z で元に戻せます。保存すると、表の行は元のファイルのバイト列のまま書き出します。毎月同じ作業をするなら、注記行の削除と値の整え方を手順として保存しておけます。',
@@ -920,7 +920,7 @@ export const I18N = {
       'Install the web app from Chrome or Edge on a computer, and open a CSV file from its right-click menu, or with a double-click once Refrain Sheet is the default app.',
     'mobile.p1h': 'On a phone, commands at the bottom',
     'mobile.p1p':
-      'Undo, Type, Format, Insert and All Actions sit at the bottom of the screen, and what you type shows right above the keyboard.',
+      'The buttons for Type, Format, Insert, All Actions and more sit at the bottom of the screen, and what you type shows right above the keyboard.',
     'mobile.p3h': 'Drag to select, hold for the menu',
     'mobile.p3p':
       'Drag the round grip at the corner of the selection to make it bigger or smaller. Press and hold to open the menu that a right-click opens.',
@@ -1029,7 +1029,7 @@ export const I18N = {
       'Yes. Saving rewrites only what you changed and the results of the formulas that use it. What the app cannot edit, such as pivot tables, macros or the shadow of a chart, stays in the file. Macros are never loaded, so they never run. Changes an XLSX file cannot hold are listed before you save; to keep those too, save everything as a new RSF file.',
     'faq.q26': 'Can it open a JSON file as a table?',
     'faq.a26':
-      'Yes. To edit it as a table and save to the same file, open the JSON file and choose Format > JSON and YAML > Edit as Table; saving rewrites only the values you edited. To make a new RSF spreadsheet and leave the file as it is, choose Data > Import JSON as Table…. Either way the file must be a list in [ ] with the data of each row in { }, and the names of the keys become the headings in row 1. Help > JSON That Opens as a Table shows which shapes do not work and how to fix them.',
+      'Yes. To edit it as a table and save to the same file, open the JSON file and choose Format > JSON and YAML > Edit as Table; saving rewrites only the values you edited. To make a new RSF spreadsheet and leave the file as it is, choose File > New > Import JSON as Table…. Either way the file must be a list in [ ] with the data of each row in { }, and the names of the keys become the headings in row 1. Help > JSON That Opens as a Table shows which shapes do not work and how to fix them.',
     'faq.q27': 'Can I edit text and code files?',
     'faq.a27':
       'Yes. Open Markdown, JSON, YAML and plain text, as well as SQL, Python, JavaScript, HTML, PowerShell, VBA, INI, log and other files, and save to the same file. They have line numbers and their language’s colors. The encoding and line endings stay as they were, and saving rewrites only the lines you edited. It does not run programs.',
@@ -1074,7 +1074,7 @@ export const I18N = {
       'Yes. The count of edited cells, under Details in the status bar, opens a list of every cell you edited with its value before and after, and shows that the encoding, the line endings and the bytes of every cell you did not edit stay as they are. Export List as CSV writes the list to a UTF-8 CSV file you can give to whoever checks the changes. The edited file itself is not changed.',
     'faq.q22': 'Can I check a CSV for platform-dependent or invisible characters?',
     'faq.a22':
-      'Yes. In a CSV file, Data > Validation > Check Characters lists the cells that hold platform-dependent characters such as ①, ㈱ and 髙 (the vendor extensions of Shift_JIS / CP932), invisible characters such as zero-width spaces and control characters, half-width katakana, and characters the encoding you save in cannot represent. Choosing an entry goes to the cell. It only reads the file, so it works on a protected file too.',
+      'Yes. In a CSV file, Data > Check Values > Check Characters lists the cells that hold platform-dependent characters such as ①, ㈱ and 髙 (the vendor extensions of Shift_JIS / CP932), invisible characters such as zero-width spaces and control characters, half-width katakana, and characters the encoding you save in cannot represent. Choosing an entry goes to the cell. It only reads the file, so it works on a protected file too.',
     'faq.q23': 'Can it open a CSV downloaded from Google Analytics 4 (GA4)?',
     'faq.a23':
       "Yes. A CSV file with # notes above its table, such as the report name and date range in a GA4 download, opens without a warning. Remove Notes, on the bar above the table, deletes those rows in one step that Ctrl+Z undoes, and saving writes the table's rows exactly as they were in the file. If you do this every month, save the notes removal and your clean-up as steps.",

@@ -331,6 +331,11 @@ export const DATA_COMMANDS = {
     disabledReason: ({ tab }) => (sceneOf(tab) === 'grid' ? null : t('menu.cellsOnlyTooltip')),
     run: ({ tab, parts }) => tab && parts.format.toggleUnlocked(tab),
   },
+  // Opens only, and reads the file without changing it, so it is there for every file; for one without a table the panel says so.
+  'data.columns': {
+    takesTyping: true,
+    ...withTab((ctx) => ctx.commands.panelActions?.openColumns()),
+  },
   // Opens only, like View > Comments Panel; on a CSV tab the panel explains
   // that rules need an RSF spreadsheet.
   'data.checkValidation': {

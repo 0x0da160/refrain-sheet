@@ -5,6 +5,7 @@
  * (the widths of the columns, what a look asks for) is worked out once.
  */
 import type { Tab } from '../../app/state';
+import { shownHeading } from '../../app/state/heading-row';
 import { mergesOf } from '../../app/state/merged-cells';
 import { shownValue } from '../../app/state/shown-look';
 import { isWorkbook } from '../../core/editor-document';
@@ -84,6 +85,8 @@ export function rowFitter({ metrics, state }: GridCore, tab: Tab, m: GridMeasure
     return { room, beside: (style.indent ?? 0) * INDENT_WIDTH * zoom, numbers, anyNumber };
   };
   const looks = new Map<CellStyle, LookFit | null>();
+  const heading = shownHeading(doc)?.row;
+  const bold = heading === undefined ? m.measure : m.for({ bold: true });
 
   return (row) => {
     const styles = book?.activeSheet.rowStyles(row);
@@ -105,7 +108,8 @@ export function rowFitter({ metrics, state }: GridCore, tab: Tab, m: GridMeasure
     for (let col = 0; col < fields && lines < MAX_WRAP_LINES; col++) {
       if (!styles?.has(col) && hasNumber(row, col) === false && !isPart(row, col)) {
         const text = shownValue(doc, row, col);
-        lines = Math.max(lines, countVisualLines(text, m.measure, widthOf(row, col), MAX_WRAP_LINES));
+        const measure = row === heading ? bold : m.measure;
+        lines = Math.max(lines, countVisualLines(text, measure, widthOf(row, col), MAX_WRAP_LINES));
       }
     }
     return Math.max(rowHeightForLines(lines, usual, usualLine, pad), tallest);

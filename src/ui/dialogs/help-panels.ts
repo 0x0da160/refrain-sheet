@@ -164,7 +164,7 @@ const GOALS: ReadonlyArray<{
     id: 'calc',
     icon: KIND_ICONS.grid,
     starts: [
-      ['file.new', 'menu.file.new'],
+      ['file.new', 'welcome.new'],
       ['help.sampleSales', 'welcome.trySample'],
     ],
   },

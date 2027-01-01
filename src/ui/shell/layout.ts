@@ -51,6 +51,8 @@ export function mountLayout(
     // One row on a desktop: the worksheet tabs, then the status bar (src/styles/foot-row.css, D-97).
     el('div', { className: 'foot-row' }, [s.sheetBar.element, s.statusBar.element]),
     s.findBar.element,
+    s.checkPanel.element,
+    s.columnsPanel.element,
     s.commentsPanel.element,
     s.validationCheckPanel.element,
     s.charCheckPanel.element,

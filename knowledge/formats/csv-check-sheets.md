@@ -14,7 +14,7 @@ status: stable
 
 A **check sheet** (検品表) holds the rules of the system a CSV file goes into: the
 encoding, the headings, required values, lengths, refused characters, number and
-date formats. Data > Validation > Check Import checks the open file against it. A
+date formats. Data > Check Values > Check Import checks the open file against it. A
 **routine** (型) keeps a file's headings, its [steps](csv-steps.md), its check
 sheet and its save settings as one thing. Both only read the file, or change
 values through paths that already exist.

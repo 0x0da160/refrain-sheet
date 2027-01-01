@@ -136,7 +136,7 @@ The rows a filter hides are never deleted, one Undo brings every deleted
 row back, and **Discard All Edits** restores deleted rows as well as
 values. **Reopen with Encoding…** reads the original bytes again, so
 deleted rows come back there too, and so do changed columns. A file never
-saved yet (File > New CSV) has no bytes to keep, so it rebuilds the table
+saved yet (File > New > CSV) has no bytes to keep, so it rebuilds the table
 instead.
 
 **Remove Duplicate Rows…** (Data > Clean Up Values) is built on the same
@@ -202,7 +202,7 @@ for every name before it writes the first file. When one cannot be written, the
 app stops and says which, and how many are there; those stay. Without a folder
 picker (Safari, Firefox), the files are downloaded in one ZIP file.
 
-**Join CSV Files…** (File > New TSV, JSONL or Text File) makes a new table out
+**Join CSV Files…** (File > New) makes a new table out
 of several files, in the order of their names: the first as it is, and below it
 the rows of the others byte for byte, without their BOM and headings. A row
 without a line ending gets one when another comes after it. Files go together
@@ -388,7 +388,7 @@ goes either way. What differs from JSON Lines:
   deleted rows reads its own result again before it is written.
 - An array of anything else than objects, an object around the array, and text
   that is not valid JSON are refused, with the line where that shows. The
-  importer (**Data > Import JSON as Table…**) still makes a new spreadsheet
+  importer (**File > New > Import JSON as Table…**) still makes a new spreadsheet
   instead, for flat objects only.
 
 ## Opening structurally invalid CSV

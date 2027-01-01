@@ -87,10 +87,28 @@ describe('dragging files over the window', () => {
     expect(called.compare).not.toHaveBeenCalled();
   });
 
-  it('offers one file to be compared with the one in front, when there is one', async () => {
+  it('offers to check one file before sending it, when nothing is open', async () => {
+    called.open.mockImplementation(async () => void state.addTab('now.csv', doc('a\n'), null));
+    const run = vi.spyOn(commands, 'run').mockResolvedValue(undefined);
     drag('dragenter', 1);
-    expect(titles()).toEqual([t('drop.open')]);
-    drag('dragleave', 1);
+    expect(titles()).toEqual([t('drop.open'), t('drop.check')]);
+    layOut();
+    drag('dragover', 1, 150);
+    drag('drop', 1, 150);
+    await vi.waitFor(() => expect(run).toHaveBeenCalledWith('file.check'));
+    expect(called.open).toHaveBeenCalledOnce();
+  });
+
+  it('only opens a file dropped to be checked where there is no table to check', async () => {
+    const run = vi.spyOn(commands, 'run').mockResolvedValue(undefined);
+    drag('dragenter', 1);
+    layOut();
+    drag('drop', 1, 150);
+    await vi.waitFor(() => expect(called.open).toHaveBeenCalledOnce());
+    expect(run).not.toHaveBeenCalled();
+  });
+
+  it('offers one file to be compared with the one in front, when there is one', async () => {
     state.addTab('now.csv', doc('a\n'), null);
     drag('dragenter', 1);
     expect(titles()).toEqual([t('drop.open'), t('drop.compareWith')]);

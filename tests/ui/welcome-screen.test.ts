@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: MIT
 // @vitest-environment jsdom
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppState } from '../../src/app/state';
 import { Commands, type UiPort } from '../../src/app/commands';
+import { setMinimalEditionForTests } from '../../src/app/edition';
 import { t } from '../../src/app/i18n';
 import { APP_VERSION_DISPLAY } from '../../src/app/version';
 import { FormulaBar } from '../../src/ui/formula-bar';
@@ -24,31 +25,35 @@ function setup(overrides: Partial<UiPort> = {}) {
   return { ui, state, commands, welcome };
 }
 
+/** The names on the cards `selector` finds. */
+const names = (welcome: WelcomeScreen, selector: string): Array<string | null> =>
+  [...welcome.element.querySelectorAll(`${selector} .choice-name`)].map((node) => node.textContent);
+const texts = (welcome: WelcomeScreen, selector: string): Array<string | null> =>
+  [...welcome.element.querySelectorAll(selector)].map((node) => node.textContent);
+
 beforeEach(() => {
   document.body.textContent = '';
 });
+afterEach(() => setMinimalEditionForTests(false));
 
 describe('welcome screen (initial screen)', () => {
   it('is shown on first launch with localized entry points', () => {
     const { welcome } = setup();
     expect(welcome.element.hidden).toBe(false);
-    const buttons = welcome.element.querySelectorAll<HTMLButtonElement>(
-      '.welcome-open.primary, .welcome-action',
+    expect(names(welcome, '.welcome-open.primary')).toEqual([t('welcome.open')]);
+    expect(texts(welcome, '.welcome-new-kinds button')).toEqual(
+      ['new', 'newCsv', 'newTsv', 'newJsonl', 'newMarkdown', 'newJson', 'newYaml', 'newText'].map((kind) =>
+        t(`welcome.${kind}`),
+      ),
     );
-    expect(buttons).toHaveLength(5);
-    expect(buttons[0].textContent).toBe(t('welcome.open'));
-    expect(buttons[1].textContent).toBe(t('welcome.new'));
-    expect(buttons[2].textContent).toBe(t('welcome.newCsv'));
-    expect(buttons[3].textContent).toBe(t('welcome.newTsv'));
-    expect(buttons[4].textContent).toBe(t('welcome.newJsonl'));
-    expect(welcome.element.querySelector('.welcome-drop')!.textContent).toBe(t('welcome.dropCompare'));
+    expect(welcome.element.querySelector('.welcome-drop')!.textContent).toBe(t('welcome.drop'));
     // The offline/network-behavior description moved to Help ▸ About (#520).
     expect(welcome.element.querySelector('.welcome-note')).toBeNull();
   });
 
   it('the New Spreadsheet entry point creates a document and hides the screen', () => {
     const { state, welcome } = setup();
-    welcome.element.querySelectorAll<HTMLButtonElement>('.welcome-open.primary, .welcome-action')[1].click();
+    welcome.element.querySelectorAll<HTMLButtonElement>('.welcome-action')[0].click();
     expect(state.tabs).toHaveLength(1);
     expect(state.tabs[0].doc.kind).toBe('rsf');
     expect(welcome.element.hidden).toBe(true);
@@ -56,7 +61,7 @@ describe('welcome screen (initial screen)', () => {
 
   it('the New CSV entry point creates a blank, editable CSV document and hides the screen (#396)', () => {
     const { state, welcome } = setup();
-    welcome.element.querySelectorAll<HTMLButtonElement>('.welcome-open.primary, .welcome-action')[2].click();
+    welcome.element.querySelectorAll<HTMLButtonElement>('.welcome-action')[1].click();
     expect(state.tabs).toHaveLength(1);
     const tab = state.tabs[0];
     expect(tab.doc.kind).toBe('csv');
@@ -84,41 +89,36 @@ describe('welcome screen (initial screen)', () => {
     expect(welcome.element.hidden).toBe(true);
   });
 
-  it('groups the entry points under Open, New and Try a sample', () => {
-    const { welcome } = setup();
-    const titles = [...welcome.element.querySelectorAll('.welcome-group-title')].map((h) => h.textContent);
-    expect(titles).toEqual([t('welcome.openTitle'), t('welcome.newTitle'), t('welcome.trySample')]);
-    const open = welcome.element.querySelector('.welcome-open-group')!;
-    // No Google Drive in this build; comparing and the JSON-table import are
-    // there.
-    expect(
-      [...open.querySelectorAll('.welcome-group-items button')].map(
-        (b) => b.getAttribute('aria-label') ?? b.textContent,
-      ),
-    ).toEqual([
-      t('welcome.open'),
-      t('menu.data.compareDiff'),
-      t('welcome.importJsonTable'),
-      t('menu.help.jsonTable'),
-    ]);
-    const kinds = welcome.element.querySelectorAll('.welcome-new-group button');
-    expect(kinds).toHaveLength(8);
-  });
-
-  it('offers Google Drive in the Open group where this build has it', () => {
+  it('starts with the jobs, each saying what it does', () => {
     const { commands, welcome } = setup();
+    const jobs = [t('welcome.open'), t('menu.file.check'), t('menu.data.compareDiff')];
+    // No Google Drive in this build.
+    expect(names(welcome, '.welcome-jobs button')).toEqual(jobs);
+    expect(texts(welcome, '.welcome-jobs .choice-note')).toEqual([
+      t('welcome.open.note'),
+      t('welcome.check.note'),
+      t('welcome.compare.note'),
+    ]);
+    expect(texts(welcome, '.welcome-title')).toEqual([t('welcome.trySample'), t('welcome.newTitle')]);
     vi.spyOn(commands, 'driveAvailable').mockReturnValue(true);
     welcome.refresh(true);
-    expect(welcome.element.querySelector('.welcome-open-group')!.textContent).toContain(
-      t('welcome.openDrive'),
-    );
+    expect(names(welcome, '.welcome-jobs button')).toEqual([...jobs, t('welcome.openDrive')]);
   });
 
-  it('explains Import JSON as Table behind the "?" beside it', () => {
-    const { ui, state, welcome } = setup();
-    welcome.element.querySelector<HTMLButtonElement>('.welcome-open-row .welcome-help')!.click();
-    expect(ui.showAbout).toHaveBeenCalledWith('jsonTable');
-    expect(state.tabs).toHaveLength(0);
+  it('opens a file and checks it before sending, from its own card', async () => {
+    const { commands, welcome } = setup();
+    const run = vi.spyOn(commands, 'run').mockResolvedValue(undefined);
+    welcome.element.querySelectorAll<HTMLButtonElement>('.welcome-open')[1].click();
+    expect(run).toHaveBeenCalledWith('file.openAndCheck');
+  });
+
+  it('has only what the edition without workbooks can do', () => {
+    setMinimalEditionForTests(true);
+    const { welcome } = setup();
+    expect(names(welcome, '.welcome-jobs button')).toEqual([t('welcome.open')]);
+    expect(texts(welcome, '.welcome-jobs .choice-note')).toEqual([t('welcome.open.noteMinimal')]);
+    expect(names(welcome, '.welcome-sample')).toEqual([t('welcome.sampleRegulars')]);
+    expect(texts(welcome, '.welcome-new-kinds button')).toEqual([t('welcome.newCsv'), t('welcome.newTsv')]);
   });
 
   it('has only the version and the Getting Started guide under the logotype', () => {
@@ -133,27 +133,16 @@ describe('welcome screen (initial screen)', () => {
     expect(state.tabs).toHaveLength(0);
   });
 
-  it('offers a sample of each kind New makes under Try a sample, and opens it', async () => {
+  it('offers samples while there are no recent files, and opens them', async () => {
     const { state, welcome } = setup();
-    const group = welcome.element.querySelector<HTMLElement>('.welcome-samples-group')!;
+    const group = welcome.element.querySelector<HTMLElement>('.welcome-samples')!;
     expect(document.getElementById(group.getAttribute('aria-labelledby')!)?.textContent).toBe(
       t('welcome.trySample'),
     );
-    const buttons = [...group.querySelectorAll<HTMLButtonElement>('button.welcome-sample')];
-    const textOf = (button: HTMLElement, part: string): string | null =>
-      button.querySelector(part)!.textContent;
-    expect(buttons.map((b) => [textOf(b, '.choice-name'), textOf(b, '.choice-note')])).toEqual([
-      ['Sales', 'Spreadsheet'],
-      ['Regulars', 'CSV'],
-      ['Stock list', 'TSV'],
-      ['Daily log', 'JSONL'],
-      ['Meeting notes', 'Markdown'],
-      ['Bookshelf', 'JSON'],
-      ['Recipe', 'YAML'],
-      ['Notice', 'Plain Text'],
-    ]);
-    const extensions = ['.rsf', '.csv', '.tsv', '.jsonl', '.md', '.json', '.yaml', '.txt'];
-    for (const [i, button] of buttons.entries()) {
+    expect(names(welcome, '.welcome-sample')).toEqual(['Sales', 'Regulars', 'Meeting notes']);
+    expect(texts(welcome, '.welcome-sample .choice-note')).toEqual(['Spreadsheet', 'CSV', 'Markdown']);
+    const extensions = ['.rsf', '.csv', '.md'];
+    for (const [i, button] of group.querySelectorAll<HTMLButtonElement>('button').entries()) {
       button.click();
       await vi.waitFor(() => expect(state.tabs).toHaveLength(i + 1));
       expect(state.activeTab!.name).toMatch(new RegExp(`^Sample .*\\${extensions[i]}$`));
@@ -177,14 +166,13 @@ describe('welcome screen (initial screen)', () => {
     await vi.waitFor(() =>
       expect(welcome.element.querySelector('.welcome-recent-section')!.hasAttribute('hidden')).toBe(false),
     );
-    const names = [...welcome.element.querySelectorAll('.welcome-recent-file .choice-name')].map(
-      (n) => n.textContent,
-    );
-    expect(names).toEqual(['file6.csv', 'file5.csv', 'file4.csv', 'file3.csv', 'file2.csv']);
-    // Above the Open and New groups (design system D-67), and the screen no longer waits for them.
-    const groups = welcome.element.querySelector('.welcome-groups')!;
+    expect(names(welcome, '.welcome-recent-file')).toEqual([6, 5, 4, 3, 2].map((i) => `file${i}.csv`));
+    // Instead of the samples, above New (design system D-67), and the screen no longer waits for them.
+    expect(welcome.element.querySelector<HTMLElement>('.welcome-samples')!.hidden).toBe(true);
     const recent = welcome.element.querySelector('.welcome-recent-section')!;
-    expect(recent.compareDocumentPosition(groups)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(recent.compareDocumentPosition(welcome.element.querySelector('.welcome-new')!)).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    );
     await vi.waitFor(() => expect(welcome.element.classList.contains('welcome-waiting')).toBe(false));
     welcome.element.querySelector<HTMLButtonElement>('.welcome-recent-file')!.click();
     expect(open).toHaveBeenCalledWith('f6');

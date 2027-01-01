@@ -11,13 +11,12 @@ import {
   getMarkdownTheme,
 } from '../../app/markdown-theme';
 import { showMarkdownTextWidth } from '../../app/commands/markdown-view';
-import { markdownMeasure, type MarkdownThemeSettings } from '../../core/markdown/theme';
+import { markdownMeasure } from '../../core/markdown/theme';
 import type { MarkdownEditorPort, MarkdownMark, MarkdownPickedBlock } from '../../app/ports/markdown-port';
 import type { MarkdownBlockKind } from '../../core/markdown/block-kinds';
 import type { MarkdownTableEdit, MarkdownTablePlace } from '../../core/markdown/table-edit';
 import { MARKDOWN_COMMENTS } from '../../core/source/comments';
 import { noteInvoker } from '../anchored-popover';
-import { openMarkdownThemeEditor } from '../dialogs/markdown-theme-editor';
 import { setDockedPanelShown } from '../dialogs/side-panel';
 import { el } from '../dom';
 import type { FindSurface, SourceFindView } from '../find/occurrences';
@@ -101,7 +100,7 @@ export class MarkdownSheetView implements MarkdownEditorPort, SourceFindView {
   private previewVisible = !isPhonePortrait();
 
   constructor(
-    private readonly state: AppState,
+    state: AppState,
     private readonly commands: Commands,
   ) {
     this.editor = new CodeEditor({
@@ -137,12 +136,12 @@ export class MarkdownSheetView implements MarkdownEditorPort, SourceFindView {
         this.onToolsChange?.();
       },
     });
-    const theme = getMarkdownTheme();
-    this.applyTheme(theme.id, theme);
+    this.applyTheme();
     const widthHandles = new WidthHandles({
       pane: visualPane,
       view: this.visual.element,
-      preview: (width) => setMarkdownMeasure(this.visual.element, markdownMeasure(getMarkdownTheme(), width)),
+      preview: (width) =>
+        setMarkdownMeasure(this.visual.element, markdownMeasure(getMarkdownTheme().settings, width)),
       choose: (width) => showMarkdownTextWidth(this, width),
     });
     // The sheet's zoom, font and wrap are set on this element (`applyTextSheetDisplay` in `shell/surfaces.ts`).
@@ -257,7 +256,7 @@ export class MarkdownSheetView implements MarkdownEditorPort, SourceFindView {
     }
     void openTableWindow(table, (surface) => {
       const theme = getMarkdownTheme();
-      applyMarkdownThemeStyle(surface, theme.id, theme, getMarkdownLineSpacing(), 'full');
+      applyMarkdownThemeStyle(surface, theme.id, theme.settings, getMarkdownLineSpacing(), 'full');
       // At the sheet's zoom and in its font, which the window is outside of.
       for (const name of ['--sheet-zoom', '--text-sheet-font']) {
         surface.style.setProperty(name, this.element.style.getPropertyValue(name));
@@ -275,24 +274,13 @@ export class MarkdownSheetView implements MarkdownEditorPort, SourceFindView {
     this.updatePanelVisibility();
   }
 
-  /** Show the preview and the formatted view in theme `id`, at the chosen line spacing and width (see `theme-style.ts`). */
-  applyTheme(id: string, theme: MarkdownThemeSettings): void {
+  /** Show the preview and the formatted view in the chosen theme, at the chosen line spacing and width (see `theme-style.ts`). */
+  applyTheme(): void {
+    const { id, settings } = getMarkdownTheme();
     const spacing = getMarkdownLineSpacing();
-    applyMarkdownThemeStyle(this.preview, id, theme, spacing, 'standard');
-    applyMarkdownThemeStyle(this.visual.element, id, theme, spacing, getMarkdownTextWidth());
+    applyMarkdownThemeStyle(this.preview, id, settings, spacing, 'standard');
+    applyMarkdownThemeStyle(this.visual.element, id, settings, spacing, getMarkdownTextWidth());
     this.tables.refresh();
-  }
-
-  /** View > Markdown > Edit Display Themes…: each change shows here at once, and a theme chosen from the menu shows in the panel. */
-  editThemes(): void {
-    openMarkdownThemeEditor({
-      run: (id) => this.commands.run(id),
-      show: (id, theme) => {
-        this.applyTheme(id, theme);
-        this.state.emit('view');
-      },
-      subscribe: (listener) => this.state.subscribe((event) => event === 'view' && listener()),
-    });
   }
 
   /** Switch between the Markdown text and the formatted, editable document. */

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /**
- * The active worksheet's data-validation rules (Data > Validation > Data
+ * The active worksheet's data-validation rules (Data > Check Values > Data
  * Validation…), and what they say of the values that are entered. An `.rsf`
  * worksheet keeps the rules in the file (`Worksheet.validations`), so applying
  * or clearing one is an undoable history entry.

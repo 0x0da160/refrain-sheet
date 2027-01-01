@@ -25,18 +25,18 @@ import {
   FileCog,
   FileDown,
   FilePenLine,
+  FilePlus,
   FilePlus2,
   FileStack,
-  FileText,
   Folder,
   Grid3x3,
   Hash,
   History,
   Link2,
+  ListChecks,
   Pin,
   Search,
   Shapes,
-  ShieldCheck,
   SwatchBook,
   TextAlignJustify,
   Rows3,
@@ -124,17 +124,14 @@ function fileMenu(checks: MenuChecks): MenuDef {
   return {
     labelKey: 'menu.file',
     items: [
-      { labelKey: 'menu.file.new', command: 'file.new' },
-      { labelKey: 'menu.file.newCsv', command: 'file.newCsv' },
-      // The CSV-only edition has no other new file, so its New TSV needs no submenu.
-      ...(isMinimalEdition() ? [{ labelKey: 'menu.file.newTsv', command: 'file.newTsv' } as const] : []),
+      // Most work starts from a file there is, so making a new one takes one line (D-111).
       {
-        labelKey: 'menu.file.newOther',
-        icon: FileText,
+        labelKey: 'menu.file.newFile',
+        icon: FilePlus,
         submenu: [
-          ...(isMinimalEdition()
-            ? []
-            : [{ labelKey: 'menu.file.newOther.tsv', command: 'file.newTsv' } as const]),
+          { labelKey: 'menu.file.new', command: 'file.new' },
+          { labelKey: 'menu.file.newCsv', command: 'file.newCsv' },
+          { labelKey: 'menu.file.newTsv', command: 'file.newTsv' },
           { labelKey: 'menu.file.newJsonl', command: 'file.newJsonl' },
           { labelKey: 'menu.file.newMarkdown', command: 'file.newMarkdown' },
           { labelKey: 'menu.file.newJson', command: 'file.newJson' },
@@ -143,12 +140,14 @@ function fileMenu(checks: MenuChecks): MenuDef {
           'separator',
           // Not a blank file, but a new one all the same: files that are only read, as one table.
           { labelKey: 'menu.file.joinCsv', command: 'file.joinCsv' },
+          { labelKey: 'menu.file.importJsonTable', command: 'file.importJsonTable' },
         ],
       },
       { labelKey: 'menu.file.open', command: 'file.open', shortcut: 'Ctrl+O' },
       { labelKey: 'menu.file.openRecent', command: 'file.openRecent' },
       'separator',
       { labelKey: 'menu.file.save', command: 'file.save', shortcut: 'Ctrl+S' },
+      { labelKey: 'menu.file.check', command: 'file.check' },
       { labelKey: 'menu.file.export', icon: FileDown, submenu: exportItems() },
       'separator',
       { labelKey: 'menu.file.document', icon: FileCog, submenu: documentItems(checks) },
@@ -363,12 +362,14 @@ function dataMenu(checks: MenuChecks): MenuDef {
         shortcut: 'Ctrl+Shift+L',
       },
       'separator',
+      // What is in the columns comes before what is done about it (D-114).
+      { labelKey: 'menu.data.columns', command: 'data.columns' },
       // The clean-up tools and the checks each share a submenu, so the
       // menu stays within its 12 items (D-54).
       { labelKey: 'menu.data.cleanUp', icon: BrushCleaning, submenu: cleanUpItems() },
       {
         labelKey: 'menu.data.validationGroup',
-        icon: ShieldCheck,
+        icon: ListChecks,
         submenu: [
           { labelKey: 'menu.data.validation', command: 'data.validation' },
           { labelKey: 'menu.data.checkValidation', command: 'data.checkValidation' },
@@ -391,7 +392,6 @@ function dataMenu(checks: MenuChecks): MenuDef {
       // The only way a volatile formula (TODAY, NOW) updates without an
       // edit: there is deliberately no background recalculation timer.
       { labelKey: 'menu.sheet.recalculate', command: 'sheet.recalculate', shortcut: 'F9' },
-      { labelKey: 'menu.file.importJsonTable', command: 'file.importJsonTable' },
     ],
   };
 }
@@ -465,12 +465,7 @@ function helpMenu(): MenuDef {
         submenu: [
           { labelKey: 'menu.help.sampleSales', command: 'help.sampleSales' },
           { labelKey: 'menu.help.sampleRegulars', command: 'help.sampleRegulars' },
-          { labelKey: 'menu.help.sampleStock', command: 'help.sampleStock' },
-          { labelKey: 'menu.help.sampleDiary', command: 'help.sampleDiary' },
           { labelKey: 'menu.help.sampleNotes', command: 'help.sampleNotes' },
-          { labelKey: 'menu.help.sampleBooks', command: 'help.sampleBooks' },
-          { labelKey: 'menu.help.sampleRecipe', command: 'help.sampleRecipe' },
-          { labelKey: 'menu.help.sampleNotice', command: 'help.sampleNotice' },
         ],
       },
       { labelKey: 'menu.help.formula', command: 'help.formula' },
@@ -546,13 +541,11 @@ function rowsAndColumnsItems(): Array<MenuItemDef | 'separator'> {
 function addSheetItems(): Array<MenuItemDef | 'separator'> {
   return [
     { labelKey: 'menu.sheet.addSheet', command: 'worksheet.add', shortcut: 'Shift+F11' },
-    { labelKey: 'menu.sheet.addPaperSheet', command: 'worksheet.addPaper' },
     { labelKey: 'menu.sheet.addMarkdownSheet', command: 'worksheet.addMarkdown' },
     { labelKey: 'menu.sheet.addJsonSheet', command: 'worksheet.addJson' },
     { labelKey: 'menu.sheet.addYamlSheet', command: 'worksheet.addYaml' },
     { labelKey: 'menu.sheet.addTextSheet', command: 'worksheet.addText' },
     'separator',
-    { labelKey: 'menu.sheet.addEmptyCsvSheet', command: 'worksheet.addCsv' },
     { labelKey: 'menu.sheet.addCsvSheet', command: 'worksheet.addFromCsv' },
   ];
 }

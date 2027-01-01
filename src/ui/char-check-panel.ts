@@ -21,6 +21,7 @@ import {
   buildSidePanelChrome,
   hideDockedPanel,
   showDockedPanel,
+  uncoverSheet,
   type SidePanelChrome,
 } from './dialogs/side-panel';
 import { formCheck, formField, formSection } from './dialogs/form-layout';
@@ -55,7 +56,7 @@ interface RunningCheck {
  * which may not survive saving it in an encoding or reading it into another
  * system (`src/core/csv/char-check.ts`): characters the chosen encoding
  * cannot hold, Shift_JIS / CP932 vendor characters, invisible characters and
- * half-width katakana. A dockable side panel like Check Data, created once
+ * half-width katakana. A dockable side panel like Check Cells, created once
  * and opened and closed, closed only from its header ×. It only reads the
  * file, so it works on a protected file too.
  *
@@ -146,7 +147,7 @@ export class CharCheckPanel {
       onClose: () => this.close(),
     });
     // The settings and the result take the form layout (D-47, D-48); the
-    // list below runs edge to edge, as in Check Data.
+    // list below runs edge to edge, as in Check Cells.
     const controls = el('div', { className: 'form-layout' }, [
       encodingField,
       kindsSection,
@@ -369,6 +370,7 @@ export class CharCheckPanel {
     if (!tab || tab.doc !== this.shown?.doc) {
       return;
     }
+    uncoverSheet();
     this.grid.reveal(cell.row, cell.col);
     if (isPressed) {
       this.grid.focusGridSilently();

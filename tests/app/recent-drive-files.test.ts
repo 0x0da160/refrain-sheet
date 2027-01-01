@@ -188,18 +188,18 @@ describe('the Open Recent dialog', () => {
       row('here.csv', 'device'),
       row('report.csv', 'drive'),
     ]);
-    const headings = Array.from(document.querySelectorAll('.recent-files-heading')).map((h) => h.textContent);
+    const headings = Array.from(document.querySelectorAll('.file-list-heading')).map((h) => h.textContent);
     expect(headings).toEqual(['On This Device', 'Google Drive']);
-    const lists = Array.from(document.querySelectorAll<HTMLElement>('.recent-files-list'));
+    const lists = Array.from(document.querySelectorAll<HTMLElement>('.file-list'));
     expect(lists.map((list) => list.textContent?.includes('report.csv'))).toEqual([false, true]);
-    lists[1].querySelector<HTMLButtonElement>('.recent-file')!.click();
+    lists[1].querySelector<HTMLButtonElement>('.file-list-row')!.click();
     expect(await choice).toBe('drive-report.csv');
   });
 
   it('shows no heading when only one kind is listed', async () => {
     const choice = new FileIoDialogs().chooseRecentFile([row('report.csv', 'drive')]);
-    expect(document.querySelector('.recent-files-heading')).toBeNull();
-    document.querySelector<HTMLButtonElement>('.recent-file')!.click();
+    expect(document.querySelector('.file-list-heading')).toBeNull();
+    document.querySelector<HTMLButtonElement>('.file-list-row')!.click();
     expect(await choice).toBe('drive-report.csv');
   });
 });

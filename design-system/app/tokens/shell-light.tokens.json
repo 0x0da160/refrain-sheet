@@ -4,7 +4,7 @@
   "surface": {
     "$type": "color",
     "bg-page": {
-      "$value": "{color.paper.25}",
+      "$value": "{color.stone.25}",
       "$description": "Page / app background"
     },
     "bg-surface": {
@@ -15,9 +15,36 @@
       "$value": "{color.paper.0}",
       "$description": "Menus, popovers, dialogs — anything floating"
     },
+    "bg-sunken": {
+      "$value": "{color.stone.100}",
+      "$description": "Wells, inset areas, progress track"
+    },
     "bg-hover": {
-      "$value": "{color.paper.100}",
+      "$value": "{color.stone.100}",
       "$description": "Hover fill of items and ghost buttons"
+    },
+    "bg-pressed": {
+      "$value": "{color.stone.200}",
+      "$description": "Pressed fill of the same"
+    },
+    "border-default": {
+      "$value": "{color.stone.200}",
+      "$description": "Separators and non-interactive edges"
+    },
+    "border-strong": {
+      "$value": "{color.stone.300}",
+      "$description": "Edges that must read over a busy surface"
+    },
+    "fg-default": {
+      "$value": "{color.ink.900}",
+      "$description": "Primary text"
+    },
+    "inverse-bg": {
+      "$value": "{color.ink.800}",
+      "$description": "Tooltips and toasts: the opposite of the theme"
+    },
+    "inverse-text": {
+      "$value": "{color.stone.50}"
     },
     "border-control": {
       "$value": "{color.ink.300}",
@@ -40,19 +67,19 @@
   "shell": {
     "$type": "color",
     "bg-shell": {
-      "$value": "{color.paper.25}",
+      "$value": "{color.stone.25}",
       "$description": "The bars round the sheet: menus, tabs, toolbar, formula bar, status"
     },
     "bg-shell-hover": {
-      "$value": "{color.paper.100}",
+      "$value": "{color.stone.100}",
       "$description": "Hover and open state of a control on a bar"
     },
     "bg-item-hover": {
-      "$value": "{color.paper.75}",
+      "$value": "{color.stone.75}",
       "$description": "Hover and open state of an item in a menu or list"
     },
     "bg-fill": {
-      "$value": "{color.paper.75}",
+      "$value": "{color.stone.75}",
       "$description": "A part with no outline: a choice, a track, a selected category, a literal"
     },
     "border-bar": {

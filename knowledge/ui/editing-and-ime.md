@@ -94,7 +94,7 @@ Nothing about protection is a modal dialog any more:
 asks in a dialog because it was set on purpose.
 
 A locked worksheet can have **cells to fill in**, such as the blanks of a form
-(Data > Validation > Allow Editing While Locked, `unlocked` of a cell's style):
+(Data > Check Values > Allow Editing While Locked, `unlocked` of a cell's style):
 values go into those, typed, pasted, filled or moved, with the number format they
 bring, as long as every cell of the change is one of them
 (`WriteGuards.refuseLockedSheetWrite`). A new look, rows, columns and everything
@@ -199,7 +199,7 @@ text editing F4 does nothing (File > New has no shortcut).
 ## Visual feedback while editing
 
 - Edited cells are tinted yellow; hovering one shows the original value as a
-  plain-text tooltip, labelled "Before the change: …". A brand-new CSV (File > New CSV) has no original
+  plain-text tooltip, labelled "Before the change: …". A brand-new CSV (File > New > CSV) has no original
   file to differ from, so nothing is tinted until its first save; from
   then on, edits since the last save are tinted as usual.
 - A formula cell has a small green mark in its bottom-left corner (its result

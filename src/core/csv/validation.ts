@@ -20,6 +20,16 @@ export function validateDocument(doc: LosslessDocument): ValidationSummary {
   return summarizeDiagnostics(doc.diagnostics);
 }
 
+/**
+ * Whether the file can be read in more than one way, so that the user has to
+ * say whether it is opened as it was read. Rows of another length alone do not
+ * count: where they begin and end is certain, they are common, and the status
+ * bar says how many there are.
+ */
+export function isReadingUncertain(doc: LosslessDocument): boolean {
+  return doc.diagnostics.some(({ type }) => type !== 'inconsistent-field-count');
+}
+
 function summarizeDiagnostics(diagnostics: Diagnostic[]): ValidationSummary {
   const counts: Partial<Record<DiagnosticType, number>> = {};
   for (const d of diagnostics) {

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // @vitest-environment jsdom
 /**
- * Data > Validation > Check Characters…: the side panel that lists a CSV
+ * Data > Check Values > Check Characters…: the side panel that lists a CSV
  * file's cells holding characters that may not save or import cleanly.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';

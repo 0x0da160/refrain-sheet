@@ -7,8 +7,7 @@
  * change the kind of a paragraph, make a bulleted list and mark code (Format
  * > Markdown), add a link or a table (Insert > Link… and Table), and add or
  * delete the rows and columns of a table (also Insert > Rows & Columns,
- * whose commands act on the cells of the other sheets, see `./sheet.ts`); and
- * edit, export and import display themes (`../markdown-themes.ts`). They act
+ * whose commands act on the cells of the other sheets, see `./sheet.ts`). They act
  * on the active Markdown sheet's editor through `Commands.markdownEditor`
  * (`../../ports/markdown-port.ts`); Bold and Italic are the shared
  * `format.bold`/`format.italic` (see `./format.ts`), and the preview is the
@@ -18,12 +17,7 @@
 import { isWorkbook } from '../../../core/editor-document';
 import { canEditTable, type MarkdownTableEdit } from '../../../core/markdown/table-edit';
 import { BUILT_IN_MARKDOWN_THEMES, type BuiltInMarkdownTheme } from '../../../core/markdown/theme';
-import {
-  chooseMarkdownLineSpacing,
-  chooseMarkdownTheme,
-  exportMarkdownTheme,
-  importMarkdownThemes,
-} from '../markdown-themes';
+import { chooseMarkdownLineSpacing, chooseMarkdownTheme } from '../markdown-themes';
 import { chooseMarkdownTableView, chooseMarkdownTextWidth, copyMarkdownAs } from '../markdown-view';
 import { isPhoneWidth } from '../../phone-layout';
 import { t } from '../../i18n';
@@ -219,7 +213,4 @@ export const MARKDOWN_COMMANDS = {
   // The editor shows each change in the Markdown sheet, so it needs one; the
   // theme files hold only this browser's themes, so they move from any sheet
   // (the editor's own buttons keep working when another tab comes up).
-  'markdown.themeEditor': markdownView((editor) => editor.editThemes()),
-  'markdown.exportTheme': { once: true, run: (ctx) => exportMarkdownTheme(ctx) },
-  'markdown.importTheme': { once: true, run: (ctx) => importMarkdownThemes(ctx) },
 } satisfies Record<string, CommandSpec>;

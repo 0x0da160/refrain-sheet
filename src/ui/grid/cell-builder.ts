@@ -23,9 +23,9 @@ import type { CommandId } from '../../app/commands';
 import type { Tab } from '../../app/state';
 import { goalAt } from '../../app/state/links';
 import { mergesOf } from '../../app/state/merged-cells';
-import { savedCellAge } from '../../app/state/saved-edits';
 import { shownLook, shownValue } from '../../app/state/shown-look';
 import { t } from '../../app/i18n';
+import { isCoarsePointer } from '../../app/phone-layout';
 import type { MergedRange } from '../../core/workbook/merged-cells';
 import { shownTarget } from '../../core/link-target';
 import { drawnByCode } from '../../core/workbook/cell/number-format';
@@ -43,7 +43,7 @@ import {
   formulaRefsExceedViewport,
   type ClampedFormulaRef,
 } from './formula-ref-overlay';
-import { fillerNode, malformedFieldTooltip, paintAlign, paintCellStyle, paintJustSaved } from './cell-paint';
+import { fillerNode, paintAlign, paintCellStyle, paintCsvCell } from './cell-paint';
 import { spanOf } from './cell-span';
 import { setCellWidth } from './narrow-columns';
 import { columnTooltip } from './head-types';
@@ -64,6 +64,9 @@ const INSERT_BUTTON_LABELS = {
   'sheet.insertColLeft': 'grid.insertColLeftButton',
   'sheet.insertColRight': 'grid.insertColRightButton',
 } satisfies Partial<Record<CommandId, string>>;
+
+/** The button of a heading that says nothing yet: it shows while its cell is pointed at or selected. */
+const QUIET = 'quiet';
 
 export class CellBuilder {
   constructor(private readonly core: GridCore) {}
@@ -452,33 +455,27 @@ export class CellBuilder {
       // run of text rather than as side-by-side flex items.
       const body = el('span', { className: 'rich-text-body' }, spans);
       cell.replaceChildren(body, ...(button ? [button] : []));
-      cell.classList.toggle('has-filter-button', button !== null);
     } else {
       this.setPlainContent(cell, value, nodes, button);
     }
+    cell.classList.toggle('has-filter-button', button !== null && !button.classList.contains(QUIET));
     const mark = this.core.cellMarker?.(row, col) ?? null;
     cell.classList.toggle('diff-value', mark === 'value');
     cell.classList.toggle('diff-format', mark === 'format');
+    // The button of a heading is where its words are not, and at the left on a touch screen in any
+    // case: the grip of the selection is at the right there (`./selection-grip.ts`).
+    const placeButton = (align: string): void => {
+      cell.classList.toggle('button-at-start', button !== null && (align === 'right' || isCoarsePointer()));
+    };
     if (isCsv(doc)) {
-      // A CSV cell has no style: only the automatic alignment (numbers and dates on the right).
-      paintAlign(cell, autoAlignText(value));
-      const field = doc.getField(row, col);
-      // A brand-new CSV has no original file to differ from, so its edits
-      // are not highlighted until the first save sets a baseline.
-      const edited = !tab.neverSaved && doc.isEdited(row, col);
-      cell.classList.toggle('edited', edited);
-      paintJustSaved(cell, edited ? null : savedCellAge(tab.savedEdits, row, col));
-      cell.classList.toggle('malformed', field?.malformed ?? false);
-      if (edited) {
-        // Safe text-only tooltip showing the original value.
-        setTooltip(cell, t('grid.originalTitle', { value: doc.getOriginalValue(row, col) }));
-      } else if (field?.malformed) {
-        // Safe text-only tooltip explaining the structural parsing problem.
-        setTooltip(cell, malformedFieldTooltip(doc, row, col));
-      } else {
-        setTooltip(cell, '');
-      }
+      // A heading sits where most of the values below it do.
+      const { heading } = this.core;
+      const align = heading?.row === row ? (heading.aligns[col] ?? 'left') : autoAlignText(value);
+      paintAlign(cell, align);
+      placeButton(align);
+      paintCsvCell(cell, tab, doc, row, col);
     } else {
+      placeButton('left');
       const formula = doc.isFormulaCell(row, col) && !isKeptValue(doc.getValue(row, col));
       cell.classList.toggle('formula', formula);
       const isError = formula && doc.evaluateCell(row, col).type === 'error';
@@ -535,10 +532,8 @@ export class CellBuilder {
   ): void {
     if (button) {
       cell.replaceChildren(...(nodes ?? [value]), button);
-      cell.classList.add('has-filter-button');
       return;
     }
-    cell.classList.remove('has-filter-button');
     if (nodes) {
       cell.replaceChildren(...nodes);
     } else if (cell.textContent !== value || cell.childElementCount > 0) {
@@ -592,17 +587,19 @@ export class CellBuilder {
    * The filter button of a header-row cell of the active filter range, or
    * null for any other cell. Shows whether the column narrows the rows
    * (filled) and whether the rows are ordered by it (an arrow); opens the
-   * column menu (see `src/ui/column-menu.ts`).
+   * column menu (see `src/ui/column-menu.ts`). Without a filter, a heading of
+   * a file without formats has one, too, which shows while the cell is pointed
+   * at or selected.
    */
   private headerFilterButton(tab: Tab, row: number, col: number): HTMLButtonElement | null {
     const doc = tab.doc;
-    if (!this.isHeaderFilterCell(tab, row, col)) {
+    if (!this.hasColumnMenu(tab, row, col)) {
       return null;
     }
-    const filter = doc.filter!;
-    const sort = doc.sort;
+    const { filter, sort } = doc;
     const key = sort && sort.keys[0]?.col === col ? sort.keys[0] : null;
-    const filtered = filter.columns.some((column) => column.col === col);
+    const filtered = filter?.columns.some((column) => column.col === col) ?? false;
+    const isQuiet = filter === null && key === null;
     const letter = columnLabel(col);
     const parts = [t('grid.headerFilterButton', { letter })];
     if (filtered) {
@@ -613,7 +610,7 @@ export class CellBuilder {
     }
     const label = parts.join(' ');
     const button = partButton('header-filter-button', {
-      className: `${filtered ? ' filtered' : ''}${key ? ' sorted' : ''}`,
+      className: `${filtered ? ' filtered' : ''}${key ? ' sorted' : ''}${isQuiet ? ` ${QUIET}` : ''}`,
       attrs: {
         tabindex: '-1',
         'data-headerfilter': String(col),
@@ -643,12 +640,19 @@ export class CellBuilder {
     return button;
   }
 
+  /** Whether a cell opens the menu of its column: a heading of the active filter, or without one, of the table. */
+  hasColumnMenu(tab: Tab, row: number, col: number): boolean {
+    return tab.doc.filter === null
+      ? row === this.core.heading?.row && tab.doc.getValue(row, col) !== ''
+      : this.isHeaderFilterCell(tab, row, col);
+  }
+
   /**
    * True for a header-row cell of the active filter range whose column holds
    * a value (it carries a filter button). An empty column gets no button
    * until something is typed into it.
    */
-  isHeaderFilterCell(tab: Tab, row: number, col: number): boolean {
+  private isHeaderFilterCell(tab: Tab, row: number, col: number): boolean {
     const doc = tab.doc;
     const filter = doc.filter;
     if (

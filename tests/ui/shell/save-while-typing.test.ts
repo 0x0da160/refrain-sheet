@@ -255,6 +255,7 @@ it('is taken by every command that writes, checks or prints the file', () => {
     'data.compareDiff',
     'drive.save',
     'drive.saveAs',
+    'file.check',
     'file.compareSaved',
     'file.encrypt',
     'file.print',

@@ -11,6 +11,7 @@ import type { CommandId } from '../../app/commands';
 import type { TextLook } from '../../app/commands/format';
 import type { MarkdownBlockKind } from '../../core/markdown/block-kinds';
 import type { SheetFontId } from '../../app/sheet-font';
+import type { RowSpacing } from '../../app/table-view';
 
 export interface MenuItemDef {
   /**
@@ -68,6 +69,10 @@ export interface MenuChecks {
   toolbar: () => boolean;
   /** Whether sheet tabs are listed down the left side (View menu). */
   sheetTabsVertical: () => boolean;
+  /** Whether the row that names the columns of a CSV looks like a heading (View > Grid Look). */
+  headingRow: () => boolean;
+  /** How far apart the rows of a CSV are (View > Grid Look). */
+  rowSpacing: () => RowSpacing;
   /** Whether every other grid row is tinted (View > Banded Rows). */
   bandedRows: () => boolean;
   /** Whether lines are drawn between data cells (View > Gridlines). */

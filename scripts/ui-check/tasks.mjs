@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Task measurements: performs the UI plan's twelve representative tasks, and
-// three of handing over a CSV file, in the built app (./tasks-list.mjs), counts
+// five of handing over a CSV file, in the built app (./tasks-list.mjs), counts
 // the steps a person takes, estimates how long a person needs, times the app's
 // response to each step, and checks that the task really got done.
 //

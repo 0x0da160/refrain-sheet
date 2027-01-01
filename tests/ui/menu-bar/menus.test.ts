@@ -97,14 +97,13 @@ describe('menus by what they act on (design system D-54)', () => {
     }
   });
 
-  it('File holds the whole file: new, open, save, export, this file, print, settings, close', () => {
+  it('File holds the whole file: new, open, save, check, export, this file, print, settings, close', () => {
     expect(outline(menu('menu.file', everything()))).toEqual([
-      'file.new',
-      'file.newCsv',
-      '▸ menu.file.newOther',
+      '▸ menu.file.newFile',
       'file.open',
       'file.openRecent',
       'file.save',
+      'file.check',
       '▸ menu.file.export',
       '▸ menu.file.document',
       'file.print',
@@ -112,7 +111,9 @@ describe('menus by what they act on (design system D-54)', () => {
       'app.settings',
       'file.closeTab',
     ]);
-    expect(commandsIn(submenuOf(menu('menu.file').items, 'menu.file.newOther'))).toEqual([
+    expect(commandsIn(submenuOf(menu('menu.file').items, 'menu.file.newFile'))).toEqual([
+      'file.new',
+      'file.newCsv',
       'file.newTsv',
       'file.newJsonl',
       'file.newMarkdown',
@@ -120,6 +121,7 @@ describe('menus by what they act on (design system D-54)', () => {
       'file.newYaml',
       'file.newText',
       'file.joinCsv',
+      'file.importJsonTable',
     ]);
     expect(commandsIn(submenuOf(menu('menu.file').items, 'menu.file.export'))).toEqual([
       'file.saveOptions',
@@ -258,13 +260,16 @@ describe('menus by what they act on (design system D-54)', () => {
       'sheet.openGroups',
     ]);
     expect(commandsIn(submenuOf(view, 'menu.view.gridLook'))).toEqual([
+      'view.headingRow',
       'view.bandedRows',
       'view.gridlines',
       'view.zeros',
       'view.highlightRow',
       'view.highlightCol',
       'view.typeColors',
-      'view.background',
+      'view.rowSpacing.narrow',
+      'view.rowSpacing.regular',
+      'view.rowSpacing.wide',
       'view.removeBackground',
     ]);
     expect(commandsIn(submenuOf(view, 'menu.view.bars'))).toEqual([
@@ -359,20 +364,20 @@ describe('menus by what they act on (design system D-54)', () => {
     ]);
   });
 
-  it('Data holds sorting, filtering, cleaning up values, checking, pivot tables, queries and comparing', () => {
+  it('Data holds sorting, filtering, the column list, cleaning up values, checking, pivot tables, queries and comparing', () => {
     expect(outline(menu('menu.data'))).toEqual([
       'sheet.sort',
       'sheet.sortClear',
       'sheet.filter',
       'sheet.filterClear',
       'sheet.headerFilter',
+      'data.columns',
       '▸ menu.data.cleanUp',
       '▸ menu.data.validationGroup',
       'data.pivotTable',
       'data.runSqlQuery',
       'data.compareDiff',
       'sheet.recalculate',
-      'file.importJsonTable',
     ]);
     const data = menu('menu.data').items;
     expect(commandsIn(submenuOf(data, 'menu.data.cleanUp'))).toEqual([
@@ -416,12 +421,10 @@ describe('menus by what they act on (design system D-54)', () => {
     ]);
     expect(commandsIn(submenuOf(menu('menu.sheet').items, 'menu.sheet.newSheet'))).toEqual([
       'worksheet.add',
-      'worksheet.addPaper',
       'worksheet.addMarkdown',
       'worksheet.addJson',
       'worksheet.addYaml',
       'worksheet.addText',
-      'worksheet.addCsv',
       'worksheet.addFromCsv',
     ]);
   });
@@ -444,12 +447,7 @@ describe('menus by what they act on (design system D-54)', () => {
     expect(commandsIn(submenuOf(menu('menu.help').items, 'menu.help.samples'))).toEqual([
       'help.sampleSales',
       'help.sampleRegulars',
-      'help.sampleStock',
-      'help.sampleDiary',
       'help.sampleNotes',
-      'help.sampleBooks',
-      'help.sampleRecipe',
-      'help.sampleNotice',
     ]);
   });
 

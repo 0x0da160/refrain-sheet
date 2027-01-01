@@ -46,6 +46,10 @@ export function isDelimitedFile(doc: MaybeDocument): doc is LosslessDocument {
   return isCsv(doc) && doc.jsonl === null;
 }
 
+/** Whether `doc` holds a table: a CSV document, or a workbook with a worksheet of cells. */
+export const hasTable = (doc: EditorDocument): boolean =>
+  isCsv(doc) || doc.sheets.some(({ kind }) => kind === 'grid');
+
 /**
  * What the current sort and filter belong to: the active worksheet of a
  * workbook, or the CSV document itself. A dialog that stays open compares

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 // The task measurements (scripts/ui-check/tasks.mjs) compare runs of the UI
-// plan's twelve tasks and the three of handing over a CSV file, so their
+// plan's twelve tasks and the five of handing over a CSV file, so their
 // counting rules and the keystroke-level model estimate must stay fixed and
 // explainable.
 import { describe, expect, it } from 'vitest';
@@ -14,9 +14,9 @@ import {
 } from '../../scripts/ui-check/tasks-model.mjs';
 
 describe('the tasks', () => {
-  it('are fifteen, with unique ids, and one of them on a phone', () => {
-    expect(TASKS).toHaveLength(15);
-    expect(new Set(TASKS.map((task) => task.id)).size).toBe(15);
+  it('are seventeen, with unique ids, and one of them on a phone', () => {
+    expect(TASKS).toHaveLength(17);
+    expect(new Set(TASKS.map((task) => task.id)).size).toBe(17);
     expect(TASKS.filter((task) => task.size === 'phone').map((task) => task.id)).toEqual(['phone-edit-save']);
   });
 });

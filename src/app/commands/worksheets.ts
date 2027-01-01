@@ -6,8 +6,7 @@ import { isValidSheetName, MAX_SHEET_NAME_LENGTH } from '../../core/formula';
 import { showsSheet } from '../../core/workbook/chart/follow';
 import { MAX_WORKSHEETS, type RsfDocument } from '../../core/rsf/document';
 import { forEachIndexSliced } from '../../core/scheduler';
-import type { Worksheet } from '../../core/workbook/worksheet';
-import { sheetKindOf, type AddSheetKind } from '../../core/workbook/grid-paper';
+import type { Worksheet, WorksheetKind } from '../../core/workbook/worksheet';
 import type { AppState, Tab } from '../state';
 import { isMinimalEdition } from '../edition';
 import { t } from '../i18n';
@@ -105,36 +104,24 @@ export class WorksheetCommands {
    * two Markdown sheets already named "Notes1"/"Notes2") and de-duplicated
    * workbook-wide via `uniqueSheetName`.
    */
-  private suggestNameForKind(doc: RsfDocument, kind: AddSheetKind): string {
-    if (kind === 'csv') {
-      // Not a kind of its own: the first CSV<n> name no sheet has yet.
-      let n = 1;
-      while (doc.sheetByName(t('sheet.defaultCsvName', { n }))) {
-        n += 1;
-      }
-      return doc.uniqueSheetName(t('sheet.defaultCsvName', { n }));
-    }
-    const n = doc.sheets.filter((s) => sheetKindOf(s) === kind).length + 1;
+  private suggestNameForKind(doc: RsfDocument, kind: WorksheetKind): string {
+    const n = doc.sheets.filter((s) => s.kind === kind).length + 1;
     const key =
-      kind === 'paper'
-        ? 'sheet.defaultPaperName'
-        : kind === 'markdown'
-          ? 'sheet.defaultMarkdownName'
-          : kind === 'json'
-            ? 'sheet.defaultJsonName'
-            : kind === 'yaml'
-              ? 'sheet.defaultYamlName'
-              : kind === 'text'
-                ? 'sheet.defaultTextName'
-                : 'sheet.defaultName';
+      kind === 'markdown'
+        ? 'sheet.defaultMarkdownName'
+        : kind === 'json'
+          ? 'sheet.defaultJsonName'
+          : kind === 'yaml'
+            ? 'sheet.defaultYamlName'
+            : kind === 'text'
+              ? 'sheet.defaultTextName'
+              : 'sheet.defaultName';
     return doc.uniqueSheetName(t(key, { n }));
   }
 
   /** Add a new worksheet of `kind`, mirroring each kind-specific `add*Sheet` method on `AppState`. */
-  private addSheetOfKind(tab: Tab, kind: AddSheetKind, name: string): Worksheet | null {
+  private addSheetOfKind(tab: Tab, kind: WorksheetKind, name: string): Worksheet | null {
     switch (kind) {
-      case 'paper':
-        return this.state.addPaperSheet(tab, name);
       case 'markdown':
         return this.state.addMarkdownSheet(tab, name);
       case 'json':
@@ -143,7 +130,6 @@ export class WorksheetCommands {
         return this.state.addYamlSheet(tab, name);
       case 'text':
         return this.state.addTextSheet(tab, name);
-      case 'csv':
       case 'grid':
         return this.state.addSheet(tab, name);
     }
@@ -164,7 +150,7 @@ export class WorksheetCommands {
     if (!isWorkbook(doc) || !this.canAddWorksheet(doc)) {
       return;
     }
-    const initialKind: AddSheetKind = 'grid';
+    const initialKind: WorksheetKind = 'grid';
     const suggested = this.suggestNameForKind(doc, initialKind);
     const result = await this.ui.promptSheetName(
       'add',
@@ -222,30 +208,13 @@ export class WorksheetCommands {
   }
 
   /**
-   * Add a new, blank sheet of cells for CSV data after the active one (named
-   * CSV1, CSV2, …) and activate it: the same ordinary sheet Add from CSV
-   * File… fills from a file. An RSF file has no separate CSV sheet kind.
-   */
-  async addCsvWorksheet(tab: Tab): Promise<void> {
-    return this.addSingleKindWorksheet(tab, 'csv');
-  }
-
-  /**
-   * Add a new, empty grid-paper sheet (squares for forms, mock-ups and
-   * wireframes: see `grid-paper.ts`) after the active one and activate it.
-   */
-  async addPaperWorksheet(tab: Tab): Promise<void> {
-    return this.addSingleKindWorksheet(tab, 'paper');
-  }
-
-  /**
    * Shared body of `addMarkdownWorksheet`/`addJsonWorksheet`/
    * `addYamlWorksheet`/`addTextWorksheet` — each is a fixed-kind shortcut
    * that skips the kind picker `addWorksheet` (the generic `worksheet.add`
    * command) shows, since the kind is already implied by which command was
    * invoked.
    */
-  private async addSingleKindWorksheet(tab: Tab, kind: Exclude<AddSheetKind, 'grid'>): Promise<void> {
+  private async addSingleKindWorksheet(tab: Tab, kind: Exclude<WorksheetKind, 'grid'>): Promise<void> {
     const doc = tab.doc;
     if (!isWorkbook(doc) || !this.canAddWorksheet(doc)) {
       return;
@@ -478,7 +447,7 @@ export class WorksheetCommands {
    * that can be done, or a spreadsheet, which a CSV file is converted to once
    * the user agrees. Null when nothing is to be done.
    *
-   * A still-unsaved CSV tab created by `File > New CSV` (`tab.neverSaved`)
+   * A still-unsaved CSV tab created by `File > New > CSV` (`tab.neverSaved`)
    * changes its CSV document directly, skipping the conversion prompt
    * entirely: there is no on-disk byte layout to protect yet (#479). Any
    * other CSV file is changed directly too, and keeps every other byte

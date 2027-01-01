@@ -1,17 +1,17 @@
 // SPDX-License-Identifier: MIT
 /**
  * What the window shows while files are dragged over it: where to drop them to
- * open them, and where to compare two files. The overlay lets the pointer
- * through, so the place under it is worked out from its position.
+ * open them, to check one before sending it, and to compare two. The overlay
+ * lets the pointer through, so the place under it is worked out from its position.
  */
-import { Files, FolderOpen, GitCompare, type IconNode } from 'lucide';
+import { Files, FolderOpen, GitCompare, ShieldCheck, type IconNode } from 'lucide';
 import { isCommandAvailable } from '../../app/edition';
 import { t } from '../../app/i18n';
 import { clearChildren, el } from '../dom';
 import { createIcon } from '../icon';
 
-/** `compareWith`: with the file in front. */
-export type DropChoice = 'open' | 'compare' | 'compareWith';
+/** `check`: open it, then list what is worth a look in it. `compareWith`: with the file in front. */
+export type DropChoice = 'open' | 'check' | 'compare' | 'compareWith';
 
 interface Zone {
   choice: DropChoice;
@@ -35,7 +35,12 @@ function zonesFor(count: number | null, openFile: string | null): Zone[] {
     return [open('drop.open')];
   }
   if (count === 1) {
-    if (openFile === null) return [open('drop.open')];
+    if (openFile === null) {
+      return [
+        open('drop.open'),
+        { choice: 'check', icon: ShieldCheck, title: t('drop.check'), note: t('drop.check.note') },
+      ];
+    }
     const note = t('drop.compareWith.note', { name: openFile });
     return [
       open('drop.open'),

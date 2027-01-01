@@ -252,6 +252,7 @@ describe('the column menu counts, search and Reapply', () => {
     selected: null,
     hasConditions: false,
     hasColumnFilter: false,
+    hasFilter: true,
     sorted: null,
     ...overrides,
   });

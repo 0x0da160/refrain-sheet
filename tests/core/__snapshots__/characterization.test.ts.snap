@@ -536,6 +536,7 @@ exports[`core export surface > keeps every core module exporting the same names 
   ],
   "validation": [
     "VALIDATION_DISPLAY_LIMIT",
+    "isReadingUncertain",
     "validateDocument",
   ],
   "worksheet": [

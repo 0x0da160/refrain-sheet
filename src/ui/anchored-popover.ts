@@ -11,8 +11,8 @@
  * shortcut or Search Actions finds none, and {@link popoverPlacement} opens the
  * same popover under the active cell instead (design system D-53).
  *
- * Closes on Escape, a pointer press outside it, a scroll outside it, or a
- * window resize. Window blur does not close it, so the browser's own color
+ * Closes on Escape, a pointer press outside it, a scroll outside it (unless it
+ * {@link openAnchoredPopover stays}), or a window resize. Window blur does not close it, so the browser's own color
  * chooser can be used from inside it.
  */
 import { el, focusOnOpen } from './dom';
@@ -103,6 +103,8 @@ export function openAnchoredPopover(options: {
   surface?: 'card' | 'list';
   /** Where to put it: inside a modal dialog it must join the dialog's layer. Default: the page body. */
   container?: HTMLElement;
+  /** Whether it stays when something else scrolls: what is chosen in it moves the sheet, and it is not placed by a cell. */
+  staysOnScroll?: boolean;
   build: (root: HTMLElement, close: () => void) => void;
 }): Promise<void> {
   closeAnchoredPopover();
@@ -154,7 +156,9 @@ export function openAnchoredPopover(options: {
       }
     };
     on(document, 'pointerdown', outside);
-    on(document, 'scroll', outside);
+    if (!options.staysOnScroll) {
+      on(document, 'scroll', outside);
+    }
     on(window, 'resize', close);
     options.build(root, close);
     (options.container ?? document.body).append(root);

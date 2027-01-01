@@ -39,7 +39,7 @@ type ToPng = NonNullable<XlsxExportOptions['toPng']>;
  * and converting a CSV document to the RSF spreadsheet format.
  */
 export class FileIoCommands {
-  /** File > New, New CSV, New TSV, New JSONL and New Markdown / JSON / YAML, and the samples. */
+  /** File > New, and the samples. */
   readonly creating: NewDocuments;
   /** Opening files: picked, dropped, recent, reopened, and every supported format. */
   readonly opening: FileOpening;
@@ -166,7 +166,7 @@ export class FileIoCommands {
       return 'stopped';
     }
 
-    // A table in no file (File > New CSV) opens the Save dialog here on its first save, so
+    // A table in no file (File > New > CSV) opens the Save dialog here on its first save, so
     // this stays before any await that is not the user's click.
     const kind = tableFormatOf(tab) ?? 'csv';
     const target = needsFile(tab) ? await saveTarget(tab, kind) : { handle: tab.handle, kind };

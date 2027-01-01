@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: MIT
 // @vitest-environment jsdom
 /**
- * Grid-paper sheets: adding one, the file key, empty squares, the square
- * grid, objects placed and dragged on squares, and printing.
+ * Grid-paper sheets, which a file may have and the app makes none of: the file
+ * key, empty squares, the square grid, objects placed and dragged on squares,
+ * and printing.
  */
 import { describe, expect, it, vi } from 'vitest';
 import { AppState, type Tab } from '../../../src/app/state';
@@ -22,11 +23,7 @@ function setup() {
   let grid: Grid | null = null;
   const ui = new Proxy({} as UiPort, {
     get: (_target, key) =>
-      key === 'promptSheetName'
-        ? vi.fn(async () => ({ name: 'Paper1', kind: 'paper' }))
-        : key === 'pinnedRowCount'
-          ? (tab: Tab) => grid?.pinnedRowCount(tab) ?? 0
-          : vi.fn(async () => null),
+      key === 'pinnedRowCount' ? (tab: Tab) => grid?.pinnedRowCount(tab) ?? 0 : vi.fn(async () => null),
   });
   const commands = new Commands(state, ui, document);
   grid = new Grid(state, commands);
@@ -34,32 +31,29 @@ function setup() {
   Object.defineProperty(grid.element, 'clientWidth', { value: 800, configurable: true });
   document.body.append(grid.element);
   state.subscribe((e) => (e === 'selection' ? grid.refreshSelection() : grid.refresh()));
-  const doc = RsfDocument.empty('t.rsf', 20, 10);
-  doc.markSaved();
+  const read = RsfDocument.fromBytes(
+    rsfFromTree({
+      format: 'refrain-sheet',
+      version: 1,
+      sheets: [
+        { id: 's1', name: 'Sheet1', rows: 20, cols: 10, cells: [] },
+        { id: 's2', name: 'Paper1', rows: 200, cols: 80, cells: [], paper: 20 },
+      ],
+      active: 's2',
+    }),
+    't.rsf',
+  );
+  if (!read.ok) throw new Error(read.error);
+  const doc = read.doc;
   const tab = state.addTab('t.rsf', doc, null);
+  state.setActiveSheet(tab, 's2');
   grid.refresh();
   return { state, grid, commands, tab, doc, announced };
 }
 
-async function withPaper() {
-  const env = setup();
-  await env.commands.run('worksheet.add');
-  env.grid.refresh();
-  return env;
-}
-
 describe('grid paper', () => {
-  it('adds a grid-paper sheet from the Add Sheet dialog, as one undoable step', async () => {
-    const { doc, tab, state } = await withPaper();
-    expect(doc.sheets).toHaveLength(2);
-    const paper = doc.activeSheet;
-    expect([paper.name, paper.paper, paper.rowCount, paper.columnCount]).toEqual(['Paper1', 20, 200, 80]);
-    state.undo(tab);
-    expect(doc.sheets).toHaveLength(1);
-  });
-
-  it('keeps the square size in the file, and refuses a bad one', async () => {
-    const { doc } = await withPaper();
+  it('keeps the square size in the file, and refuses a bad one', () => {
+    const { doc } = setup();
     const tree = rsfTree(doc.toBytes());
     expect(tree.sheets[1].paper).toBe(20);
     const reread = RsfDocument.fromBytes(doc.toBytes(), 't.rsf');
@@ -78,15 +72,15 @@ describe('grid paper', () => {
     }
   });
 
-  it('keeps its squares empty and says where text goes', async () => {
-    const { state, tab, doc, announced } = await withPaper();
+  it('keeps its squares empty and says where text goes', () => {
+    const { state, tab, doc, announced } = setup();
     expect(state.editCell(tab, 0, 0, 'x')).toBe(false);
     expect(doc.activeSheet.getValue(0, 0)).toBe('');
     expect(announced[announced.length - 1]).toContain('Text Box');
   });
 
-  it('draws every row and column one square wide, and ordinary sheets as before', async () => {
-    const { grid, tab, doc, state } = await withPaper();
+  it('draws every row and column one square wide, and ordinary sheets as before', () => {
+    const { grid, tab, doc, state } = setup();
     expect(grid.objectPosition(tab, box('a', 3, 2))).toEqual({ x: 60, y: 40 });
     state.setActiveSheet(tab, doc.sheets[0].id);
     grid.refresh();
@@ -94,7 +88,7 @@ describe('grid paper', () => {
   });
 
   it('puts a new text box over the selected squares, and other shapes on whole squares', async () => {
-    const { commands, doc, tab, state } = await withPaper();
+    const { commands, doc, tab, state } = setup();
     state.setSelection(tab, { row: 1, col: 2 }, { row: 2, col: 6 });
     await commands.run('insert.textBox');
     expect(pick(doc.objects[0])).toEqual({ row: 1, col: 2, dx: 0, dy: 0, width: 100, height: 40 });
@@ -103,8 +97,8 @@ describe('grid paper', () => {
     expect(pick(doc.objects[1])).toEqual({ row: 5, col: 0, dx: 0, dy: 0, width: 100, height: 80 });
   });
 
-  it('moves a dragged object from square to square', async () => {
-    const { grid, doc } = await withPaper();
+  it('moves a dragged object from square to square', () => {
+    const { grid, doc } = setup();
     doc.setObjectsOn(undefined, [box('a', 0, 0)]);
     grid.refresh();
     const node = grid.element.querySelector<HTMLElement>('[data-object-id="a"]')!;
@@ -114,8 +108,8 @@ describe('grid paper', () => {
     expect(pick(doc.objects[0])).toMatchObject({ row: 3, col: 1, dx: 0, dy: 0 });
   });
 
-  it('prints squares of the same size', async () => {
-    const { state, tab, doc } = await withPaper();
+  it('prints squares of the same size', () => {
+    const { state, tab, doc } = setup();
     doc.setObjectsOn(undefined, [box('a', 1, 1)]);
     let widths: string[] = [];
     let height = '';

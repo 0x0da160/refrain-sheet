@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /**
- * Check sheet files (`src/core/csv/check.ts`) for Data > Validation > Check
+ * Check sheet files (`src/core/csv/check.ts`) for Data > Check Values > Check
  * Import…: the user picks a `.check.json` file, which is read as untrusted
  * data and either gives a check sheet or a sentence saying why it was not
  * read (nothing from the file runs), or saves a check sheet as one.

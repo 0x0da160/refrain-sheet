@@ -8,7 +8,13 @@
  */
 import { Maximize2, PanelBottom, PanelLeft, PanelRight, PanelTop, X, type IconNode } from 'lucide';
 import { isPhonePortrait, isTouchPortrait } from '../../app/phone-layout';
-import { bottomChromeInset, topChromeInset } from './dock-chrome';
+import {
+  bottomChromeInset,
+  releaseAppEdge,
+  reserveAppEdge,
+  topChromeInset,
+  type SidePanelPosition,
+} from './dock-chrome';
 import { isSamePress, noteOpening } from './same-press';
 import { ContextMenu, type ContextMenuEntry } from '../context-menu';
 import { el, focusOnOpen } from '../dom';
@@ -18,8 +24,6 @@ import { visualViewportRect } from '../popup';
 import { updateShellLayout } from '../shell/tab-row-fit';
 import { t } from '../../app/i18n';
 import { iconButton, nameIconButton, oneAtATime, setButtonIcon } from '../components/button';
-
-type SidePanelPosition = 'top' | 'right' | 'bottom' | 'left';
 
 const SIDE_PANEL_POSITIONS: readonly SidePanelPosition[] = ['left', 'top', 'bottom', 'right'];
 const SIDE_PANEL_POSITION_ICON: Record<SidePanelPosition, typeof PanelTop> = {
@@ -132,6 +136,8 @@ let dockedSize = DEFAULT_SIDE_PANEL_SIZE;
 /** Re-syncs a panel's "Panel position" button with the shared dock state. */
 const headerRefreshers = new WeakMap<HTMLElement, () => void>();
 let relayoutOnResize = false;
+/** Whether every open panel is folded to its title bar, off the place in the sheet one of them has shown (D-115). */
+let isSteppedAside = false;
 
 /** Drops panels removed from the page without being released (never `keep`, the one being docked or released). */
 function pruneDetachedSidePanels(keep: HTMLElement): void {
@@ -189,9 +195,10 @@ function placeDocked(panel: HTMLElement, position: SidePanelPosition, size: numb
  */
 function stackSidePanels(position: SidePanelPosition, size: number): void {
   const expanded = expandedSidePanel ?? openSidePanels[openSidePanels.length - 1];
-  const collapsed = openSidePanels.filter((p) => p !== expanded);
-  const order =
-    position === 'top'
+  const collapsed = openSidePanels.filter((p) => isSteppedAside || p !== expanded);
+  const order = isSteppedAside
+    ? collapsed
+    : position === 'top'
       ? [...collapsed, expanded]
       : position === 'bottom'
         ? [expanded, ...collapsed]
@@ -204,7 +211,7 @@ function stackSidePanels(position: SidePanelPosition, size: number): void {
   const collapsedTotal = collapsed.reduce((sum, p) => sum + collapsedHeight(p), 0);
   let y = start;
   for (const panel of order) {
-    const height = panel === expanded ? Math.max(0, total - collapsedTotal) : collapsedHeight(panel);
+    const height = collapsed.includes(panel) ? collapsedHeight(panel) : Math.max(0, total - collapsedTotal);
     panel.style.top = `${y}px`;
     panel.style.bottom = '';
     panel.style.height = `${height}px`;
@@ -214,9 +221,9 @@ function stackSidePanels(position: SidePanelPosition, size: number): void {
 
 /** Marks which panels are collapsed and wires their title bars to expand them. */
 function syncAccordionState(): void {
-  const stacked = openSidePanels.length > 1;
+  const stacked = openSidePanels.length > 1 || isSteppedAside;
   for (const panel of openSidePanels) {
-    const collapsed = stacked && panel !== expandedSidePanel;
+    const collapsed = isSteppedAside || (stacked && panel !== expandedSidePanel);
     panel.classList.toggle('collapsed', collapsed);
     const title = panel.querySelector<HTMLElement>(':scope > .side-panel-title');
     if (!title) {
@@ -252,10 +259,16 @@ function syncAccordionState(): void {
   }
 }
 
+/** What the dock takes of the window now: its size, or the title bars alone. */
+const shownSize = (): number =>
+  isSteppedAside ? openSidePanels.reduce((sum, panel) => sum + collapsedHeight(panel), 0) : dockedSize;
+
 /** Lays out every open panel in the dock and reserves its space. */
-function layoutSidePanels(position: SidePanelPosition, size: number): void {
+function layoutSidePanels(position: SidePanelPosition, fullSize: number): void {
   dockedPosition = position;
-  dockedSize = size;
+  dockedSize = fullSize;
+  syncAccordionState();
+  const size = shownSize();
   // Reserve (and release the previous dock's) space first: a left/right
   // reservation narrows the app, which can move the document tabs out of the
   // menu bar's row or back (#596), so the top inset below must be measured
@@ -279,7 +292,6 @@ function layoutSidePanels(position: SidePanelPosition, size: number): void {
   for (const panel of openSidePanels) {
     placeDocked(panel, position, size);
   }
-  syncAccordionState();
   if (openSidePanels.length > 1) {
     stackSidePanels(position, size);
   }
@@ -294,7 +306,7 @@ function layoutSidePanels(position: SidePanelPosition, size: number): void {
       }
       // A stack is placed in pixels, so it follows the window's height.
       if (openSidePanels.length > 1) {
-        stackSidePanels(dockedPosition, dockedSize);
+        stackSidePanels(dockedPosition, shownSize());
       }
     });
   }
@@ -319,13 +331,31 @@ function redockForOrientation(): boolean {
   if (position === dockedPosition) {
     return false;
   }
+  isSteppedAside = false;
   layoutSidePanels(position, size);
   return true;
+}
+
+/**
+ * Called before a place in the sheet is shown by one of the panels. On a
+ * phone, where a panel leaves nothing of the sheet to see, they all fold to
+ * their title bars, and a press on one brings it back as it was (design
+ * system D-115). A maximized panel goes back to its own size.
+ */
+export function uncoverSheet(): void {
+  if (openSidePanels.length === 0 || !sidePanelFillsScreen()) {
+    return;
+  }
+  sidePanelMaximized = false;
+  isSteppedAside = isPhonePortrait();
+  const { position, size } = currentSidePanelPlacement();
+  layoutSidePanels(position, size);
 }
 
 /** Expands `panel` within the stack, collapsing the others to their title bars. */
 function expandSidePanel(panel: HTMLElement): void {
   expandedSidePanel = panel;
+  isSteppedAside = false;
   layoutSidePanels(dockedPosition, dockedSize);
   const target = panel.querySelector<HTMLElement>('[data-autofocus]');
   if (target) {
@@ -353,6 +383,7 @@ function applySidePanelPosition(panel: HTMLElement, position: SidePanelPosition,
     openSidePanels.push(panel);
   }
   expandedSidePanel = panel;
+  isSteppedAside = false;
   layoutSidePanels(position, size);
 }
 
@@ -370,6 +401,7 @@ function releaseSidePanel(panel: HTMLElement): void {
   panel.classList.remove('collapsed');
   if (openSidePanels.length === 0) {
     expandedSidePanel = null;
+    isSteppedAside = false;
     clearAppEdgeReservation();
     return;
   }
@@ -410,53 +442,9 @@ export function setDockedPanelShown(panel: HTMLElement, shown: boolean): void {
   }
 }
 
-/**
- * Reserves `size` pixels along `position`'s edge so the docked side panel
- * shares the screen with the sheet as a genuine split view instead of
- * floating over it and hiding whatever is underneath (#396). A left/right
- * reservation pads `#app` itself (`box-sizing: border-box`, filling the
- * viewport — see `styles.css`), narrowing the menu bar and status bar along
- * with everything else, exactly as before. A top/bottom reservation instead
- * pads `#app-content` — the flex column between the two tab strips (book
- * tabs above, worksheet tabs below) — so a top dock lands below the book tab
- * strip and a bottom dock lands above the worksheet tab strip, rather than
- * covering either one (#399/#541). Cleared by `clearAppEdgeReservation` when
- * the last side panel closes. A no-op outside a full app shell (e.g. a unit test that
- * never mounts it).
- */
-function reserveAppEdge(position: SidePanelPosition, size: number): void {
-  const app = document.getElementById('app');
-  if (app) {
-    app.style.paddingLeft = position === 'left' ? `${size}px` : '';
-    app.style.paddingRight = position === 'right' ? `${size}px` : '';
-  }
-  const appContent = document.getElementById('app-content');
-  if (appContent) {
-    appContent.style.paddingTop = position === 'top' ? `${size}px` : '';
-    appContent.style.paddingBottom = position === 'bottom' ? `${size}px` : '';
-  }
-  // A worksheet strip standing beside the grid (View > Sheet Tabs on the
-  // Left) spans the same height as `#app-content`, so it takes the same
-  // inset through these properties (sheet-bar.css) instead of sliding under
-  // the panel.
-  app?.style.setProperty('--dock-inset-top', position === 'top' ? `${size}px` : '0px');
-  app?.style.setProperty('--dock-inset-bottom', position === 'bottom' ? `${size}px` : '0px');
-}
-
 /** Releases the space `reserveAppEdge` reserved, once the last panel closes. */
 function clearAppEdgeReservation(): void {
-  const app = document.getElementById('app');
-  if (app) {
-    app.style.paddingLeft = '';
-    app.style.paddingRight = '';
-  }
-  const appContent = document.getElementById('app-content');
-  if (appContent) {
-    appContent.style.paddingTop = '';
-    appContent.style.paddingBottom = '';
-  }
-  app?.style.removeProperty('--dock-inset-top');
-  app?.style.removeProperty('--dock-inset-bottom');
+  releaseAppEdge();
   // Nothing is placed against the released space, so the tab row needs no
   // synchronous measuring: `installShellLayout`'s observer sees the app
   // widen and re-fits it before the next paint. Until that frame the

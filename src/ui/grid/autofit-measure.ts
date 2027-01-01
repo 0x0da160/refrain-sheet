@@ -8,6 +8,7 @@ import { t } from '../../app/i18n';
 import { LARGE_OP_CELLS } from '../../app/commands';
 import { columnLabel } from '../../core/formula';
 import type { Tab } from '../../app/state';
+import { shownHeading } from '../../app/state/heading-row';
 import { mergesOf } from '../../app/state/merged-cells';
 import { shownValue } from '../../app/state/shown-look';
 import {
@@ -90,7 +91,9 @@ export function measureAutoFitColumns({
       const beside = besideText(style, measurer.size(style), zoom);
       return measurer.for(style).surelyFits?.(text, width - beside) ?? false;
     };
-    const filter = doc.filter?.headerRow ? doc.filter : null;
+    // The row whose cells have a button to the menu of their column, of an active filter or without one.
+    const { filter } = doc;
+    const headings = filter ? (filter.headerRow ? filter.top : null) : (shownHeading(doc)?.row ?? null);
     const headingChrome = filterHeadingChrome(canvas, measurer, zoom);
     // Text in cells merged over several columns says nothing about the width of one.
     const merges = mergesOf(tab);
@@ -113,9 +116,9 @@ export function measureAutoFitColumns({
         cellChrome,
         headerChrome: cellChrome + 10, // the header also holds the resize handle
         sampleBudget: AUTOFIT_SAMPLE_BUDGET,
-        // A heading of the filter's header row keeps room for its button, so a fit never hides it.
-        ...(filter && col >= filter.left && col <= filter.right
-          ? { roomyRow: { row: filter.top, chrome: headingChrome } }
+        // A heading keeps room for its button, so a fit never hides it.
+        ...(headings !== null && (!filter || (col >= filter.left && col <= filter.right))
+          ? { roomyRow: { row: headings, chrome: headingChrome } }
           : {}),
       };
     };
@@ -166,7 +169,7 @@ const PADDING_BY_BUTTON = 26;
 
 /** How much more room than another a header-row cell of an active filter keeps on its right, for the button. */
 function filterButtonRoom(canvas: HTMLElement, zoom: number): number {
-  const rendered = canvas.querySelector<HTMLElement>('.vcell.has-filter-button');
+  const rendered = canvas.querySelector<HTMLElement>('.vcell.has-filter-button:not(.button-at-start)');
   const room = Number.parseFloat(rendered ? getComputedStyle(rendered).paddingRight : '');
   return (Number.isFinite(room) ? room : PADDING_BY_BUTTON * zoom) - PADDING * zoom;
 }

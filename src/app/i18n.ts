@@ -88,7 +88,7 @@ export function stripMarks(text: string): string {
 /**
  * The suffix of a key's phone variant. A text that tells the reader to press
  * a key combination (`Ctrl+Z`) has a `<key>.phone` variant that names the
- * on-screen button instead (下のバーの「元に戻す」), since a phone has no
+ * on-screen button instead (ツールバーの「元に戻す」), since a phone has no
  * such keys, and a text that would break in the middle of a word on a phone
  * has a shorter one; at a phone's width, where the bottom action bar is
  * (design system D-56), it is used in place of the key.

@@ -1,7 +1,7 @@
 ---
 type: ui-concept
 title: Theming and the visual system
-description: System/Light/Dark/Hybrid themes, live prefers-color-scheme tracking, the Markdown display themes and their editor, the width of a Markdown document's text and tables, spreadsheet font choice, vertical text centering, the automatic alignment of numbers and dates, and conditional row-height wrapping.
+description: System/Light/Dark/Hybrid themes, live prefers-color-scheme tracking, the Markdown display themes, the width of a Markdown document's text and tables, spreadsheet font choice, vertical text centering, the automatic alignment of numbers and dates, and conditional row-height wrapping.
 sources:
   - resource: ../../src/app/theme.ts
   - resource: ../../CHANGELOG.md
@@ -18,7 +18,6 @@ sources:
   - resource: ../../src/core/markdown/table-columns.ts
   - resource: ../../src/ui/markdown/table-layout.ts
   - resource: ../../src/ui/markdown/width-handles.ts
-  - resource: ../../src/ui/dialogs/markdown-theme-editor.ts
 status: stable
 generated:
   by: claude-code/claude-sonnet-5
@@ -116,7 +115,8 @@ their keys in `localStorage` are removed at start-up.
   `--shadow-raise`, `--shadow-float`, `--shadow-modal`,
   `--shadow-frozen-below`, `--shadow-frozen-after`. A new part uses these
   names, so it fits every theme.
-- **One thing sets a surface off.** The bars are one paper-coloured surface
+- **One thing sets a surface off.** The bars are one quiet gray surface, the
+  ground outside the table with them (D-109),
   with two rules across the window (above and below the sheet); a panel has
   one hairline; menus, small windows and dialogs have a three-layer shadow
   and no outline; the frozen rows and columns cast a shadow; a selected range
@@ -300,8 +300,8 @@ since no rule that sets a typeface may set a line height
 
 **Line spacing** (View > Markdown > Line Spacing…, and the toolbar) is a
 reader's choice of Narrow, Standard or Wide on top of whichever theme is
-shown. It is no theme setting: it is kept by itself in this browser's storage,
-stays when the theme changes, and is in no theme file. `markdownLineMeasures`
+shown. It is no theme setting: it is kept by itself in this browser's storage
+and stays when the theme changes. `markdownLineMeasures`
 (`src/core/markdown/theme.ts`) scales the theme's line height (×0.8 or ×1.2,
 never under 1.2) and its gaps (×0.6 or ×1.4), and table cells with them.
 Standard is the theme as it is. Headings and code blocks keep their own line
@@ -350,27 +350,10 @@ and never makes them jump.
   that is never seen, so typing in a long table stays fast.
 - With wrap off (Alt+Z), every cell stays on one line and tables scroll.
 
-**The editor** (View > Markdown > Edit Display Themes…,
-`src/ui/dialogs/markdown-theme-editor.ts`) is a side panel (D-46): each
-change shows in the sheet at once. A built-in theme never changes: the
-first change to one makes a copy ("Standard copy") among the user's own
-themes, which can be renamed, duplicated and deleted. The colours are
-edited for the light and the dark look in turn, and the panel names each
-pair that falls short of its contrast (`lowContrastPairs`). The user's
-themes (up to 50) and the chosen one are kept in this browser's storage
-(`src/app/markdown-theme.ts`); stored data is read back through the same
-validation as a file, so a damaged entry falls back rather than breaking
-the view.
-
-**Theme files.** The editor's Export Theme… saves the chosen theme as JSON
-(`*.mdtheme.json`, `"type": "refrain-sheet.markdown-theme"`, `"version": 1`),
-and its Import Themes… reads one or more such files, adding each as the
-user's own theme and showing the last. A file is untrusted data: it is read
-with `readThemeSettings`, which keeps only known choices, clamps every
-number into its range, accepts only `#rgb`/`#rrggbb` colours and strips
-control characters from the name, and a file over 64 KB or one that is not
-a theme file is refused with a message. Only these checked values reach the
-view's custom properties; the name is shown as text.
+**There is no editor for them.** Until 0.16 the app could make, export and import
+themes of a person's own. That was a side matter for a tool about tables, and the
+five with the line spacing, the text width and the table view are enough, so it was
+taken out. A browser that kept a theme of its own as the chosen one shows Standard.
 
 ## Spreadsheet font
 

@@ -1,14 +1,15 @@
 // SPDX-License-Identifier: MIT
 /**
- * Help ▸ Open a Sample and the home screen's Try a sample: a small document
- * in each file format File > New makes, in the display language. Each is built
- * from the locale text, so nothing is fetched. The workbook is written as rows
- * (`sample.sales.rows`: one line per row, a tab between cells), and every
- * other sample as the very text of its file (`sample.regulars.text`).
+ * Help ▸ Open a Sample and the home screen's Try a sample: one small document
+ * for each kind of work the app is for (a spreadsheet, a CSV file, a text), in
+ * the display language. Each is built from the locale text, so nothing is
+ * fetched. The workbook is written as rows (`sample.sales.rows`: one line per
+ * row, a tab between cells), and the others as the very text of their file
+ * (`sample.regulars.text`).
  *
- * All of them are papers of one made-up café, and refer to each other: the
- * regular who takes no sugar is why the sugar in the stock list is not used up.
- * Change a name, a number or a date in one and look for it in the others.
+ * All of them are papers of one made-up café, and refer to each other: what
+ * each regular always has is on the menu of the sales. Change a name, a number
+ * or a date in one and look for it in the others.
  */
 import { t } from '../i18n';
 import { displayShortcut, isMacPlatform } from '../shortcuts';
@@ -17,12 +18,7 @@ import { displayShortcut, isMacPlatform } from '../shortcuts';
 export const SAMPLE_FORMATS = {
   sales: 'rsf',
   regulars: 'csv',
-  stock: 'tsv',
-  diary: 'jsonl',
   notes: 'markdown',
-  books: 'json',
-  recipe: 'yaml',
-  notice: 'text',
 } as const;
 
 export type SampleKind = keyof typeof SAMPLE_FORMATS;

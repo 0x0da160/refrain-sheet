@@ -10,6 +10,7 @@
  * matches, the user picks the kind (see `FileOpening.choiceFor`). Pure and
  * DOM-free, so the Node tests run it directly.
  */
+import { textFileKindOf } from './text-file';
 import { holdsEncryptedXlsx } from './xlsx/encrypted/file';
 
 /** Every kind a file can be opened as. An `.xlsx` file is only ever opened as a workbook, so it is not one of these. */
@@ -30,6 +31,20 @@ export type OpenAsKind = (typeof OPEN_AS_KINDS)[number];
 /** True when a file's name says it is JSON Lines. */
 export function isJsonlName(name: string): boolean {
   return /\.(jsonl|ndjson)$/i.test(name);
+}
+
+/**
+ * The kind a file opens as from its name alone, or null when the name does not
+ * say (then its content, or the user, decides; see `FileOpening.choiceFor`).
+ */
+export function kindOfName(name: string): Exclude<OpenAsKind, 'jsonTable'> | null {
+  if (/\.(rsf|rcsv)$/i.test(name)) {
+    return 'rsf';
+  }
+  if (/\.(csv|tsv)$/i.test(name)) {
+    return 'csv';
+  }
+  return isJsonlName(name) ? 'jsonl' : textFileKindOf(name);
 }
 
 /** The name of a file that holds one plain table, without its extension. */

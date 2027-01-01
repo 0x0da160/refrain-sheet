@@ -129,6 +129,15 @@ describe('XLSX commands', () => {
     const doc = state.activeTab?.doc as RsfDocument;
     expect(doc.getValue(0, 0)).toBe('5');
     expect(doc.fileFont).toBe('ms-p');
+    // The file keeps what is not shown here, so nothing stands between it and the work on it.
+    expect(report(ui)).toBeUndefined();
+    const [[text, { label, run, applies }]] = vi.mocked(ui.offer).mock.calls;
+    expect([text, label]).toEqual([
+      t('notify.xlsxMissed', { name: 'book.xlsx' }),
+      t('notify.xlsxMissed.show'),
+    ]);
+    expect(applies()).toBe(true);
+    run();
     expect(report(ui)?.rows).toEqual([
       { what: t('xlsxLoss.formulaUnsupported'), count: 1, where: "'集計'!A1" },
       { what: t('xlsxLoss.mergedCells'), count: 1, where: "'集計'!A2" },

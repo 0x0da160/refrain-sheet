@@ -45,8 +45,8 @@ export class CommentsPanel {
     return this.panel.isOpen;
   }
 
-  open(): void {
-    this.panel.open();
+  open(scope?: CellListScope): void {
+    this.panel.open(scope);
   }
 
   close(): void {

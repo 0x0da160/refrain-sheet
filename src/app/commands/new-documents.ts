@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
 /**
- * File > New, New CSV, New TSV, New JSONL and New Markdown / JSON / YAML: blank documents in a
- * new active tab; and Help ▸ Open a Sample, a document with something in it
- * for each file format. A part of `FileIoCommands` (`fileIo.creating`).
+ * File > New: a blank document of each kind in a new active tab; and Help ▸
+ * Open a Sample, a document with something in it. A part of `FileIoCommands`
+ * (`fileIo.creating`).
  */
 import type { DelimiterId } from '../../core/csv/byte-csv-parser';
 import { LosslessDocument } from '../../core/csv/lossless-document';
@@ -40,9 +40,9 @@ const NEW_TABLES: Record<NewTableFormat, { extension: string; delimiter: Delimit
 export class NewDocuments {
   /** Blank-document counter so each File > New tab gets a distinct default name. */
   private newDocCount = 0;
-  /** Blank-document counters for File > New CSV, New TSV and New JSONL, so each tab gets a distinct default name. */
+  /** Blank-document counters for File > New > CSV, TSV and JSONL, so each tab gets a distinct default name. */
   private readonly newTableCounts: Record<NewTableFormat, number> = { csv: 0, tsv: 0, jsonl: 0 };
-  /** Blank-document counters for File > New Markdown / JSON / YAML, one per kind. */
+  /** Blank-document counters for File > New > Markdown / JSON / YAML / Plain Text, one per kind. */
   private readonly newTextDocCounts: Partial<Record<NewTextFileKind, number>> = {};
   /** Counters for Help ▸ Open a Sample, one per sample, so each copy gets a distinct name. */
   private readonly sampleCounts: Partial<Record<SampleKind, number>> = {};
@@ -54,7 +54,7 @@ export class NewDocuments {
   }
 
   /**
-   * File > New: create a blank spreadsheet document in a new active tab. New
+   * File > New > Spreadsheet: create a blank spreadsheet document in a new active tab. New
    * documents are RSF because a blank spreadsheet may gain formulas,
    * structural edits, metadata, and user-defined dimensions that a plain CSV
    * cannot hold. The document starts unsaved (marked dirty) and is saved as
@@ -70,7 +70,7 @@ export class NewDocuments {
   }
 
   /**
-   * File > New CSV: create a blank, byte-preserving CSV document in a new
+   * File > New > CSV: create a blank, byte-preserving CSV document in a new
    * active tab (#396) — the CSV counterpart of `newDocument`'s blank RSF
    * spreadsheet. The starting content is a single blank line (one empty
    * row/column) rather than zero bytes: a genuinely empty (0-row) document
@@ -89,13 +89,13 @@ export class NewDocuments {
     return this.newTable('csv');
   }
 
-  /** File > New TSV: as {@link newCsvDocument}, separated by tabs and saved as `.tsv`. */
+  /** File > New > TSV: as {@link newCsvDocument}, separated by tabs and saved as `.tsv`. */
   newTsvDocument(): Tab {
     return this.newTable('tsv');
   }
 
   /**
-   * File > New JSONL: the same blank table, whose first save writes it as
+   * File > New > JSONL: the same blank table, whose first save writes it as
    * JSON Lines (`buildJsonlExport`), with the keys from row 1. From then on
    * the tab holds that file, as one that was opened (`jsonl.ts`).
    */
@@ -119,14 +119,14 @@ export class NewDocuments {
   }
 
   /**
-   * File > New TSV, JSONL or Text File > Markdown / JSON / YAML / Plain Text (and the
+   * File > New > Markdown / JSON / YAML / Plain Text (and the
    * home screen's buttons):
    * create an empty document of that kind in a new active tab — the same
    * one-worksheet editor a `.md` / `.json` / `.yaml` file opens in. It has
    * no file yet, so the first save opens the Save dialog, where the file is
    * named (a browser without one downloads it), as UTF-8 with LF line
    * endings; the tab then keeps that file and later saves overwrite it.
-   * Like File > New CSV, an untouched new document closes without asking.
+   * Like File > New > CSV, an untouched new document closes without asking.
    */
   newTextDocument(kind: NewTextFileKind): Tab {
     const count = (this.newTextDocCounts[kind] ?? 0) + 1;
@@ -136,9 +136,9 @@ export class NewDocuments {
   }
 
   /**
-   * Help ▸ Open a Sample (and the home screen's Try a sample): the sample of
-   * one file format (`samples.ts`) in a new active tab, ready to change. Like
-   * File > New CSV, it has no file yet and nothing to lose, so an untouched
+   * Help ▸ Open a Sample (and the home screen's Try a sample): the sample
+   * `kind` (`samples.ts`) in a new active tab, ready to change. Like
+   * File > New > CSV, it has no file yet and nothing to lose, so an untouched
    * sample closes without asking, and the first save opens the Save dialog.
    */
   async openSample(kind: SampleKind): Promise<Tab> {
@@ -156,16 +156,11 @@ export class NewDocuments {
         this.state.emit('view');
         return tab;
       }
-      case 'csv':
-      case 'tsv':
-      case 'jsonl': {
+      case 'csv': {
         const { extension, delimiter } = NEW_TABLES[format];
-        const bytes = new TextEncoder().encode(sampleText(kind));
-        const tab = this.tableTab(
-          `${base}${extension}`,
-          format === 'jsonl' ? jsonlTable(bytes) : LosslessDocument.fromBytes(bytes, { delimiter }),
-          kind === 'regulars' ? { wrapCells: true } : {}, // a note of two lines, shown whole
-        );
+        const doc = LosslessDocument.fromBytes(new TextEncoder().encode(sampleText(kind)), { delimiter });
+        // One note has two lines, shown whole.
+        const tab = this.tableTab(`${base}${extension}`, doc, { wrapCells: true });
         await this.core.opening.autoFitOnOpen(tab);
         return tab;
       }
@@ -226,13 +221,4 @@ function styleSales(doc: RsfDocument, used: number): void {
     }
   }
   sheet.setStyle(used - 1, SALES_LOOKS.indexOf('count') + 1, number('percent', 1));
-}
-
-/** The JSON Lines sample as a table. */
-function jsonlTable(bytes: Uint8Array): LosslessDocument {
-  const read = LosslessDocument.fromRecords(bytes, 'jsonl');
-  if (!read.ok) {
-    throw new Error(`the sample JSONL file does not read (${read.problem.kind})`);
-  }
-  return read.doc;
 }

@@ -126,7 +126,8 @@ A grid worksheet with `paper` is a grid-paper sheet, for forms, screen
 mock-ups and wireframes (`src/core/workbook/grid-paper.ts`). The app draws
 every row and column `paper` pixels wide (at 100% zoom), keeps its cells
 empty (text goes in text boxes, which are `objects`), and snaps objects to
-the squares. Its `cells`, `styles` and other grid keys keep their usual
+the squares. The app shows and edits such a sheet but no longer makes new ones.
+Its `cells`, `styles` and other grid keys keep their usual
 meaning. A reader that does not know `paper` ignores it and shows an
 ordinary grid with the same objects, so the key does not raise `version`.
 

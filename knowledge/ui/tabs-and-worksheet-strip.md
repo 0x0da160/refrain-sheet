@@ -137,15 +137,15 @@ results.
 - Closing the **last** tab returns the app to its home screen: under the
   logotype, the version, which opens the release notes (design system D-95),
   and a Getting Started button with a book icon, which opens the guide (design system D-91; the minimal edition, which has no
-  guide, names itself there instead); the recent
-  files first, when there are any (design system D-67; the rest waits up to
-  300ms for them instead of moving down), then an **Open**
-  group (Open File…, Open from Google Drive… in the hosted build, Import
-  JSON as Table… with a `?` that opens its help), a **New** group
-  (Spreadsheet, CSV, Markdown, JSON, YAML, Plain Text — the same kinds as
-  File > New), **Try a sample** under both (one for each of those kinds, its
-  format under its name; CSV and TSV in the minimal edition), and the drop
-  hint (`src/ui/welcome-screen.ts`).
+  guide, names itself there instead); then the **jobs** people come for, each a
+  card with what it does under its name (design system D-112): Open File…, Check
+  Before Sending… (`file.openAndCheck`, which opens a file with its
+  [check](checking-before-sending.md)) and Compare Two Files…, and Open from
+  Google Drive… in the hosted build. Under them come the recent files, when there
+  are any (D-67; what is below waits up to 300ms for them instead of moving down),
+  or else three samples to try (one in the minimal edition), then **New** with
+  the kinds of File > New on one line, and the drop hint
+  (`src/ui/welcome-screen.ts`).
 
 ## Worksheet strip (below the grid)
 

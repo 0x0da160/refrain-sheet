@@ -20,7 +20,8 @@ import { tFormatted, tFormattedParagraph } from '../formatted-text';
 import { formCheck, formField, formGrid, formSection } from './form-layout';
 import { atStart, cellList, dialogButton, helpDetails, openDialog, submitOnEnter } from './shared';
 import { choiceButton } from '../components/choice';
-import { fileIcon, KIND_ICONS } from '../kind-icons';
+import { KIND_ICONS } from '../kind-icons';
+import { fileLists } from './file-list';
 
 /**
  * File I/O and CSV/RSF conversion dialogs: encoding/delimiter reopen,
@@ -606,41 +607,22 @@ export class FileIoDialogs {
       t('dialog.recentFiles.title'),
       null,
       (body, buttons, close) => {
-        // Files on this device and files in Google Drive are listed apart,
-        // each under its own heading; with only one kind, no heading.
+        // Files on this device and files in Google Drive are listed apart.
         const groups = (['device', 'drive'] as const)
-          .map((where) => ({ where, rows: entries.filter((entry) => entry.where === where) }))
-          .filter((group) => group.rows.length > 0);
-        const lists = groups.flatMap(({ where, rows }) => {
-          const list = el('ul', { className: 'choice-list recent-files-list' });
-          for (const entry of rows) {
-            const button = choiceButton({
-              name: entry.name,
-              note: formatShortDateTime(entry.openedAt),
-              icon: fileIcon(entry.name),
-              className: 'choice-line recent-file',
-              attrs: entry === entries[0] ? { 'data-autofocus': 'true' } : {},
-              onClick: () => close(entry.id),
-            });
-            list.append(el('li', {}, [button]));
-          }
-          if (groups.length === 1) {
-            return [list];
-          }
-          const headingId = `recent-files-${where}`;
-          list.setAttribute('aria-labelledby', headingId);
-          return [
-            el('h3', {
-              className: 'form-section-title recent-files-heading',
-              text: t(`dialog.recentFiles.${where}`),
-              attrs: { id: headingId },
-            }),
-            list,
-          ];
-        });
+          .map((where) => ({
+            heading: t(`dialog.recentFiles.${where}`),
+            rows: entries
+              .filter((entry) => entry.where === where)
+              .map(({ id, name, openedAt }) => ({
+                name,
+                note: formatShortDateTime(openedAt),
+                onPick: () => close(id),
+              })),
+          }))
+          .filter(({ rows }) => rows.length > 0);
         body.append(
           el('p', { text: t('dialog.recentFiles.message') }),
-          ...lists,
+          ...fileLists(groups),
           el('p', {
             className: 'dialog-note',
             text: t(

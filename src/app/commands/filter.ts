@@ -20,17 +20,10 @@ import { filterSourceOf } from '../state/filter-source';
 import { t } from '../i18n';
 import type { ColumnMenuInput, FilterDialogInput, FilterDialogResult } from '../commands';
 import { compareSortValues, validateSort, type SheetSort } from '../../core/workbook/sort';
+import { aboveSubtotals, type FilterSpan, headingFilter, rowHasDataIn } from './filter-range';
 import { readShown } from './long-read';
 import { applyWhileOpen, LARGE_OP_CELLS, showProgress, withBusyIfLarge } from './shared';
 import type { SortCommands } from './sort';
-
-/** An inclusive rectangle of document cells. */
-interface CellRange {
-  top: number;
-  left: number;
-  bottom: number;
-  right: number;
-}
 
 /** A column's distinct displayed values (bounded, sorted) and how many rows hold each. */
 interface ValueScan {
@@ -102,8 +95,9 @@ export class FilterCommands {
    * with how many rows hold each. Value enumeration and hidden-row evaluation
    * run in time slices with honest progress for large ranges; cancellation
    * (dialog, document change while yielding) never applies a partial filter.
+   * `from` is a range that is known already, for when there is no filter.
    */
-  async filterDialog(tab: Tab, targetCol?: number): Promise<boolean> {
+  async filterDialog(tab: Tab, targetCol?: number, from?: SheetFilter): Promise<boolean> {
     if (!tab.selection) {
       return false;
     }
@@ -121,7 +115,7 @@ export class FilterCommands {
       ({ top, left, bottom, right, headerRow } = existing);
     } else {
       headerRow = true;
-      const range = await this.defaultRange(tab, doc);
+      const range = from ?? (await this.defaultRange(tab, doc));
       if (!range) {
         return false;
       }
@@ -250,9 +244,12 @@ export class FilterCommands {
    * columns' criteria leave visible, so narrowing one column after another
    * only ever offers values that can still appear. Comparison conditions the
    * column already has (set in the Filter panel) are kept as they are.
+   *
+   * The headings of a file without formats have the menu before there is a
+   * filter; choosing values there makes one, and ordering the rows does not.
    */
   async columnMenu(tab: Tab, col: number, anchor: ColumnMenuInput['anchor']): Promise<boolean> {
-    const { filter } = tab.doc;
+    const filter = tab.doc.filter ?? headingFilter(tab.doc);
     if (filter === null) {
       return false;
     }
@@ -276,6 +273,7 @@ export class FilterCommands {
       selected: existing?.values ?? null,
       hasConditions: (existing?.conditions.length ?? 0) > 0,
       hasColumnFilter: existing !== null,
+      hasFilter: tab.doc.filter !== null,
       sorted: sortDirectionOn(doc.sort, filter, col),
     };
     const isShown = shownFromNow(this.state, tab);
@@ -283,13 +281,13 @@ export class FilterCommands {
     if (!result || !isShown()) {
       return false; // dismissed, replaced document, or the user switched away
     }
-    const current = tab.doc.filter;
+    const current = tab.doc.filter ?? headingFilter(tab.doc);
     if (!current || col < current.left || col > current.right) {
       return false; // the filter was removed or changed while the menu was open
     }
     switch (result.action) {
       case 'more':
-        return this.filterDialog(tab, col);
+        return this.filterDialog(tab, col, current);
       case 'reapply':
         return this.reapplyFilter(tab);
       case 'clearSort':
@@ -412,7 +410,8 @@ export class FilterCommands {
       return Promise.resolve(false);
     }
     this.state.setSort(tab, null);
-    return this.sort.applySort(tab, next);
+    const sorted = this.sort.applySort(tab, next);
+    return sorted.finally(() => this.fitFilterHeadings(tab));
   }
 
   /**
@@ -436,6 +435,9 @@ export class FilterCommands {
       ...(before?.fold ? { fold: true } : {}),
     };
     const columns = conditions.length > 0 || values !== null ? [...kept, column] : kept;
+    if (tab.doc.filter === null && columns.length === 0) {
+      return false; // every value, as before
+    }
     const next = validateFilter(
       { ...current, columns: columns.sort((a, b) => a.col - b.col) },
       tab.doc.rowCount,
@@ -455,7 +457,7 @@ export class FilterCommands {
    * spanning every sheet column. Null (after telling the user) when there is
    * no data there.
    */
-  private async defaultRange(tab: Tab, doc: EditorDocument, aroundCell = false): Promise<CellRange | null> {
+  private async defaultRange(tab: Tab, doc: EditorDocument, aroundCell = false): Promise<FilterSpan | null> {
     const active = tab.selection;
     if (!active) {
       return null;
@@ -708,36 +710,6 @@ export class FilterCommands {
       this.state.setSelection(tab, { row, col: sel.col }, null);
     }
   }
-}
-
-/**
- * The last row of `range` that is not one of the subtotals under its data,
- * which would otherwise be filtered with it.
- */
-function aboveSubtotals(doc: EditorDocument, { top, left, bottom, right }: CellRange): number {
-  const isSubtotal = (row: number): boolean => {
-    for (let col = left; col <= right; col++) {
-      if (isWorkbook(doc) && doc.activeSheet.formulas.runAt(row, col)?.template.subtotal) {
-        return true;
-      }
-    }
-    return false;
-  };
-  let last = bottom;
-  while (last > top && isSubtotal(last)) {
-    last -= 1;
-  }
-  return last;
-}
-
-/** True when any cell of `row` in columns `left..right` holds a value. */
-function rowHasDataIn(doc: EditorDocument, row: number, left: number, right: number): boolean {
-  for (let c = left; c <= right; c++) {
-    if (doc.getValue(row, c) !== '') {
-      return true;
-    }
-  }
-  return false;
 }
 
 /** A column criterion that keeps only rows showing `value`. */

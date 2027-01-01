@@ -35,6 +35,7 @@ import { aggregatesFor, aggregateText, allFigures } from './figures';
 import { detailTable, fileDetails, filteredRows } from './details';
 import { editorSizeText, formatFileSize } from './format';
 import {
+  checkItem,
   csvFormatItem,
   editsItem,
   indentationItem,
@@ -46,6 +47,8 @@ import {
 } from './items';
 import { barButton, iconButton, textButton } from '../components/button';
 import { tooltipAttrs } from '../tooltip';
+import type { MenuChecks } from '../menu-bar/menus';
+import { viewOptionsButton } from './view-options';
 
 /**
  * Selections up to this many cells compute their statistics synchronously
@@ -110,10 +113,13 @@ export class StatusBar {
    */
   private editorPosition: HTMLElement | null = null;
   private editorSize: HTMLElement | null = null;
+  /** What the View menu shows as on, for the button that offers the same choices. Set by the app shell. */
+  viewChecks: MenuChecks | null = null;
   /** The items that make way when the bar is too narrow, in the order they do. */
   private yielding: HTMLElement[] = [];
   /** The zoom and full-screen controls as last drawn, which Details offers once they make way. */
   private zoomNode: HTMLElement | null = null;
+  private viewNode: HTMLElement | null = null;
   private fullscreenNode: HTMLElement | null = null;
   /** The selected cell, when it is set to show in the bar. */
   private cellNodes: HTMLElement[] = [];
@@ -167,6 +173,7 @@ export class StatusBar {
     clearTimeout(this.savedTimer);
     this.yielding = [];
     this.zoomNode = null;
+    this.viewNode = null;
     this.fullscreenNode = null;
     this.cellNodes = [];
     clearChildren(this.element);
@@ -199,7 +206,7 @@ export class StatusBar {
     // last, a text sheet's line and character counts and its unsaved changes,
     // and what a save rewrote, which a phone needs the room of.
     this.yielding = [
-      ...[this.fullscreenNode, this.zoomNode].filter((node) => node !== null),
+      ...[this.fullscreenNode, this.viewNode, this.zoomNode].filter((node) => node !== null),
       ...this.cellNodes,
       ...placed.reverse(),
       ...[this.editorSize, this.unsavedNode, this.savedNode].filter((node) => node !== null),
@@ -312,6 +319,7 @@ export class StatusBar {
       this.place('formulas', el('span', { text: t('status.formulas', { n: formulas }) }), placed);
     }
     this.placeSortFilter(tab, placed);
+    this.placeCheck(placed);
     const nodes = this.arrange(placed, groups.document);
     this.appendSelection(tab, groups.selection);
     return nodes;
@@ -347,6 +355,14 @@ export class StatusBar {
     }
   }
 
+  /** What opens Check Before Sending (design system D-111). */
+  private placeCheck(placed: Placed[]): void {
+    const node = checkItem(this.commands);
+    if (node) {
+      this.place('check', node, placed);
+    }
+  }
+
   /** CSV status: kind, the format chip, warnings, edits, filter and sort, engine, and the selection. */
   private renderCsv(tab: Tab, doc: LosslessDocument, groups: Groups): HTMLElement[] {
     const placed: Placed[] = [];
@@ -369,6 +385,7 @@ export class StatusBar {
         placed,
       );
     }
+    this.placeCheck(placed);
     const nodes = this.arrange(placed, groups.document);
     // Warnings about the file stay in the bar whatever its width.
     if (doc.diagnostics.length > 0) {
@@ -417,6 +434,10 @@ export class StatusBar {
     if (this.commands?.isEnabled('view.zoom.in')) {
       this.zoomNode = this.zoomControl(tab);
       group.append(this.zoomNode);
+    }
+    if (this.commands && this.viewChecks && !this.viewChecks.textSheet?.()) {
+      this.viewNode = viewOptionsButton(this.commands, this.viewChecks);
+      group.append(this.viewNode);
     }
     group.append(this.detailsButton(tab));
     if (this.commands?.isEnabled('view.fullscreen')) {

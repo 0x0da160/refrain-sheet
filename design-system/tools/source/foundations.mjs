@@ -9,7 +9,7 @@
 // Colour references are 'hue.step' strings into `palette`; translucent
 // values are { ref, alpha }. Rationale: design-system/docs/decisions.md.
 
-export const VERSION = '4.11.0';
+export const VERSION = '5.0.0';
 export const RELEASED = '2027-01-02';
 
 /* ---------------------------------------------------------------------------
@@ -48,6 +48,16 @@ export const palette = {
     200: '#DDDDD4',
     300: '#CBCBC3',
     400: '#B2B2AA',
+  },
+  // The app's neutral (D-109): the same lightness as paper, next to no colour of its own. The brand stays on paper.
+  stone: {
+    25: { oklch: [0.979, 0.002, 250] },
+    50: { oklch: [0.968, 0.003, 250] },
+    75: { oklch: [0.954, 0.003, 250] },
+    100: { oklch: [0.938, 0.004, 250] },
+    150: { oklch: [0.918, 0.004, 250] },
+    200: { oklch: [0.88, 0.005, 250] },
+    300: { oklch: [0.82, 0.007, 250] },
   },
   ink: {
     150: { oklch: [0.745, 0.014, 256] },

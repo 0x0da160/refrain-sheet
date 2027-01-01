@@ -49,6 +49,7 @@ function noOpUiPort(): UiPort {
     chooseReopen: async () => null,
     chooseFileType: async () => null,
     chooseRecentFile: async () => null,
+    choosePackedFiles: async () => null,
     confirmConvert: async () => false,
     explainRsfSave: async () => false,
     chooseExportCsv: async () => null,

@@ -6,7 +6,7 @@
  */
 import type { EditorDocument } from '../../../core/editor-document';
 import { isUtf16, detectEncoding } from '../../../core/csv/encoding';
-import { sniffContentKind, type OpenAsKind } from '../../../core/interchange/open-kind';
+import { kindOfName, sniffContentKind, type OpenAsKind } from '../../../core/interchange/open-kind';
 import { decodeTextFile, type TextFileKind } from '../../../core/interchange/text-file';
 import { RsfDocument } from '../../../core/rsf/document';
 import type { OpenedFile } from '../../file-access';
@@ -15,8 +15,8 @@ import type { LoadedFile } from '../../state/comparisons';
 import { defaultSheetName } from '../../state/defaults';
 import type { FileIoCommands } from '../file-io';
 import { readCsvFile } from '../csv/read-file';
-import { kindOfName } from '../file-open';
 import { loadRecords } from '../jsonl-open';
+import { filesToOpen } from '../packed-open';
 import { XLSX_EXTENSION } from '../shared';
 import { readXlsxFile } from '../xlsx-open';
 
@@ -40,9 +40,10 @@ export function readAsText(file: OpenedFile, kind: TextFileKind): LoadedFile & {
   return { doc, file, textFile: format };
 }
 
-/** The document `file` holds, or null when it cannot be compared (the reason is shown). */
-export async function loadToCompare(core: FileIoCommands, file: OpenedFile): Promise<LoadedFile | null> {
-  if (await core.opening.refuseTooLarge(file)) {
+/** The document `picked` holds, or a file packed in it, or null when it cannot be compared (the reason is shown). */
+export async function loadToCompare(core: FileIoCommands, picked: OpenedFile): Promise<LoadedFile | null> {
+  const [file] = await filesToOpen(core.ui, picked, 'compare');
+  if (!file || (await core.opening.refuseTooLarge(file))) {
     return null;
   }
   const kind = kindOf(file);

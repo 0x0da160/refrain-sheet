@@ -24,6 +24,7 @@ const COMMAND_IDS: readonly CommandId[] = [
   'file.newText',
   'file.joinCsv',
   'file.open',
+  'file.openAndCheck',
   'file.openRecent',
   'file.importJsonTable',
   'file.reopen',
@@ -33,6 +34,7 @@ const COMMAND_IDS: readonly CommandId[] = [
   'file.saveOptions',
   'file.reviewChanges',
   'file.compareSaved',
+  'file.check',
   'file.print',
   'file.setPrintArea',
   'file.clearPrintArea',
@@ -177,6 +179,7 @@ const COMMAND_IDS: readonly CommandId[] = [
   'data.runSqlQuery',
   'data.compareDiff',
   'data.pivotTable',
+  'data.columns',
   'data.validation',
   'data.checkValidation',
   'data.checkCharacters',
@@ -219,12 +222,10 @@ const COMMAND_IDS: readonly CommandId[] = [
   'object.saveAsSvg',
   'object.delete',
   'worksheet.add',
-  'worksheet.addPaper',
   'worksheet.addMarkdown',
   'worksheet.addJson',
   'worksheet.addYaml',
   'worksheet.addText',
-  'worksheet.addCsv',
   'worksheet.addFromCsv',
   'worksheet.rename',
   'worksheet.tabColor',
@@ -243,7 +244,6 @@ const COMMAND_IDS: readonly CommandId[] = [
   'worksheet.prev',
   'worksheet.toggleLock',
   'view.typeColors',
-  'view.background',
   'view.removeBackground',
   'view.wrap',
   'view.invisibles',
@@ -267,6 +267,10 @@ const COMMAND_IDS: readonly CommandId[] = [
   'view.customizeToolbar',
   'view.customizeStatusBar',
   'view.sheetTabsVertical',
+  'view.headingRow',
+  'view.rowSpacing.narrow',
+  'view.rowSpacing.regular',
+  'view.rowSpacing.wide',
   'view.bandedRows',
   'view.gridlines',
   'view.zeros',
@@ -288,12 +292,7 @@ const COMMAND_IDS: readonly CommandId[] = [
   'help.gettingStarted',
   'help.sampleSales',
   'help.sampleRegulars',
-  'help.sampleStock',
-  'help.sampleDiary',
   'help.sampleNotes',
-  'help.sampleBooks',
-  'help.sampleRecipe',
-  'help.sampleNotice',
   'help.formula',
   'help.jsonTable',
   'help.terms',
@@ -315,9 +314,6 @@ const COMMAND_IDS: readonly CommandId[] = [
   'markdown.textWidth',
   'markdown.tableView',
   'markdown.copyAs',
-  'markdown.themeEditor',
-  'markdown.exportTheme',
-  'markdown.importTheme',
   'source.format',
   'source.checkSyntax',
   'source.editAsTable',
@@ -348,7 +344,8 @@ async function build(situation: Situation): Promise<Commands> {
     await commands.run('file.new');
     const tab = state.activeTab!;
     if (situation === 'rsfMarkdown') state.addMarkdownSheet(tab, 'Notes');
-    if (situation === 'rsfPaper') state.addPaperSheet(tab, 'Paper');
+    // A file that has one (the app makes none).
+    if (situation === 'rsfPaper') state.addSheet(tab, 'Paper')!.paper = 20;
     if (situation === 'rsfShapePicked') {
       await commands.run('insert.rectangle');
       const doc = tab.doc as RsfDocument;

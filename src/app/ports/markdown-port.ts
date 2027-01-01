@@ -9,7 +9,6 @@
 import type { MarkdownBlock } from '../../core/markdown';
 import type { MarkdownBlockKind } from '../../core/markdown/block-kinds';
 import type { MarkdownTableEdit, MarkdownTablePlace } from '../../core/markdown/table-edit';
-import type { MarkdownThemeSettings } from '../../core/markdown/theme';
 
 /** The marks on a run of text: bold, italic, code. */
 export type MarkdownMark = 'strong' | 'em' | 'code';
@@ -56,8 +55,6 @@ export interface MarkdownEditorPort {
   /** Whether the preview panel is open (beside the Markdown text only). */
   previewShown(): boolean;
   setPreviewShown(shown: boolean): void;
-  /** Show the preview and the formatted view in theme `id`, whose settings are `theme` (already stored), at the stored line spacing and width. */
-  applyTheme(id: string, theme: MarkdownThemeSettings): void;
-  /** Open the side panel that chooses and changes the display theme, showing each change at once. */
-  editThemes(): void;
+  /** Show the preview and the formatted view in the theme, at the line spacing and the width that are chosen now. */
+  applyTheme(): void;
 }

@@ -8,15 +8,17 @@ import type { Commands } from '../../app/commands';
 import type { GridActionsPort } from '../../app/ports/grid-actions-port';
 import type { SourceSheetPort } from '../../app/ports/source-port';
 import { getInvisiblesShown, getSheetTabsVertical, getSheetZoom, getTypeColors } from '../../app/settings';
+import { getHeadingRowShown, getRowSpacing } from '../../app/table-view';
 import type { AppState, Tab } from '../../app/state';
 import { isCoarsePointer } from '../../app/phone-layout';
 import { displayedSheetFont, resolveGridLook } from '../../app/state/view-layers';
 import { getMarkdownThemeId } from '../../app/markdown-theme';
 import { isSheetFontId, sheetFontCss } from '../../app/sheet-font';
-import { isCsv, isWorkbook } from '../../core/editor-document';
-import { nextUndecodable } from '../../core/csv/undecodable';
-import { validateDocument } from '../../core/csv/validation';
+import { isWorkbook } from '../../core/editor-document';
 import { textFileSource, type TextFileFormat } from '../../core/interchange/text-file';
+import type { CheckLinks } from '../check-findings';
+import { CheckPanel } from '../check-panel';
+import { ColumnsPanel } from '../columns-panel';
 import { CompareView } from '../compare';
 import { CommentsPanel } from '../comments-panel';
 import { ValidationCheckPanel } from '../validation-check-panel';
@@ -55,6 +57,7 @@ import { YamlSheetView } from '../yaml-sheet';
 import { rememberTextEditors, textFieldClipboard } from '../text-field-clipboard';
 import { setDocumentColorSource } from '../color-picker';
 import { documentColorsOf } from '../document-colors';
+import { createCheckLinks } from './check-links';
 import { t } from '../../app/i18n';
 
 export interface Surfaces {
@@ -64,12 +67,16 @@ export interface Surfaces {
   yamlSheetView: YamlSheetView;
   textSheetView: TextSheetView;
   clipboard: ClipboardController;
+  /** File > Check Before Sending… (everything worth a look before a file is handed over). */
+  checkPanel: CheckPanel;
+  /** Data > Column List… (every column of the table, and what is in it). */
+  columnsPanel: ColumnsPanel;
   commentsPanel: CommentsPanel;
   validationCheckPanel: ValidationCheckPanel;
-  /** Data > Validation > Check Characters… (a CSV file's characters that may not save or import cleanly). */
+  /** Data > Check Values > Check Characters… (a CSV file's characters that may not save or import cleanly). */
   charCheckPanel: CharCheckPanel;
   valueChangePanel: ValueChangePanel;
-  /** Data > Validation > Check Import… (a CSV file checked against a check sheet). */
+  /** Data > Check Values > Check Import… (a CSV file checked against a check sheet). */
   importCheckPanel: ImportCheckPanel;
   /** Insert > Object List… (the shapes on the sheet, their properties and locks). */
   objectsPanel: ObjectsPanel;
@@ -136,6 +143,8 @@ export function createSurfaces(
   const sourceElements = sourceSheetViews.map((view) => view.element);
   rememberTextEditors(document, sourceElements);
   const panels = createCellListPanels(state, grid);
+  const checkLinks = createCheckLinks({ state, commands, dialogs, toasts, grid, ...panels });
+  const checkPanel = new CheckPanel(state, checkLinks);
   const objectsPanel = new ObjectsPanel(state, commands, grid);
   const checks = menuChecks(state, commands, markdownSheetView);
   const menuBar = new MenuBar(commands, checks);
@@ -145,6 +154,8 @@ export function createSurfaces(
   commands.panelActions = {
     customizeToolbar: () => openToolbarCustomizer(toolbar),
     customizeStatusBar: () => void customizeStatusBar(() => statusBar.render()),
+    openChecks: () => checkPanel.open(),
+    openColumns: () => panels.columnsPanel.open(),
     openComments: () => panels.commentsPanel.open(),
     openValidationCheck: () => panels.validationCheckPanel.open(),
     openCharacterCheck: () => panels.charCheckPanel.open(),
@@ -161,31 +172,13 @@ export function createSurfaces(
   const findBar = new FindBar(state, commands, grid, sourceSheetViews);
   const welcome = new WelcomeScreen(commands);
   const formulaBar = createFormulaBar(state, commands, grid);
-  const statusBar = createStatusBar(state, commands, dialogs, toasts, grid);
+  const statusBar = createStatusBar(state, commands, checkLinks, checks);
   showCaretInStatusBar(statusBar, sourceSheetViews);
   commands.textLines = () => {
     const view = sourceSheetViews.find((v) => v.active);
     return view && !(view instanceof MarkdownSheetView && view.formatted()) ? view.editor : null;
   };
-  // A clicked worksheet tab hands the keyboard straight to the sheet, so
-  // typing reaches the selected cell (or the text) without another click. A
-  // touch never focuses a text editor here: that would pop the on-screen keyboard.
-  sheetBar.onPointerActivate = (pointerType) => {
-    const view = sourceSheetViews.find((v) => v.active);
-    if (!view) {
-      if (pointerType === 'mouse') {
-        grid.focusGrid();
-      } else {
-        grid.focusGridSilently();
-      }
-    } else if (pointerType === 'mouse' || pointerType === '') {
-      if (view instanceof MarkdownSheetView) {
-        view.focusEditor();
-      } else {
-        view.editor.focus();
-      }
-    }
-  };
+  sheetBar.onPointerActivate = (pointerType) => focusSheet(grid, sourceSheetViews, pointerType);
   const applySourceSheetDisplay = wireSourceSheetDisplay(state, commands, sourceSheetViews);
   const refreshSourceSheetViews = (): void => {
     // Opening or closing a text worksheet's preview panel measures the
@@ -217,6 +210,7 @@ export function createSurfaces(
     yamlSheetView,
     textSheetView,
     clipboard,
+    checkPanel,
     ...panels,
     objectsPanel,
     menuBar,
@@ -251,15 +245,16 @@ function createBanners(
 /** The side panels that list cells, each choosing an entry goes to its cell. */
 function createCellListPanels(state: AppState, grid: Grid) {
   return {
+    columnsPanel: new ColumnsPanel(state, grid),
     // The cell comments list: a dockable side panel like Filter/Sort/Format —
     // see src/ui/comments-panel.ts.
     commentsPanel: new CommentsPanel(state, grid),
-    // Data > Check Data…: the same kind of panel, listing values that break a rule.
+    // Data > Check Values > Check Cells…: the same kind of panel, listing formula errors and values that break a rule.
     validationCheckPanel: new ValidationCheckPanel(state, grid),
-    // Data > Validation > Check Characters…: the same kind of panel, for a CSV file's characters.
+    // Data > Check Values > Check Characters…: the same kind of panel, for a CSV file's characters.
     charCheckPanel: new CharCheckPanel(state, grid),
     valueChangePanel: new ValueChangePanel(state, grid),
-    // Data > Validation > Check Import…: the same kind of panel, for the cells a check sheet's rules reject.
+    // Data > Check Values > Check Import…: the same kind of panel, for the cells a check sheet's rules reject.
     importCheckPanel: new ImportCheckPanel(state, grid),
   };
 }
@@ -294,34 +289,48 @@ function claimKeyboardForNewSource(
   shownSources.set(state, sheet);
 }
 
+/**
+ * A clicked worksheet tab hands the keyboard straight to the sheet, so typing
+ * reaches the selected cell (or the text) without another click. A touch never
+ * focuses a text editor here: that would pop the on-screen keyboard.
+ */
+function focusSheet(
+  grid: Grid,
+  views: ReadonlyArray<MarkdownSheetView | JsonSheetView | YamlSheetView | TextSheetView>,
+  pointerType: string,
+): void {
+  const view = views.find((v) => v.active);
+  if (!view) {
+    if (pointerType === 'mouse') {
+      grid.focusGrid();
+    } else {
+      grid.focusGridSilently();
+    }
+  } else if (pointerType === 'mouse' || pointerType === '') {
+    if (view instanceof MarkdownSheetView) {
+      view.focusEditor();
+    } else {
+      view.editor.focus();
+    }
+  }
+}
+
 /** The bar under the table. What it says of the file opens the list of it, or goes to the cell. */
 function createStatusBar(
   state: AppState,
   commands: Commands,
-  dialogs: Dialogs,
-  toasts: Toasts,
-  grid: Grid,
+  links: CheckLinks,
+  checks: MenuChecks,
 ): StatusBar {
   const statusBar = new StatusBar(
     state,
-    () => {
-      const tab = state.activeTab;
-      if (tab && isCsv(tab.doc) && tab.doc.diagnostics.length > 0) {
-        void dialogs.confirmValidation(tab.name, validateDocument(tab.doc));
-      }
-    },
+    links.showProblems,
     () => void commands.run('file.toggleProtect'),
     commands,
   );
   statusBar.editorIndentation = () => commands.textLines?.()?.indentation ?? null;
-  statusBar.onNextUndecodable = () => {
-    const tab = state.activeTab;
-    if (!tab || !isCsv(tab.doc)) return;
-    const { row, col } = tab.selection ?? { row: 0, col: -1 };
-    const next = nextUndecodable(tab.doc, row, col);
-    if (next) grid.reveal(next.row, next.col);
-    else toasts.notify(t('status.undecodable.none'), 'info');
-  };
+  statusBar.onNextUndecodable = links.nextUnreadable;
+  statusBar.viewChecks = checks;
   return statusBar;
 }
 
@@ -571,6 +580,8 @@ function menuChecks(state: AppState, commands: Commands, markdown: MarkdownSheet
     highlightRow: () => resolveGridLook(state.activeTab?.doc ?? null).rowHighlight,
     highlightCol: () => resolveGridLook(state.activeTab?.doc ?? null).colHighlight,
     typeColors: () => getTypeColors(),
+    headingRow: () => getHeadingRowShown(),
+    rowSpacing: () => getRowSpacing(),
     fullscreen: () => commands.isFullscreen(),
     formatActive: (key) => {
       const tab = state.activeTab;

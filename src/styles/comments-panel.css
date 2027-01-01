@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: MIT */
 
 /* ---------- Panels that list places in the file ----------
-   Comments, Check Data, Check Import: a form above a list that runs edge to
+   Comments, Check Cells, Check Import: a form above a list that runs edge to
    edge (`.dialog-body-flush`, `.result-list`). Check Import also shows the
    file rules the file breaks, above the failing cells: each finding says
    what it is in words, on a warning's tint. */
@@ -31,4 +31,29 @@
 /* The actions on the check sheet, side by side while they fit. */
 .import-check-actions > .button {
   flex: 1 1 auto;
+}
+
+/* ---------- Check Before Sending (D-111) ----------
+   How the file stands, then one row for each thing that was looked at. The
+   sign says it without its colour, and the words say it without the sign. */
+.check-message {
+  margin: 0;
+  font-weight: var(--weight-bold);
+}
+
+.check-list-rows {
+  border-top: var(--stroke-thin) solid var(--border-shell);
+  padding: var(--space-1) var(--space-2) var(--space-3);
+}
+
+.check-sign {
+  color: var(--fg-muted);
+}
+
+.check-sign.clear {
+  color: var(--success);
+}
+
+.check-sign.found {
+  color: var(--warning);
 }

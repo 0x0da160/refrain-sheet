@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /**
- * The data-validation side panel (Data > Validation > Data Validation…):
+ * The data-validation side panel (Data > Check Values > Data Validation…):
  * what the cells take, whether they can stay blank, which cells the rule is
  * for, the message that shows while one of them is selected, and what
  * happens to a value that breaks the rule.

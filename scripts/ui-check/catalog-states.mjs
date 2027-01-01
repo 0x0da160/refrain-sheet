@@ -136,9 +136,9 @@ async function insertChart(app) {
   }
 }
 
-/** Adds a grid-paper sheet, accepting the suggested name. */
-async function addPaperSheet(app) {
-  await app.command('worksheet.addPaper');
+/** Adds a sheet of cells, accepting the suggested name. */
+async function addSheet(app) {
+  await app.command('worksheet.add');
   await app.press('Enter');
 }
 
@@ -181,7 +181,7 @@ async function editDropped(app, fileName) {
 }
 
 /** The sample CSV a month later: a changed amount and note, a row less and two rows more. */
-const LATER_CSV = [
+export const LATER_CSV = [
   ...SAMPLE_CSV.replace(
     '2026-11-04,South,にんじん,26,60,1560,',
     '2026-11-04,South,にんじん,40,60,2400,urgent',
@@ -192,13 +192,24 @@ const LATER_CSV = [
   '2026-11-30,West,ぶどう,8,450,3600,new',
 ].join('\r\n');
 
-/** Runs the command `id`, which asks for files, and gives it `files`: pairs of a name and the text in it. */
-async function commandWithFiles(app, id, files) {
+/** Has the app get `files`, pairs of a name and the text in it, whenever it asks for files. */
+async function answerPicker(app, files) {
   await app.page.evaluate((given) => {
     globalThis.showOpenFilePicker = async () =>
       given.map(([name, text]) => ({ kind: 'file', name, getFile: async () => new File([text], name) }));
   }, files);
+}
+
+/** Runs the command `id`, which asks for files, and gives it `files`. */
+async function commandWithFiles(app, id, files) {
+  await answerPicker(app, files);
   await app.command(id);
+}
+
+/** Presses a job on the home, by its name in either language, and gives it `files`. */
+async function jobWithFiles(app, name, files) {
+  await answerPicker(app, files);
+  await app.click(app.page.locator('.welcome-jobs').getByRole('button', { name }), 'the job');
 }
 
 /** Starts editing the sample CSV, which was opened protected, and chooses its column `col`. */
@@ -244,6 +255,38 @@ async function compareFiles(app, drop = true) {
     await app.page.locator('.compare-table, .compare-cards').waitFor();
     await app.press('Alt+ArrowDown');
   }
+}
+
+/** A CSV file with something for each part of the check before sending, as no careful file has. */
+export const UNCAREFUL_CSV = [
+  'code,name,area,phone,note',
+  '0012,佐藤,East,09012345678,',
+  '0034,鈴木,West,0312345678,1-2',
+  '0034,鈴木,West,0312345678,1-2',
+  '0101,髙橋,North,0451234567,\u3000',
+  '0102,田中,South,0661234567,=A1',
+  '0103,中村①,East,0921234567,123456789012345',
+].join('\r\n');
+
+/** Opens a ZIP file with a folder of CSV files and a file this app does not open. */
+async function openZip(app) {
+  const bytes = zip({
+    'orders/2026-10.csv': SAMPLE_CSV,
+    'orders/2026-11.csv': LATER_CSV,
+    'suppliers.csv': SUPPLIERS_CSV,
+    'photo.heic': 'not a table',
+  });
+  await app.page.evaluate(
+    (data) => {
+      const files = new DataTransfer();
+      files.items.add(new File([new Uint8Array(data)], 'orders-2026.zip'));
+      globalThis.dispatchEvent(
+        new DragEvent('drop', { dataTransfer: files, bubbles: true, cancelable: true }),
+      );
+    },
+    [...bytes],
+  );
+  await app.page.locator('dialog[open]', { hasText: 'orders-2026.zip' }).waitFor();
 }
 
 /** Opens an XLSX file with an array formula, which the app itself does not write. */
@@ -306,9 +349,9 @@ async function sheetFolders(app) {
     await app.command('worksheet.newFolder');
     await app.press('Enter');
   };
-  await addPaperSheet(app);
+  await addSheet(app);
   await newFolder();
-  await addPaperSheet(app);
+  await addSheet(app);
   await app.click(app.page.locator('.sheet-tab').first(), 'the first sheet');
   await newFolder();
   await app.click(app.page.locator('.sheet-folder-header').last(), 'the second folder');
@@ -347,12 +390,7 @@ export const STATES = [
   ...[
     ['sample-sales', 'sales', 'help.sampleSales'],
     ['sample-regulars', 'regulars (CSV)', 'help.sampleRegulars'],
-    ['sample-stock', 'stock list (TSV)', 'help.sampleStock'],
-    ['sample-diary', 'daily log (JSONL)', 'help.sampleDiary'],
     ['sample-notes', 'meeting notes (Markdown)', 'help.sampleNotes'],
-    ['sample-books', 'bookshelf (JSON)', 'help.sampleBooks'],
-    ['sample-recipe', 'recipe (YAML)', 'help.sampleRecipe'],
-    ['sample-notice', 'notice (text)', 'help.sampleNotice'],
   ].map(
     /** @returns {CatalogState} */
     ([id, name, commandId]) => ({
@@ -531,13 +569,6 @@ export const STATES = [
       await app.select(9, 4);
       await app.type('=VLOOKUP(A2, A2:E7, ');
     },
-  },
-  {
-    id: 'rsf-paper-sheet',
-    group: 'documents',
-    title: 'A grid-paper sheet added',
-    doc: 'rsf',
-    act: addPaperSheet,
   },
   {
     id: 'rsf-sheet-folders',
@@ -815,6 +846,42 @@ export const STATES = [
     act: (app) => app.command('data.checkValueChanges'),
   },
 
+  // What the home and the status bar lead to: the checks, the columns and the look of the table.
+  {
+    id: 'check-csv',
+    group: 'dialogs',
+    title: 'Check Before Sending…, for a CSV file with something to look at',
+    doc: 'home',
+    act: (app) =>
+      jobWithFiles(app, /^(Check Before Sending|渡す前に確かめる)/, [['members.csv', UNCAREFUL_CSV]]),
+  },
+  {
+    id: 'check-csv-clean',
+    group: 'dialogs',
+    title: 'Check Before Sending…, for the sample CSV',
+    doc: 'csv',
+    act: command('file.check'),
+  },
+  dialog('check-rsf', 'Check Before Sending…, for a spreadsheet', 'file.check'),
+  dialog('columns-csv', 'Column List… of the sample CSV', 'data.columns', 'csv'),
+  dialog('columns-rsf', 'Column List… of a spreadsheet', 'data.columns'),
+  {
+    id: 'view-options',
+    group: 'dialogs',
+    title: 'Table View, from the status bar',
+    doc: 'csv',
+    // A phone has the same switches in All Actions.
+    sizes: ['desktop', 'laptop', 'tablet'],
+    act: (app) => app.click('.status-view-options', 'Table View'),
+  },
+  {
+    id: 'zip-files',
+    group: 'dialogs',
+    title: 'A ZIP file dropped, with more than one file in it',
+    doc: 'home',
+    act: openZip,
+  },
+
   // The menu bar.
   // The phone's bottom action bar and All Actions (design system D-56).
   {
@@ -900,7 +967,7 @@ export const STATES = [
 
   // Submenus.
   ...[
-    ['submenu-file-new-other', 'File > New (other documents)', 'menu.file', 'menu.file.newOther'],
+    ['submenu-file-new', 'File > New', 'menu.file', 'menu.file.newFile'],
     ['submenu-file-export', 'File > Export', 'menu.file', 'menu.file.export'],
     ['submenu-file-document', 'File > This file', 'menu.file', 'menu.file.document'],
     ['submenu-edit-copy-as', 'Edit > Copy as', 'menu.edit', 'menu.edit.copyAs'],
@@ -1481,7 +1548,7 @@ export const STATES = [
     title: 'Delete a sheet',
     doc: 'rsf',
     act: async (app) => {
-      await addPaperSheet(app);
+      await addSheet(app);
       await app.command('worksheet.delete');
     },
   },

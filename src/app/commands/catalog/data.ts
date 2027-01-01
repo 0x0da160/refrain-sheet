@@ -318,7 +318,7 @@ export const DATA_COMMANDS = {
   'data.runStepsOnFiles': { run: (ctx) => new CsvStepsBatchCommands(ctx.ui, ctx.dom).open() },
   'data.runSqlQuery': withTab(showSqlQuery),
   // Either file can be picked from the device, so it runs with none open.
-  'data.compareDiff': { run: (ctx) => ctx.parts.compare.choose() },
+  'data.compareDiff': { takesTyping: true, run: (ctx) => ctx.parts.compare.choose() },
   'data.pivotTable': withTab(showPivot),
   // Validation and comments stay clickable on a CSV tab: running one explains
   // that it needs an RSF spreadsheet document and offers to convert.
@@ -334,6 +334,7 @@ export const DATA_COMMANDS = {
   // Opens only, like View > Comments Panel; on a CSV tab the panel explains
   // that rules need an RSF spreadsheet.
   'data.checkValidation': {
+    takesTyping: true,
     run: (ctx) => {
       ctx.commands.panelActions?.openValidationCheck();
     },
@@ -341,6 +342,7 @@ export const DATA_COMMANDS = {
   // Read-only, so it runs on a protected file too; a CSV file only, since
   // it checks the characters against the encoding the file is saved in.
   'data.checkCharacters': {
+    takesTyping: true,
     ...withTab(
       (ctx) => ctx.commands.panelActions?.openCharacterCheck(),
       (_, tab) => isCsv(tab.doc),
@@ -349,6 +351,7 @@ export const DATA_COMMANDS = {
   },
   // Read-only too, for a file that other software opens as a CSV file.
   'data.checkValueChanges': {
+    takesTyping: true,
     ...withTab(
       (ctx) => ctx.commands.panelActions?.openValueChanges(),
       (_, tab) => isDelimitedFile(tab.doc),
@@ -358,6 +361,7 @@ export const DATA_COMMANDS = {
   // Read-only too, and a CSV file only: a check sheet describes the CSV
   // file another system imports, down to its encoding and line endings.
   'data.checkImport': {
+    takesTyping: true,
     ...withTab(
       (ctx) => ctx.commands.panelActions?.openImportCheck(),
       (_, tab) => isDelimitedFile(tab.doc),

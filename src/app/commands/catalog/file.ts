@@ -14,7 +14,14 @@ import { t } from '../../i18n';
 import { hasSaveOptions, isJsonFormat, tableFormatOf } from '../../table-format';
 import { pickToOpen } from '../shared';
 import { canHoldPrintArea, printAreaOf, selectionPrintArea, setPrintArea } from '../../state/print-area';
-import { hasGridSelection, oncePerPress, withTab, type CommandContext, type CommandSpec } from './types';
+import {
+  hasGridSelection,
+  oncePerPress,
+  takingTyping,
+  withTab,
+  type CommandContext,
+  type CommandSpec,
+} from './types';
 
 const driveAvailable = (ctx: CommandContext): boolean => ctx.commands.driveAvailable();
 
@@ -48,6 +55,7 @@ export const FILE_COMMANDS = {
       (ctx, tab) => askAfterSave(ctx, tab, () => splitCsvFile(ctx, tab)),
       (_, tab) => isDelimitedFile(tab.doc) && !isJsonFormat(tableFormatOf(tab)),
     ),
+    takesTyping: true,
     disabledReason: ({ tab }) => (tab ? t('splitFile.csvOnly') : null),
   }),
   'file.openRecent': {
@@ -75,40 +83,46 @@ export const FILE_COMMANDS = {
           : ctx.parts.fileIo.encryptAndSave(tab),
       (_, tab) => canEncrypt(tab),
     ),
+    takesTyping: true,
     disabledReason: ({ tab }) => (tab && !tab.encryption ? t('menu.file.encryptTooltip') : null),
   }),
   'file.save': {
     ...withTab((ctx, tab) => ctx.commands.save(tab, KEEP_SAVE_OPTIONS)),
     // What was typed since the last press is saved, however soon the next one comes.
     once: ({ tab }) => !tab || hasNothingNewToSave(tab),
+    takesTyping: true,
   },
-  'file.saveOptions': withTab(
-    (ctx, tab) => ctx.parts.fileIo.saveWithOptions(tab),
-    (_, tab) => hasSaveOptions(tab),
+  'file.saveOptions': takingTyping(
+    withTab(
+      (ctx, tab) => ctx.parts.fileIo.saveWithOptions(tab),
+      (_, tab) => hasSaveOptions(tab),
+    ),
   ),
   // The edited cells of a CSV file before and after, opened from the status
   // bar's edited-cells count. A new CSV has no original file to compare with.
   // The list can also be written to a CSV file of its own, for someone to check.
-  'file.reviewChanges': withTab(
-    async (ctx, tab) => {
-      const choice = await ctx.ui.reviewCsvChanges(tab, () => exportChangeList(ctx, tab));
-      if (!choice || ctx.state.activeTab !== tab) {
-        return;
-      }
-      if (choice.kind === 'goTo') {
-        ctx.commands.gridActions?.goToCell(choice.row, choice.col);
-      } else if (choice.kind === 'save') {
-        await ctx.commands.save(tab, KEEP_SAVE_OPTIONS);
-      } else if (choice.kind === 'record') {
-        const save: ChangeRecordDeps['save'] = (saving, onSaved) =>
-          ctx.commands.save(saving, KEEP_SAVE_OPTIONS, onSaved);
-        await makeChangeRecord({ ui: ctx.ui, dom: ctx.dom, save }, tab);
-      } else {
-        ctx.commands.panelActions?.openImportCheck('again');
-      }
-    },
-    // Edits of a table that is in no file say nothing about one.
-    (_, tab) => isCsv(tab.doc) && !tab.neverSaved && !tab.doc.isInNoFile && tab.doc.hasEdits,
+  'file.reviewChanges': takingTyping(
+    withTab(
+      async (ctx, tab) => {
+        const choice = await ctx.ui.reviewCsvChanges(tab, () => exportChangeList(ctx, tab));
+        if (!choice || ctx.state.activeTab !== tab) {
+          return;
+        }
+        if (choice.kind === 'goTo') {
+          ctx.commands.gridActions?.goToCell(choice.row, choice.col);
+        } else if (choice.kind === 'save') {
+          await ctx.commands.save(tab, KEEP_SAVE_OPTIONS);
+        } else if (choice.kind === 'record') {
+          const save: ChangeRecordDeps['save'] = (saving, onSaved) =>
+            ctx.commands.save(saving, KEEP_SAVE_OPTIONS, onSaved);
+          await makeChangeRecord({ ui: ctx.ui, dom: ctx.dom, save }, tab);
+        } else {
+          ctx.commands.panelActions?.openImportCheck('again');
+        }
+      },
+      // Edits of a table that is in no file say nothing about one.
+      (_, tab) => isCsv(tab.doc) && !tab.neverSaved && !tab.doc.isInNoFile && tab.doc.hasEdits,
+    ),
   ),
   // What an edited text file says now beside what it said when it was last
   // opened or saved. A new document has no saved text to compare with.
@@ -117,10 +131,11 @@ export const FILE_COMMANDS = {
       (ctx, tab) => ctx.parts.compare.compareWithSaved(tab),
       (_, tab) => tab.textFile !== null && tab.fileSize !== null && tab.doc.isDirty,
     ),
+    takesTyping: true,
     disabledReason: () => t('menu.file.compareSavedTooltip'),
   },
   // The panel prints through the browser's own print, which also saves PDFs.
-  'file.print': withTab((ctx) => ctx.commands.panelActions?.openPrint()),
+  'file.print': takingTyping(withTab((ctx) => ctx.commands.panelActions?.openPrint())),
   'file.setPrintArea': withTab(
     (ctx, tab) => {
       const area = selectionPrintArea(ctx.state, tab);
@@ -156,13 +171,17 @@ export const FILE_COMMANDS = {
     enabled: driveAvailable,
     run: (ctx) => ctx.parts.drive?.open(),
   },
-  'drive.save': withTab(
-    (ctx, tab) => ctx.parts.drive?.save(tab),
-    (ctx) => driveAvailable(ctx),
+  'drive.save': takingTyping(
+    withTab(
+      (ctx, tab) => ctx.parts.drive?.save(tab),
+      (ctx) => driveAvailable(ctx),
+    ),
   ),
-  'drive.saveAs': withTab(
-    (ctx, tab) => ctx.parts.drive?.saveAs(tab),
-    (ctx) => driveAvailable(ctx),
+  'drive.saveAs': takingTyping(
+    withTab(
+      (ctx, tab) => ctx.parts.drive?.saveAs(tab),
+      (ctx) => driveAvailable(ctx),
+    ),
   ),
   'drive.signOut': {
     enabled: (ctx) => driveAvailable(ctx) && ctx.commands.driveSignedIn(),

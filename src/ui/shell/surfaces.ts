@@ -5,6 +5,7 @@
  */
 import { ClipboardController } from '../../app/clipboard-controller';
 import type { Commands } from '../../app/commands';
+import type { GridActionsPort } from '../../app/ports/grid-actions-port';
 import type { SourceSheetPort } from '../../app/ports/source-port';
 import { getInvisiblesShown, getSheetTabsVertical, getSheetZoom, getTypeColors } from '../../app/settings';
 import type { AppState, Tab } from '../../app/state';
@@ -118,9 +119,17 @@ export function createSurfaces(
     document,
     (range) => grid.setCopySource(range),
   );
-  wireCommandActions(state, commands, grid, clipboard, toasts, () =>
-    commitTyping(grid, sourceSheetViews, [formulaBar, sheetBar]),
-  );
+  const takeTyped = (): void => commitTyping(grid, sourceSheetViews, [formulaBar, sheetBar]);
+  wireCommandActions(state, commands, grid, clipboard, toasts, {
+    commitTyping: takeTyped,
+    finishTyping: () => {
+      const isTaken = grid.finishEditing(true) && formulaBar.finishTyped();
+      if (isTaken) {
+        takeTyped();
+      }
+      return isTaken;
+    },
+  });
   setDocumentColorSource(() => (state.activeTab ? documentColorsOf(state.activeTab.doc) : []));
   const sourceSheetViews = [markdownSheetView, jsonSheetView, yamlSheetView, textSheetView];
   const sourceElements = sourceSheetViews.map((view) => view.element);
@@ -416,7 +425,7 @@ function wireCommandActions(
   grid: Grid,
   clipboard: ClipboardController,
   toasts: Toasts,
-  commitTyping: () => void,
+  typing: Pick<GridActionsPort, 'commitTyping' | 'finishTyping'>,
 ): void {
   // On a Markdown, JSON, YAML or text sheet, Cut/Copy/Paste act on its text
   // editor, never on the cell holding the whole text (text-field-clipboard.ts).
@@ -453,7 +462,7 @@ function wireCommandActions(
       // The list of edited cells, opened from the file's details, leaves the keyboard on the page.
       if (document.activeElement === document.body) grid.focusGridSilently();
     },
-    commitTyping,
+    ...typing,
   };
   commands.objectGeometry = {
     objectPosition: (tab, o) => grid.objectPosition(tab, o),

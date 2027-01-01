@@ -91,12 +91,22 @@ export interface CommandSpec {
    * Left out for what is meant to be repeated (Undo, zoom, inserting rows).
    */
   once?: boolean | ((ctx: CommandContext) => boolean);
+  /**
+   * It reads the file, to write or check it, so what is being typed is
+   * entered first. A toolbar button and a key leave the cell's editor open.
+   */
+  takesTyping?: boolean;
   run(ctx: CommandContext): unknown;
 }
 
 /** `spec`, run once for one press (see `CommandSpec.once`). */
 export function oncePerPress(spec: CommandSpec): CommandSpec {
   return { ...spec, once: true };
+}
+
+/** `spec`, with what is being typed entered first (see `CommandSpec.takesTyping`). */
+export function takingTyping(spec: CommandSpec): CommandSpec {
+  return { ...spec, takesTyping: true };
 }
 
 /** A command that needs an open tab: run is a no-op without one. */

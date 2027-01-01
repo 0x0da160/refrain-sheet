@@ -688,6 +688,15 @@ export class EditSession {
     return isTaken;
   }
 
+  /** Whether the cell editor holds something else than its cell. */
+  hasTyped(): boolean {
+    const { editor } = this.core;
+    const tab = this.core.state.activeTab;
+    return (
+      editor !== null && tab !== null && editor.input.value !== textToEdit(tab.doc, editor.row, editor.col)
+    );
+  }
+
   /** Commit the editor, or open it again with a value that is refused, to be put right. False then. */
   private commitOrKeep(): boolean {
     const { editor } = this.core;

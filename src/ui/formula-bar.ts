@@ -342,6 +342,38 @@ export class FormulaBar implements FormulaRefTarget {
     }
   }
 
+  /** Whether this bar's own field is being typed in and holds something else than its cell. */
+  hasTyped(): boolean {
+    return document.activeElement === this.textarea && this.textarea.value !== this.cellValue();
+  }
+
+  /**
+   * Commit what is being typed in this bar's own field, before a command that
+   * reads the file. False when that has to wait: a rule refuses the value,
+   * which stays in the field to be put right, or the file is protected.
+   */
+  finishTyped(): boolean {
+    if (!this.hasTyped()) {
+      return true;
+    }
+    if (this.state.activeTab?.readOnly) {
+      // Leaving the field asks in the protection banner, which enters the text once editing starts.
+      this.cellEditor?.dismissKeyboard();
+      return false;
+    }
+    const { value } = this.textarea;
+    let isTaken = true;
+    this.state.valueRefused = () => {
+      isTaken = false;
+    };
+    this.commit();
+    this.state.valueRefused = null;
+    if (!isTaken) {
+      this.textarea.value = value;
+    }
+    return isTaken;
+  }
+
   /**
    * Mirror the text being typed in the cell's own editor, so the bar never
    * shows the old value while the cell shows new text. `null` means the

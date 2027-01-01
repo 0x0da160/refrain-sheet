@@ -165,6 +165,9 @@ export class Commands {
   /** When each command was last asked for, to tell a press that repeats (see `CommandSpec.once`). */
   private readonly pressedAt = new Map<CommandId, number>();
 
+  /** The edit that waits for an answer: a formula typed into a CSV file asks about converting it first. */
+  private waitingEdit: Promise<boolean> | null = null;
+
   constructor(
     private readonly state: AppState,
     private readonly ui: UiPort,
@@ -248,6 +251,14 @@ export class Commands {
       return; // not in this edition (see src/app/edition.ts)
     }
     const spec = commandSpec(id);
+    if (spec.takesTyping) {
+      if (this.gridActions?.finishTyping() === false) {
+        return;
+      }
+      if (this.waitingEdit) {
+        await this.waitingEdit;
+      }
+    }
     const context = this.context();
     const now = performance.now();
     const sincePress = now - (this.pressedAt.get(id) ?? -Infinity);
@@ -469,7 +480,7 @@ export class Commands {
    * `FormatCommands.styleForEdit`). Text without them that is a number, a
    * short date or a truth value is taken as one (`state/entered.ts`).
    */
-  async commitCellEdit(
+  commitCellEdit(
     tab: Tab,
     row: number,
     col: number,
@@ -477,9 +488,28 @@ export class Commands {
     runs?: TextRun[] | null,
     year?: number,
   ): Promise<boolean> {
-    if (isCsv(tab.doc) && isFormula(value) && !this.parts.fileIo.converting.has(tab)) {
-      await this.ensureRsf(tab, 'formula');
+    if (!isCsv(tab.doc) || !isFormula(value) || this.parts.fileIo.converting.has(tab)) {
+      return this.enterInCell(tab, row, col, value, runs, year);
     }
+    const edit = this.ensureRsf(tab, 'formula').then(() =>
+      this.enterInCell(tab, row, col, value, runs, year),
+    );
+    this.waitingEdit = edit;
+    return edit.finally(() => {
+      if (this.waitingEdit === edit) {
+        this.waitingEdit = null;
+      }
+    });
+  }
+
+  private async enterInCell(
+    tab: Tab,
+    row: number,
+    col: number,
+    value: string,
+    runs?: TextRun[] | null,
+    year?: number,
+  ): Promise<boolean> {
     if (waitsForEditing(this.state, tab, () => void this.commitCellEdit(tab, row, col, value, runs, year))) {
       return false;
     }

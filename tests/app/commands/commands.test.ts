@@ -347,6 +347,7 @@ describe('saving', () => {
         fitFilterHeadings: vi.fn(),
         goToCell,
         commitTyping: vi.fn(),
+        finishTyping: vi.fn(() => true),
       };
       state.editCell(tab, 1, 1, '3');
       await commands.run('file.reviewChanges');

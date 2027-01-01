@@ -24,6 +24,7 @@ function gridSetup(ui: UiPort) {
     fitFilterHeadings: (tab) => grid.fitFilterHeadings(tab),
     goToCell: (row, col) => grid.reveal(row, col),
     commitTyping: () => grid.commitEditor(),
+    finishTyping: () => grid.finishEditing(true),
   };
   Object.defineProperty(grid.element, 'clientHeight', { value: 520, configurable: true });
   Object.defineProperty(grid.element, 'clientWidth', { value: 900, configurable: true });

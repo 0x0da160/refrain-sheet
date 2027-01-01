@@ -75,7 +75,10 @@ function placeOf(doc: LosslessDocument, at: number): Place {
     (row) => row >= notes && row < doc.rowCount && doc.fieldCount(row) === width,
   );
   const like = beside.find((row) => row > notes) ?? notes;
-  return { record, quotes: Array.from({ length: width }, (_, col) => doc.getField(like, col)?.quoted ?? false) };
+  return {
+    record,
+    quotes: Array.from({ length: width }, (_, col) => doc.getField(like, col)?.quoted ?? false),
+  };
 }
 
 interface Added {

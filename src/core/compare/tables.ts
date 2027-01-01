@@ -271,7 +271,6 @@ function countChangedNotes(left: readonly Row[], right: readonly Row[]): number 
 /** Tells what became of each row, and counts it by kind, by column and by reason. */
 class RowJudge {
   readonly counts = noSteps();
-  readonly reasons = new Map<StyleReason, number>();
   moves = 0;
   private readonly comparing: ReadonlySet<ComparedColumn>;
 
@@ -297,12 +296,12 @@ class RowJudge {
     return how === 'style' && this.ignoreStyle ? null : how;
   }
 
-  judge(step: Step): void {
-    step.kind = step.left < 0 ? 'added' : step.right < 0 ? 'removed' : this.kindOfPair(step);
+  judge(step: Step, at: number): void {
+    step.kind = step.left < 0 ? 'added' : step.right < 0 ? 'removed' : this.kindOfPair(step, at);
     this.counts[step.kind]++;
   }
 
-  private kindOfPair(step: Step): StepKind {
+  private kindOfPair(step: Step, at: number): StepKind {
     let kind: StepKind = step.moved ? 'moved' : 'same';
     if (step.moved) {
       this.moves++;
@@ -311,10 +310,10 @@ class RowJudge {
       const how = this.difference(step, column);
       if (how === 'value') {
         kind = 'changed';
-        column.changed++;
+        if (column.changed++ === 0) column.changedAt = at;
       } else if (how !== null) {
         if (kind !== 'changed') kind = 'style';
-        column.restyled++;
+        if (column.restyled++ === 0) column.restyledAt = at;
         this.addReason(step, column, how);
       }
     }
@@ -326,8 +325,17 @@ class RowJudge {
       how === 'zeros'
         ? 'zeros'
         : styleReason(this.value(step, column, 'left'), this.value(step, column, 'right'));
-    this.reasons.set(reason, (this.reasons.get(reason) ?? 0) + 1);
+    column.reasons.set(reason, (column.reasons.get(reason) ?? 0) + 1);
   }
+}
+
+/** The kinds of writing that differ, over all columns. */
+function allReasons(columns: readonly ComparedColumn[]): Map<StyleReason, number> {
+  const all = new Map<StyleReason, number>();
+  for (const { reasons } of columns) {
+    for (const [reason, count] of reasons) all.set(reason, (all.get(reason) ?? 0) + count);
+  }
+  return all;
 }
 
 /**
@@ -375,7 +383,7 @@ export async function compareTables(
     options.ignoreStyle ?? false,
   );
   const steps = weave(pairs, left.length, right.length) as Step[];
-  await inTurns(steps.length, pace, (n) => judge.judge(steps[n]));
+  await inTurns(steps.length, pace, (n) => judge.judge(steps[n], n));
   return {
     left: { rows: left, offset: leftNotes + named },
     right: { rows: right, offset: rightNotes + named },
@@ -387,7 +395,7 @@ export async function compareTables(
     hasHeader,
     noteRows: Math.max(leftNotes, rightNotes),
     changedNotes: countChangedNotes(leftRows.slice(0, leftNotes), rightRows.slice(0, rightNotes)),
-    reasons: judge.reasons,
+    reasons: allReasons(columns),
     paired: pairs.length,
     repeatedKeys: matcher.repeated,
     reordered: judge.moves > Math.max(10, pairs.length * 0.2),

@@ -540,6 +540,17 @@ export class LosslessDocument {
     return this.edits.size > 0 && this.edits.has(this.editKey(row, col));
   }
 
+  /** How the file writes a cell, as {@link TableIndex.formOf} says it, or -1 where the row has none. */
+  formInFile(row: number, col: number): number {
+    const record = this.rows.recordOf(row);
+    return this.index.fieldAt(record, col) < 0 ? -1 : this.index.formOf(record, col);
+  }
+
+  /** The bytes the file has for a cell, as the table is read. Only for a cell that is there. */
+  cellBytes(row: number, col: number): Uint8Array {
+    return this.index.bytesOf(this.rows.recordOf(row), col);
+  }
+
   /**
    * Set a cell's current value. Setting a cell back to its original value
    * removes the edit, so the dirty state reflects real differences only.

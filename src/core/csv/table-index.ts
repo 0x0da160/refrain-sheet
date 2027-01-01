@@ -57,6 +57,10 @@ interface Placed {
   readonly bytes: Uint8Array;
 }
 
+/** What {@link TableIndex.formOf} adds up: a field between quotes, and one with blanks between them and the delimiter. */
+export const IN_QUOTES = 1;
+export const BLANKS_OUTSIDE = 2;
+
 /** Where a record is in the table bytes, with its line ending. */
 export interface RecordSpan {
   start: number;
@@ -192,6 +196,19 @@ export class TableIndex {
     const { piece, firstRecord, start } = this.pieceWith(record);
     const at = (piece.records[(record - firstRecord) * RECORD_STRIDE + 4] + col) * FIELD_STRIDE;
     return { start: start + piece.fields[at], end: start + piece.fields[at + 1] };
+  }
+
+  /** How a field that is there is written: {@link IN_QUOTES}, {@link BLANKS_OUTSIDE}, both added up, or 0. */
+  formOf(record: number, col: number): number {
+    const { piece, firstRecord } = this.pieceWith(record);
+    const at = (piece.records[(record - firstRecord) * RECORD_STRIDE + 4] + col) * FIELD_STRIDE;
+    const { fields } = piece;
+    if ((fields[at + 6] & FLAG_QUOTED) === 0) {
+      return 0;
+    }
+    return fields[at] < fields[at + 4] || fields[at + 5] < fields[at + 1]
+      ? IN_QUOTES + BLANKS_OUTSIDE
+      : IN_QUOTES;
   }
 
   /** Whether every value of `record`, one of the table, is between quotes. */

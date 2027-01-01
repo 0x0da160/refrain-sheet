@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** Reading the columns of two tables: which row names them, and which belong together. */
-import { cellDifference, looksNumeric, looseText } from './loose';
+import { cellDifference, looksNumeric, looseText, type StyleReason } from './loose';
 import { weave, type Pair } from './sequence';
 
 /** One column of the comparison, in one order through both tables. */
@@ -21,6 +21,11 @@ export interface ComparedColumn {
   /** How many rows have another value here, and how many only another writing. */
   changed: number;
   restyled: number;
+  /** The first step that has one and the other, or -1. */
+  changedAt: number;
+  restyledAt: number;
+  /** Which kinds of writing differ here, in how many rows. */
+  reasons: Map<StyleReason, number>;
 }
 
 /** Notes above a table are looked for in this many rows, among tables of three columns or more. */
@@ -107,6 +112,9 @@ export function alignColumns(
     skipped: false,
     changed: 0,
     restyled: 0,
+    changedAt: -1,
+    restyledAt: -1,
+    reasons: new Map(),
   }));
 }
 

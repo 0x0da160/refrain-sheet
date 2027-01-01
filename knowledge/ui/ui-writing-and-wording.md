@@ -25,7 +25,7 @@ sources:
   - resource: ../../scripts/lib/hosted-page.mjs
   - resource: ../../scripts/ui-check/catalog.mjs
   - resource: ../../design-system/app/css/components/text.css
-  - resource: ../../docs/next-generation-concept.md
+  - resource: ../../docs/next-generation-phases-1-4.md
   - resource: ../../.claude/skills/yomiyasu/SKILL.md
   - resource: https://smarthr.design/products/contents/ui-text/app-writing/
   - resource: https://smarthr.design/products/design-patterns/delete-dialog/

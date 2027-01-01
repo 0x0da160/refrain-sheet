@@ -22,7 +22,10 @@ function largeCsv(): string {
 
 /** The same rows as JSON Lines, under the names of their columns. */
 function largeJsonl(): LosslessDocument {
-  const lines = Array.from({ length: ROWS - 1 }, (_, r) => `{"a":"r${r + 1}","b":"b","c":"c","d":1,"e":2,"f":3}\n`);
+  const lines = Array.from(
+    { length: ROWS - 1 },
+    (_, r) => `{"a":"r${r + 1}","b":"b","c":"c","d":1,"e":2,"f":3}\n`,
+  );
   const read = LosslessDocument.fromRecords(utf8(lines.join('')), 'jsonl');
   if (!read.ok) throw new Error('not read');
   return read.doc;

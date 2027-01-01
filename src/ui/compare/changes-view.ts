@@ -3,6 +3,7 @@
  * The changes of two tables without the rest: a list with a line for each
  * changed value, or at a phone's width a card for each changed row.
  */
+import { columnTitle } from '../../app/commands/compare/wording';
 import { t } from '../../app/i18n';
 import type { ComparedColumn, Step, TableComparison } from '../../core/compare/tables';
 import { disclosure } from '../components/disclosure';
@@ -12,7 +13,7 @@ import { scrollRegion, type BodyContext, type CompareBody } from './body';
 import { cellNodes, stepSign } from './cells';
 import { ChunkedList } from './chunked-list';
 import type { ChangedCell } from './session';
-import { changeOf, columnTitle, kindName, placeOf, rowName, shownValue } from './words';
+import { changeOf, kindName, placeOf, rowName, shownValue } from './words';
 
 /** How many columns the card of an added or removed row shows before the rest is folded. */
 const OPEN_COLUMNS = 12;
@@ -43,13 +44,13 @@ abstract class ChangesView implements CompareBody {
 
   /** The two values of a changed cell, each with its difference marked. */
   protected values(step: Step, { column, difference }: ChangedCell): { left: Node[]; right: Node[] } {
-    const left = this.table.value(step, column, 'left');
-    const right = this.table.value(step, column, 'right');
-    const { level } = this.context.preferences;
+    const { session, preferences } = this.context;
+    const [left, right] = session.values(this.table, step, column);
+    const { level } = preferences;
     const nodes = (side: 'left' | 'right'): Node[] =>
       (side === 'left' ? left : right) === ''
         ? [el('span', { className: 'compare-quiet', text: t('compare.empty') })]
-        : cellNodes(left, right, side, difference === 'value', level);
+        : cellNodes(left, right, side, difference !== 'style', level);
     const change = changeOf(left, right);
     return {
       left: nodes('left'),
@@ -133,7 +134,8 @@ export class ListView extends ChangesView {
         line(t('compare.list.wholeRow'), side === 'left' ? [values] : [], side === 'left' ? [] : [values]),
       ];
     }
-    const cells = session.changedCells(table, step);
+    // Each line is one value, so of a finding only its own.
+    const cells = session.changedCells(table, step).filter(({ column }) => session.isInFocus(step, column));
     if (cells.length === 0) {
       const place = (side: 'left' | 'right'): string =>
         t('compare.row.right', { n: (session.fileRow(step, side) ?? 0) + 1 });
@@ -192,7 +194,7 @@ export class CardsView extends ChangesView {
   private changedValue(step: Step, changed: ChangedCell): HTMLElement {
     const { left, right } = this.values(step, changed);
     const title = columnTitle(changed.column);
-    const name = changed.difference === 'value' ? title : t('compare.card.style', { column: title });
+    const name = changed.difference === 'style' ? t('compare.card.style', { column: title }) : title;
     return el('div', { className: 'compare-field' }, [
       el('div', { className: 'compare-field-name', text: name }),
       el('div', { className: 'compare-value left' }, left),

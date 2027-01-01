@@ -15,19 +15,21 @@ import {
 } from '../../app/prefs/compare';
 import type { AppState } from '../../app/state';
 import type { Comparison } from '../../app/state/comparisons';
+import type { ComparedColumn } from '../../core/compare/columns';
 import { sliceTimer } from '../../core/scheduler';
 import { oneAtATime, textButton } from '../components/button';
 import { emptyState } from '../components/empty-state';
 import { clearChildren, el } from '../dom';
 import { scrollRegion, type BodyContext, type CompareBody } from './body';
 import { CardsView, ListView } from './changes-view';
-import { controlBar, fileNames, foundKinds, layoutOf, phoneBar, positionText, remarkLines } from './controls';
+import { controlBar, fileNames, focusLine, layoutOf, phoneBar, positionText } from './controls';
+import { findingsPanel } from './findings-panel';
 import { overviewStrip } from './overview';
 import { CompareSession } from './session';
 import { CompareSettingsPanel, type SettingsActions } from './settings-panel';
 import { TableView } from './table-view';
 import { TextView } from './text-view';
-import { describeChange, fileDifferences, verdict } from './words';
+import { describeChange, describeScope } from './words';
 
 /** A comparison that takes longer than this says that it is working. */
 const BUSY_AFTER_MS = 250;
@@ -42,6 +44,8 @@ export class CompareView {
   private readonly status = el('div', { className: 'compare-status', attrs: { role: 'status' } });
   /** The width class the comparison was drawn for. */
   private narrow = false;
+  /** In a narrow window the list of what was found is folded until it is asked for. */
+  private showsFindings = false;
   private readonly actions: SettingsActions;
 
   constructor(
@@ -128,23 +132,31 @@ export class CompareView {
     const { element, narrow, actions } = this;
     const layout = layoutOf(session, preferences, narrow);
     const scroll = stay && layout === element.dataset.layout ? this.body?.scroll : undefined;
+    const listed = stay ? element.querySelector('.compare-findings-list')?.scrollTop : 0;
     element.dataset.palette = preferences.palette;
     element.dataset.level = preferences.level;
     element.dataset.layout = layout;
     element.setAttribute('aria-label', t('compare.region'));
     clearChildren(element);
+    const findings = findingsPanel(session, this.showsFindings, actions);
+    const focus = focusLine(session, actions);
     element.append(
-      ...(narrow ? [] : [controlBar(session, preferences, actions)]),
       fileNames(session, preferences, actions),
-      foundKinds(session, preferences, actions),
-      remarkLines(session, narrow, actions),
-      this.bodyBox,
-      this.status,
+      el('div', { className: 'compare-main' }, [
+        ...(findings ? [findings] : []),
+        el('div', { className: 'compare-result' }, [
+          ...(narrow ? [] : [controlBar(session, preferences, actions)]),
+          ...(focus ? [focus] : []),
+          this.bodyBox,
+          this.status,
+        ]),
+      ]),
       ...(narrow ? [phoneBar(session, layout, actions)] : []),
     );
     this.drawBody(preferences);
     if (scroll && this.body) this.body.scroll = scroll;
-    this.status.textContent = session.at >= 0 ? describeChange(session, session.at) : verdict(session);
+    findings?.querySelector('.compare-findings-list')?.scrollTo?.(0, listed ?? 0);
+    this.status.textContent = session.at >= 0 ? describeChange(session, session.at) : describeScope(session);
     if (this.settings.isOpen) this.settings.render(session, preferences, narrow);
     if (focused !== '' && document.activeElement === document.body) {
       document.getElementById(focused)?.focus({ preventScroll: true });
@@ -156,7 +168,7 @@ export class CompareView {
     clearChildren(bodyBox);
     this.body = null;
     if (!session?.result) return;
-    if (session.changes === 0 && preferences.range !== 'all') {
+    if (session.changes === 0 && !session.focus && preferences.range !== 'all') {
       bodyBox.append(this.sameView(session));
       return;
     }
@@ -191,39 +203,33 @@ export class CompareView {
     this.body.resize();
   }
 
-  /** No row differs: say what is the same and what is not, and what can be looked at. */
+  /** No row differs: say so, and what can be looked at all the same. */
   private sameView(session: CompareSession): HTMLElement {
     const view = scrollRegion('compare-same', t('compare.result'));
-    const differences = fileDifferences(session);
-    view.append(el('h2', { className: 'compare-same-title', text: verdict(session) }));
-    if (differences.length > 0) {
-      view.append(
-        el(
-          'ul',
-          {},
-          differences.map((text) => el('li', { text })),
-        ),
-      );
-    }
+    view.append(emptyState(t('compare.noneShown')));
     const buttons = el('div', { className: 'button-row' });
     if (session.as === 'table' && session.ways.includes('text') && session.result?.identical === false) {
       buttons.append(
         textButton({ label: t('compare.seeAsText'), onClick: () => this.actions.compareAs('text') }),
       );
     }
-    buttons.append(
-      textButton({
-        label: t('compare.seeRows'),
-        onClick: () =>
-          this.actions.setPreferences({
-            range: 'all',
-            // A list of the changes would be empty.
-            ...(this.narrow ? { phoneLayout: 'one' } : { layout: 'side' }),
-          }),
-      }),
-    );
+    buttons.append(textButton({ label: t('compare.seeRows'), onClick: () => this.showAllRows() }));
     view.append(buttons);
     return view;
+  }
+
+  /** Every row in tables side by side; a list of the changes would be empty. */
+  private showAllRows(): void {
+    this.actions.setPreferences({
+      range: 'all',
+      ...(this.narrow ? { phoneLayout: 'one' } : { layout: 'side' }),
+    });
+  }
+
+  /** Bring a column into view that no changed row leads to, such as one that only one file has. */
+  private showColumn(column: ComparedColumn): void {
+    if (!(this.body instanceof TableView)) this.showAllRows();
+    if (this.body instanceof TableView) this.body.showColumn(column);
   }
 
   private onResize(): void {
@@ -295,7 +301,7 @@ export class CompareView {
         }, 'compare'),
       setPreferences: (changes) => {
         setComparePreferences(changes);
-        this.change((session) => session.touch(), 'ignoreStyle' in changes ? 'compare' : 'draw');
+        this.change((session) => session.touch(), 'draw');
       },
       setFront: (side) =>
         this.change((session) => {
@@ -343,20 +349,27 @@ export class CompareView {
         this.settings.render(this.session, getComparePreferences(), this.narrow);
         this.settings.open();
       },
-      follow: ({ action, columns }) => {
-        if (action?.run === 'style' || action?.run === 'moved') this.actions.toggleKind(action.run);
-        else if (action?.run === 'header') this.actions.setMatching({ header: 'yes' });
-        else {
-          this.change((session) => {
-            if (action?.run === 'unskip') session.skip.clear();
-            else for (const column of columns ?? []) session.skip.add(column.id);
-          }, 'compare');
-        }
+      focusOn: (finding) => {
+        // In a narrow window its rows are under the list.
+        this.showsFindings = false;
+        this.change((session) => session.focusOn(finding), 'draw');
+        const first = finding ? (this.session?.changeStops()[0] ?? -1) : -1;
+        if (first >= 0) this.goTo(first);
       },
-      showAllRemarks: () =>
-        this.change((session) => {
-          session.allRemarks = true;
-        }, 'draw'),
+      showColumn: (column) => this.showColumn(column),
+      compareAll: () => this.change((session) => session.skip.clear(), 'compare'),
+      toggleFindings: () => {
+        this.showsFindings = !this.showsFindings;
+        this.redrawAtChange();
+      },
+      makeRecord: oneAtATime(async () => {
+        const { session } = this;
+        if (session) await this.commands.compare.makeRecord(session.comparison, session.request);
+      }),
+      copyAsText: oneAtATime(async () => {
+        const { session } = this;
+        if (session?.result) await this.commands.compare.copyAsText(session.comparison, session.result);
+      }),
       exportCsv: oneAtATime(async () => {
         const { session } = this;
         if (session?.result) await this.commands.compare.exportCsv(session.comparison, session.result);

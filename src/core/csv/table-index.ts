@@ -20,7 +20,7 @@ import {
   type FieldNode,
   type ParsedIndex,
 } from './byte-csv-parser';
-import type { EncodingId } from './encoding';
+import { decodesCleanly, type EncodingId } from './encoding';
 import { fieldNode, fieldValue } from './field-node';
 
 /** What is known of one stretch of whole records, wherever it stands. It is never changed. */
@@ -168,6 +168,15 @@ export class TableIndex {
     const { piece, firstRecord, firstField } = this.pieceWith(record);
     const at = (record - firstRecord) * RECORD_STRIDE;
     return col < piece.records[at + 5] ? firstField + piece.records[at + 4] + col : -1;
+  }
+
+  /** Whether all of `record`, one of the table, can be decoded. */
+  isCleanAt(record: number): boolean {
+    const { piece, firstRecord, bytes } = this.pieceWith(record);
+    const at = (record - firstRecord) * RECORD_STRIDE;
+    return (
+      piece.isClean || decodesCleanly(bytes.subarray(piece.records[at], piece.records[at + 1]), this.encoding)
+    );
   }
 
   /** The text of a field that is there. */

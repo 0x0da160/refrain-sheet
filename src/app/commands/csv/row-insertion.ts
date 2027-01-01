@@ -3,7 +3,7 @@
  * Adding rows to an open CSV file without converting it
  * (knowledge/domains/csv-preservation-guarantee.md): what is checked and
  * asked before. The rows are written by `src/core/csv/row-insertion.ts` and
- * added as one undoable step by `StructuralOpsState.insertCsvRows`.
+ * added as one undoable step by `CsvStructureState.insertRows`.
  */
 import { tableWidth } from '../../../core/csv/column-change';
 import type { LosslessDocument } from '../../../core/csv/lossless-document';

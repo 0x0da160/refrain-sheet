@@ -18,11 +18,16 @@ export interface ComparedColumn {
   moved: boolean;
   /** Left out of the comparison by the user. */
   skipped: boolean;
-  /** How many rows have another value here, and how many only another writing. */
+  /**
+   * How many rows have another value here, in how many of them only zeros in
+   * front of digits are gone or new, and how many rows have only another writing.
+   */
   changed: number;
+  zeros: number;
   restyled: number;
-  /** The first step that has one and the other, or -1. */
+  /** The first step that has each of them, or -1; `changedAt` passes the zeros. */
   changedAt: number;
+  zerosAt: number;
   restyledAt: number;
   /** Which kinds of writing differ here, in how many rows. */
   reasons: Map<StyleReason, number>;
@@ -111,8 +116,10 @@ export function alignColumns(
     moved,
     skipped: false,
     changed: 0,
+    zeros: 0,
     restyled: 0,
     changedAt: -1,
+    zerosAt: -1,
     restyledAt: -1,
     reasons: new Map(),
   }));

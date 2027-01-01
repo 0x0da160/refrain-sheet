@@ -6,8 +6,6 @@ import { matchSame, matchSameNow, pairSimilar, weave, type Pace } from './sequen
 import { noSteps, type Step, type StepCounts } from './tables';
 
 export interface CompareLinesOptions {
-  /** Count a different writing of the same line as no difference. */
-  ignoreStyle?: boolean;
   /** The lines are rows of a CSV or TSV file: a separator ends a word. */
   cells?: boolean;
 }
@@ -134,7 +132,6 @@ export async function compareLines(
   const left = linesOf(leftText);
   const right = linesOf(rightText);
   const cells = options.cells ?? false;
-  const key = (line: string): string => (options.ignoreStyle ? looseText(line) : line);
   const bagsLeft: Array<Set<string> | undefined> = [];
   const bagsRight: Array<Set<string> | undefined> = [];
   const bag = (line: string): Set<string> =>
@@ -149,7 +146,7 @@ export async function compareLines(
     }
     return (2 * shared) / Math.max(1, a.size + b.size);
   };
-  const same = await matchSame(left.map(key), right.map(key), pace);
+  const same = await matchSame(left, right, pace);
   const pairs = await pairSimilar(same, left.length, right.length, alike, pace);
   const steps = weave(pairs, left.length, right.length) as Step[];
   const counts = noSteps();
@@ -159,8 +156,7 @@ export async function compareLines(
     else {
       const a = left[step.left];
       const b = right[step.right];
-      const loose = a !== b && looseText(a) === looseText(b);
-      step.kind = a === b || (loose && options.ignoreStyle) ? 'same' : loose ? 'style' : 'changed';
+      step.kind = a === b ? 'same' : looseText(a) === looseText(b) ? 'style' : 'changed';
     }
     counts[step.kind]++;
   }

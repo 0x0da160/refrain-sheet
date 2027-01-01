@@ -102,6 +102,8 @@ export class StatusBar {
    * gives it a place, before the line and column.
    */
   editorPath: (() => HTMLElement | null) | null = null;
+  /** Go to the next cell of a CSV file that has characters which cannot be read. Set by the app shell. */
+  onNextUndecodable: (() => void) | null = null;
   /**
    * The line/column and the line and character counts while an editor
    * worksheet is active, updated in place as the caret moves.
@@ -380,7 +382,7 @@ export class StatusBar {
       );
     }
     if (doc.hasUndecodableAnywhere()) {
-      groups.document.append(undecodableNote());
+      groups.document.append(undecodableNote(this.onNextUndecodable));
     }
     this.appendSelection(tab, groups.selection);
     return nodes;

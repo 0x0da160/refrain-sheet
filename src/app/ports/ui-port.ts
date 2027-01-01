@@ -22,6 +22,7 @@ import type { CaretPosition } from '../../core/text-editing';
 import type { Tab } from '../state';
 import type { LocaleId } from '../i18n';
 import type { ConditionalFormatDialogInput, ConditionalFormatDialogResult } from './conditional-format-port';
+import type { ChangeRecordDialogsPort } from './change-record-port';
 import type { PivotDialogInput } from './pivot-port';
 import type { CompareFilesPort } from './compare-port';
 import type { CleanUpChoice, CleanUpDialogInput } from './clean-up-port';
@@ -38,6 +39,7 @@ import type { LossReport, XlsxSaveQuestion } from './xlsx-port';
 import type { AfterFailedSave, FailedSave } from './save-port';
 
 export type * from './conditional-format-port';
+export type * from './change-record-port';
 export type * from './pivot-port';
 export type * from './compare-port';
 export type * from './clean-up-port';
@@ -380,7 +382,7 @@ export interface LargeOpen {
 }
 
 /** Opening, saving, converting, exporting and reopening files. */
-export interface FileDialogsPort extends ExportDialogsPort {
+export interface FileDialogsPort extends ExportDialogsPort, ChangeRecordDialogsPort {
   confirmValidation(name: string, summary: ValidationSummary): Promise<boolean>;
   confirmUnsaved(names: string[]): Promise<'save' | 'discard' | 'cancel'>;
   /** Whether to open a CSV file that takes much of the memory, and to save the files with changes first. */
@@ -407,18 +409,6 @@ export interface FileDialogsPort extends ExportDialogsPort {
    * open: it resolves with the line to show after it, or null when cancelled.
    */
   reviewCsvChanges(tab: Tab, exportList?: () => Promise<string | null>): Promise<CsvChangesChoice | null>;
-  /** Save and Make Change Record…: ask for the note, the values and the heading row of `name`'s record, or null. */
-  askChangeRecord(name: string): Promise<import('../../core/csv/change-record').ChangeRecordOptions | null>;
-  /**
-   * The record of the file `name` is ready, and `after` says what is known of that file. `write` saves the
-   * record as `record`, called in a click; resolves when closed.
-   */
-  offerChangeRecord(
-    name: string,
-    record: string,
-    after: import('../../core/csv/change-record-html').ChangeRecordSources['after'],
-    write: () => Promise<string | null>,
-  ): Promise<void>;
   /** The Check Import result for `tab`'s file as it is now, or null. */
   importCheckSummary(tab: Tab): import('../../core/csv/change-record').ChangeRecordCheck | null;
   /**

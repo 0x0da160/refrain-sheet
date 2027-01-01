@@ -316,7 +316,9 @@ export class PasteFillCommands {
       );
     };
     const insertion = { at: doc.rowCount, count: Math.max(0, height - inTable), values };
-    return canTake(tab, doc, paste) && this.state.insertCsvRows(tab, insertion, changes, 'history.paste');
+    return (
+      canTake(tab, doc, paste) && this.state.csvStructure.insertRows(tab, insertion, changes, 'history.paste')
+    );
   }
 
   /** Tell the user when an operation left filtered-out (hidden) rows untouched. */

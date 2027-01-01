@@ -1,9 +1,11 @@
 /* SPDX-License-Identifier: MIT */
 
 /* ---------- Comparison of two files (src/ui/compare/) ----------
-   In place of the sheet: the bar, the two files, what was found, remarks,
-   the comparison itself with the strip that shows where the changes are, and
-   one line about the change in front. On a phone the bar is at the bottom.
+   In place of the sheet: the two files, and under them what was found beside
+   the comparison itself. That has its bar, the strip that shows where the
+   changes are, and one line about the change in front. Where there is no room
+   for two columns, what was found is above the comparison with its list
+   folded. On a phone the bar is at the bottom.
 
    The four colours of a change are set once here. A change is told by its sign
    too, never by colour alone. The blue and orange pair stays apart for people
@@ -17,7 +19,9 @@
   --changed-text: var(--state-modified-text);
   --moved: var(--state-info);
   --moved-text: var(--state-info-text);
+  container: compare / inline-size;
   flex: 1;
+  min-width: 0;
   min-height: 0;
   display: flex;
   flex-direction: column;
@@ -66,6 +70,7 @@
   display: flex;
   align-items: center;
   gap: var(--space-2);
+  border-block-end: var(--stroke-thin) solid var(--border-shell);
   padding: var(--space-1) var(--space-3);
 }
 
@@ -96,40 +101,9 @@
 }
 
 .compare-file-sheet,
-.compare-file-about,
-.compare-file-difference {
+.compare-file-about {
   color: var(--fg-muted);
   font-size: var(--text-caption);
-}
-
-.compare-found,
-.compare-remarks {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-1) var(--space-3);
-  padding: var(--space-0-5) var(--space-3);
-}
-
-.compare-found:empty,
-.compare-remarks:empty {
-  display: none;
-}
-
-.compare-kind[aria-pressed='false'] {
-  color: var(--fg-muted);
-  text-decoration: line-through;
-}
-
-.compare-remark {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0 var(--space-3);
-  margin: 0;
-  padding: var(--space-0-5) var(--space-2);
-  border-radius: var(--radius-sm);
-  background: var(--info-subtle);
-  color: var(--fg-default);
 }
 
 .compare-status {
@@ -138,6 +112,218 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* Only the rows of one finding are shown. */
+.compare-focus {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  background: var(--accent-subtle);
+  color: var(--accent-subtle-text);
+  padding: var(--space-0-5) var(--space-3);
+}
+
+.compare-focus > svg {
+  flex: none;
+}
+
+.compare-focus > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ----- What was found ----- */
+
+.compare-main {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+.compare-result {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.compare-findings {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  width: 20rem;
+  border-inline-end: var(--stroke-thin) solid var(--border-shell);
+}
+
+.compare-verdict {
+  display: flex;
+  flex: none;
+  align-items: flex-start;
+  gap: var(--space-2);
+  padding: var(--space-3);
+}
+
+.compare-verdict-icon {
+  flex: none;
+  color: var(--fg-muted);
+}
+
+.compare-verdict.same > .compare-verdict-icon {
+  color: var(--success);
+}
+
+.compare-verdict.style > .compare-verdict-icon {
+  color: var(--info);
+}
+
+.compare-verdict.harmful > .compare-verdict-icon {
+  color: var(--danger);
+}
+
+.compare-verdict-words {
+  flex: 1;
+  min-width: 0;
+}
+
+/* Broken between phrases, not within a word of Japanese, where the browser can. */
+.compare-verdict h2 {
+  margin: 0;
+  font-size: var(--text-title);
+  line-height: var(--leading-title);
+  overflow-wrap: anywhere;
+  word-break: auto-phrase;
+}
+
+.compare-verdict p,
+.compare-decisions p {
+  margin: var(--space-1) 0 0;
+  color: var(--fg-muted);
+  font-size: var(--text-caption);
+  line-height: var(--leading-body);
+  overflow-wrap: anywhere;
+}
+
+.compare-findings-toggle {
+  display: none;
+}
+
+.compare-findings-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0 var(--space-1) var(--space-3);
+  --focus-offset: var(--focus-inset);
+}
+
+.compare-decisions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-3);
+  padding: 0 var(--space-2);
+  font-size: var(--text-caption);
+}
+
+.compare-decisions > p {
+  flex: 1 0 100%;
+  margin: 0;
+}
+
+.compare-decisions > * + p {
+  margin-block-start: var(--space-2);
+}
+
+.compare-group {
+  margin-block-start: var(--space-3);
+}
+
+.compare-group-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-height: var(--control-h-sm);
+  padding-inline: var(--space-2);
+  color: var(--fg-muted);
+  font-size: var(--text-caption);
+}
+
+.compare-group-head > h3 {
+  margin: 0;
+  font-size: inherit;
+}
+
+.compare-group.elsewhere h3 {
+  color: var(--danger-text);
+}
+
+.compare-hand-over {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-2);
+  border-block-start: var(--stroke-thin) solid var(--border-shell);
+  padding: var(--space-2) var(--space-3);
+}
+
+.compare-hand-over > .primary {
+  flex: 1 0 100%;
+}
+
+/* No room beside the comparison: above it, and the list folded. */
+@container compare (max-width: 60rem) {
+  .compare-main {
+    flex-direction: column;
+  }
+
+  .compare-findings {
+    width: auto;
+    max-height: 60%;
+    border-inline-end: none;
+    border-block-end: var(--stroke-thin) solid var(--border-shell);
+  }
+
+  .compare-verdict {
+    padding-block: var(--space-2);
+  }
+
+  /* As high as the button in its line. */
+  .compare-verdict-icon {
+    height: var(--control-h);
+  }
+
+  .compare-verdict-words {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 var(--space-3);
+  }
+
+  .compare-verdict p {
+    margin: 0;
+  }
+
+  .compare-findings-toggle {
+    display: inline-flex;
+    margin-inline-start: auto;
+  }
+
+  .compare-findings-toggle[aria-expanded='true'] svg {
+    transform: rotate(180deg);
+  }
+
+  .compare-findings:not(.open) > :is(.compare-findings-list, .compare-hand-over) {
+    display: none;
+  }
+
+  .compare-hand-over > .primary {
+    flex: none;
+  }
 }
 
 /* ----- The sign of a change ----- */
@@ -182,6 +368,8 @@
 /* ----- The comparison ----- */
 
 .compare-body {
+  --empty-fg: var(--canvas-text-muted);
+
   position: relative;
   flex: 1;
   min-height: 0;
@@ -364,6 +552,11 @@
 
 .compare-cell.skipped {
   color: var(--canvas-text-muted);
+}
+
+.head .compare-cell.in-focus {
+  background: var(--accent-subtle);
+  color: var(--accent-subtle-text);
 }
 
 .head .compare-cell.skipped {
@@ -675,10 +868,8 @@
   font-size: var(--text-body);
 }
 
-.compare-same-title {
-  margin: 0 0 var(--space-3);
-  font-size: var(--text-title);
-  line-height: var(--leading-title);
+.compare-same > .button-row {
+  margin-block-start: var(--space-3);
 }
 
 /* ----- Where the changes are ----- */
@@ -772,17 +963,5 @@
 
   .compare-file-about {
     display: none;
-  }
-
-  .compare-found {
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    scrollbar-width: none;
-  }
-
-  .compare-found > * {
-    --focus-offset: var(--focus-inset);
-
-    flex: none;
   }
 }

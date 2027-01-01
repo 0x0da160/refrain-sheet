@@ -372,16 +372,32 @@ describe('Insert Copied Rows / Insert Copied Columns', () => {
     expect(tab.doc.getValue(0, 0)).toBe('X');
   });
 
-  it('on a CSV document requires the explicit RSF conversion; declining rolls back to nothing', async () => {
+  it('on a CSV document asks for the explicit RSF conversion for columns; declining changes nothing', async () => {
     const ui = stubUi({ confirmConvert: vi.fn(async () => false) });
     const state = new AppState();
     const commands = new Commands(state, ui, document);
     const tab = state.addTab('plain.csv', csvDoc('a,b\nc,d\n'), null);
     state.setSelection(tab, { row: 0, col: 0 }, null);
     withCopied(commands, [['X']], null);
-    expect(await commands.insertCopiedAxis(tab, 'rows')).toBe(false);
     expect(await commands.insertCopiedAxis(tab, 'cols')).toBe(false);
+    expect(ui.confirmConvert).toHaveBeenCalledOnce();
     expect(tab.doc.kind).toBe('csv');
+    expect(tab.doc.isDirty).toBe(false);
+  });
+
+  it('puts rows into a CSV document as it is, without a conversion, and takes them out again with Undo', async () => {
+    const ui = stubUi({ confirmConvert: vi.fn(async () => false) });
+    const state = new AppState();
+    const commands = new Commands(state, ui, document);
+    const tab = state.addTab('plain.csv', csvDoc('a,b\nc,d\n'), null);
+    state.setSelection(tab, { row: 1, col: 0 }, null);
+    withCopied(commands, [['X', 'Y']], null);
+    expect(await commands.insertCopiedAxis(tab, 'rows')).toBe(true);
+    expect(ui.confirmConvert).not.toHaveBeenCalled();
+    expect(tab.doc.kind).toBe('csv');
+    expect([0, 1, 2].map((row) => tab.doc.getValue(row, 0))).toEqual(['a', 'X', 'c']);
+    state.undo(tab);
+    expect(tab.doc.rowCount).toBe(2);
     expect(tab.doc.isDirty).toBe(false);
   });
 

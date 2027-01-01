@@ -143,6 +143,7 @@ export type ButtonPart =
   | 'choice'
   | 'searchable-select-button'
   | 'tool-row-name'
+  | 'finding-row'
   // Colors (color-picker.css)
   | 'color-swatch'
   | 'form-swatch'

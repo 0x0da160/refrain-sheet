@@ -3,7 +3,8 @@
 // difference stands in it, and each entry leads to the rows it is about.
 import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { findAll, isAbout, type Finding } from '../../../src/core/compare/findings';
+import { findAll, findInLines, stepsAbout, type Finding } from '../../../src/core/compare/findings';
+import { compareLines } from '../../../src/core/compare/lines';
 import {
   compareTables,
   type CompareTablesOptions,
@@ -27,9 +28,11 @@ async function look(
   return { found: await findAll(table, { left, right }), table };
 }
 
-/** The rows `finding` is about, by their step. */
-const stepsOf = (table: TableComparison, finding: Finding): number[] =>
-  table.steps.flatMap((step, at) => (isAbout(table, finding, step, at) ? [at] : []));
+/** The rows `finding` is about, by their place among the steps. */
+function stepsOf(table: TableComparison, finding: Finding): number[] {
+  const about = stepsAbout(finding, table.steps, table);
+  return table.steps.flatMap((step, at) => (about.has(step) ? [at] : []));
+}
 
 const csv = (rows: readonly string[][]): string => rows.map((row) => `${row.join(',')}\n`).join('');
 
@@ -60,6 +63,20 @@ describe('the findings of a comparison', () => {
     expect(found).toMatchObject([
       { kind: 'values', column: { name: 'state' }, count: 10, isUndecided: true },
     ]);
+  });
+
+  it('counts zeros that went apart from other values of the same column', async () => {
+    const codes = people.map((row) => [`00${row[0]}`, ...row.slice(1)]);
+    const after = codes.map((row) => [String(Number(row[0])), ...row.slice(1)]);
+    after[4][0] = 'X4';
+    const { found, table } = await look(csv([head, ...codes]), csv([head, ...after]), {
+      match: { columns: ['=name'] },
+    });
+    expect(found).toMatchObject([
+      { kind: 'zeros', column: { name: 'id' }, count: 9, at: 0 },
+      { kind: 'values', column: { name: 'id' }, count: 1, at: 4 },
+    ]);
+    expect(found.map((finding) => stepsOf(table, finding))).toEqual([[0, 1, 2, 3, 5, 6, 7, 8, 9], [4]]);
   });
 
   it('counts rows and leads to the first of each kind', async () => {
@@ -115,6 +132,22 @@ describe('the findings of a comparison', () => {
     expect(found).toMatchObject([{ kind: 'skipped', column: { name: 'address' } }]);
   });
 
+  it('reads the lines of two texts, and leads to them', async () => {
+    const lines = await compareLines(
+      'title\nsame line\nHello\nthe second line of it\nthe end\n',
+      'title\nsame line\nhello\nthe second row of it\nthe end\nand more\n',
+    );
+    const found = findInLines(lines);
+    expect(found).toMatchObject([
+      { kind: 'values', column: null, count: 1, at: 3 },
+      { kind: 'added', column: null, count: 1, at: 5 },
+      { kind: 'style', column: null, count: 1, at: 2 },
+    ]);
+    for (const finding of found) {
+      expect([...stepsAbout(finding, lines.steps, null)]).toEqual([lines.steps[finding.at]]);
+    }
+  });
+
   it('never stays silent about two files of other bytes', async () => {
     const cell = fc.constantFrom('a', 'b', '1', '01', '', '""', '"a"', ' a', 'A');
     const file = fc.array(fc.tuple(cell, cell, cell), { minLength: 1, maxLength: 8 });
@@ -125,11 +158,8 @@ describe('the findings of a comparison', () => {
         const { found, table } = await look(before, after);
         expect(found).not.toEqual([]);
         // Every row that differs is one that an entry is about, and every entry leads to one.
-        table.steps.forEach((step, at) => {
-          expect(found.some((finding) => isAbout(table, finding, step, at)) || step.kind === 'same').toBe(
-            true,
-          );
-        });
+        const about = new Set(found.flatMap((finding) => stepsOf(table, finding)));
+        table.steps.forEach((step, at) => expect(about.has(at) || step.kind === 'same').toBe(true));
         for (const finding of found.filter(({ at }) => at >= 0)) {
           expect(stepsOf(table, finding)[0]).toBe(finding.at);
         }

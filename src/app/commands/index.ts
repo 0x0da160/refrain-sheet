@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-import { isCsv, isWorkbook } from '../../core/editor-document';
+import { isWorkbook } from '../../core/editor-document';
 import type { HorizontalAlign, VerticalAlign } from '../../core/workbook/cell/style';
 import { setRowHeights } from './row-height';
 import { toggleGroups } from './groups';
@@ -9,8 +9,6 @@ import type { LineGroup } from '../../core/workbook/line-groups';
 import type { CellRange, TableCopyFormat } from '../../core/clipboard';
 import type { Choice } from '../../core/workbook/validation/engine';
 import type { CellValidation } from '../../core/workbook/validation/rule';
-import { isFormula } from '../../core/formula';
-import type { TextRun } from '../../core/workbook/rich-text';
 import type { RsfDocument } from '../../core/rsf/document';
 import type { CompiledQuery, SearchScope } from '../../core/search';
 import { KEEP_SAVE_OPTIONS, type SaveOptions } from '../../core/csv/serializer';
@@ -18,6 +16,7 @@ import type { AppState, SelectionKind, Tab } from '../state';
 import type { OpenedFile } from '../file-access';
 import { t } from '../i18n';
 import { nextZoomLevel } from '../settings';
+import { type CellEntry, CellEntryCommands } from './cell-entry';
 import { CleanUpCommands } from './clean-up';
 import { RemoveDuplicatesCommands } from './remove-duplicates';
 import { CommentCommands } from './comment';
@@ -26,7 +25,7 @@ import { ConditionalFormatCommands } from './conditional-format';
 import { ValidationCommands } from './data-validation';
 import { NameCommands } from './names';
 import { SparklineCommands } from './sparklines';
-import { type CopiedCells, typedInput } from '../state/entered';
+import type { CopiedCells } from '../state/entered';
 import { closeFile } from './close-file';
 import { FileIoCommands } from './file-io';
 import type { NewTextFileKind } from './new-documents';
@@ -37,8 +36,6 @@ import { FilterCommands } from './filter';
 import type { GridActionsPort } from '../ports/grid-actions-port';
 import { FormatCommands, type CopiedFormats, type TextLook } from './format';
 import { LinkCommands } from './links';
-import { tellAfterTyping } from './cell-hints';
-import { growTable } from '../state/table-growth';
 import { TableCommands } from './tables';
 import { SortCommands } from './sort';
 import { SheetFolderCommands, type FolderAction } from './sheet-folders';
@@ -51,7 +48,7 @@ import { PivotCommands } from './pivot';
 import type { FlashFillPreview } from './fill';
 import { type PastedCells, PasteFillCommands } from './paste-fill';
 import { RangeOpsCommands, type ReplaceAllReport } from './range-ops';
-import { isGridSurface, LARGE_OP_CELLS, waitsForEditing } from './shared';
+import { isGridSurface, LARGE_OP_CELLS } from './shared';
 import type { OnTableSaved } from './table-encoding';
 import type { ColumnMenuInput, ConvertReason, RecentFileChoice, UiPort } from '../ports/ui-port';
 import type { MarkdownEditorPort } from '../ports/markdown-port';
@@ -165,8 +162,7 @@ export class Commands {
   /** When each command was last asked for, to tell a press that repeats (see `CommandSpec.once`). */
   private readonly pressedAt = new Map<CommandId, number>();
 
-  /** The edit that waits for an answer: a formula typed into a CSV file asks about converting it first. */
-  private waitingEdit: Promise<boolean> | null = null;
+  private readonly cellEntry: CellEntryCommands;
 
   constructor(
     private readonly state: AppState,
@@ -206,9 +202,16 @@ export class Commands {
       removeDuplicates: new RemoveDuplicatesCommands(state, ui),
       format: new FormatCommands(state, ui),
       sql: new SqlCommands(),
-      compare: new CompareCommands(state, ui, dom, fileIo, () => this.gridActions),
+      compare: new CompareCommands(state, ui, dom, fileIo, () => this.gridActions, saveTab),
       pivot: new PivotCommands(),
     };
+    this.cellEntry = new CellEntryCommands(
+      state,
+      ui,
+      this.parts.format,
+      (tab) => ensureRsf(tab, 'formula'),
+      (tab) => fileIo.converting.has(tab),
+    );
   }
 
   /**
@@ -255,8 +258,8 @@ export class Commands {
       if (this.gridActions?.finishTyping() === false) {
         return;
       }
-      if (this.waitingEdit) {
-        await this.waitingEdit;
+      if (this.cellEntry.waiting) {
+        await this.cellEntry.waiting;
       }
     }
     const context = this.context();
@@ -480,53 +483,8 @@ export class Commands {
    * `FormatCommands.styleForEdit`). Text without them that is a number, a
    * short date or a truth value is taken as one (`state/entered.ts`).
    */
-  commitCellEdit(
-    tab: Tab,
-    row: number,
-    col: number,
-    value: string,
-    runs?: TextRun[] | null,
-    year?: number,
-  ): Promise<boolean> {
-    if (!isCsv(tab.doc) || !isFormula(value) || this.parts.fileIo.converting.has(tab)) {
-      return this.enterInCell(tab, row, col, value, runs, year);
-    }
-    const edit = this.ensureRsf(tab, 'formula').then(() =>
-      this.enterInCell(tab, row, col, value, runs, year),
-    );
-    this.waitingEdit = edit;
-    return edit.finally(() => {
-      if (this.waitingEdit === edit) {
-        this.waitingEdit = null;
-      }
-    });
-  }
-
-  private async enterInCell(
-    tab: Tab,
-    row: number,
-    col: number,
-    value: string,
-    runs?: TextRun[] | null,
-    year?: number,
-  ): Promise<boolean> {
-    if (waitsForEditing(this.state, tab, () => void this.commitCellEdit(tab, row, col, value, runs, year))) {
-      return false;
-    }
-    const { input, look } = runs?.length
-      ? { input: value, look: null }
-      : typedInput(tab.doc, row, col, value, year);
-    const { format } = this.parts;
-    const before = tab.doc.getValue(row, col);
-    const styled = look ?? format.styleForEdit(tab, row, col, input, runs);
-    const isDone = styled
-      ? format.editCellWithStyle(tab, row, col, input, styled.before, styled.after)
-      : this.state.editCell(tab, row, col, input);
-    if (isDone) {
-      growTable(this.state, tab, [{ row, col, before, after: input }]);
-      tellAfterTyping(this.state, this.ui, tab, row, col);
-    }
-    return isDone;
+  commitCellEdit(...entry: CellEntry): Promise<boolean> {
+    return this.cellEntry.commit(...entry);
   }
 
   /** Paste a rectangular matrix as one atomic, undoable operation. */

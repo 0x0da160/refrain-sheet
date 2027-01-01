@@ -2,8 +2,8 @@
 import { describe, expect, it } from 'vitest';
 import { aroundDifference, compareLines, compareWords, linesOf } from '../../../src/core/compare/lines';
 
-const kinds = async (left: string, right: string, options = {}): Promise<string[]> =>
-  (await compareLines(left, right, options)).steps.map((step) => step.kind);
+const kinds = async (left: string, right: string): Promise<string[]> =>
+  (await compareLines(left, right)).steps.map((step) => step.kind);
 
 describe('compareLines', () => {
   it('finds added, removed and changed lines', async () => {
@@ -20,7 +20,6 @@ describe('compareLines', () => {
 
   it('sets apart lines that only differ in writing', async () => {
     expect(await kinds('Hello', 'hello ')).toEqual(['style']);
-    expect(await kinds('Hello', 'hello ', { ignoreStyle: true })).toEqual(['same']);
   });
 
   it('stays quick when nothing matches', async () => {

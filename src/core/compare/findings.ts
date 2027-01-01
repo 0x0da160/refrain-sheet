@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: MIT
 /**
- * What the comparison of two tables found, as one list: each entry is one
- * thing to look at, such as "another value in this column" or "other quotes".
- * The list leaves nothing out. What was not compared, and what could not be
- * told, stands in it too, so that no one takes silence for "the same".
+ * What a comparison found, as one list: each entry is one thing to look at,
+ * such as "another value in this column" or "other quotes". The list leaves
+ * nothing out. What was not compared, and what could not be told, stands in
+ * it too, so that no one takes silence for "the same".
  */
 import type { LosslessDocument } from '../csv/lossless-document';
 import type { ComparedColumn } from './columns';
+import type { LineComparison } from './lines';
 import { findMovedValues, type ColumnMoves } from './moved-values';
 import type { Pace } from './sequence';
 import type { Step, StepKind, TableComparison } from './tables';
@@ -15,7 +16,9 @@ import { compareWriting, type WritingDifference } from './writing';
 export type FindingKind =
   /** Values of a column that stand in other rows than before. */
   | 'elsewhere'
-  /** Other values in a column. */
+  /** Codes of a column with zeros in front of them on one side only, such as 0012 and 12. */
+  | 'zeros'
+  /** Other values in a column; without one, lines of a text that changed. */
   | 'values'
   /** Rows on one side only, and rows in another place. */
   | 'added'
@@ -70,15 +73,18 @@ function valueFindings({ columns }: TableComparison, { moved, undecided }: Colum
     ...ofColumn('elsewhere', column, rows, at),
     offset,
   }));
+  const zeros = columns
+    .filter((column) => column.zeros > 0)
+    .map((column) => ofColumn('zeros', column, column.zeros, column.zerosAt));
   // Edits among the values that only moved are changes of their own.
   const others = columns
-    .map((column) => ({ column, count: column.changed - (went.get(column)?.rows ?? 0) }))
+    .map((column) => ({ column, count: column.changed - column.zeros - (went.get(column)?.rows ?? 0) }))
     .filter(({ count }) => count > 0)
     .map(({ column, count }) => ({
       ...ofColumn('values', column, count, column.changedAt),
       ...(undecided.includes(column) ? { isUndecided: true } : {}),
     }));
-  return [...elsewhere, ...others];
+  return [...elsewhere, ...zeros, ...others];
 }
 
 function columnFindings({ columns, changedNotes }: TableComparison): Finding[] {
@@ -94,12 +100,26 @@ function columnFindings({ columns, changedNotes }: TableComparison): Finding[] {
   return found;
 }
 
-function rowFindings({ steps, counts }: TableComparison): Finding[] {
+function rowFindings({ steps, counts }: Pick<TableComparison, 'steps' | 'counts'>): Finding[] {
   const kinds = ROW_KINDS.filter((kind) => counts[kind] > 0);
   return kinds.map((kind) => ({
     ...{ kind, id: kind, column: null, count: counts[kind] },
     at: steps.findIndex((step) => step.kind === kind),
   }));
+}
+
+/** All that is to say about the lines of two texts. */
+export function findInLines({ steps, counts }: LineComparison): Finding[] {
+  const ofKind = (kind: FindingKind, step: StepKind): Finding[] =>
+    counts[step] === 0
+      ? []
+      : [
+          {
+            ...{ kind, id: kind, column: null, count: counts[step] },
+            at: steps.findIndex((one) => one.kind === step),
+          },
+        ];
+  return [...ofKind('values', 'changed'), ...rowFindings({ steps, counts }), ...ofKind('style', 'style')];
 }
 
 /** All that is to say about `table`, whose two files are `files` when both are CSV or the like. */
@@ -126,19 +146,29 @@ export async function findAll(
   ];
 }
 
-/** Whether the row of `step` is one that `finding` is about. */
-export function isAbout(table: TableComparison, finding: Finding, step: Step, at: number): boolean {
-  const { kind, column, writing } = finding;
+/** The steps whose rows `finding` is about. `table` is null for the lines of a text. */
+export function stepsAbout(
+  { kind, column, writing }: Finding,
+  steps: readonly Step[],
+  table: TableComparison | null,
+): Set<Step> {
+  const found = (isAbout: (step: Step) => boolean): Set<Step> => new Set(steps.filter(isAbout));
   switch (kind) {
     case 'added':
     case 'removed':
     case 'moved':
-      return step.kind === kind;
+      return found((step) => step.kind === kind);
     case 'writing':
-      return writing?.places.some((place) => place.at === at) ?? false;
-    default: {
-      const how = column && table.difference(step, column);
-      return how !== null && (how === 'value') === (kind !== 'style');
+      return new Set(writing?.places.flatMap(({ at }) => steps[at] ?? []));
+    case 'elsewhere':
+    case 'values':
+    case 'zeros':
+    case 'style': {
+      if (!table || !column) return found((step) => step.kind === (kind === 'style' ? 'style' : 'changed'));
+      const wanted = kind === 'style' || kind === 'zeros' ? kind : 'value';
+      return found((step) => table.difference(step, column) === wanted);
     }
+    default:
+      return new Set();
   }
 }

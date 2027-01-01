@@ -168,8 +168,12 @@ export class InsertCopiedCommands {
     }
     const tellViewChanges = viewNotices(ui, tab);
     const before = Array<string>(col).fill('');
-    const insertion = { at: range.top, count: matrix.length, values: (n: number) => [...before, ...matrix[n]] };
-    if (!state.insertCsvRows(tab, insertion)) {
+    const insertion = {
+      at: range.top,
+      count: matrix.length,
+      values: (n: number) => [...before, ...matrix[n]],
+    };
+    if (!state.csvStructure.insertRows(tab, insertion)) {
       return null;
     }
     tellViewChanges();

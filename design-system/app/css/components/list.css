@@ -3,6 +3,7 @@
 /* ---------- Rows (D-82) ----------
    .result-row  a place in the file, found by a search, a check or the list of
                 comments: the cell, then what is there. A press goes to it.
+   .finding-row one thing a check or a comparison found. A press shows only it.
    .tool-row    a thing with its own small tools at the end (an object, a
                 button of the toolbar): one line.
    .entry-row   a thing kept in this browser (a version, a saved query): its
@@ -63,6 +64,86 @@
   line-height: var(--leading-body);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+
+/* ---------- What was found (D-107; src/ui/components/finding-row.ts) ----------
+   One thing a check or a comparison found: its sign, what it is about, how
+   much, and under that what is so about it. Pressed, only its places are
+   shown, and what to do about it stands under it. */
+.finding {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  border-radius: var(--radius-md);
+}
+
+.finding-row {
+  display: grid;
+  flex: 1;
+  grid-template-columns: 1.8em minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 0 var(--space-2);
+  min-width: 0;
+  min-height: var(--control-h);
+  border: none;
+  border-radius: var(--radius-md);
+  background: none;
+  color: inherit;
+  padding: var(--space-1) var(--space-2);
+  text-align: start;
+}
+
+button.finding-row {
+  cursor: pointer;
+}
+
+.finding-row-name {
+  grid-column: 2;
+  font-weight: var(--weight-bold);
+  overflow-wrap: anywhere;
+}
+
+.finding-row-amount {
+  color: var(--fg-muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.finding-row-detail {
+  grid-column: 2 / -1;
+  color: var(--fg-muted);
+  font-size: var(--text-caption);
+  line-height: var(--leading-body);
+  overflow-wrap: anywhere;
+}
+
+.finding:has(> .finding-row[aria-pressed='true']) {
+  background-color: var(--accent-subtle);
+  color: var(--accent-subtle-text);
+}
+
+.finding-row[aria-pressed='true'] :is(.finding-row-amount, .finding-row-detail) {
+  color: inherit;
+}
+
+.finding-more {
+  display: grid;
+  flex: 1 0 100%;
+  justify-items: start;
+  gap: var(--space-1);
+  padding: 0 var(--space-2) var(--space-2) calc(1.8em + 2 * var(--space-2));
+  font-size: var(--text-caption);
+  line-height: var(--leading-body);
+}
+
+.finding-more > p {
+  margin: 0;
+}
+
+@media (hover: hover) {
+  button.finding-row:not([aria-pressed='true']):hover {
+    background-color: var(--bg-item-hover);
+  }
 }
 
 .tool-list {
@@ -196,10 +277,11 @@
 }
 
 /* ---------- Nothing here yet (src/ui/components/empty-state.ts) ----------
-   Says what the place is for or what to do next, in the list's own place. */
+   Says what the place is for or what to do next, in the list's own place.
+   --empty-fg: its colour where it stands on the sheet instead of the shell. */
 .empty-state {
   margin: 0;
-  color: var(--fg-muted);
+  color: var(--empty-fg, var(--fg-muted));
 }
 
 .empty-state:empty {

@@ -25,6 +25,7 @@ const TEST_FILES = 'tests/**/*.test.ts';
 export const OWN_PROCESS = {
   // They hash or encrypt with Web Crypto, and jsdom has no `crypto.subtle`.
   'tests/app/commands/change-record.test.ts': 'crypto.subtle',
+  'tests/app/commands/compare-record.test.ts': 'crypto.subtle',
   'tests/app/commands/rsf-encrypt.test.ts': 'crypto.subtle',
   'tests/app/commands/rsf-encrypted-open.test.ts': 'crypto.subtle',
   'tests/app/commands/write-file.test.ts': 'crypto.subtle',

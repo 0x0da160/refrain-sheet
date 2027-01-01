@@ -1,7 +1,16 @@
 // SPDX-License-Identifier: MIT
-/** The bars round a comparison: how it is shown, the two files, what was found, and the phone's bar. */
-import { ArrowDown, ArrowLeftRight, ArrowUp, Layers, SlidersHorizontal, type IconNode } from 'lucide';
+/** The bars round a comparison: how it is shown, the two files, and the phone's bar. */
+import {
+  ArrowDown,
+  ArrowLeftRight,
+  ArrowUp,
+  Layers,
+  ListFilter,
+  SlidersHorizontal,
+  type IconNode,
+} from 'lucide';
 import { comparedSheet, writtenAs, type CompareAs } from '../../app/commands/compare/content';
+import { findingTitle, number } from '../../app/commands/compare/wording';
 import { t } from '../../app/i18n';
 import {
   COMPARE_LAYOUTS,
@@ -19,28 +28,22 @@ import {
 } from '../../app/state/comparisons';
 import { displayShortcut, isMacPlatform } from '../../app/shortcuts';
 import { isWorkbook } from '../../core/editor-document';
-import type { StepKind } from '../../core/compare/tables';
 import { barButton, iconButton, linkButton, partButton } from '../components/button';
 import { formSegments } from '../dialogs/form-layout';
 import { el } from '../dom';
 import { createIcon } from '../icon';
 import { tooltipAttrs } from '../tooltip';
 import { kindBadge } from './cells';
+import type { FindingsActions } from './findings-panel';
 import type { CompareSession } from './session';
-import { CHANGE_SIGNS, fileDifferences, kindName, number, remarksOn, type Remark } from './words';
 
 /** What the bars and the settings ask the comparison to do. */
-export interface CompareActions {
+export interface CompareActions extends FindingsActions {
   compareAs(as: CompareAs): void;
   setPreferences(changes: Partial<ComparePreferences>): void;
   setFront(side: CompareSide): void;
-  toggleKind(kind: StepKind): void;
-  swap(): void;
   step(by: 1 | -1): void;
   openFile(side: CompareSide): void;
-  openSettings(): void;
-  follow(remark: Remark): void;
-  showAllRemarks(): void;
 }
 
 /** The ways to show this comparison: text has no list of cells, and a phone no room for two tables. */
@@ -243,65 +246,19 @@ export function fileNames(
   ]);
 }
 
-/** How many of each kind of change there are; pressing one shows or hides them. */
-export function foundKinds(
-  session: CompareSession,
-  { palette }: ComparePreferences,
-  actions: CompareActions,
-): HTMLElement {
-  const chips = CHANGE_SIGNS.filter(([kind]) => session.counts[kind] > 0).map(([kind]) => {
-    const shown = !session.hidden.has(kind);
-    const chip = barButton({
-      label: t('compare.found', { kind: kindName(kind), n: number(session.counts[kind]) }),
-      className: 'compare-kind',
-      attrs: {
-        id: `compare-kind-${kind}`,
-        'aria-pressed': String(shown),
-        'data-tooltip': t(shown ? 'compare.hideKind' : 'compare.showKind', { kind: kindName(kind) }),
-      },
-      onClick: () => actions.toggleKind(kind),
-    });
-    const badge = kindBadge(kind, palette);
-    badge.setAttribute('aria-hidden', 'true');
-    chip.prepend(badge);
-    return chip;
-  });
-  const about = fileDifferences(session).map((text) =>
-    el('span', { className: 'compare-file-difference', text }),
-  );
-  return el('div', { className: 'compare-found' }, [...chips, ...about]);
-}
-
-/** How many remarks show before the rest is asked for. */
-const REMARKS_SHOWN = 2;
-
-export function remarkLines(session: CompareSession, narrow: boolean, actions: CompareActions): HTMLElement {
-  const remarks = remarksOn(session);
-  const shown = session.allRemarks ? remarks.length : narrow ? 1 : REMARKS_SHOWN;
-  const lines: HTMLElement[] = remarks.slice(0, shown).map((remark) => {
-    const line = el('p', { className: 'compare-remark' }, [el('span', { text: remark.text })]);
-    const { action } = remark;
-    if (action) {
-      line.append(
-        linkButton({
-          label: action.label,
-          attrs: { id: `compare-remark-${action.run}` },
-          onClick: () => actions.follow(remark),
-        }),
-      );
-    }
-    return line;
-  });
-  const more = remarks.length - lines.length;
-  if (more > 0) {
-    lines.push(
-      linkButton({
-        label: t('compare.moreRemarks', { n: more }),
-        onClick: () => actions.showAllRemarks(),
-      }),
-    );
-  }
-  return el('div', { className: 'compare-remarks' }, lines);
+/** Says that only the rows of one finding are shown, with the way back to all. */
+export function focusLine(session: CompareSession, actions: CompareActions): HTMLElement | null {
+  const { focus } = session;
+  if (!focus) return null;
+  return el('div', { className: 'compare-focus' }, [
+    createIcon(ListFilter, '', 16),
+    el('span', { text: findingTitle(focus) }),
+    linkButton({
+      label: t('compare.findings.showAll'),
+      attrs: { id: 'compare-show-all' },
+      onClick: () => actions.focusOn(null),
+    }),
+  ]);
 }
 
 /** The bar at the bottom of a phone, in place of the action bar for a file. */

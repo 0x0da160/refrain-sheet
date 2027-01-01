@@ -68,13 +68,13 @@ describe('Save and Make Change Record… in the edited-cells list', () => {
     );
     const dialog = openDialog();
     expect(button(dialog, 'Save and Make Change Record…').disabled).toBe(true);
-    expect(dialog.textContent).toContain('more than 100,000 edited cells and deleted rows');
+    expect(dialog.textContent).toContain('more than 100,000 edited cells, added rows and deleted rows');
   });
 });
 
 describe('the change record dialogs', () => {
   it('asks for a note, the heading row and the values, and warns that the values are private', async () => {
-    const answer = new Dialogs().askChangeRecord('members.csv');
+    const answer = new Dialogs().askChangeRecord({ of: 'save', name: 'members.csv' });
     const dialog = openDialog();
     expect(dialog.textContent).toContain('members.csv is saved first');
     expect(dialog.textContent).toContain('treat it with the same care as the CSV file');
@@ -90,21 +90,26 @@ describe('the change record dialogs', () => {
     });
   });
 
-  it('leaves out the values and the headings together, and Cancel saves nothing', async () => {
+  it('leaves out the values but not the headings, and Cancel saves nothing', async () => {
     const dialogs = new Dialogs();
-    const answer = dialogs.askChangeRecord('members.csv');
+    const answer = dialogs.askChangeRecord({ of: 'save', name: 'members.csv' });
     const dialog = openDialog();
-    const headingRow = checkbox(dialog, 'Row 1 holds headings');
-    const leaveOut = checkbox(dialog, 'Leave out the values');
-    leaveOut.checked = true;
-    leaveOut.dispatchEvent(new Event('change'));
-    expect(headingRow.disabled).toBe(true);
+    checkbox(dialog, 'Leave out the values').click();
     button(dialog, 'Save and Make Record').click();
-    await expect(answer).resolves.toEqual({ note: '', values: false, headingRow: false });
+    await expect(answer).resolves.toEqual({ note: '', values: false, headingRow: true });
 
-    const cancelled = dialogs.askChangeRecord('members.csv');
+    const cancelled = dialogs.askChangeRecord({ of: 'save', name: 'members.csv' });
     button(openDialog(), 'Cancel').click();
     await expect(cancelled).resolves.toBeNull();
+  });
+
+  it('asks nothing about headings for two compared files, and says that neither is changed', async () => {
+    const answer = new Dialogs().askChangeRecord({ of: 'comparison', before: 'a.csv', after: 'b.csv' });
+    const dialog = openDialog();
+    expect(dialog.textContent).toContain('The differences between a.csv and b.csv go into one HTML file.');
+    expect(() => checkbox(dialog, 'Row 1 holds headings')).toThrow();
+    button(dialog, 'Make Record').click();
+    await expect(answer).resolves.toMatchObject({ note: '', values: true });
   });
 
   it('saves the record from its own click and says where it went, staying open', async () => {
@@ -144,6 +149,15 @@ describe('the change record dialogs', () => {
     expect(text).toContain(`save the change record, members.change.html, open it in a browser and ${how}`);
   });
 
+  it('says nothing was saved for two compared files', () => {
+    void new Dialogs().offerChangeRecord('b.csv', 'b.change.html', 'compared', async () => null);
+    const text = openDialog().textContent;
+    expect(text).toContain(
+      'Save the change record, b.change.html, where the person who checks the files can',
+    );
+    expect(text).not.toContain('was saved');
+  });
+
   it('writes the record once for a double click', async () => {
     let cancel = (): void => {};
     const write = vi.fn(
@@ -167,7 +181,7 @@ describe('the change record dialogs', () => {
 
   it('is in Japanese with the Japanese catalog', () => {
     setLocale('ja');
-    void new Dialogs().askChangeRecord('会員.csv');
+    void new Dialogs().askChangeRecord({ of: 'save', name: '会員.csv' });
     const dialog = openDialog();
     expect(dialog.querySelector('.dialog-title')?.textContent).toBe('変更票を作る');
     expect(button(dialog, '保存して変更票を作る')).toBeTruthy();

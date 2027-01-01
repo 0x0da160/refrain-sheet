@@ -17,7 +17,7 @@ import { inTurns, type Pace } from './sequence';
 import type { Step, TableComparison } from './tables';
 
 /** A column whose values stand in other rows than before. */
-export interface MovedValues {
+interface MovedValues {
   column: ComparedColumn;
   /** How many rows hold a value that stood in another row. */
   rows: number;

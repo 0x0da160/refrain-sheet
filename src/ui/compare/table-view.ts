@@ -5,6 +5,7 @@
  * stand at the same place: rows are placed in its track, and every row takes
  * the sideways place from `--shift`.
  */
+import { columnTitle } from '../../app/commands/compare/wording';
 import { t } from '../../app/i18n';
 import type { CompareLayout } from '../../app/prefs/compare';
 import type { CompareSide } from '../../app/state/comparisons';
@@ -15,7 +16,7 @@ import { el } from '../dom';
 import { foldButton, rowNumber, scrollRegion, type BodyContext, type CompareBody } from './body';
 import { cellNodes, stepSign } from './cells';
 import type { ShownRow } from './session';
-import { columnTitle, shownValue } from './words';
+import { shownValue } from './words';
 
 /** Browsers stop at an element of about 17 to 33 million pixels; a longer table is scrolled faster instead. */
 const MAX_TRACK = 12_000_000;
@@ -141,6 +142,7 @@ export class TableView implements CompareBody {
             ? former
             : t('compare.columnRenamed', { name: title, former });
       cell.classList.toggle('key', this.table.keys.includes(column));
+      cell.classList.toggle('in-focus', this.context.session.focus?.column === column);
       cell.classList.toggle('skipped', column.skipped);
       return cell;
     });
@@ -167,7 +169,7 @@ export class TableView implements CompareBody {
       const value = side === 'left' ? left : right;
       cell.classList.toggle('number', isAmount(value));
       cell.classList.toggle('skipped', column.skipped);
-      if (difference) cell.classList.add('different', difference === 'value' ? 'value' : 'style');
+      if (difference) cell.classList.add('different', difference === 'style' ? 'style' : 'value');
       if (difference && pane === 'both') {
         const was = shownValue(left);
         const is = shownValue(right);
@@ -178,7 +180,7 @@ export class TableView implements CompareBody {
         );
         cell.dataset.tooltip = `${was} → ${is}`;
       } else if (difference) {
-        cell.append(...cellNodes(left, right, side, difference === 'value', preferences.level));
+        cell.append(...cellNodes(left, right, side, difference !== 'style', preferences.level));
         cell.dataset.tooltip = `${shownValue(left)} → ${shownValue(right)}`;
       } else {
         cell.textContent = withInvisibleShown(value);
@@ -190,8 +192,7 @@ export class TableView implements CompareBody {
 
   /** The two values of a cell on one line; of ones too long for it, the part where they differ. */
   private cellTexts(step: Step, column: ComparedColumn, differ: boolean): [string, string] {
-    const left = this.table.value(step, column, 'left');
-    const right = this.table.value(step, column, 'right');
+    const [left, right] = this.context.session.values(this.table, step, column);
     const both = this.layout === 'one';
     const widths = [textWidth(left), textWidth(right)];
     const width = both ? widths[0] + widths[1] : Math.max(...widths);
@@ -377,12 +378,18 @@ export class TableView implements CompareBody {
     this.redraw();
   }
 
-  /** Move sideways until the first changed cell of the row is in view. */
+  /** Move sideways until the first changed cell of the row is in view, of a finding in focus its own. */
   private revealChange(step: Step): void {
-    const changed = this.columns.findIndex(
-      (column) => this.context.session.difference(this.table, step, column) !== null,
-    );
-    if (step.left < 0 || step.right < 0 || changed < 0) return;
+    const { session } = this.context;
+    if (step.left < 0 || step.right < 0) return;
+    const [first] = session.changedCells(this.table, step);
+    if (first) this.showColumn(first.column);
+  }
+
+  /** Move sideways until `column` is in view. */
+  showColumn(column: ComparedColumn): void {
+    const changed = this.columns.indexOf(column);
+    if (changed < 0) return;
     const { element, em, starts } = this;
     const from = (starts[changed] - (this.pinned && changed > 0 ? starts[1] : 0)) * em;
     const to = starts[changed + 1] * em;

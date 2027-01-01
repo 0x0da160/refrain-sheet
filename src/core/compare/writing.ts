@@ -9,31 +9,35 @@
  * the same in all that is looked at, but are not the same bytes, are told
  * apart by the first byte that differs ({@link WritingKind} `bytes`).
  */
-import { needsQuoting } from '../csv/serializer';
+import type { DelimiterId } from '../csv/byte-csv-parser';
+import { decodeBytes, type EncodingId } from '../csv/encoding';
 import type { LosslessDocument } from '../csv/lossless-document';
+import { needsQuoting } from '../csv/serializer';
 import { BLANKS_OUTSIDE, IN_QUOTES } from '../csv/table-index';
 import type { ComparedColumn } from './columns';
 import { inTurns, type Pace } from './sequence';
 import type { Step, TableComparison } from './tables';
 
 /** What of the whole file differs, then what of single cells or rows. */
-export type WritingKind =
-  | 'encoding'
-  | 'bom'
-  | 'delimiter'
-  | 'lineEndings'
-  | 'finalNewline'
+export const WRITING_KINDS = [
+  'encoding',
+  'bom',
+  'delimiter',
+  'lineEndings',
+  'finalNewline',
   /** Quotes around a value on one side only; `emptyQuotes`: around an empty one, `""`. */
-  | 'quotes'
-  | 'emptyQuotes'
+  'quotes',
+  'emptyQuotes',
   /** Spaces or tabs between a quote and the delimiter. */
-  | 'outerBlanks'
+  'outerBlanks',
   /** Rows that end before their last empty cells. */
-  | 'missingCells'
+  'missingCells',
   /** Cells that cannot be read in either file, and hold other bytes. */
-  | 'unreadable'
+  'unreadable',
   /** Anything else: where the first byte that differs is. */
-  | 'bytes';
+  'bytes',
+] as const;
+export type WritingKind = (typeof WRITING_KINDS)[number];
 
 /** One cell, or one row, that is written in another way. */
 export interface WritingPlace {
@@ -47,7 +51,7 @@ export interface WritingPlace {
 }
 
 /** As many places are kept of each kind; a difference in more cells than this is one of the whole file. */
-export const MAX_WRITING_PLACES = 1000;
+const MAX_WRITING_PLACES = 1000;
 
 export interface WritingDifference {
   kind: WritingKind;
@@ -68,27 +72,46 @@ export interface WritingDifference {
 
 const yesNo = (is: boolean): string => (is ? 'yes' : 'no');
 
-/** The line ending of a file, `mixed` where it has several. */
-export function lineEndingOf({ lineEndings }: LosslessDocument): 'crlf' | 'lf' | 'cr' | 'mixed' | 'none' {
+/** The line ending of a file, `mixed` where it has several, `none` in one of a single line. */
+export type FileLineEnding = 'crlf' | 'lf' | 'cr' | 'mixed' | 'none';
+
+/** How a file is written as a whole. */
+export interface FileForm {
+  encoding: EncodingId;
+  bom: boolean;
+  lineEndings: FileLineEnding;
+  hasFinalNewline: boolean;
+  /** What separates its cells, or null where it has none. */
+  delimiter: DelimiterId | null;
+}
+
+export function lineEndingOf({ lineEndings }: Pick<LosslessDocument, 'lineEndings'>): FileLineEnding {
   const kinds = (['crlf', 'lf', 'cr'] as const).filter((kind) => lineEndings[kind] > 0);
   return kinds.length > 1 ? 'mixed' : (kinds[0] ?? 'none');
 }
 
+export const formOfFile = (doc: LosslessDocument): FileForm => ({
+  encoding: doc.encoding,
+  bom: doc.hasBom,
+  lineEndings: lineEndingOf(doc),
+  hasFinalNewline: doc.hasFinalNewline,
+  delimiter: doc.jsonl ? null : doc.delimiter,
+});
+
 /** What of the whole files differs. */
-function wholeFile(left: LosslessDocument, right: LosslessDocument): WritingDifference[] {
+export function compareForms(left: FileForm, right: FileForm): WritingDifference[] {
   const found: WritingDifference[] = [];
   const say = (kind: WritingKind, a: string, b: string): void => {
     if (a !== b) found.push({ kind, left: a, right: b, count: 0, places: [] });
   };
   say('encoding', left.encoding, right.encoding);
-  say('bom', yesNo(left.hasBom), yesNo(right.hasBom));
-  if (!left.jsonl && !right.jsonl) {
+  say('bom', yesNo(left.bom), yesNo(right.bom));
+  if (left.delimiter !== null && right.delimiter !== null) {
     say('delimiter', left.delimiter, right.delimiter);
   }
-  const [a, b] = [lineEndingOf(left), lineEndingOf(right)];
   // A file of one line has no line ending to compare.
-  if (a !== 'none' && b !== 'none') {
-    say('lineEndings', a, b);
+  if (left.lineEndings !== 'none' && right.lineEndings !== 'none') {
+    say('lineEndings', left.lineEndings, right.lineEndings);
   }
   say('finalNewline', yesNo(left.hasFinalNewline), yesNo(right.hasFinalNewline));
   return found;
@@ -105,6 +128,22 @@ function formOf(doc: LosslessDocument, row: number, col: number): number {
     return own[0] === 0x22 ? IN_QUOTES : 0;
   }
   return needsQuoting(doc.getValue(row, col), doc.delimiter) ? form | IN_QUOTES : form;
+}
+
+/**
+ * A cell as its file has it, so that a person sees how it is written: with its
+ * quotes and the spaces outside them, or as bytes where it cannot be read.
+ */
+export function writtenCell(doc: LosslessDocument, row: number, col: number): string {
+  if (doc.formInFile(row, col) < 0) return '';
+  if (doc.isEdited(row, col)) {
+    const value = doc.getValue(row, col);
+    return formOf(doc, row, col) & IN_QUOTES ? `"${value.replaceAll('"', '""')}"` : value;
+  }
+  const bytes = doc.cellBytes(row, col);
+  const text = decodeBytes(bytes, doc.index.encoding);
+  const inHex = (byte: number): string => byte.toString(16).toUpperCase().padStart(2, '0');
+  return text.includes('\ufffd') ? Array.from(bytes, inHex).join(' ') : text;
 }
 
 const sameBytes = (a: Uint8Array, b: Uint8Array): boolean =>
@@ -249,7 +288,7 @@ export async function compareWriting(
   right: LosslessDocument,
   pace: Pace = () => null,
 ): Promise<WritingDifference[]> {
-  const found = wholeFile(left, right);
+  const found = compareForms(formOfFile(left), formOfFile(right));
   if (!left.jsonl && !right.jsonl) {
     const cells = new CellWriting(table, left, right);
     cells.readTop();

@@ -294,21 +294,16 @@ function exportListRow(doc: LosslessDocument, exportList: () => Promise<string |
 
 /**
  * Save and Make Change Record… under the list: closes it with the choice,
- * or, for a change a record cannot hold, says so with the button off.
+ * or, for more changes than a record holds, says so with the button off.
  */
 function recordRow(doc: LosslessDocument, choose: () => void): HTMLElement[] {
   const tooMany = tooManyChangesForRecord(doc);
   const button = textButton({ label: t('csvChanges.record') });
-  const hasAdded = doc.addedRowCount > 0;
-  button.disabled = tooMany || hasAdded || doc.columns !== null;
+  button.disabled = tooMany;
   button.addEventListener('click', choose);
-  const hint = hasAdded
-    ? t('csvChanges.recordAddedRows')
-    : doc.columns
-      ? t('csvChanges.recordColumns')
-      : tooMany
-        ? t('csvChanges.recordTooMany', { n: count(CHANGE_RECORD_MAX_CHANGES) })
-        : t('csvChanges.recordHint');
+  const hint = tooMany
+    ? t('csvChanges.recordTooMany', { n: count(CHANGE_RECORD_MAX_CHANGES) })
+    : t('csvChanges.recordHint');
   return [
     el('div', { className: 'button-row' }, [button]),
     el('p', { className: 'dialog-note', text: hint }),

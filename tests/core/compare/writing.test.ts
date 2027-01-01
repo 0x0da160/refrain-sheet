@@ -4,7 +4,7 @@
 import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { compareTables } from '../../../src/core/compare/tables';
-import { compareWriting, type WritingDifference } from '../../../src/core/compare/writing';
+import { compareWriting, writtenCell, type WritingDifference } from '../../../src/core/compare/writing';
 import { encodeText, type EncodingId } from '../../../src/core/csv/encoding';
 import { LosslessDocument } from '../../../src/core/csv/lossless-document';
 
@@ -107,6 +107,27 @@ describe('what of single cells and rows differs', () => {
     left.setValue(2, 2, 'b, c');
     right.setValue(2, 2, 'b; c');
     expect(await look(left, right)).toMatchObject([{ kind: 'quotes', left: 1, right: 0, count: 1 }]);
+  });
+});
+
+describe('a cell as its file has it', () => {
+  it('shows its quotes and the spaces outside them', () => {
+    const doc = LosslessDocument.fromBytes(utf8('a,b,c,d\n"1,5", "x" ,"say ""hi""",\n9\n'));
+    const row = (of: number): string[] => [0, 1, 2, 3].map((col) => writtenCell(doc, of, col));
+    expect(row(1)).toEqual(['"1,5"', ' "x" ', '"say ""hi"""', '']);
+    expect(row(2)).toEqual(['9', '', '', '']);
+  });
+
+  it('shows an edited one as a save would write it', () => {
+    const doc = LosslessDocument.fromBytes(utf8('a,b\n"1",2\n'));
+    doc.setValue(1, 0, '3');
+    doc.setValue(1, 1, 'x, "y"');
+    expect([writtenCell(doc, 1, 0), writtenCell(doc, 1, 1)]).toEqual(['"3"', '"x, ""y"""']);
+  });
+
+  it('shows the bytes of one that cannot be read', () => {
+    const doc = LosslessDocument.fromBytes(new Uint8Array([...utf8('a\n'), 0x41, 0xff, 0x0a]));
+    expect(writtenCell(doc, 1, 0)).toBe('41 FF');
   });
 });
 

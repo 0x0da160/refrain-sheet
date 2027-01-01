@@ -14,7 +14,7 @@ import {
   type TableRead,
 } from './read-table';
 import { ReplacedFields } from './replaced-fields';
-import { deletedRanges, deletionProblem, TO_DELETE, type RowDeletionCheck } from './row-deletion';
+import { checkDeletion, deletedRanges, deletionProblem, type RowDeletionCheck } from './row-deletion';
 import { RowOverlay } from './row-overlay';
 import type { RecordSpan, TableIndex } from './table-index';
 import { TableProblems } from './table-problems';
@@ -657,6 +657,11 @@ export class LosslessDocument {
     return this.rows.fileRowsOf(records).map((row, i) => ({ row, record: records[i] }));
   }
 
+  /** The row in the file of each of `rows`, which are ascending and none of them added. */
+  fileRowsOf(rows: readonly number[]): number[] {
+    return this.rows.fileRowsOf(Uint32Array.from(rows, (row) => this.rows.recordOf(row)));
+  }
+
   /** Count this as unsaved, edited or not. The tab goes on from a save with another document, which is not. */
   markUnsaved(): void {
     this.isInNoFile = true;
@@ -717,33 +722,11 @@ export class LosslessDocument {
    * The check covers the whole result, rows deleted earlier included.
    */
   checkRowDeletion(rows: readonly number[]): RowDeletionCheck {
-    if (rows.length === 0) {
-      return { ok: false, reason: 'empty' };
-    }
-    const total = this.recordCount;
-    const combined = this.rows.deletedFlags?.slice() ?? new Uint8Array(total);
-    const picked: number[] = [];
-    for (const row of rows) {
-      if (!Number.isInteger(row) || row < 0 || row >= this.rowCount) {
-        return { ok: false, reason: 'out-of-range' };
-      }
-      const record = this.rows.recordOf(row);
-      if (combined[record] === 0) {
-        combined[record] = TO_DELETE;
-        picked.push(record);
-      }
-    }
-    if (picked.length >= this.rowCount) {
-      return { ok: false, reason: 'all-rows' };
-    }
-    const reason = deletionProblem(this.tableBytes, this.bomLength > 0, combined, (r) =>
-      this.index.spanOf(r),
+    const { rowCount, recordCount } = this;
+    const deleted = this.rows.deletedFlags?.slice() ?? new Uint8Array(recordCount);
+    return checkDeletion(rows, { rowCount, recordAt: (row) => this.recordAt(row) }, deleted, () =>
+      deletionProblem(this.tableBytes, this.bomLength > 0, deleted, (record) => this.index.spanOf(record)),
     );
-    if (reason !== null) {
-      return { ok: false, reason };
-    }
-    picked.sort((a, b) => a - b);
-    return { ok: true, records: Uint32Array.from(picked) };
   }
 
   /** Delete records (original numbering), as `checkRowDeletion` named them (see `RowOverlay.delete`). */

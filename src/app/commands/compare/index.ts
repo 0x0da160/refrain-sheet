@@ -9,6 +9,7 @@ import { isCsv, isWorkbook } from '../../../core/editor-document';
 import { DEFAULT_CSV_EXPORT_OPTIONS, encodeCsvExport } from '../../../core/interchange/csv-export';
 import { tableFileBaseName, workbookFileBaseName } from '../../../core/interchange/open-kind';
 import { textFileBaseName } from '../../../core/interchange/text-file';
+import { writeClipboard } from '../../clipboard-write';
 import { readFileObject, type OpenedFile } from '../../file-access';
 import { t } from '../../i18n';
 import { openFailedText } from '../../open-failure';
@@ -31,7 +32,9 @@ import { writeCopy } from '../write-file';
 import { sharedWays } from './content';
 import { differenceRows } from './export';
 import { loadToCompare, readAsText } from './load';
-import type { CompareResult } from './run';
+import { makeComparisonRecord } from './record';
+import type { CompareRequest, CompareResult } from './run';
+import { comparisonText } from './wording';
 
 function fromTab(tab: Tab): ComparedFile {
   return { tab, loaded: null, sheetId: isWorkbook(tab.doc) ? tab.doc.activeSheetId : null, read: null };
@@ -51,6 +54,8 @@ export class CompareCommands {
     private readonly fileIo: FileIoCommands,
     /** The grid, which shows the row of a change in its file, and takes what is typed before the comparison is shown. */
     private readonly grid: () => GridActionsPort | null,
+    /** Save a file as File > Save does. */
+    private readonly save: (tab: Tab) => Promise<unknown>,
   ) {}
 
   /** Data > Compare Two Files…: pick an open file or one from the device for each side. */
@@ -169,6 +174,22 @@ export class CompareCommands {
     }
   }
 
+  /** Put the result on the clipboard as text for a mail or a chat, without any value of the files. */
+  async copyAsText(comparison: Comparison, result: CompareResult): Promise<void> {
+    try {
+      await writeClipboard(this.dom, comparisonText(comparison, result));
+      this.ui.notify(t('compare.copied'), 'info');
+    } catch {
+      this.ui.notify(t('compare.copyFailed'), 'error');
+    }
+  }
+
+  /** Make a change record of two compared tables: their differences and the hash of each file, in one HTML file. */
+  async makeRecord(comparison: Comparison, request: CompareRequest): Promise<void> {
+    this.grid()?.commitTyping();
+    await makeComparisonRecord({ ui: this.ui, dom: this.dom, save: this.save }, comparison, request);
+  }
+
   private async read(files: File[], handles: Array<FileSystemFileHandle | null>): Promise<OpenedFile[]> {
     const read: OpenedFile[] = [];
     for (const [i, file] of files.entries()) {
@@ -203,22 +224,19 @@ export class CompareCommands {
       { name: comparedName(b), lastModified: lastModified(b) },
     );
     const [left, right] = swap ? [b, a] : [a, b];
-    if (this.open(left, right) && reason !== 'given') {
-      this.ui.notify(orderNotice(reason, comparedName(left)), 'info');
-    }
+    this.open(left, right, reason);
   }
 
   /** Open the comparison, unless one file is a table and the other a text. */
-  private open(left: ComparedFile, right: ComparedFile): boolean {
+  private open(left: ComparedFile, right: ComparedFile, orderedBy: OrderReason | null = null): void {
     pairSheets(left, right);
     if (sharedWays(left, right).length === 0) {
       const names = { left: comparedName(left), right: comparedName(right) };
       this.ui.notify(t('notify.compareTableAndText', names), 'warn');
-      return false;
+      return;
     }
     this.grid()?.commitTyping(); // reading the files may have taken a while
-    this.state.comparisons.open(left, right);
-    return true;
+    this.state.comparisons.open(left, right, orderedBy);
   }
 }
 
@@ -231,6 +249,3 @@ function pairSheets(left: ComparedFile, right: ComparedFile): void {
     if (twin) right.sheetId = twin.id;
   }
 }
-
-const orderNotice = (reason: OrderReason, name: string): string =>
-  t('notify.compareOrder', { reason: t(`compare.order.${reason}`), name });

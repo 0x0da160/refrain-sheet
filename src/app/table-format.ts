@@ -4,10 +4,18 @@
  * interface, and which type the browser's Save dialog offers for it. And
  * which files, text files among them, can be written in another encoding.
  */
+import type { DelimiterId } from '../core/csv/byte-csv-parser';
 import { isCsv } from '../core/editor-document';
 import { isJsonlName } from '../core/interchange/open-kind';
 import { textFileSource } from '../core/interchange/text-file';
+import { t } from './i18n';
 import type { Tab } from './state';
+
+const DELIMITER_NAMES: Record<DelimiterId, string> = { ',': 'comma', ';': 'semicolon', '\t': 'tab' };
+
+/** What separates the cells of a file, by its name: a comma, a semicolon or a tab. */
+export const delimiterName = (delimiter: DelimiterId): string =>
+  t(`status.delimiter.${DELIMITER_NAMES[delimiter]}`);
 
 /** A file format that holds one plain table. */
 export type TableFormat = 'csv' | 'tsv' | 'jsonl' | 'json';

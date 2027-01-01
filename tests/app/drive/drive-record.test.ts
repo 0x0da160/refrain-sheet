@@ -91,7 +91,7 @@ describe('the change record of a file on Google Drive', () => {
     withSaveDialog(record);
     await offer.mock.calls[0][3]();
     const page = new DOMParser().parseFromString(record.text, 'text/html');
-    const [, , source] = page.querySelectorAll('table[aria-labelledby="files"] tbody tr:first-child > *');
+    const [, , source] = page.querySelectorAll('table[aria-labelledby="files"] tbody tr:nth-child(2) > *');
     expect(source.textContent).toBe(t(`changeRecord.source.${after}` as 'changeRecord.source.checked'));
     const read = readChangeRecord(page.getElementById('change-record')!.textContent!);
     expect(read).toMatchObject({ record: { after: { sha256: sha256('a,b\n1,3\n') } } });

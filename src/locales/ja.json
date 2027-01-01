@@ -4218,7 +4218,7 @@
   "compare.writing.bytesFrom": "先頭から {n} バイト目以降",
   "compare.text.item": "{name} {amount}",
   "compare.text.line": "{group}: {items}",
-  "compare.text.between": "",
+  "compare.text.sequence": "{text}{next}",
   "compare.text.bullet": "・{line}",
   "compare.text.title": "「{left}」（前）と「{right}」（後）を比べました",
   "compare.copyText": "結果を文章でコピー",

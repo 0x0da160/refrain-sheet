@@ -4218,7 +4218,7 @@
   "compare.writing.bytesFrom": "from byte {n}",
   "compare.text.item": "{name} {amount}",
   "compare.text.line": "{group}: {items}",
-  "compare.text.between": " ",
+  "compare.text.sequence": "{text} {next}",
   "compare.text.bullet": "- {line}",
   "compare.text.title": "Compared {left} (before) with {right} (after)",
   "compare.copyText": "Copy Result as Text",

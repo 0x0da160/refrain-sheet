@@ -197,7 +197,8 @@ export function editLines({ counts, columns }: Pick<ChangeRecordChanges, 'counts
 }
 
 /** Sentences after one another. */
-export const sentences = (texts: readonly string[]): string => texts.join(t('compare.text.between'));
+export const sentences = ([first = '', ...rest]: readonly string[]): string =>
+  rest.reduce((text, next) => t('compare.text.sequence', { text, next }), first);
 
 /** How the rows of two tables were matched, a sentence for each thing to know of it. */
 export function matchingTexts({ table, isInOrder }: ComparedTables): string[] {

@@ -26,8 +26,6 @@ export interface ComparePreferences {
   range: CompareRange;
   level: CompareLevel;
   palette: ComparePalette;
-  /** Count a different writing of the same value as the same. */
-  ignoreStyle: boolean;
 }
 
 const DEFAULTS: ComparePreferences = {
@@ -36,7 +34,6 @@ const DEFAULTS: ComparePreferences = {
   range: 'around',
   level: 'text',
   palette: 'greenRed',
-  ignoreStyle: false,
 };
 
 const oneOf = <T extends string>(value: unknown, choices: readonly T[], fallback: T): T =>
@@ -55,7 +52,6 @@ export function getComparePreferences(): ComparePreferences {
     range: oneOf(stored.range, COMPARE_RANGES, DEFAULTS.range),
     level: oneOf(stored.level, COMPARE_LEVELS, DEFAULTS.level),
     palette: oneOf(stored.palette, COMPARE_PALETTES, DEFAULTS.palette),
-    ignoreStyle: stored.ignoreStyle === true,
   };
 }
 

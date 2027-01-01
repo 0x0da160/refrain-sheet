@@ -26,7 +26,7 @@ export type RowDeletionCheck =
   | { ok: false; reason: 'empty' | 'out-of-range' | 'all-rows' | 'line-ending-fusion' | 'new-bom' };
 
 /** The flag of a record that is asked to be deleted, next to 1 for one that already is. */
-export const TO_DELETE = 2;
+const TO_DELETE = 2;
 
 /**
  * Why `bytes` without the records flagged in `deleted` would read as other rows
@@ -66,6 +66,42 @@ export function deletionProblem(
     }
   }
   return null;
+}
+
+/**
+ * Whether `rows` of a table can go (`LosslessDocument.checkRowDeletion`).
+ * `deleted` holds the records that are gone already, and is flagged with the
+ * ones that would go; `problem` then looks at the whole result.
+ */
+export function checkDeletion(
+  rows: readonly number[],
+  { rowCount, recordAt }: { rowCount: number; recordAt: (row: number) => number },
+  deleted: Uint8Array,
+  problem: () => ReturnType<typeof deletionProblem>,
+): RowDeletionCheck {
+  if (rows.length === 0) {
+    return { ok: false, reason: 'empty' };
+  }
+  const picked: number[] = [];
+  for (const row of rows) {
+    if (!Number.isInteger(row) || row < 0 || row >= rowCount) {
+      return { ok: false, reason: 'out-of-range' };
+    }
+    const record = recordAt(row);
+    if (deleted[record] === 0) {
+      deleted[record] = TO_DELETE;
+      picked.push(record);
+    }
+  }
+  if (picked.length >= rowCount) {
+    return { ok: false, reason: 'all-rows' };
+  }
+  const reason = problem();
+  if (reason !== null) {
+    return { ok: false, reason };
+  }
+  picked.sort((a, b) => a - b);
+  return { ok: true, records: Uint32Array.from(picked) };
 }
 
 /**

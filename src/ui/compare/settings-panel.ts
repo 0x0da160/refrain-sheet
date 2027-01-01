@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** The side panel with how two files are shown and compared. It stays open while the comparison changes. */
-import { Download, SlidersHorizontal } from 'lucide';
+import { SlidersHorizontal } from 'lucide';
 import { t } from '../../app/i18n';
 import { joinList } from '../../app/list-text';
 import {
@@ -12,32 +12,24 @@ import {
 } from '../../app/prefs/compare';
 import { comparedDocument, type CompareSide } from '../../app/state/comparisons';
 import { comparedSheet } from '../../app/commands/compare/content';
+import { columnTitle, number } from '../../app/commands/compare/wording';
 import { MAX_KEY_COLUMNS, type ComparedColumn, type TableComparison } from '../../core/compare/tables';
 import { isWorkbook } from '../../core/editor-document';
-import { textButton } from '../components/button';
 import { checkBox, choiceOf, formCheck, formField, formSection, formSegments } from '../dialogs/form-layout';
 import { buildSidePanelChrome, setDockedPanelShown, type SidePanelChrome } from '../dialogs/side-panel';
 import { clearChildren, el } from '../dom';
 import { CompareChoices, layoutOf, type CompareActions } from './controls';
 import type { CompareSession } from './session';
-import { columnTitle, number } from './words';
 
 export interface SettingsActions extends CompareActions {
   setChangedColumnsOnly(on: boolean): void;
   setSheet(side: CompareSide, id: string): void;
-  /** Change how the rows are matched, then compare again. */
-  setMatching(changes: Partial<Pick<CompareSession, 'match' | 'header'>>): void;
-  setCompared(column: ComparedColumn, compared: boolean): void;
-  exportCsv(): void;
 }
-
-const onOff = ['no', 'yes'] as const;
 
 export class CompareSettingsPanel {
   readonly element: HTMLElement;
   private readonly chrome: SidePanelChrome;
   private readonly body = el('div', { className: 'dialog-body form-layout' });
-  private readonly buttons = el('div', { className: 'dialog-buttons-actions' });
 
   constructor(
     private readonly actions: SettingsActions,
@@ -53,12 +45,7 @@ export class CompareSettingsPanel {
       onClose: () => this.close(),
     });
     this.element.setAttribute('aria-labelledby', this.chrome.titleId);
-    this.element.append(
-      this.chrome.heading,
-      this.body,
-      el('div', { className: 'dialog-buttons' }, [this.buttons]),
-      this.chrome.resizeHandle,
-    );
+    this.element.append(this.chrome.heading, this.body, this.chrome.resizeHandle);
     this.element.addEventListener('keydown', (event) => {
       if (event.key === 'Escape') this.close();
     });
@@ -91,22 +78,13 @@ export class CompareSettingsPanel {
     this.chrome.relabel(t('compare.settings'), t('dialog.sidePanel.close'));
     const scrolled = this.body.scrollTop;
     clearChildren(this.body);
-    clearChildren(this.buttons);
     this.body.append(
       formSection(t('compare.settings.look'), this.lookFields(session, preferences, narrow)),
-      formSection(t('compare.settings.how'), this.matchFields(session, preferences)),
+      formSection(t('compare.settings.how'), this.matchFields(session)),
     );
     if (session.result?.as === 'table') {
       this.body.append(this.columnSection(session, session.result.table));
     }
-    this.buttons.append(
-      textButton({
-        label: t('compare.export'),
-        icon: Download,
-        attrs: { id: 'compare-export' },
-        onClick: () => this.actions.exportCsv(),
-      }),
-    );
     this.body.scrollTop = scrolled;
   }
 
@@ -164,7 +142,7 @@ export class CompareSettingsPanel {
     ]);
   }
 
-  private matchFields(session: CompareSession, preferences: ComparePreferences): Node[] {
+  private matchFields(session: CompareSession): Node[] {
     const { actions } = this;
     const fields: Node[] = [];
     for (const side of ['left', 'right'] as const) {
@@ -177,19 +155,6 @@ export class CompareSettingsPanel {
       select.addEventListener('change', () => actions.setSheet(side, select.value));
       fields.push(formField(t(`compare.sheet.${side}`), select));
     }
-    fields.push(
-      this.labelled(
-        t('compare.style'),
-        formSegments(
-          t('compare.style'),
-          'compare-style',
-          onOff.map((value) => [value, t(`compare.style.${value}`)] as const),
-          preferences.ignoreStyle ? 'yes' : 'no',
-          (value) => actions.setPreferences({ ignoreStyle: value === 'yes' }),
-        ),
-        t(session.as === 'table' ? 'compare.style.tableHint' : 'compare.style.textHint'),
-      ),
-    );
     if (session.result?.as === 'table') {
       const { table } = session.result;
       fields.push(...this.rowFields(session, table));

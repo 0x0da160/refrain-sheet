@@ -49,6 +49,8 @@ function fakeSurfaces() {
     jsonSheetView: { flushCommit: flushed.json },
     yamlSheetView: { flushCommit: flushed.yaml },
     textSheetView: { flushCommit: flushed.text },
+    grid: { hasTyped: () => false },
+    formulaBar: { hasTyped: () => false },
   } as unknown as Surfaces;
   return { surfaces, flushed };
 }

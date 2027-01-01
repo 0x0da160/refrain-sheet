@@ -20,4 +20,10 @@ export interface GridActionsPort {
    * does. Called before something else is shown that took a while to come.
    */
   commitTyping: () => void;
+  /**
+   * The same before a command that reads the file, such as Save. False when
+   * the text stays where it is typed, so that the command has to wait: a
+   * rule refuses the value, or the file is protected.
+   */
+  finishTyping: () => boolean;
 }

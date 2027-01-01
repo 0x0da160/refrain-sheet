@@ -14,7 +14,7 @@ import {
   type TableRead,
 } from './read-table';
 import { ReplacedFields } from './replaced-fields';
-import { deletedRanges, deletionProblem, TO_DELETE, type RowDeletionCheck } from './row-deletion';
+import { checkDeletion, deletedRanges, deletionProblem, type RowDeletionCheck } from './row-deletion';
 import { RowOverlay } from './row-overlay';
 import type { RecordSpan, TableIndex } from './table-index';
 import { TableProblems } from './table-problems';
@@ -264,6 +264,40 @@ export class LosslessDocument {
   }
 
   /**
+   * This document with `count` records more, the first of them as `record`: read from `bytes`, whose table is
+   * `index`. They do not show until {@link restoreRecords} is given them, and the file has them from the save after
+   * that on. All else goes along but the sort and the filter; `edits` are made in the new records.
+   */
+  withRecords(
+    bytes: Uint8Array,
+    index: TableIndex,
+    { record: first, count }: { record: number; count: number },
+    edits: ReadonlyArray<{ record: number; col: number; value: string }> = [],
+  ): LosslessDocument {
+    const next = new LosslessDocument(bytes, this, index.bytes, index);
+    const { lineEndings, hasFinalNewline, noteRecords: notes } = this;
+    next.columns = this.columns;
+    next.file = this.file ?? { bytes: this.sourceBytes, lineEndings, hasFinalNewline, notes };
+    next.isInNoFile = this.isInNoFile;
+    next.noteRecords = first < notes ? notes + count : notes;
+    next.rows = this.rows.withAdded(first, count);
+    next.problems = next.findProblems();
+    next.replaced = this.replaced.map((fields) => fields.moved(first, count));
+    next.bytesHoldFrom = this.bytesHoldFrom;
+    for (const [key, value] of this.edits) {
+      const [record, col] = key.split(',').map(Number);
+      const to = `${record < first ? record : record + count},${col}`;
+      next.edits.set(to, value);
+      const own = this.editBytes.get(key);
+      if (own) next.editBytes.set(to, own);
+    }
+    for (const { record, col, value } of edits) {
+      next.edits.set(`${record},${col}`, value);
+    }
+    return next;
+  }
+
+  /**
    * The cells that hold something else than in `before`, an earlier {@link copy} of this document, in all rows,
    * deleted ones included: what each holds now, or null for the value the file has.
    */
@@ -506,6 +540,17 @@ export class LosslessDocument {
     return this.edits.size > 0 && this.edits.has(this.editKey(row, col));
   }
 
+  /** How the file writes a cell, as {@link TableIndex.formOf} says it, or -1 where the row has none. */
+  formInFile(row: number, col: number): number {
+    const record = this.rows.recordOf(row);
+    return this.index.fieldAt(record, col) < 0 ? -1 : this.index.formOf(record, col);
+  }
+
+  /** The bytes the file has for a cell, as the table is read. Only for a cell that is there. */
+  cellBytes(row: number, col: number): Uint8Array {
+    return this.index.bytesOf(this.rows.recordOf(row), col);
+  }
+
   /**
    * Set a cell's current value. Setting a cell back to its original value
    * removes the edit, so the dirty state reflects real differences only.
@@ -553,9 +598,19 @@ export class LosslessDocument {
     return this.rows.deletedCount;
   }
 
-  /** Rows that Undo brought back and the file as last saved does not have. */
-  get restoredRowCount(): number {
+  /** Rows that the file, as read or as last saved, does not have: new ones, and ones that Undo brought back. */
+  get addedRowCount(): number {
     return this.rows.restoredCount;
+  }
+
+  /** Those rows, by where they show. */
+  listAddedRows(): number[] {
+    return Array.from(this.rows.restoredRecords(), (record) => this.rows.rowOf(record));
+  }
+
+  /** The record that shows at `row`. */
+  recordAt(row: number): number {
+    return this.rows.recordOf(row);
   }
 
   /** The records of the original parse that are notes above the table (`countLeadingNoteRows`). */
@@ -586,8 +641,8 @@ export class LosslessDocument {
     return this.rows.deletedRecords();
   }
 
-  /** The rows that Undo brought back and the file does not have: what `deleteRecords` takes to leave them out again. */
-  restoredRecords(): Uint32Array {
+  /** The records of {@link addedRowCount}, ascending: what `deleteRecords` takes to leave them out. */
+  addedRecords(): Uint32Array {
     return this.rows.restoredRecords();
   }
 
@@ -600,6 +655,11 @@ export class LosslessDocument {
   listDeletedRows(): Array<{ row: number; record: number }> {
     const records = this.rows.deletedRecords();
     return this.rows.fileRowsOf(records).map((row, i) => ({ row, record: records[i] }));
+  }
+
+  /** The row in the file of each of `rows`, which are ascending and none of them added. */
+  fileRowsOf(rows: readonly number[]): number[] {
+    return this.rows.fileRowsOf(Uint32Array.from(rows, (row) => this.rows.recordOf(row)));
   }
 
   /** Count this as unsaved, edited or not. The tab goes on from a save with another document, which is not. */
@@ -662,33 +722,11 @@ export class LosslessDocument {
    * The check covers the whole result, rows deleted earlier included.
    */
   checkRowDeletion(rows: readonly number[]): RowDeletionCheck {
-    if (rows.length === 0) {
-      return { ok: false, reason: 'empty' };
-    }
-    const total = this.recordCount;
-    const combined = this.rows.deletedFlags?.slice() ?? new Uint8Array(total);
-    const picked: number[] = [];
-    for (const row of rows) {
-      if (!Number.isInteger(row) || row < 0 || row >= this.rowCount) {
-        return { ok: false, reason: 'out-of-range' };
-      }
-      const record = this.rows.recordOf(row);
-      if (combined[record] === 0) {
-        combined[record] = TO_DELETE;
-        picked.push(record);
-      }
-    }
-    if (picked.length >= this.rowCount) {
-      return { ok: false, reason: 'all-rows' };
-    }
-    const reason = deletionProblem(this.tableBytes, this.bomLength > 0, combined, (r) =>
-      this.index.spanOf(r),
+    const { rowCount, recordCount } = this;
+    const deleted = this.rows.deletedFlags?.slice() ?? new Uint8Array(recordCount);
+    return checkDeletion(rows, { rowCount, recordAt: (row) => this.recordAt(row) }, deleted, () =>
+      deletionProblem(this.tableBytes, this.bomLength > 0, deleted, (record) => this.index.spanOf(record)),
     );
-    if (reason !== null) {
-      return { ok: false, reason };
-    }
-    picked.sort((a, b) => a - b);
-    return { ok: true, records: Uint32Array.from(picked) };
   }
 
   /** Delete records (original numbering), as `checkRowDeletion` named them (see `RowOverlay.delete`). */

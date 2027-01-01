@@ -52,6 +52,33 @@ really is internal, rather than inventing an entry to satisfy it.
 
 ## [Unreleased]
 
+### Added
+
+- Rows can be added to a CSV or TSV file without converting it to a spreadsheet: with **Insert Row Above** and **Insert Row Below**, the **+** below the table, **Insert Copied Rows**, and a paste that reaches past the last row. A new row is written like the row above it, with the same line ending and quotation marks, and every other byte of the file stays as it was. Undo takes the rows back, also after a save.
+  - ja: CSV・TSVファイルに、スプレッドシートに変換しないで行を追加できるようにしました。**「上に行を挿入」**・**「下に行を挿入」**、表の下の **「+」**、**「コピーした行を挿入」**、最後の行からはみ出す貼り付けで追加できます。新しい行は、すぐ上の行と同じ改行コードと引用符で書き込みます。ほかの部分のバイト列は変わりません。保存したあとでも「元に戻す」で取り消せます。
+- **Compare Two Files** tells when the values of a column went to other rows, as they do when a cell is deleted in one column or a table is sorted without one of its columns. It names the column and how far its values moved. Worksheets are compared the same way.
+  - ja: **「2つのファイルを比較」** で、列の値が別の行に移ったことがわかるようにしました。1 つの列だけでセルを削除したときや、1 つの列だけを残して並べ替えたときに起きるずれです。列の名前と、何行ずれたかを表示します。ワークシートどうしの比較でも使えます。
+- **Compare Two Files** lists the differences in how two CSV files are written, with their number and place: the encoding, BOM, line endings, quotation marks, and `""` instead of nothing. They are listed also when values differ.
+  - ja: **「2つのファイルを比較」** に、CSVファイルの書き方の違いを、件数と場所が分かる形で表示するようにしました。文字コード、BOM、改行コード、引用符、空欄と `""` の違いなどです。値の違いがあるときにも表示します。
+- A change record can be made from two compared files with **Make Change Record…**, also when they were edited in another program. The result can be copied as text for a message too. The text holds no values of the cells.
+  - ja: 比較した2つのファイルから、**「変更票を作る…」** で変更票を作れるようにしました。ほかのソフトで直したファイルでも作れます。結果を文章でコピーして、メールなどに貼り付けることもできます。文章にセルの値は入りません。
+- The status bar's **Contains unreadable characters** leads to the cells: each press goes to the next one.
+  - ja: 状態バーの **「読み取れない文字を含みます」** から、その文字があるセルへ移動できるようにしました。押すたびに次のセルへ移ります。
+
+### Changed
+
+- **Compare Two Files** shows everything that differs as a list beside the comparison, column by column. Pressing an entry shows its rows alone.
+  - ja: **「2つのファイルを比較」** で、違いの一覧を比較の横に表示するようにしました。違いは列ごとに並び、項目を選ぶと、その行だけを表示します。
+- Change records use a new version of their format, which also lists added rows. A record made earlier still opens in a browser and still checks files.
+  - ja: 変更票の形式を新しい版にし、追加した行も載せるようにしました。以前に作った変更票も、これまでどおりブラウザで開いてファイルを照合できます。
+
+### Fixed
+
+- A value that is still being typed is part of the file when you save with the menu, the toolbar or the shortcut.
+  - ja: 入力中の値が、メニュー・ツールバー・ショートカットキーでの保存に含まれるようにしました。
+- **Compare Two Files** no longer suggests leaving out a column that differs, and no longer says that all values are the same while a column is left out.
+  - ja: **「2つのファイルを比較」** で、違いのある列を比較から外すように勧めないようにしました。外した列があるときに「値はすべて同じです」と表示することもなくしました。
+
 ## [0.16.0] - 2026-12-31
 
 ### Added

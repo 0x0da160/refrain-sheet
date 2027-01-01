@@ -37,8 +37,9 @@ describe('rows are matched by what names them', () => {
     expect(result.counts.added).toBe(1);
     expect(result.counts.removed).toBe(0);
     // The running number is the only thing that changed, and the result says so.
-    expect(result.noisy.map((column) => column.name)).toEqual(['No']);
-    const without = await compare(numbered(items), numbered(more), { skip: new Set([result.noisy[0].id]) });
+    const [number, ...others] = result.columns;
+    expect([number.changed, ...others.map((column) => column.changed)]).toEqual([150, 0, 0]);
+    const without = await compare(numbered(items), numbered(more), { skip: new Set([number.id]) });
     expect(found(without)).toEqual({ added: 1 });
   });
 
@@ -299,7 +300,7 @@ describe('columns that are only in one table', () => {
 });
 
 describe('a different writing of the same value', () => {
-  it('sets apart what saving in a spreadsheet program does to a CSV file', async () => {
+  it('tells what saving in a spreadsheet program does to a CSV file', async () => {
     const before: Cell[][] = [
       ['code', 'name', 'date', 'amount'],
       ...rows<Cell>(200, (i) => [
@@ -315,20 +316,30 @@ describe('a different writing of the same value', () => {
     after[10][3] = 1;
     const result = await compare(before, after);
     expect(keyNames(result)).toEqual(['code']);
-    expect(found(result)).toEqual({ changed: 1, style: 199 });
-    expect(result.reasons.get('zeros')).toBe(200);
-    expect(result.reasons.get('date')).toBe(200);
+    // A code without its zeros is another value; a date with other marks is the same one.
+    expect(found(result)).toEqual({ changed: 200 });
+    const [code, , date, amount] = result.columns;
+    expect([code.changed, code.zeros, code.zerosAt, code.restyled]).toEqual([200, 200, 0, 0]);
+    expect([date.changed, date.restyled, [...date.reasons]]).toEqual([0, 200, [['date', 200]]]);
+    expect([amount.changed, amount.zeros, amount.changedAt]).toEqual([1, 0, 9]);
   });
 
-  it('keeps showing missing zeros when other writing is ignored', async () => {
+  it('sets apart a row whose only difference is how its values are written', async () => {
     const before = [
       ['id', 'v', 'code'],
       ['1', 'a ', '007'],
       ['2', 'b ', 'x'],
     ];
     const after = [before[0], ['1', 'a', '7'], ['2', 'b', 'x']];
-    expect(found(await compare(before, after))).toEqual({ style: 2 });
-    expect(found(await compare(before, after, { ignoreStyle: true }))).toEqual({ style: 1 });
+    const result = await compare(before, after);
+    expect(found(result)).toEqual({ changed: 1, style: 1 });
+    const [first, second] = result.steps;
+    const how = (step: (typeof result.steps)[number]) =>
+      result.columns.map((column) => result.difference(step, column));
+    expect([how(first), how(second)]).toEqual([
+      [null, 'style', 'zeros'],
+      [null, 'style', null],
+    ]);
   });
 
   it('knows fractions a computer adds, invisible characters and dates', async () => {
@@ -350,20 +361,19 @@ describe('a different writing of the same value', () => {
     ];
     const result = await compare(before, after);
     expect(found(result)).toEqual({ style: 4, changed: 1 });
-    expect([...result.reasons.keys()].sort()).toEqual(['date', 'fraction', 'invisible', 'width']);
+    expect([...result.columns[1].reasons.keys()].sort()).toEqual(['date', 'fraction', 'invisible', 'width']);
   });
 
-  it('points at a column that differs in every row, so the real change can be seen', async () => {
+  it('leaves out a column that differs in every row, so the real change can be seen', async () => {
     const before: Cell[][] = [
       ['id', 'a', 'exported at'],
       ...rows<Cell>(200, (i) => [`C${i}`, i % 13, `2026-12-21 10:${i}`]),
     ];
     const after = before.map((row, i) => (i > 0 ? [row[0], row[1], `2026-12-28 09:${i}`] : row));
     after[7][1] = 99;
-    const result = await compare(before, after);
-    expect(result.noisy.map((column) => column.name)).toEqual(['exported at']);
-    const skip = new Set(result.noisy.map((column) => column.id));
-    const without = await compare(before, after, { skip });
+    const { columns } = await compare(before, after);
+    expect(columns.map((column) => column.changed)).toEqual([0, 1, 200]);
+    const without = await compare(before, after, { skip: new Set([columns[2].id]) });
     expect(found(without)).toEqual({ changed: 1 });
     expect(without.columns.find((column) => column.skipped)?.name).toBe('exported at');
   });

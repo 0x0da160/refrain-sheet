@@ -1,7 +1,7 @@
 ---
 type: domain-concept
 title: CSV preservation guarantee
-description: The Refrain principle, byte-identical unedited saves, minimal-diff edits, deleting whole rows, adding and deleting columns, splitting and joining files, the guarantee's documented exceptions, encoding detection/support, opening structurally invalid CSV, and the CSV-injection warning.
+description: The Refrain principle, byte-identical unedited saves, minimal-diff edits, adding and deleting rows and columns, splitting and joining files, the guarantee's documented exceptions, encoding detection/support, opening structurally invalid CSV, and the CSV-injection warning.
 sources:
   - resource: ../../src/core/csv/lossless-document.ts
   - resource: ../../src/core/csv/serializer.ts
@@ -10,6 +10,7 @@ sources:
   - resource: ../../src/core/csv/encoding.ts
   - resource: ../../src/core/csv/byte-csv-parser.ts
   - resource: ../../src/core/csv/leading-notes.ts
+  - resource: ../../src/core/csv/row-insertion.ts
   - resource: ../../src/core/csv/column-change.ts
   - resource: ../../src/core/csv/split-file.ts
   - resource: ../../src/core/csv/join-files.ts
@@ -69,6 +70,33 @@ saved as the exact original byte sequence; `serializer.ts` plans a save as
 verbatim-copy segments interleaved with replacement segments for edited
 fields only, rather than reserializing the whole document.
 
+## Adding rows
+
+**Insert Rows**, the **+** below the table, **Insert Copied Rows** and a paste
+that reaches past the last row add rows to a CSV or TSV file directly. The new
+rows are written between two rows of the file, and every other byte stays. A
+new row is written like the row above it: with its line ending, and with quotes
+in the columns where that row has them (`src/core/csv/row-insertion.ts`). The
+heading row is the example only when there is no other row. A new row has as
+many values as the heading row; one added among the notes above a table is an
+empty line. One byte rule is unavoidable: in a file without a final newline the
+last row gets a line ending when rows are added below it, and the new last row
+goes without one.
+
+A new row is a row that the file does not have yet, like one that Undo brings
+back from before a save: the document counts both (`addedRowCount`), and the
+next save writes them. Deleting a new row again before that gives the very
+bytes there were. Undo and Redo reach past a save for these rows too.
+
+The app asks to convert to an RSF spreadsheet only where a new row could not be
+told apart from the others: after an opening quotation mark that nothing
+closes, and in the encodings that keep rows from being deleted (below). The new
+bytes are read again before they are used, and dropped when they do not have
+the same rows with the new ones between (`readsAs`). A paste that is wider than
+the table still asks too. In a new CSV, which is in no file yet, it adds the
+columns as well. A value that the file's encoding does not have stays an edit,
+which a save asks about like any other.
+
 ## Deleting whole rows
 
 **Delete Rows** works on a CSV file directly, with no conversion prompt.
@@ -107,9 +135,9 @@ the planner rejects overlapping or backward ranges with an error.
 The rows a filter hides are never deleted, one Undo brings every deleted
 row back, and **Discard All Edits** restores deleted rows as well as
 values. **Reopen with Encoding…** reads the original bytes again, so
-deleted rows come back there too, and so do changed columns. Inserting
-rows still asks to convert to an RSF spreadsheet. A file never saved yet
-(File > New CSV) has no bytes to keep, so it rebuilds the table instead.
+deleted rows come back there too, and so do changed columns. A file never
+saved yet (File > New CSV) has no bytes to keep, so it rebuilds the table
+instead.
 
 **Remove Duplicate Rows…** (Data > Clean Up Values) is built on the same
 deletion: it finds the rows whose chosen columns repeat an earlier row's
@@ -250,16 +278,15 @@ does not apply when you explicitly ask for a transformation:
 The guarantee is also shown, not only stated. The status bar's edited-cells
 count (under Details by default, or in the bar; it also counts deleted
 rows) opens a list of every edited cell with its value before and after,
-the number of edited cells and of deleted rows, of rows that Undo brought
-back from before the last save, and what a normal save
-keeps: the encoding and BOM, the line endings, and the bytes of every cell
+the number of edited cells, of deleted rows and of added rows, and what a
+normal save keeps: the encoding and BOM, the line endings, and the bytes of every cell
 that was not edited. A position in the list goes
 to that cell, and Save saves from the list. Export List as CSV writes every
 edited cell (not only the first 1,000 the list shows) with its position,
 value before and value after to a new UTF-8 CSV file with a BOM and CRLF
 row ends, whatever the edited file's encoding, so someone else can check
-the changes; the edited file is not touched, and rows deleted or brought back
-are not in that file (the list says so). It is `src/app/commands/csv/change-export.ts`.
+the changes; the edited file is not touched, and rows deleted or added are not
+in that file (the list says so). It is `src/app/commands/csv/change-export.ts`.
 File > Save with Options…
 shows the same facts for the options chosen there (a new encoding rewrites
 the whole file, a new line ending rewrites the row ends), with the edited

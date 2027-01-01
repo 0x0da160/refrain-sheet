@@ -38,7 +38,7 @@ export function editsToSave(doc: LosslessDocument, options: SaveOptions): SavedE
   if (
     effect.editedCells === 0 ||
     effect.deletedRows > 0 ||
-    effect.restoredRows > 0 ||
+    effect.addedRows > 0 ||
     doc.columns !== null ||
     !effect.uneditedBytesKept ||
     effect.bom.from !== effect.bom.to ||

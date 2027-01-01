@@ -217,14 +217,17 @@ function droppedFiles(event: DragEvent): {
 /**
  * The open documents with unsaved changes. The pending debounced
  * Markdown/JSON/YAML/text-sheet edits are flushed first, so an edit made in the
- * last moment is neither lost nor missed by this check.
+ * last moment is neither lost nor missed by this check. What is being typed
+ * into a cell counts too: entering it can ask something, which a page that is
+ * being left cannot wait for.
  */
 export function unsavedTabs(state: AppState, s: Surfaces): Tab[] {
   s.markdownSheetView.flushCommit();
   s.jsonSheetView.flushCommit();
   s.yamlSheetView.flushCommit();
   s.textSheetView.flushCommit();
-  return state.tabs.filter((tab) => tab.doc.isDirty);
+  const isTyping = s.grid.hasTyped() || s.formulaBar.hasTyped();
+  return state.tabs.filter((tab) => tab.doc.isDirty || (isTyping && tab === state.activeTab));
 }
 
 /**

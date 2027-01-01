@@ -5,6 +5,7 @@ import { AppState } from '../../../src/app/state';
 import { Commands, type UiPort } from '../../../src/app/commands';
 import { ClipboardController } from '../../../src/app/clipboard-controller';
 import type { RsfDocument } from '../../../src/core/rsf/document';
+import { csvRows } from '../../../src/app/commands/tab-as-sheet';
 import { serializeDocument } from '../../../src/core/csv/serializer';
 import { asCsv, doc, saved, utf8 } from '../../support/helpers';
 import { stubUi as sharedStubUi, PLAIN_CSV_EXPORT } from '../../support/stub-ui';
@@ -481,14 +482,17 @@ describe('row and column operations', () => {
     expect(ui.notify).toHaveBeenCalled();
   });
 
-  it('inserting rows on a CSV tab requires conversion first', async () => {
+  it('inserting rows on a CSV tab asks to convert it only where a row cannot be added as it is', async () => {
     const ui = stubUi({ confirmConvert: vi.fn(async () => false) });
-    const { state, commands, tab } = setup('a,b\nc,d\n', ui);
+    const { state, commands, tab } = setup('a,b\n"c,d\n', ui);
     state.setSelection(tab, { row: 0, col: 0 }, null);
     await commands.run('sheet.insertRowBelow');
+    expect(ui.confirmConvert).not.toHaveBeenCalled();
+    expect([tab.doc.kind, tab.doc.rowCount]).toEqual(['csv', 3]);
+    // Nothing closes the quote of the last row, so what comes after it would belong to that field.
+    await commands.run('sheet.addRow');
     expect(ui.confirmConvert).toHaveBeenCalledWith('insertRows', 'data.csv');
-    expect(tab.doc.kind).toBe('csv');
-    expect(tab.doc.rowCount).toBe(2);
+    expect([tab.doc.kind, tab.doc.rowCount]).toEqual(['csv', 3]);
   });
 
   it('disables row insert/delete while a whole-column selection is active', async () => {
@@ -530,8 +534,8 @@ describe('row and column operations', () => {
     expect(state.selectedRange(tab)).toBeNull();
     expect(commands.isEnabled('sheet.addRow')).toBe(true);
     await commands.run('sheet.addRow');
-    expect(ui.confirmConvert).toHaveBeenCalledWith('insertRows', 'data.csv');
-    expect(tab.doc.kind).toBe('rsf');
+    expect(ui.confirmConvert).not.toHaveBeenCalled();
+    expect(tab.doc.kind).toBe('csv');
     expect(tab.doc.rowCount).toBe(2);
     expect(tab.doc.columnCount).toBe(1);
   });
@@ -637,18 +641,30 @@ describe('structural edits on a brand-new, unsaved CSV (#479)', () => {
     }
   });
 
-  it('a CSV tab that is not "never saved" is unaffected: inserting rows still requires explicit conversion', async () => {
-    const ui = stubUi({ confirmConvert: vi.fn(async () => false) });
-    const { state, commands, tab } = setup('a,b\n', ui);
-    expect(tab.neverSaved).toBe(false);
-    state.setSelection(tab, { row: 0, col: 0 }, null);
-    await commands.run('sheet.insertRowBelow');
-    expect(ui.confirmConvert).toHaveBeenCalledWith('insertRows', 'data.csv');
-    expect(tab.doc.kind).toBe('csv');
-    expect(tab.doc.rowCount).toBe(1);
+  it('a paste makes it as many rows and columns larger as it needs, in one step of Undo', async () => {
+    const ui = stubUi();
+    const { state, commands, tab } = setup('a,b\nc,d\n', ui);
+    tab.neverSaved = true;
+    state.setSelection(tab, { row: 1, col: 1 }, null);
+    const block = [
+      ['1', '2'],
+      ['3', '4'],
+    ];
+    await commands.applyPaste(tab, block, null);
+    expect(ui.confirmConvert).not.toHaveBeenCalled();
+    expect(csvRows(asCsv(tab.doc))).toEqual([
+      ['a', 'b', ''],
+      ['c', '1', '2'],
+      ['', '3', '4'],
+    ]);
+    state.undo(tab);
+    expect(csvRows(asCsv(tab.doc))).toEqual([
+      ['a', 'b'],
+      ['c', 'd'],
+    ]);
   });
 
-  it('a real save ends the exception: inserting rows requires conversion again', async () => {
+  it('a real save ends the exception: a row added after it leaves every other byte as it was saved', async () => {
     const ui = stubUi();
     const { state, commands } = setup('a\n', ui);
     const tab = commands.newCsvDocument();
@@ -666,13 +682,10 @@ describe('structural edits on a brand-new, unsaved CSV (#479)', () => {
     expect(ok).toBe(true);
     expect(tab.neverSaved).toBe(false);
 
-    // Captured before the next run: the default `confirmConvert` stub accepts
-    // and converts to RSF (renaming the tab), so `tab.name` would otherwise
-    // race the very assertion checking what name it was converted from.
-    const savedName = tab.name;
-    (ui.confirmConvert as ReturnType<typeof vi.fn>).mockClear();
+    const rows = tab.doc.rowCount;
     await commands.run('sheet.addRow');
-    expect(ui.confirmConvert).toHaveBeenCalledWith('insertRows', savedName);
+    expect(ui.confirmConvert).not.toHaveBeenCalled();
+    expect([tab.doc.kind, tab.doc.rowCount, asCsv(tab.doc).addedRowCount]).toEqual(['csv', rows + 1, 1]);
   });
 });
 

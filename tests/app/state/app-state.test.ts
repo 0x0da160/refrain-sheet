@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { AppState, type Tab } from '../../../src/app/state';
 import { RsfDocument } from '../../../src/core/rsf/document';
-import { doc, utf8 } from '../../support/helpers';
+import { asCsv, doc, utf8 } from '../../support/helpers';
 
 describe('tabs', () => {
   it('newly opened files become the active tab', () => {
@@ -74,19 +74,29 @@ describe('dirty state', () => {
   });
 });
 
-describe('CSV structural edits require "never saved" (#479)', () => {
-  it('insertRows/insertCols/deleteCols refuse a CSV tab that is not marked never-saved', () => {
+describe('structural edits of a CSV (#479)', () => {
+  it('insertCols/deleteCols refuse a CSV tab that is not marked never-saved', () => {
     const state = new AppState();
     const tab = state.addTab('a.csv', doc('a,b\nc,d\n'), null);
     expect(tab.neverSaved).toBe(false);
     const before = tab.doc;
-    expect(state.insertRows(tab, 0, 1)).toBe(false);
     expect(state.insertCols(tab, 0, 1)).toBe(false);
     expect(state.deleteCols(tab, 0, 1)).toBe(false);
     expect(tab.doc).toBe(before);
     expect(tab.doc.rowCount).toBe(2);
     expect(tab.doc.columnCount).toBe(2);
     expect(tab.doc.isDirty).toBe(false);
+  });
+
+  it('insertRows adds whole rows to a saved CSV in place, as rows its file does not have (csvRows)', () => {
+    const state = new AppState();
+    const tab = state.addTab('a.csv', doc('a,b\nc,d\n'), null);
+    expect(state.insertRows(tab, 1, 2)).toBe(true);
+    expect([tab.doc.kind, tab.doc.rowCount, tab.doc.isDirty]).toEqual(['csv', 4, true]);
+    expect(asCsv(tab.doc).listAddedRows()).toEqual([1, 2]);
+    state.undo(tab);
+    expect([tab.doc.rowCount, tab.doc.isDirty]).toEqual([2, false]);
+    expect(state.insertRows(tab, 0, 0)).toBe(false);
   });
 
   it('deleteRows deletes whole rows of a saved CSV in place, keeping the document (csvRows)', () => {

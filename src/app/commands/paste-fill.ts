@@ -2,6 +2,7 @@
 import type { NotifyPort, EditDialogsPort } from '../ports/ui-port';
 import { isCsv, isWorkbook } from '../../core/editor-document';
 import type { CellRange } from '../../core/clipboard';
+import type { LosslessDocument } from '../../core/csv/lossless-document';
 import { isFormula, shiftFormulaRefs } from '../../core/formula';
 import { bringPictures } from '../../core/workbook/cell-pictures';
 import type { CellChange, HistoryEntry } from '../../core/workbook/history';
@@ -23,8 +24,9 @@ import { isOneCell } from '../state/merged-cells';
 import { growTable } from '../state/table-growth';
 import { t } from '../i18n';
 import type { ConvertReason } from '../commands';
-import { csvCellChange, fitsInCsv, growOps, LARGE_OP_CELLS, pct, waitsForEditing, withBusy } from './shared';
+import { csvCellChange, growOps, LARGE_OP_CELLS, pct, waitsForEditing, withBusy } from './shared';
 import { tellAfterPaste } from './cell-hints';
+import { rowsToAdd } from './csv/row-insertion';
 import { FillCommands } from './fill';
 import { InsertCopiedCommands } from './insert-copied';
 import { readShown } from './long-read';
@@ -48,6 +50,21 @@ interface Paste {
   width: number;
   hidden: Set<number> | null;
 }
+
+/** The rows and columns a paste goes to. */
+const areaOf = ({ at, height, width }: Pick<Paste, 'at' | 'height' | 'width'>): CellRange => ({
+  top: at.row,
+  left: at.col,
+  bottom: at.row + height - 1,
+  right: at.col + width - 1,
+});
+
+/**
+ * Whether a CSV takes a paste without being converted: it gets the rows that
+ * are missing, and as a new one, which is in no file yet, the columns too.
+ */
+const canTake = (tab: Tab, doc: LosslessDocument, paste: Parameters<typeof areaOf>[0]): boolean =>
+  (tab.neverSaved && doc.jsonl === null) || rowsToAdd(doc, areaOf(paste)) !== null;
 
 /**
  * Paste, Insert Copied …, Fill Down / drag-fill, and Flash Fill — the
@@ -77,9 +94,9 @@ export class PasteFillCommands {
    * larger destination range is selected and each of its dimensions is an
    * exact multiple of the source's, the source pattern repeats to fill the
    * whole selected destination (documented behavior; otherwise the range is
-   * pasted once at the range's top-left cell). For byte-preserving CSV documents the
-   * paste must fit inside the existing cells; pastes that would change the
-   * row/column structure require the explicit RSF conversion. `origin` is
+   * pasted once at the range's top-left cell). A CSV gets the rows it needs at
+   * its end and keeps every other byte; one that is in no file yet gets columns
+   * too, and any other has to be converted for them. `origin` is
    * set for app-internal pastes so relative formula references adjust like a
    * conventional spreadsheet (per tiled offset when the pattern repeats).
    * One merged cell is a destination like any single cell, and one copied
@@ -121,12 +138,7 @@ export class PasteFillCommands {
     const containsFormula = matrix.some((row) => row.some((v) => isFormula(v)));
 
     if (isCsv(tab.doc)) {
-      const doc = tab.doc;
-      const fits = fitsInCsv(doc, {
-        top: at.row,
-        bottom: at.row + height - 1,
-        right: at.col + width - 1,
-      });
+      const fits = canTake(tab, tab.doc, { at, height, width });
       if (!fits || containsFormula) {
         const converted = await this.ensureRsf(tab, !fits ? 'paste' : 'formula');
         if (!converted) {
@@ -172,11 +184,8 @@ export class PasteFillCommands {
     paste: Paste,
     shouldStop: () => boolean,
   ): Promise<CellChange[] | null> {
-    const { at, height, width } = paste;
-    if (
-      isCsv(doc) &&
-      !fitsInCsv(doc, { top: at.row, bottom: at.row + height - 1, right: at.col + width - 1 })
-    ) {
+    const { height, width } = paste;
+    if (isCsv(doc) && !canTake(tab, doc, paste)) {
       return null;
     }
     paste.hidden = this.state.hiddenRows(tab);
@@ -221,6 +230,9 @@ export class PasteFillCommands {
       return; // filtered-out rows are never modified by a paste
     }
     if (isCsv(doc)) {
+      if (row >= doc.rowCount) {
+        return; // a row that is added with what it holds
+      }
       for (let j = 0; j < width; j++) {
         const col = at.col + j;
         const value = matrix[i % srcH][j % srcW];
@@ -262,7 +274,7 @@ export class PasteFillCommands {
     const doc = tab.doc;
     let applied: boolean;
     if (isCsv(doc)) {
-      applied = this.state.bulkEdit(tab, inputs, 'history.paste');
+      applied = this.pasteIntoCsv(tab, doc, paste, inputs);
     } else {
       // RSF: the grid may grow to fit the paste (atomically undoable).
       const ops = growOps(doc, { bottom: at.row + height - 1, right: at.col + width - 1 });
@@ -274,7 +286,7 @@ export class PasteFillCommands {
         : pastedCells(doc, inputs);
       ops.push({ type: 'cells', changes }, ...styleOps(styles));
       if (links) {
-        const area = { top: at.row, left: at.col, bottom: at.row + height - 1, right: at.col + width - 1 };
+        const area = areaOf(paste);
         const block = { height: matrix.length, width: matrix[0].length };
         ops.push(...linkOps(doc.activeSheet, linksAfterPaste(doc.activeSheet, area, links, block, hidden)));
       }
@@ -288,6 +300,25 @@ export class PasteFillCommands {
       if (!looks) tellAfterPaste(this.state, this.ui, tab, inputs);
     }
     return applied;
+  }
+
+  /** Makes the `changes` of a paste to a CSV, which gets the rows that it needs at its end. */
+  private pasteIntoCsv(tab: Tab, doc: LosslessDocument, paste: Paste, changes: CellChange[]): boolean {
+    const { matrix, at, height, width } = paste;
+    if (rowsToAdd(doc, areaOf(paste)) === 0) {
+      return this.state.bulkEdit(tab, changes, 'history.paste');
+    }
+    const inTable = doc.rowCount - at.row;
+    const values = (n: number): string[] => {
+      const row = matrix[(inTable + n) % matrix.length];
+      return Array.from({ length: at.col + width }, (_, col) =>
+        col < at.col ? '' : row[(col - at.col) % row.length],
+      );
+    };
+    const insertion = { at: doc.rowCount, count: Math.max(0, height - inTable), values };
+    return (
+      canTake(tab, doc, paste) && this.state.csvStructure.insertRows(tab, insertion, changes, 'history.paste')
+    );
   }
 
   /** Tell the user when an operation left filtered-out (hidden) rows untouched. */

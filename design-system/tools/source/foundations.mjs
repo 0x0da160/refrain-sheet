@@ -9,8 +9,8 @@
 // Colour references are 'hue.step' strings into `palette`; translucent
 // values are { ref, alpha }. Rationale: design-system/docs/decisions.md.
 
-export const VERSION = '4.10.0';
-export const RELEASED = '2027-01-01';
+export const VERSION = '4.11.0';
+export const RELEASED = '2027-01-02';
 
 /* ---------------------------------------------------------------------------
    Colour primitives. v1.0.0 hues are kept byte-for-byte (they are the

@@ -19,8 +19,8 @@ import { isCsv } from '../../core/editor-document';
 import {
   CHANGE_RECORD_MAX_BYTES,
   CHANGE_RECORD_MAX_CHANGES,
-  changeRecordChanges,
   changeRecordFileName,
+  changesOfSave,
   describeCsvFile,
   localTimestamp,
   tooManyChangesForRecord,
@@ -30,13 +30,18 @@ import {
   type ChangeRecordFile,
   type ChangeRecordOptions,
 } from '../../core/csv/change-record';
-import { buildChangeRecordHtml, type ChangeRecordSources } from '../../core/csv/change-record-html';
+import {
+  buildChangeRecordHtml,
+  type ChangeRecordPageText,
+  type ChangeRecordSources,
+} from '../../core/csv/change-record-html';
 import type { LosslessDocument } from '../../core/csv/lossless-document';
 import type { CsvStep } from '../../core/csv/steps';
 import { loggedSteps } from '../csv-step-log';
 import { getLocale, t } from '../i18n';
 import type { Tab } from '../state';
 import type { UiPort } from '../ports/ui-port';
+import { editLines, sentences } from './compare/wording';
 import { stepTitle } from './csv/steps';
 import { betweenSaves } from './one-save';
 import type { SavedTo } from './save-result';
@@ -72,43 +77,57 @@ function workOn({ ui }: ChangeRecordDeps, tab: Tab): Work {
   return { steps: loggedSteps(tab).map(({ step }) => step), check: ui.importCheckSummary(tab) };
 }
 
-/** The record of the changes in `table`, made now. */
+/** When a record is made, and by what. */
+export function madeNow(): Pick<ChangeRecord, 'made' | 'app'> {
+  const made = new Date();
+  return { made: localTimestamp(made.getTime(), -made.getTimezoneOffset()), app: APP_VERSION };
+}
+
+/** The record of a save of `table`, made now. */
 function recordOf(
-  file: string,
   table: LosslessDocument,
   files: Pick<ChangeRecord, 'before' | 'after'>,
   { steps, check }: Work,
   options: ChangeRecordOptions,
 ): ChangeRecord {
-  const made = new Date();
   return {
-    file,
-    made: localTimestamp(made.getTime(), -made.getTimezoneOffset()),
-    app: APP_VERSION,
+    of: 'save',
+    ...madeNow(),
     ...files,
+    ...{ matching: null, leftOut: [] },
     values: options.values,
-    ...changeRecordChanges(table, options),
+    ...changesOfSave(table, options.headingRow),
     steps: steps.map(({ tool }) => ({ tool })),
     check,
     note: options.note,
   };
 }
 
-async function encodePage(
+/** The page of a record as the bytes of its file. */
+export async function encodePage(
+  record: ChangeRecord,
+  text: Omit<ChangeRecordPageText, 'lang' | 't'>,
+): Promise<Uint8Array> {
+  return new TextEncoder().encode(await buildChangeRecordHtml(record, { lang: getLocale(), t, ...text }));
+}
+
+const encodeSave = (
   record: ChangeRecord,
   { steps }: Work,
   sources: ChangeRecordSources,
-): Promise<Uint8Array> {
-  const text = { lang: getLocale(), t, stepLines: steps.map(stepTitle), sources };
-  return new TextEncoder().encode(await buildChangeRecordHtml(record, text));
-}
+): Promise<Uint8Array> =>
+  encodePage(record, { lead: '', summary: editLines(record), stepLines: steps.map(stepTitle), sources });
 
 /**
  * Write the record to a file of its own. Resolves with the line the dialog
  * shows afterwards (saved, or downloading), or null when nothing was written.
  * Call it straight from the click.
  */
-async function writeChangeRecord(deps: WriteDeps, name: string, bytes: Uint8Array): Promise<string | null> {
+export async function writeChangeRecord(
+  deps: WriteDeps,
+  name: string,
+  bytes: Uint8Array,
+): Promise<string | null> {
   const written = await writeCopy(deps, { name, bytes, of: 'extra' }, 'html');
   if (!written) {
     return null;
@@ -130,14 +149,6 @@ async function recordableTable({ ui }: ChangeRecordDeps, tab: Tab): Promise<Loss
   }
   if (!doc.hasEdits) {
     ui.notify(t('changeRecord.nothingLeft', { name: tab.name }), 'info');
-    return null;
-  }
-  if (doc.restoredRowCount > 0) {
-    ui.notify(t('csvChanges.recordRestoredRows'), 'warn');
-    return null;
-  }
-  if (doc.columns !== null) {
-    ui.notify(t('csvChanges.recordColumns'), 'warn');
     return null;
   }
   if (tooManyChangesForRecord(doc)) {
@@ -163,14 +174,14 @@ async function canMakeRecord(
 ): Promise<boolean> {
   let before: ChangeRecordFile;
   try {
-    before = await describeCsvFile(doc);
+    before = await describeCsvFile(doc, tab.name);
   } catch {
-    deps.ui.notify(t('changeRecord.needsWebCrypto'), 'error');
+    deps.ui.notify(sentences([t('changeRecord.needsWebCrypto'), t('changeRecord.notSaved')]), 'error');
     return false;
   }
   const work = workOn(deps, tab);
-  const draft = recordOf(tab.name, doc, { before, after: before }, work, options);
-  const page = await encodePage(draft, work, { before: 'opened', after: 'unchecked' });
+  const draft = recordOf(doc, { before, after: before }, work, options);
+  const page = await encodeSave(draft, work, { before: 'opened', after: 'unchecked' });
   if (page.length > CHANGE_RECORD_MAX_BYTES - SIZE_MARGIN) {
     deps.ui.notify(t('changeRecord.tooLarge'), 'warn');
     return false;
@@ -203,7 +214,8 @@ async function savedTable(tab: Tab, { bytes, reread }: EncodedTable): Promise<Lo
 
 /** Save and Make Change Record… for `tab`, an edited CSV file that has been saved before. */
 export async function makeChangeRecord(deps: ChangeRecordDeps, tab: Tab): Promise<void> {
-  const options = (await recordableTable(deps, tab)) && (await deps.ui.askChangeRecord(tab.name));
+  const options =
+    (await recordableTable(deps, tab)) && (await deps.ui.askChangeRecord({ of: 'save', name: tab.name }));
   // Asked for again: the changes may have been saved while the question was open.
   const doc = options && (await recordableTable(deps, tab));
   if (!options || !doc || !(await canMakeRecord(deps, tab, doc, options))) {
@@ -211,6 +223,7 @@ export async function makeChangeRecord(deps: ChangeRecordDeps, tab: Tab): Promis
   }
   // Nothing is awaited between this and the save, so that what the check found holds for what is saved.
   const work = workOn(deps, tab);
+  const openedAs = tab.name;
   const saved = await saveForRecord(deps, tab);
   if (!saved) {
     return;
@@ -222,10 +235,10 @@ export async function makeChangeRecord(deps: ChangeRecordDeps, tab: Tab): Promis
     return;
   }
   const now = await savedTable(tab, saved.table);
-  const files = { before: await describeCsvFile(written), after: await describeCsvFile(now) };
-  const record = recordOf(saved.name, written, files, work, options);
-  const page = { ...record, cells: withSavedValues(record.cells, now) };
-  const bytes = await encodePage(page, work, saved.sources);
+  // Its name before this save, which may have been given another just then.
+  const [before, after] = [await describeCsvFile(written, openedAs), await describeCsvFile(now, saved.name)];
+  const record = recordOf(written, { before, after }, work, options);
+  const bytes = await encodeSave({ ...record, ...withSavedValues(record, now) }, work, saved.sources);
   const name = changeRecordFileName(saved.name);
   await deps.ui.offerChangeRecord(saved.name, name, saved.sources.after, () =>
     writeChangeRecord(deps, name, bytes),

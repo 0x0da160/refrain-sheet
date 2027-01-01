@@ -99,6 +99,7 @@ import { formattedParagraph, tFormatted, tFormattedParagraph } from '../formatte
 import { AppSettingsDialogs } from './app-settings';
 import { FileIoDialogs } from './file-io';
 import { chooseSaveOptions } from './save-options';
+import type { RecordSubject } from '../../app/ports/change-record-port';
 import type { ChangeRecordOptions } from '../../core/csv/change-record';
 import { reviewCsvChanges, type ImportCheckStatus } from './csv/changes';
 import { askChangeRecord, offerChangeRecord } from './change-record';
@@ -261,12 +262,12 @@ export class Dialogs {
     return reviewCsvChanges(tab, exportList, check);
   }
 
-  /** Save and Make Change Record… (`change-record.ts`): what goes in the record. */
-  askChangeRecord(name: string): Promise<ChangeRecordOptions | null> {
-    return askChangeRecord(name);
+  /** What goes in a change record (`change-record.ts`). */
+  askChangeRecord(subject: RecordSubject): Promise<ChangeRecordOptions | null> {
+    return askChangeRecord(subject);
   }
 
-  /** Save and Make Change Record… (`change-record.ts`): the saved file's record, ready to save. */
+  /** A change record (`change-record.ts`), ready to save. */
   offerChangeRecord(...args: Parameters<typeof offerChangeRecord>): Promise<void> {
     return offerChangeRecord(...args);
   }

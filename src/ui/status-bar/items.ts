@@ -5,7 +5,7 @@
  * of edited cells, which lists them before and after. Each is a chip while
  * its command can run, and plain text otherwise.
  */
-import { Check, FileDiff } from 'lucide';
+import { Check, FileDiff, TriangleAlert } from 'lucide';
 import type { CommandId } from '../../app/commands';
 import { t } from '../../app/i18n';
 import type { EncodingId } from '../../core/csv/encoding';
@@ -127,12 +127,12 @@ export function reviewEditsAction(): DetailAction {
   return { command: 'file.reviewChanges', hint: t('status.edits.review') };
 }
 
-/** The count of edited cells, of deleted rows, of rows Undo brought back and of other columns, each only when there are any. */
+/** The count of edited cells, and of deleted and added rows and columns, each only when there are any. */
 function editsText(doc: LosslessDocument): string {
   const counts: Array<[key: string, n: number]> = [
     ['status.edits', doc.editCount],
     ['status.deletedRows', doc.deletedRowCount],
-    ['status.restoredRows', doc.restoredRowCount],
+    ['status.addedRows', doc.addedRowCount],
     ['status.addedColumns', addedColumnCount(doc.columns)],
     ['status.deletedColumns', doc.columns?.deleted.length ?? 0],
   ];
@@ -175,9 +175,19 @@ export function unsavedItem(commands: StatusBarCommands | null): HTMLElement | n
   });
 }
 
-/** Says that some bytes of the file are no character in its encoding. */
-export function undecodableNote(): HTMLElement {
-  return el('span', { className: 'warn', text: t('status.undecodable') });
+/** Says that some bytes of the file are no character in its encoding. In a table, a press goes to the next of them. */
+export function undecodableNote(onNext: (() => void) | null = null): HTMLElement {
+  const label = t('status.undecodable');
+  if (!onNext) {
+    return el('span', { className: 'warn', text: label });
+  }
+  return barButton({
+    label,
+    icon: TriangleAlert,
+    className: 'status-chip status-problems',
+    attrs: { id: 'status-undecodable', 'data-tooltip': t('status.undecodable.next') },
+    onClick: onNext,
+  });
 }
 
 /**

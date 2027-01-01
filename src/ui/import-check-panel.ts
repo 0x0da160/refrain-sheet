@@ -4,10 +4,10 @@ import type { ImportFixRequest } from '../app/commands/import-fix';
 import { LARGE_OP_CELLS, pct } from '../app/commands/shared';
 import { t } from '../app/i18n';
 import type { AppState, Tab } from '../app/state';
+import { delimiterName } from '../app/table-format';
 import { lookUpCheckColumns, type CsvCheckSheet } from '../core/csv/check';
 import type { ChangeRecordCheck } from '../core/csv/change-record';
 import type { ColumnLookup, StepColumn } from '../core/csv/steps';
-import type { DelimiterId } from '../core/csv/byte-csv-parser';
 import {
   ImportCheckScan,
   MAX_IMPORT_CHECK_CELLS,
@@ -640,8 +640,6 @@ function codePoint(ch: string): string {
   return `U+${ch.codePointAt(0)!.toString(16).toUpperCase().padStart(4, '0')}`;
 }
 
-const DELIMITER_NAMES: Record<DelimiterId, string> = { ',': 'comma', ';': 'semicolon', '\t': 'tab' };
-
 /** A file rule the file breaks, in a sentence. */
 function findingText(finding: ImportCheckFileFinding): string {
   const separator = t('panel.checkImport.listSeparator');
@@ -662,8 +660,8 @@ function findingText(finding: ImportCheckFileFinding): string {
       });
     case 'delimiter':
       return t('panel.checkImport.finding.delimiter', {
-        expected: t(`status.delimiter.${DELIMITER_NAMES[finding.expected]}`),
-        actual: t(`status.delimiter.${DELIMITER_NAMES[finding.actual]}`),
+        expected: delimiterName(finding.expected),
+        actual: delimiterName(finding.actual),
       });
     case 'headings': {
       const named = (list: string[]) =>

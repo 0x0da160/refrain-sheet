@@ -5,9 +5,15 @@
  * every way to show a comparison reads the same rows from it.
  */
 import { sharedWays, type CompareAs } from '../../app/commands/compare/content';
-import { ComparisonRun, type CompareResult } from '../../app/commands/compare/run';
-import { getComparePreferences, type CompareRange } from '../../app/prefs/compare';
-import { changedSinceRead, type CompareSide, type Comparison } from '../../app/state/comparisons';
+import { ComparisonRun, type CompareRequest, type CompareResult } from '../../app/commands/compare/run';
+import type { CompareRange } from '../../app/prefs/compare';
+import {
+  changedSinceRead,
+  comparedDocument,
+  type CompareSide,
+  type Comparison,
+} from '../../app/state/comparisons';
+import { stepsAbout, type Finding } from '../../core/compare/findings';
 import type { CellDifference } from '../../core/compare/loose';
 import type { Pace } from '../../core/compare/sequence';
 import {
@@ -19,6 +25,8 @@ import {
   type StepKind,
   type TableComparison,
 } from '../../core/compare/tables';
+import { writtenCell, type WritingPlace } from '../../core/compare/writing';
+import { isCsv } from '../../core/editor-document';
 
 /** Rows without a change that are folded into one line: `count` steps from `from`. */
 export interface Fold {
@@ -55,14 +63,16 @@ export class CompareSession {
   front: CompareSide = 'right';
   /** Kinds of changes that are not shown. */
   readonly hidden = new Set<StepKind>();
-  /** Show all remarks about the files, not only the first. */
-  allRemarks = false;
   /** The step of the change in front, or -1. */
   at = -1;
   /** Folds that were opened, by their first step. */
   private readonly unfolded = new Set<number>();
   /** Kinds the user showed or hid, which stay so when the files are compared again. */
   private readonly chosenKinds = new Set<StepKind>();
+  /** The finding whose rows alone are shown, with their steps. */
+  private focused: { finding: Finding; steps: ReadonlySet<Step> } | null = null;
+  /** The cells in focus that only their files write in another way, by their step. */
+  private readonly written = new Map<Step, WritingPlace[]>();
   private readonly run: ComparisonRun;
   private latest = 0;
   private shown: ShownRow[] | null = null;
@@ -87,6 +97,10 @@ export class CompareSession {
     return this.result.as === 'table' ? this.result.table.steps : this.result.text.steps;
   }
 
+  private get table(): TableComparison | null {
+    return this.result?.as === 'table' ? this.result.table : null;
+  }
+
   get counts(): StepCounts {
     if (!this.result) return noSteps();
     return this.result.as === 'table' ? this.result.table.counts : this.result.text.counts;
@@ -97,6 +111,12 @@ export class CompareSession {
     return this.steps.length - this.counts.same;
   }
 
+  /** How the files are compared now. */
+  get request(): CompareRequest {
+    const { as, match, header, skip } = this;
+    return { as, match, header, skip: new Set(skip) };
+  }
+
   /** Compare with the present options. Resolves false when a later call took over. */
   async compute(pace: Pace): Promise<boolean> {
     const turn = ++this.latest;
@@ -104,9 +124,7 @@ export class CompareSession {
       this.as = this.ways[0] ?? 'text';
     }
     try {
-      const { as, match, header, skip } = this;
-      const { ignoreStyle } = getComparePreferences();
-      const result = await this.run.run({ as, match, header, skip: new Set(skip), ignoreStyle }, () => {
+      const result = await this.run.run(this.request, () => {
         if (turn !== this.latest) throw new Superseded();
         return pace();
       });
@@ -116,11 +134,28 @@ export class CompareSession {
       if (err instanceof Superseded) return false;
       throw err;
     }
+    this.hideWhatBuries();
+    const focused = this.focus?.id;
+    this.focusOn(this.result.findings.find(({ id }) => id === focused) ?? null);
+    return true;
+  }
+
+  /** The finding whose rows alone are shown, or null while all changes are. */
+  get focus(): Finding | null {
+    return this.focused?.finding ?? null;
+  }
+
+  /** Show the rows of one finding alone, or all changes again. */
+  focusOn(finding: Finding | null): void {
+    this.focused = finding && { finding, steps: stepsAbout(finding, this.steps, this.table) };
+    this.written.clear();
+    for (const place of finding?.writing?.places ?? []) {
+      const step = this.steps[place.at];
+      if (step) this.written.set(step, [...(this.written.get(step) ?? []), place]);
+    }
     this.at = -1;
     this.unfolded.clear();
-    this.hideWhatBuries();
     this.touch();
-    return true;
   }
 
   /** Read the files again when they are compared next. */
@@ -145,25 +180,20 @@ export class CompareSession {
   /**
    * A table that was sorted again, or saved by a program that writes every
    * value its own way, has more of these than of real changes. They start
-   * hidden then, so they do not bury the rest.
+   * hidden then, so they do not bury the rest; where there is no rest, they
+   * are what to see.
    */
   private hideWhatBuries(): void {
-    this.startHidden('moved', this.result?.as === 'table' && this.result.table.reordered);
-    this.startHidden('style', this.manyRestyled);
+    const { changed, added, removed, style } = this.counts;
+    const others = changed + added + removed;
+    this.startHidden('moved', this.table !== null && this.table.reordered && others + style > 0);
+    this.startHidden('style', others > 0 && style > Math.max(10, (this.table?.paired ?? Infinity) * 0.5));
   }
 
   private startHidden(kind: StepKind, hidden: boolean): void {
     if (this.chosenKinds.has(kind)) return;
     if (hidden) this.hidden.add(kind);
     else this.hidden.delete(kind);
-  }
-
-  /** So many rows differ only in writing that they bury the others. */
-  get manyRestyled(): boolean {
-    if (this.result?.as !== 'table') return false;
-    const { counts, paired } = this.result.table;
-    const others = counts.changed + counts.added + counts.removed;
-    return others > 0 && counts.style > Math.max(10, paired * 0.5);
   }
 
   toggleKind(kind: StepKind): void {
@@ -173,18 +203,52 @@ export class CompareSession {
     this.touch();
   }
 
-  /** The kind a step is shown as; `same` for one that is hidden. */
+  /**
+   * The kind a step is shown as; `same` for one that is hidden. Of a finding
+   * in focus every row is shown, also one whose values are the same and that
+   * is only written in another way in the file.
+   */
   shownKind(step: Step): StepKind {
-    return this.hidden.has(step.kind) ? 'same' : step.kind;
+    if (!this.focused) return this.hidden.has(step.kind) ? 'same' : step.kind;
+    if (!this.focused.steps.has(step)) return 'same';
+    return step.kind === 'same' ? 'style' : step.kind;
+  }
+
+  private get showsStyle(): boolean {
+    return this.focus?.kind === 'style' || !this.hidden.has('style');
+  }
+
+  /** Where the finding in focus is about how the files write this cell. */
+  private writtenAt(step: Step, column: ComparedColumn): WritingPlace | undefined {
+    return this.written.get(step)?.find((place) => place.column === column);
   }
 
   /** How a cell differs, as far as it is shown: a hidden kind of writing is none. */
   difference(table: TableComparison, step: Step, column: ComparedColumn): CellDifference | null {
+    if (this.writtenAt(step, column)) return 'style';
     const difference = table.difference(step, column);
-    return difference !== 'value' && this.hidden.has('style') ? null : difference;
+    return difference === 'style' && !this.showsStyle ? null : difference;
   }
 
-  /** The cells of a row that differ: other values first, then other writings. */
+  /** The two values of a cell; as the files write them where that is what the finding in focus is about. */
+  values(table: TableComparison, step: Step, column: ComparedColumn): [left: string, right: string] {
+    const place = this.writtenAt(step, column);
+    const value = (side: CompareSide): string => {
+      const doc = place ? comparedDocument(this.comparison[side]) : null;
+      return place && doc && isCsv(doc)
+        ? writtenCell(doc, place[side], column[side])
+        : table.value(step, column, side);
+    };
+    return [value('left'), value('right')];
+  }
+
+  /** Whether the finding in focus, if there is one, is about this cell. */
+  isInFocus(step: Step, column: ComparedColumn): boolean {
+    if (this.written.size > 0) return this.writtenAt(step, column) !== undefined;
+    return !this.focus?.column || this.focus.column === column;
+  }
+
+  /** The cells of a row that differ: the ones in focus first, then other values, then other writings. */
   changedCells(table: TableComparison, step: Step): ChangedCell[] {
     if (step.left < 0 || step.right < 0) return [];
     const cells: ChangedCell[] = [];
@@ -192,7 +256,9 @@ export class CompareSession {
       const difference = this.difference(table, step, column);
       if (difference) cells.push({ column, difference });
     }
-    return cells.sort((a, b) => Number(b.difference === 'value') - Number(a.difference === 'value'));
+    const rank = ({ column, difference }: ChangedCell): number =>
+      (this.isInFocus(step, column) ? 0 : 2) + (difference === 'style' ? 1 : 0);
+    return cells.sort((a, b) => rank(a) - rank(b));
   }
 
   /** The rows to show, with stretches of unchanged ones folded. */
@@ -240,7 +306,7 @@ export class CompareSession {
   changeStops(): readonly number[] {
     if (this.stops) return this.stops;
     const kinds = this.steps.map((step) => this.shownKind(step));
-    const more = kinds.some((kind) => kind !== 'same' && kind !== 'style');
+    const more = !this.focused && kinds.some((kind) => kind !== 'same' && kind !== 'style');
     const stops: number[] = [];
     kinds.forEach((kind, i) => {
       if (kind === 'same' || (more && kind === 'style')) return;
@@ -284,14 +350,15 @@ export class CompareSession {
   columnsOf(table: TableComparison): ComparedColumn[] {
     if (!this.changedColumnsOnly) return table.columns;
     const names = this.nameColumns(table);
-    const styles = !this.hidden.has('style');
+    const inFocus = new Set(this.focus?.writing?.places.map(({ column }) => column));
     return table.columns.filter(
       (column) =>
         column.left < 0 ||
         column.right < 0 ||
         names.includes(column) ||
         column.changed > 0 ||
-        (styles && column.restyled > 0),
+        (this.showsStyle && column.restyled > 0) ||
+        inFocus.has(column),
     );
   }
 

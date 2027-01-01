@@ -13,6 +13,7 @@ import {
 } from '../../../src/app/commands/compare/content';
 import { differenceRows } from '../../../src/app/commands/compare/export';
 import { ComparisonRun, type CompareRequest } from '../../../src/app/commands/compare/run';
+import { comparisonText } from '../../../src/app/commands/compare/wording';
 import type { OpenedFile } from '../../../src/app/file-access';
 import { getLocale, setLocale, t } from '../../../src/app/i18n';
 import type { UiPort } from '../../../src/app/ports/ui-port';
@@ -64,23 +65,28 @@ describe('two dropped files', () => {
     await commands.compare.compareDropped(files, [null, null]);
     expect(names()).toEqual(['sales-2026-11.csv', 'sales-2026-12.csv']);
     expect(state.tabs).toEqual([]);
-    expect(ui.notify).toHaveBeenCalledWith(expect.stringContaining('"sales-2026-11.csv"'), 'info');
+    // What the order was decided by stands beside the result, until the user turns it round.
+    const comparison = state.comparisons.active!;
+    expect(comparison.orderedBy).toBe('numberInName');
+    expect(ui.notify).not.toHaveBeenCalled();
+    state.comparisons.swap(comparison);
+    expect(comparison.orderedBy).toBeNull();
   });
 
   it('go by when they were changed when their names do not tell, and else stay as given', async () => {
-    const { commands, names, ui } = setup();
+    const { state, commands, names } = setup();
     await commands.compare.compareDropped(
       [dropped('left.csv', 'a\n', 90_000), dropped('right.csv', 'b\n', 30_000)],
       [null, null],
     );
     expect(names()).toEqual(['right.csv', 'left.csv']);
-    vi.mocked(ui.notify).mockClear();
+    expect(state.comparisons.active?.orderedBy).toBe('modified');
     await commands.compare.compareDropped(
       [dropped('left.csv', 'a\n', 5), dropped('right.csv', 'b\n', 5)],
       [null, null],
     );
     expect(names()).toEqual(['left.csv', 'right.csv']);
-    expect(ui.notify).not.toHaveBeenCalled();
+    expect(state.comparisons.active?.orderedBy).toBeNull();
   });
 
   it('are compared as texts when only one of them is a table that is also a text', async () => {
@@ -239,7 +245,10 @@ describe('what a file holds', () => {
       cutFrom: null,
     });
     expect(waysToCompare(file)).toEqual(['table', 'text']);
-    expect(writtenAs(file)).toEqual({ encoding: 'utf-8', bom: false, lineEndings: 'crlf' });
+    expect(writtenAs(file)).toEqual({
+      ...{ encoding: 'utf-8', bom: false, lineEndings: 'crlf' },
+      ...{ delimiter: ',', hasFinalNewline: true },
+    });
   });
 
   it('reads the text of a CSV file as saving it now would write it', () => {
@@ -311,4 +320,22 @@ describe('the saved differences', () => {
     expect(picked.text).toContain('diff_type,before_row,after_row,before:a,after:a');
     expect(ui.notify).toHaveBeenCalledWith(t('compare.exported', { name: 'for Ann.csv' }), 'info');
   });
+});
+
+it('copies the result as text, and says so, or that the browser did not allow it', async () => {
+  const { state, commands, ui } = setup();
+  const comparison = state.comparisons.open(
+    inTab(state, 'old.csv', 'a\n1\n'),
+    inTab(state, 'new.csv', 'a\n2\n'),
+  );
+  const result = await new ComparisonRun(comparison).run({ as: 'table' }, noPace);
+  const writeText = vi.fn(async () => {});
+  vi.stubGlobal('navigator', { clipboard: { writeText } });
+  await commands.compare.copyAsText(comparison, result);
+  expect(writeText).toHaveBeenCalledExactlyOnceWith(comparisonText(comparison, result));
+  expect(ui.notify).toHaveBeenLastCalledWith(t('compare.copied'), 'info');
+
+  writeText.mockRejectedValueOnce(new Error('not allowed'));
+  await commands.compare.copyAsText(comparison, result);
+  expect(ui.notify).toHaveBeenLastCalledWith(t('compare.copyFailed'), 'error');
 });

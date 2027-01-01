@@ -5,6 +5,7 @@
  */
 import { ClipboardController } from '../../app/clipboard-controller';
 import type { Commands } from '../../app/commands';
+import type { GridActionsPort } from '../../app/ports/grid-actions-port';
 import type { SourceSheetPort } from '../../app/ports/source-port';
 import { getInvisiblesShown, getSheetTabsVertical, getSheetZoom, getTypeColors } from '../../app/settings';
 import type { AppState, Tab } from '../../app/state';
@@ -13,6 +14,7 @@ import { displayedSheetFont, resolveGridLook } from '../../app/state/view-layers
 import { getMarkdownThemeId } from '../../app/markdown-theme';
 import { isSheetFontId, sheetFontCss } from '../../app/sheet-font';
 import { isCsv, isWorkbook } from '../../core/editor-document';
+import { nextUndecodable } from '../../core/csv/undecodable';
 import { validateDocument } from '../../core/csv/validation';
 import { textFileSource, type TextFileFormat } from '../../core/interchange/text-file';
 import { CompareView } from '../compare';
@@ -118,9 +120,17 @@ export function createSurfaces(
     document,
     (range) => grid.setCopySource(range),
   );
-  wireCommandActions(state, commands, grid, clipboard, toasts, () =>
-    commitTyping(grid, sourceSheetViews, [formulaBar, sheetBar]),
-  );
+  const takeTyped = (): void => commitTyping(grid, sourceSheetViews, [formulaBar, sheetBar]);
+  wireCommandActions(state, commands, grid, clipboard, toasts, {
+    commitTyping: takeTyped,
+    finishTyping: () => {
+      const isTaken = grid.finishEditing(true) && formulaBar.finishTyped();
+      if (isTaken) {
+        takeTyped();
+      }
+      return isTaken;
+    },
+  });
   setDocumentColorSource(() => (state.activeTab ? documentColorsOf(state.activeTab.doc) : []));
   const sourceSheetViews = [markdownSheetView, jsonSheetView, yamlSheetView, textSheetView];
   const sourceElements = sourceSheetViews.map((view) => view.element);
@@ -151,19 +161,8 @@ export function createSurfaces(
   const findBar = new FindBar(state, commands, grid, sourceSheetViews);
   const welcome = new WelcomeScreen(commands);
   const formulaBar = createFormulaBar(state, commands, grid);
-  const statusBar = new StatusBar(
-    state,
-    () => {
-      const tab = state.activeTab;
-      if (tab && isCsv(tab.doc) && tab.doc.diagnostics.length > 0) {
-        void dialogs.confirmValidation(tab.name, validateDocument(tab.doc));
-      }
-    },
-    () => void commands.run('file.toggleProtect'),
-    commands,
-  );
+  const statusBar = createStatusBar(state, commands, dialogs, toasts, grid);
   showCaretInStatusBar(statusBar, sourceSheetViews);
-  statusBar.editorIndentation = () => commands.textLines?.()?.indentation ?? null;
   commands.textLines = () => {
     const view = sourceSheetViews.find((v) => v.active);
     return view && !(view instanceof MarkdownSheetView && view.formatted()) ? view.editor : null;
@@ -295,6 +294,37 @@ function claimKeyboardForNewSource(
   shownSources.set(state, sheet);
 }
 
+/** The bar under the table. What it says of the file opens the list of it, or goes to the cell. */
+function createStatusBar(
+  state: AppState,
+  commands: Commands,
+  dialogs: Dialogs,
+  toasts: Toasts,
+  grid: Grid,
+): StatusBar {
+  const statusBar = new StatusBar(
+    state,
+    () => {
+      const tab = state.activeTab;
+      if (tab && isCsv(tab.doc) && tab.doc.diagnostics.length > 0) {
+        void dialogs.confirmValidation(tab.name, validateDocument(tab.doc));
+      }
+    },
+    () => void commands.run('file.toggleProtect'),
+    commands,
+  );
+  statusBar.editorIndentation = () => commands.textLines?.()?.indentation ?? null;
+  statusBar.onNextUndecodable = () => {
+    const tab = state.activeTab;
+    if (!tab || !isCsv(tab.doc)) return;
+    const { row, col } = tab.selection ?? { row: 0, col: -1 };
+    const next = nextUndecodable(tab.doc, row, col);
+    if (next) grid.reveal(next.row, next.col);
+    else toasts.notify(t('status.undecodable.none'), 'info');
+  };
+  return statusBar;
+}
+
 /**
  * A Markdown/JSON/YAML/text worksheet shows its editor's line/column in the
  * status bar instead of a grid size and cell reference, and JSON and YAML the
@@ -416,7 +446,7 @@ function wireCommandActions(
   grid: Grid,
   clipboard: ClipboardController,
   toasts: Toasts,
-  commitTyping: () => void,
+  typing: Pick<GridActionsPort, 'commitTyping' | 'finishTyping'>,
 ): void {
   // On a Markdown, JSON, YAML or text sheet, Cut/Copy/Paste act on its text
   // editor, never on the cell holding the whole text (text-field-clipboard.ts).
@@ -453,7 +483,7 @@ function wireCommandActions(
       // The list of edited cells, opened from the file's details, leaves the keyboard on the page.
       if (document.activeElement === document.body) grid.focusGridSilently();
     },
-    commitTyping,
+    ...typing,
   };
   commands.objectGeometry = {
     objectPosition: (tab, o) => grid.objectPosition(tab, o),

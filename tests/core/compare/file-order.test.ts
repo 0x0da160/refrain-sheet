@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
 import { describe, expect, it } from 'vitest';
-import { decideOrder } from '../../../src/core/compare/file-order';
+import { decideOrder, type OrderReason } from '../../../src/core/compare/file-order';
 
-const order = (a: string, b: string, apart = 0): [string, string] => {
+const order = (a: string, b: string, apart = 0): [string, OrderReason | null] => {
   const { swap, reason } = decideOrder(
     { name: a, lastModified: 1_000_000 },
     { name: b, lastModified: 1_000_000 + apart },
@@ -25,17 +25,17 @@ describe('decideOrder puts the earlier file first', () => {
   it('goes by the time a file was changed when the names say nothing', () => {
     expect(order('a.csv', 'b.csv', -60_000)).toEqual(['b.csv', 'modified']);
     expect(order('a.csv', 'b.csv', 60_000)).toEqual(['a.csv', 'modified']);
-    expect(order('a.csv', 'b.csv', -500)).toEqual(['a.csv', 'given']);
+    expect(order('a.csv', 'b.csv', -500)).toEqual(['a.csv', null]);
   });
 
   it('does not read a word inside another word', () => {
-    expect(order('golden.csv', 'renewal.csv')).toEqual(['golden.csv', 'given']);
+    expect(order('golden.csv', 'renewal.csv')).toEqual(['golden.csv', null]);
   });
 
   it('keeps the given order when the time is not known', () => {
     expect(decideOrder({ name: 'a.csv', lastModified: null }, { name: 'b.csv', lastModified: 5 })).toEqual({
       swap: false,
-      reason: 'given',
+      reason: null,
     });
   });
 });

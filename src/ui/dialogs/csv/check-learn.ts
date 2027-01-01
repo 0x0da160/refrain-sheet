@@ -6,6 +6,7 @@
  * a file. Limits read from the file start cleared (`proposalStartsChosen`).
  */
 import { t } from '../../../app/i18n';
+import { delimiterName } from '../../../app/table-format';
 import {
   CSV_CHECK_FILE_MAX_BYTES,
   readCsvCheckSheet,
@@ -14,7 +15,6 @@ import {
   type CsvCheckSheet,
 } from '../../../core/csv/check';
 import { cleanStepsName, CSV_STEPS_NAME_MAX } from '../../../core/csv/steps';
-import type { DelimiterId } from '../../../core/csv/byte-csv-parser';
 import { CHAR_ISSUE_KINDS } from '../../../core/csv/char-check';
 import {
   checkSheetFromDraft,
@@ -49,8 +49,6 @@ export interface LearnCheckChoice {
   to: 'device' | 'file';
   sheet: CsvCheckSheet;
 }
-
-const DELIMITER_NAMES: Record<DelimiterId, string> = { ',': 'comma', ';': 'semicolon', '\t': 'tab' };
 
 /** A list of names, cut after {@link MAX_SHOWN}. */
 function listed(names: readonly string[]): string {
@@ -96,7 +94,7 @@ function fileText(proposal: FileProposal): string {
       return t('checkLearn.lineEndings', { lineEndings: proposal.lineEndings.toUpperCase() });
     case 'delimiter':
       return t('checkLearn.delimiter', {
-        delimiter: t(`status.delimiter.${DELIMITER_NAMES[proposal.delimiter]}`),
+        delimiter: delimiterName(proposal.delimiter),
       });
     case 'headings':
       return t('checkLearn.headings', { names: listed(proposal.names) });

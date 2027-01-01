@@ -93,7 +93,7 @@ function effectLines(doc: LosslessDocument, options: SaveOptions): Array<[string
       effect.editedCells === 0 ? 'kept' : 'changed',
     ],
     ...counted(effect.deletedRows, 'csvChanges.deletedRows'),
-    ...counted(effect.restoredRows, 'csvChanges.restoredRows'),
+    ...counted(effect.addedRows, 'csvChanges.addedRows'),
     ...counted(effect.addedColumns, 'csvChanges.addedColumns'),
     ...counted(effect.deletedColumns.length, 'csvChanges.deletedColumns', {
       names: columnNames(effect.deletedColumns),
@@ -282,7 +282,7 @@ function exportListRow(doc: LosslessDocument, exportList: () => Promise<string |
   const hint = [
     t('csvChanges.exportHint'),
     ...notListed(doc.deletedRowCount, 'csvChanges.exportNoDeleted'),
-    ...notListed(doc.restoredRowCount, 'csvChanges.exportNoRestored'),
+    ...notListed(doc.addedRowCount, 'csvChanges.exportNoAdded'),
     ...(doc.columns ? [t('csvChanges.exportNoColumns')] : []),
   ].join(' ');
   return [
@@ -294,21 +294,16 @@ function exportListRow(doc: LosslessDocument, exportList: () => Promise<string |
 
 /**
  * Save and Make Change Record… under the list: closes it with the choice,
- * or, for a change a record cannot hold, says so with the button off.
+ * or, for more changes than a record holds, says so with the button off.
  */
 function recordRow(doc: LosslessDocument, choose: () => void): HTMLElement[] {
   const tooMany = tooManyChangesForRecord(doc);
   const button = textButton({ label: t('csvChanges.record') });
-  const hasRestored = doc.restoredRowCount > 0;
-  button.disabled = tooMany || hasRestored || doc.columns !== null;
+  button.disabled = tooMany;
   button.addEventListener('click', choose);
-  const hint = hasRestored
-    ? t('csvChanges.recordRestoredRows')
-    : doc.columns
-      ? t('csvChanges.recordColumns')
-      : tooMany
-        ? t('csvChanges.recordTooMany', { n: count(CHANGE_RECORD_MAX_CHANGES) })
-        : t('csvChanges.recordHint');
+  const hint = tooMany
+    ? t('csvChanges.recordTooMany', { n: count(CHANGE_RECORD_MAX_CHANGES) })
+    : t('csvChanges.recordHint');
   return [
     el('div', { className: 'button-row' }, [button]),
     el('p', { className: 'dialog-note', text: hint }),

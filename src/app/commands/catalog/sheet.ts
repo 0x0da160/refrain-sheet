@@ -41,6 +41,7 @@ import {
   hasCellSelection,
   oncePerPress,
   sceneOf,
+  takingTyping,
   withTab,
   type CommandContext,
   type CommandSpec,
@@ -413,29 +414,39 @@ export const SHEET_COMMANDS = {
       (versionsBlocked(tab) ??
         (workbookOf(tab.doc)?.history.length ? t('menu.versionHistory.protectedTooltip') : null)),
   },
-  'sheet.exportCsv': withTab(
-    (ctx, tab) => ctx.commands.exportCsv(tab),
-    // A CSV file is already one; a TSV or JSONL file is not.
-    (_, tab) => tableFormatOf(tab) !== 'csv',
+  'sheet.exportCsv': takingTyping(
+    withTab(
+      (ctx, tab) => ctx.commands.exportCsv(tab),
+      // A CSV file is already one; a TSV or JSONL file is not.
+      (_, tab) => tableFormatOf(tab) !== 'csv',
+    ),
   ),
-  'sheet.exportTsv': withTab(
-    (ctx, tab) => ctx.parts.fileIo.exporting.exportTsv(tab),
-    (_, tab) => tableFormatOf(tab) !== 'tsv',
+  'sheet.exportTsv': takingTyping(
+    withTab(
+      (ctx, tab) => ctx.parts.fileIo.exporting.exportTsv(tab),
+      (_, tab) => tableFormatOf(tab) !== 'tsv',
+    ),
   ),
-  'sheet.exportJsonl': withTab(
-    (ctx, tab) => ctx.parts.fileIo.exporting.exportJsonl(tab),
-    (_, tab) => tableFormatOf(tab) !== 'jsonl',
+  'sheet.exportJsonl': takingTyping(
+    withTab(
+      (ctx, tab) => ctx.parts.fileIo.exporting.exportJsonl(tab),
+      (_, tab) => tableFormatOf(tab) !== 'jsonl',
+    ),
   ),
-  'sheet.exportXlsx': withTab((ctx, tab) => ctx.commands.exportXlsx(tab)),
-  'sheet.exportJson': withTab(
-    (ctx, tab) => ctx.commands.exportJson(tab),
-    (_, tab) => tableFormatOf(tab) !== 'json',
+  'sheet.exportXlsx': takingTyping(withTab((ctx, tab) => ctx.commands.exportXlsx(tab))),
+  'sheet.exportJson': takingTyping(
+    withTab(
+      (ctx, tab) => ctx.commands.exportJson(tab),
+      (_, tab) => tableFormatOf(tab) !== 'json',
+    ),
   ),
   // A Markdown, JSON, YAML or text sheet's own text, as its own file.
   'sheet.exportSheetText': oncePerPress(
-    withTab(
-      (ctx, tab) => ctx.commands.exportSheetText(tab),
-      (_, tab) => sceneOf(tab) === 'text',
+    takingTyping(
+      withTab(
+        (ctx, tab) => ctx.commands.exportSheetText(tab),
+        (_, tab) => sceneOf(tab) === 'text',
+      ),
     ),
   ),
 } satisfies Record<string, CommandSpec>;

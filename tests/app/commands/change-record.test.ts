@@ -65,9 +65,12 @@ async function writtenRecord(ui: UiPort): Promise<{ name: string; page: Document
 
 /** What `page` says its two hashes were worked out from. */
 function sourcesOn(page: Document): Array<string | null> {
-  const [, before, after] = page.querySelectorAll('table[aria-labelledby="files"] tbody tr:first-child > *');
+  const [, before, after] = page.querySelectorAll('table[aria-labelledby="files"] tbody tr:nth-child(2) > *');
   return [before.textContent, after.textContent];
 }
+
+/** The place of a cell in the file after the save, and before it, where its row may have been another. */
+const at = (row: number, col: number, beforeRow = row) => ({ row, col, beforeRow, beforeCol: col });
 
 const AS_OPENED = 'The file as it was opened or last saved';
 const CHECKED = 'The saved file, found to hold what was written';
@@ -114,7 +117,7 @@ describe('Save and Make Change Record…', () => {
 
     await commands.run('file.reviewChanges');
 
-    expect(ui.askChangeRecord).toHaveBeenCalledWith('members.csv');
+    expect(ui.askChangeRecord).toHaveBeenCalledWith({ of: 'save', name: 'members.csv' });
     const written = disk.bytes;
     expect(disk.text).toBe('id,name\r\n1,Yamada\r\n2,Sato\r\n');
     expect(tab.doc.isDirty).toBe(false);
@@ -123,14 +126,16 @@ describe('Save and Make Change Record…', () => {
     const { name, page } = await writtenRecord(ui);
     expect(name).toBe('members.change.html');
     const record = recordJson(page);
+    expect(record.of).toBe('save');
     expect(record.before).toMatchObject({
+      name: 'members.csv',
       sha256: sha256(bytes),
       bytes: bytes.length,
       rows: 4,
       lineEndings: 'crlf',
     });
     expect(record.after).toMatchObject({ sha256: sha256(written), bytes: written.length, rows: 3 });
-    expect(record.cells).toEqual([{ row: 1, col: 1, heading: 'name', before: ' Yamada ', after: 'Yamada' }]);
+    expect(record.cells).toEqual([{ ...at(1, 1), heading: 'name', before: ' Yamada ', after: 'Yamada' }]);
     expect(record.deletedRows).toEqual([{ row: 3, values: ['3', 'Ito'] }]);
     expect(record.steps).toEqual([{ tool: 'trim' }]);
     expect(record.check).toEqual({ sheet: 'Members', rules: 0, cells: 0 });
@@ -154,15 +159,35 @@ describe('Save and Make Change Record…', () => {
     expect(record.deletedRows).toEqual([{ row: 2, values: ['3'] }]);
   });
 
-  it('is refused for rows that Undo brought back from before the last save', async () => {
-    const { ui, state, commands, tab } = await openEdited(utf8('id\n1\n2\n'));
+  it('lists rows that Undo brought back from before the last save as added', async () => {
+    const { disk, ui, state, commands, tab } = await openEdited(utf8('id\n1\n2\n'));
     state.deleteRows(tab, 1, 1);
     await commands.save(tab, KEEP_SAVE_OPTIONS);
+    const before = disk.bytes;
     state.undo(tab);
     await commands.run('file.reviewChanges');
-    expect(ui.askChangeRecord).not.toHaveBeenCalled();
-    expect(ui.notify).toHaveBeenLastCalledWith(t('csvChanges.recordRestoredRows'), 'warn');
-    expect(tab.doc.isDirty).toBe(true);
+    expect(disk.text).toBe('id\n1\n2\n');
+    const record = recordJson((await writtenRecord(ui)).page);
+    expect(record.before).toMatchObject({ sha256: sha256(before), rows: 2 });
+    expect(record.after).toMatchObject({ sha256: sha256(disk.bytes), rows: 3 });
+    expect(record.addedRows).toEqual([{ row: 1, values: ['1'] }]);
+    expect(record.counts).toMatchObject({ cells: 0, addedRows: 1, deletedRows: 0 });
+  });
+
+  it('lists added rows with what was typed in them, and sums the save up', async () => {
+    const { disk, ui, state, commands, tab } = await openEdited(utf8('id,name\n1,Ito\n2,Abe\n'));
+    expect(state.insertRows(tab, 2, 1)).toBe(true);
+    state.editCell(tab, 2, 0, '9');
+    state.editCell(tab, 2, 1, 'Mori');
+    state.editCell(tab, 3, 1, 'Abe, K.');
+    await commands.run('file.reviewChanges');
+    expect(disk.text).toBe('id,name\n1,Ito\n9,Mori\n2,"Abe, K."\n');
+    const { page } = await writtenRecord(ui);
+    const record = recordJson(page);
+    expect(record.addedRows).toEqual([{ row: 2, values: ['9', 'Mori'] }]);
+    expect(record.cells).toEqual([{ ...at(3, 1, 2), heading: 'name', before: 'Abe', after: 'Abe, K.' }]);
+    const summary = [...page.querySelectorAll('ul:not(#results) li')].map((li) => li.textContent);
+    expect(summary).toEqual(['Other values: 1 cell(s)', 'Rows: Added 1 row(s)']);
   });
 
   it('records what the file holds after the save, a character reference included', async () => {
@@ -174,7 +199,7 @@ describe('Save and Make Change Record…', () => {
     await commands.run('file.reviewChanges');
     expect(decodeBytes(disk.bytes, 'shift_jis')).toBe('名前,値\r\n山田,&#128512;\r\n');
     const record = recordJson((await writtenRecord(ui)).page);
-    expect(record.cells).toEqual([{ row: 1, col: 1, heading: '値', before: '1', after: '&#128512;' }]);
+    expect(record.cells).toEqual([{ ...at(1, 1), heading: '値', before: '1', after: '&#128512;' }]);
     expect(record.before.encoding).toBe('shift_jis');
   });
 
@@ -185,7 +210,7 @@ describe('Save and Make Change Record…', () => {
     state.editCell(tab, 1, 1, 'secret');
     await commands.run('file.reviewChanges');
     const { page } = await writtenRecord(ui);
-    expect(recordJson(page).cells).toEqual([{ row: 1, col: 1 }]);
+    expect(recordJson(page).cells).toEqual([at(1, 1)]);
     expect(page.documentElement.outerHTML).not.toContain('secret');
   });
 
@@ -262,7 +287,7 @@ describe('what a change record says of its files', () => {
     expect(recordJson(page)).toMatchObject({
       before: { sha256: sha256(disk.bytes) },
       after: { sha256: sha256(utf8('a,b\n1,3\n')) },
-      cells: [{ row: 1, col: 1, before: '2', after: '3' }],
+      cells: [{ ...at(1, 1), before: '2', after: '3' }],
     });
     expect(tab.doc.isDirty).toBe(true);
   });
@@ -373,7 +398,10 @@ describe('what a change record says of its files', () => {
     expect(picked.text).toBe('a,b\n1,3\n');
     expect(offered(ui)).toEqual(['for Ann.csv', 'for Ann.change.html', 'checked']);
     const { page } = await writtenRecord(ui);
-    expect(recordJson(page).file).toBe('for Ann.csv');
+    expect(recordJson(page)).toMatchObject({
+      before: { name: 'members.csv' },
+      after: { name: 'for Ann.csv' },
+    });
     expect(sourcesOn(page)).toEqual([AS_OPENED, CHECKED]);
   });
 });
@@ -390,7 +418,7 @@ describe('a change record and other changes and saves', () => {
     await commands.run('file.reviewChanges');
     expect(disk.text).toBe('a,b\n1,3\n5,6\n');
     const record = recordJson((await writtenRecord(ui)).page);
-    expect(record.cells).toEqual([{ row: 1, col: 1, heading: 'b', before: '2', after: '3' }]);
+    expect(record.cells).toEqual([{ ...at(1, 1), heading: 'b', before: '2', after: '3' }]);
     expect(record.after.sha256).toBe(sha256(disk.bytes));
     expect(tab.doc.isDirty).toBe(true);
     expect(tab.doc.getValue(1, 1)).toBe('later');

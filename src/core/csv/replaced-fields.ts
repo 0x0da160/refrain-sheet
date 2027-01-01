@@ -48,6 +48,12 @@ export class ReplacedFields {
     );
   }
 
+  /** The same for a table that got `count` records more at `from`. */
+  moved(from: number, count: number): ReplacedFields {
+    const keys = this.keys.map((key) => (key < keyOf(from, 0) ? key : key + keyOf(count, 0)));
+    return new ReplacedFields(keys, this.values, this.bytes, this.ends);
+  }
+
   /** What the cell held, or null when the save left it as it was. */
   get(record: number, col: number): ReplacedField | null {
     const key = keyOf(record, col);

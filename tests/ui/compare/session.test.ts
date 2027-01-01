@@ -4,15 +4,9 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { getLocale, setLocale } from '../../../src/app/i18n';
 import { AppState } from '../../../src/app/state';
 import type { ComparedFile } from '../../../src/app/state/comparisons';
+import type { Finding, FindingKind } from '../../../src/core/compare/findings';
 import { CompareSession } from '../../../src/ui/compare/session';
-import {
-  changeOf,
-  describeChange,
-  fileDifferences,
-  remarksOn,
-  rowName,
-  verdict,
-} from '../../../src/ui/compare/words';
+import { changeOf, describeChange, describeScope, rowName } from '../../../src/ui/compare/words';
 import { doc, enc } from '../../support/helpers';
 
 const locale = getLocale();
@@ -34,6 +28,15 @@ async function compared(left: string | Uint8Array, right: string | Uint8Array) {
   const { session } = sessionOf(left, right);
   await session.compute(noPace);
   return session;
+}
+
+/** What was found of `kind`, in the column `name` where one is given. */
+function found(session: CompareSession, kind: FindingKind, name?: string): Finding {
+  const finding = session.result?.findings.find(
+    (one) => one.kind === kind && (name === undefined || one.column?.name === name),
+  );
+  if (!finding) throw new Error(`nothing found of the kind ${kind}`);
+  return finding;
 }
 
 /** A table of `count` rows, some of them given by number. */
@@ -118,11 +121,75 @@ describe('what would bury the changes', () => {
     );
     expect([...session.hidden]).toEqual(['moved']);
     expect(session.changeStops()).toHaveLength(1);
-    expect(remarksOn(session).map(({ action }) => action?.run)).toContain('moved');
+    // They are on the list of what was found all the same.
+    expect(found(session, 'moved').count).toBeGreaterThan(30);
     // Once the user shows them, comparing again leaves them shown.
     session.toggleKind('moved');
     await session.compute(noPace);
     expect([...session.hidden]).toEqual([]);
+  });
+
+  it('starts shown where rows that moved are all there is to see', async () => {
+    const lines = Array.from({ length: 40 }, (_, i) => `N${i},name ${i},town ${i}`);
+    const session = await compared(
+      ['id,name,town', ...lines].join('\n'),
+      ['id,name,town', ...[...lines].reverse()].join('\n'),
+    );
+    expect([...session.hidden]).toEqual([]);
+    expect(session.changeStops().length).toBeGreaterThan(30);
+  });
+});
+
+describe('one finding in focus', () => {
+  const LEFT = 'id,name,town,note\nN1,Ann,Rome,a\nN2,Bob,Oslo,b\nN3,Cy,Bern,c\n';
+
+  it('shows its rows alone, and puts its cells before the others of the same row', async () => {
+    const right = 'id,name,town,note\nN1,Ann,Rome,z\nN2,Rob,Lima,B\nN3,Cy,Bern,c\nN4,Di,Kyiv,d\n';
+    const session = await compared(LEFT, right);
+    expect(session.changeStops()).toEqual([0, 1, 3]);
+    session.focusOn(found(session, 'values', 'town'));
+    expect(session.changeStops()).toEqual([1]);
+    expect(describeChange(session, 1)).toBe(
+      'Row 3 N2 Rob: town Oslo → Lima, name Bob → Rob, note b → B (writing only)',
+    );
+    session.focusOn(null);
+    expect(session.changeStops()).toEqual([0, 1, 3]);
+    expect(describeChange(session, 1)).toMatch(/^Row 3 N2 Rob: name Bob → Rob, town/);
+  });
+
+  it('shows the rows that only their files write in another way, as the files write them', async () => {
+    const session = await compared(LEFT, LEFT.replace('N2,Bob', 'N2,"Bob"'));
+    expect([session.changes, session.changeStops()]).toEqual([0, []]);
+    const quotes = found(session, 'writing');
+    session.focusOn(quotes);
+    expect(session.changeStops()).toEqual([1]);
+    expect(session.shownKind(session.steps[1])).toBe('style');
+    expect(describeChange(session, 1)).toBe('Row 3 N2 Bob: name Bob → "Bob" (writing only)');
+    if (session.result?.as !== 'table') throw new Error('not compared as tables');
+    const { table: both } = session.result;
+    const inFocus = both.columns.map((column) => session.isInFocus(session.steps[1], column));
+    expect(inFocus).toEqual([false, true, false, false]);
+    // The column is shown although no value in it differs.
+    session.changedColumnsOnly = true;
+    expect(session.columnsOf(both).map((column) => column.name)).toEqual(['id', 'name']);
+  });
+
+  it('stays when the files are compared again and it is still there, and else goes', async () => {
+    const { state, session } = sessionOf(LEFT, LEFT.replace('Oslo', 'Lima').replace('Cy', 'Di'));
+    await session.compute(noPace);
+    session.focusOn(found(session, 'values', 'town'));
+    const { tab } = session.comparison.right;
+    state.editCell(tab!, 1, 2, 'Kyiv');
+    session.forgetFiles();
+    await session.compute(noPace);
+    expect(session.focus).toBe(found(session, 'values', 'town'));
+    expect(session.changeStops()).toEqual([0, 1]);
+    state.editCell(tab!, 1, 2, 'Rome');
+    state.editCell(tab!, 2, 2, 'Oslo');
+    session.forgetFiles();
+    await session.compute(noPace);
+    expect(session.focus).toBeNull();
+    expect(session.changeStops()).toEqual([2]);
   });
 });
 
@@ -179,19 +246,12 @@ describe('the words about a comparison', () => {
     }
   });
 
-  it('say that files are the same only when every byte is', async () => {
-    const same = await compared('a,b\n1,2\n', 'a,b\n1,2\n');
-    const written = await compared('名,b\n1,2\n', enc('名,b\r\n1,2\r\n', 'shift_jis'));
-    expect(same.result?.identical).toBe(true);
-    expect(written.result?.identical).toBe(false);
-    expect(verdict(same)).not.toBe(verdict(written));
-    expect(fileDifferences(same)).toEqual([]);
-    expect(fileDifferences(written)).toHaveLength(2);
-  });
-
-  it('name columns that only one file has', async () => {
-    const session = await compared('id,a\nN1,1\nN2,2\n', 'id,a,extra\nN1,1,x\nN2,2,y\n');
-    expect(fileDifferences(session).join()).toContain('extra');
-    expect(session.changes).toBe(0);
+  it('say how much was compared, and in how much of it something differs', async () => {
+    const { session } = sessionOf(table(1500), table(1500, { 7: 'N7,name 7,elsewhere' }));
+    expect(describeScope(session)).toBe('');
+    await session.compute(noPace);
+    expect(describeScope(session)).toBe('1,500 row(s) compared, 1 with a difference');
+    const same = await compared('名,b\n1,2\n', enc('名,b\r\n1,2\r\n', 'shift_jis'));
+    expect(describeScope(same)).toBe('1 row(s) compared, none with a difference');
   });
 });

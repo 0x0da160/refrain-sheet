@@ -84,6 +84,18 @@ export function escapeQuotes(value: string): string {
   return value.replace(/"/g, '""');
 }
 
+/** `value` as the bytes of a field of a table in `encoding`, or null when that cannot hold it. */
+export function encodedField(
+  value: string,
+  isQuoted: boolean,
+  delimiter: DelimiterId,
+  encoding: EncodingId,
+): Uint8Array | null {
+  const text = isQuoted || needsQuoting(value, delimiter) ? `"${escapeQuotes(value)}"` : value;
+  const bytes = encodeText(text, encoding);
+  return decodeBytes(bytes, encoding) === text ? bytes : null;
+}
+
 /** `""`: an empty value written so that its row still reads as a row. */
 export const QUOTED_EMPTY = new Uint8Array([0x22, 0x22]);
 

@@ -1,15 +1,16 @@
 // SPDX-License-Identifier: MIT
 /**
- * The two dialogs of Save and Make Change Record…
- * (`src/app/commands/change-record.ts`): before the save, the note, whether
- * the values go in and whether row 1 holds the headings; after it, the
- * button that saves the record, in a click of its own as the save picker
- * needs.
+ * The two dialogs of a change record, of a save
+ * (`src/app/commands/change-record.ts`) or of two compared files
+ * (`src/app/commands/compare/record.ts`): first the note, whether the values
+ * go in and, for a save, whether row 1 holds the headings; then the button
+ * that saves the record, in a click of its own as the save picker needs.
  */
 import type { ChangeRecordOptions } from '../../core/csv/change-record';
 import { CHANGE_RECORD_NOTE_MAX } from '../../core/csv/change-record';
-import type { ChangeRecordSources } from '../../core/csv/change-record-html';
+import type { ChangeRecordSource } from '../../core/csv/change-record-html';
 import { t } from '../../app/i18n';
+import type { RecordSubject } from '../../app/ports/change-record-port';
 import { oneAtATime } from '../components/button';
 import { el } from '../dom';
 import { formCheck, formField, formSection } from './form-layout';
@@ -21,8 +22,9 @@ function checkbox(checked: boolean): HTMLInputElement {
   return input;
 }
 
-/** Ask what goes in `name`'s change record; null when cancelled. Nothing is saved here. */
-export function askChangeRecord(name: string): Promise<ChangeRecordOptions | null> {
+/** Ask what goes in the change record of `subject`; null when cancelled. Nothing is saved here. */
+export function askChangeRecord(subject: RecordSubject): Promise<ChangeRecordOptions | null> {
+  const isSave = subject.of === 'save';
   return openDialog<ChangeRecordOptions | null>(
     t('changeRecord.dialog.title'),
     null,
@@ -32,14 +34,16 @@ export function askChangeRecord(name: string): Promise<ChangeRecordOptions | nul
       }) as HTMLTextAreaElement;
       const headingRow = checkbox(true);
       const leaveOut = checkbox(false);
-      leaveOut.addEventListener('change', () => {
-        headingRow.disabled = leaveOut.checked;
-      });
       body.append(
-        el('p', { text: t('changeRecord.dialog.lead', { name }) }),
+        el('p', {
+          text: isSave
+            ? t('changeRecord.dialog.lead', { name: subject.name })
+            : t('changeRecord.dialog.leadCompared', { before: subject.before, after: subject.after }),
+        }),
         formSection(null, [
           formField(t('changeRecord.dialog.note'), note, t('changeRecord.dialog.noteHint')),
-          formCheck(headingRow, t('changeRecord.dialog.headingRow')),
+          // A comparison has found its headings already.
+          ...(isSave ? [formCheck(headingRow, t('changeRecord.dialog.headingRow'))] : []),
           formCheck(leaveOut, t('changeRecord.dialog.leaveOut')),
           el('p', { className: 'dialog-note', text: t('changeRecord.dialog.privacy') }),
           el('p', { className: 'dialog-note', text: t('changeRecord.dialog.proof') }),
@@ -47,11 +51,11 @@ export function askChangeRecord(name: string): Promise<ChangeRecordOptions | nul
       );
       buttons.append(
         dialogButton(t('changeRecord.dialog.cancel'), false, false, () => close(null)),
-        dialogButton(t('changeRecord.dialog.save'), true, true, () =>
+        dialogButton(t(isSave ? 'changeRecord.dialog.save' : 'changeRecord.dialog.make'), true, true, () =>
           close({
             note: note.value.slice(0, CHANGE_RECORD_NOTE_MAX),
             values: !leaveOut.checked,
-            headingRow: !leaveOut.checked && headingRow.checked,
+            headingRow: headingRow.checked,
           }),
         ),
       );
@@ -61,14 +65,15 @@ export function askChangeRecord(name: string): Promise<ChangeRecordOptions | nul
 
 /**
  * The record `record` of the file `name` is ready, with what is known of
- * that file (`after`): Save Change Record… calls `write` inside its click
+ * that file (`after`), or for two compared files `compared`: Save Change
+ * Record… calls `write` inside its click
  * and shows the line it resolves with. The dialog stays open until closed,
  * so the record can be saved again.
  */
 export function offerChangeRecord(
   name: string,
   record: string,
-  after: ChangeRecordSources['after'],
+  after: ChangeRecordSource | 'compared',
   write: () => Promise<string | null>,
 ): Promise<void> {
   return openDialog<void>(t('changeRecord.ready.title'), undefined, (body, buttons, close) => {

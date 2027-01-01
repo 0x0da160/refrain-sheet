@@ -54,7 +54,7 @@ describe('saveEffect', () => {
     expect(saveEffect(d, KEEP_SAVE_OPTIONS)).toEqual({
       editedCells: 1,
       deletedRows: 0,
-      restoredRows: 0,
+      addedRows: 0,
       addedColumns: 0,
       deletedColumns: [],
       encoding: { from: 'utf-8', to: 'utf-8' },

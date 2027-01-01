@@ -283,6 +283,11 @@ export class Grid {
     this.core.editing.commitEditor();
   }
 
+  /** Whether the cell editor holds something else than its cell. */
+  hasTyped(): boolean {
+    return this.core.editing.hasTyped();
+  }
+
   /** The phone input bar's Apply or Cancel: see `EditSession.finishEditing`. */
   finishEditing(keep: boolean): boolean {
     return this.core.editing.finishEditing(keep);

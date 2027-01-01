@@ -14,6 +14,7 @@ import { t } from '../i18n';
 import type { ConvertReason } from '../commands';
 import { deleteCsvColumns, insertCsvColumns, mayChangeColumns, type ColumnsDeps } from './csv/column-change';
 import { refusesCsvRowDeletion, rowsOfBlocks } from './csv/row-deletion';
+import { mayInsertRows } from './csv/row-insertion';
 import { mentionHidden } from './hidden';
 
 /** The place of the next worksheet the strip shows after the active one, or before it (`step` -1); null at the end. */
@@ -45,8 +46,8 @@ const CHANGES_COLUMNS = new Set<SheetOpId>([
   'sheet.deleteCols',
 ]);
 
-/** Whether columns can be added to `tab`'s table, and deleted, where it stands in its CSV file. */
-const keepsColumnsInFile = (tab: Tab): boolean => isCsv(tab.doc) && !tab.neverSaved && tab.doc.jsonl === null;
+/** Whether rows and columns can be added to `tab`'s table, and deleted, where it stands in its CSV file. */
+const changesInFile = (tab: Tab): boolean => isCsv(tab.doc) && !tab.neverSaved && tab.doc.jsonl === null;
 
 /**
  * Worksheet lifecycle within an RSF workbook — add, rename, duplicate, delete,
@@ -479,29 +480,46 @@ export class WorksheetCommands {
    *
    * A still-unsaved CSV tab created by `File > New CSV` (`tab.neverSaved`)
    * changes its CSV document directly, skipping the conversion prompt
-   * entirely: there is no on-disk byte layout to protect yet (#479). Delete
-   * Rows and the column commands change any CSV file directly too, and keep
-   * every other byte (knowledge/domains/csv-preservation-guarantee.md).
-   * Inserting rows still asks to convert, and so do the columns of a JSONL
-   * file, which are the keys of its lines.
+   * entirely: there is no on-disk byte layout to protect yet (#479). Any
+   * other CSV file is changed directly too, and keeps every other byte
+   * (knowledge/domains/csv-preservation-guarantee.md). A JSONL file asks to
+   * convert for all but deleting rows: its columns are the keys of its lines.
    */
   private async documentFor(tab: Tab, id: SheetOpId): Promise<EditorDocument | null> {
     if (isCsv(tab.doc) && (tab.neverSaved || id === 'sheet.deleteRows')) {
       return tab.doc;
     }
-    if (!keepsColumnsInFile(tab)) {
+    if (!changesInFile(tab)) {
       return this.ensureRsf(tab, 'structure');
     }
-    if (!CHANGES_COLUMNS.has(id)) {
-      return this.ensureRsf(tab, 'insertRows');
+    const isColumns = CHANGES_COLUMNS.has(id);
+    const answer = await (isColumns ? mayChangeColumns : mayInsertRows)(
+      this.columns,
+      tab,
+      !isMinimalEdition(),
+    );
+    return answer === 'convert'
+      ? this.ensureRsf(tab, isColumns ? 'columns' : 'insertRows')
+      : answer && tab.doc;
+  }
+
+  /** Inserts `count` empty rows at `at`, in a spreadsheet or in the CSV file itself ({@link documentFor}). */
+  private async insertRows(tab: Tab, at: number, count: number): Promise<void> {
+    const tellViewChanges = viewNotices(this.ui, tab);
+    const isDone =
+      this.state.insertRows(tab, at, count) ||
+      // After a quote that nothing closes, no row can be added where it is.
+      (changesInFile(tab) &&
+        (await this.ensureRsf(tab, 'insertRows')) !== null &&
+        this.state.insertRows(tab, at, count));
+    if (isDone) {
+      tellViewChanges();
     }
-    const answer = await mayChangeColumns(this.columns, tab, !isMinimalEdition());
-    return answer === 'convert' ? this.ensureRsf(tab, 'columns') : answer && tab.doc;
   }
 
   /** Inserts `count` columns at `at`, in a spreadsheet or in the CSV file itself ({@link documentFor}). */
   private async insertColumns(tab: Tab, at: number, count: number): Promise<void> {
-    if (keepsColumnsInFile(tab)) {
+    if (changesInFile(tab)) {
       await insertCsvColumns(this.columns, tab, at, count);
       return;
     }
@@ -532,10 +550,10 @@ export class WorksheetCommands {
     };
     switch (id) {
       case 'sheet.insertRowAbove':
-        done(this.state.insertRows(tab, clampedRange.top, rows));
+        await this.insertRows(tab, clampedRange.top, rows);
         return;
       case 'sheet.insertRowBelow':
-        done(this.state.insertRows(tab, clampedRange.bottom + 1, rows));
+        await this.insertRows(tab, clampedRange.bottom + 1, rows);
         return;
       case 'sheet.deleteRows': {
         // With a filter on, only the rows it leaves visible are deleted: the
@@ -586,7 +604,7 @@ export class WorksheetCommands {
         return;
       case 'sheet.deleteCols': {
         // Notes above the table of a CSV file can be wider than the table.
-        const all = keepsColumnsInFile(tab) && isCsv(doc) ? tableWidth(doc) : doc.columnCount;
+        const all = changesInFile(tab) && isCsv(doc) ? tableWidth(doc) : doc.columnCount;
         if (clampedRange.left === 0 && cols >= all) {
           this.ui.notify(t('notify.cannotDeleteAll'), 'warn');
           return;
@@ -607,7 +625,7 @@ export class WorksheetCommands {
             return;
           }
         }
-        if (keepsColumnsInFile(tab)) {
+        if (changesInFile(tab)) {
           await deleteCsvColumns(this.columns, tab, clampedRange.left, cols);
           return;
         }
@@ -633,9 +651,6 @@ export class WorksheetCommands {
       await this.insertColumns(tab, doc.columnCount, 1);
       return;
     }
-    const tellViewChanges = viewNotices(this.ui, tab);
-    if (this.state.insertRows(tab, doc.rowCount, 1)) {
-      tellViewChanges();
-    }
+    await this.insertRows(tab, doc.rowCount, 1);
   }
 }

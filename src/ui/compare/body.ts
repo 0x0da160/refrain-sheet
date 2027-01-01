@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: MIT
 /** What every way to show a comparison has in common. */
+import { number } from '../../app/commands/compare/wording';
 import { t } from '../../app/i18n';
 import type { ComparePreferences } from '../../app/prefs/compare';
 import { linkButton } from '../components/button';
 import { el } from '../dom';
 import type { CompareSession, Fold } from './session';
-import { number } from './words';
 
 /** One way to show a comparison, in the middle of its tab. */
 export interface CompareBody {

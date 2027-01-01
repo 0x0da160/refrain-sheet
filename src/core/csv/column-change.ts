@@ -13,11 +13,11 @@
  * part of it and keep their bytes, and so does a record that has another
  * number of fields than the table; no row that shows may be such a one.
  */
-import { decodeBytes, encodeText, isUtf16, type EncodingId } from './encoding';
+import { isUtf16 } from './encoding';
 import { ByteWriter } from './json-bytes';
 import type { LosslessDocument } from './lossless-document';
 import { readIndex } from './pieces';
-import { escapeQuotes, needsQuoting, QUOTED_EMPTY } from './serializer';
+import { encodedField, QUOTED_EMPTY } from './serializer';
 import type { TableIndex } from './table-index';
 import { tableBytesToUtf16 } from './utf16';
 import { asPart, type PacedWork } from '../paced-work';
@@ -172,18 +172,6 @@ function endsInCr(index: TableIndex, record: number): boolean {
 function becomesNoRow(index: TableIndex, record: number, removed: number, isAfterCr: boolean): boolean {
   const { start, end, termStart, termEnd } = index.spanOf(record);
   return end - start === removed && (termStart === termEnd || (isAfterCr && index.bytes[termStart] === LF));
-}
-
-/** `value` as the bytes of a field, or null when `encoding` cannot hold it. */
-function encodedField(
-  value: string,
-  isQuoted: boolean,
-  delimiter: LosslessDocument['delimiter'],
-  encoding: EncodingId,
-): Uint8Array | null {
-  const text = isQuoted || needsQuoting(value, delimiter) ? `"${escapeQuotes(value)}"` : value;
-  const bytes = encodeText(text, encoding);
-  return decodeBytes(bytes, encoding) === text ? bytes : null;
 }
 
 /** Whether `next` has the records of `before`, each with `fields` fields but the ones left alone, and starts alike. */

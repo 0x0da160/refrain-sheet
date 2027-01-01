@@ -20,22 +20,29 @@ import {
   changeRecordJson,
   subtleCrypto,
   type ChangeRecord,
-  type ChangeRecordDeletedRow,
+  type ChangeRecordCell,
   type ChangeRecordFile,
   type ChangeRecordLineEndings,
+  type ChangeRecordRow,
 } from './change-record';
 import { CHANGE_RECORD_SCRIPT, CHANGE_RECORD_STYLE } from './change-record-page';
 
 /** The catalog keys (`src/locales/*.json`) a record's page reads its text from. */
 export const CHANGE_RECORD_TEXT_KEYS = [
   'changeRecord.title',
+  'changeRecord.titleTwo',
   'changeRecord.made',
   'changeRecord.note',
+  'changeRecord.summary',
   'changeRecord.files',
   'changeRecord.fileBefore',
   'changeRecord.fileAfter',
+  'changeRecord.name',
+  'changeRecord.sheet',
   'changeRecord.source',
   'changeRecord.source.opened',
+  'changeRecord.source.read',
+  'changeRecord.source.open',
   'changeRecord.source.checked',
   'changeRecord.source.unchecked',
   'changeRecord.source.downloaded',
@@ -50,6 +57,7 @@ export const CHANGE_RECORD_TEXT_KEYS = [
   'changeRecord.lineEndingsMixed',
   'changeRecord.lineEndingsNone',
   'changeRecord.rows',
+  'changeRecord.unknown',
   'changeRecord.check',
   'changeRecord.checkLead',
   'changeRecord.choose',
@@ -60,19 +68,26 @@ export const CHANGE_RECORD_TEXT_KEYS = [
   'changeRecord.verify.after',
   'changeRecord.verify.both',
   'changeRecord.verify.neither',
+  'changeRecord.verify.notBefore',
+  'changeRecord.verify.notAfter',
   'changeRecord.verify.failed',
   'changeRecord.verify.noCrypto',
   'changeRecord.valuesLeftOut',
-  'changeRecord.editedCells',
-  'changeRecord.cellsAfter',
+  'changeRecord.changedCells',
+  'changeRecord.restyledCells',
+  'changeRecord.addedRows',
   'changeRecord.deletedRows',
-  'changeRecord.none',
+  'changeRecord.listed',
   'changeRecord.cell',
+  'changeRecord.cellBefore',
+  'changeRecord.cellAfter',
   'changeRecord.heading',
   'changeRecord.before',
   'changeRecord.after',
+  'changeRecord.difference',
   'changeRecord.empty',
   'changeRecord.rowBefore',
+  'changeRecord.rowAfter',
   'changeRecord.values',
   'changeRecord.steps',
   'changeRecord.checkImport',
@@ -81,6 +96,14 @@ export const CHANGE_RECORD_TEXT_KEYS = [
   'changeRecord.checkFailed',
   'changeRecord.proofTitle',
   'changeRecord.proof',
+  'compare.columnNoName',
+  'compare.reason.spaces',
+  'compare.reason.invisible',
+  'compare.reason.width',
+  'compare.reason.case',
+  'compare.reason.date',
+  'compare.reason.separators',
+  'compare.reason.fraction',
   'encoding.utf-8',
   'encoding.shift_jis',
   'encoding.euc-jp',
@@ -91,17 +114,20 @@ export const CHANGE_RECORD_TEXT_KEYS = [
 type ChangeRecordTextKey = (typeof CHANGE_RECORD_TEXT_KEYS)[number];
 
 /**
- * What the hashes of the record's two files were worked out from, which the page says and the JSON does not
- * (its version 1 has no key for it):
+ * What is known of one of the two files, which the page says and the JSON does not:
  *
  * - `opened`: the file as it was opened or last saved;
+ * - `read`: a file that was read only to compare it;
+ * - `open`: a workbook as it is open, whose file was not looked at;
  * - `checked`: the saved file, read again and found to hold what was written;
  * - `unchecked`: what was written to a file that could not be read again;
  * - `downloaded`: what the browser was given to download, saved or not.
  */
+export type ChangeRecordSource = 'opened' | 'read' | 'open' | 'checked' | 'unchecked' | 'downloaded';
+
 export interface ChangeRecordSources {
-  before: 'opened' | 'downloaded';
-  after: 'checked' | 'unchecked' | 'downloaded';
+  before: ChangeRecordSource;
+  after: ChangeRecordSource;
 }
 
 /** What the page needs from the app besides the record. */
@@ -110,10 +136,16 @@ export interface ChangeRecordPageText {
   lang: string;
   /** A catalog lookup, as the app's `t`: `{name}`-style parameters filled in, unknown ones left as they are. */
   t: (key: ChangeRecordTextKey, params?: Record<string, string | number>) => string;
+  /** How the rows of two files were matched, in a sentence, or empty for a save. */
+  lead: string;
+  /** What changed, a line for each thing, as the app words it. */
+  summary: readonly string[];
   /** One line per step of the record, in its order, as the app words it. */
   stepLines: readonly string[];
   sources: ChangeRecordSources;
 }
+
+type Count = (n: number) => string;
 
 /** Markup built here from fixed strings and escaped text, never from a raw value. */
 interface Html {
@@ -206,43 +238,49 @@ function lineEndingsText(kind: ChangeRecordLineEndings, t: ChangeRecordPageText[
   return kind.toUpperCase();
 }
 
-function filesSection(record: ChangeRecord, text: ChangeRecordPageText, count: (n: number) => string): Html {
+/** A table under the heading `id`, its first row the headings. */
+const table = (id: string, head: readonly Html[], rows: readonly Html[]): Html =>
+  h('table', { 'aria-labelledby': id }, h('thead', null, h('tr', null, ...head)), h('tbody', null, ...rows));
+
+const columnHead = (text: Html | string): Html => h('th', { scope: 'col' }, text);
+
+function filesSection(record: ChangeRecord, text: ChangeRecordPageText, count: Count): Html {
   const { t, sources } = text;
-  const row = (label: string, before: Html | string, after: Html | string): Html =>
-    h('tr', null, h('th', { scope: 'row' }, label), h('td', null, before), h('td', null, after));
-  const fact = (label: string, cell: (file: ChangeRecordFile) => Html | string): Html =>
-    row(label, cell(record.before), cell(record.after));
+  const { before, after } = record;
+  const row = (label: string, a: Html | string, b: Html | string): Html =>
+    h('tr', null, h('th', { scope: 'row' }, label), h('td', null, a), h('td', null, b));
+  /** A fact of both files; no row at all when neither is known. */
+  const fact = <K extends keyof ChangeRecordFile>(
+    label: string,
+    key: K,
+    say: (value: NonNullable<ChangeRecordFile[K]>) => Html | string,
+  ): Html => {
+    const a: ChangeRecordFile[K] = before[key];
+    const b: ChangeRecordFile[K] = after[key];
+    const cell = (value: ChangeRecordFile[K]): Html | string =>
+      value === null || value === undefined ? t('changeRecord.unknown') : say(value);
+    return (a ?? b ?? null) === null ? join([]) : row(label, cell(a), cell(b));
+  };
   return join([
     h('h2', { id: 'files' }, t('changeRecord.files')),
-    h(
-      'table',
-      { 'aria-labelledby': 'files' },
-      h(
-        'thead',
-        null,
-        h(
-          'tr',
-          null,
-          h('td', null),
-          h('th', { scope: 'col' }, t('changeRecord.fileBefore')),
-          h('th', { scope: 'col' }, t('changeRecord.fileAfter')),
-        ),
-      ),
-      h(
-        'tbody',
-        null,
+    table(
+      'files',
+      [h('td', null), columnHead(t('changeRecord.fileBefore')), columnHead(t('changeRecord.fileAfter'))],
+      [
+        fact(t('changeRecord.name'), 'name', visibleName),
+        fact(t('changeRecord.sheet'), 'sheet', visibleName),
         row(
           t('changeRecord.source'),
           t(`changeRecord.source.${sources.before}`),
           t(`changeRecord.source.${sources.after}`),
         ),
-        fact(t('changeRecord.sha256'), (file) => h('span', { class: 'hash' }, file.sha256)),
-        fact(t('changeRecord.size'), (file) => t('changeRecord.sizeValue', { n: count(file.bytes) })),
-        fact(t('changeRecord.encoding'), (file) => t(`encoding.${file.encoding}`)),
-        fact(t('changeRecord.bom'), (file) => t(file.bom ? 'changeRecord.bomYes' : 'changeRecord.bomNo')),
-        fact(t('changeRecord.lineEndings'), (file) => lineEndingsText(file.lineEndings, t)),
-        fact(t('changeRecord.rows'), (file) => count(file.rows)),
-      ),
+        fact(t('changeRecord.sha256'), 'sha256', (hash) => h('span', { class: 'hash' }, hash)),
+        fact(t('changeRecord.size'), 'bytes', (n) => t('changeRecord.sizeValue', { n: count(n) })),
+        fact(t('changeRecord.encoding'), 'encoding', (encoding) => t(`encoding.${encoding}`)),
+        fact(t('changeRecord.bom'), 'bom', (has) => t(has ? 'changeRecord.bomYes' : 'changeRecord.bomNo')),
+        fact(t('changeRecord.lineEndings'), 'lineEndings', (ends) => lineEndingsText(ends, t)),
+        fact(t('changeRecord.rows'), 'rows', count),
+      ],
     ),
   ]);
 }
@@ -271,83 +309,95 @@ function checkerSection(t: ChangeRecordPageText['t']): Html {
   ]);
 }
 
-function cellsSection(
-  record: ChangeRecord,
-  t: ChangeRecordPageText['t'],
-  count: (n: number) => string,
-): Html {
-  const title = h('h2', { id: 'cells' }, t('changeRecord.editedCells', { n: count(record.cells.length) }));
-  if (record.cells.length === 0) {
-    return join([title, h('p', null, t('changeRecord.none'))]);
+/** The title of one list, and below it a word when it is not all of them. */
+function listTitle(id: string, title: string, listed: number, total: number, text: ListText): Html {
+  const { t, count } = text;
+  return join([
+    h('h2', { id }, title),
+    listed < total
+      ? h('p', null, t('changeRecord.listed', { n: count(listed), total: count(total) }))
+      : join([]),
+  ]);
+}
+
+interface ListText {
+  t: ChangeRecordPageText['t'];
+  count: Count;
+}
+
+const cellName = (row: number, col: number): string => `${columnLabel(col)}${row + 1}`;
+
+/** The cells of one kind: with another value, or with another writing of it. */
+function cellsSection(record: ChangeRecord, kind: 'changed' | 'restyled', text: ListText): Html {
+  const { t, count } = text;
+  const isStyle = kind === 'restyled';
+  const total = isStyle ? record.counts.restyledCells : record.counts.cells;
+  if (total === 0) {
+    return join([]);
   }
-  const headings = record.values && record.cells.some((cell) => cell.heading !== undefined);
-  const head = [h('th', { scope: 'col' }, t('changeRecord.cell'))];
-  if (headings) head.push(h('th', { scope: 'col' }, t('changeRecord.heading')));
-  if (record.values) {
+  const cells = record.cells.filter(({ style }) => (style !== undefined) === isStyle);
+  const isElsewhere = cells.some(
+    ({ row, col, beforeRow, beforeCol }) => row !== beforeRow || col !== beforeCol,
+  );
+  const hasHeadings = cells.some(({ heading }) => heading !== undefined);
+  const keys = record.values ? (record.matching?.columns ?? []) : [];
+  const head = isElsewhere
+    ? [columnHead(t('changeRecord.cellBefore')), columnHead(t('changeRecord.cellAfter'))]
+    : [columnHead(t('changeRecord.cell'))];
+  for (const { heading, col } of keys) {
     head.push(
-      h('th', { scope: 'col' }, t('changeRecord.before')),
-      h('th', { scope: 'col' }, t('changeRecord.after')),
+      columnHead(
+        heading === '' ? t('compare.columnNoName', { col: columnLabel(col) }) : visibleName(heading),
+      ),
     );
   }
-  const rows = record.cells.map((cell) => {
-    const cells = [h('th', { scope: 'row' }, `${columnLabel(cell.col)}${cell.row + 1}`)];
-    if (headings) cells.push(h('td', null, cell.heading === undefined ? '' : valueHtml(cell.heading, t)));
-    if (record.values) {
-      cells.push(
-        h('td', null, valueHtml(cell.before ?? '', t)),
-        h('td', null, valueHtml(cell.after ?? '', t)),
-      );
-    }
-    return h('tr', null, ...cells);
+  if (hasHeadings) head.push(columnHead(t('changeRecord.heading')));
+  if (record.values) head.push(columnHead(t('changeRecord.before')), columnHead(t('changeRecord.after')));
+  if (isStyle) head.push(columnHead(t('changeRecord.difference')));
+  const value = (of: string | undefined): Html => h('td', null, valueHtml(of ?? '', t));
+  const rows = cells.map((cell: ChangeRecordCell) => {
+    const { row, col, beforeRow, beforeCol, heading, style } = cell;
+    const line = [h('th', { scope: 'row' }, cellName(row, col))];
+    if (isElsewhere) line.unshift(h('td', null, cellName(beforeRow, beforeCol)));
+    line.push(...keys.map((_, i) => value(cell.key?.[i])));
+    if (hasHeadings) line.push(heading === undefined ? h('td', null) : value(heading));
+    if (record.values) line.push(value(cell.before), value(cell.after));
+    if (style) line.push(h('td', null, t(`compare.reason.${style}`)));
+    return h('tr', null, ...line);
   });
+  const title = t(isStyle ? 'changeRecord.restyledCells' : 'changeRecord.changedCells', { n: count(total) });
   return join([
-    title,
-    record.deletedRows.length > 0 ? h('p', null, t('changeRecord.cellsAfter')) : join([]),
-    h(
-      'table',
-      { 'aria-labelledby': 'cells' },
-      h('thead', null, h('tr', null, ...head)),
-      h('tbody', null, ...rows),
-    ),
+    listTitle(kind, title, cells.length, total, text),
+    rows.length > 0 ? table(kind, head, rows) : join([]),
   ]);
 }
 
-function deletedSection(
-  record: ChangeRecord,
-  t: ChangeRecordPageText['t'],
-  count: (n: number) => string,
-): Html {
-  const title = h(
-    'h2',
-    { id: 'deleted' },
-    t('changeRecord.deletedRows', { n: count(record.deletedRows.length) }),
-  );
-  if (record.deletedRows.length === 0) {
-    return join([title, h('p', null, t('changeRecord.none'))]);
+function rowsSection(record: ChangeRecord, kind: 'added' | 'deleted', text: ListText): Html {
+  const { t, count } = text;
+  const isAdded = kind === 'added';
+  const total = isAdded ? record.counts.addedRows : record.counts.deletedRows;
+  if (total === 0) {
+    return join([]);
   }
-  const head = [h('th', { scope: 'col' }, t('changeRecord.rowBefore'))];
-  if (record.values) head.push(h('th', { scope: 'col' }, t('changeRecord.values')));
-  const rows = record.deletedRows.map((deleted: ChangeRecordDeletedRow) => {
-    const cells = [h('th', { scope: 'row' }, count(deleted.row + 1))];
+  const listed = isAdded ? record.addedRows : record.deletedRows;
+  const head = [columnHead(t(isAdded ? 'changeRecord.rowAfter' : 'changeRecord.rowBefore'))];
+  if (record.values) head.push(columnHead(t('changeRecord.values')));
+  const rows = listed.map(({ row, values }: ChangeRecordRow) => {
+    const cells = [h('th', { scope: 'row' }, count(row + 1))];
     if (record.values) {
-      cells.push(
-        h('td', null, h('div', { class: 'values' }, ...(deleted.values ?? []).map((v) => valueHtml(v, t)))),
-      );
+      const all = (values ?? []).map((value) => valueHtml(value, t));
+      cells.push(h('td', null, h('div', { class: 'values' }, ...all)));
     }
     return h('tr', null, ...cells);
   });
+  const title = t(isAdded ? 'changeRecord.addedRows' : 'changeRecord.deletedRows', { n: count(total) });
   return join([
-    title,
-    h(
-      'table',
-      { 'aria-labelledby': 'deleted' },
-      h('thead', null, h('tr', null, ...head)),
-      h('tbody', null, ...rows),
-    ),
+    listTitle(kind, title, listed.length, total, text),
+    rows.length > 0 ? table(kind, head, rows) : join([]),
   ]);
 }
 
-function stepsAndCheck(record: ChangeRecord, text: ChangeRecordPageText, count: (n: number) => string): Html {
+function stepsAndCheck(record: ChangeRecord, text: ChangeRecordPageText, count: Count): Html {
   const { t } = text;
   const parts: Html[] = [];
   if (record.steps.length > 0) {
@@ -374,13 +424,15 @@ function stepsAndCheck(record: ChangeRecord, text: ChangeRecordPageText, count: 
 }
 
 /** The messages the page's script shows, its `{name}` and `{hash}` left for the script to fill in. */
-function verifierText(t: ChangeRecordPageText['t']): Record<string, string> {
+function verifierText({ before, after }: ChangeRecord, t: ChangeRecordPageText['t']): Record<string, string> {
+  // Nothing is said of a file whose hash is not known.
+  const neither = before.sha256 === null ? 'notAfter' : after.sha256 === null ? 'notBefore' : 'neither';
   return {
     checking: t('changeRecord.verify.checking'),
     before: t('changeRecord.verify.before'),
     after: t('changeRecord.verify.after'),
     both: t('changeRecord.verify.both'),
-    neither: t('changeRecord.verify.neither'),
+    neither: t(`changeRecord.verify.${neither}`),
     failed: t('changeRecord.verify.failed'),
     noCrypto: t('changeRecord.verify.noCrypto'),
   };
@@ -413,24 +465,42 @@ export async function buildChangeRecordHtml(
   subtle?: SubtleCrypto | null,
 ): Promise<string> {
   const { t } = text;
+  const { before, after } = record;
   const numbers = new Intl.NumberFormat(text.lang);
   const count = (n: number): string => numbers.format(n);
-  const title = t('changeRecord.title', { name: visibleName(record.file) });
+  const lists = { t, count };
+  const [from, to] = [visibleName(before.name), visibleName(after.name)];
+  const title =
+    record.of === 'save'
+      ? t('changeRecord.title', { name: to })
+      : t('changeRecord.titleTwo', { before: from, after: to });
+  const isKnown = before.sha256 !== null || after.sha256 !== null;
   const body = join([
     h('h1', null, title),
     h('p', null, t('changeRecord.made', { time: madeText(record.made), version: record.app })),
     record.note === ''
       ? join([])
       : join([h('h2', null, t('changeRecord.note')), h('p', { class: 'note' }, record.note)]),
+    h('h2', null, t('changeRecord.summary')),
+    text.lead === '' ? join([]) : h('p', null, text.lead),
+    text.summary.length === 0 ? join([]) : h('ul', null, ...text.summary.map((line) => h('li', null, line))),
     filesSection(record, text, count),
-    checkerSection(t),
+    isKnown ? checkerSection(t) : join([]),
     record.values ? join([]) : h('p', null, t('changeRecord.valuesLeftOut')),
-    cellsSection(record, t, count),
-    deletedSection(record, t, count),
+    cellsSection(record, 'changed', lists),
+    rowsSection(record, 'added', lists),
+    rowsSection(record, 'deleted', lists),
+    cellsSection(record, 'restyled', lists),
     stepsAndCheck(record, text, count),
-    h('h2', null, t('changeRecord.proofTitle')),
-    h('p', null, t('changeRecord.proof')),
+    isKnown ? h('h2', null, t('changeRecord.proofTitle')) : join([]),
+    isKnown ? h('p', null, t('changeRecord.proof')) : join([]),
   ]);
+  const script = isKnown
+    ? [
+        `<script type="application/json" id="change-record-text">${jsonForScript(verifierText(record, t))}</script>`,
+        `<script>${CHANGE_RECORD_SCRIPT}</script>`,
+      ]
+    : [];
   return [
     '<!doctype html>',
     `<html lang="${escapeHtml(text.lang)}">`,
@@ -445,8 +515,7 @@ export async function buildChangeRecordHtml(
     '<body>',
     body.html,
     `<script type="application/json" id="change-record">${jsonForScript(changeRecordJson(record))}</script>`,
-    `<script type="application/json" id="change-record-text">${jsonForScript(verifierText(t))}</script>`,
-    `<script>${CHANGE_RECORD_SCRIPT}</script>`,
+    ...script,
     '</body>',
     '</html>',
     '',

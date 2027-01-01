@@ -13,6 +13,7 @@ import type { FreezePanes, Worksheet } from '../../core/workbook/worksheet';
 import { getWrapCells } from '../settings';
 import { safeStorageGet } from '../storage';
 import { STICKY_COL_KEY, STICKY_KEY } from './defaults';
+import { CsvStructureState } from './csv-structure';
 import { StructuralOpsState } from './structural-ops';
 import { resolveWrap, resolveZoom } from './view-layers';
 import { EditingState } from './editing';
@@ -88,6 +89,9 @@ export class AppState {
   /** Filtering and worksheet lifecycle operations — see `WorksheetsState`. */
   private readonly worksheetsState: WorksheetsState;
 
+  /** Rows and columns of a CSV table — see `CsvStructureState`. */
+  readonly csvStructure: CsvStructureState;
+
   /** Sheet folder operations — see `SheetFoldersState`. */
   readonly folders: SheetFoldersState;
 
@@ -110,7 +114,8 @@ export class AppState {
     this.stickyFirstRow = safeStorageGet(STICKY_KEY) === '1';
     this.stickyFirstColumn = safeStorageGet(STICKY_COL_KEY) === '1';
     this.worksheetsState = new WorksheetsState(this);
-    this.structuralOps = new StructuralOpsState(this, this.worksheetsState, (...a) =>
+    this.csvStructure = new CsvStructureState(this, this.worksheetsState);
+    this.structuralOps = new StructuralOpsState(this, this.worksheetsState, this.csvStructure, (...a) =>
       this.editing.pushSteps(...a),
     );
     this.folders = new SheetFoldersState(this, this.worksheetsState);
@@ -391,15 +396,9 @@ export class AppState {
     return this.editing.redo(tab);
   }
 
-  // ----- Structural operations (RSF spreadsheet documents only) -----
-  //
-  // These are thin delegating wrappers over `StructuralOpsState` — see
-  // `src/app/state/structural-ops.ts` for the implementations.
+  // ----- Structural operations: thin wrappers over `StructuralOpsState` -----
 
-  /**
-   * Insert empty rows. Formula references in the whole sheet are adjusted; the
-   * change plus every formula rewrite form one atomic history entry.
-   */
+  /** Insert empty rows. The change plus every formula rewrite form one atomic history entry. */
   insertRows(tab: Tab, index: number, count: number): boolean {
     return this.structuralOps.insertRows(tab, index, count);
   }

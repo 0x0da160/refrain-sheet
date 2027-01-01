@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MIT
+import type { OrderReason } from '../../core/compare/file-order';
 import type { EditorDocument } from '../../core/editor-document';
 import type { TextFileFormat } from '../../core/interchange/text-file';
 import type { OpenedFile } from '../file-access';
@@ -36,6 +37,8 @@ export interface Comparison {
   readonly id: string;
   left: ComparedFile;
   right: ComparedFile;
+  /** What told which file is the earlier one, where the app decided that; else null. */
+  orderedBy: OrderReason | null;
 }
 
 export function comparedDocument(file: ComparedFile): EditorDocument {
@@ -72,8 +75,8 @@ export class ComparisonsState {
       : null;
   }
 
-  open(left: ComparedFile, right: ComparedFile): Comparison {
-    const comparison: Comparison = { id: `compare-${nextComparisonId++}`, left, right };
+  open(left: ComparedFile, right: ComparedFile, orderedBy: OrderReason | null = null): Comparison {
+    const comparison: Comparison = { id: `compare-${nextComparisonId++}`, left, right, orderedBy };
     this.list.push(comparison);
     this.frontId = comparison.id;
     this.state.activeTabId = null;
@@ -109,6 +112,7 @@ export class ComparisonsState {
   /** Put the right file on the left. */
   swap(comparison: Comparison): void {
     [comparison.left, comparison.right] = [comparison.right, comparison.left];
+    comparison.orderedBy = null;
     this.state.emit('tabs');
   }
 }

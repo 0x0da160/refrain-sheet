@@ -7,8 +7,8 @@ export interface DatedFile {
   lastModified: number | null;
 }
 
-/** What the order was decided by; `given` when nothing told them apart. */
-export type OrderReason = 'copyNumber' | 'numberInName' | 'wordInName' | 'modified' | 'given';
+/** What the order was decided by. */
+export type OrderReason = 'copyNumber' | 'numberInName' | 'wordInName' | 'modified';
 
 /** `report (2)`: the number a download or a copy gets. */
 const COPY_NUMBER = / ?\((\d{1,6})\)$/;
@@ -17,8 +17,8 @@ const LATER_WORD = /新|(^|[_\- ])(new|after|latest)([_\- .]|$)|変更後|修正
 
 const stem = (name: string): string => name.replace(/\.[^.]*$/, '').normalize('NFKC');
 
-/** Below zero when `a` is the earlier of the two. */
-function difference(a: DatedFile, b: DatedFile): [number, OrderReason] {
+/** Below zero when `a` is the earlier of the two; without a reason when nothing tells them apart. */
+function difference(a: DatedFile, b: DatedFile): [number, OrderReason | null] {
   const left = stem(a.name);
   const right = stem(b.name);
   if (left !== right) {
@@ -42,11 +42,11 @@ function difference(a: DatedFile, b: DatedFile): [number, OrderReason] {
   }
   const apart = a.lastModified !== null && b.lastModified !== null ? a.lastModified - b.lastModified : 0;
   // Files copied together differ by less than this, in no order that means anything.
-  return Math.abs(apart) > 2000 ? [apart, 'modified'] : [0, 'given'];
+  return Math.abs(apart) > 2000 ? [apart, 'modified'] : [0, null];
 }
 
 /** Whether `b` comes before `a`, and what says so. */
-export function decideOrder(a: DatedFile, b: DatedFile): { swap: boolean; reason: OrderReason } {
+export function decideOrder(a: DatedFile, b: DatedFile): { swap: boolean; reason: OrderReason | null } {
   const [by, reason] = difference(a, b);
   return { swap: by > 0, reason };
 }

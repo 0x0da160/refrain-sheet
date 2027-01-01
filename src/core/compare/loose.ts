@@ -9,12 +9,24 @@
  * Nothing here changes a document: a loose form is only ever compared.
  */
 
-/** How two unequal cells differ: the value, only its writing, or only zeros in front of digits. */
+/**
+ * How two unequal cells differ: the value, only its writing, or only zeros in
+ * front of digits. A code without its zeros is another code, so that one is a
+ * change too, and has its own name to be told by.
+ */
 export type CellDifference = 'value' | 'style' | 'zeros';
 
 /** What about the writing differs. */
-export type StyleReason =
-  'spaces' | 'invisible' | 'width' | 'case' | 'date' | 'separators' | 'fraction' | 'zeros';
+export const STYLE_REASONS = [
+  'spaces',
+  'invisible',
+  'width',
+  'case',
+  'date',
+  'separators',
+  'fraction',
+] as const;
+export type StyleReason = (typeof STYLE_REASONS)[number];
 
 const PLAIN_NUMBER = /^[-+]?\d{1,3}(,\d{3})+(\.\d+)?$|^[-+]?\d+(\.\d+)?$/;
 

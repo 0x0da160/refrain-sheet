@@ -85,7 +85,7 @@ describe('edited cells before saving', () => {
     await expect(choice).resolves.toBeNull();
   });
 
-  it('says which rows Undo brought back from before the last save, and makes no change record of them', async () => {
+  it('says which rows Undo brought back from before the last save', async () => {
     const state = new AppState();
     const tab = state.addTab('data.csv', doc('a\n1\n2\n'), null);
     state.deleteRows(tab, 1, 1);
@@ -96,14 +96,10 @@ describe('edited cells before saving', () => {
       vi.fn(async () => null),
     );
     const dialog = openDialog();
-    expect(effectLines(dialog)[1]).toBe(
-      'Rows brought back: 1, deleted before the last save and now written back where they were',
-    );
-    expect(dialog.textContent).toContain(t('csvChanges.exportNoRestored', { n: '1' }));
-    expect(button(dialog, t('csvChanges.record')).disabled).toBe(true);
-    expect(dialog.textContent).toContain(t('csvChanges.recordRestoredRows'));
-    button(dialog, t('dialog.close')).click();
-    await choice;
+    expect(effectLines(dialog)[1]).toBe('Rows added: 1, which the file does not have yet');
+    expect(dialog.textContent).toContain(t('csvChanges.exportNoAdded', { n: '1' }));
+    button(dialog, t('csvChanges.record')).click();
+    await expect(choice).resolves.toEqual({ kind: 'record' });
   });
 
   it('says what Check Import knows of the file, and opens it where there is more to see', async () => {

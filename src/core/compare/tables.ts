@@ -11,7 +11,7 @@
  * no list of them.
  */
 import { alignColumns, countNoteRows, joinRenamed, startsWithData, type ComparedColumn } from './columns';
-import { cellDifference, looseText, styleReason, type CellDifference, type StyleReason } from './loose';
+import { cellDifference, looseText, styleReason, type CellDifference } from './loose';
 import { findRowKeys, keyText, type RowKey } from './row-keys';
 import { inTurns, matchSame, pairSimilar, weave, type Pace, type Pair, type Placed } from './sequence';
 
@@ -51,8 +51,6 @@ export interface CompareTablesOptions {
   header?: 'auto' | 'yes' | 'no';
   /** Ids of columns to leave out. */
   skip?: ReadonlySet<string>;
-  /** Count a different writing of the same value as no difference; missing zeros still count. */
-  ignoreStyle?: boolean;
 }
 
 interface TableSide {
@@ -76,16 +74,12 @@ export interface TableComparison {
   /** Rows above the headings: how many there are, and how many of them differ. */
   noteRows: number;
   changedNotes: number;
-  /** Which kinds of writing differ, in how many cells. */
-  reasons: Map<StyleReason, number>;
   /** Rows on both sides. */
   paired: number;
   /** Rows whose key stands in another row too; they were matched from the top. */
   repeatedKeys: number;
   /** So many rows moved that the table was probably sorted again. */
   reordered: boolean;
-  /** Columns with another value in more than half of the rows: a time of export, a running number. */
-  noisy: ComparedColumn[];
   /** The value of one cell; empty where the row or the column is missing on that side. */
   value(step: Placed, column: ComparedColumn, side: 'left' | 'right'): string;
   /** How a cell differs, or null when it does not, or is not compared. */
@@ -271,15 +265,13 @@ function countChangedNotes(left: readonly Row[], right: readonly Row[]): number 
 /** Tells what became of each row, and counts it by kind, by column and by reason. */
 class RowJudge {
   readonly counts = noSteps();
-  readonly reasons = new Map<StyleReason, number>();
   moves = 0;
   private readonly comparing: ReadonlySet<ComparedColumn>;
 
   constructor(
     private readonly left: readonly Row[],
     private readonly right: readonly Row[],
-    readonly compared: readonly ComparedColumn[],
-    private readonly ignoreStyle: boolean,
+    private readonly compared: readonly ComparedColumn[],
   ) {
     this.comparing = new Set(compared);
   }
@@ -293,40 +285,39 @@ class RowJudge {
     if (step.left < 0 || step.right < 0 || !this.comparing.has(column)) {
       return null;
     }
-    const how = cellDifference(this.value(step, column, 'left'), this.value(step, column, 'right'));
-    return how === 'style' && this.ignoreStyle ? null : how;
+    return cellDifference(this.value(step, column, 'left'), this.value(step, column, 'right'));
   }
 
-  judge(step: Step): void {
-    step.kind = step.left < 0 ? 'added' : step.right < 0 ? 'removed' : this.kindOfPair(step);
+  judge(step: Step, at: number): void {
+    step.kind = step.left < 0 ? 'added' : step.right < 0 ? 'removed' : this.kindOfPair(step, at);
     this.counts[step.kind]++;
   }
 
-  private kindOfPair(step: Step): StepKind {
+  private kindOfPair(step: Step, at: number): StepKind {
     let kind: StepKind = step.moved ? 'moved' : 'same';
     if (step.moved) {
       this.moves++;
     }
     for (const column of this.compared) {
       const how = this.difference(step, column);
-      if (how === 'value') {
+      if (how === 'style') {
+        if (kind !== 'changed') kind = 'style';
+        if (column.restyled++ === 0) column.restyledAt = at;
+        this.addReason(step, column);
+      } else if (how !== null) {
         kind = 'changed';
         column.changed++;
-      } else if (how !== null) {
-        if (kind !== 'changed') kind = 'style';
-        column.restyled++;
-        this.addReason(step, column, how);
+        if (how === 'value') {
+          if (column.changedAt < 0) column.changedAt = at;
+        } else if (column.zeros++ === 0) column.zerosAt = at;
       }
     }
     return kind;
   }
 
-  private addReason(step: Step, column: ComparedColumn, how: CellDifference): void {
-    const reason =
-      how === 'zeros'
-        ? 'zeros'
-        : styleReason(this.value(step, column, 'left'), this.value(step, column, 'right'));
-    this.reasons.set(reason, (this.reasons.get(reason) ?? 0) + 1);
+  private addReason(step: Step, column: ComparedColumn): void {
+    const reason = styleReason(this.value(step, column, 'left'), this.value(step, column, 'right'));
+    column.reasons.set(reason, (column.reasons.get(reason) ?? 0) + 1);
   }
 }
 
@@ -372,10 +363,9 @@ export async function compareTables(
     left,
     right,
     columns.filter((column) => column.left >= 0 && column.right >= 0 && !column.skipped),
-    options.ignoreStyle ?? false,
   );
   const steps = weave(pairs, left.length, right.length) as Step[];
-  await inTurns(steps.length, pace, (n) => judge.judge(steps[n]));
+  await inTurns(steps.length, pace, (n) => judge.judge(steps[n], n));
   return {
     left: { rows: left, offset: leftNotes + named },
     right: { rows: right, offset: rightNotes + named },
@@ -387,11 +377,9 @@ export async function compareTables(
     hasHeader,
     noteRows: Math.max(leftNotes, rightNotes),
     changedNotes: countChangedNotes(leftRows.slice(0, leftNotes), rightRows.slice(0, rightNotes)),
-    reasons: judge.reasons,
     paired: pairs.length,
     repeatedKeys: matcher.repeated,
     reordered: judge.moves > Math.max(10, pairs.length * 0.2),
-    noisy: judge.compared.filter((column) => pairs.length >= 10 && column.changed > pairs.length * 0.5),
     value: (step, column, side) => judge.value(step, column, side),
     difference: (step, column) => judge.difference(step, column),
   };

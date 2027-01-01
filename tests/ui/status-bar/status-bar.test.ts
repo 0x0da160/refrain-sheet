@@ -481,7 +481,7 @@ describe('StatusBar items, zoom, full screen and protection', () => {
     state.undo(tab);
     state.undo(tab);
     statusBar.render();
-    expect(chip().textContent).toBe('1 edited cells, 1 rows brought back');
+    expect(chip().textContent).toBe('1 edited cells, 1 rows added');
     setStatusItemPlace('edits', 'details');
   });
 

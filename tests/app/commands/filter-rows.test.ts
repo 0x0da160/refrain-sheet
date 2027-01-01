@@ -448,6 +448,7 @@ describe('a new filter and its headings', () => {
       fitFilterHeadings,
       goToCell: vi.fn(),
       commitTyping: vi.fn(),
+      finishTyping: vi.fn(() => true),
     };
     env.state.setSelection(env.tab, { row: 1, col: 0 });
     await env.commands.run('sheet.headerFilter');

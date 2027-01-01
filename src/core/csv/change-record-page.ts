@@ -7,8 +7,8 @@
  *
  * The script only checks files: it reads the record's JSON block and the
  * messages block, hashes each file dropped on the page or chosen with
- * `crypto.subtle.digest`, and says whether it is the file before or after
- * the save. It writes with `textContent` only and sends nothing anywhere
+ * `crypto.subtle.digest`, and says whether it is the file before or the one
+ * after. It writes with `textContent` only and sends nothing anywhere
  * (the policy has no `connect-src`). It is plain ES2017 so that any current
  * browser runs it, and it never runs inside the app.
  */
@@ -21,6 +21,8 @@ body { font: 15px/1.6 system-ui, sans-serif; margin: 2rem auto; max-width: 72rem
 h1 { font-size: 1.5rem; line-height: 1.3; margin: 0 0 0.25rem; overflow-wrap: anywhere; }
 h2 { font-size: 1.15rem; margin: 2rem 0 0.5rem; }
 p { margin: 0.5rem 0; }
+ul { margin: 0.5rem 0; padding-inline-start: 1.25rem; }
+li { overflow-wrap: anywhere; }
 table { border-collapse: collapse; margin: 0.5rem 0; }
 th, td { border: 1px solid var(--line); padding: 0.25rem 0.5rem; text-align: start; vertical-align: top; }
 thead th { position: sticky; top: 0; background: Canvas; }
@@ -33,8 +35,6 @@ tbody th { white-space: nowrap; }
 .values { display: flex; flex-wrap: wrap; gap: 0.25rem 0.5rem; }
 #drop { border: 2px dashed var(--line); border-radius: 0.5rem; padding: 1.25rem; text-align: center; }
 #drop.over { border-color: Highlight; }
-#results { padding-inline-start: 1.25rem; }
-#results li { overflow-wrap: anywhere; }
 .ok { color: var(--ok); }
 .bad { color: var(--bad); }
 @media print { #checker { display: none; } thead th { position: static; } }

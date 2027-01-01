@@ -252,6 +252,7 @@ it('is taken by every command that writes, checks or prints the file', () => {
     'data.checkImport',
     'data.checkValidation',
     'data.checkValueChanges',
+    'data.columns',
     'data.compareDiff',
     'drive.save',
     'drive.saveAs',

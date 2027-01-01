@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 // The twelve representative tasks of the UI plan, and three of handing over a
-// CSV file (docs/next-generation-concept.md), each done the way a person
+// CSV file (docs/next-generation-phases-1-4.md), each done the way a person
 // finds it today: through the menus, the toolbar, the context menus and the
 // panels, typing only data and the keys that commit it (Enter, Tab, Escape).
 // Shortcuts are left out on purpose: a person who does not know them is the

@@ -287,7 +287,7 @@ Actions; the tablet keeps the menu bar.
 
 The three tasks of handing over a CSV file joined the twelve on 2026-12-31, to
 see whether the flow of the
-[next-generation concept](../../docs/next-generation-concept.md) (phase 3) was
+[next-generation concept](../../docs/next-generation-phases-1-4.md) (phase 3) was
 worth building. Measured under the conditions of "Values before the overhaul",
 but on 2 cores. "Before" is `main` at adcb3bff; "after" is with the result of
 Check Import and the end of the last save in the list of edited cells.

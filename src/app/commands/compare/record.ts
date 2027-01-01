@@ -100,8 +100,9 @@ async function pageOf(
   for (let room = CHANGE_RECORD_MAX_CHANGES; ;) {
     const changes = changesOfComparison(result.table, result.findings, room);
     const bytes = await encodePage({ ...record, ...changes }, texts);
-    if (bytes.length <= CHANGE_RECORD_MAX_BYTES || room === 0) return bytes;
-    room = Math.floor(room * 0.9 * (CHANGE_RECORD_MAX_BYTES / bytes.length));
+    const listed = changes.cells.length + changes.addedRows.length + changes.deletedRows.length;
+    if (bytes.length <= CHANGE_RECORD_MAX_BYTES || listed === 0) return bytes;
+    room = Math.floor(listed * 0.9 * (CHANGE_RECORD_MAX_BYTES / bytes.length));
   }
 }
 

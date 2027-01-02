@@ -59,15 +59,15 @@
       "$description": "The line under that row"
     },
     "canvas-outside": {
-      "$value": "{color.ink.900}",
-      "$description": "Area past the last row and column: as quiet as the bars, so the sheet stands out (D-109)"
+      "$value": "{color.ink.950}",
+      "$description": "Area past the last row and column"
     },
     "canvas-frozen-divider": {
       "$value": "{color.ink.350}",
       "$description": "Line after frozen rows/columns"
     },
     "canvas-text": {
-      "$value": "{color.stone.50}",
+      "$value": "{color.paper.50}",
       "$description": "Cell text in the default style"
     },
     "canvas-text-muted": {
@@ -112,7 +112,7 @@
       "$description": "Formula error values (#DIV/0! etc.), bold"
     },
     "canvas-formula-text": {
-      "$value": "{color.stone.50}",
+      "$value": "{color.paper.50}",
       "$description": "Text of a cell whose value is computed: the mark says it, not the colour"
     },
     "canvas-formula-mark": {

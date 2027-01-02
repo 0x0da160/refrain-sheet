@@ -22,6 +22,8 @@ function settings(overrides: Partial<LocalSettings> = {}): LocalSettings {
   return {
     locale: 'en',
     theme: 'system',
+    colors: 'paper',
+    keepRecentFiles: true,
     editHints: true,
     autoFitOnOpen: true,
     maxFileSize: 64 * 1024 * 1024,

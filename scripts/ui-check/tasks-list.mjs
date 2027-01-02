@@ -137,7 +137,7 @@ async function openHeadingMenu(app, col, name) {
 
 /** Presses a job on the home, by its name in either language. */
 const homeJob = (app, name) =>
-  app.click(app.page.locator('.welcome-jobs').getByRole('button', { name }), 'a job on the home');
+  app.click(app.page.locator('.welcome-open-group').getByRole('button', { name }), 'a job on the home');
 
 /** @type {UiTask[]} */
 export const TASKS = [
@@ -386,7 +386,7 @@ export const TASKS = [
     doc: 'home',
     async run(app) {
       const file = csvFile('members.csv', UNCAREFUL_CSV);
-      await app.chooseFile(() => homeJob(app, /^(Check Before Sending|渡す前に確かめる)/), file);
+      await app.chooseFile(() => homeJob(app, /^(Check File|ファイルを検証)/), file);
     },
     // Two characters of one platform, sixteen values other software changes and a row that is there twice.
     async check(app) {

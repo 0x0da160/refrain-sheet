@@ -13,7 +13,7 @@ import { applySheetFont, getSheetFont } from '../../app/sheet-font';
 import { getSqlHistory } from '../../app/sql-queries';
 import { resolveGridLook } from '../../app/state/view-layers';
 import { storageSharedWithOtherLocalFiles } from '../../app/storage';
-import { applyTheme, getTheme } from '../../app/theme';
+import { applyTheme, getColors, getTheme, markColors } from '../../app/theme';
 import { initCsvEngine } from '../../core/csv/engine';
 import { initSqlEngine } from '../../core/sql/engine';
 import { initAppIcons } from '../app-icon';
@@ -30,6 +30,7 @@ export function applyInitialPreferences(): void {
   // Resolve and apply the color theme before first paint (no flash of the
   // wrong theme); a "system" or "hybrid" choice tracks OS changes live.
   applyTheme(getTheme());
+  markColors(getColors());
   // The grid look (bands, gridlines, highlights): this browser's, until a
   // document is open and its own levels apply.
   applyGridLook(resolveGridLook(null));

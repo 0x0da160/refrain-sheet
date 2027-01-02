@@ -14,6 +14,7 @@ import { writeCopy } from '../../../src/app/commands/write-file';
 import { saveCsvCheckFile } from '../../../src/app/csv-check-file';
 import { logStep } from '../../../src/app/csv-step-log';
 import { setLocale } from '../../../src/app/i18n';
+import { setMarkdownThemeId } from '../../../src/app/markdown-theme';
 import type { AfterFailedSave, FailedSave } from '../../../src/app/ports/ui-port';
 import { AppState, type Tab } from '../../../src/app/state';
 import type { CsvCheckSheet } from '../../../src/core/csv/check';
@@ -110,6 +111,16 @@ const FILES: FileMade[] = [
       const said = await exportChangeList({ dom: document, ui: app.ui }, await editedCsv(app));
       // The list shows it; here, it is said as the others are.
       if (said !== null) app.ui.notify(said, 'info');
+    },
+  },
+  {
+    what: 'a Markdown theme',
+    of: 'export',
+    name: 'Book.mdtheme.json',
+    write: async ({ state, commands }) => {
+      state.addTab('n.md', RsfDocument.fromSourceText('n.md', 'markdown', '# n', 'n'), null);
+      setMarkdownThemeId('book');
+      await commands.run('markdown.exportTheme');
     },
   },
   {

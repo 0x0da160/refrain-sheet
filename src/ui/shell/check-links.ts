@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /**
  * Where the signs that something is in a file lead: those in the status bar,
- * and the rows of File > Check Before Sending… (`check-findings.ts`).
+ * and the rows of File > Check File… (`check-findings.ts`).
  * Each opens a list or goes to a cell. Nothing here changes the file.
  */
 import type { Commands } from '../../app/commands';

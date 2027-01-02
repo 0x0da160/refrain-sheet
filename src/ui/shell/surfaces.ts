@@ -3,6 +3,7 @@
  * Build every UI surface of the application window and connect the ones the
  * command layer drives back into (clipboard, grid measurement, panels).
  */
+import { setPanelFileSource } from '../dialogs/panel-files';
 import { ClipboardController } from '../../app/clipboard-controller';
 import type { Commands } from '../../app/commands';
 import type { GridActionsPort } from '../../app/ports/grid-actions-port';
@@ -67,7 +68,7 @@ export interface Surfaces {
   yamlSheetView: YamlSheetView;
   textSheetView: TextSheetView;
   clipboard: ClipboardController;
-  /** File > Check Before Sending… (everything worth a look before a file is handed over). */
+  /** File > Check File… (everything worth a look before a file is handed over). */
   checkPanel: CheckPanel;
   /** Data > Column List… (every column of the table, and what is in it). */
   columnsPanel: ColumnsPanel;
@@ -138,6 +139,7 @@ export function createSurfaces(
       return isTaken;
     },
   });
+  setPanelFileSource(() => state.activeTab);
   setDocumentColorSource(() => (state.activeTab ? documentColorsOf(state.activeTab.doc) : []));
   const sourceSheetViews = [markdownSheetView, jsonSheetView, yamlSheetView, textSheetView];
   const sourceElements = sourceSheetViews.map((view) => view.element);

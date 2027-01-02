@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 // @vitest-environment jsdom
-/** Where the rows of File > Check Before Sending… and the signs in the status bar lead (design system D-111). */
+/** Where the rows of File > Check File… and the signs in the status bar lead (design system D-111). */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Commands } from '../../../src/app/commands';
 import { getLocale, setLocale, t } from '../../../src/app/i18n';

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /**
- * What File > Check Before Sending… says of a file: one thing to look at
+ * What File > Check File… says of a file: one thing to look at
  * after another, each with how it stands and what opens it. The panel that
  * shows them is `check-panel.ts`.
  */

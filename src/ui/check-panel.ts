@@ -30,7 +30,7 @@ const cellsOf = (doc: EditorDocument): number =>
     : doc.sheets.reduce((sum, sheet) => sum + sheet.rowCount * sheet.columnCount, 0);
 
 /**
- * File > Check Before Sending…: everything about a file that is worth
+ * File > Check File…: everything about a file that is worth
  * a look before it goes to somebody else, in one list (design system D-111).
  * Each row says how things stand, and a press opens the place, or the tool
  * that shows the places (`check-findings.ts`). A side panel like the tools it

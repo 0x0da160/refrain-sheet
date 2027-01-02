@@ -355,7 +355,7 @@ export class StatusBar {
     }
   }
 
-  /** What opens Check Before Sending (design system D-111). */
+  /** What opens Check File (design system D-111). */
   private placeCheck(placed: Placed[]): void {
     const node = checkItem(this.commands);
     if (node) {

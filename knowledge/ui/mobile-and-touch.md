@@ -277,8 +277,8 @@ that changes layout without touching desktop-width behavior:
   desktop menu bar (logo, File/Edit/… and the action search) is hidden.
   Below the status bar sits the **action bar**
   (`src/ui/menu-bar/action-bar.ts`, `.action-bar`), five equal buttons with
-  an icon over a short name, in thumb reach: **Check** (File > Check Before
-  Sending…, design system D-111; Undo has its button in the toolbar at the top,
+  an icon over a short name, in thumb reach: **Check** (File > Check
+  File…, design system D-111; Undo has its button in the toolbar at the top,
   and keeps this place in the minimal edition), **Type** (opens the
   editor on the selected cell, or focuses a text sheet's editor), **Format**
   and **Insert** (open All Actions at that menu), and **All Actions**. Check

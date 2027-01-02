@@ -53,6 +53,7 @@ describe('save options of a text file', () => {
     const keep = t('dialog.saveOptions.keep');
     expect(encoding.options[0].text).toBe(`${keep} (UTF-8)`);
     expect(bom.options[0].text).toBe(`${keep} (${t('status.bom.yes')})`);
+    expect(lineEnding.options[0].text).toBe(`${keep} (CRLF)`);
     // Nothing about cells, or about values a spreadsheet would run.
     expect(dialog.querySelector('.csv-save-effect-line')).toBeNull();
     expect(dialog.querySelector('details')).toBeNull();

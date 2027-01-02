@@ -6,17 +6,10 @@
    shared surfaces (D-63); the landing site does not load this file. */
 :root,
 [data-theme="light"] {
-  --bg-page: #F7F8F9;                 /* stone.25 */
+  --bg-page: #F7F7F3;                 /* paper.25 */
   --bg-surface: #FFFFFF;              /* paper.0 */
   --bg-raised: #FFFFFF;               /* paper.0 */
-  --bg-sunken: #E8EBED;               /* stone.100 */
-  --bg-hover: #E8EBED;                /* stone.100 */
-  --bg-pressed: #D5D8DB;              /* stone.200 */
-  --border-default: #D5D8DB;          /* stone.200 */
-  --border-strong: #C1C4C8;           /* stone.300 */
-  --fg-default: #141A22;              /* ink.900 */
-  --inverse-bg: #1B2129;              /* ink.800 */
-  --inverse-text: #F3F5F6;            /* stone.50 */
+  --bg-hover: #EDEDE4;                /* paper.100 */
   --border-control: #81878F;          /* ink.300 */
   --overlay: rgb(20 26 34 / 0.28);    /* ink.900 */
 }
@@ -26,14 +19,7 @@
   --bg-page: #141A22;                 /* ink.900 */
   --bg-surface: #171D26;              /* ink.850 */
   --bg-raised: #1E252E;               /* ink.750 */
-  --bg-sunken: #0B1118;               /* ink.950 */
   --bg-hover: #2A313B;                /* ink.650 */
-  --bg-pressed: #474E57;              /* ink.500 */
-  --border-default: #323941;          /* ink.600 */
-  --border-strong: #474E57;           /* ink.500 */
-  --fg-default: #F3F5F6;              /* stone.50 */
-  --inverse-bg: #E8EBED;              /* stone.100 */
-  --inverse-text: #141A22;            /* ink.900 */
   --border-control: #747A83;          /* ink.325 */
   --overlay: rgb(4 8 14 / 0.55);      /* ink.1000 */
 }

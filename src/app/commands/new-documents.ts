@@ -156,11 +156,16 @@ export class NewDocuments {
         this.state.emit('view');
         return tab;
       }
-      case 'csv': {
+      case 'csv':
+      case 'tsv':
+      case 'jsonl': {
         const { extension, delimiter } = NEW_TABLES[format];
-        const doc = LosslessDocument.fromBytes(new TextEncoder().encode(sampleText(kind)), { delimiter });
-        // One note has two lines, shown whole.
-        const tab = this.tableTab(`${base}${extension}`, doc, { wrapCells: true });
+        const bytes = new TextEncoder().encode(sampleText(kind));
+        const tab = this.tableTab(
+          `${base}${extension}`,
+          format === 'jsonl' ? jsonlTable(bytes) : LosslessDocument.fromBytes(bytes, { delimiter }),
+          kind === 'regulars' ? { wrapCells: true } : {}, // a note of two lines, shown whole
+        );
         await this.core.opening.autoFitOnOpen(tab);
         return tab;
       }
@@ -221,4 +226,13 @@ function styleSales(doc: RsfDocument, used: number): void {
     }
   }
   sheet.setStyle(used - 1, SALES_LOOKS.indexOf('count') + 1, number('percent', 1));
+}
+
+/** The JSON Lines sample as a table. */
+function jsonlTable(bytes: Uint8Array): LosslessDocument {
+  const read = LosslessDocument.fromRecords(bytes, 'jsonl');
+  if (!read.ok) {
+    throw new Error(`the sample JSONL file does not read (${read.problem.kind})`);
+  }
+  return read.doc;
 }

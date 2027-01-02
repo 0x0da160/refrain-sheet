@@ -349,3 +349,57 @@
       calc(var(--md-gap) * 0.5em / var(--md-h));
   }
 }
+
+/* ---------- The theme editor panel (`ui/dialogs/markdown-theme-editor.ts`) ----------
+   The form layout of every panel (D-47, D-48), with sliders that show their
+   value beside them, radio rows under a legend, and the colours in two
+   columns. */
+
+.md-theme-editor fieldset.md-theme-choice {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.md-theme-editor fieldset.md-theme-choice > legend {
+  padding: 0;
+}
+
+.md-theme-range {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.md-theme-range-input {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+.md-theme-range-value {
+  flex: none;
+  min-width: 6.5em;
+  color: var(--fg-muted);
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+}
+
+.md-theme-swatches {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(9.5em, 1fr));
+  gap: var(--stack-gap) var(--field-col-gap);
+}
+
+.md-theme-status:empty,
+.md-theme-contrast {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  padding-inline-start: calc(var(--space-3) + 1em);
+  border-radius: var(--radius-sm);
+  background: var(--warning-subtle);
+  color: var(--fg-default);
+  font-size: var(--text-caption);
+}

@@ -22,6 +22,7 @@ import process from 'node:process';
 import * as F from './source/foundations.mjs';
 import * as A from './source/app.mjs';
 import * as B from './source/brand.mjs';
+import { inPalette, paletteCss } from './palettes.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const CHECK = process.argv.includes('--check');
@@ -154,6 +155,12 @@ const appTheme = {
   hybrid: { ...shared.dark, ...surfaces.dark, ...appShell.dark, ...canvas.light },
 };
 const SHARED_MODES = ['light', 'dark'];
+// The same themes in each of the other colours a person can choose (D-116): `blue dark` and so on.
+const tinted = Object.entries(A.palettes).filter(([, tint]) => tint);
+const tint = (ramps) => (tokens) => inPalette(tokens, ramps, (step) => hexToOklch(resolveRef(step)), oklchToHex);
+const tintedThemes = Object.fromEntries(
+  tinted.flatMap(([id, ramps]) => APP_THEMES.map((theme) => [`${id} ${theme}`, { ...appTheme[theme], ...tint(ramps)(appTheme[theme]) }])),
+);
 
 const cssShadow = (layers) =>
   layers
@@ -211,6 +218,7 @@ const audits = {
   foundations: runAudit('foundations', F.contrastPairs, shared),
   // The shared pairs again: the app sets some of the shared surfaces itself.
   app: runAudit('app', [...F.contrastPairs, ...A.contrastPairs], appTheme),
+  colors: runAudit('colors', [...F.contrastPairs, ...A.contrastPairs], tintedThemes),
   brand: runAudit('brand', B.contrastPairs, shared),
 };
 
@@ -714,6 +722,12 @@ function fillDoc(path, regions) {
 
 /* ------------------------------- outputs -------------------------------- */
 
+/** The other colours a person can choose, over the tokens of every theme (D-116). */
+function buildAppColorsCss() {
+  const shell = { light: { ...shared.light, ...surfaces.light, ...appShell.light }, dark: { ...shared.dark, ...surfaces.dark, ...appShell.dark } };
+  return [...header('app colours', 'tools/source/app.mjs'), ...paletteCss(tinted, shell, canvas, tint, tokenBlock)].join('\n') + '\n';
+}
+
 const outputs = new Map();
 const read = (f) => readFileSync(join(ROOT, f), 'utf8');
 const foundationsCss = buildFoundationsCss();
@@ -723,6 +737,7 @@ outputs.set('foundations/css/foundations.css', foundationsCss);
 outputs.set('app/css/app-tokens.css', appCss);
 outputs.set('brand/css/brand-tokens.css', brandCss);
 outputs.set('app/css/app-surfaces.css', buildAppSurfacesCss());
+outputs.set('app/css/app-colors.css', buildAppColorsCss());
 outputs.set('brand/css/refrain-brand.css', [foundationsCss, brandCss, read('brand/css/brand.css')].join('\n'));
 outputs.set('foundations/tokens/foundations.tokens.json', json(dtcgFoundations()));
 for (const m of SHARED_MODES) outputs.set(`foundations/tokens/theme-${m}.tokens.json`, json(dtcgSharedMode(m)));
@@ -740,7 +755,7 @@ const manifest = {
   supersedes: '1.0.0',
   layers: {
     foundations: { purpose: 'Shared by brand and app', css: 'foundations/css/foundations.css', docs: 'foundations/docs/foundations.html', themes: SHARED_MODES },
-    app: { purpose: 'Application UI', requires: 'foundations', css: ['app/css/app-tokens.css', 'app/css/app-surfaces.css', 'app/css/components.css'], components: COMPONENTS.map((f) => f.replace('.css', '')), docs: 'app/docs/design-system.html', themes: APP_THEMES },
+    app: { purpose: 'Application UI', requires: 'foundations', css: ['app/css/app-tokens.css', 'app/css/app-surfaces.css', 'app/css/app-colors.css', 'app/css/components.css'], components: COMPONENTS.map((f) => f.replace('.css', '')), docs: 'app/docs/design-system.html', themes: APP_THEMES, colors: Object.keys(A.palettes) },
     brand: { purpose: 'Landing site, documentation, store listings', requires: 'foundations', css: 'brand/css/refrain-brand.css', docs: 'brand/docs/brand-guidelines.html' },
   },
   source: 'tools/source/*.mjs',

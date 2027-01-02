@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /**
- * What one look through a whole CSV file finds, for File > Check Before
- * Sending…: the characters and the values that other systems may not take as
+ * What one look through a whole CSV file finds, for File > Check
+ * File…: the characters and the values that other systems may not take as
  * they are, and the rows that repeat an earlier one. Each is what the tool it
  * leads to finds, so the numbers there are the same. Read-only.
  */

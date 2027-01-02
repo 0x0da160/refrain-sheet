@@ -161,17 +161,62 @@ dialog[data-maximized] > .dialog-title-bar {
   }
 }
 
-/* Bottom-right corner grip for resizing a dialog (makeResizable,
-   src/ui/drag-resize.ts). */
+/* A dialog is resized by any corner or edge (makeResizable,
+   src/ui/drag-resize.ts). The edges are as thin as they can be grabbed, and
+   stop short of the corners, which lie over them. */
 .dialog-resize-handle {
+  --edge: 6px;
+  --corner: 16px;
+
   position: absolute;
-  right: 0;
-  bottom: 0;
-  width: 16px;
-  height: 16px;
-  cursor: nwse-resize;
   touch-action: none;
   z-index: 1;
+}
+
+.dialog-resize-handle:is([data-side='n'], [data-side='s']) {
+  inset-inline: var(--corner);
+  height: var(--edge);
+  cursor: ns-resize;
+}
+
+.dialog-resize-handle:is([data-side='e'], [data-side='w']) {
+  inset-block: var(--corner);
+  width: var(--edge);
+  cursor: ew-resize;
+}
+
+.dialog-resize-handle:is([data-side='se'], [data-side='sw'], [data-side='ne'], [data-side='nw']) {
+  width: var(--corner);
+  height: var(--corner);
+}
+
+.dialog-resize-handle:is([data-side='se'], [data-side='nw']) {
+  cursor: nwse-resize;
+}
+
+.dialog-resize-handle:is([data-side='sw'], [data-side='ne']) {
+  cursor: nesw-resize;
+}
+
+/* At the top the maximize button and the title are near: the corners leave them room. */
+.dialog-resize-handle:is([data-side='ne'], [data-side='nw']) {
+  --corner: 10px;
+}
+
+.dialog-resize-handle[data-side^='n'] {
+  top: 0;
+}
+
+.dialog-resize-handle[data-side^='s'] {
+  bottom: 0;
+}
+
+.dialog-resize-handle[data-side$='e'] {
+  right: 0;
+}
+
+.dialog-resize-handle[data-side$='w'] {
+  left: 0;
 }
 
 dialog[data-maximized] > .dialog-resize-handle {
@@ -180,7 +225,7 @@ dialog[data-maximized] > .dialog-resize-handle {
 
 /* Under the pointer the corner itself is drawn heavier, round as the dialog is. */
 @media (hover: hover) {
-  .dialog-resize-handle:hover {
+  .dialog-resize-handle[data-side='se']:hover {
     border: solid var(--accent);
     border-width: 0 2px 2px 0;
     border-end-end-radius: var(--radius-xl);
@@ -189,7 +234,7 @@ dialog[data-maximized] > .dialog-resize-handle {
 
 /* A larger hit area for touch without changing what is drawn. */
 @media (pointer: coarse) {
-  .dialog-resize-handle::before {
+  .dialog-resize-handle[data-side='se']::before {
     content: '';
     position: absolute;
     inset: -14px;

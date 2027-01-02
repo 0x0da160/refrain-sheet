@@ -127,7 +127,7 @@ export class Commands {
 
   /** Set by the app shell so the menus can open the panels that list what is in the file. */
   panelActions: {
-    /** Open Check Before Sending, which gathers what all the others find. */
+    /** Open Check File, which gathers what all the others find. */
     openChecks: () => void;
     /** Open Column List: every column of the table, what it is called and what is in it. */
     openColumns: () => void;
@@ -386,7 +386,7 @@ export class Commands {
     return this.parts.fileIo.openDroppedFiles(fileList, handles);
   }
 
-  /** Open files as `open` does, then list what is worth a look in the one in front (Check Before Sending). */
+  /** Open files as `open` does, then list what is worth a look in the one in front (Check File). */
   async openToCheck(open: () => Promise<void>): Promise<void> {
     await open();
     if (this.isEnabled('file.check')) {

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // @vitest-environment jsdom
 /**
- * File > Check Before Sending…: the side panel that says in one list how a
+ * File > Check File…: the side panel that says in one list how a
  * file stands before it goes to somebody else (design system D-111).
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';

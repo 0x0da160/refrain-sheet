@@ -7,20 +7,26 @@
  * empty (text goes in text boxes that span squares) and snaps objects to
  * the squares. Stored as the worksheet's optional `paper` key, so a release
  * without grid paper still opens the file and shows the objects on an
- * ordinary grid. A file that has one shows it; the app itself makes none.
+ * ordinary grid.
  */
 import type { WorksheetKind } from './worksheet';
 
-/** A worksheet's kind as the user sees it (a grid-paper sheet is its own). */
-export type ShownSheetKind = WorksheetKind | 'paper';
+/** What the Add Sheet dialog offers: every worksheet kind, and grid paper. */
+export type NewSheetKind = WorksheetKind | 'paper';
 
-export function shownSheetKind(sheet: { kind: WorksheetKind; paper?: number }): ShownSheetKind {
+/** A worksheet's kind as the user sees it (a grid-paper sheet is its own). */
+export function sheetKindOf(sheet: { kind: WorksheetKind; paper?: number }): NewSheetKind {
   return sheet.kind === 'grid' && sheet.paper !== undefined ? 'paper' : sheet.kind;
 }
 
-/** The sizes of a square a file may set. */
+/** A new grid-paper sheet's square, and the sizes a file may set. */
+export const PAPER_SQUARE = 20;
 const MIN_PAPER_SQUARE = 8;
 const MAX_PAPER_SQUARE = 64;
+
+/** A new grid-paper sheet's size in squares (rows × columns). */
+export const PAPER_ROWS = 200;
+export const PAPER_COLUMNS = 80;
 
 /** Whether `value` is a square side a file may hold. */
 export function isPaperSquare(value: unknown): value is number {

@@ -66,10 +66,10 @@ it.
   labeling, focus management, and never signaling state by color alone.
 - [Theming and the visual system](theming-and-visual-system.md) — System/
   Light/Dark/Hybrid themes, live `prefers-color-scheme` tracking, the
-  Markdown display themes, the spreadsheet font choice,
+  Markdown display themes and their editor, the spreadsheet font choice,
   vertical text centering, and conditional row-height wrapping.
 - [Task measurements](task-measurements.md) — the twelve representative
-  tasks and the five of handing over a CSV file that `npm run ui:tasks`
+  tasks and the three of handing over a CSV file that `npm run ui:tasks`
   performs, how it counts steps and the menus and panels opened, the
   keystroke-level time estimate, and the values before the UI overhaul.
 - [UI writing and wording rules](ui-writing-and-wording.md) — how in-app

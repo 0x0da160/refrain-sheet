@@ -181,6 +181,8 @@ describe('Enter submits single-line dialog inputs', () => {
     const promise = new Dialogs().chooseSettings({
       locale: 'en',
       theme: 'system',
+      colors: 'paper',
+      keepRecentFiles: true,
       editHints: true,
       autoFitOnOpen: true,
       maxFileSize: 64 * 1024 * 1024,
@@ -202,6 +204,8 @@ describe('Enter submits single-line dialog inputs', () => {
     expect(result).toEqual({
       locale: 'en',
       theme: 'system',
+      colors: 'paper',
+      keepRecentFiles: true,
       editHints: true,
       autoFitOnOpen: true,
       maxFileSize: clampMaxFileSize(miBToBytes(128)),
@@ -219,6 +223,8 @@ describe('Enter submits single-line dialog inputs', () => {
     const promise = new Dialogs().chooseSettings({
       locale: 'en',
       theme: 'system',
+      colors: 'paper',
+      keepRecentFiles: true,
       editHints: true,
       autoFitOnOpen: true,
       maxFileSize: 64 * 1024 * 1024,
@@ -244,6 +250,8 @@ describe('Enter submits single-line dialog inputs', () => {
     const promise = new Dialogs().chooseSettings({
       locale: 'en',
       theme: 'system',
+      colors: 'paper',
+      keepRecentFiles: true,
       editHints: true,
       autoFitOnOpen: true,
       maxFileSize: 64 * 1024 * 1024,
@@ -262,6 +270,8 @@ describe('Enter submits single-line dialog inputs', () => {
     expect(await promise).toEqual({
       locale: 'en',
       theme: 'system',
+      colors: 'paper',
+      keepRecentFiles: true,
       editHints: true,
       autoFitOnOpen: true,
       maxFileSize: 64 * 1024 * 1024,
@@ -279,6 +289,8 @@ describe('Enter submits single-line dialog inputs', () => {
     const promise = new Dialogs().chooseSettings({
       locale: 'en',
       theme: 'system',
+      colors: 'paper',
+      keepRecentFiles: true,
       editHints: true,
       autoFitOnOpen: true,
       maxFileSize: 64 * 1024 * 1024,
@@ -311,6 +323,8 @@ describe('Enter submits single-line dialog inputs', () => {
     const promise = new Dialogs().chooseSettings({
       locale: 'en',
       theme: 'system',
+      colors: 'paper',
+      keepRecentFiles: true,
       editHints: true,
       autoFitOnOpen: true,
       maxFileSize: 64 * 1024 * 1024,
@@ -349,6 +363,8 @@ describe('Enter submits single-line dialog inputs', () => {
     const promise = new Dialogs().chooseSettings({
       locale: 'en',
       theme: 'system',
+      colors: 'paper',
+      keepRecentFiles: true,
       editHints: true,
       autoFitOnOpen: true,
       maxFileSize: 64 * 1024 * 1024,
@@ -387,6 +403,8 @@ describe('Enter submits single-line dialog inputs', () => {
     const promise = new Dialogs().chooseSettings({
       locale: 'en',
       theme: 'system',
+      colors: 'paper',
+      keepRecentFiles: true,
       editHints: true,
       autoFitOnOpen: true,
       maxFileSize: 64 * 1024 * 1024,

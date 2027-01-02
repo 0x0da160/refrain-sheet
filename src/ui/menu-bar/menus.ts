@@ -465,7 +465,12 @@ function helpMenu(): MenuDef {
         submenu: [
           { labelKey: 'menu.help.sampleSales', command: 'help.sampleSales' },
           { labelKey: 'menu.help.sampleRegulars', command: 'help.sampleRegulars' },
+          { labelKey: 'menu.help.sampleStock', command: 'help.sampleStock' },
+          { labelKey: 'menu.help.sampleDiary', command: 'help.sampleDiary' },
           { labelKey: 'menu.help.sampleNotes', command: 'help.sampleNotes' },
+          { labelKey: 'menu.help.sampleBooks', command: 'help.sampleBooks' },
+          { labelKey: 'menu.help.sampleRecipe', command: 'help.sampleRecipe' },
+          { labelKey: 'menu.help.sampleNotice', command: 'help.sampleNotice' },
         ],
       },
       { labelKey: 'menu.help.formula', command: 'help.formula' },
@@ -541,6 +546,7 @@ function rowsAndColumnsItems(): Array<MenuItemDef | 'separator'> {
 function addSheetItems(): Array<MenuItemDef | 'separator'> {
   return [
     { labelKey: 'menu.sheet.addSheet', command: 'worksheet.add', shortcut: 'Shift+F11' },
+    { labelKey: 'menu.sheet.addPaperSheet', command: 'worksheet.addPaper' },
     { labelKey: 'menu.sheet.addMarkdownSheet', command: 'worksheet.addMarkdown' },
     { labelKey: 'menu.sheet.addJsonSheet', command: 'worksheet.addJson' },
     { labelKey: 'menu.sheet.addYamlSheet', command: 'worksheet.addYaml' },

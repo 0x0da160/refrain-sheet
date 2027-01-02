@@ -33,7 +33,7 @@
   flex: 1 1 auto;
 }
 
-/* ---------- Check Before Sending (D-111) ----------
+/* ---------- Check File (D-111) ----------
    How the file stands, then one row for each thing that was looked at. The
    sign says it without its colour, and the words say it without the sign. */
 .check-message {

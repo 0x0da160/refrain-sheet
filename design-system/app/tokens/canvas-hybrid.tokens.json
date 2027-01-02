@@ -11,25 +11,25 @@
       "$value": {
         "colorSpace": "srgb",
         "components": [
-          0.9529,
-          0.9608,
-          0.9647
+          0.9569,
+          0.9569,
+          0.9216
         ],
-        "alpha": 0.6,
-        "hex": "#f3f5f6"
+        "alpha": 0.5,
+        "hex": "#f4f4eb"
       },
       "$description": "Banded rows, light strength (the default); drawn over canvas-bg"
     },
     "canvas-row-alt": {
-      "$value": "{color.stone.50}",
+      "$value": "{color.paper.50}",
       "$description": "Banded rows, medium strength (bands are off by default)"
     },
     "canvas-row-alt-strong": {
-      "$value": "{color.stone.100}",
+      "$value": "{color.paper.100}",
       "$description": "Banded rows, dark strength"
     },
     "canvas-header-bg": {
-      "$value": "{color.stone.25}",
+      "$value": "{color.paper.25}",
       "$description": "Row and column headers"
     },
     "canvas-header-text": {
@@ -43,15 +43,15 @@
       "$value": "{color.green.800}"
     },
     "canvas-grid": {
-      "$value": "{color.stone.150}",
+      "$value": "{color.paper.150}",
       "$description": "Grid lines"
     },
     "canvas-grid-strong": {
-      "$value": "{color.stone.200}",
+      "$value": "{color.paper.200}",
       "$description": "Header edge lines, and the lines between headers"
     },
     "canvas-heading-bg": {
-      "$value": "{color.stone.75}",
+      "$value": "{color.paper.75}",
       "$description": "The row of a file that names its columns (D-110)"
     },
     "canvas-heading-rule": {
@@ -59,8 +59,8 @@
       "$description": "The line under that row"
     },
     "canvas-outside": {
-      "$value": "{color.stone.50}",
-      "$description": "Area past the last row and column: as quiet as the bars, so the sheet stands out (D-109)"
+      "$value": "{color.paper.100}",
+      "$description": "Area past the last row and column"
     },
     "canvas-frozen-divider": {
       "$value": "{color.ink.300}",

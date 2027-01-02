@@ -6,6 +6,7 @@
  * on the same side; the application content reserves the docked edge so a
  * panel never covers the grid.
  */
+import { claimForFile, setPanelCloser } from './panel-files';
 import { Maximize2, PanelBottom, PanelLeft, PanelRight, PanelTop, X, type IconNode } from 'lucide';
 import { isPhonePortrait, isTouchPortrait } from '../../app/phone-layout';
 import {
@@ -420,6 +421,7 @@ function releaseSidePanel(panel: HTMLElement): void {
  */
 export function showDockedPanel(panel: HTMLElement): void {
   panel.hidden = false;
+  claimForFile(panel, true);
   const { position, size } = currentSidePanelPlacement();
   applySidePanelPosition(panel, position, size);
 }
@@ -614,6 +616,7 @@ export function buildSidePanelChrome(panel: HTMLElement, options: SidePanelChrom
     className: 'side-panel-close-btn',
   });
   closeButton.addEventListener('click', options.onClose);
+  setPanelCloser(panel, options.onClose);
   const heading = el('div', { className: 'dialog-title side-panel-title' }, [
     title,
     el('div', { className: 'side-panel-title-actions' }, [
@@ -698,6 +701,7 @@ export function openSidePanel<T>(options: SidePanelOptions<T>, build: SidePanelB
     if (options.key) {
       panel.dataset.panelKey = options.key;
     }
+    claimForFile(panel, false);
     const chrome = buildSidePanelChrome(panel, {
       icon: options.icon,
       title: options.title,

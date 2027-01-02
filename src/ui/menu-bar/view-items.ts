@@ -78,6 +78,7 @@ export function gridLookItems(checks: MenuChecks): Array<MenuItemDef | 'separato
     { labelKey: 'menu.view.rowSpacing', heading: true },
     ...rowSpacingItems(checks),
     'separator',
+    { labelKey: 'menu.view.background', command: 'view.background' },
     { labelKey: 'menu.view.removeBackground', command: 'view.removeBackground' },
   ];
 }

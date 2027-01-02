@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** What one look through a CSV file finds, for File > Check Before Sending… (design system D-111). */
+/** What one look through a CSV file finds, for File > Check File… (design system D-111). */
 import { describe, expect, it } from 'vitest';
 import { CHAR_ISSUE_KINDS, checkCharacters } from '../../../src/core/csv/char-check';
 import type { LosslessDocument } from '../../../src/core/csv/lossless-document';

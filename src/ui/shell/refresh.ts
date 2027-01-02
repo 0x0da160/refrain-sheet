@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** Keep every surface in step with application-state events and the UI language. */
+import { closePanelsOfClosedFiles } from '../dialogs/panel-files';
 import { getLocale, onLocaleChange } from '../../app/i18n';
 import { applyGridLook } from '../../app/grid-look';
 import { getSheetTabsVertical } from '../../app/settings';
@@ -75,6 +76,7 @@ export function subscribeSurfaces(
         // single document, so it is cleared rather than carried over.
         s.clipboard.clearCopySource();
         s.grid.cancelEditing();
+        closePanelsOfClosedFiles((file) => state.tabs.some((tab) => tab === file));
         refreshAll(true);
         s.findBar.refresh();
         return;

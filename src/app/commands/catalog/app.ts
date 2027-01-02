@@ -20,13 +20,14 @@ import {
   setShiftPasteMode,
   setSuppressHistoryCapWarning,
 } from '../../settings';
-import { getTheme, setTheme } from '../../theme';
+import { getColors, getTheme, setColors, setTheme } from '../../theme';
 import { GRID_LOOK_KEYS } from '../../../core/grid-look';
 import { getBrowserGridLook, setBrowserGridLook } from '../../grid-look';
 import { getBrowserSheetFont, isSheetFontId, setBrowserSheetFont } from '../../sheet-font';
 import type { Tab } from '../../state';
 import type { DisplayLevelSettings } from '../../settings';
 import type { Worksheet } from '../../../core/workbook/worksheet';
+import { getRecentFilesKept, setRecentFilesKept } from '../../prefs/recent-files';
 import { getToolbarShown, setToolbarShown } from '../../prefs/toolbar';
 import type { SampleKind } from '../samples';
 import { formatWithoutSettings } from './sheet';
@@ -46,8 +47,10 @@ async function settings(ctx: CommandContext): Promise<void> {
     {
       locale: getLocale(),
       theme: getTheme(),
+      colors: getColors(),
       editHints: getEditHints(),
       autoFitOnOpen: getAutoFitOnOpen(),
+      keepRecentFiles: getRecentFilesKept(),
       maxFileSize: getMaxFileSize(),
       askBeforeDroppingVersions: !getSuppressHistoryCapWarning(),
       shiftPaste: getShiftPasteMode(),
@@ -75,8 +78,10 @@ async function settings(ctx: CommandContext): Promise<void> {
     return;
   }
   setTheme(chosen.theme);
+  setColors(chosen.colors);
   setEditHints(chosen.editHints);
   setAutoFitOnOpen(chosen.autoFitOnOpen);
+  setRecentFilesKept(chosen.keepRecentFiles);
   const applied = setMaxFileSize(chosen.maxFileSize);
   setSuppressHistoryCapWarning(!chosen.askBeforeDroppingVersions);
   setShiftPasteMode(chosen.shiftPaste);
@@ -196,6 +201,11 @@ export const APP_COMMANDS = {
   // Help ▸ Open a Sample: a small document to try things on, in a new tab.
   'help.sampleSales': openSample('sales'),
   'help.sampleRegulars': openSample('regulars'),
+  'help.sampleStock': openSample('stock'),
+  'help.sampleDiary': openSample('diary'),
+  'help.sampleBooks': openSample('books'),
+  'help.sampleRecipe': openSample('recipe'),
+  'help.sampleNotice': openSample('notice'),
   'help.sampleNotes': openSample('notes'),
   'help.formula': { run: (ctx) => ctx.ui.showFormulaHelp() },
   // Help ▸ JSON That Opens as a Table: what Data > Import JSON as Table… reads.

@@ -45,6 +45,7 @@ import {
   recordRecentFile,
   removeRecentFile,
 } from '../recent-files';
+import { getRecentFilesKept } from '../prefs/recent-files';
 import { clearRecentDriveFiles, listRecentDriveFiles } from '../recent-drive-files';
 import { getLocale, t } from '../i18n';
 import { getAutoFitOnOpen, getMaxFileSize } from '../settings';
@@ -175,6 +176,9 @@ export class FileOpening {
    * opened or saved. The home screen lists the first few of these.
    */
   async recentChoices(withDrive: boolean): Promise<RecentFileChoice[]> {
+    if (!getRecentFilesKept()) {
+      return [];
+    }
     const entries = await listRecentFiles();
     const driveEntries = withDrive ? listRecentDriveFiles() : [];
     return [

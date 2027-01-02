@@ -198,7 +198,7 @@ export async function showXlsx(core: FileIoCommands, file: OpenedFile): Promise<
   if (missed.length > 0 && !original) {
     await ui.showLossReport(report);
   } else if (missed.length > 0) {
-    // What a file keeps does not have to be read before the work on it; Check Before Sending… has the list too.
+    // What a file keeps does not have to be read before the work on it; Check File… has the list too.
     ui.offer(t('notify.xlsxMissed', { name }), {
       label: t('notify.xlsxMissed.show'),
       run: () => void ui.showLossReport(report),

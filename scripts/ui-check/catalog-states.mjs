@@ -209,7 +209,7 @@ async function commandWithFiles(app, id, files) {
 /** Presses a job on the home, by its name in either language, and gives it `files`. */
 async function jobWithFiles(app, name, files) {
   await answerPicker(app, files);
-  await app.click(app.page.locator('.welcome-jobs').getByRole('button', { name }), 'the job');
+  await app.click(app.page.locator('.welcome-open-group').getByRole('button', { name }), 'the job');
 }
 
 /** Starts editing the sample CSV, which was opened protected, and chooses its column `col`. */
@@ -850,19 +850,18 @@ export const STATES = [
   {
     id: 'check-csv',
     group: 'dialogs',
-    title: 'Check Before Sending…, for a CSV file with something to look at',
+    title: 'Check File…, for a CSV file with something to look at',
     doc: 'home',
-    act: (app) =>
-      jobWithFiles(app, /^(Check Before Sending|渡す前に確かめる)/, [['members.csv', UNCAREFUL_CSV]]),
+    act: (app) => jobWithFiles(app, /^(Check File|ファイルを検証)/, [['members.csv', UNCAREFUL_CSV]]),
   },
   {
     id: 'check-csv-clean',
     group: 'dialogs',
-    title: 'Check Before Sending…, for the sample CSV',
+    title: 'Check File…, for the sample CSV',
     doc: 'csv',
     act: command('file.check'),
   },
-  dialog('check-rsf', 'Check Before Sending…, for a spreadsheet', 'file.check'),
+  dialog('check-rsf', 'Check File…, for a spreadsheet', 'file.check'),
   dialog('columns-csv', 'Column List… of the sample CSV', 'data.columns', 'csv'),
   dialog('columns-rsf', 'Column List… of a spreadsheet', 'data.columns'),
   {

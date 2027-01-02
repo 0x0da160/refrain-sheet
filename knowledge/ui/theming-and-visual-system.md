@@ -1,7 +1,7 @@
 ---
 type: ui-concept
 title: Theming and the visual system
-description: System/Light/Dark/Hybrid themes, live prefers-color-scheme tracking, the Markdown display themes, the width of a Markdown document's text and tables, spreadsheet font choice, vertical text centering, the automatic alignment of numbers and dates, and conditional row-height wrapping.
+description: System/Light/Dark/Hybrid themes, live prefers-color-scheme tracking, the Markdown display themes and their editor, the width of a Markdown document's text and tables, spreadsheet font choice, vertical text centering, the automatic alignment of numbers and dates, and conditional row-height wrapping.
 sources:
   - resource: ../../src/app/theme.ts
   - resource: ../../CHANGELOG.md
@@ -18,6 +18,7 @@ sources:
   - resource: ../../src/core/markdown/table-columns.ts
   - resource: ../../src/ui/markdown/table-layout.ts
   - resource: ../../src/ui/markdown/width-handles.ts
+  - resource: ../../src/ui/dialogs/markdown-theme-editor.ts
 status: stable
 generated:
   by: claude-code/claude-sonnet-5
@@ -115,13 +116,20 @@ their keys in `localStorage` are removed at start-up.
   `--shadow-raise`, `--shadow-float`, `--shadow-modal`,
   `--shadow-frozen-below`, `--shadow-frozen-after`. A new part uses these
   names, so it fits every theme.
-- **One thing sets a surface off.** The bars are one quiet gray surface, the
+- **One thing sets a surface off.** The bars are one quiet surface, the
   ground outside the table with them (D-109),
   with two rules across the window (above and below the sheet); a panel has
   one hairline; menus, small windows and dialogs have a three-layer shadow
   and no outline; the frozen rows and columns cast a shadow; a selected range
   has an outline (`src/ui/grid/range-outline.ts`). The accent colour is left
   to the selection, the primary button and the brand.
+- **The person picks the colours** (D-116). Settings > General > Colors sets
+  `data-colors` on the root (`src/app/theme.ts`, and `src/boot.ts` before the
+  first paint): Paper, the tokens as they are, or Gray, Blue, Green or Rose.
+  `design-system/tools/palettes.mjs` derives those four from the `paper` and
+  `ink` steps: the same lightness, another hue. They reach only the roles that
+  use those steps; the accent, the status colours and the cells stay.
+  `scripts/check/contrast.mjs` checks every theme in every colour.
 - **Three ways to show a state**, in every part. What is in front (a
   tab, a closed folder that holds the sheet in front, a level in Settings) is
   a white card: `--bg-raised` with `--shadow-raise`. What is chosen or would
@@ -300,8 +308,8 @@ since no rule that sets a typeface may set a line height
 
 **Line spacing** (View > Markdown > Line Spacing…, and the toolbar) is a
 reader's choice of Narrow, Standard or Wide on top of whichever theme is
-shown. It is no theme setting: it is kept by itself in this browser's storage
-and stays when the theme changes. `markdownLineMeasures`
+shown. It is no theme setting: it is kept by itself in this browser's storage,
+stays when the theme changes, and is in no theme file. `markdownLineMeasures`
 (`src/core/markdown/theme.ts`) scales the theme's line height (×0.8 or ×1.2,
 never under 1.2) and its gaps (×0.6 or ×1.4), and table cells with them.
 Standard is the theme as it is. Headings and code blocks keep their own line
@@ -314,8 +322,8 @@ of the reader's own, set by dragging either edge of the text
 (`src/ui/markdown/width-handles.ts`). The text stays centred, so both edges
 move. A double-click on an edge, and Reset to Standard in the list, go back to
 the theme's own. The right edge takes the keyboard: Left and Right change the
-width, Home and End go to the narrowest and to all of the view. The edges show
-while the pointer is over the view, and always where nothing hovers; on a phone
+width, Home and End go to the narrowest and to all of the view. An edge shows
+while the pointer is within 56 pixels of it, and always where nothing hovers; on a phone
 the text always fills the screen, and the command says so. Only the formatted
 view follows this. The preview is a panel with an edge of its own to drag.
 
@@ -350,10 +358,27 @@ and never makes them jump.
   that is never seen, so typing in a long table stays fast.
 - With wrap off (Alt+Z), every cell stays on one line and tables scroll.
 
-**There is no editor for them.** Until 0.16 the app could make, export and import
-themes of a person's own. That was a side matter for a tool about tables, and the
-five with the line spacing, the text width and the table view are enough, so it was
-taken out. A browser that kept a theme of its own as the chosen one shows Standard.
+**The editor** (View > Markdown > Edit Display Themes…,
+`src/ui/dialogs/markdown-theme-editor.ts`) is a side panel (D-46): each
+change shows in the sheet at once. A built-in theme never changes: the
+first change to one makes a copy ("Standard copy") among the user's own
+themes, which can be renamed, duplicated and deleted. The colours are
+edited for the light and the dark look in turn, and the panel names each
+pair that falls short of its contrast (`lowContrastPairs`). The user's
+themes (up to 50) and the chosen one are kept in this browser's storage
+(`src/app/markdown-theme.ts`); stored data is read back through the same
+validation as a file, so a damaged entry falls back rather than breaking
+the view.
+
+**Theme files.** The editor's Export Theme… saves the chosen theme as JSON
+(`*.mdtheme.json`, `"type": "refrain-sheet.markdown-theme"`, `"version": 1`),
+and its Import Themes… reads one or more such files, adding each as the
+user's own theme and showing the last. A file is untrusted data: it is read
+with `readThemeSettings`, which keeps only known choices, clamps every
+number into its range, accepts only `#rgb`/`#rrggbb` colours and strips
+control characters from the name, and a file over 64 KB or one that is not
+a theme file is refused with a message. Only these checked values reach the
+view's custom properties; the name is shown as text.
 
 ## Spreadsheet font
 

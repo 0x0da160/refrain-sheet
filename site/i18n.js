@@ -218,7 +218,7 @@ export const I18N = {
     'use.c5t': '原因の調査',
     'use.c5h': '取り込めないCSVの、どこが悪いのか分からない',
     'use.c5p':
-      '閉じていない引用符や、列数の合わない行を、行と列の位置つきで確かめられます。①や㈱などの機種依存文字や、ゼロ幅スペースのような見えない文字があるセルも、一覧にできます。',
+      '「ファイル > ファイルを検証」で、文字化け、重複している行、列数の合わない行、先頭の0のように変わりやすい値を、1か所にまとめて表示します。選ぶと、その場所に移動します。閉じていない引用符も、行と列の位置つきでわかります。①や㈱などの機種依存文字や、ゼロ幅スペースのような見えない文字があるセルも、一覧にできます。',
     'use.c6t': '毎月の作業',
     'use.c6h': '毎月ダウンロードするCSVを、毎回同じ手順で直している',
     'use.c6p':
@@ -384,7 +384,7 @@ export const I18N = {
       'この紹介ページ（refrain-sheet.com）のみ、訪問数を把握するためにGoogle Analyticsを使う場合があります。読み込まれるのは、ページ下部の同意バナーで「同意する」を選んだ場合のみで、フッターの「Cookie設定」からいつでも選び直せます。CSVを編集するアプリ本体（app.refrain-sheet.com）はこの紹介ページとは別に配信されており、アクセス解析は含まれません。',
     'faq.q13': '英語の画面やダークテーマはありますか？',
     'faq.a13':
-      'あります。画面の言語は日本語と英語を切り替えられ、テーマはシステムの設定に合わせるほか、ライトやダークを選べます。表示の設定を変えても、ファイルの中身は変わりません。',
+      'あります。画面の言語は日本語と英語を切り替えられ、テーマはシステムの設定に合わせるほか、ライトやダークを選べます。画面の配色も、生成り、グレー、ブルー、グリーン、ローズから選べます。表示の設定を変えても、ファイルの中身は変わりません。',
     'faq.q14': 'スマートフォンやタブレットでも使えますか？',
     'faq.a14':
       'ブラウザで開けば使えます。ホーム画面に追加して、アプリのように開くこともできます。スマートフォンでは、よく使う操作が画面の下に並び、セルに入力するときは、入力中の文字がキーボードのすぐ上に出ます。タッチで操作する端末では、ボタンを指で押しやすい大きさで表示し、長押しで右クリックと同じメニューが開きます。',
@@ -895,7 +895,7 @@ export const I18N = {
     'use.c5t': 'Troubleshooting',
     'use.c5h': 'A CSV will not import and you can’t tell why',
     'use.c5p':
-      'See unclosed quotes and rows with the wrong number of columns, each with its position. Cells with platform-dependent characters such as ① and ㈱, or invisible ones such as zero-width spaces, can be listed too.',
+      'File > Check File lists garbled text, duplicate rows, rows with the wrong number of columns and values that change easily, such as leading zeros, in one place. Choose one to go there. Unclosed quotes are shown with their position too. Cells with platform-dependent characters such as ① and ㈱, or invisible ones such as zero-width spaces, can be listed too.',
     'use.c6t': 'Monthly reports',
     'use.c6h': 'You fix the same monthly CSV download the same way every time',
     'use.c6p':
@@ -1062,7 +1062,7 @@ export const I18N = {
       'Only this introduction page (refrain-sheet.com) may use Google Analytics, to measure visits. It loads only if you choose "Accept" in the consent banner at the bottom of the page, and you can change that choice anytime from "Cookie settings" in the footer. The app itself (app.refrain-sheet.com), where you edit CSVs, is served separately and contains no analytics.',
     'faq.q13': 'Is there an English interface or a dark theme?',
     'faq.a13':
-      'Yes. The interface switches between Japanese and English, and the theme can follow your system setting or be set to light or dark. Display settings never change the contents of your files.',
+      'Yes. The interface switches between Japanese and English, and the theme can follow your system setting or be set to light or dark. You can also choose the colors around the table: Paper, Gray, Blue, Green or Rose. Display settings never change the contents of your files.',
     'faq.q14': 'Can I use it on a phone or tablet?',
     'faq.a14':
       'Yes, in the browser. You can also add the web app to your home screen and open it like an app. On a phone, the everyday commands sit at the bottom of the screen, and what you type into a cell shows right above the keyboard. On a touch screen, buttons are sized for a finger, and pressing and holding opens the menu a right-click opens.',

@@ -61,7 +61,7 @@ Notes**, and **Help > About Refrain Sheet** shows the version you are running.
 - **Encodings.** UTF-8, UTF-16, Shift_JIS/CP932, and EUC-JP are detected, and a
   file can be reopened with the encoding or delimiter you choose. The encoding,
   BOM, and line endings change only when you ask for it.
-- **A check before it leaves your hands.** Check Before Sending lists in one
+- **A check before it leaves your hands.** Check File lists in one
   place what is worth a look: garbled characters, values that other software
   changes (such as 0123), duplicate rows, and uneven columns. Each entry leads to
   its place, and nothing in the file changes. It works on XLSX and RSF files too,
@@ -131,9 +131,10 @@ Notes**, and **Help > About Refrain Sheet** shows the version you are running.
   keystroke, common tasks by keyboard alone, Search Actions (Alt+/), ARIA
   labeling, and a layout made for phones and tablets.
 - **Light, Dark, and Hybrid themes.** Hybrid, the default for new installs,
-  follows the system for the UI and keeps the spreadsheet grid light.
+  follows the system for the UI and keeps the spreadsheet grid light. The colors
+  around the table can be chosen too: Paper, Gray, Blue, Green, or Rose.
 - **Samples to try things on.** The home screen and **Help > Open a Sample**
-  open the papers of a made-up café: a spreadsheet, a CSV file, and Markdown notes.
+  open the papers of a made-up café in each kind of file.
 
 ### CSV injection warning
 

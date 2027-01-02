@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** File and Google Drive commands (`file.*`, `drive.*`). */
+import { getRecentFilesKept } from '../../prefs/recent-files';
 import { hasTable, isCsv, isDelimitedFile } from '../../../core/editor-document';
 import { KEEP_SAVE_OPTIONS } from '../../../core/csv/serializer';
 import { makeChangeRecord, type ChangeRecordDeps } from '../change-record';
@@ -41,7 +42,7 @@ export const FILE_COMMANDS = {
       await ctx.commands.openFiles(files);
     },
   },
-  // The home screen's Check Before Sending…: picks a file, then lists what is worth a look in it.
+  // The home screen's Check File…: picks a file, then lists what is worth a look in it.
   'file.openAndCheck': {
     once: true,
     run: async (ctx) => {
@@ -69,7 +70,8 @@ export const FILE_COMMANDS = {
   'file.openRecent': {
     // Only the File System Access API gives the app a local file it can
     // reopen; Google Drive (hosted build) lists its files there too.
-    enabled: (ctx) => fileSystemAccessAvailable() || driveAvailable(ctx),
+    enabled: (ctx) => getRecentFilesKept() && (fileSystemAccessAvailable() || driveAvailable(ctx)),
+    disabledReason: () => (getRecentFilesKept() ? null : t('file.openRecent.off')),
     run: (ctx) => ctx.parts.fileIo.openRecent(driveAvailable(ctx) ? ctx.parts.drive : null),
   },
   'file.reopen': withTab(

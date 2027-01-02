@@ -25,7 +25,7 @@ import {
 import type { Worksheet } from '../../core/workbook/worksheet';
 import { t } from '../../app/i18n';
 import { showsSheetTabs } from '../../app/scene';
-import { shownSheetKind, type ShownSheetKind } from '../../core/workbook/grid-paper';
+import { sheetKindOf, type NewSheetKind } from '../../core/workbook/grid-paper';
 import { ICON_BY_COMMAND } from '../command-icons';
 import { ContextMenu, type ContextMenuEntry } from '../context-menu';
 import { el, clearChildren, onClickWithPointer } from '../dom';
@@ -45,7 +45,7 @@ import { tooltipAttrs } from '../tooltip';
  * so no business logic is duplicated across entry points.
  */
 /** Localized kind label per worksheet kind, shown as the tab's icon tooltip. */
-const SHEET_KIND_LABEL_KEY: Record<ShownSheetKind, string> = {
+const SHEET_KIND_LABEL_KEY: Record<NewSheetKind, string> = {
   grid: 'sheets.kind.grid',
   paper: 'sheets.kind.paper',
   markdown: 'sheets.kind.markdown',
@@ -71,6 +71,7 @@ const SHEET_MENU_ITEMS: SheetMenuDef[] = [
     icon: FilePlus2,
     submenu: [
       { command: 'worksheet.add', labelKey: 'menu.sheet.addSheet' },
+      { command: 'worksheet.addPaper', labelKey: 'menu.sheet.addPaperSheet' },
       { command: 'worksheet.addMarkdown', labelKey: 'menu.sheet.addMarkdownSheet' },
       { command: 'worksheet.addJson', labelKey: 'menu.sheet.addJsonSheet' },
       { command: 'worksheet.addYaml', labelKey: 'menu.sheet.addYamlSheet' },
@@ -399,7 +400,7 @@ export class SheetBar {
 
   private buildSheetTab(sheet: Worksheet, active: boolean): HTMLElement {
     const { id, name, tabColor } = sheet;
-    const kind = shownSheetKind(sheet);
+    const kind = sheetKindOf(sheet);
     const kindLabel = t(SHEET_KIND_LABEL_KEY[kind]);
     const mark = (labelKey: string, icon: IconNode): HTMLElement =>
       el('span', { className: 'sheet-lock', attrs: { 'aria-label': t(labelKey) } }, [

@@ -17,7 +17,7 @@ import type { SortKey } from '../../core/workbook/sort';
 import type { NcrCellReport, SaveOptions, UnrepresentableCell } from '../../core/csv/serializer';
 import type { ValidationSummary } from '../../core/csv/validation';
 import type { RsfHistorySnapshot } from '../../core/rsf/history';
-import type { WorksheetKind } from '../../core/workbook/worksheet';
+import type { NewSheetKind } from '../../core/workbook/grid-paper';
 import type { CaretPosition } from '../../core/text-editing';
 import type { Tab } from '../state';
 import type { LocaleId } from '../i18n';
@@ -678,7 +678,7 @@ export interface WorksheetDialogsPort {
     mode: 'add' | 'rename' | 'duplicate',
     current: string,
     validate: (name: string) => string | null,
-    kindOptions?: { initialKind: WorksheetKind; suggestName: (kind: WorksheetKind) => string },
+    kindOptions?: { initialKind: NewSheetKind; suggestName: (kind: NewSheetKind) => string },
   ): Promise<SheetNameResult | null>;
   /**
    * Confirm deleting a worksheet that holds content, a filter, or non-default
@@ -694,7 +694,7 @@ export interface WorksheetDialogsPort {
  */
 export interface SheetNameResult {
   name: string;
-  kind: WorksheetKind;
+  kind: NewSheetKind;
   fromCsv?: true;
 }
 

@@ -135,17 +135,26 @@ results.
   workbook of over 500,000 cells and a file with a password are not kept, so
   closing one of them asks first.
 - Closing the **last** tab returns the app to its home screen: under the
-  logotype, the version, which opens the release notes (design system D-95),
-  and a Getting Started button with a book icon, which opens the guide (design system D-91; the minimal edition, which has no
-  guide, names itself there instead); then the **jobs** people come for, each a
-  card with what it does under its name (design system D-112): Open File…, Check
-  Before Sending… (`file.openAndCheck`, which opens a file with its
-  [check](checking-before-sending.md)) and Compare Two Files…, and Open from
-  Google Drive… in the hosted build. Under them come the recent files, when there
-  are any (D-67; what is below waits up to 300ms for them instead of moving down),
-  or else three samples to try (one in the minimal edition), then **New** with
-  the kinds of File > New on one line, and the drop hint
-  (`src/ui/welcome-screen.ts`).
+  logotype, the version, which opens the release notes (design system D-95), a
+  Getting Started button, which opens the guide (D-91; the minimal edition, which
+  has no guide, names itself there instead), and **Settings**. Then the recent
+  files, when there are any (D-67; the screen waits up to 300ms for them instead
+  of moving down). Then two groups side by side (D-112): **Open**, with large
+  buttons that say what they are for in a tooltip (Open File…, Check File…
+  (`file.openAndCheck`, which opens a file with its
+  [check](checking-before-sending.md)), Compare Two Files…, Open from Google
+  Drive… in the hosted build, and Import JSON as Table… with the "?" that explains
+  it), and **New**, with every kind of File > New. Under both, a sample of each of
+  those kinds, and the drop hint (`src/ui/welcome-screen.ts`).
+- **Settings > Files > List recent files** (on at first) turns the list off. While
+  it is off, nothing is listed, File > Open Recent… is not available, and the files
+  opened are not recorded; the list so far is kept. Clear List asks first, because
+  it cannot be undone (`src/app/prefs/recent-files.ts`).
+- **Closing a file closes its side panels** (D-118). A panel belongs to the file in
+  front when it opens. One that shows whichever file is in front (Comments, Find,
+  Check File, Column List) passes to the file in front when its own is closed
+  behind it. Help and the panels that set up the bars belong to the app and stay
+  (`src/ui/dialogs/panel-files.ts`).
 
 ## Worksheet strip (below the grid)
 

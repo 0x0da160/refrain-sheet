@@ -1,7 +1,7 @@
 ---
 type: ui-concept
 title: Checking a file before it is sent, and the column list
-description: The two panels that look through a whole file and only read it — File > Check Before Sending…, which lists what is worth a look and leads to the places and the tools, and Data > Column List…, which says what each column holds — with where each is opened, what it finds, how it says so, and how it keeps up with changes.
+description: The two panels that look through a whole file and only read it — File > Check File…, which lists what is worth a look and leads to the places and the tools, and Data > Column List…, which says what each column holds — with where each is opened, what it finds, how it says so, and how it keeps up with changes.
 sources:
   - resource: ../../src/ui/check-panel.ts
   - resource: ../../src/ui/check-findings.ts
@@ -22,9 +22,9 @@ Two side panels look through a whole file and never change it, so both work on
 a protected file. They share how a row looks (`findingRow`) and how the look is
 done (`FileLook`).
 
-## Check Before Sending
+## Check File
 
-**File > Check Before Sending…** (`file.check`, design system D-111) gathers
+**File > Check File…** (`file.check`, design system D-111) gathers
 everything that is worth a look before a CSV, XLSX or RSF file goes to somebody
 else. It replaces no tool: each row says how things stand and leads to the
 place, or to the tool that lists the places.
@@ -32,7 +32,7 @@ place, or to the tool that lists the places.
 Ways in, so that nobody has to look for it:
 
 - **Check** in the status bar, and the first button of a phone's action bar.
-- The second card of the home screen, which opens a file with its check
+- The second button under **Open** on the home screen, which opens a file with its check
   (`file.openAndCheck`), and the second place of the window while one file is
   dragged over it with nothing open.
 - The File menu, under Save, and the search of actions.

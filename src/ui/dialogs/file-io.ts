@@ -18,10 +18,28 @@ import { callout } from '../callout';
 import { el } from '../dom';
 import { tFormatted, tFormattedParagraph } from '../formatted-text';
 import { formCheck, formField, formGrid, formSection } from './form-layout';
-import { atStart, cellList, dialogButton, helpDetails, openDialog, submitOnEnter } from './shared';
+import {
+  atStart,
+  cellList,
+  confirmDialog,
+  dialogButton,
+  helpDetails,
+  openDialog,
+  submitOnEnter,
+} from './shared';
 import { choiceButton } from '../components/choice';
 import { KIND_ICONS } from '../kind-icons';
 import { fileLists } from './file-list';
+
+/** Asks before the list of recent files is emptied: it cannot be brought back. */
+function confirmClearRecent(): Promise<boolean> {
+  return confirmDialog({
+    title: t('dialog.clearRecent.title'),
+    message: t('dialog.clearRecent.message'),
+    confirm: t('dialog.clearRecent.ok'),
+    cancel: t('dialog.recentFiles.cancel'),
+  });
+}
 
 /**
  * File I/O and CSV/RSF conversion dialogs: encoding/delimiter reopen,
@@ -633,7 +651,11 @@ export class FileIoDialogs {
           }),
         );
         buttons.append(
-          atStart(dialogButton(t('dialog.recentFiles.clear'), false, false, () => close('clear'))),
+          atStart(
+            dialogButton(t('dialog.recentFiles.clear'), false, false, async () => {
+              if (await confirmClearRecent()) close('clear');
+            }),
+          ),
           dialogButton(t('dialog.recentFiles.cancel'), false, false, () => close(null)),
         );
       },

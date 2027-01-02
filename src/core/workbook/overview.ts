@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /**
- * What one look through a whole workbook finds, for File > Check Before
- * Sending…: the formulas that end in an error, the cells that break their
+ * What one look through a whole workbook finds, for File > Check
+ * File…: the formulas that end in an error, the cells that break their
  * rule, and what is in the file but not in sight. Read-only.
  */
 import type { PacedWork } from '../paced-work';

@@ -29,7 +29,7 @@ describe('menu-bar dropdown keyboard navigation', () => {
     // they live inside the Export/Document submenus (#518), whose *parent*
     // entries stay clickable regardless of what's disabled inside them. So
     // New, Open, Export, Document, and Settings all stay enabled; only Save
-    // and Check Before Sending are skipped.
+    // and Check File are skipped.
     const bar = buildBar();
     const fileButton = Array.from(
       bar.element.querySelectorAll<HTMLButtonElement>('.menu-row .menu > button'),

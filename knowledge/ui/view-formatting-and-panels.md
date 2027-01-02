@@ -252,7 +252,7 @@ down to the last row with data and at most 1,000 at a time. Selecting an
 entry goes to the cell; the list updates as cells are fixed. It only
 reports; nothing is changed.
 
-What all the checks find together is under File > Check Before Sending… (see
+What all the checks find together is under File > Check File… (see
 [checking-before-sending.md](checking-before-sending.md)), which leads to each.
 
 **Data > Check Values > Check Characters…** is the same kind of panel for a
@@ -528,11 +528,10 @@ they say, and both commands are off there and say so.
 
 ## The picture behind the cells
 
-A file can have a picture behind the cells of a sheet, side by side from the first
-cell on. The app shows it and saves it with the file, but no longer puts one in, as
-it gets in the way of reading what is in the cells. **View > Grid Look > Remove
-Background Picture** takes it away, and can be undone. The picture is saved in
-`.rsf` and `.xlsx` files (`Worksheet.background`). Cells with a color hide it. It is for the screen only: it is
+**View > Grid Look > Background Picture…** puts a picture behind the cells of a
+sheet, side by side from the first cell on, and **Remove Background Picture** takes it
+away. Both can be undone, and the picture is saved in `.rsf` and `.xlsx` files
+(`Worksheet.background`). Cells with a color hide it. It is for the screen only: it is
 not printed and not in copied images. In the dark look a veil in the color of the
 sheet is over it (`--picture-veil`), so that the texts stay readable, and banded rows
 are left out over it. `src/ui/grid/sheet-picture.ts` draws it with one rule for the
@@ -959,7 +958,7 @@ them in a column on the left, it has the row to itself; on a phone the two are
 separate rows. It is one line in three
 groups (design system D-55), left to right:
 
-- **The file:** its format, **Check** (File > Check Before Sending…), warnings,
+- **The file:** its format, **Check** (File > Check File…), warnings,
   the filter and sort. A CSV
   file's encoding, delimiter and line endings are one chip ("UTF-8 · Comma
   · CRLF") that opens File > Save with Options…, and so are a text file's
@@ -1103,11 +1102,14 @@ instead of separate popup layouts:
   then ends in a `+` ([releasing.md](../operations/releasing.md)). The minimal
   edition has none of this.
 - **A dialog's size.** The size a dialog opens with is its smallest: dragging
-  its corner only makes it larger (`makeResizable` in
-  `src/ui/drag-resize.ts`). The button in its title bar maximizes it and puts
+  an edge or a corner only makes it larger (`makeResizable` in
+  `src/ui/drag-resize.ts`; the side across from the one dragged stays put). The button in its title bar maximizes it and puts
   it back where it was, at the size it had (`src/ui/dialog-maximize.ts`,
   design system D-90). A small dialog, a confirmation or one short input, has
   no such button. No choice is remembered: the next dialog opens at its own size.
+- **A click beside a dialog closes it** (`src/ui/dialog-backdrop.ts`, design
+  system D-117), as Esc does. When something in the dialog was changed, it asks
+  before the input is thrown away.
 - **Settings dialog.** File > Settings… (`src/ui/dialogs/app-settings.ts`)
   is one large dialog in four categories, tabs down the left (a row on a
   phone) with a search field above them (`settings-pages.ts`): General

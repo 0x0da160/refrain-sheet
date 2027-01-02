@@ -1,7 +1,7 @@
 ---
 type: ui-concept
 title: Task measurements
-description: The twelve representative tasks the UI plan measures and the five of handing over a CSV file, how `npm run ui:tasks` counts their steps, the menus and panels opened on the way and the time spent with a side panel open, the keystroke-level model behind the time estimate, and the values before the overhaul, after Phase 2 and after Phase 3, the twelve at phone and tablet sizes in Phase 4, three of handing over before and after they were joined into one flow (2026-12), and all seventeen before and after the heading row and Check Before Sending (2027-01). Time-sensitive — measure again before relying on the numbers.
+description: The twelve representative tasks the UI plan measures and the five of handing over a CSV file, how `npm run ui:tasks` counts their steps, the menus and panels opened on the way and the time spent with a side panel open, the keystroke-level model behind the time estimate, and the values before the overhaul, after Phase 2 and after Phase 3, the twelve at phone and tablet sizes in Phase 4, three of handing over before and after they were joined into one flow (2026-12), and all seventeen before and after the heading row and Check File (2027-01). Time-sensitive — measure again before relying on the numbers.
 sources:
   - resource: ../../scripts/ui-check/tasks.mjs
   - resource: ../../scripts/ui-check/tasks-list.mjs
@@ -50,7 +50,7 @@ from the screen or from the saved file. A fast wrong path never counts.
 | `phone-edit-save`        | `open-edit-save` at 390×844 with touch, menus behind the button                    | as `open-edit-save`                             |
 | `check-fix-save`         | open a CSV, check it against a check sheet, fix the value that breaks a rule, save | as `open-edit-save`                             |
 | `review-hand-over`       | see the changes and that the file keeps the rules, save it with a change record    | the record was saved and has the check's result |
-| `check-before-sending`   | Check Before Sending on the home screen, pick a CSV                                | the panel counts what is in the file            |
+| `check-before-sending`   | Check File on the home screen, pick a CSV                                          | the panel counts what is in the file            |
 | `compare-hand-over`      | Compare Two Files on the home screen, pick both, make a change record              | the record was saved and names the second file  |
 | `save-elsewhere`         | save under another name after the file could not be overwritten                    | the new file has the edited content             |
 
@@ -320,11 +320,11 @@ What changed, and what did not:
 The numbers say that the way got shorter, not that people who hand over CSV
 files want it. That has not been asked yet.
 
-## The heading row and Check Before Sending, 2027-01
+## The heading row and Check File, 2027-01
 
 Measured on 2027-01-02, in Japanese and on 2 cores, before and after phase 7 of
 the [next-generation concept](../../docs/next-generation-concept.md): the heading
-row with its buttons (design system D-110), Check Before Sending (D-111) and the
+row with its buttons (design system D-110), Check File (D-111) and the
 home screen by jobs (D-112). "Before" is `main` at 3dd263de.
 
 Two tasks are new, and were also done on the build before, by the shortest way it

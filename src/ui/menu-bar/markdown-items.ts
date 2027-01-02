@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /**
  * The Markdown sheet's menu items (see ./menus.ts): View > Markdown (the
- * formatted view or the Markdown text, the display theme, the
+ * formatted view or the Markdown text, the display theme and its editor, the
  * line spacing, the width of the text and of its tables), Format > Markdown (the paragraph, code and a table's cells) and Insert >
  * Link… and Table. They run the `markdown.*` commands, which the Markdown
  * toolbar runs too (design system D-52, D-54).
@@ -38,6 +38,7 @@ export function markdownViewItems(checks: MenuChecks): Array<MenuItemDef | 'sepa
     { labelKey: 'menu.markdown.lineSpacing', command: 'markdown.lineSpacing' },
     { labelKey: 'menu.markdown.textWidth', command: 'markdown.textWidth' },
     { labelKey: 'menu.markdown.tableView', command: 'markdown.tableView' },
+    { labelKey: 'menu.markdown.themeEditor', command: 'markdown.themeEditor' },
   ];
 }
 

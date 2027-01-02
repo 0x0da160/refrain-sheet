@@ -144,30 +144,43 @@ export function makeDraggable(container: HTMLElement, handle: HTMLElement): void
   });
 }
 
-/** Drag `handle` (a corner grip) to resize `container`, between its own size ({@link ownSize}) and the visual viewport. */
-export function makeResizable(container: HTMLElement, handle: HTMLElement): void {
+/** A corner or an edge of a window, by the points of the compass. */
+export type ResizeSide = 'n' | 's' | 'e' | 'w' | 'ne' | 'nw' | 'se' | 'sw';
+
+/**
+ * Drag `handle` to resize `container` by its `side`, between its own size
+ * ({@link ownSize}) and the visual viewport. The opposite side stays where it is.
+ */
+export function makeResizable(container: HTMLElement, handle: HTMLElement, side: ResizeSide = 'se'): void {
   let pointerId: number | null = null;
   let startX = 0;
   let startY = 0;
-  let startWidth = 0;
-  let startHeight = 0;
-  let left = 0;
-  let top = 0;
+  let start: DOMRect | null = null;
 
   const onPointerMove = (event: PointerEvent): void => {
-    if (event.pointerId !== pointerId) {
+    if (event.pointerId !== pointerId || !start) {
       return;
     }
     const vp = visualViewportRect();
-    const min = ownSize.get(container) ?? { width: startWidth, height: startHeight };
-    const width = clamp(startWidth + (event.clientX - startX), min.width, vp.left + vp.width - MARGIN - left);
-    const height = clamp(
-      startHeight + (event.clientY - startY),
-      min.height,
-      vp.top + vp.height - MARGIN - top,
-    );
-    container.style.width = `${width}px`;
-    container.style.height = `${height}px`;
+    const min = ownSize.get(container) ?? start;
+    const dx = event.clientX - startX;
+    const dy = event.clientY - startY;
+    if (side.includes('e')) {
+      const room = vp.left + vp.width - MARGIN - start.left;
+      container.style.width = `${clamp(start.width + dx, min.width, room)}px`;
+    } else if (side.includes('w')) {
+      const width = clamp(start.width - dx, min.width, start.right - vp.left - MARGIN);
+      container.style.width = `${width}px`;
+      container.style.left = `${start.right - width}px`;
+    }
+    if (side.includes('s')) {
+      const room = vp.top + vp.height - MARGIN - start.top;
+      container.style.height = `${clamp(start.height + dy, min.height, room)}px`;
+    } else if (side.includes('n')) {
+      const height = clamp(start.height - dy, min.height, start.bottom - vp.top - MARGIN);
+      container.style.height = `${height}px`;
+      container.style.top = `${start.bottom - height}px`;
+    }
   };
 
   const endResize = (event: PointerEvent): void => {
@@ -185,14 +198,10 @@ export function makeResizable(container: HTMLElement, handle: HTMLElement): void
     if (event.button !== 0) {
       return;
     }
-    const rect = freeze(container);
+    start = freeze(container);
     pointerId = event.pointerId;
     startX = event.clientX;
     startY = event.clientY;
-    startWidth = rect.width;
-    startHeight = rect.height;
-    left = rect.left;
-    top = rect.top;
     capture(handle, pointerId);
     handle.addEventListener('pointermove', onPointerMove);
     handle.addEventListener('pointerup', endResize);

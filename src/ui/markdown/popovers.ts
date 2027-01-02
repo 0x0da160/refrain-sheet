@@ -214,7 +214,7 @@ export function chooseMarkdownLineSpacing(current: MarkdownLineSpacing): Promise
 /** The name of a text width: the length of one set by dragging, in characters. */
 export function markdownTextWidthName(width: MarkdownTextWidth): string {
   return typeof width === 'number'
-    ? t('menu.markdown.textWidth.characters', { count: width })
+    ? t('dialog.markdownTheme.measureValue', { count: width })
     : t(`menu.markdown.textWidth.${width}`);
 }
 

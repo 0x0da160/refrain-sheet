@@ -178,7 +178,7 @@ export interface PreviewPanelOptions {
 export function buildPreviewPanel(options: PreviewPanelOptions): HTMLElement {
   const panel = el('div', {
     className: `side-panel ${options.className}`,
-    attrs: { role: 'complementary', 'aria-label': options.title },
+    attrs: { role: 'complementary', 'aria-label': options.title, 'data-panel-key': 'preview' },
   });
   const chrome = buildSidePanelChrome(panel, {
     icon: Eye,

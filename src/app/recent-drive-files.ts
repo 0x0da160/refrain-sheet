@@ -12,6 +12,7 @@
  * clears it together with the list of files on this device.
  */
 
+import { getRecentFilesKept } from './prefs/recent-files';
 import { safeStorageGet, safeStorageRemove, safeStorageSet } from './storage';
 import { MAX_RECENT_FILES } from './recent-files';
 
@@ -57,6 +58,9 @@ function save(entries: RecentDriveEntry[]): void {
 
 /** Puts the Drive file at the top of the list, replacing its older entry. */
 export function recordRecentDriveFile(fileId: string, name: string, now = Date.now()): void {
+  if (!getRecentFilesKept()) {
+    return;
+  }
   save([{ fileId, name, openedAt: now }, ...listRecentDriveFiles().filter((e) => e.fileId !== fileId)]);
 }
 

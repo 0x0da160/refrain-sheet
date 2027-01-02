@@ -46,7 +46,7 @@ export const STATUS_ITEM_PLACES: readonly StatusItemPlace[] = ['bar', 'details',
  * file's format, the filter and sort, and the selection's figure in the bar;
  * the counts, size and engine behind Details, and the file's kind, which its
  * tab says already. The selected cell is in the name box. `check` opens
- * Check Before Sending (D-111), which leads to all the rest.
+ * Check File (D-111), which leads to all the rest.
  */
 const DEFAULT_PLACE: Readonly<Record<StatusItemId, StatusItemPlace>> = {
   kind: 'details',

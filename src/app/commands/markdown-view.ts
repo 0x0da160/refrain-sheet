@@ -14,6 +14,7 @@ import { t } from '../i18n';
 import {
   getMarkdownTableView,
   getMarkdownTextWidth,
+  getMarkdownTheme,
   setMarkdownTableView,
   setMarkdownTextWidth,
 } from '../markdown-theme';
@@ -64,7 +65,8 @@ export async function copyMarkdownAs(ctx: CommandContext, editor: MarkdownEditor
 /** Show the Markdown sheet's text at `width`, and remember it. */
 export function showMarkdownTextWidth(editor: MarkdownEditorPort | null, width: MarkdownTextWidth): void {
   setMarkdownTextWidth(width);
-  editor?.applyTheme();
+  const theme = getMarkdownTheme();
+  editor?.applyTheme(theme.id, theme);
 }
 
 /** View > Markdown > Text Width…. */

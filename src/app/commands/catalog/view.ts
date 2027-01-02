@@ -92,6 +92,17 @@ function gridLook(key: Exclude<keyof GridLook, 'bandLevel'>): CommandSpec {
   };
 }
 
+/** Have the user choose the picture behind the cells of the active worksheet. */
+async function chooseBackground(ctx: CommandContext): Promise<void> {
+  const { state, tab, parts, dom } = ctx;
+  const doc = workbookOf(tab?.doc);
+  const sheet = cellSheet(ctx);
+  const image = sheet && (await parts.objects.pickImage(dom));
+  if (tab && doc && image && tab.doc === doc && doc.sheetById(sheet.id) === sheet) {
+    state.setSheetBackground(tab, sheet.id, doc.images.add(image));
+  }
+}
+
 /** A choice of how a file without formats shows, off with `tooltip` on a worksheet, which has its own. */
 function plainFileLook(tooltip: string, set: () => void): CommandSpec {
   const isOff = ({ tab }: CommandContext): boolean => tab === null || !isCsv(tab.doc);
@@ -211,6 +222,12 @@ export const VIEW_COMMANDS = {
       sheet.displayLook = hidesZeros ? look : { ...look, hidesZeros: true };
       ctx.state.emit('view');
     },
+  },
+  'view.background': {
+    enabled: (ctx) => cellSheet(ctx) !== null,
+    disabledReason: (ctx) => (cellSheet(ctx) ? null : t('menu.cellsOnlyTooltip')),
+    once: true,
+    run: chooseBackground,
   },
   'view.removeBackground': {
     enabled: (ctx) => cellSheet(ctx)?.background !== undefined,

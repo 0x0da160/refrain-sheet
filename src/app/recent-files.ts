@@ -23,6 +23,7 @@
  * recording a file at the same moment both keep their entry.
  */
 
+import { getRecentFilesKept } from './prefs/recent-files';
 import { storageSharedWithOtherLocalFiles } from './storage';
 
 export interface RecentFileEntry {
@@ -225,6 +226,9 @@ export async function recordRecentFile(
   name: string,
   now = Date.now(),
 ): Promise<void> {
+  if (!getRecentFilesKept()) {
+    return;
+  }
   await updateList(async (entries) => {
     const kept: RecentFileEntry[] = [];
     for (const entry of entries) {

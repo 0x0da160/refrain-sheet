@@ -28,6 +28,7 @@ import { fileURLToPath } from 'node:url';
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const FOUNDATIONS = 'design-system/foundations/css/foundations.css';
 const APP_TOKENS = 'design-system/app/css/app-tokens.css';
+const APP_COLORS = 'design-system/app/css/app-colors.css';
 const CODE_EDITOR = 'src/styles/source-code.css';
 
 // ---------- sRGB hex -> WCAG relative luminance ----------
@@ -306,6 +307,26 @@ const PAIRS = [
   ),
 ];
 
+/** The colours a person can choose besides paper (D-116): `data-colors` on the document root. */
+const COLORS = ['gray', 'blue', 'green', 'rose'];
+
+/** What `color` sets in each theme, after the theme's own blocks. */
+const colorBlocks = (color) => {
+  const all = `[data-colors="${color}"]`;
+  const inBoth = `${all}:where([data-theme="dark"], [data-theme="hybrid"])`;
+  return { light: [all], dark: [all, inBoth, `${all}:where([data-theme="dark"])`], hybrid: [all, inBoth] };
+};
+
+/** Every theme in every colour, by name: `hybrid`, `blue hybrid`. */
+const SCHEMES = Object.entries(THEMES).flatMap(([theme, blocks]) => [
+  { name: theme, theme, blocks },
+  ...COLORS.map((color) => ({
+    name: `${color} ${theme}`,
+    theme,
+    blocks: [...blocks, ...colorBlocks(color)[theme].map((selector) => [APP_COLORS, selector])],
+  })),
+]);
+
 // ---------- Run ----------
 
 let failures = 0;
@@ -319,10 +340,11 @@ function main() {
   const css = {
     [FOUNDATIONS]: readFileSync(join(root, FOUNDATIONS), 'utf8'),
     [APP_TOKENS]: readFileSync(join(root, APP_TOKENS), 'utf8'),
+    [APP_COLORS]: readFileSync(join(root, APP_COLORS), 'utf8'),
   };
   const primitives = extractBlockTokens(css[FOUNDATIONS], ':root');
   const hybridSyntax = hybridEditorSyntax(readFileSync(join(root, CODE_EDITOR), 'utf8'));
-  for (const [theme, blocks] of Object.entries(THEMES)) {
+  for (const { name, theme, blocks } of SCHEMES) {
     const tokens = new Map(
       blocks.flatMap(([file, selector]) => [...extractBlockTokens(css[file], selector)]),
     );
@@ -335,11 +357,11 @@ function main() {
       const hexA = tokens.get(nameA);
       const hexB = tokens.get(nameB) && paintedOn(tokens.get(nameB), tokens.get(under));
       if (!hexA || !hexB) {
-        fail(`${theme}: token --${!hexA ? nameA : nameB} not found`);
+        fail(`${name}: token --${!hexA ? nameA : nameB} not found`);
         continue;
       }
       const ratio = contrastRatio(hexA, hexB);
-      const label = `${theme}: --${nameA} on --${nameB} = ${ratio.toFixed(2)}:1 (need ${minRatio}:1)`;
+      const label = `${name}: --${nameA} on --${nameB} = ${ratio.toFixed(2)}:1 (need ${minRatio}:1)`;
       if (ratio + 1e-6 < minRatio) {
         fail(label);
       } else {
@@ -351,7 +373,7 @@ function main() {
     console.error(`check-contrast: ${failures} pair(s) below their WCAG AA target`);
     process.exit(1);
   }
-  console.warn('check-contrast: every checked pair meets its WCAG AA target in every theme');
+  console.warn('check-contrast: every checked pair meets its WCAG AA target in every theme and colour');
 }
 
 // Only run when executed directly (`node scripts/check/contrast.mjs`), not

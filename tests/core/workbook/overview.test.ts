@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** What one look through a workbook finds, for File > Check Before Sending… (design system D-111). */
+/** What one look through a workbook finds, for File > Check File… (design system D-111). */
 import { describe, expect, it } from 'vitest';
 import { runAtOnce } from '../../../src/core/paced-work';
 import { RsfDocument } from '../../../src/core/rsf/document';

@@ -1,15 +1,26 @@
 // SPDX-License-Identifier: MIT
-import { isCommandAvailable } from '../app/edition';
-import { BookOpen, CircleHelp, Cloud, FolderOpen, GitCompare, TableProperties, type IconNode } from 'lucide';
+import { isCommandAvailable, isMinimalEdition } from '../app/edition';
+import {
+  BookOpen,
+  CircleHelp,
+  Cloud,
+  FolderOpen,
+  GitCompare,
+  Settings,
+  ShieldCheck,
+  TableProperties,
+  type IconNode,
+} from 'lucide';
 import type { CommandId, Commands } from '../app/commands';
 import type { RecentFileChoice } from '../app/ports/ui-port';
 import { formatShortDateTime, t } from '../app/i18n';
 import { APP_VERSION_DISPLAY } from '../app/version';
 import { createAppLogotype } from './app-icon';
 import { el, clearChildren } from './dom';
-import { barButton, iconButton, linkButton, oneAtATime, textButton } from './components/button';
+import { barButton, iconButton, linkButton, oneAtATime } from './components/button';
 import { choiceButton } from './components/choice';
 import { fileIcon, KIND_ICONS } from './kind-icons';
+import { tooltipAttrs } from './tooltip';
 import { VERSION_COMMAND, versionItem } from './version-item';
 
 /** How many recent files the home screen lists; the rest are behind "Show all". */
@@ -21,11 +32,12 @@ const RECENT_WAIT_MS = 300;
  * The home screen: shown on first launch and restored whenever the last
  * document tab is closed, so the application never sits on an empty tab strip
  * or a blank grid. The recent files first, for someone coming back to one
- * (design system D-67); then two groups of entry points side by side — Open
- * (a file, Google Drive, two files to compare, a JSON table with the "?" that
- * explains it) and New (every kind File > New makes) — with a sample of each
- * of those kinds under them, and the drag & drop hint. Under the logotype are
- * the version and the Getting Started guide, and no text that says what the app
+ * (design system D-67); then two groups of entry points side by side (D-112) —
+ * Open (a file, one to check, two to compare, Google Drive, a JSON table with
+ * the "?" that explains it) and New (every kind File > New makes) — with a
+ * sample of each of those kinds under them, and the drag & drop hint. What the
+ * Open buttons are for is in their tooltips. Under the logotype are the version,
+ * the Getting Started guide and Settings, and no text that says what the app
  * is (D-91): someone who comes back every day has read it, and someone new
  * finds what to do in the guide. Application-level preferences live outside the
  * tab lifecycle and are unaffected; the screen simply re-renders in the active
@@ -79,7 +91,7 @@ export class WelcomeScreen {
         ]),
         el('p', {
           className: 'welcome-drop',
-          text: t(isCommandAvailable('data.compareDiff') ? 'welcome.dropCompare' : 'welcome.drop'),
+          text: t('welcome.drop'),
         }),
       ]),
     );
@@ -109,17 +121,20 @@ export class WelcomeScreen {
     ]);
   }
 
-  private button(
-    kind: 'primary' | 'button' | 'choice',
+  /** A large button of the Open group; what it is for is in its tooltip. */
+  private openButton(
     command: CommandId,
     labelKey: string,
+    noteKey: string,
     icon: IconNode,
-    className = '',
   ): HTMLButtonElement {
-    const onClick = (): void => void this.commands.run(command);
-    return kind === 'choice'
-      ? choiceButton({ name: t(labelKey), icon, className, onClick })
-      : textButton({ label: t(labelKey), icon, className, primary: kind === 'primary', onClick });
+    return choiceButton({
+      name: t(labelKey),
+      icon,
+      className: `choice-job welcome-open${command === 'file.open' ? ' primary' : ''}`,
+      attrs: tooltipAttrs(t(noteKey)),
+      onClick: () => void this.commands.run(command),
+    });
   }
 
   /** Whether this build offers Google Drive here: the Open group then has its button. */
@@ -127,46 +142,55 @@ export class WelcomeScreen {
     return isCommandAvailable('drive.open') && this.commands.driveAvailable();
   }
 
-  /** Under the logotype: the version, and the Getting Started guide; the CSV-only edition has its name there. */
+  /** Under the logotype: the version, the Getting Started guide and Settings; the CSV-only edition has its name there. */
   private about(): HTMLElement {
     return el('div', { className: 'welcome-about' }, [
-      versionItem('welcome-version', [el('span', { text: APP_VERSION_DISPLAY })], () => {
-        void this.commands.run(VERSION_COMMAND);
+      el('div', {}, [
+        versionItem('welcome-version', [el('span', { text: APP_VERSION_DISPLAY })], () => {
+          void this.commands.run(VERSION_COMMAND);
+        }),
+        isCommandAvailable('help.gettingStarted')
+          ? barButton({
+              label: t('menu.help.gettingStarted'),
+              icon: BookOpen,
+              className: 'welcome-guide',
+              onClick: () => void this.commands.run('help.gettingStarted'),
+            })
+          : el('span', { text: t('app.minimalEdition') }),
+      ]),
+      barButton({
+        label: t('dialog.settings.title'),
+        icon: Settings,
+        className: 'welcome-settings',
+        onClick: () => void this.commands.run('app.settings'),
       }),
-      isCommandAvailable('help.gettingStarted')
-        ? barButton({
-            label: t('menu.help.gettingStarted'),
-            icon: BookOpen,
-            className: 'welcome-guide',
-            onClick: () => void this.commands.run('help.gettingStarted'),
-          })
-        : el('span', { text: t('app.minimalEdition') }),
     ]);
   }
 
-  /** Open: the file picker first, then Google Drive, the comparison and the JSON-table import where this build has them. */
+  /** Open: the file picker first, then the other things a file is opened for, where this build has them. */
   private openGroup(drive: boolean): HTMLElement {
-    const items: HTMLElement[] = [
-      this.button('primary', 'file.open', 'welcome.open', FolderOpen, 'welcome-open'),
-    ];
-    if (drive) {
-      items.push(this.button('button', 'drive.open', 'welcome.openDrive', Cloud, 'welcome-open'));
+    const openNote = isMinimalEdition() ? 'welcome.open.noteMinimal' : 'welcome.open.note';
+    const items: HTMLElement[] = [this.openButton('file.open', 'welcome.open', openNote, FolderOpen)];
+    if (isCommandAvailable('file.openAndCheck')) {
+      items.push(this.openButton('file.openAndCheck', 'menu.file.check', 'welcome.check.note', ShieldCheck));
     }
     if (isCommandAvailable('data.compareDiff')) {
       items.push(
-        this.button('button', 'data.compareDiff', 'menu.data.compareDiff', GitCompare, 'welcome-open'),
+        this.openButton('data.compareDiff', 'menu.data.compareDiff', 'welcome.compare.note', GitCompare),
       );
+    }
+    if (drive) {
+      items.push(this.openButton('drive.open', 'welcome.openDrive', 'welcome.openDrive.note', Cloud));
     }
     if (isCommandAvailable('file.importJsonTable')) {
       // The "?" says which JSON it reads, before a file is chosen.
       items.push(
         el('div', { className: 'welcome-open-row' }, [
-          this.button(
-            'button',
+          this.openButton(
             'file.importJsonTable',
             'welcome.importJsonTable',
+            'welcome.importJsonTable.note',
             TableProperties,
-            'welcome-open',
           ),
           iconButton({
             label: t('menu.help.jsonTable'),
@@ -199,13 +223,12 @@ export class WelcomeScreen {
     const items = kinds
       .filter(({ command }) => isCommandAvailable(command))
       .map(({ command, labelKey, icon, text }) =>
-        this.button(
-          'choice',
-          command,
-          labelKey,
+        choiceButton({
+          name: t(labelKey),
           icon,
-          `choice-tile welcome-new ${text ? 'welcome-text-action' : 'welcome-action'}`,
-        ),
+          className: `choice-tile welcome-new ${text ? 'welcome-text-action' : 'welcome-action'}`,
+          onClick: () => void this.commands.run(command),
+        }),
       );
     return this.group('welcome-new-heading', 'welcome.newTitle', 'welcome-new-group', items);
   }

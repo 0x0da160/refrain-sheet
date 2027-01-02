@@ -447,6 +447,19 @@
   background: var(--canvas-row-alt-strong);
 }
 
+/* Rows and cards lie on the sheet's paper, which stays light under the hybrid
+   theme while the shell is dark: the shared parts in them take the light
+   look's colours. */
+[data-theme='hybrid'] :is(.compare-row, .compare-change, .compare-card) {
+  --accent: var(--canvas-selection-border);
+  --accent-subtle: var(--canvas-range-fill);
+  --accent-subtle-text: var(--canvas-header-selected-text);
+  --link: var(--green-700);
+  --focus-ring: var(--canvas-focus-ring);
+  --fg-default: var(--canvas-text);
+  --fg-muted: var(--canvas-text-muted);
+}
+
 /* The change in front. */
 .compare-row.at::after,
 .compare-change.at::after {

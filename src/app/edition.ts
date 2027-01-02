@@ -55,6 +55,8 @@ const LEFT_OUT = new Set<CommandId>([
   'file.joinCsv',
   'file.splitCsv',
   'file.reopenAs',
+  'file.check',
+  'file.openAndCheck',
   'file.compareSaved',
   'file.print',
   'file.setPrintArea',

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /**
- * Data > Validation > Check Import…: a CSV file checked against a check
+ * Data > Check Values > Check Import…: a CSV file checked against a check
  * sheet (`src/core/csv/check.ts`), the rules another system sets for the
  * files it imports. Read-only: it never changes the document.
  *

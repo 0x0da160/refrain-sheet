@@ -50,6 +50,14 @@
       "$value": "{color.ink.650}",
       "$description": "Header edge lines, and the lines between headers"
     },
+    "canvas-heading-bg": {
+      "$value": "{color.ink.800}",
+      "$description": "The row of a file that names its columns (D-110)"
+    },
+    "canvas-heading-rule": {
+      "$value": "{color.ink.350}",
+      "$description": "The line under that row"
+    },
     "canvas-outside": {
       "$value": "{color.ink.950}",
       "$description": "Area past the last row and column"

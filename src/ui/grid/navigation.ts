@@ -62,6 +62,19 @@ export class Navigator {
     this.sayWhenHidden(tab);
   }
 
+  /** Select the whole of a column and bring it into view, the rows staying where they are. */
+  revealColumn(col: number): void {
+    const tab = this.core.state.activeTab;
+    if (!tab || tab.doc.rowCount === 0) {
+      return;
+    }
+    this.core.editing.commitEditor();
+    this.core.pointer.selectCols(tab, col, col);
+    const top = this.core.metrics.firstRowInView(tab);
+    this.scrollCellIntoView(tab, top, col);
+    this.sayWhenHidden(tab);
+  }
+
   /** Say so when the selected cell cannot be seen or typed into because a person hid its row or column. */
   sayWhenHidden(tab: Tab): void {
     const at = tab.selection;
@@ -425,15 +438,15 @@ export class Navigator {
 
   /**
    * Alt+Down is the keyboard's way to what the button of a cell does: it opens
-   * the column menu of a header-row filter cell, or the values its validation
-   * rule lists. True when it did.
+   * the column menu of a heading, or the values its validation rule lists. True
+   * when it did.
    */
   private openCellMenuFromKey(tab: Tab): boolean {
     if (!tab.selection) {
       return false;
     }
     const { row, col } = tab.selection;
-    if (!this.core.cells.isHeaderFilterCell(tab, row, col)) {
+    if (!this.core.cells.hasColumnMenu(tab, row, col)) {
       return this.core.ruleMarks.openList(tab);
     }
     this.core.cells.openColumnMenu(

@@ -3,8 +3,11 @@
  * The chrome a top- or bottom-docked side panel sits between and never
  * covers, measured live so the panels follow its actual height (#399/#541):
  * the menu bar and book tabs above, the worksheet tabs, status bar and, on a
- * phone, the action bar below (see `src/ui/dialogs/side-panel.ts`).
+ * phone, the action bar below (see `src/ui/dialogs/side-panel.ts`). And the
+ * edge of the app that gives way to the panels.
  */
+
+export type SidePanelPosition = 'top' | 'right' | 'bottom' | 'left';
 
 /**
  * The live height of the row under the sheet: the worksheet tabs and the
@@ -47,4 +50,53 @@ export function bottomChromeInset(): number {
 export function topChromeInset(): number {
   const content = document.getElementById('app-content');
   return content ? Math.max(0, content.getBoundingClientRect().top) : 0;
+}
+
+/**
+ * Reserves `size` pixels along `position`'s edge so the docked side panel
+ * shares the screen with the sheet as a genuine split view instead of
+ * floating over it and hiding whatever is underneath (#396). A left/right
+ * reservation pads `#app` itself (`box-sizing: border-box`, filling the
+ * viewport), narrowing the menu bar and status bar along with everything
+ * else. A top/bottom reservation instead pads `#app-content` — the flex
+ * column between the two tab strips (book tabs above, worksheet tabs below)
+ * — so a top dock lands below the book tab strip and a bottom dock lands
+ * above the worksheet tab strip, rather than covering either one
+ * (#399/#541). Given back by {@link releaseAppEdge} when the last side panel
+ * closes. A no-op outside a full app shell (e.g. a unit test that never
+ * mounts it).
+ */
+export function reserveAppEdge(position: SidePanelPosition, size: number): void {
+  const app = document.getElementById('app');
+  if (app) {
+    app.style.paddingLeft = position === 'left' ? `${size}px` : '';
+    app.style.paddingRight = position === 'right' ? `${size}px` : '';
+  }
+  const appContent = document.getElementById('app-content');
+  if (appContent) {
+    appContent.style.paddingTop = position === 'top' ? `${size}px` : '';
+    appContent.style.paddingBottom = position === 'bottom' ? `${size}px` : '';
+  }
+  // A worksheet strip standing beside the grid (View > Sheet Tabs on the
+  // Left) spans the same height as `#app-content`, so it takes the same
+  // inset through these properties (sheet-bar.css) instead of sliding under
+  // the panel.
+  app?.style.setProperty('--dock-inset-top', position === 'top' ? `${size}px` : '0px');
+  app?.style.setProperty('--dock-inset-bottom', position === 'bottom' ? `${size}px` : '0px');
+}
+
+/** Gives back what {@link reserveAppEdge} reserved. */
+export function releaseAppEdge(): void {
+  const app = document.getElementById('app');
+  if (app) {
+    app.style.paddingLeft = '';
+    app.style.paddingRight = '';
+  }
+  const appContent = document.getElementById('app-content');
+  if (appContent) {
+    appContent.style.paddingTop = '';
+    appContent.style.paddingBottom = '';
+  }
+  app?.style.removeProperty('--dock-inset-top');
+  app?.style.removeProperty('--dock-inset-bottom');
 }

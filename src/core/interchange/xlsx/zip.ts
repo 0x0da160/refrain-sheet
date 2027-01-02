@@ -36,7 +36,7 @@ const ZIP64_EXTRA_ID = 0x0001;
 export const U32_MAX = 0xffffffff;
 
 const METHOD_STORE = 0;
-const METHOD_DEFLATE = 8;
+export const METHOD_DEFLATE = 8;
 /** General purpose bit 0: the entry is encrypted. */
 const FLAG_ENCRYPTED = 0x1;
 /** General purpose bit 11: the name is UTF-8. */
@@ -118,17 +118,7 @@ export class ZipArchive {
       return { ok: false, error: 'too-large' };
     }
     this.inflated += entry.uncompressedSize;
-    if (entry.method === METHOD_DEFLATE && !entry.encrypted && entry.uncompressedSize >= PIECE) {
-      const payload = this.bytes.subarray(entry.dataOffset, entry.dataOffset + entry.compressedSize);
-      const read = inflateBlocks(payload, entry.uncompressedSize);
-      return read && read.blocks[read.blocks.length - 1].crc === entry.crc32
-        ? { ok: true, bytes: read.bytes, entry: { payload, blocks: read.blocks } }
-        : { ok: false, error: 'corrupt' };
-    }
-    const data = entry.encrypted ? null : this.decompress(entry);
-    return data && getRsfCodec().crc32(data) === entry.crc32
-      ? { ok: true, bytes: data }
-      : { ok: false, error: 'corrupt' };
+    return unpackEntry(this.bytes, entry);
   }
 
   /**
@@ -154,17 +144,31 @@ export class ZipArchive {
       crc32: entry.crc32,
     };
   }
+}
 
-  private decompress(entry: RawZipEntry): Uint8Array | null {
-    const payload = this.bytes.subarray(entry.dataOffset, entry.dataOffset + entry.compressedSize);
-    switch (entry.method) {
-      case METHOD_STORE:
-        return entry.compressedSize === entry.uncompressedSize ? payload.slice() : null;
-      case METHOD_DEFLATE:
-        return entry.uncompressedSize === 0 ? new Uint8Array(0) : inflateRaw(payload, entry.uncompressedSize);
-      default:
-        return null; // a method this reader does not implement
-    }
+/** What an entry of the archive `bytes` holds. The caller has looked at how much that is. */
+export function unpackEntry(bytes: Uint8Array, entry: RawZipEntry): ZipPart {
+  const payload = bytes.subarray(entry.dataOffset, entry.dataOffset + entry.compressedSize);
+  if (entry.method === METHOD_DEFLATE && !entry.encrypted && entry.uncompressedSize >= PIECE) {
+    const read = inflateBlocks(payload, entry.uncompressedSize);
+    return read && read.blocks[read.blocks.length - 1].crc === entry.crc32
+      ? { ok: true, bytes: read.bytes, entry: { payload, blocks: read.blocks } }
+      : { ok: false, error: 'corrupt' };
+  }
+  const data = entry.encrypted ? null : decompress(payload, entry);
+  return data && getRsfCodec().crc32(data) === entry.crc32
+    ? { ok: true, bytes: data }
+    : { ok: false, error: 'corrupt' };
+}
+
+function decompress(payload: Uint8Array, entry: RawZipEntry): Uint8Array | null {
+  switch (entry.method) {
+    case METHOD_STORE:
+      return entry.compressedSize === entry.uncompressedSize ? payload.slice() : null;
+    case METHOD_DEFLATE:
+      return entry.uncompressedSize === 0 ? new Uint8Array(0) : inflateRaw(payload, entry.uncompressedSize);
+    default:
+      return null; // a method this reader does not implement
   }
 }
 

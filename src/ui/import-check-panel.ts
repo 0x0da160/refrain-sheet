@@ -25,6 +25,7 @@ import {
   buildSidePanelChrome,
   hideDockedPanel,
   showDockedPanel,
+  uncoverSheet,
   type SidePanelChrome,
 } from './dialogs/side-panel';
 import type { ImportCheckStatus } from './dialogs/csv/changes';
@@ -76,7 +77,7 @@ interface ColumnChoice {
 }
 
 /**
- * Data > Validation > Check Import…: the open CSV file checked against a
+ * Data > Check Values > Check Import…: the open CSV file checked against a
  * check sheet (`src/core/csv/import-check.ts`), the rules another system
  * sets for the files it imports. A dockable side panel like Check
  * Characters, created once and opened and closed, closed only from its
@@ -523,6 +524,7 @@ export class ImportCheckPanel {
       label: t('panel.checkImport.jumpTo', { cell: ref, rule }),
       onOpen: (isPressed) => {
         if (this.state.activeTab?.doc === this.shown?.doc) {
+          uncoverSheet();
           this.grid.reveal(cell.row, cell.col);
           // What is typed next goes into the cell. After a key, the keyboard stays on the list instead.
           if (isPressed) {

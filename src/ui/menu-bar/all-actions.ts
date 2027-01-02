@@ -12,6 +12,7 @@
  * A native modal `<dialog>`: it keeps the keyboard inside and turns Escape
  * into Back, and into closing on the first page.
  */
+import { closeOnBackdrop } from '../dialog-backdrop';
 import { Check, ChevronLeft, ChevronRight, X, type IconNode } from 'lucide';
 import type { CommandId, Commands } from '../../app/commands';
 import { t } from '../../app/i18n';
@@ -151,6 +152,7 @@ export class AllActions {
     dialog.addEventListener('close', () => {
       if (this.dialog === dialog) this.close();
     });
+    closeOnBackdrop(dialog, this.body, () => this.close());
     document.body.append(dialog);
     this.dialog = dialog;
     if (document.activeElement instanceof HTMLElement) document.activeElement.blur();

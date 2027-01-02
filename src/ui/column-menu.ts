@@ -208,13 +208,16 @@ function footer(
     clearBtn.addEventListener('click', () => finish({ action: 'clearColumn' }));
     start.append(clearBtn);
   }
-  const reapplyBtn = textButton({
-    label: t('columnMenu.reapply'),
-    icon: ListRestart,
-    attrs: { 'data-tooltip': t('columnMenu.reapplyTitle') },
-  });
-  reapplyBtn.addEventListener('click', () => finish({ action: 'reapply' }));
-  foot.append(reapplyBtn, applyBtn);
+  if (input.hasFilter) {
+    const reapplyBtn = textButton({
+      label: t('columnMenu.reapply'),
+      icon: ListRestart,
+      attrs: { 'data-tooltip': t('columnMenu.reapplyTitle') },
+    });
+    reapplyBtn.addEventListener('click', () => finish({ action: 'reapply' }));
+    foot.append(reapplyBtn);
+  }
+  foot.append(applyBtn);
   return { foot, applyBtn };
 }
 

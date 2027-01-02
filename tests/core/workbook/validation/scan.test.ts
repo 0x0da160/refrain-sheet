@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** Data > Check Data…: every cell that breaks its rule, on a worksheet or across the workbook. */
+/** Data > Check Values > Check Cells…: every cell that breaks its rule, on a worksheet or across the workbook. */
 import { describe, expect, it } from 'vitest';
 import { RsfDocument } from '../../../../src/core/rsf/document';
 import type { CellValidation, ValidationRule } from '../../../../src/core/workbook/validation/rule';

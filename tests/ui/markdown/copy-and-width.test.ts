@@ -157,6 +157,30 @@ describe('Text Width…', () => {
     expect([getMarkdownTextWidth(), measureOf(view.element)]).toEqual(['standard', '44ic']);
   });
 
+  it('shows a handle only while the pointer is near it', () => {
+    const { view } = markdownSheet();
+    const pane = view.element.querySelector<HTMLElement>('.markdown-visual-pane')!;
+    const [left, right] = ['left', 'right'].map((side) =>
+      view.element.querySelector<HTMLElement>(`.md-width-edge.is-${side}`)!,
+    );
+    for (const [edge, x] of [
+      [left, 200],
+      [right, 800],
+    ] as const) {
+      edge.querySelector('.md-width-grip')!.getBoundingClientRect = () => new DOMRect(x, 300, 8, 48);
+    }
+    const shown = (x: number, y: number): boolean[] => {
+      pane.dispatchEvent(new MouseEvent('pointermove', { clientX: x, clientY: y, bubbles: true }));
+      return [left, right].map((edge) => edge.classList.contains('is-near'));
+    };
+    expect(shown(500, 320)).toEqual([false, false]);
+    expect(shown(780, 320)).toEqual([false, true]);
+    expect(shown(780, 600)).toEqual([false, false]);
+    expect(shown(230, 320)).toEqual([true, false]);
+    pane.dispatchEvent(new MouseEvent('pointerleave'));
+    expect(left.classList.contains('is-near')).toBe(false);
+  });
+
   it('is not offered on a phone, whose text fills the screen', () => {
     const matchMedia = vi.fn(() => ({
       matches: true,

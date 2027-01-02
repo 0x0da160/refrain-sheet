@@ -34,7 +34,8 @@ const sides = (grid: Grid, row: number): string[] =>
 describe('automatic alignment in a CSV', () => {
   it('puts numbers and dates on the right and text on the left', () => {
     const { grid, tab } = setup('Item,Qty,Due\napple,12,2026-12-08\npear,-3.5,soon\n');
-    expect(sides(grid, 0)).toEqual(['', '', '']);
+    // A header sits over the values it names.
+    expect(sides(grid, 0)).toEqual(['', 'right', '']);
     expect(sides(grid, 1)).toEqual(['', 'right', 'right']);
     expect(sides(grid, 2)).toEqual(['', 'right', '']);
     // Display only: nothing in the file is edited.

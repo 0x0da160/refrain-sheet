@@ -60,7 +60,9 @@ pointerType is 'mouse'"). Two different start rules apply, by design:
   primary pointer, `src/ui/grid/selection-grip.ts`; design system D-56). Where a
   mouse gets the square fill handle, a finger gets a round grip: dragging
   it moves that corner and keeps the opposite one, so a range grows or
-  shrinks without the press-and-hold, and no cell changes. Picking a range
+  shrinks without the press-and-hold, and no cell changes. What is drawn stays
+  in the room at the cell's edge, clear of a number's last digit; the area that
+  answers a finger is larger. Picking a range
   is needed far more often than filling, so filling moved one long press
   away: the cell menu's Fill submenu ends with Fill by Dragging, which puts
   the fill handle on the corner for one fill (`GridCore.fillArmed`). The
@@ -275,9 +277,11 @@ that changes layout without touching desktop-width behavior:
   desktop menu bar (logo, File/Edit/… and the action search) is hidden.
   Below the status bar sits the **action bar**
   (`src/ui/menu-bar/action-bar.ts`, `.action-bar`), five equal buttons with
-  an icon over a short name, in thumb reach: **Undo**, **Type** (opens the
+  an icon over a short name, in thumb reach: **Check** (File > Check
+  File…, design system D-111; Undo has its button in the toolbar at the top,
+  and keeps this place in the minimal edition), **Type** (opens the
   editor on the selected cell, or focuses a text sheet's editor), **Format**
-  and **Insert** (open All Actions at that menu), and **All Actions**. Undo
+  and **Insert** (open All Actions at that menu), and **All Actions**. Check
   and Type are disabled when they cannot run, and Format and Insert when no
   file is open (the home screen), so there only All Actions can be pressed.
   A press does not take focus
@@ -301,8 +305,8 @@ that changes layout without touching desktop-width behavior:
   iOS Safari had turned into taps on the wrong menu.
 - **Texts name the bar's buttons, not keys.** A phone has no Ctrl+Z or
   Ctrl+S, so a notification, dialog note or Help step that would tell the
-  reader to press one names the button instead: Undo in the bar at the
-  bottom, the toolbar's Save button, All Actions. These are the catalog's
+  reader to press one names the button instead: the toolbar's Undo and Save
+  buttons, All Actions. These are the catalog's
   `<key>.phone` variants, which `t()` reads at this width
   (`src/app/i18n.ts`; the rule is in `ui-writing-and-wording.md` §3.3).
 - **Bottom rows.** The app shell becomes a one-column grid at this width:
@@ -342,6 +346,9 @@ portrait) and (any-pointer: coarse)`, design system D-56) — there is
   in portrait phone layout, where the sheet fills the screen), that
   explicit choice is remembered for the rest of the session regardless of
   viewport or turn, exactly as on desktop.
+- **Panels step aside.** When a panel leads to a place in the sheet, it folds to
+  its title bar at the bottom (design system D-115), so the place is in view. A
+  press on the bar brings the panel back where it was.
 - Tap targets at this width: tabs, worksheet-strip tabs, menu items,
   dialog buttons, and the action bar all carry explicit minimum
   height/width floors, so padding never decides a target's size. The

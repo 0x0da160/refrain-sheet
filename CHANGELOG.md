@@ -64,6 +64,18 @@ really is internal, rather than inventing an entry to satisfy it.
   - ja: 比較した2つのファイルから、**「変更票を作る…」** で変更票を作れるようにしました。ほかのソフトで直したファイルでも作れます。結果を文章でコピーして、メールなどに貼り付けることもできます。文章にセルの値は入りません。
 - The status bar's **Contains unreadable characters** leads to the cells: each press goes to the next one.
   - ja: 状態バーの **「読み取れない文字を含みます」** から、その文字があるセルへ移動できるようにしました。押すたびに次のセルへ移ります。
+- **File > Check File…** lists in one place what is worth a look before a CSV, XLSX or RSF file goes to somebody else: changes not saved yet, unreadable and unusual characters, values other software changes (such as leading zeros), duplicate rows, uneven columns, formula errors, values that break a validation rule, hidden sheets, rows and columns, and comments. Choose an entry to go to its place. The file is not changed. The list is also behind **Check** in the status bar, on the home screen and at the bottom of a phone's screen.
+  - ja: **「ファイル > ファイルを検証…」** を追加しました。CSV・XLSX・RSFのファイルを人に渡す前に見ておきたいところを、1か所にまとめて表示します。保存していない変更、読み取れない文字や注意したい文字、先頭の0のようにほかのソフトで変わりやすい値、重複している行、列数のずれ、数式のエラー、入力規則を満たさない値、隠れたシート・行・列、コメントがわかります。選ぶと、その場所へ移動します。ファイルは変わりません。ステータスバーの **「検証」**、ホーム画面、スマートフォンの画面の下からも開けます。
+- **The header row of a CSV or TSV file looks like one.** It is bold, lines up with the values under it, and stays in place when you scroll. Point at a column name, or tap it on a phone, for a button to sort and filter by that column. Nothing of this is written to the file. Turn it off with **View > Grid Look > Pin and Highlight Header Row**.
+  - ja: **CSVやTSVの見出しの行が、見出しに見えるようになりました。** 太字で、下の値と位置がそろい、スクロールしても動きません。列の名前にポインターを合わせるか、スマートフォンでタップすると、その列で並べ替えや絞り込みができるボタンが出ます。ファイルには何も書き込みません。**「表示 > 表の見た目 > 見出し行を固定して強調」** でオフにできます。
+- **Data > Column List…** shows every column of a table with its name, the kind of its values, how many are blank or distinct, and the smallest and largest one. Type part of a name to find a column, and choose it to go there.
+  - ja: **「データ > 列の一覧…」** を追加しました。列ごとに、名前、値の種類、空のセルの数、値が何種類あるか、最小と最大の値を表示します。名前の一部を入力して列を探し、選ぶとその列へ移動できます。
+- **ZIP and gz files can be opened.** When a ZIP file holds several files, you pick one from a list or open all of them. Files in a ZIP can be compared with **Compare Two Files** too. The ZIP file itself never changes: saving makes a file of its own.
+  - ja: **ZIPファイルとgzファイルを開けるようにしました。** ZIPに複数のファイルが入っているときは、一覧から選ぶか、すべてを開きます。**「2つのファイルを比較」** でも、ZIPの中のファイルを選べます。ZIPファイル自体は変わりません。保存すると、別のファイルになります。
+- **Table View** in the status bar has the choices for how a table looks in one place, such as the header row, the row spacing, gridlines and wrapping. The space between the rows of a CSV file, **Narrow**, **Regular** or **Wide**, is new.
+  - ja: ステータスバーに **「表の見え方」** を追加しました。見出し行、行の間隔、目盛り線、折り返しなど、表の見た目をここでまとめて変えられます。CSVファイルの行の間隔を **「狭い」** **「標準」** **「広い」** から選べるのは、新しい機能です。
+- A sheet of an XLSX file has empty rows and columns around its values, so you can go on typing below or beside them. They are written to the file only once something is in them.
+  - ja: XLSXファイルのシートで、値のある範囲の下や右にも、続けて入力できるようにしました。空の行と列は、値を入れるまでファイルに書き込みません。
 
 ### Changed
 
@@ -71,6 +83,32 @@ really is internal, rather than inventing an entry to satisfy it.
   - ja: **「2つのファイルを比較」** で、違いの一覧を比較の横に表示するようにしました。違いは列ごとに並び、項目を選ぶと、その行だけを表示します。
 - Change records use a new version of their format, which also lists added rows. A record made earlier still opens in a browser and still checks files.
   - ja: 変更票の形式を新しい版にし、追加した行も載せるようにしました。以前に作った変更票も、これまでどおりブラウザで開いてファイルを照合できます。
+- **The home screen** has **Check File…** and **Compare Two Files…** beside **Open File…**, and **Settings** beside **Getting Started**. Point at one of the large buttons to see what it is for.
+  - ja: **ホーム画面** の「ファイルを開く…」と並べて、**「ファイルを検証…」** と **「2つのファイルを比較…」** を置きました。「はじめに」の右には **「設定」** があります。大きいボタンにポインターを合わせると、何をするボタンかがわかります。
+- **The colors around the table can be chosen:** **Paper**, the one so far, **Gray**, **Blue**, **Green** or **Rose**, in **Settings > General > Colors**. Each goes with the light, dark and hybrid themes. The area outside the table is less prominent, and text has more contrast.
+  - ja: **表のまわりの配色を選べるようにしました。** **「設定 > 一般 > 配色」** で、これまでの **「生成り」** のほか、**「グレー」** **「ブルー」** **「グリーン」** **「ローズ」** から選べます。ライト、ダーク、ハイブリッドのどのテーマとも組み合わせられます。表の外側は目立たなくし、文字をはっきりさせました。
+- **Dialogs can be resized from every corner and edge**, and close when you press outside them. If you changed something in the dialog, the app asks first.
+  - ja: **ダイアログの大きさを、すべての角と上下左右の端から変えられるようにしました。** 外側を押すと閉じます。ダイアログの中で何かを変えていたときは、閉じる前に確認します。
+- The list of recent files can be turned off in **Settings > Files**. **Clear List** asks before it clears the list.
+  - ja: 最近使ったファイルの一覧を、**「設定 > ファイル」** でオフにできるようにしました。**「一覧を消去」** は、消去する前に確認します。
+- **Save with Options…** shows the line ending the file has now beside **Keep current**.
+  - ja: **「オプションを指定して保存…」** の改行コードの **「元のまま」** に、今の改行コードを括弧書きで表示するようにしました。
+- Closing a file closes the panels opened for it. Panels of other files stay open.
+  - ja: ファイルを閉じると、そのファイルで開いたパネルも閉じるようにしました。ほかのファイルのパネルは開いたままです。
+- In the formatted view of a Markdown document, the handles that change the text width show only when the pointer is near them.
+  - ja: Markdownの見たまま表示で、本文の幅を変えるつまみを、ポインターが近付いたときだけ表示するようにしました。
+- The kinds of new files are together in **File > New**, with **Import JSON as Table…**. **Data > Validation** is now **Data > Check Values**, and **Check Data…** in it is now **Check Cells…** and lists formula errors too.
+  - ja: 新しいファイルの種類を **「ファイル > 新規作成」** にまとめ、**「JSONを表として読み込む…」** もここに移しました。「データ > 入力規則」は **「データ > 値を確かめる」** に、その中の「データのチェック…」は **「セルのチェック…」** に名前を変え、数式のエラーも表示するようにしました。
+- A CSV file whose rows have different numbers of values opens right away. What is uneven is listed under **Check File…**. An XLSX file with something the app cannot show opens right away too, and the message leads to the list.
+  - ja: 列数がそろっていないCSVファイルも、確認なしですぐに開くようにしました。そろっていない行は **「ファイルを検証…」** の一覧でわかります。このアプリで表示できないものを含むXLSXファイルもすぐに開き、メッセージから一覧を見られます。
+- On a phone, a panel makes room as soon as you go to a cell from it, so the cell is in view.
+  - ja: スマートフォンで、パネルからセルへ移動すると、パネルが小さくなり、そのセルが見えるようにしました。
+- The **+** below a table says **Add row**.
+  - ja: 表の下の **「+」** に、**「行を追加」** と表示するようにしました。
+- **Check Values Other Software Changes…** lists dates with their full year, such as 2026-11-01, apart from the other dates. They stay the same day in other software, and only how they are written changes.
+  - ja: **「ほかのソフトで変わる値…」** で、2026-11-01 のように年からそろった日付を、ほかの日付と分けて表示するようにしました。ほかのソフトで開いても同じ日付のままで、変わるのは書き方だけです。
+- On a touch screen, the round grip at the corner of the selection is smaller, so it no longer covers the end of a value. You can still drag it from just beside it.
+  - ja: タッチ操作の画面で、選択範囲の角にある丸いつまみを小さくし、値の終わりが隠れないようにしました。つまみの少し外側からでも、これまでどおりドラッグできます。
 
 ### Fixed
 
@@ -78,6 +116,8 @@ really is internal, rather than inventing an entry to satisfy it.
   - ja: 入力中の値が、メニュー・ツールバー・ショートカットキーでの保存に含まれるようにしました。
 - **Compare Two Files** no longer suggests leaving out a column that differs, and no longer says that all values are the same while a column is left out.
   - ja: **「2つのファイルを比較」** で、違いのある列を比較から外すように勧めないようにしました。外した列があるときに「値はすべて同じです」と表示することもなくしました。
+- In **Compare Two Files**, the heading of a column of numbers stands over its numbers, at the right. In the hybrid theme, the links between the rows are easy to read on the white table.
+  - ja: **「2つのファイルを比較」** で、数字の列の見出しを、数字と同じ右側にそろえました。ハイブリッドのテーマでは、行の間にあるリンクを、白い表の上でも読みやすい色にしました。
 
 ## [0.16.0] - 2026-12-31
 

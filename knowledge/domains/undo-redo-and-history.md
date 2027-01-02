@@ -105,7 +105,7 @@ What is not kept:
   the first save of a new JSON Lines file, and a version brought back from the
   version history.
 - Steps up to an insertion or deletion of rows or columns in a CSV file that
-  was new then (File > New CSV), which swaps the whole table.
+  was new then (File > New > CSV), which swaps the whole table.
 - Steps up to a change of the columns of a CSV file (Insert Columns, Delete
   Columns, Split Column…, Add Columns from Another CSV…), at the next save. The
   step keeps the whole document of before, which is right for the file only
@@ -144,7 +144,7 @@ one step:
   row. A CSV filter is view state outside history, so the filter before
   and after rides in the operation: Undo puts it back only when it is still
   the one the deletion left, and clears it otherwise, since its row
-  numbers no longer match. A file never saved yet (File > New CSV) still
+  numbers no longer match. A file never saved yet (File > New > CSV) still
   rebuilds the whole table in one `csvStructure` swap instead. See
   [csv-preservation-guarantee.md](csv-preservation-guarantee.md).
 

@@ -1,19 +1,24 @@
 // SPDX-License-Identifier: MIT
 /**
- * Data > Validation > Check Values Other Software Changes…: the values of a
+ * Data > Check Values > Check Values Other Software Changes…: the values of a
  * CSV file that a spreadsheet reads as something else than the text they are
  * when it opens the file, so that saving it there writes them differently.
  * Read-only: it never changes the document.
  *
- * Five kinds, each value counted under the first that fits:
+ * Six kinds, each value counted under the first that fits:
  *
  * - `leadingZero`: a number that starts with a zero (0123), which is lost.
  * - `longNumber`: a number of 12 digits or more, which is shown as 1.23E+11
  *   and written that way, or of more than 15, the rest of which become zeros.
  * - `exponent`: what reads as a number with an exponent (12E5).
- * - `date`: what reads as a date or a time (1-2, 3/4, MAR1, 2024年1月2日, 16:9).
+ * - `date`: what reads as a date or a time and may become another one than was
+ *   meant, or lose a part of it (1-2, 3/4, MAR1, 1/2/2024, 16:9).
  * - `sign`: what starts with = + - or @ and so reads as a formula, or loses
  *   its plus sign. A plain negative number is none of these.
+ * - `fullDate`: a day with its four-digit year first (2026-11-01, 2024年1月2日),
+ *   with hours and minutes at most. It is the same day everywhere; only how it
+ *   is written may change (2026/11/1). Nearly every table with dates has them,
+ *   so they are told apart from the values that are at risk.
  *
  * Quotation marks do not keep a value from it, so quoted values count too.
  * What nearly every table with numbers has is left out: 1.50, which becomes
@@ -22,15 +27,16 @@
 import type { PacedWork } from '../paced-work';
 import type { LosslessDocument } from './lossless-document';
 
-export type ValueChangeKind = 'leadingZero' | 'longNumber' | 'exponent' | 'date' | 'sign';
+export type ValueChangeKind = 'leadingZero' | 'longNumber' | 'exponent' | 'date' | 'sign' | 'fullDate';
 
-/** Every kind, in the order a value is classed. */
+/** Every kind, in the order they are listed: the one that does no harm last. */
 export const VALUE_CHANGE_KINDS: readonly ValueChangeKind[] = [
   'leadingZero',
   'longNumber',
   'exponent',
   'date',
   'sign',
+  'fullDate',
 ];
 
 /** The most cells that are listed at once. The counts cover every cell. */
@@ -62,6 +68,8 @@ const NAMED_MONTH = new RegExp(
 const JAPANESE_DATE =
   /^(?:(?:明治|大正|昭和|平成|令和|[MTSHR])?(?:\d{1,4}|元)年\d{1,2}月(?:\d{1,2}日)?|\d{1,2}月\d{1,2}日)$/i;
 const JAPANESE_TIME = /^\d{1,2}時\d{1,2}分(?:\d{1,2}秒)?$/;
+/** What is the same day, hour and minute wherever it is read. Seconds are not: a date with a time is written without them. */
+const FULL_DATE = /^\d{4}(?:([-/])\d{1,2}\1\d{1,2}|年\d{1,2}月\d{1,2}日)(?: \d{1,2}:\d{2})?$/;
 /** R5.1.2 and H30/4/1: a year of an era. */
 const ERA_DATE = /^[MTSHR]\d{1,2}([./-])(\d{1,2})\1(\d{1,2})$/i;
 
@@ -126,7 +134,7 @@ export function valueChangeOf(text: string): ValueChangeKind | null {
     return 'exponent';
   }
   if (isDateOrTime(value)) {
-    return 'date';
+    return FULL_DATE.test(value) ? 'fullDate' : 'date';
   }
   return /^[=+\-@]/.test(value) && !SIGNS.test(value) && !NEGATIVE.test(value) ? 'sign' : null;
 }

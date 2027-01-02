@@ -32,12 +32,15 @@ saved, and neither file changes. The minimal edition leaves it out.
 - **Two files dropped together.** While they are over the window it shows two
   places: a large one to compare them and a small one to open each. The place
   under the pointer decides (`DropOverlay`). One file dragged over an open one
-  can be opened or compared with it; three or more are opened. A browser that
+  can be opened or compared with it, and over the home screen opened or
+  [checked](checking-before-sending.md); three or more are opened. A browser that
   does not tell the number of files before the drop gets both places, and a
   single file dropped to be compared is opened with a note that two are needed.
-- **Data > Compare Two Files…**, also on the home screen: a file for each side,
-  open ones or files from the device. Two picked at once fill both sides. A
+- **Data > Compare Two Files…**, also a card of the home screen: a file for each
+  side, open ones or files from the device. Two picked at once fill both sides. A
   phone has no dragging of files, so this is the way there.
+- **From a ZIP or gz file.** One picked or dropped for a side gives the file in it,
+  or a list of its files to pick one from (`src/app/commands/packed-open.ts`).
 
 The earlier file goes on the left, as **Before**. What tells them apart, in
 this order: the number of a copy (`report (2)`), a date or number in the name,
@@ -154,7 +157,10 @@ list folded.
 A stretch of unchanged rows is folded, with three left around a change. Alt+↓
 and Alt+↑ go to the next and the previous change; rows added or removed
 together are one. The line under the table says the change in words, which a
-screen reader reads. A long value is shown from where it differs.
+screen reader reads. A long value is shown from where it differs. A heading
+stands at the right when most of its column's values are amounts, as they do.
+Rows and cards lie on the sheet's paper, which the hybrid theme keeps light, so
+what is in them takes the light look's colours (`src/styles/compare.css`).
 
 At a phone's width there is no room for two tables: it starts with a card for
 each changed row, before above after, with only the columns that changed. One

@@ -214,16 +214,16 @@ describe('StatusBar groups and Details (design system D-55)', () => {
         await Promise.resolve();
       };
       await rendered();
-      // Format, engine, figure, protection, zoom and Details (jsdom has no full screen).
-      expect(shown()).toBe(6);
+      // Format, engine, check, figure, protection, zoom and Details (jsdom has no full screen).
+      expect(shown()).toBe(7);
       expect(madeWay()).toEqual([]);
-      width = 260;
+      width = 310;
       await rendered();
       expect(madeWay()).toEqual(['status-zoom']);
       width = 160;
       await rendered();
-      // Then the file's items, from the right end: the engine before the format.
-      expect(madeWay()).toEqual(['bar-button', 'engine-tag', 'status-zoom']);
+      // Then the file's items, from the right end: the check, the engine, and the format last.
+      expect(madeWay()).toEqual(['bar-button', 'engine-tag', 'bar-button', 'status-zoom']);
       // The figure, protection and Details stay.
       expect(statusBar.element.querySelector('.status-figure')?.closest('.status-made-way')).toBeNull();
       statusBar.element.querySelector<HTMLButtonElement>('.status-more')!.click();
@@ -274,7 +274,7 @@ describe('StatusBar items, zoom, full screen and protection', () => {
     setStatusItemPlace('kind', 'hidden');
     statusBar.render();
     const documentGroup = statusBar.element.querySelector('.status-group-document')!;
-    expect(documentGroup.textContent).toMatch(/^Engine: (WASM|JS)$/);
+    expect(documentGroup.textContent).toMatch(/^Engine: (WASM|JS)Check$/);
     const more = statusBar.element.querySelector<HTMLButtonElement>('.status-more')!;
     // An icon alone, named for a screen reader and by its tooltip.
     expect(more.textContent).toBe('');
@@ -309,7 +309,7 @@ describe('StatusBar items, zoom, full screen and protection', () => {
     setStatusItemPlace('engine', 'bar');
     statusBar.render();
     const documentGroup = statusBar.element.querySelector('.status-group-document')!;
-    expect([...documentGroup.children].map((item) => item.textContent)).toEqual(['UTF-8 · LF']);
+    expect([...documentGroup.children].map((item) => item.textContent)).toEqual(['UTF-8 · LF', 'Check']);
     expect(documentGroup.querySelector('button.status-format')).toBeNull();
     statusBar.element.querySelector<HTMLButtonElement>('.status-more')!.click();
     const names = tableRows(document.querySelector('.status-details-popover')!).map(([name]) => name);
@@ -505,10 +505,10 @@ describe('StatusBar items, zoom, full screen and protection', () => {
     setStatusItemPlace('kind', 'bar');
     statusBar.render();
     const text = (): string => statusBar.element.querySelector('.status-group-document')!.textContent ?? '';
-    expect(text()).toBe('CSVUTF-8 · Comma · LF');
+    expect(text()).toBe('CSVUTF-8 · Comma · LFCheck');
     setStatusItemOrder(['format', ...STATUS_ITEMS.filter((id) => id !== 'format')]);
     statusBar.render();
-    expect(text()).toBe('UTF-8 · Comma · LFCSV');
+    expect(text()).toBe('UTF-8 · Comma · LFCSVCheck');
     resetStatusItems();
   });
 
@@ -535,6 +535,7 @@ describe('StatusBar items, zoom, full screen and protection', () => {
       'filter',
       'sort',
       'indentation',
+      'check',
       'selection',
     ]);
     expect(getStatusItemPlace('cell')).toBe('hidden');

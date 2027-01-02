@@ -28,6 +28,7 @@ import type { AppState, FormulaRefTarget, Tab } from '../../app/state';
 import type { Commands } from '../../app/commands';
 import { t } from '../../app/i18n';
 import type { CellRange } from '../../core/clipboard';
+import type { HeadingRow } from '../../core/csv/heading-row';
 import type { EditorDocument } from '../../core/editor-document';
 import type { FormulaRefRange } from '../../core/formula';
 import type { WrapMeasure } from '../../core/text-wrap';
@@ -108,6 +109,8 @@ export interface LayoutSignature {
   /** The groups drawn beside the rows and over the columns. */
   rowGroups: unknown;
   colGroups: unknown;
+  /** The row that looks like the heading of the columns, or -1. */
+  heading: number;
 }
 
 export class GridCore {
@@ -148,6 +151,7 @@ export class GridCore {
    */
   readonly addRowAnchor: HTMLElement;
   readonly addRowButton: HTMLButtonElement;
+  private readonly addRowLabel = el('span');
   readonly addColAnchor: HTMLElement;
   readonly addColButton: HTMLButtonElement;
 
@@ -160,6 +164,8 @@ export class GridCore {
   /** An editor closed since the cells were last drawn. */
   editorClosed = false;
   layout: LayoutSignature | null = null;
+  /** The row that looks like the heading of the columns, as it was last drawn. */
+  heading: HeadingRow | null = null;
   /** Offscreen measuring cell for font/chrome metrics (never shows content). */
   readonly measureCell: HTMLElement;
   /** Layout signature the off-screen wrap-measure pass is running for, if any. */
@@ -366,21 +372,16 @@ export class GridCore {
     this.stickyEl = el('div', { className: 'vgrid-sticky', attrs: { role: 'rowgroup' } });
     this.rowsLayer = el('div', { className: 'vgrid-rows' });
     this.emptyEl = el('div', { className: 'grid-empty' });
-    this.addRowButton = partButton(
-      'sheet-grid-add',
-      {
-        className: 'sheet-grid-add-row',
-        attrs: { 'aria-label': t('grid.addRow'), 'data-tooltip': t('grid.addRow') },
-      },
-      [createIcon(Plus, 'sheet-grid-add-icon', 14)],
-    );
+    this.addRowButton = partButton('sheet-grid-add', { className: 'sheet-grid-add-row' }, [
+      createIcon(Plus, 'sheet-grid-add-icon', 14),
+      this.addRowLabel,
+    ]);
     this.addRowButton.addEventListener('click', () => void this.addAndFollow('row'));
     this.addRowAnchor = el('div', { className: 'vgrid-add-row-anchor' }, [this.addRowButton]);
     this.addColButton = partButton(
       'sheet-grid-add',
       {
         className: 'sheet-grid-add-col',
-        attrs: { 'aria-label': t('grid.addColumn'), 'data-tooltip': t('grid.addColumn') },
       },
       [createIcon(Plus, 'sheet-grid-add-icon', 14)],
     );
@@ -531,16 +532,13 @@ export class GridCore {
     this.editing.wireSink(this.sink);
   }
 
-  /**
-   * Tear down this instance's own external resources: the resize observer
-   * and the `refIndicator` live region, which is appended directly to
-   * `document.body` rather than into `this.element`. The app's single
-   * long-lived `Grid` (constructed once by the app shell) never calls this — it
-   * lives for the whole session — but a second, short-lived instance (the
-   * read-only version-history preview, `src/ui/dialogs/version-preview.ts`)
-   * must call it on close so a series of opens doesn't accumulate observers
-   * and orphaned DOM nodes.
-   */
+  /** The names of the buttons that add a row and a column, in the language of now. */
+  nameAddButtons(): void {
+    this.addRowLabel.textContent = t('grid.addRow');
+    this.addColButton.setAttribute('aria-label', t('grid.addColumn'));
+    this.addColButton.dataset.tooltip = t('grid.addColumn');
+  }
+
   /**
    * The + under the last row (or right of the last column): add one, then
    * scroll by however much the grid grew, so the button stays under the
@@ -559,6 +557,16 @@ export class GridCore {
     }
   }
 
+  /**
+   * Tear down this instance's own external resources: the resize observer
+   * and the `refIndicator` live region, which is appended directly to
+   * `document.body` rather than into `this.element`. The app's single
+   * long-lived `Grid` (constructed once by the app shell) never calls this — it
+   * lives for the whole session — but a second, short-lived instance (the
+   * read-only version-history preview, `src/ui/dialogs/version-preview.ts`)
+   * must call it on close so a series of opens doesn't accumulate observers
+   * and orphaned DOM nodes.
+   */
   dispose(): void {
     this.resizeObserver?.disconnect();
     this.offKeyboardOpenChange();

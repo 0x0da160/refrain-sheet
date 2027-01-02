@@ -24,6 +24,7 @@ import {
   buildSidePanelChrome,
   hideDockedPanel,
   showDockedPanel,
+  uncoverSheet,
   type SidePanelChrome,
 } from './dialogs/side-panel';
 import { clearChildren, el } from './dom';
@@ -45,7 +46,7 @@ const number = (n: number): string => n.toLocaleString('en-US');
 const isLarge = (doc: LosslessDocument): boolean => doc.rowCount * doc.columnCount > LARGE_OP_CELLS;
 
 /**
- * Data > Validation > Check Values Other Software Changes…: the values of a
+ * Data > Check Values > Check Values Other Software Changes…: the values of a
  * CSV file that a spreadsheet would read as something else than the text they
  * are (`src/core/csv/value-changes.ts`), such as 0123 and 1-2. A side panel
  * like Check Characters: created once, opened and closed, closed only from
@@ -287,6 +288,7 @@ export class ValueChangePanel {
     if (this.state.activeTab?.doc !== doc) {
       return;
     }
+    uncoverSheet();
     this.grid.reveal(row, col);
     if (isPressed) {
       this.grid.focusGridSilently();

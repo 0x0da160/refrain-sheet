@@ -125,11 +125,15 @@ export class Commands {
   /** Set by the app shell so the selected objects can be saved as a picture drawn like the grid draws them. */
   objectImages: ObjectImagePort | null = null;
 
-  /** Set by the app shell so the menus can open the comments, Check Data, Check Characters and Check Import panels. */
+  /** Set by the app shell so the menus can open the panels that list what is in the file. */
   panelActions: {
+    /** Open Check File, which gathers what all the others find. */
+    openChecks: () => void;
+    /** Open Column List: every column of the table, what it is called and what is in it. */
+    openColumns: () => void;
     /** Open the cell comments panel (only its header × closes it). */
     openComments: () => void;
-    /** Open the Check Data panel (values that break a data-validation rule). */
+    /** Open the Check Cells panel (formula errors, and values that break a data-validation rule). */
     openValidationCheck: () => void;
     /** Open the Check Characters panel (characters a CSV file may not save or import cleanly). */
     openCharacterCheck: () => void;
@@ -382,6 +386,14 @@ export class Commands {
     return this.parts.fileIo.openDroppedFiles(fileList, handles);
   }
 
+  /** Open files as `open` does, then list what is worth a look in the one in front (Check File). */
+  async openToCheck(open: () => Promise<void>): Promise<void> {
+    await open();
+    if (this.isEnabled('file.check')) {
+      await this.run('file.check');
+    }
+  }
+
   /** The recently opened files (with the recent Drive files where Drive is available), for the home screen. */
   recentFiles(): Promise<RecentFileChoice[]> {
     return this.parts.fileIo.opening.recentChoices(this.driveAvailable());
@@ -460,7 +472,7 @@ export class Commands {
   }
 
   /**
-   * File > New CSV: create a blank, byte-preserving CSV document in a new
+   * File > New > CSV: create a blank, byte-preserving CSV document in a new
    * active tab (#396) — the CSV counterpart of `newDocument`'s blank RSF
    * spreadsheet.
    */

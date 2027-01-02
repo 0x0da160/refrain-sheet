@@ -10,6 +10,7 @@
  */
 import type { Tab } from '../../app/state';
 import { isTableAfterSave } from '../../app/state/after-save';
+import { shownHeading } from '../../app/state/heading-row';
 import { unseenCols } from '../../app/state/hidden-lines';
 import { mergesOf } from '../../app/state/merged-cells';
 import { showsTypeColors } from '../../app/state/view-layers';
@@ -23,6 +24,9 @@ import { drawnGroups } from './group-marks';
 import { TYPE_COLORS } from './type-marks';
 import type { RowHeightIndex } from '../../core/row-height-index';
 import type { GridCore, LayoutSignature, RenderWindow } from './core';
+
+/** The row that names the columns of a file without formats. */
+const HEADING = 'heading';
 
 export class GridRenderer {
   constructor(private readonly core: GridCore) {}
@@ -39,6 +43,7 @@ export class GridRenderer {
     this.core.addColAnchor.hidden = false;
     this.core.addRowAnchor.style.top = `${totalH}px`;
     this.core.addColAnchor.style.left = `${totalW}px`;
+    this.core.nameAddButtons();
     this.core.addRowButton.disabled = !this.core.commands.isEnabled('sheet.addRow');
     this.core.addColButton.disabled = !this.core.commands.isEnabled('sheet.addColumn');
   }
@@ -129,6 +134,7 @@ export class GridRenderer {
       merges: mergesOf(tab).ranges,
       rowGroups: drawnGroups(tab, 'row'),
       colGroups: drawnGroups(tab, 'col'),
+      heading: shownHeading(tab.doc)?.row ?? -1,
     };
   }
 
@@ -152,7 +158,8 @@ export class GridRenderer {
       a.hiddenCols === b.hiddenCols &&
       a.merges === b.merges &&
       a.rowGroups === b.rowGroups &&
-      a.colGroups === b.colGroups
+      a.colGroups === b.colGroups &&
+      a.heading === b.heading
     );
   }
 
@@ -448,6 +455,7 @@ export class GridRenderer {
   /** {@link render}, once it is sure that there is something to draw. */
   private draw(tab: Tab, resized: boolean): void {
     this.core.editorClosed = false;
+    this.core.heading = shownHeading(tab.doc);
     const idx = this.core.metrics.heightIndex(tab);
     // Conditional wrapping: measure the rows about to be shown so their heights
     // are exact *now* (immediate correctness for the visible region), recompute
@@ -616,6 +624,7 @@ export class GridRenderer {
           attrs: { role: 'row', 'data-row': String(row), 'aria-rowindex': String(slot + 2) },
         });
         const height = idx.heightOf(slot);
+        rowEl.classList.toggle(HEADING, row === this.core.heading?.row);
         this.markRowHeight(tab, rowEl, row, height);
         rowEl.style.width = `${totalW}px`;
         rowEl.style.height = `${height}px`;
@@ -647,6 +656,7 @@ export class GridRenderer {
         className: `vgrid-row ${slot % 2 === 1 ? 'alt' : ''}`,
         attrs: { role: 'row', 'data-row': String(row), 'aria-rowindex': String(slot + 2) },
       });
+      rowEl.classList.toggle(HEADING, row === this.core.heading?.row);
       this.markRowHeight(tab, rowEl, row, height);
       rowEl.style.top = `${idx.offsetOf(slot) - originY}px`;
       rowEl.style.height = `${height}px`;

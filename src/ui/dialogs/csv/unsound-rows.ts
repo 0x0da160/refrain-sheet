@@ -10,6 +10,7 @@ import type { Diagnostic } from '../../../core/csv/byte-csv-parser';
 import { VALIDATION_DISPLAY_LIMIT } from '../../../core/csv/validation';
 import { linkButton } from '../../components/button';
 import { el } from '../../dom';
+import { tFormattedParagraph } from '../../formatted-text';
 import { tooltipAttrs } from '../../tooltip';
 import { dialogButton, openDialog } from '../shared';
 
@@ -52,6 +53,22 @@ export function problemTable(problems: readonly Diagnostic[], goTo?: (row: numbe
   return more > 0
     ? [table, el('p', { className: 'dialog-note', text: t('dialog.validation.truncated', { n: more }) })]
     : [table];
+}
+
+/** What is wrong with the structure of a CSV file that is open. Gives the row to go to, counted from 0, or null. */
+export function showStructureProblems(name: string, problems: readonly Diagnostic[]): Promise<number | null> {
+  return openDialog<number | null>(
+    t('structureProblems.title'),
+    null,
+    (body, buttons, close) => {
+      body.append(
+        tFormattedParagraph('structureProblems.message', { name }),
+        ...problemTable(problems, (row) => close(row - 1)),
+      );
+      buttons.append(dialogButton(t('dialog.close'), true, true, () => close(null)));
+    },
+    'lg',
+  );
 }
 
 /** Why the columns of a CSV file cannot be changed: the rows in which it is not certain where a column begins. */

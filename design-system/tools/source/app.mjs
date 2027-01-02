@@ -25,6 +25,8 @@ export const canvas = {
   'canvas-header-selected-text': ['green.800', 'green.200', ''],
   'canvas-grid': ['paper.150', 'ink.750', 'Grid lines'],
   'canvas-grid-strong': ['paper.200', 'ink.650', 'Header edge lines, and the lines between headers'],
+  'canvas-heading-bg': ['paper.75', 'ink.800', 'The row of a file that names its columns (D-110)'],
+  'canvas-heading-rule': ['ink.300', 'ink.350', 'The line under that row'],
   'canvas-outside': ['paper.100', 'ink.950', 'Area past the last row and column'],
   'canvas-frozen-divider': ['ink.300', 'ink.350', 'Line after frozen rows/columns'],
   'canvas-text': ['ink.900', 'paper.50', 'Cell text in the default style'],
@@ -114,6 +116,21 @@ export const surfaces = {
     { ref: 'ink.900', alpha: 0.28 },
     { ref: 'ink.1000', alpha: 0.55 },
   ],
+};
+
+/* ---------------------------------------------------------------------------
+   The colours a person can choose in Settings (D-116). Each keeps the lightness
+   of every step of `paper` and `ink`, so what can be read on one can be read on
+   all, and changes their hue: [chroma of the lightest paper, hue] and [chroma
+   of the inks, hue]. Accents, marks and states are the same in all of them.
+   `paper`, the default, is the two ramps as they are in foundations.mjs.
+   ------------------------------------------------------------------------- */
+export const palettes = {
+  paper: null,
+  gray: { paper: [0.002, 250], ink: [0.004, 256] },
+  blue: { paper: [0.008, 250], ink: [0.032, 255] },
+  green: { paper: [0.009, 150], ink: [0.019, 160] },
+  rose: { paper: [0.008, 15], ink: [0.019, 10] },
 };
 
 /* ---------------------------------------------------------------------------
@@ -340,6 +357,9 @@ export const contrastPairs = [
   ['canvas-text-muted', 'canvas-bg', 4.5, 'Muted text in the canvas'],
   ['canvas-header-text', 'canvas-header-bg', 4.5, 'Row/column header label'],
   ['canvas-header-selected-text', 'canvas-header-selected-bg', 4.5, 'Selected header label'],
+  ['canvas-text', 'canvas-heading-bg', 4.5, 'The name of a column'],
+  ['canvas-header-text', 'canvas-heading-bg', 4.5, 'The mark of a column beside its name'],
+  ['canvas-heading-rule', 'canvas-bg', 3, 'The line under the names of the columns'],
   ['canvas-error-text', 'canvas-bg', 4.5, 'Formula error value'],
   ['canvas-formula-text', 'canvas-bg', 4.5, 'Computed value'],
   ['canvas-formula-text', 'canvas-range-fill', 4.5, 'Computed value inside a selection'],

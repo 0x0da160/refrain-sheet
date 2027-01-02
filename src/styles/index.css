@@ -16,6 +16,7 @@
 @import '../../design-system/foundations/css/foundations.css';
 @import '../../design-system/app/css/app-tokens.css';
 @import '../../design-system/app/css/app-surfaces.css';
+@import '../../design-system/app/css/app-colors.css';
 @import './sheet-fonts.css';
 @import '../../design-system/app/css/components.css';
 

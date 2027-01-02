@@ -9,7 +9,7 @@ import {
 } from '../../core/interchange/xlsx/encrypted/file';
 import { importXlsx, type XlsxImportError } from '../../core/interchange/xlsx/import';
 import type { XlsxFileOnlyKind, XlsxLoss } from '../../core/interchange/xlsx/losses';
-import type { RsfDocument } from '../../core/rsf/document';
+import { NEW_DOC_COLS, NEW_DOC_ROWS, type RsfDocument } from '../../core/rsf/document';
 import type { OpenedFile } from '../file-access';
 import { getLocale, t } from '../i18n';
 import { sheetFontNamed } from '../sheet-font';
@@ -95,10 +95,28 @@ const showXlsxInvalid = (ui: OpeningPort, name: string, error: keyof typeof REAS
     t('dialog.xlsxInvalid.message', { name, reason: t(REASONS[error]) }),
   );
 
-/** The workbook `file` holds, or null when it cannot be read (the reason is shown). */
+/** The most cells a worksheet is made larger to. Beside a longer table, blank ones would take more memory than they are worth. */
+const MAX_ROOMY_CELLS = 500_000;
+
+/** Make every worksheet at least as large as a new one, so that there is room to write in under and beside its cells. */
+function giveRoom(doc: RsfDocument): void {
+  for (const sheet of doc.sheets) {
+    const rows = Math.max(NEW_DOC_ROWS, sheet.rowCount);
+    const cols = Math.max(NEW_DOC_COLS, sheet.columnCount);
+    if (sheet.kind === 'grid' && rows * cols <= MAX_ROOMY_CELLS) {
+      sheet.ensureSize(rows, cols);
+    }
+  }
+}
+
+/**
+ * The workbook `file` holds, or null when it cannot be read (the reason is shown). One that is shown to be
+ * worked on `hasRoom` past the cells of the file; one that is only read is as large as the file says.
+ */
 export async function readXlsxFile(
   ui: OpeningPort,
   file: Pick<OpenedFile, 'name' | 'bytes'>,
+  hasRoom = false,
 ): Promise<ReadXlsx | null> {
   const { name } = file;
   const opened = await unlocked(ui, file);
@@ -113,6 +131,9 @@ export async function readXlsxFile(
     async () => {
       await initCsvEngine(); // reading DEFLATE-compressed ZIP entries needs the WASM codec
       const result = await importXlsx(bytes, name, getLocale());
+      if (result.ok && hasRoom) {
+        giveRoom(result.doc);
+      }
       return result.ok
         ? { ...result, original: editableXlsx(bytes, result, xlsxShown(result.doc, null)) }
         : result;
@@ -135,12 +156,12 @@ export async function readXlsxFile(
  * (the reason is shown). The tab keeps the file's handle and name, and a
  * save writes the changed cells into that file (see `XlsxSaving`). A file
  * that cannot be changed that way becomes a new `.rsf` tab with no file
- * behind it. What the workbook could not take over from the file is listed
- * once it is open.
+ * behind it, and what it could not take over is listed once it is open. Where
+ * the file keeps it, a notice offers that list instead.
  */
 export async function showXlsx(core: FileIoCommands, file: OpenedFile): Promise<Tab | null> {
   const { ui, opening } = core;
-  const read = await readXlsxFile(ui, file);
+  const read = await readXlsxFile(ui, file, true);
   if (!read) {
     return null;
   }
@@ -163,15 +184,26 @@ export async function showXlsx(core: FileIoCommands, file: OpenedFile): Promise<
       ...fromFile(file),
     }),
   });
+  const missed = original ? losses : [...losses, ...fileOnly];
+  const report = importLossReport(file.name, missed, original !== null);
   const opened = hasPassword ? 'notify.xlsxOpenedWithPassword' : 'notify.xlsxOpened';
-  ui.notify(t(original ? opened : 'notify.xlsxImported', { name }), 'info');
+  const isPlain = missed.length === 0 || hasPassword || !original;
+  if (isPlain) {
+    ui.notify(t(original ? opened : 'notify.xlsxImported', { name }), 'info');
+  }
   await opening.autoFitOnOpen(tab);
   if (tab.xlsx) {
     tab.xlsx.original = shownAs(tab.xlsx.original, xlsxShown(doc, tab)); // no change of the user's so far
   }
-  const missed = original ? losses : [...losses, ...fileOnly];
-  if (missed.length > 0) {
-    await ui.showLossReport(importLossReport(file.name, missed, original !== null));
+  if (missed.length > 0 && !original) {
+    await ui.showLossReport(report);
+  } else if (missed.length > 0) {
+    // What a file keeps does not have to be read before the work on it; Check File… has the list too.
+    ui.offer(t('notify.xlsxMissed', { name }), {
+      label: t('notify.xlsxMissed.show'),
+      run: () => void ui.showLossReport(report),
+      applies: () => core.state.tabs.includes(tab),
+    });
   }
   return tab;
 }

@@ -9,7 +9,7 @@
 // Colour references are 'hue.step' strings into `palette`; translucent
 // values are { ref, alpha }. Rationale: design-system/docs/decisions.md.
 
-export const VERSION = '4.11.0';
+export const VERSION = '5.0.0';
 export const RELEASED = '2027-01-02';
 
 /* ---------------------------------------------------------------------------

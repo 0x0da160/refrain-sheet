@@ -152,12 +152,13 @@ export async function readFileObject(
  * files open (then re-save as `.rsf`). `.jsonl` and `.ndjson` open as a table,
  * as `.csv` and `.tsv` do. `.xlsx` imports as a new `.rsf` tab;
  * Markdown, JSON, YAML and text files, and those of code, settings and logs,
- * open in their editors (see `FileOpening.openFile`).
+ * open in their editors (see `FileOpening.openFile`). A `.zip` or `.gz` file
+ * opens as the files in it (see `filesToOpen`).
  */
 function openableAccept(): string {
   return isMinimalEdition()
     ? '.csv,.tsv,.txt,text/csv,text/tab-separated-values,text/plain'
-    : `.csv,.tsv,.txt,.jsonl,.ndjson,.rsf,.rcsv,.xlsx,.json,.md,.markdown,.yaml,.yml,${CODE_EXTENSIONS.join(',')},text/csv,text/tab-separated-values,text/plain,text/markdown,application/json,application/jsonl,application/x-ndjson,application/yaml,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet`;
+    : `.csv,.tsv,.txt,.jsonl,.ndjson,.rsf,.rcsv,.xlsx,.json,.md,.markdown,.yaml,.yml,.zip,.gz,${CODE_EXTENSIONS.join(',')},text/csv,text/tab-separated-values,text/plain,text/markdown,application/json,application/jsonl,application/x-ndjson,application/yaml,application/zip,application/gzip,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet`;
 }
 
 /**

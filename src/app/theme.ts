@@ -32,6 +32,31 @@ export const DEFAULT_THEME: ThemeChoice = 'hybrid';
 
 const STORAGE_KEY = 'refrain-csv-html.theme';
 
+/** The colours of the app's own surfaces, in any theme (design system D-116). `paper` is the tokens as they are. */
+export type ColorsChoice = 'paper' | 'gray' | 'blue' | 'green' | 'rose';
+
+/** All of them, in menu order; the first is the default. */
+export const COLORS: readonly ColorsChoice[] = ['paper', 'gray', 'blue', 'green', 'rose'];
+
+const COLORS_KEY = 'refrain-csv-html.colors';
+
+/** The stored choice of colours, or the default. */
+export function getColors(): ColorsChoice {
+  const stored = safeStorageGet(COLORS_KEY);
+  return COLORS.find((id) => id === stored) ?? COLORS[0];
+}
+
+/** Put `choice` on the document root, where app-colors.css reads it. */
+export function markColors(choice: ColorsChoice): void {
+  globalThis.document?.documentElement.setAttribute('data-colors', choice);
+}
+
+/** Keep and show `choice`. */
+export function setColors(choice: ColorsChoice): void {
+  safeStorageSet(COLORS_KEY, choice);
+  markColors(choice);
+}
+
 /** The i18n label key for a theme choice (localized in en/ja catalogs). */
 export function themeLabelKey(id: ThemeChoice): string {
   return `theme.${id}`;

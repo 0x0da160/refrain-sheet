@@ -214,13 +214,11 @@ describe('phone variants', () => {
     expect(t('notify.cleanedUp', { n: 3 })).toBe('3 セルを変更しました。Ctrl+Z でまとめて元に戻せます。');
     atPhoneWidth(true);
     expect(t('notify.cleanedUp', { n: 3 })).toBe(
-      '3 セルを変更しました。下のバーの「元に戻す」でまとめて元に戻せます。',
+      '3 セルを変更しました。ツールバーの「元に戻す」でまとめて元に戻せます。',
     );
     expect(markedTemplate('dialog.sort.note')).toBe(CATALOGS.ja['dialog.sort.note.phone']);
     expect(t('menu.file')).toBe('ファイル');
     setLocale('en');
-    expect(t('cleanUp.undoNote')).toBe(
-      'You can undo all of the changes at once with Undo in the bar at the bottom.',
-    );
+    expect(t('cleanUp.undoNote')).toBe('You can undo all of the changes at once with Undo in the toolbar.');
   });
 });

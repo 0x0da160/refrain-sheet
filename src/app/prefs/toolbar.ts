@@ -55,8 +55,9 @@ const DEFAULT_ITEMS: Record<DocumentScene, readonly CommandId[]> = {
     'format.numberFormat',
     'sheet.sort',
     'sheet.filter',
+    'file.check',
   ],
-  csv: [...SAVE_AND_UNDO, ...CLIPBOARD, 'sheet.sort', 'sheet.filter', 'search.find'],
+  csv: [...SAVE_AND_UNDO, ...CLIPBOARD, 'sheet.sort', 'sheet.filter', 'search.find', 'file.check'],
   markdown: [
     ...SAVE_AND_UNDO,
     'markdown.blockKind',

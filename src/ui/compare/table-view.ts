@@ -58,6 +58,8 @@ export class TableView implements CompareBody {
   private readonly numberWidth: number;
   /** The widest a column gets, in em. */
   private readonly widest: number;
+  /** The columns most of whose values are amounts: their headings stand over them, at the right. */
+  private readonly amounts = new Set<ComparedColumn>();
   private readonly track = el('div', { className: 'compare-track' });
   private readonly layer = el('div', { className: 'compare-layer' });
   private head: HTMLElement | null = null;
@@ -106,6 +108,8 @@ export class TableView implements CompareBody {
     const { session } = this.context;
     const both = this.layout === 'one';
     const widths = this.columns.map((column) => textWidth(columnTitle(column)));
+    /** How many more of a column's values are amounts than are not. */
+    const more = this.columns.map(() => 0);
     let measured = 0;
     for (const row of this.rows) {
       if (typeof row !== 'number') continue;
@@ -119,8 +123,11 @@ export class TableView implements CompareBody {
           ? textWidth(shownValue(left)) + textWidth(shownValue(right)) + ARROW_WIDTH
           : Math.max(textWidth(left), textWidth(right));
         widths[i] = Math.max(widths[i], needs);
+        const value = right || left;
+        if (value !== '') more[i] += isAmount(value) ? 1 : -1;
       });
     }
+    this.columns.forEach((column, i) => more[i] > 0 && this.amounts.add(column));
     return widths.map((width) => Math.min(this.widest, Math.max(4, width) + 1.4));
   }
 
@@ -142,6 +149,7 @@ export class TableView implements CompareBody {
             ? former
             : t('compare.columnRenamed', { name: title, former });
       cell.classList.toggle('key', this.table.keys.includes(column));
+      cell.classList.toggle('number', this.amounts.has(column));
       cell.classList.toggle('in-focus', this.context.session.focus?.column === column);
       cell.classList.toggle('skipped', column.skipped);
       return cell;

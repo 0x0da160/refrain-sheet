@@ -218,7 +218,7 @@ export const I18N = {
     'use.c5t': '原因の調査',
     'use.c5h': '取り込めないCSVの、どこが悪いのか分からない',
     'use.c5p':
-      '閉じていない引用符や、列数の合わない行を、行と列の位置つきで確かめられます。①や㈱などの機種依存文字や、ゼロ幅スペースのような見えない文字があるセルも、一覧にできます。',
+      '「ファイル > ファイルを検証」で、文字化け、重複している行、列数の合わない行、先頭の0のように変わりやすい値を、1か所にまとめて表示します。選ぶと、その場所に移動します。閉じていない引用符も、行と列の位置つきでわかります。①や㈱などの機種依存文字や、ゼロ幅スペースのような見えない文字があるセルも、一覧にできます。',
     'use.c6t': '毎月の作業',
     'use.c6h': '毎月ダウンロードするCSVを、毎回同じ手順で直している',
     'use.c6p':
@@ -243,7 +243,7 @@ export const I18N = {
       'パソコンのChromeかEdgeでWebアプリをインストールすると、CSVファイルを右クリックから開けます。既定のアプリにすれば、ダブルクリックでも開きます。',
     'mobile.p1h': 'スマートフォンでは画面の下に操作',
     'mobile.p1p':
-      '元に戻す・入力・書式・挿入・すべての操作が、画面の下に並びます。入力中の文字はキーボードのすぐ上に表示します。',
+      '入力・書式・挿入・すべての操作などのボタンが、画面の下に並びます。入力中の文字はキーボードのすぐ上に表示します。',
     'mobile.p3h': '指で選んで、長押しでメニュー',
     'mobile.p3p':
       '選んだ範囲の角にある丸いつまみをドラッグすると、範囲を広げたり狭めたりできます。長押しすると、右クリックと同じメニューが開きます。',
@@ -351,7 +351,7 @@ export const I18N = {
       '残ります。保存するときに書き換えるのは、変更したところと、それを使う数式の結果だけです。ピボットテーブルやマクロ、グラフの影のように、このアプリで編集できないものもファイルに残ります。マクロは読み込まないので、実行されることはありません。XLSXファイルに保存できない変更があるときは、保存する前に一覧でお知らせします。その変更も残したいときは、新しいRSFファイルとして保存できます。',
     'faq.q26': 'JSONファイルを表として開けますか？',
     'faq.a26':
-      '開けます。表のまま編集して同じファイルに保存するときは、JSONファイルを開き、「書式 > JSON・YAML > 表として編集」を選びます。保存では、編集した値だけを書き換えます。元のファイルを変えずに新しいRSFスプレッドシートを作るときは、「データ > JSONを表として読み込む…」を選びます。どちらも、1行分のデータを { } に書き、それを [ ] の中に並べたJSONファイルが対象で、キーの名前が1行目の見出しになります。読み込めない形とその直し方は、「ヘルプ > 表として読み込めるJSON」で確かめられます。',
+      '開けます。表のまま編集して同じファイルに保存するときは、JSONファイルを開き、「書式 > JSON・YAML > 表として編集」を選びます。保存では、編集した値だけを書き換えます。元のファイルを変えずに新しいRSFスプレッドシートを作るときは、「ファイル > 新規作成 > JSONを表として読み込む…」を選びます。どちらも、1行分のデータを { } に書き、それを [ ] の中に並べたJSONファイルが対象で、キーの名前が1行目の見出しになります。読み込めない形とその直し方は、「ヘルプ > 表として読み込めるJSON」で確かめられます。',
     'faq.q27': 'テキストやプログラムのファイルも編集できますか？',
     'faq.a27':
       'できます。Markdown、JSON、YAML、テキストに加えて、SQL、Python、JavaScript、HTML、PowerShell、VBA、INI、ログなどのファイルを開き、同じファイルに保存できます。行番号と、言語ごとの色が付きます。文字コードと改行コードは開いたときのままで、保存で書き換えるのは直した行だけです。プログラムを実行する機能はありません。',
@@ -384,7 +384,7 @@ export const I18N = {
       'この紹介ページ（refrain-sheet.com）のみ、訪問数を把握するためにGoogle Analyticsを使う場合があります。読み込まれるのは、ページ下部の同意バナーで「同意する」を選んだ場合のみで、フッターの「Cookie設定」からいつでも選び直せます。CSVを編集するアプリ本体（app.refrain-sheet.com）はこの紹介ページとは別に配信されており、アクセス解析は含まれません。',
     'faq.q13': '英語の画面やダークテーマはありますか？',
     'faq.a13':
-      'あります。画面の言語は日本語と英語を切り替えられ、テーマはシステムの設定に合わせるほか、ライトやダークを選べます。表示の設定を変えても、ファイルの中身は変わりません。',
+      'あります。画面の言語は日本語と英語を切り替えられ、テーマはシステムの設定に合わせるほか、ライトやダークを選べます。画面の配色も、生成り、グレー、ブルー、グリーン、ローズから選べます。表示の設定を変えても、ファイルの中身は変わりません。',
     'faq.q14': 'スマートフォンやタブレットでも使えますか？',
     'faq.a14':
       'ブラウザで開けば使えます。ホーム画面に追加して、アプリのように開くこともできます。スマートフォンでは、よく使う操作が画面の下に並び、セルに入力するときは、入力中の文字がキーボードのすぐ上に出ます。タッチで操作する端末では、ボタンを指で押しやすい大きさで表示し、長押しで右クリックと同じメニューが開きます。',
@@ -396,7 +396,7 @@ export const I18N = {
       'はい。ステータスバーの「詳細」にある編集済みセルの数を押すと、直したセルの一覧が開き、セルごとに変更前と変更後の値を確かめられます。文字コード、改行コード、編集していないセルのバイト列が変わらないことも示します。「一覧をCSVで書き出す」で、この一覧をUTF-8のCSVファイルとして保存でき、確認する人に渡せます。元のファイルは変更しません。',
     'faq.q22': '機種依存文字や見えない文字が入っていないか確かめられますか？',
     'faq.a22':
-      'はい。CSVファイルなら「データ > 入力規則 > 文字のチェック」で確かめられます。①・㈱・髙のような機種依存文字（Shift_JIS / CP932の拡張部分にある文字）、ゼロ幅スペースや制御文字のような見えない文字、半角カナ、保存する文字コードで表せない文字があるセルを一覧にし、選ぶとそのセルに移動します。ファイルは読むだけで変更しないので、保護された状態のままでも使えます。',
+      'はい。CSVファイルなら「データ > 値を確かめる > 文字のチェック」で確かめられます。①・㈱・髙のような機種依存文字（Shift_JIS / CP932の拡張部分にある文字）、ゼロ幅スペースや制御文字のような見えない文字、半角カナ、保存する文字コードで表せない文字があるセルを一覧にし、選ぶとそのセルに移動します。ファイルは読むだけで変更しないので、保護された状態のままでも使えます。',
     'faq.q23': 'Google アナリティクス 4（GA4）からダウンロードしたCSVを開けますか？',
     'faq.a23':
       '開けます。GA4のレポートのように、表の上に # で始まる注記行（レポート名や期間など）があるCSVも、警告を出さずに開きます。表の上の帯の「注記行を削除」を押すと、注記行を1回の操作で削除でき、Ctrl+Z で元に戻せます。保存すると、表の行は元のファイルのバイト列のまま書き出します。毎月同じ作業をするなら、注記行の削除と値の整え方を手順として保存しておけます。',
@@ -895,7 +895,7 @@ export const I18N = {
     'use.c5t': 'Troubleshooting',
     'use.c5h': 'A CSV will not import and you can’t tell why',
     'use.c5p':
-      'See unclosed quotes and rows with the wrong number of columns, each with its position. Cells with platform-dependent characters such as ① and ㈱, or invisible ones such as zero-width spaces, can be listed too.',
+      'File > Check File lists garbled text, duplicate rows, rows with the wrong number of columns and values that change easily, such as leading zeros, in one place. Choose one to go there. Unclosed quotes are shown with their position too. Cells with platform-dependent characters such as ① and ㈱, or invisible ones such as zero-width spaces, can be listed too.',
     'use.c6t': 'Monthly reports',
     'use.c6h': 'You fix the same monthly CSV download the same way every time',
     'use.c6p':
@@ -920,7 +920,7 @@ export const I18N = {
       'Install the web app from Chrome or Edge on a computer, and open a CSV file from its right-click menu, or with a double-click once Refrain Sheet is the default app.',
     'mobile.p1h': 'On a phone, commands at the bottom',
     'mobile.p1p':
-      'Undo, Type, Format, Insert and All Actions sit at the bottom of the screen, and what you type shows right above the keyboard.',
+      'The buttons for Type, Format, Insert, All Actions and more sit at the bottom of the screen, and what you type shows right above the keyboard.',
     'mobile.p3h': 'Drag to select, hold for the menu',
     'mobile.p3p':
       'Drag the round grip at the corner of the selection to make it bigger or smaller. Press and hold to open the menu that a right-click opens.',
@@ -1029,7 +1029,7 @@ export const I18N = {
       'Yes. Saving rewrites only what you changed and the results of the formulas that use it. What the app cannot edit, such as pivot tables, macros or the shadow of a chart, stays in the file. Macros are never loaded, so they never run. Changes an XLSX file cannot hold are listed before you save; to keep those too, save everything as a new RSF file.',
     'faq.q26': 'Can it open a JSON file as a table?',
     'faq.a26':
-      'Yes. To edit it as a table and save to the same file, open the JSON file and choose Format > JSON and YAML > Edit as Table; saving rewrites only the values you edited. To make a new RSF spreadsheet and leave the file as it is, choose Data > Import JSON as Table…. Either way the file must be a list in [ ] with the data of each row in { }, and the names of the keys become the headings in row 1. Help > JSON That Opens as a Table shows which shapes do not work and how to fix them.',
+      'Yes. To edit it as a table and save to the same file, open the JSON file and choose Format > JSON and YAML > Edit as Table; saving rewrites only the values you edited. To make a new RSF spreadsheet and leave the file as it is, choose File > New > Import JSON as Table…. Either way the file must be a list in [ ] with the data of each row in { }, and the names of the keys become the headings in row 1. Help > JSON That Opens as a Table shows which shapes do not work and how to fix them.',
     'faq.q27': 'Can I edit text and code files?',
     'faq.a27':
       'Yes. Open Markdown, JSON, YAML and plain text, as well as SQL, Python, JavaScript, HTML, PowerShell, VBA, INI, log and other files, and save to the same file. They have line numbers and their language’s colors. The encoding and line endings stay as they were, and saving rewrites only the lines you edited. It does not run programs.',
@@ -1062,7 +1062,7 @@ export const I18N = {
       'Only this introduction page (refrain-sheet.com) may use Google Analytics, to measure visits. It loads only if you choose "Accept" in the consent banner at the bottom of the page, and you can change that choice anytime from "Cookie settings" in the footer. The app itself (app.refrain-sheet.com), where you edit CSVs, is served separately and contains no analytics.',
     'faq.q13': 'Is there an English interface or a dark theme?',
     'faq.a13':
-      'Yes. The interface switches between Japanese and English, and the theme can follow your system setting or be set to light or dark. Display settings never change the contents of your files.',
+      'Yes. The interface switches between Japanese and English, and the theme can follow your system setting or be set to light or dark. You can also choose the colors around the table: Paper, Gray, Blue, Green or Rose. Display settings never change the contents of your files.',
     'faq.q14': 'Can I use it on a phone or tablet?',
     'faq.a14':
       'Yes, in the browser. You can also add the web app to your home screen and open it like an app. On a phone, the everyday commands sit at the bottom of the screen, and what you type into a cell shows right above the keyboard. On a touch screen, buttons are sized for a finger, and pressing and holding opens the menu a right-click opens.',
@@ -1074,7 +1074,7 @@ export const I18N = {
       'Yes. The count of edited cells, under Details in the status bar, opens a list of every cell you edited with its value before and after, and shows that the encoding, the line endings and the bytes of every cell you did not edit stay as they are. Export List as CSV writes the list to a UTF-8 CSV file you can give to whoever checks the changes. The edited file itself is not changed.',
     'faq.q22': 'Can I check a CSV for platform-dependent or invisible characters?',
     'faq.a22':
-      'Yes. In a CSV file, Data > Validation > Check Characters lists the cells that hold platform-dependent characters such as ①, ㈱ and 髙 (the vendor extensions of Shift_JIS / CP932), invisible characters such as zero-width spaces and control characters, half-width katakana, and characters the encoding you save in cannot represent. Choosing an entry goes to the cell. It only reads the file, so it works on a protected file too.',
+      'Yes. In a CSV file, Data > Check Values > Check Characters lists the cells that hold platform-dependent characters such as ①, ㈱ and 髙 (the vendor extensions of Shift_JIS / CP932), invisible characters such as zero-width spaces and control characters, half-width katakana, and characters the encoding you save in cannot represent. Choosing an entry goes to the cell. It only reads the file, so it works on a protected file too.',
     'faq.q23': 'Can it open a CSV downloaded from Google Analytics 4 (GA4)?',
     'faq.a23':
       "Yes. A CSV file with # notes above its table, such as the report name and date range in a GA4 download, opens without a warning. Remove Notes, on the bar above the table, deletes those rows in one step that Ctrl+Z undoes, and saving writes the table's rows exactly as they were in the file. If you do this every month, save the notes removal and your clean-up as steps.",

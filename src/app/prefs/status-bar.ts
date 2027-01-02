@@ -16,7 +16,7 @@ const AGGREGATE_KEY = 'refrain-csv-html.statusAggregate';
 /**
  * The status bar items whose place can be chosen, in their default order.
  * The bar draws them in its three groups (design system D-55): the file
- * (from `kind` to `engine`), then the selection (`selection`, `cell`).
+ * (from `kind` to `check`), then the selection (`selection`, `cell`).
  */
 export const STATUS_ITEMS = [
   'kind',
@@ -29,6 +29,7 @@ export const STATUS_ITEMS = [
   'edits',
   'size',
   'engine',
+  'check',
   'selection',
   'cell',
 ] as const;
@@ -44,7 +45,8 @@ export const STATUS_ITEM_PLACES: readonly StatusItemPlace[] = ['bar', 'details',
  * Where each item shows until it is moved (design system D-55, D-98): the
  * file's format, the filter and sort, and the selection's figure in the bar;
  * the counts, size and engine behind Details, and the file's kind, which its
- * tab says already. The selected cell is in the name box.
+ * tab says already. The selected cell is in the name box. `check` opens
+ * Check File (D-111), which leads to all the rest.
  */
 const DEFAULT_PLACE: Readonly<Record<StatusItemId, StatusItemPlace>> = {
   kind: 'details',
@@ -57,6 +59,7 @@ const DEFAULT_PLACE: Readonly<Record<StatusItemId, StatusItemPlace>> = {
   edits: 'details',
   size: 'details',
   engine: 'details',
+  check: 'bar',
   selection: 'bar',
   cell: 'hidden',
 };

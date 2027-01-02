@@ -14,6 +14,7 @@ import { callout } from '../callout';
 import { disclosure } from '../components/disclosure';
 import { el } from '../dom';
 import { tFormatted } from '../formatted-text';
+import { lineEndingLabel, textLineEndingLabel } from '../status-bar/format';
 import { changeList, saveEffectList } from './csv/changes';
 import { formField, formSection } from './form-layout';
 import { dialogButton, helpDetails, openDialog } from './shared';
@@ -60,6 +61,11 @@ export function chooseSaveOptions(tab: Tab, downloadNote: string | null): Promis
     };
 
     const keep = t('dialog.saveOptions.keep');
+    const lineEndingNow = tab.textFile
+      ? textLineEndingLabel(tab.textFile)
+      : doc
+        ? lineEndingLabel(doc, false)
+        : '';
     const encoding = makeSelect(t('dialog.saveOptions.encoding'), [
       { value: 'keep', label: withNote(keep, t(`encoding.${file.encoding}`)) },
       ...WRITTEN_ENCODING_IDS.map((id) => ({ value: id, label: t(`encoding.${id}`) })),
@@ -73,7 +79,7 @@ export function chooseSaveOptions(tab: Tab, downloadNote: string | null): Promis
       { value: 'remove', label: t('dialog.saveOptions.bom.remove') },
     ]);
     const lineEnding = makeSelect(t('dialog.saveOptions.lineEnding'), [
-      { value: 'keep', label: keep },
+      { value: 'keep', label: withNote(keep, lineEndingNow) },
       { value: 'crlf', label: 'CRLF (\\r\\n)' },
       { value: 'lf', label: 'LF (\\n)' },
       { value: 'cr', label: 'CR (\\r)' },

@@ -91,6 +91,20 @@ describe('side by side', () => {
     expect(rows[4].querySelector('.void')).not.toBeNull();
   });
 
+  it('sets the headings of amounts at the right, over their values', async () => {
+    const { element } = await setup();
+    const head = element.querySelector('.compare-row.head .compare-cells')!;
+    const atRight = [...head.querySelectorAll('.compare-cell')].map((cell) => [
+      cell.textContent,
+      cell.classList.contains('number'),
+    ]);
+    expect(atRight).toEqual([
+      ['id', false],
+      ['name', false],
+      ['count', true],
+    ]);
+  });
+
   it('goes from change to change with the buttons and the keys', async () => {
     const { element, status } = await setup();
     element.querySelector<HTMLElement>('#compare-next')!.click();

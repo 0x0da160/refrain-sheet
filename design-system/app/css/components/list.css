@@ -69,7 +69,8 @@
 /* ---------- What was found (D-107; src/ui/components/finding-row.ts) ----------
    One thing a check or a comparison found: its sign, what it is about, how
    much, and under that what is so about it. Pressed, only its places are
-   shown, and what to do about it stands under it. */
+   shown, and what to do about it stands under it. One that leads somewhere
+   else has an arrow at its end (D-111). */
 .finding {
   display: flex;
   flex-wrap: wrap;
@@ -97,6 +98,11 @@ button.finding-row {
   cursor: pointer;
 }
 
+/* An icon stands on the line of the name, as a letter does. */
+.finding-row-sign > .ui-icon {
+  vertical-align: -0.2em;
+}
+
 .finding-row-name {
   grid-column: 2;
   font-weight: var(--weight-bold);
@@ -110,11 +116,23 @@ button.finding-row {
 }
 
 .finding-row-detail {
-  grid-column: 2 / -1;
+  grid-column: 2 / 4;
   color: var(--fg-muted);
   font-size: var(--text-caption);
   line-height: var(--leading-body);
   overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+.finding-row:has(> .finding-row-end) {
+  grid-template-columns: 1.8em minmax(0, 1fr) auto 1em;
+}
+
+.finding-row-end {
+  grid-row: 1;
+  grid-column: 4;
+  align-self: center;
+  color: var(--fg-muted);
 }
 
 .finding:has(> .finding-row[aria-pressed='true']) {

@@ -1,7 +1,7 @@
 ---
 type: ui-concept
 title: Task measurements
-description: The twelve representative tasks the UI plan measures and the three of handing over a CSV file, how `npm run ui:tasks` counts their steps, the menus and panels opened on the way and the time spent with a side panel open, the keystroke-level model behind the time estimate, and the values before the overhaul, after Phase 2 and after Phase 3, the twelve at phone and tablet sizes in Phase 4, and the three before and after they were joined into one flow (2026-12). Time-sensitive — measure again before relying on the numbers.
+description: The twelve representative tasks the UI plan measures and the five of handing over a CSV file, how `npm run ui:tasks` counts their steps, the menus and panels opened on the way and the time spent with a side panel open, the keystroke-level model behind the time estimate, and the values before the overhaul, after Phase 2 and after Phase 3, the twelve at phone and tablet sizes in Phase 4, three of handing over before and after they were joined into one flow (2026-12), and all seventeen before and after the heading row and Check File (2027-01). Time-sensitive — measure again before relying on the numbers.
 sources:
   - resource: ../../scripts/ui-check/tasks.mjs
   - resource: ../../scripts/ui-check/tasks-list.mjs
@@ -18,7 +18,7 @@ generated:
 # Task measurements
 
 The UI plan judges each phase by whether everyday work got easier, not by
-impressions. `npm run ui:tasks` performs twelve representative tasks, and three
+impressions. `npm run ui:tasks` performs twelve representative tasks, and five
 of handing over a CSV file, in the built app and reports, for each one, how many
 steps a person takes, how many menus and panels they open on the way, about how
 long a practised person needs, and how fast the app answers each step. Its
@@ -37,8 +37,8 @@ from the screen or from the saved file. A fast wrong path never counts.
 | Task                     | What it does                                                                       | Check                                           |
 | ------------------------ | ---------------------------------------------------------------------------------- | ----------------------------------------------- |
 | `open-edit-save`         | File > Open, pick a CSV, change one cell, start editing, save                      | the saved bytes equal the original but one      |
-| `sort-descending`        | turn on the header filter buttons, sort a column descending                        | the column reads largest first                  |
-| `filter-by-value`        | header filter buttons, keep only one value, apply                                  | only that value is left                         |
+| `sort-descending`        | the button of a column's heading, sort descending                                  | the column reads largest first                  |
+| `filter-by-value`        | the button of a column's heading, keep only one value, apply                       | only that value is left                         |
 | `sum-row`                | type `=SUM(E2:E7)` under a column                                                  | the total                                       |
 | `long-formula`           | type a 36-character `IF` formula, then select it again                             | the result and the formula bar                  |
 | `color-and-borders`      | fill colour and all borders from the toolbar                                       | the fill                                        |
@@ -50,6 +50,8 @@ from the screen or from the saved file. A fast wrong path never counts.
 | `phone-edit-save`        | `open-edit-save` at 390×844 with touch, menus behind the button                    | as `open-edit-save`                             |
 | `check-fix-save`         | open a CSV, check it against a check sheet, fix the value that breaks a rule, save | as `open-edit-save`                             |
 | `review-hand-over`       | see the changes and that the file keeps the rules, save it with a change record    | the record was saved and has the check's result |
+| `check-before-sending`   | Check File on the home screen, pick a CSV                                          | the panel counts what is in the file            |
+| `compare-hand-over`      | Compare Two Files on the home screen, pick both, make a change record              | the record was saved and names the second file  |
 | `save-elsewhere`         | save under another name after the file could not be overwritten                    | the new file has the edited content             |
 
 When the UI changes, the task's `run` in `scripts/ui-check/tasks-list.mjs` is
@@ -317,3 +319,47 @@ What changed, and what did not:
 
 The numbers say that the way got shorter, not that people who hand over CSV
 files want it. That has not been asked yet.
+
+## The heading row and Check File, 2027-01
+
+Measured on 2027-01-02, in Japanese and on 2 cores, before and after phase 7 of
+the [next-generation concept](../../docs/next-generation-concept.md): the heading
+row with its buttons (design system D-110), Check File (D-111) and the
+home screen by jobs (D-112). "Before" is `main` at 3dd263de.
+
+Two tasks are new, and were also done on the build before, by the shortest way it
+showed. `check-before-sending` is given a file with two characters of one platform,
+sixteen values that other software changes, and a row that is there twice. Before,
+that took Check Characters, Check Values Other Software Changes, Start Editing and
+Remove Duplicate Rows, one after the other. `compare-hand-over` began in the Data
+menu.
+
+| Task                   | Steps, before | After | Surfaces, before | After | Estimate, before (s) | After (s) | Panel open, before (s) | After (s) |
+| ---------------------- | ------------: | ----: | ---------------: | ----: | -------------------: | --------: | ---------------------: | --------: |
+| `sort-descending`      |             4 |     2 |                2 |     1 |                 10.6 |       5.3 |                      0 |         0 |
+| `filter-by-value`      |             6 |     4 |                2 |     1 |                 15.9 |      10.6 |                      0 |         0 |
+| `check-before-sending` |            12 |     2 |                6 |     1 |                 31.8 |       5.3 |                   18.6 |         0 |
+| `compare-hand-over`    |             9 |     8 |                4 |     3 |                 23.9 |      21.2 |                      0 |         0 |
+
+What changed, and what did not:
+
+- Sorting and filtering by value now open one surface each, which is the target the
+  UI plan set for them before the overhaul.
+- `check-before-sending` ends with its panel open, since the list is what was asked
+  for. What the steps do not show: before, the person had to know the names of the
+  three tools. Now the panel names what it found.
+- `compare-hand-over` saves only the press that opened the Data menu. Most of its
+  steps are choices that have to be made: the two files and what to save.
+- The other thirteen take the same steps, surfaces and time as before.
+- On a phone (`--size phone`) all seventeen can be done: `sort-descending` in 3
+  steps (4 before), `filter-by-value` in 5 (6), `check-before-sending` in 2 and
+  `compare-hand-over` in 9 (10). One press more than on a desktop selects the
+  heading first. Before, `check-fix-save` stopped there: the panel covered Save, so
+  it had to be closed first. Now it folds once it has led to the cell.
+- On a tablet (`--size tablet`) all seventeen can be done as well, in the phone's
+  steps or fewer.
+- On a desktop and a tablet every step answers within the plan's 200 ms; the slowest
+  took 134 ms. On the phone three steps took up to 328 ms, each the press on a
+  command right after All Actions slid to another page, as in Phase 4.
+
+As before, the numbers say that the way got shorter, not that people want it.

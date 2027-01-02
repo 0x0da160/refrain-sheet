@@ -101,6 +101,7 @@ describe('the column menu command', () => {
       values: ['brown', 'red', 'yellow'],
       selected: null,
       hasColumnFilter: false,
+      hasFilter: true,
       sorted: null,
     });
   });
@@ -208,6 +209,7 @@ describe('the column menu popover', () => {
     selected: null,
     hasConditions: false,
     hasColumnFilter: false,
+    hasFilter: true,
     sorted: null,
     ...overrides,
   });

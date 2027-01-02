@@ -177,9 +177,9 @@
     gap: var(--space-2);
   }
 
-  /* Zoom and full screen stay in the View menu (a phone also zooms with two
-     fingers). What else does not fit makes way to Details. */
-  .status-bar :is(.status-zoom, .status-fullscreen) {
+  /* Zoom, how the table looks and full screen stay in the View menu (a phone
+     also zooms with two fingers). What else does not fit makes way to Details. */
+  .status-bar :is(.status-zoom, .status-view-options, .status-fullscreen) {
     display: none;
   }
 

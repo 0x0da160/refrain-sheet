@@ -197,6 +197,41 @@ describe('dialog/popover drag-to-move and drag-to-resize', () => {
       expect(button.getAttribute('aria-label')).toBe(t('dialog.maximize'));
     });
 
+    it.each([
+      ['se', { width: '500px', height: '250px', left: '300px', top: '200px' }],
+      ['e', { width: '500px', height: '150px', left: '300px', top: '200px' }],
+      ['s', { width: '400px', height: '250px', left: '300px', top: '200px' }],
+      // Away from these sides is smaller than it opened, so the dialog keeps its own size.
+      ['nw', { width: '400px', height: '150px', left: '300px', top: '200px' }],
+    ] as const)('is resized from its %s side', (side, expected) => {
+      void openDialog<null>('A form', null, (body) => body.append('text'));
+      const dialog = document.querySelector('dialog')!;
+      stubRect(dialog, { left: 300, top: 200, width: 400, height: 150 });
+      const grip = dialog.querySelector(`[data-side="${side}"]`)!;
+      grip.dispatchEvent(pointerEvent('pointerdown', { clientX: 500, clientY: 300 }));
+      grip.dispatchEvent(pointerEvent('pointermove', { clientX: 600, clientY: 400 }));
+      grip.dispatchEvent(pointerEvent('pointerup', { clientX: 600, clientY: 400 }));
+      const { width, height, left, top } = dialog.style;
+      expect({ width, height, left, top }).toEqual(expected);
+    });
+
+    it('grows to the left and up from its top left corner, which the other corner does not follow', () => {
+      void openDialog<null>('A form', null, (body) => body.append('text'));
+      const dialog = document.querySelector('dialog')!;
+      stubRect(dialog, { left: 300, top: 200, width: 400, height: 150 });
+      const grip = dialog.querySelector('[data-side="nw"]')!;
+      grip.dispatchEvent(pointerEvent('pointerdown', { clientX: 300, clientY: 200 }));
+      grip.dispatchEvent(pointerEvent('pointermove', { clientX: 250, clientY: 170 }));
+      const { width, height, left, top } = dialog.style;
+      expect({ width, height, left, top }).toEqual({
+        width: '450px',
+        height: '180px',
+        left: '250px',
+        top: '170px',
+      });
+      expect(dialog.querySelectorAll('.dialog-resize-handle')).toHaveLength(8);
+    });
+
     it('does not start a drag from the button in its title bar', () => {
       void openDialog<null>('A form', null, (body) => body.append('text'));
       const dialog = document.querySelector('dialog')!;
@@ -213,6 +248,70 @@ describe('dialog/popover drag-to-move and drag-to-resize', () => {
       expect(dialog.querySelector('.dialog-maximize')).toBeNull();
       dialog.querySelector<HTMLButtonElement>('.dialog-buttons button')!.click();
       await promise;
+    });
+  });
+
+  describe('a press on the page behind a dialog', () => {
+    /** A dialog with one field, and a press of `down` released at `up`. */
+    function open() {
+      const settled = vi.fn();
+      void openDialog<string | null>('A form', null, (body) => {
+        const field = document.createElement('input');
+        field.value = 'before';
+        body.append(field);
+      }).then(settled);
+      const dialog = document.querySelector('dialog')!;
+      stubRect(dialog, { left: 300, top: 200, width: 400, height: 150 });
+      const press = (down: [number, number], up = down): void => {
+        dialog.dispatchEvent(pointerEvent('pointerdown', { clientX: down[0], clientY: down[1] }));
+        dialog.dispatchEvent(pointerEvent('click', { clientX: up[0], clientY: up[1] }));
+      };
+      const type = (value: string): void => {
+        const field = dialog.querySelector('input')!;
+        field.value = value;
+        field.dispatchEvent(new Event('input', { bubbles: true }));
+      };
+      return { settled, dialog, press, type };
+    }
+    const OUTSIDE: [number, number] = [20, 20];
+    const INSIDE: [number, number] = [400, 250];
+
+    it('closes it, unless the press started or ended inside', async () => {
+      const { settled, press } = open();
+      press(INSIDE);
+      press(INSIDE, OUTSIDE);
+      press(OUTSIDE, INSIDE);
+      await Promise.resolve();
+      expect(settled).not.toHaveBeenCalled();
+      press(OUTSIDE);
+      await vi.waitFor(() => expect(settled).toHaveBeenCalledWith(null));
+      expect(document.querySelector('dialog')).toBeNull();
+    });
+
+    it('asks first when something in it was changed', async () => {
+      const { settled, dialog, press, type } = open();
+      type('after');
+      const answer = async (key: string): Promise<void> => {
+        press(OUTSIDE);
+        const question = [...document.querySelectorAll('dialog')].pop()!;
+        expect(question).not.toBe(dialog);
+        expect(question.textContent).toContain(t('dialog.discardInput.title'));
+        [...question.querySelectorAll('button')].find((b) => b.textContent === t(key))!.click();
+        await vi.waitFor(() => expect(question.isConnected).toBe(false));
+      };
+      await answer('dialog.discardInput.cancel');
+      expect(settled).not.toHaveBeenCalled();
+      expect(dialog.querySelector('input')!.value).toBe('after');
+      await answer('dialog.discardInput.ok');
+      await vi.waitFor(() => expect(settled).toHaveBeenCalledWith(null));
+    });
+
+    it('closes at once when what was typed is taken back', async () => {
+      const { settled, press, type } = open();
+      type('after');
+      type('before');
+      press(OUTSIDE);
+      await vi.waitFor(() => expect(settled).toHaveBeenCalledWith(null));
     });
   });
 

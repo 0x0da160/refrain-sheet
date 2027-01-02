@@ -67,11 +67,11 @@ does, and the app says what a conversion leaves out.
   written (`src/app/commands/save-as-rsf.ts`, which an `.xlsx` file uses as well).
   A tab has one file, on this device or on Google Drive: the last one it was
   saved to (`src/app/commands/save-result.ts`).
-  **File > New TSV, JSONL or Text File** (and the start screen) opens the same editor with
+  **File > New** (and the start screen) opens the same editor with
   no file behind it: its first Save opens the browser's Save dialog, where the
   file is named, and the tab keeps the file picked so later saves overwrite
   it. A browser without the File System Access API downloads it instead.
-  **File > New CSV**, **New TSV** and **New JSONL** work the same way for a blank
+  **CSV**, **TSV** and **JSONL** in it work the same way for a blank
   table. A new JSONL file is written as lines on its first save, by the rules
   of [Export as JSONL](#json-lines), and not before it has a row with values:
   a file without a line could not hold the keys. **Help ▸ Open a
@@ -97,7 +97,7 @@ does, and the app says what a conversion leaves out.
   (the app's icon) opens nothing. The offline `file://` build cannot be
   installed and has none of this (`npm run check:dist` asserts it).
 - **JSON as a table** (`src/core/interchange/json-import.ts`):
-  **Data > Import JSON as Table…** accepts a `.json`
+  **File > New > Import JSON as Table…** accepts a `.json`
   file containing a top-level array of flat (non-nested) objects — the keys
   in row 1, then one array element per row, columns as the union of every
   object's keys in first-seen order. JSON export reads its field names from
@@ -141,8 +141,10 @@ ordinary to the TypeScript reader; without WebAssembly that one reads all.
 
 - **Nothing changes silently.** What the model cannot hold
   (macros, a filter's unknown condition, a link that leads nowhere, …) is counted by kind with its first place
-  (`xlsx/losses.ts`) and listed in a dialog after the file opens. A new gap
-  gets a kind there and a line in both locale files, never a silent skip.
+  (`xlsx/losses.ts`). The file opens at once, a message says that not all of it
+  can be shown, and **Show List** in it opens the list, which Check File
+  leads to as well. A new gap gets a kind there and a line in both
+  locale files, never a silent skip.
 - **A formula never shows another result than the file did.** The file stores
   each formula's last result. After the load, `xlsx/result-check.ts` computes
   every formula from the stored results of the others and compares. One that
@@ -180,6 +182,12 @@ ordinary to the TypeScript reader; without WebAssembly that one reads all.
   the stored result of a `SUBTOTAL` counts the rows the file shows.
 - **Looks are not repeated** when they equal the app's defaults, so an
   ordinary file does not fill the workbook with styles.
+- **There is room to go on typing.** A file says how far its values reach, often
+  a few rows. A sheet that is opened to be worked on gets empty cells up to the
+  size of a new one, 100 rows by 26 columns, unless that makes more than 500,000
+  cells (`giveRoom` in `src/app/commands/xlsx-open.ts`). Empty cells are not
+  written, so they change nothing in the file. A file that is only compared stays
+  as large as it says.
 
 XLSX import is strictly bounded against decompression bombs and oversized
 grids; see

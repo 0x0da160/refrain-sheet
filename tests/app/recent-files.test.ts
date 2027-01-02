@@ -7,6 +7,7 @@
  * browser grants read permission; a file that has gone missing is dropped.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { setRecentFilesKept } from '../../src/app/prefs/recent-files';
 import { AppState } from '../../src/app/state';
 import { Commands, type UiPort } from '../../src/app/commands';
 import {
@@ -232,5 +233,23 @@ describe('recent files list shared by several windows', () => {
     });
     await recordRecentFile(fakeHandle('a.csv', ''), 'a.csv', 1);
     expect((await listRecentFiles()).map((e) => e.name)).toEqual(['a.csv']);
+  });
+});
+
+describe('with the list turned off in Settings', () => {
+  it('records nothing, and keeps what it had for when it is turned on again', async () => {
+    setRecentFilesStore(new MemoryRecentFilesStore());
+    await recordRecentFile(fakeHandle('before.csv', 'a'), 'before.csv');
+    setRecentFilesKept(false);
+    try {
+      await recordRecentFile(fakeHandle('while-off.csv', 'a'), 'while-off.csv');
+      const commands = new Commands(new AppState(), stubUi(), document);
+      expect(await commands.recentFiles()).toEqual([]);
+      expect(commands.isEnabled('file.openRecent')).toBe(false);
+      expect(commands.disabledReason('file.openRecent')).not.toBeNull();
+    } finally {
+      setRecentFilesKept(true);
+    }
+    expect((await listRecentFiles()).map((entry) => entry.name)).toEqual(['before.csv']);
   });
 });

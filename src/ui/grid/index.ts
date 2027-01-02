@@ -242,6 +242,11 @@ export class Grid {
     return this.core.navigation.reveal(row, col);
   }
 
+  /** Select a whole column and bring it into view, the rows staying where they are (used by the column list). */
+  revealColumn(col: number): void {
+    return this.core.navigation.revealColumn(col);
+  }
+
   /** Scroll so an object of `height` sheet pixels placed on this cell is in view (see the navigation). */
   scrollObjectIntoView(tab: Tab, row: number, col: number, height: number): void {
     return this.core.navigation.scrollObjectIntoView(tab, row, col, height);

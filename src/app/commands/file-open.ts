@@ -20,6 +20,7 @@ import {
 } from '../../core/interchange/text-file';
 import {
   isJsonlName,
+  kindOfName,
   sniffContentKind,
   sniffWorkbookKind,
   tableFileBaseName,
@@ -30,7 +31,7 @@ import { isValidSheetName } from '../../core/formula';
 import type { LosslessDocument } from '../../core/csv/lossless-document';
 import { memoryToOpen } from '../../core/csv/memory-use';
 import { MAX_WORKSHEETS, RsfDocument, RSF_EXTENSION, RSF_LEGACY_EXTENSION } from '../../core/rsf/document';
-import { validateDocument } from '../../core/csv/validation';
+import { isReadingUncertain, validateDocument } from '../../core/csv/validation';
 import { parseJsonWorkbook, type JsonImportError } from '../../core/interchange/json-import';
 import type { Tab } from '../state';
 import { defaultSheetName } from '../state/defaults';
@@ -44,12 +45,11 @@ import {
   recordRecentFile,
   removeRecentFile,
 } from '../recent-files';
+import { getRecentFilesKept } from '../prefs/recent-files';
 import { clearRecentDriveFiles, listRecentDriveFiles } from '../recent-drive-files';
 import { getLocale, t } from '../i18n';
 import { getAutoFitOnOpen, getMaxFileSize } from '../settings';
 import {
-  CSV_EXTENSION,
-  TSV_EXTENSION,
   XLSX_EXTENSION,
   fromFile,
   isGridSurface,
@@ -61,6 +61,7 @@ import { mayOpenCsv } from './csv/large-open';
 import { readCsvFile } from './csv/read-file';
 import { loadRecords } from './jsonl-open';
 import { betweenSaves } from './one-save';
+import { filesToOpen } from './packed-open';
 import { csvRows, sheetNameBase } from './tab-as-sheet';
 import { showXlsx } from './xlsx-open';
 import { showRsfInvalid, unlockEncryptedRsf, type LoadedRsf } from './rsf-io';
@@ -80,21 +81,6 @@ interface LoadedDocument {
   textFile: TextFileFormat | null;
   /** The keys of an encrypted `.rsf` file, so its saves stay encrypted; null otherwise. */
   encryption: RsfEncryptionSession | null;
-}
-
-/**
- * The kind a file opens as from its name alone, or null when the name does not
- * say (then its content, or the user, decides; see `FileOpening.choiceFor`).
- */
-export function kindOfName(name: string): Exclude<OpenAsKind, 'jsonTable'> | null {
-  const lower = name.toLowerCase();
-  if (lower.endsWith(RSF_EXTENSION) || lower.endsWith(RSF_LEGACY_EXTENSION)) {
-    return 'rsf';
-  }
-  if (lower.endsWith(CSV_EXTENSION) || lower.endsWith(TSV_EXTENSION)) {
-    return 'csv';
-  }
-  return isJsonlName(name) ? 'jsonl' : textFileKindOf(name);
 }
 
 /** Opens a Drive file from File > Open Recent… again (`DriveIoCommands.reopen`). */
@@ -138,10 +124,17 @@ export class FileOpening {
 
   private async openInTurn(files: OpenedFile[]): Promise<void> {
     for (const file of files) {
-      await this.openFile(file);
+      const tabsBefore = this.core.state.tabs.length;
+      const unpacked = await filesToOpen(this.core.ui, file, 'open');
+      for (const each of unpacked) {
+        await this.openFile(each);
+      }
+      if (unpacked.some((each) => each !== file) && this.core.state.tabs.length > tabsBefore) {
+        this.core.ui.notify(t('notify.packedOpened', { name: file.name }), 'info');
+      }
       // Only a file opened through the File System Access API can be read
       // again later, so only those join File > Open Recent (#598).
-      if (file.handle && !file.tooLarge) {
+      if (file.handle && !file.tooLarge && unpacked.length > 0) {
         await recordRecentFile(file.handle, file.name);
       }
     }
@@ -183,6 +176,9 @@ export class FileOpening {
    * opened or saved. The home screen lists the first few of these.
    */
   async recentChoices(withDrive: boolean): Promise<RecentFileChoice[]> {
+    if (!getRecentFilesKept()) {
+      return [];
+    }
     const entries = await listRecentFiles();
     const driveEntries = withDrive ? listRecentDriveFiles() : [];
     return [
@@ -377,7 +373,7 @@ export class FileOpening {
    */
   private async loadCsv(file: OpenedFile): Promise<LosslessDocument | null> {
     const doc = await this.readCsv(file);
-    if (doc && doc.diagnostics.length > 0) {
+    if (doc && isReadingUncertain(doc)) {
       const openAnyway = await this.core.ui.confirmValidation(file.name, validateDocument(doc));
       if (!openAnyway) {
         return null;
@@ -652,7 +648,7 @@ export class FileOpening {
       }
       return read;
     });
-    if (doc && doc.diagnostics.length > 0) {
+    if (doc && isReadingUncertain(doc)) {
       await this.core.ui.confirmValidation(tab.name, validateDocument(doc));
     }
   }

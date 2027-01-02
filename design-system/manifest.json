@@ -1,6 +1,6 @@
 {
   "name": "Refrain Sheet Design System",
-  "version": "4.11.0",
+  "version": "5.0.0",
   "released": "2027-01-02",
   "supersedes": "1.0.0",
   "layers": {
@@ -19,6 +19,7 @@
       "css": [
         "app/css/app-tokens.css",
         "app/css/app-surfaces.css",
+        "app/css/app-colors.css",
         "app/css/components.css"
       ],
       "components": [
@@ -46,6 +47,13 @@
         "light",
         "dark",
         "hybrid"
+      ],
+      "colors": [
+        "paper",
+        "gray",
+        "blue",
+        "green",
+        "rose"
       ]
     },
     "brand": {
@@ -91,8 +99,12 @@
         "pass": 94
       },
       "app": {
-        "checks": 309,
-        "pass": 309
+        "checks": 318,
+        "pass": 318
+      },
+      "colors": {
+        "checks": 1272,
+        "pass": 1272
       },
       "brand": {
         "checks": 8,

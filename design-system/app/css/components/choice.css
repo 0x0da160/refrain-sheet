@@ -180,7 +180,37 @@
   flex: none;
 }
 
-/* A list of files: the name, and at the end of the line when it was used. */
+/* A job to start with (D-112): a larger icon and name; what the job does is in its
+   tooltip. `.primary` is the one most people take; at most one in a view. */
+.choice-job {
+  gap: var(--space-3);
+  min-height: calc(var(--field-h) * 1.5);
+  padding: var(--space-2) var(--space-4);
+}
+
+.choice-job > .ui-icon {
+  width: 24px;
+  height: 24px;
+}
+
+.choice-job .choice-name {
+  font-size: var(--text-title);
+  line-height: var(--leading-title);
+  word-break: auto-phrase;
+}
+
+.choice-job.primary {
+  --choice-bg: var(--accent);
+  --choice-hover: var(--accent-hover);
+
+  color: var(--accent-contrast);
+}
+
+.choice-job.primary > .ui-icon {
+  color: inherit;
+}
+
+/* A list of files: the name, and at the end of the line when it was used or what kind it is. */
 .choice-line > .choice-text {
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: baseline;

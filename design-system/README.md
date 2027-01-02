@@ -10,7 +10,7 @@
 | --- | --- | --- | --- |
 | 共通基盤 `foundations/` | ブランドとアプリの両方 | `foundations/docs/foundations.html` | `foundations/css/foundations.css` |
 | ブランド `brand/` | LP・ドキュメント・ストア掲載 | `brand/docs/brand-guidelines.html` | `brand/css/refrain-brand.css` |
-| アプリ `app/` | アプリ UI | `app/docs/design-system.html` | `app/css/app-tokens.css`・`app-surfaces.css`・`components.css` |
+| アプリ `app/` | アプリ UI | `app/docs/design-system.html` | `app/css/app-tokens.css`・`app-surfaces.css`・`app-colors.css`・`components.css` |
 
 - 説明書はブラウザで直接開けます（ネットワーク不要）。
 - 判断の根拠：`design-system/docs/decisions.md`、調査：`design-system/docs/research.md`、

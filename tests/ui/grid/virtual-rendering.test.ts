@@ -206,9 +206,9 @@ describe('sticky first row', () => {
   });
 
   it('follows the scroll only when the first row has values', () => {
-    const { state, grid, tab } = setup(',,\nr1c0,r1c1,r1c2\nr2c0,r2c1,r2c2\n');
+    const { state, grid, tab } = setup(',,\n11,12,13\n21,22,23\n');
     const layer = grid.element.querySelector<HTMLElement>('.vgrid-sticky')!;
-    // An empty first row scrolls away like any other row.
+    // An empty first row scrolls away like any other row, when no heading is under it.
     expect(layer.hidden).toBe(true);
     expect(grid.element.querySelector('.vgrid-rows [data-row="0"][data-col="0"]')).not.toBeNull();
     // Once it has a value, it follows the scroll.
@@ -964,7 +964,7 @@ describe('add row / add column buttons anchored to the grid edges (#467)', () =>
     const { grid } = setup(bigCsv(5, 3));
     const addRow = grid.element.querySelector<HTMLButtonElement>('.sheet-grid-add-row')!;
     const addColumn = grid.element.querySelector<HTMLButtonElement>('.sheet-grid-add-col')!;
-    expect(addRow.getAttribute('aria-label')).toBe(t('grid.addRow'));
+    expect(addRow.textContent).toBe(t('grid.addRow'));
     expect(addColumn.getAttribute('aria-label')).toBe(t('grid.addColumn'));
     expect(addRow.disabled).toBe(false);
     expect(addColumn.disabled).toBe(false);

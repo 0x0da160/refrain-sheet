@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // @vitest-environment jsdom
 /**
- * Data > Validation > Check Values Other Software Changes…: the side panel
+ * Data > Check Values > Check Values Other Software Changes…: the side panel
  * that lists the values of a CSV file which a spreadsheet would read as
  * something else than the text they are.
  */
@@ -95,7 +95,7 @@ describe('ValueChangePanel', () => {
     expect(refs(panel)).toEqual(['B4']);
     kindBox(panel, 'exponent').click();
     expect(panel.message.textContent).toBe(t('panel.valueChanges.none'));
-    for (const id of ['leadingZero', 'longNumber', 'sign']) {
+    for (const id of ['leadingZero', 'longNumber', 'sign', 'fullDate']) {
       kindBox(panel, id).click();
     }
     expect(panel.message.textContent).toBe(t('panel.valueChanges.noKinds'));

@@ -330,14 +330,16 @@ export function createDriver(page, size, { record } = {}) {
     },
     press: (keys) => act({ kind: 'key', keys }, () => page.keyboard.press(keys), 0),
     type: (text) => act({ kind: 'type', text }, () => page.keyboard.type(text), 0),
-    /** Answers a file picker that `open` (an action of this driver) shows, as one pick. */
-    async chooseFile(open, file) {
+    /** Answers a file picker that `open` (an action of this driver) shows, as one pick for each file. */
+    async chooseFile(open, ...files) {
       for (let attempt = 0; attempt < 10; attempt++) {
         const chooser = page.waitForEvent('filechooser', { timeout: 1_500 }).catch(() => null);
         await (attempt === 0 ? open() : silently(open));
         const picker = await chooser;
         if (picker) {
-          await act({ kind: 'choose', target: file.name }, () => picker.setFiles(file));
+          for (const { name } of files.slice(1))
+            await act({ kind: 'choose', target: name }, async () => {}, 0);
+          await act({ kind: 'choose', target: files[0].name }, () => picker.setFiles(files));
           return;
         }
       }

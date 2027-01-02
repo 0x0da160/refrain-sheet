@@ -2,8 +2,10 @@
 import { isWorkbook } from '../../core/editor-document';
 import { isPhoneWidth } from '../../app/phone-layout';
 import type { AppState, Tab } from '../../app/state';
+import { shownHeading } from '../../app/state/heading-row';
 import { hiddenSpansOf, unseenCols, unseenRows } from '../../app/state/hidden-lines';
 import { mergesOf } from '../../app/state/merged-cells';
+import { getRowSpacing, ROW_SPACINGS } from '../../app/table-view';
 import type { CellRange } from '../../core/clipboard';
 import { ColOffsetIndex } from '../../core/col-offset-index';
 import { RowHeightIndex } from '../../core/row-height-index';
@@ -30,6 +32,8 @@ import {
 const DIGIT_EM = 0.66;
 /** A cell's padding on both sides and its line, at 100% zoom. */
 const HEAD_PADDING = 13;
+/** The most rows of notes above a heading that follow the scroll with it: more would leave little room for the table. */
+const MAX_NOTES_ABOVE_HEADING = 3;
 /** The button on a row number next to hidden rows (`.head-hidden` in grid.css), and a gap. */
 const HIDDEN_MARK_ROOM = 20;
 
@@ -292,7 +296,9 @@ export class GridMetrics {
 
   /** Zoomed default (single-line) row height in px; on grid paper, one square. */
   rowH(tab: Tab): number {
-    return Math.round((this.paperOf(tab) ?? ROW_HEIGHT) * this.zoomOf(tab));
+    // A worksheet keeps the heights of its rows, and its shapes and pictures stand on them.
+    const usual = isWorkbook(tab.doc) ? ROW_HEIGHT : ROW_SPACINGS[getRowSpacing()];
+    return Math.round((this.paperOf(tab) ?? usual) * this.zoomOf(tab));
   }
 
   /** Zoomed wrapped-line box height in px. */
@@ -388,10 +394,11 @@ export class GridMetrics {
    */
   frozenRowCount(tab: Tab): number {
     const frozen = this.state.frozenPanes(tab).rows;
-    if (frozen === 0 && (!this.firstRowHasValues(tab) || this.firstRowIsJoined(tab))) {
+    const usual = this.rowsToHeading(tab);
+    if (frozen === 0 && usual === 1 && (!this.firstRowHasValues(tab) || this.firstRowIsJoined(tab))) {
       return 0; // an empty first row has nothing worth following the scroll
     }
-    let n = Math.max(1, frozen);
+    let n = frozen > 0 ? frozen : usual;
     // Keep at least one scrollable row on screen: a freeze point far down the
     // sheet pins only as many rows as fit (never measured without a layout).
     const viewH = this.viewSize().height;
@@ -399,6 +406,12 @@ export class GridMetrics {
       n = Math.min(n, Math.max(1, Math.floor(viewH / this.rowH(tab)) - 2));
     }
     return n > 0 && this.pinnedSlots(tab, n).length > 0 ? n : 0;
+  }
+
+  /** How many rows follow the scroll while none is frozen: the first, or all down to a heading close below it. */
+  private rowsToHeading(tab: Tab): number {
+    const row = shownHeading(tab.doc)?.row ?? 0;
+    return row <= MAX_NOTES_ABOVE_HEADING && this.docRowOf(tab, row) === row ? row + 1 : 1;
   }
 
   /** Whether the first displayed row has any non-empty cell (the automatic pin's condition). */
@@ -452,6 +465,16 @@ export class GridMetrics {
   /** First display slot of the scrolling region. */
   scrollRowBase(tab: Tab): number {
     return this.frozenRowCount(tab);
+  }
+
+  /** The uppermost row that is wholly in the scrolling region now. */
+  firstRowInView(tab: Tab): number {
+    const index = this.heightIndex(tab);
+    const base = index.offsetOf(this.scrollRowBase(tab));
+    const rows = tab.doc.rowCount;
+    const at = index.rowAtOffset(base + this.element.scrollTop, rows);
+    const isCut = index.offsetOf(at) < base + this.element.scrollTop;
+    return this.docRowOf(tab, Math.min(isCut ? at + 1 : at, rows - 1));
   }
 
   /** Height of the sticky overlays: the column header plus the pinned rows. */

@@ -10,8 +10,9 @@
      tokens (bg-*, fg-*, border-*), so the hybrid theme can keep it on paper
      while the shell goes dark. `color` is re-declared because `body` passes
      down the shell text colour. */
-  /* Past the last row and column the container shows through: darker than
-     any cell, so the sheet's edge is plain to see. */
+  /* Past the last row and column the container shows through. It is the
+     quieter of the two: the line and the shadow round the sheet
+     (.vgrid-canvas) say where the table ends. */
   background: var(--canvas-outside);
   color: var(--canvas-text);
   position: relative;
@@ -147,12 +148,20 @@
   pointer-events: auto;
 }
 
+/* As tall as the row it adds, with its + under the row numbers and its name
+   where the first column starts. */
 .sheet-grid-add-row {
   position: sticky;
   left: 0;
   z-index: 6;
+  box-sizing: border-box;
+  gap: var(--space-2);
+  min-height: calc(var(--grid-row-height) + 4px);
   border-top: none;
   border-radius: 0 0 var(--radius-md) var(--radius-md);
+  padding-inline: var(--space-3);
+  font-size: var(--text-caption);
+  white-space: nowrap;
 }
 
 .sheet-grid-add-col {
@@ -394,13 +403,15 @@
 
 /* A touch screen's selection grip (`selection-grip.ts`), where a mouse gets
    the fill handle: round, so it does not read as the square fill handle;
-   dragging it grows or shrinks the selection. */
+   dragging it grows or shrinks the selection. It stays in the room at the
+   cell's edge, so that it does not cover the end of a number or a heading at
+   the right; the edge a finger finds (below) is what makes it large. */
 .selection-grip {
   position: absolute;
-  right: 1px;
-  bottom: 1px;
-  width: max(10px, calc(12px * var(--sheet-zoom, 1)));
-  height: max(10px, calc(12px * var(--sheet-zoom, 1)));
+  right: -1px;
+  bottom: -1px;
+  width: max(9px, calc(10px * var(--sheet-zoom, 1)));
+  height: max(9px, calc(10px * var(--sheet-zoom, 1)));
   box-sizing: border-box;
   background: var(--canvas-bg);
   border: 2px solid var(--canvas-selection-border);
@@ -606,15 +617,19 @@
   --grid-band: var(--canvas-row-alt-strong);
 }
 
-:where(:root[data-banded-rows] :not(.has-picture) > .vgrid-canvas) .vgrid-row.alt .vcell,
-:where(:root[data-banded-rows] :not(.has-picture) > .vgrid-canvas) .vgrid-stickyrow.alt .vcell {
+:where(:root[data-banded-rows] :not(.has-picture) > .vgrid-canvas)
+  .vgrid-row.alt:where(:not(.heading))
+  .vcell,
+:where(:root[data-banded-rows] :not(.has-picture) > .vgrid-canvas)
+  .vgrid-stickyrow.alt:where(:not(.heading))
+  .vcell {
   background: linear-gradient(var(--grid-band), var(--grid-band)) var(--canvas-bg);
 }
 
 /* The selected cell's row (data-row-highlight, on by default) and column
    (data-col-highlight, off by default). */
-:where(:root[data-row-highlight]) .vgrid-row.selected-row .vcell,
-:where(:root[data-row-highlight]) .vgrid-stickyrow.selected-row .vcell,
+:where(:root[data-row-highlight]) .vgrid-row.selected-row:where(:not(.heading)) .vcell,
+:where(:root[data-row-highlight]) .vgrid-stickyrow.selected-row:where(:not(.heading)) .vcell,
 :where(:root[data-col-highlight]) .vgrid-row .vcell.selected-col,
 :where(:root[data-col-highlight]) .vgrid-stickyrow .vcell.selected-col {
   background: var(--canvas-selection);
@@ -629,6 +644,17 @@
 
 :where(:root[data-no-gridlines]) .vcell:not(.vhead, .vrowhead, .colpin-edge) {
   border-right-color: transparent;
+}
+
+/* The row that names the columns of a file without formats
+   (src/app/state/heading-row.ts): bold on a ground of its own, with a line
+   under it. It is drawn only here; the file has none of it. The bands and the
+   tint of the selected row leave it out; an edited or selected cell still
+   looks the part. */
+:where(.heading) > .vcell[data-col] {
+  background: var(--canvas-heading-bg);
+  border-bottom-color: var(--canvas-heading-rule);
+  font-weight: var(--weight-bold);
 }
 
 .vcell.vhead,

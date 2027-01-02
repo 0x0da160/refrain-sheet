@@ -13,9 +13,10 @@ import type { Grid } from './grid';
 const MAX_SHOWN_VALUE = 80;
 
 /**
- * Data > Check Data…: every cell whose value breaks its data-validation rule
- * (`checkValidations`, `src/core/workbook/validation/scan.ts`), on the
- * active worksheet or across the file. A `CellListPanel` like the Comments
+ * Data > Check Values > Check Cells…: every cell whose formula ends in an
+ * error or whose value breaks its data-validation rule (`checkValidations`,
+ * `src/core/workbook/validation/scan.ts`), on the active worksheet or across
+ * the file. A `CellListPanel` like the Comments
  * panel: a dockable side panel created once and opened/closed, closed only
  * from its header ×, and re-checked whenever the document changes, so a
  * fixed cell drops off the list as soon as it is fixed.
@@ -48,8 +49,8 @@ export class ValidationCheckPanel {
     return this.panel.isOpen;
   }
 
-  open(): void {
-    this.panel.open();
+  open(scope?: CellListScope): void {
+    this.panel.open(scope);
   }
 
   close(): void {
@@ -73,7 +74,7 @@ export class ValidationCheckPanel {
       return;
     }
     const sheets = scope === 'workbook' ? doc.sheets : [doc.activeSheet];
-    if (sheets.every((sheet) => sheet.validations.length === 0)) {
+    if (sheets.every((sheet) => sheet.validations.length === 0 && sheet.countFormulaCells() === 0)) {
       message.replaceChildren(tFormatted('panel.checkData.noRules'));
       return;
     }

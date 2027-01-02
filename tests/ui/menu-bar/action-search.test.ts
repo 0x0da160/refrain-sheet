@@ -171,6 +171,8 @@ describe('the action search field', () => {
     const bar = new MenuBar(commands, stubMenuChecks());
     commands.panelActions = {
       openComments: vi.fn(),
+      openChecks: vi.fn(),
+      openColumns: vi.fn(),
       openValidationCheck: vi.fn(),
       openCharacterCheck: vi.fn(),
       openValueChanges: vi.fn(),

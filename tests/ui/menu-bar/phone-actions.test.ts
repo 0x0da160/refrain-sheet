@@ -2,7 +2,7 @@
 // @vitest-environment jsdom
 /**
  * A phone has no menu bar (design system D-56): the bottom action bar offers
- * Undo, Type, Format, Insert and All Actions, and All Actions lists every
+ * Check, Type, Format, Insert and All Actions, and All Actions lists every
  * menu on one whole-screen page, with the action search at the top and each
  * submenu on a page of its own that slides in from the right. CSS decides
  * which of the two the screen shows, which jsdom does not evaluate, so these
@@ -11,6 +11,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppState } from '../../../src/app/state';
 import { Commands } from '../../../src/app/commands';
+import { setMinimalEditionForTests } from '../../../src/app/edition';
 import { t } from '../../../src/app/i18n';
 import { MenuBar } from '../../../src/ui/menu-bar';
 import { ActionBar } from '../../../src/ui/menu-bar/action-bar';
@@ -45,6 +46,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  setMinimalEditionForTests(false);
   vi.unstubAllGlobals();
 });
 
@@ -184,12 +186,12 @@ describe('the bottom action bar', () => {
     return { actionBar, host, button };
   }
 
-  it('offers Undo, Type, Format, Insert and All Actions, in that order', () => {
+  it('offers Check, Type, Format, Insert and All Actions, in that order', () => {
     const { actionBar } = barWith(new AppState());
     const labels = Array.from(actionBar.element.querySelectorAll('.action-bar-label')).map(
       (l) => l.textContent,
     );
-    expect(labels).toEqual(['undo', 'type', 'format', 'insert', 'all'].map((id) => t(`actionBar.${id}`)));
+    expect(labels).toEqual(['check', 'type', 'format', 'insert', 'all'].map((id) => t(`actionBar.${id}`)));
     expect(actionBar.element.getAttribute('aria-label')).toBe(t('actionBar.label'));
   });
 
@@ -210,7 +212,7 @@ describe('the bottom action bar', () => {
   it('leaves only All Actions to press on the home screen, where no file is open', () => {
     const state = new AppState();
     const { actionBar, host, button } = barWith(state);
-    const enabled = () => ['undo', 'type', 'format', 'insert', 'all'].filter((id) => !button(id).disabled);
+    const enabled = () => ['check', 'type', 'format', 'insert', 'all'].filter((id) => !button(id).disabled);
     expect(enabled()).toEqual(['all']);
     button('format').click();
     button('insert').click();
@@ -218,14 +220,27 @@ describe('the bottom action bar', () => {
 
     state.addTab('a.csv', doc('a,b\n'), null);
     actionBar.render();
-    expect(enabled()).toEqual(['type', 'format', 'insert', 'all']);
+    expect(enabled()).toEqual(['check', 'type', 'format', 'insert', 'all']);
   });
 
-  it('starts typing only when a sheet is open, and undoes only what can be undone', () => {
+  it('keeps Undo where the edition has no Check', () => {
+    setMinimalEditionForTests(true);
+    const state = new AppState();
+    const tab = state.addTab('a.csv', doc('a,b\n'), null);
+    const { actionBar, button } = barWith(state);
+    expect(button('check')).toBeNull();
+    expect(button('undo').disabled).toBe(true);
+
+    state.editCell(tab, 0, 0, 'x');
+    actionBar.render();
+    button('undo').click();
+    expect(tab.doc.getValue(0, 0)).toBe('a');
+  });
+
+  it('starts typing only when a sheet is open', () => {
     const state = new AppState();
     const { actionBar, host, button } = barWith(state);
     expect(button('type').disabled).toBe(true);
-    expect(button('undo').disabled).toBe(true);
 
     state.addTab('a.csv', doc('a,b\n'), null);
     actionBar.render();

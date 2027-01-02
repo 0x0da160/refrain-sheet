@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: MIT
 // @vitest-environment jsdom
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppState } from '../../src/app/state';
 import { Commands, type UiPort } from '../../src/app/commands';
+import { setMinimalEditionForTests } from '../../src/app/edition';
 import { t } from '../../src/app/i18n';
 import { APP_VERSION_DISPLAY } from '../../src/app/version';
 import { FormulaBar } from '../../src/ui/formula-bar';
@@ -28,6 +29,8 @@ beforeEach(() => {
   document.body.textContent = '';
 });
 
+afterEach(() => setMinimalEditionForTests(false));
+
 describe('welcome screen (initial screen)', () => {
   it('is shown on first launch with localized entry points', () => {
     const { welcome } = setup();
@@ -41,7 +44,7 @@ describe('welcome screen (initial screen)', () => {
     expect(buttons[2].textContent).toBe(t('welcome.newCsv'));
     expect(buttons[3].textContent).toBe(t('welcome.newTsv'));
     expect(buttons[4].textContent).toBe(t('welcome.newJsonl'));
-    expect(welcome.element.querySelector('.welcome-drop')!.textContent).toBe(t('welcome.dropCompare'));
+    expect(welcome.element.querySelector('.welcome-drop')!.textContent).toBe(t('welcome.drop'));
     // The offline/network-behavior description moved to Help ▸ About (#520).
     expect(welcome.element.querySelector('.welcome-note')).toBeNull();
   });
@@ -89,20 +92,49 @@ describe('welcome screen (initial screen)', () => {
     const titles = [...welcome.element.querySelectorAll('.welcome-group-title')].map((h) => h.textContent);
     expect(titles).toEqual([t('welcome.openTitle'), t('welcome.newTitle'), t('welcome.trySample')]);
     const open = welcome.element.querySelector('.welcome-open-group')!;
-    // No Google Drive in this build; comparing and the JSON-table import are
-    // there.
+    // No Google Drive in this build; the check, comparing and the JSON-table import are there.
     expect(
       [...open.querySelectorAll('.welcome-group-items button')].map(
         (b) => b.getAttribute('aria-label') ?? b.textContent,
       ),
     ).toEqual([
       t('welcome.open'),
+      t('menu.file.check'),
       t('menu.data.compareDiff'),
       t('welcome.importJsonTable'),
       t('menu.help.jsonTable'),
     ]);
     const kinds = welcome.element.querySelectorAll('.welcome-new-group button');
     expect(kinds).toHaveLength(8);
+  });
+
+  it('says what the large buttons are for in their tooltips, not on them', () => {
+    const { welcome } = setup();
+    const open = [...welcome.element.querySelectorAll<HTMLElement>('.welcome-open')];
+    expect(open.map((button) => button.dataset.tooltip)).toEqual([
+      t('welcome.open.note'),
+      t('welcome.check.note'),
+      t('welcome.compare.note'),
+      t('welcome.importJsonTable.note'),
+    ]);
+    expect(welcome.element.querySelector('.welcome-open .choice-note')).toBeNull();
+  });
+
+  it('opens a file with its check from the button of that name', () => {
+    const { commands, welcome } = setup();
+    const run = vi.spyOn(commands, 'run').mockResolvedValue(undefined);
+    welcome.element.querySelectorAll<HTMLButtonElement>('.welcome-open')[1].click();
+    expect(run).toHaveBeenCalledWith('file.openAndCheck');
+  });
+
+  it('has only what the edition without workbooks can do', () => {
+    setMinimalEditionForTests(true);
+    const { welcome } = setup();
+    const names = (selector: string): Array<string | null> =>
+      [...welcome.element.querySelectorAll(`${selector} .choice-name`)].map((node) => node.textContent);
+    expect(names('.welcome-open-group')).toEqual([t('welcome.open')]);
+    expect(names('.welcome-new-group')).toEqual([t('welcome.newCsv'), t('welcome.newTsv')]);
+    expect(names('.welcome-samples-group')).toEqual([t('welcome.sampleRegulars'), t('welcome.sampleStock')]);
   });
 
   it('offers Google Drive in the Open group where this build has it', () => {
@@ -121,16 +153,20 @@ describe('welcome screen (initial screen)', () => {
     expect(state.tabs).toHaveLength(0);
   });
 
-  it('has only the version and the Getting Started guide under the logotype', () => {
+  it('has only the version, the Getting Started guide and Settings under the logotype', async () => {
     const { ui, state, welcome } = setup();
     const header = welcome.element.querySelector('.welcome-header')!;
-    expect(header.textContent).toBe(`${APP_VERSION_DISPLAY}${t('menu.help.gettingStarted')}`);
+    expect(header.textContent).toBe(
+      `${APP_VERSION_DISPLAY}${t('menu.help.gettingStarted')}${t('dialog.settings.title')}`,
+    );
     const guide = header.querySelector<HTMLButtonElement>('button.welcome-guide')!;
     expect(guide.textContent).toBe(t('menu.help.gettingStarted'));
     expect(guide.querySelector('svg')).not.toBeNull();
     guide.click();
     expect(ui.showAbout).toHaveBeenCalledWith('gettingStarted');
     expect(state.tabs).toHaveLength(0);
+    header.querySelector<HTMLButtonElement>('button.welcome-settings')!.click();
+    await vi.waitFor(() => expect(ui.chooseSettings).toHaveBeenCalled());
   });
 
   it('offers a sample of each kind New makes under Try a sample, and opens it', async () => {

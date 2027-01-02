@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // @vitest-environment jsdom
 /**
- * Data > Validation > Check Import…: the side panel that checks the open
+ * Data > Check Values > Check Import…: the side panel that checks the open
  * CSV file against a check sheet, the rules of the system it goes into,
  * and lists what breaks them without changing the file.
  */

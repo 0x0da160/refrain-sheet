@@ -36,7 +36,7 @@ import { INDENT_WIDTHS } from '../core/source/indentation';
 import type { LocaleId } from './i18n';
 import type { SheetFontId } from './sheet-font';
 import { safeStorageGet, safeStorageRemove, safeStorageSet } from './storage';
-import type { ThemeChoice } from './theme';
+import type { ColorsChoice, ThemeChoice } from './theme';
 
 const MIB = 1024 * 1024;
 
@@ -480,10 +480,14 @@ export interface LocalSettings {
   locale: LocaleId;
   /** The colour theme (pure CSS, never the document). */
   theme: ThemeChoice;
+  /** The colours of the app's surfaces in that theme. */
+  colors: ColorsChoice;
   /** Whether editing tips show on hover (see {@link getEditHints}). */
   editHints: boolean;
   /** Whether opening a file fits every column to its content (see {@link getAutoFitOnOpen}). */
   autoFitOnOpen: boolean;
+  /** Whether opened files are listed to open again (see {@link getRecentFilesKept} in `prefs/recent-files.ts`). */
+  keepRecentFiles: boolean;
   /** Maximum file size to open, in bytes. */
   maxFileSize: number;
   /** Whether a save asks before it drops recorded versions (see {@link getSuppressHistoryCapWarning}, its opposite). */

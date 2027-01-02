@@ -45,6 +45,9 @@ it.
 - [Comparing two files](comparing-two-files.md) — two files dropped together,
   the comparison's own tab, how rows are matched, what counts as a change, and
   the ways to show it on a computer and on a phone.
+- [Checking a file before it is sent, and the column list](checking-before-sending.md) —
+  the two panels that look through a whole file without changing it: what is
+  worth a look before it goes to somebody else, and what each column holds.
 - [Column resize and auto-fit](column-resize-and-autofit.md) — manual
   drag-resize, single- and multi-column auto-fit, what auto-fit actually
   measures, and the virtualized sampling strategy for huge sheets.

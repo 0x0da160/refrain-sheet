@@ -163,8 +163,7 @@ dialog:has(.md-table-window) > .dialog-body {
   background: var(--accent);
 }
 
-.markdown-visual-pane:hover > .md-width-edge,
-.md-width-edge:is(.is-dragged, :focus-visible) {
+.md-width-edge:is(.is-near, .is-dragged, :focus-visible) {
   opacity: 1;
 }
 

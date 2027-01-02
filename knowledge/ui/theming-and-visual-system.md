@@ -116,12 +116,20 @@ their keys in `localStorage` are removed at start-up.
   `--shadow-raise`, `--shadow-float`, `--shadow-modal`,
   `--shadow-frozen-below`, `--shadow-frozen-after`. A new part uses these
   names, so it fits every theme.
-- **One thing sets a surface off.** The bars are one paper-coloured surface
+- **One thing sets a surface off.** The bars are one quiet surface, the
+  ground outside the table with them (D-109),
   with two rules across the window (above and below the sheet); a panel has
   one hairline; menus, small windows and dialogs have a three-layer shadow
   and no outline; the frozen rows and columns cast a shadow; a selected range
   has an outline (`src/ui/grid/range-outline.ts`). The accent colour is left
   to the selection, the primary button and the brand.
+- **The person picks the colours** (D-116). Settings > General > Colors sets
+  `data-colors` on the root (`src/app/theme.ts`, and `src/boot.ts` before the
+  first paint): Paper, the tokens as they are, or Gray, Blue, Green or Rose.
+  `design-system/tools/palettes.mjs` derives those four from the `paper` and
+  `ink` steps: the same lightness, another hue. They reach only the roles that
+  use those steps; the accent, the status colours and the cells stay.
+  `scripts/check/contrast.mjs` checks every theme in every colour.
 - **Three ways to show a state**, in every part. What is in front (a
   tab, a closed folder that holds the sheet in front, a level in Settings) is
   a white card: `--bg-raised` with `--shadow-raise`. What is chosen or would
@@ -314,8 +322,8 @@ of the reader's own, set by dragging either edge of the text
 (`src/ui/markdown/width-handles.ts`). The text stays centred, so both edges
 move. A double-click on an edge, and Reset to Standard in the list, go back to
 the theme's own. The right edge takes the keyboard: Left and Right change the
-width, Home and End go to the narrowest and to all of the view. The edges show
-while the pointer is over the view, and always where nothing hovers; on a phone
+width, Home and End go to the narrowest and to all of the view. An edge shows
+while the pointer is within 56 pixels of it, and always where nothing hovers; on a phone
 the text always fills the screen, and the command says so. Only the formatted
 view follows this. The preview is a panel with an edge of its own to drag.
 

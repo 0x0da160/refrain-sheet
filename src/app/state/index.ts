@@ -714,6 +714,11 @@ export class AppState {
     return this.worksheetsState.addSheetFromValues(tab, name, rows, extra);
   }
 
+  /** Add a new, empty grid-paper sheet after the active one, as one undoable step, and activate it. */
+  addPaperSheet(tab: Tab, name: string): Worksheet | null {
+    return this.worksheetsState.addPaperSheet(tab, name);
+  }
+
   /** Add a new worksheet holding one empty Markdown document after the active one (see `addDocumentSheet`). */
   addMarkdownSheet(tab: Tab, name: string): Worksheet | null {
     return this.worksheetsState.addDocumentSheet(tab, 'markdown', name);
@@ -742,11 +747,6 @@ export class AppState {
     text: string,
   ): Worksheet | null {
     return this.worksheetsState.addDocumentSheet(tab, kind, name, text);
-  }
-
-  /** Add a new, empty grid-paper sheet after the active one, as one undoable step, and activate it. */
-  addPaperSheet(tab: Tab, name: string): Worksheet | null {
-    return this.worksheetsState.addPaperSheet(tab, name);
   }
 
   /**

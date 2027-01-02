@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** File and Google Drive commands (`file.*`, `drive.*`). */
-import { isCsv, isDelimitedFile } from '../../../core/editor-document';
+import { getRecentFilesKept } from '../../prefs/recent-files';
+import { hasTable, isCsv, isDelimitedFile } from '../../../core/editor-document';
 import { KEEP_SAVE_OPTIONS } from '../../../core/csv/serializer';
 import { makeChangeRecord, type ChangeRecordDeps } from '../change-record';
 import { exportChangeList } from '../csv/change-export';
@@ -41,6 +42,14 @@ export const FILE_COMMANDS = {
       await ctx.commands.openFiles(files);
     },
   },
+  // The home screen's Check File…: picks a file, then lists what is worth a look in it.
+  'file.openAndCheck': {
+    once: true,
+    run: async (ctx) => {
+      const files = await pickToOpen(ctx.dom, ctx.ui);
+      await ctx.commands.openToCheck(() => ctx.commands.openFiles(files));
+    },
+  },
   'file.importJsonTable': {
     once: true,
     run: async (ctx) => {
@@ -61,7 +70,8 @@ export const FILE_COMMANDS = {
   'file.openRecent': {
     // Only the File System Access API gives the app a local file it can
     // reopen; Google Drive (hosted build) lists its files there too.
-    enabled: (ctx) => fileSystemAccessAvailable() || driveAvailable(ctx),
+    enabled: (ctx) => getRecentFilesKept() && (fileSystemAccessAvailable() || driveAvailable(ctx)),
+    disabledReason: () => (getRecentFilesKept() ? null : t('file.openRecent.off')),
     run: (ctx) => ctx.parts.fileIo.openRecent(driveAvailable(ctx) ? ctx.parts.drive : null),
   },
   'file.reopen': withTab(
@@ -98,6 +108,16 @@ export const FILE_COMMANDS = {
       (_, tab) => hasSaveOptions(tab),
     ),
   ),
+  // Read-only, so it runs on a protected file too: on a CSV file, or a
+  // spreadsheet with a sheet of cells.
+  'file.check': {
+    takesTyping: true,
+    ...withTab(
+      (ctx) => ctx.commands.panelActions?.openChecks(),
+      (_, tab) => hasTable(tab.doc),
+    ),
+    disabledReason: ({ tab }) => (tab && !hasTable(tab.doc) ? t('panel.check.noTable') : null),
+  },
   // The edited cells of a CSV file before and after, opened from the status
   // bar's edited-cells count. A new CSV has no original file to compare with.
   // The list can also be written to a CSV file of its own, for someone to check.

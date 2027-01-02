@@ -69,12 +69,17 @@ export function csvFormatRows(file: LosslessDocument | WrittenFormat): Array<rea
   ];
 }
 
+/** A file size in round figures: bytes below 1 KB, then KB, then MB. */
+export function shortFileSize(bytes: number): string {
+  if (bytes < 1024) {
+    return t('status.size', { size: bytes });
+  }
+  const [value, unit] = bytes < 1024 * 1024 ? [bytes / 1024, 'KB'] : [bytes / (1024 * 1024), 'MB'];
+  return `${value.toFixed(1)} ${unit}`;
+}
+
 /** A file size: the exact byte count, and a rounded KB/MB figure once it is 1 KB or more. */
 export function formatFileSize(bytes: number): string {
   const exact = t('status.size', { size: bytes.toLocaleString('en-US') });
-  if (bytes < 1024) {
-    return exact;
-  }
-  const [value, unit] = bytes < 1024 * 1024 ? [bytes / 1024, 'KB'] : [bytes / (1024 * 1024), 'MB'];
-  return t('status.sizeRounded', { exact, rounded: `${value.toFixed(1)} ${unit}` });
+  return bytes < 1024 ? exact : t('status.sizeRounded', { exact, rounded: shortFileSize(bytes) });
 }

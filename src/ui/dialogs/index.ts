@@ -78,7 +78,7 @@ import type { OpenAsKind } from '../../core/interchange/open-kind';
 import type { RsfHistorySnapshot } from '../../core/rsf/history';
 import type { NcrCellReport, SaveOptions, UnrepresentableCell } from '../../core/csv/serializer';
 import type { ValidationSummary } from '../../core/csv/validation';
-import type { AddSheetKind } from '../../core/workbook/grid-paper';
+import type { NewSheetKind } from '../../core/workbook/grid-paper';
 import type { CaretPosition } from '../../core/text-editing';
 import type {
   CsvChangesChoice,
@@ -543,7 +543,7 @@ export class Dialogs {
     mode: 'add' | 'rename' | 'duplicate',
     current: string,
     validate: (name: string) => string | null,
-    kindOptions?: { initialKind: AddSheetKind; suggestName: (kind: AddSheetKind) => string },
+    kindOptions?: { initialKind: NewSheetKind; suggestName: (kind: NewSheetKind) => string },
   ): Promise<SheetNameResult | null> {
     return this.sheetOps.promptSheetName(mode, current, validate, kindOptions);
   }

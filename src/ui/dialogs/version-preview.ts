@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MIT
+import { closeOnBackdrop } from '../dialog-backdrop';
 import { X } from 'lucide';
 import { AppState } from '../../app/state';
 import { Commands, type UiPort } from '../../app/commands';
@@ -49,6 +50,7 @@ function noOpUiPort(): UiPort {
     chooseReopen: async () => null,
     chooseFileType: async () => null,
     chooseRecentFile: async () => null,
+    choosePackedFiles: async () => null,
     confirmConvert: async () => false,
     explainRsfSave: async () => false,
     chooseExportCsv: async () => null,
@@ -238,6 +240,7 @@ export function openVersionHistoryPreview(
   // mirrors `openDialog` in `./shared.ts`.
   dialog.addEventListener('cancel', finish);
   dialog.addEventListener('close', finish);
+  closeOnBackdrop(dialog, body, finish);
 
   document.body.append(dialog);
   showModal(dialog);

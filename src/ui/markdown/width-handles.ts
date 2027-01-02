@@ -4,7 +4,8 @@
  * the text wider or narrower, or focus the right one and use the arrow keys;
  * a double-click goes back to the theme's own width. The text stays centred, so
  * both sides move. While it is dragged, the width shows beside the pointer in
- * characters.
+ * characters. They show only while the pointer is near them, or the keyboard is
+ * on the right one.
  *
  * View > Markdown > Text Width… offers the same with named widths. A phone has
  * no edges to drag: its text always fills the screen (`markdown-sheet.css`).
@@ -18,6 +19,8 @@ import { markdownTextWidthName } from './popovers';
 const KEY_STEP = 2;
 /** The margin beside text that fills the view (`--md-pad` in markdown-themes.css). */
 const MARGIN = 16;
+/** How near the pointer has to come for a grip to show, in pixels. */
+const NEAR = 56;
 /** Dragged this close to the edge of the view, in pixels, the text fills it. */
 const FILL_WITHIN = 12;
 
@@ -58,6 +61,8 @@ export class WidthHandles {
       new ResizeObserver(() => this.place()).observe(host.view);
     }
     this.right.addEventListener('keydown', (event) => this.onKeyDown(event));
+    host.pane.addEventListener('pointermove', (event) => this.showNear(event));
+    host.pane.addEventListener('pointerleave', () => this.showNear(null));
   }
 
   private build(side: 'left' | 'right'): HTMLElement {
@@ -104,6 +109,20 @@ export class WidthHandles {
     this.right.setAttribute('aria-valuemax', String(Math.max(max, now)));
     this.right.setAttribute('aria-valuenow', String(now));
     this.right.setAttribute('aria-valuetext', markdownTextWidthName(now));
+  }
+
+  /** Show the grip the pointer is near: one that always showed would stand in the way of the text. */
+  private showNear(pointer: PointerEvent | null): void {
+    for (const edge of [this.left, this.right]) {
+      const box = pointer && edge.firstElementChild?.getBoundingClientRect();
+      const isNear =
+        !!box &&
+        pointer.clientX > box.left - NEAR &&
+        pointer.clientX < box.right + NEAR &&
+        pointer.clientY > box.top - NEAR &&
+        pointer.clientY < box.bottom + NEAR;
+      edge.classList.toggle('is-near', isNear);
+    }
   }
 
   private onPointerDown(edge: HTMLElement, side: 'left' | 'right', event: PointerEvent): void {

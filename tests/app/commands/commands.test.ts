@@ -144,6 +144,16 @@ describe('opening files', () => {
     expect(state.tabs.length).toBe(0);
   });
 
+  it('opens a file whose rows differ in length without asking: the status bar says so', async () => {
+    const { ui, state, commands } = setup();
+    await commands.openFiles([opened('uneven.csv', utf8('a,b\n1\n2,3,4\n'))]);
+    expect(ui.confirmValidation).not.toHaveBeenCalled();
+    expect(asCsv(state.activeTab!.doc).diagnostics).toHaveLength(2);
+    // With something else that is not certain, all of them are listed.
+    await commands.openFiles([opened('bad.csv', utf8('a,b\n1\n2,"unclosed\n'))]);
+    expect(ui.confirmValidation).toHaveBeenCalledOnce();
+  });
+
   it('opens malformed files losslessly when the user chooses Open Anyway', async () => {
     const ui = stubUi();
     const { state, commands } = setup(ui);
@@ -1609,25 +1619,6 @@ describe('adding sheets from CSV files', () => {
     expect(run).toHaveBeenCalledWith('worksheet.addFromCsv');
     expect(picker).toHaveBeenCalled();
     expect((state.activeTab!.doc as RsfDocument).sheetCount).toBe(1);
-  });
-
-  it('adds a blank CSV sheet, from the Add Sheet dialog or Add CSV Sheet, named CSV1, CSV2, …', async () => {
-    const ui = stubUi({
-      promptSheetName: vi.fn(async (_mode, current, _validate, kindOptions) => ({
-        name: kindOptions ? kindOptions.suggestName('csv') : current,
-        kind: 'csv' as const,
-      })),
-    });
-    const { state, commands } = setup(ui);
-    await commands.run('file.new');
-    await commands.run('worksheet.add');
-    await commands.run('worksheet.addCsv');
-    const doc = state.activeTab!.doc as RsfDocument;
-    expect(doc.sheets.map((s) => [s.name, s.kind, s.paper])).toEqual([
-      ['Sheet1', 'grid', undefined],
-      ['CSV1', 'grid', undefined],
-      ['CSV2', 'grid', undefined],
-    ]);
   });
 });
 

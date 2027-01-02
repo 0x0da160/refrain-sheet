@@ -203,7 +203,7 @@ Remove Notes Above Table, alone in the submenu.
 
 ## Data Validation
 
-**Data > Validation > Data Validation…** (`src/ui/dialogs/data-validation.ts`)
+**Data > Check Values > Data Validation…** (`src/ui/dialogs/data-validation.ts`)
 restricts which values the cells of a range accept
 (`src/core/workbook/validation/rule.ts`):
 
@@ -232,11 +232,11 @@ ranges; the panel then offers to change it for all of them.
 - **A value that breaks its rule** is refused with the reason, or the rule's own
   message, like an edit inside a sorted range. Typed in the cell, it stays in
   the editor to be put right (Esc gives it up). A rule can also keep the value
-  and warn, say so, or say nothing; Check Data still lists the cell. Every
+  and warn, say so, or say nothing; Check Cells still lists the cell. Every
   change of a value is checked, typed, pasted, filled or replaced, and one cell
   that is refused takes back the whole change (`src/app/state/validations.ts`).
 - **Where the rules are worked out:** `src/core/workbook/validation/engine.ts`,
-  which the edit, the button, the list and Check Data all ask. A cell counts by
+  which the edit, the button, the list and Check Cells all ask. A cell counts by
   its computed value. A formula with a function the app does not have allows
   everything, and so does a limit in a blank cell unless blank cells are not
   allowed.
@@ -244,14 +244,18 @@ ranges; the panel then offers to change it for all of them.
 Up to 1,000 rules per worksheet and 500 values in one list rule; where ranges
 overlap, the most recently applied rule counts.
 
-**Data > Validation > Check Data…** opens a dockable panel (like the comments panel)
-listing every cell whose value breaks its rule — values that got in before
-the rule, or blanks in a required column — on the sheet or the whole file,
+**Data > Check Values > Check Cells…** opens a dockable panel (like the comments panel)
+listing every formula that ends in an error and every cell whose value breaks
+its rule — values that got in before the rule, or blanks in a required column —
+on the sheet or the whole file,
 down to the last row with data and at most 1,000 at a time. Selecting an
 entry goes to the cell; the list updates as cells are fixed. It only
 reports; nothing is changed.
 
-**Data > Validation > Check Characters…** is the same kind of panel for a
+What all the checks find together is under File > Check File… (see
+[checking-before-sending.md](checking-before-sending.md)), which leads to each.
+
+**Data > Check Values > Check Characters…** is the same kind of panel for a
 CSV file (`src/ui/char-check-panel.ts`, `src/core/csv/char-check.ts`): it
 lists the cells holding characters that may not save or import cleanly —
 characters the chosen encoding cannot represent (the same round trip a
@@ -267,16 +271,18 @@ until Check Again. At most 1,000 cells are listed for any set of kinds,
 with exact counts. Read-only, so it works on a protected file; not in the
 CSV-only edition (the `data.` group).
 
-**Data > Validation > Check Values Other Software Changes…** is the same kind
+**Data > Check Values > Check Values Other Software Changes…** is the same kind
 of panel (`src/ui/value-change-panel.ts`, `src/core/csv/value-changes.ts`) for
 the values of a CSV file that a spreadsheet reads as something else when it
 opens the file: numbers that lose their leading zeros, or are shortened (12
-digits or more), what reads as an exponent, a date or a formula. It counts them
+digits or more), what reads as an exponent, a date or a formula. A date that
+stays the same day wherever it is read (`2026-11-01`, with hours and minutes at
+most) is a kind of its own, the last one. It counts them
 by kind and by column, and a column can be listed alone. Quoted values count
 too, since quotation marks do not keep a value from it. The kinds are common
 cases, not a promise about any one program, and the panel says so.
 
-**Data > Validation > Check Import…** is the same kind of panel for a CSV
+**Data > Check Values > Check Import…** is the same kind of panel for a CSV
 file checked against a check sheet (`src/ui/import-check-panel.ts`,
 `src/core/csv/import-check.ts`; the format is `src/core/csv/check.ts` and
 `knowledge/formats/csv-check-sheets.md`): the rules of the system the file is
@@ -501,6 +507,24 @@ is only rounded to 0 shows it, as in other spreadsheets, and so does the text
 formulas still have the 0. The setting is the sheet's own, is saved with the file and,
 like the rest of the look, is not a step to undo. `.xlsx` files have it as
 `showZeros`.
+
+## The heading row and the row spacing of a CSV file
+
+A file without formats (CSV, TSV, JSONL, a JSON table) shows the row that names its
+columns as a heading (design system D-110): in bold, on a surface of its own with a
+line under it, pinned while the rest scrolls, and each name on the side where most
+of the values under it sit. `findHeadingRow` (`src/core/csv/heading-row.ts`) looks
+for it below the notes above a table and finds none in a table that starts with
+data. Each name has a button for the menu of its column (sorting, and the values to
+keep), which shows when it is pointed at or selected, and always while the column is
+sorted or filtered. On a touch screen the button is at the left, clear of the
+selection's grip. **View > Grid Look > Pin and Highlight Header Row** turns all of
+it off.
+
+**View > Grid Look > Row Spacing** has Narrow, Regular and Wide for the same files.
+Both are choices of this browser (`src/app/table-view.ts`). Neither is written into
+a file, printed or copied. A worksheet has formats of its own, so it looks the way
+they say, and both commands are off there and say so.
 
 ## The picture behind the cells
 
@@ -934,7 +958,8 @@ them in a column on the left, it has the row to itself; on a phone the two are
 separate rows. It is one line in three
 groups (design system D-55), left to right:
 
-- **The file:** its format, warnings, the filter and sort. A CSV
+- **The file:** its format, **Check** (File > Check File…), warnings,
+  the filter and sort. A CSV
   file's encoding, delimiter and line endings are one chip ("UTF-8 · Comma
   · CRLF") that opens File > Save with Options…, and so are a text file's
   encoding and line endings ("UTF-8 · LF"). Where the bar has no room for
@@ -954,8 +979,11 @@ groups (design system D-55), left to right:
 - **Editing:** protection ("Protected" with a lock in the warning colour, or a
   pencil alone while the file can be edited; a click runs
   `file.toggleProtect`), the spreadsheet zoom (− , the
-  View > Spreadsheet Zoom levels, +), **Details** (an ⓘ icon), and Full
-  Screen. What the file's tab says already, its kind and unsaved changes, is
+  View > Spreadsheet Zoom levels, +), **Table View** (the everyday choices of the
+  View menu in one popover that stays open while they are tried: the heading row,
+  the row spacing, what is pinned, wrapping, gridlines, colors and the font; only
+  those the file in front can use; D-113, `src/ui/status-bar/view-options.ts`),
+  **Details** (an ⓘ icon), and Full Screen. What the file's tab says already, its kind and unsaved changes, is
   not repeated here (design system D-98); a text, Markdown, JSON or YAML file
   with unsaved changes has an icon that compares it with the saved file. For five seconds after a CSV save that changed nothing but the
   edited cells, the group starts with how many were rewritten,
@@ -1074,11 +1102,14 @@ instead of separate popup layouts:
   then ends in a `+` ([releasing.md](../operations/releasing.md)). The minimal
   edition has none of this.
 - **A dialog's size.** The size a dialog opens with is its smallest: dragging
-  its corner only makes it larger (`makeResizable` in
-  `src/ui/drag-resize.ts`). The button in its title bar maximizes it and puts
+  an edge or a corner only makes it larger (`makeResizable` in
+  `src/ui/drag-resize.ts`; the side across from the one dragged stays put). The button in its title bar maximizes it and puts
   it back where it was, at the size it had (`src/ui/dialog-maximize.ts`,
   design system D-90). A small dialog, a confirmation or one short input, has
   no such button. No choice is remembered: the next dialog opens at its own size.
+- **A click beside a dialog closes it** (`src/ui/dialog-backdrop.ts`, design
+  system D-117), as Esc does. When something in the dialog was changed, it asks
+  before the input is thrown away.
 - **Settings dialog.** File > Settings… (`src/ui/dialogs/app-settings.ts`)
   is one large dialog in four categories, tabs down the left (a row on a
   phone) with a search field above them (`settings-pages.ts`): General
@@ -1177,6 +1208,10 @@ instead of separate popup layouts:
   `applySidePanelPosition` and leaves through `releaseSidePanel`. A
   persistent panel opens and closes through `showDockedPanel` and
   `hideDockedPanel` (or `setDockedPanelShown`), which wrap the two.
+- **On a phone, a panel steps aside** once it has led to a place in the sheet
+  (`uncoverSheet`, design system D-115): it folds to its title bar, so the place
+  can be seen, and a press on the bar brings it back as it was. A maximized panel
+  goes back to its own size for the same reason, on any screen.
 - **Persistence within a session.** The most recently chosen dock position
   and size are remembered for the next panel opened in the same session
   (an in-memory preference, not written to the document or `localStorage`

@@ -140,7 +140,7 @@ function draggedCount({ items }: DataTransfer): number | null {
   return Array.from(items).filter((item) => item.kind === 'file').length || null;
 }
 
-/** Whole-window file drag & drop: open the files, or compare two. */
+/** Whole-window file drag & drop: open the files, check one before sending it, or compare two. */
 export function installFileDrop(state: AppState, commands: Commands, drop: DropOverlay): void {
   let dragDepth = 0;
   const track = (event: DragEvent, transfer: DataTransfer): void => {
@@ -177,9 +177,11 @@ export function installFileDrop(state: AppState, commands: Commands, drop: DropO
       if (choice === 'compareWith' && files.length === 1) {
         return commands.compare.compareWithActive(files[0], resolved[0]);
       }
-      return choice === 'compare'
-        ? commands.compare.compareDropped(files, resolved)
-        : commands.openDroppedFiles(files, resolved);
+      const open = (): Promise<void> => commands.openDroppedFiles(files, resolved);
+      if (choice === 'check') {
+        return commands.openToCheck(open);
+      }
+      return choice === 'compare' ? commands.compare.compareDropped(files, resolved) : open();
     });
   });
 }

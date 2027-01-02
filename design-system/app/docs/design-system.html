@@ -47,7 +47,7 @@
 <header class="doc-head">
   <div class="wrap">
     <img src="../../foundations/logo/refrain-sheet-logotype-horizontal-reverse.svg" alt="Refrain Sheet" height="36">
-    <p class="eyebrow">APP DESIGN SYSTEM · <!-- gen:version -->v4.11.0 · 2027-01-02<!-- /gen:version --></p>
+    <p class="eyebrow">APP DESIGN SYSTEM · <!-- gen:version -->v5.0.0 · 2027-01-02<!-- /gen:version --></p>
     <h1>表を主役にする、静かな道具</h1>
     <p>書式を保持する CSV・スプレッドシートエディタ Refrain Sheet の、<b>アプリ UI</b> のためのデザインシステムです。
       表計算ソフトに慣れた人が迷わず使える操作感を、独自のモダンな表現で実現します。
@@ -164,6 +164,8 @@
 <tr><th><code>--canvas-header-selected-text</code></th><td><span class="doc-chip" style="background:#004A29"></span><code>green.800</code></td><td><span class="doc-chip" style="background:#B3D5B3"></span><code>green.200</code></td><td><span class="doc-chip" style="background:#004A29"></span><code>green.800</code></td><td></td></tr>
 <tr><th><code>--canvas-grid</code></th><td><span class="doc-chip" style="background:#E8E8E2"></span><code>paper.150</code></td><td><span class="doc-chip" style="background:#1E252E"></span><code>ink.750</code></td><td><span class="doc-chip" style="background:#E8E8E2"></span><code>paper.150</code></td><td>Grid lines</td></tr>
 <tr><th><code>--canvas-grid-strong</code></th><td><span class="doc-chip" style="background:#DDDDD4"></span><code>paper.200</code></td><td><span class="doc-chip" style="background:#2A313B"></span><code>ink.650</code></td><td><span class="doc-chip" style="background:#DDDDD4"></span><code>paper.200</code></td><td>Header edge lines, and the lines between headers</td></tr>
+<tr><th><code>--canvas-heading-bg</code></th><td><span class="doc-chip" style="background:#F2F2ED"></span><code>paper.75</code></td><td><span class="doc-chip" style="background:#1B2129"></span><code>ink.800</code></td><td><span class="doc-chip" style="background:#F2F2ED"></span><code>paper.75</code></td><td>The row of a file that names its columns (D-110)</td></tr>
+<tr><th><code>--canvas-heading-rule</code></th><td><span class="doc-chip" style="background:#81878F"></span><code>ink.300</code></td><td><span class="doc-chip" style="background:#6F757D"></span><code>ink.350</code></td><td><span class="doc-chip" style="background:#81878F"></span><code>ink.300</code></td><td>The line under that row</td></tr>
 <tr><th><code>--canvas-outside</code></th><td><span class="doc-chip" style="background:#EDEDE4"></span><code>paper.100</code></td><td><span class="doc-chip" style="background:#0B1118"></span><code>ink.950</code></td><td><span class="doc-chip" style="background:#EDEDE4"></span><code>paper.100</code></td><td>Area past the last row and column</td></tr>
 <tr><th><code>--canvas-frozen-divider</code></th><td><span class="doc-chip" style="background:#81878F"></span><code>ink.300</code></td><td><span class="doc-chip" style="background:#6F757D"></span><code>ink.350</code></td><td><span class="doc-chip" style="background:#81878F"></span><code>ink.300</code></td><td>Line after frozen rows/columns</td></tr>
 <tr><th><code>--canvas-text</code></th><td><span class="doc-chip" style="background:#141A22"></span><code>ink.900</code></td><td><span class="doc-chip" style="background:#F4F4EB"></span><code>paper.50</code></td><td><span class="doc-chip" style="background:#141A22"></span><code>ink.900</code></td><td>Cell text in the default style</td></tr>
@@ -337,7 +339,7 @@
       <tr><th>docked パネル</th><td>グリッドの右（位置は変更可）</td><td>下からのシート（最大 70dvh）</td></tr>
       <tr><th>ダイアログ</th><td>中央に浮く</td><td>ボトムシート</td></tr>
       <tr><th>状態バー</th><td>3 つのまとまりで 1 行。入らない分は右から「詳細」にしまう（D-55）</td><td>同じ。文書の形式と選択の集計を残し、ほかは「詳細」へ</td></tr>
-      <tr><th>メニューとツールバー</th><td>メニューバー（8 つ）と「操作を検索」の欄、場面ごとのツールバー</td><td>下の操作バー（元に戻す・入力・書式・挿入・すべての操作）と、全画面の「すべての操作」（D-56）</td></tr>
+      <tr><th>メニューとツールバー</th><td>メニューバー（8 つ）と「操作を検索」の欄、場面ごとのツールバー</td><td>下の操作バー（確かめる・入力・書式・挿入・すべての操作）と、全画面の「すべての操作」（D-56、D-111）</td></tr>
     </tbody>
   </table></div>
   <p>メディアクエリは em で書きます。利用者が既定の文字サイズを大きくしていると、その実効幅に見合ったレイアウトになります。</p>
@@ -388,7 +390,7 @@
     <li><b>開いたファイルの保護。</b>ツールバーの左に［編集を始める］を置きます。打った文字は失わず、Enter で帯が出て、もう一度 Enter で編集を始めて確定、Esc で取り消し。モーダルは出しません。用語は「保護」に揃えます（D-57、D-96）。</li>
     <li><b>問題がないことは書かない。</b>JSON と YAML の文法の行は、エラーのときだけ出します（D-100）。</li>
     <li><b>行番号の列</b>は、最後の行の桁数に合わせます（D-101）。</li>
-    <li><b>スマートフォン</b>は下に 5 つの操作（元に戻す・入力・書式・挿入・すべての操作）。「すべての操作」は全画面の一覧で、上に検索、階層は右へ進む形。キーボードの上に入力バー（D-56）。</li>
+    <li><b>スマートフォン</b>は下に 5 つの操作（確かめる・入力・書式・挿入・すべての操作）。「元に戻す」は上のツールバーにあります。「すべての操作」は全画面の一覧で、上に検索、階層は右へ進む形。キーボードの上に入力バー（D-56、D-111）。</li>
     <li><b>ツールバーは絵だけ。</b>名前とショートカットはツールチップに出し、読み上げにも名前を付けます（D-94）。</li>
     <li><b>バージョンは押せる。</b>どこにあっても、押すとリリースノートが開きます。前のリリースのあとの変更があるビルドは <code>v0.15.1+</code> のように「+」を付け、意味をツールチップに出します（D-95）。</li>
     <li><b>アイコンは同じ操作に同じ絵。</b>ツールバーには必ず付け、メニューでは区切り線で分けたまとまりの中で揃えます。チェックの付く項目には付けません（D-58）。</li>
@@ -684,7 +686,7 @@
   <h2>コントラスト監査</h2>
   <p>WCAG 2.x の相対輝度比です。半透明のトークンは、実際に重なる背景と合成してから測ります。
     APCA（WCAG 3 の候補）は 2026 年時点でまだ草案で、判定には使っていません。</p>
-  <!-- gen:contrast --><p class="doc-meta">309 / 309 合格（103 組 × 3 テーマ）</p><div class="doc-scroll"><table class="doc-table"><thead><tr><th>用途</th><th>前景 / 背景</th><th class="num">下限</th><th class="num">light</th><th class="num">dark</th><th class="num">hybrid</th></tr></thead><tbody><tr><td>Body text on the page</td><td><code>fg-default</code> / <code>bg-page</code></td><td class="num">4.5</td><td class="num">16.29</td><td class="num">15.81</td><td class="num">15.81</td></tr>
+  <!-- gen:contrast --><p class="doc-meta">318 / 318 合格（106 組 × 3 テーマ）</p><div class="doc-scroll"><table class="doc-table"><thead><tr><th>用途</th><th>前景 / 背景</th><th class="num">下限</th><th class="num">light</th><th class="num">dark</th><th class="num">hybrid</th></tr></thead><tbody><tr><td>Body text on the page</td><td><code>fg-default</code> / <code>bg-page</code></td><td class="num">4.5</td><td class="num">16.29</td><td class="num">15.81</td><td class="num">15.81</td></tr>
 <tr><td>Body text on bars and cards</td><td><code>fg-default</code> / <code>bg-surface</code></td><td class="num">4.5</td><td class="num">17.49</td><td class="num">15.31</td><td class="num">15.31</td></tr>
 <tr><td>Body text in menus and dialogs</td><td><code>fg-default</code> / <code>bg-raised</code></td><td class="num">4.5</td><td class="num">17.49</td><td class="num">13.97</td><td class="num">13.97</td></tr>
 <tr><td>Text on a hovered item</td><td><code>fg-default</code> / <code>bg-hover</code></td><td class="num">4.5</td><td class="num">14.85</td><td class="num">11.86</td><td class="num">11.86</td></tr>
@@ -753,6 +755,9 @@
 <tr><td>Muted text in the canvas</td><td><code>canvas-text-muted</code> / <code>canvas-bg</code></td><td class="num">4.5</td><td class="num">8.42</td><td class="num">8.04</td><td class="num">8.42</td></tr>
 <tr><td>Row/column header label</td><td><code>canvas-header-text</code> / <code>canvas-header-bg</code></td><td class="num">4.5</td><td class="num">5.65</td><td class="num">7.49</td><td class="num">5.65</td></tr>
 <tr><td>Selected header label</td><td><code>canvas-header-selected-text</code> / <code>canvas-header-selected-bg</code></td><td class="num">4.5</td><td class="num">8.73</td><td class="num">9.19</td><td class="num">8.73</td></tr>
+<tr><td>The name of a column</td><td><code>canvas-text</code> / <code>canvas-heading-bg</code></td><td class="num">4.5</td><td class="num">15.57</td><td class="num">14.65</td><td class="num">15.57</td></tr>
+<tr><td>The mark of a column beside its name</td><td><code>canvas-header-text</code> / <code>canvas-heading-bg</code></td><td class="num">4.5</td><td class="num">5.40</td><td class="num">7.17</td><td class="num">5.40</td></tr>
+<tr><td>The line under the names of the columns</td><td><code>canvas-heading-rule</code> / <code>canvas-bg</code></td><td class="num">3</td><td class="num">3.62</td><td class="num">3.91</td><td class="num">3.62</td></tr>
 <tr><td>Formula error value</td><td><code>canvas-error-text</code> / <code>canvas-bg</code></td><td class="num">4.5</td><td class="num">7.73</td><td class="num">8.21</td><td class="num">7.73</td></tr>
 <tr><td>Computed value</td><td><code>canvas-formula-text</code> / <code>canvas-bg</code></td><td class="num">4.5</td><td class="num">17.49</td><td class="num">16.45</td><td class="num">17.49</td></tr>
 <tr><td>Computed value inside a selection</td><td><code>canvas-formula-text</code> / <code>canvas-range-fill</code></td><td class="num">4.5</td><td class="num">15.41</td><td class="num">14.00</td><td class="num">15.41</td></tr>
@@ -799,6 +804,7 @@
       <tr><td><code>tools/build.mjs</code></td><td>3 層の生成・コントラスト監査・色リテラル検出</td><td>手で編集する</td></tr>
       <tr><td><code>app/css/app-tokens.css</code></td><td>キャンバス・hybrid・文書の色・文字・寸法・グリッド・重なり順</td><td>生成物</td></tr>
       <tr><td><code>app/css/app-surfaces.css</code></td><td>面の役割の色と影（紙色の帯・白い札・中立の塗り）</td><td>生成物</td></tr>
+      <tr><td><code>app/css/app-colors.css</code></td><td>選べる配色（<code>data-colors</code>）。紙色の役割だけを、別の色みで置き換える</td><td>生成物</td></tr>
       <tr><td><code>app/css/components/*.css</code></td><td>部品。1 種類に 1 ファイル。アプリが読み込む実物</td><td>手で編集する</td></tr>
       <tr><td><code>app/css/components.css</code></td><td>部品を読み込む順番（層 <code>components</code>）</td><td>手で編集する</td></tr>
       <tr><td><code>app/docs/illustrations.css</code></td><td>この文書のグリッドの図だけに使う <code>rs-*</code></td><td>手で編集する</td></tr>
@@ -830,7 +836,7 @@ textButton({ label: t('dialog.save'), primary: true });</code></pre>
 
 </main>
 
-<footer><div class="wrap">Refrain Sheet Design System · App · <!-- gen:version -->v4.11.0 · 2027-01-02<!-- /gen:version --> · 色は OKLCH で設計し sRGB で納品 · Web フォント 0 件</div></footer>
+<footer><div class="wrap">Refrain Sheet Design System · App · <!-- gen:version -->v5.0.0 · 2027-01-02<!-- /gen:version --> · 色は OKLCH で設計し sRGB で納品 · Web フォント 0 件</div></footer>
 
 <script src="../../foundations/docs/doc.js"></script>
 </body>

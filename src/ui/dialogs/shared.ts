@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MIT
 import { claimModalFocus, el, focusOnOpen } from '../dom';
 import { maximizeButton } from '../dialog-maximize';
-import { makeDraggable, makeResizable } from '../drag-resize';
+import { closeOnBackdrop } from '../dialog-backdrop';
+import { makeDraggable, makeResizable, type ResizeSide } from '../drag-resize';
 import { easeHeightChanges } from '../height-motion';
 import { isComposingKey } from '../ime';
 import { formattedParagraph } from '../formatted-text';
@@ -70,17 +71,29 @@ export type DialogBuilder<T> = (body: HTMLElement, buttons: HTMLElement, close: 
  */
 export type DialogSize = 'sm' | 'md' | 'lg';
 
+/** The corners and edges a dialog is resized by; the bottom right corner, the usual one, first. */
+const RESIZE_SIDES: readonly ResizeSide[] = ['se', 'sw', 'ne', 'nw', 'n', 's', 'e', 'w'];
+
 /**
- * A corner grip appended to a dialog/popover so it can be resized (see
- * `makeResizable`, `src/ui/drag-resize.ts`). `aria-hidden` plus a `title`
- * tooltip mirrors the grid's pointer-only resize/fill/move handles
- * (`.col-resize-handle` etc. in `src/ui/grid/cell-builder.ts`): a mouse/touch affordance
- * with no keyboard equivalent, so it is not exposed to assistive tech.
+ * The grips at every corner and along every edge of a dialog (see
+ * `makeResizable`, `src/ui/drag-resize.ts`). `aria-hidden` mirrors the grid's
+ * pointer-only resize/fill/move handles (`.col-resize-handle` etc. in
+ * `src/ui/grid/cell-builder.ts`): a mouse/touch affordance with no keyboard
+ * equivalent, so it is not exposed to assistive tech. The pointer says what
+ * they do, and the bottom right one has the tooltip.
  */
-function resizeGrip(): HTMLDivElement {
-  return el('div', {
-    className: 'dialog-resize-handle',
-    attrs: { 'aria-hidden': 'true', 'data-tooltip': t('dialog.resizeHandle'), 'data-tooltip-slow': '' },
+function resizeGrips(dialog: HTMLElement): HTMLDivElement[] {
+  return RESIZE_SIDES.map((side) => {
+    const grip = el('div', {
+      className: 'dialog-resize-handle',
+      attrs: {
+        'aria-hidden': 'true',
+        'data-side': side,
+        ...(side === 'se' ? { 'data-tooltip': t('dialog.resizeHandle'), 'data-tooltip-slow': '' } : {}),
+      },
+    });
+    makeResizable(dialog, grip, side);
+    return grip;
   });
 }
 
@@ -116,9 +129,11 @@ let dialogTitleSeq = 0;
 /**
  * Modal dialogs built on the native <dialog> element, which provides the
  * focus trap and Escape handling. All content is added via textContent.
- * The title bar doubles as a drag handle and a corner grip makes it larger
- * (`makeDraggable`/`makeResizable`); both are pointer-only and leave the
- * dialog centered until the user first grabs one of them. At the end of the
+ * The title bar doubles as a drag handle, and every corner and edge makes it
+ * larger (`makeDraggable`/`makeResizable`); both are pointer-only and leave the
+ * dialog centered until the user first grabs one of them. A press on the page
+ * behind it closes it, as Escape does, and asks first when something in it was
+ * changed (`closeOnBackdrop`, design system D-117). At the end of the
  * title bar a button maximizes it (`maximizeButton`). The body is laid
  * out like every side panel's (`.form-layout`, design system D-47/D-48), and
  * buttons go in the footer with the one that commits last, Cancel before
@@ -141,15 +156,13 @@ export function openDialog<T>(
     });
     const body = el('div', { className: 'dialog-body form-layout' });
     const buttons = el('div', { className: 'dialog-buttons' });
-    const grip = resizeGrip();
     // A confirmation or one short input shows all it has: larger, it would only be emptier.
     const titleBar = el('div', { className: 'dialog-title-bar' }, [
       heading,
       ...(size === 'sm' ? [] : [maximizeButton(dialog)]),
     ]);
-    dialog.append(titleBar, body, buttons, grip);
+    dialog.append(titleBar, body, buttons, ...resizeGrips(dialog));
     makeDraggable(dialog, titleBar);
-    makeResizable(dialog, grip);
 
     const restoreFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     let settled = false;
@@ -166,6 +179,9 @@ export function openDialog<T>(
     dialog.addEventListener('cancel', () => finish(fallback));
     dialog.addEventListener('close', () => finish(fallback));
     build(body, buttons, finish);
+    closeOnBackdrop(dialog, body, async (changed) => {
+      if (!changed || (await confirmDiscard())) finish(fallback);
+    });
     document.body.append(dialog);
     showModal(dialog);
     easeHeightChanges(dialog, true);
@@ -181,6 +197,36 @@ export function openDialog<T>(
     }
   });
 }
+
+/** One question with two answers: whether to go on. Cancel has the keyboard; nothing but the button goes on. */
+export function confirmDialog(text: {
+  title: string;
+  message: string;
+  confirm: string;
+  cancel: string;
+}): Promise<boolean> {
+  return openDialog(
+    text.title,
+    false,
+    (body, buttons, close) => {
+      body.append(el('p', { text: text.message }));
+      buttons.append(
+        dialogButton(text.cancel, false, true, () => close(false)),
+        dialogButton(text.confirm, true, false, () => close(true)),
+      );
+    },
+    'sm',
+  );
+}
+
+/** Asked when a press outside a dialog would lose what was changed in it. */
+const confirmDiscard = (): Promise<boolean> =>
+  confirmDialog({
+    title: t('dialog.discardInput.title'),
+    message: t('dialog.discardInput.message'),
+    confirm: t('dialog.discardInput.ok'),
+    cancel: t('dialog.discardInput.cancel'),
+  });
 
 /**
  * Makes Enter submit a single-line dialog input, mirroring how a native

@@ -21,6 +21,12 @@ import { settingsPages } from './settings-pages';
 import { dialogButton, helpDetails, openDialog, submitOnEnter } from './shared';
 import { timeZoneDetails } from './timezone-choices';
 
+function check(id: string, checked: boolean): HTMLInputElement {
+  const box = el('input', { attrs: { type: 'checkbox', id } }) as HTMLInputElement;
+  box.checked = checked;
+  return box;
+}
+
 /**
  * App-level settings dialogs: the local settings (max file size), timezone, and
  * display-language prompts (Help's panels are in `help-panels.ts`, File Version
@@ -34,7 +40,7 @@ export class AppSettingsDialogs {
    * font and the grid look for this browser, the RSF file and its sheet:
    * `settings-display.ts`), Editing (tips, what Ctrl+Shift+V pastes,
    * growing rows while typing) and Files (fitting columns on open, the
-   * maximum file size in MiB, asking before a save drops recorded versions).
+   * recent files, the maximum file size in MiB, asking before a save drops recorded versions).
    * Returns the chosen settings, or null when cancelled. The size is clamped
    * into the supported range before being returned. `lostIn`: see `UiPort`.
    */
@@ -72,13 +78,9 @@ export class AppSettingsDialogs {
           pasteSelect.append(option);
         }
 
-        const check = (id: string, checked: boolean): HTMLInputElement => {
-          const box = el('input', { attrs: { type: 'checkbox', id } }) as HTMLInputElement;
-          box.checked = checked;
-          return box;
-        };
         const hints = check('settings-edit-hints', current.editHints);
         const autoFit = check('settings-auto-fit', current.autoFitOnOpen);
+        const recent = check('settings-recent-files', current.keepRecentFiles);
         const growCheck = check('settings-auto-grow', current.autoGrowCells);
         const askVersions = check('settings-ask-versions', current.askBeforeDroppingVersions);
 
@@ -114,6 +116,12 @@ export class AppSettingsDialogs {
             label: t('dialog.settings.cat.files'),
             content: [
               item(formCheck(autoFit, t('dialog.settings.autoFitOnOpen'))),
+              item(
+                el('div', { className: 'form-stack' }, [
+                  formCheck(recent, t('dialog.settings.recentFiles')),
+                  helpDetails(t('dialog.settings.recentFilesNote')),
+                ]),
+              ),
               item(maxSizeField(input, minMiB, maxMiB)),
               item(formCheck(askVersions, t('dialog.settings.askBeforeDroppingVersions'))),
             ],
@@ -138,6 +146,7 @@ export class AppSettingsDialogs {
             shiftPaste: pasteSelect.value === 'formats' ? 'formats' : 'values',
             editHints: hints.checked,
             autoFitOnOpen: autoFit.checked,
+            keepRecentFiles: recent.checked,
             autoGrowCells: growCheck.checked,
             browserDisplay: levels.browser,
             fileDisplay: levels.file,

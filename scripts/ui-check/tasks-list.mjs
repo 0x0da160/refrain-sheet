@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: MIT
-// The twelve representative tasks of the UI plan, and three of handing over a
-// CSV file (docs/next-generation-phases-1-4.md), each done the way a person
-// finds it today: through the menus, the toolbar, the context menus and the
-// panels, typing only data and the keys that commit it (Enter, Tab, Escape).
+// The twelve representative tasks of the UI plan, and five of handing over a
+// CSV file (docs/next-generation-concept.md), each done the way a person
+// finds it today: through the home, the menus, the toolbar, the context menus
+// and the panels, typing only data and the keys that commit it (Enter, Tab,
+// Escape).
 // Shortcuts are left out on purpose: a person who does not know them is the
 // one the plan measures for. ./tasks.mjs counts the steps of `run`, times
 // them, and runs `check` to prove the task really got done.
@@ -12,9 +13,9 @@
 // the document; `check` reads the result from the screen or the saved file.
 
 /* The evaluate() callbacks below run in the browser, not in Node. */
-/* global Blob, DOMException, File, getComputedStyle, window */
+/* global Blob, DOMException, File, getComputedStyle, matchMedia, window */
 
-import { SAMPLE_CSV } from './catalog-states.mjs';
+import { LATER_CSV, SAMPLE_CSV, UNCAREFUL_CSV } from './catalog-states.mjs';
 
 /**
  * @typedef {object} UiTask
@@ -44,7 +45,8 @@ const AMOUNTS_DESC = SAMPLE_CSV.split('\r\n')
   .map((line) => Number(line.split(',')[5]))
   .sort((a, b) => b - a);
 
-const CSV_FILE = { name: 'sales.csv', mimeType: 'text/csv', buffer: Buffer.from(SAMPLE_CSV) };
+const csvFile = (name, text) => ({ name, mimeType: 'text/csv', buffer: Buffer.from(text) });
+const CSV_FILE = csvFile('sales.csv', SAMPLE_CSV);
 /** The sample CSV with row 4's units (D4) changed to 15: what a faithful save writes. */
 const withUnits = (units) =>
   SAMPLE_CSV.split('\r\n')
@@ -122,8 +124,20 @@ async function checkSaved(app, ctx) {
   return saved === EDITED_CSV ? null : 'the saved file differs from the original beyond the edited cell';
 }
 
-/** Turns on the header filter buttons (Sheet > Filter and sort > Header filter). */
-const headerFilterOn = (app) => app.command('sheet.headerFilter');
+/**
+ * Opens the menu of a column from its heading, whose button shows once the
+ * heading is pointed at, or on a touch screen once it is tapped.
+ */
+async function openHeadingMenu(app, col, name) {
+  const heading = app.cell(0, col);
+  if (await app.page.evaluate(() => matchMedia('(hover: hover)').matches)) await heading.hover();
+  else await app.select(0, col);
+  await app.click(heading.locator('.header-filter-button'), `menu of ${name}`);
+}
+
+/** Presses a job on the home, by its name in either language. */
+const homeJob = (app, name) =>
+  app.click(app.page.locator('.welcome-open-group').getByRole('button', { name }), 'a job on the home');
 
 /** @type {UiTask[]} */
 export const TASKS = [
@@ -139,8 +153,7 @@ export const TASKS = [
     title: 'Sort a column in descending order',
     doc: 'csv',
     async run(app) {
-      await headerFilterOn(app);
-      await app.click(app.page.locator('.header-filter-button').nth(5), 'filter button of amount');
+      await openHeadingMenu(app, 5, 'amount');
       await app.click(app.page.locator('.column-menu-sort').last(), 'descending');
     },
     async check(app) {
@@ -154,8 +167,7 @@ export const TASKS = [
     title: 'Filter rows by a value',
     doc: 'csv',
     async run(app) {
-      await headerFilterOn(app);
-      await app.click(app.page.locator('.header-filter-button').nth(1), 'filter button of region');
+      await openHeadingMenu(app, 1, 'region');
       await app.click(app.page.locator('.column-menu-all'), 'all values');
       // The label ends with how many rows hold the value.
       await app.click(app.page.locator('.column-menu .check-row', { hasText: /^East\d*$/ }), 'East');
@@ -366,6 +378,48 @@ export const TASKS = [
       const record = await ctx.download();
       if (!record?.startsWith('<!doctype html>')) return 'no change record was saved';
       return record.includes('Monthly import') ? null : 'the record does not say what the check found';
+    },
+  },
+  {
+    id: 'check-before-sending',
+    title: 'See what is worth a look in a CSV file before sending it',
+    doc: 'home',
+    async run(app) {
+      const file = csvFile('members.csv', UNCAREFUL_CSV);
+      await app.chooseFile(() => homeJob(app, /^(Check File|ファイルを検証)/), file);
+    },
+    // Two characters of one platform, sixteen values other software changes and a row that is there twice.
+    async check(app) {
+      const counts = await app.page.locator('.check-panel .finding-row-amount').allTextContents();
+      return counts.join() === '2,16,1' ? null : `the panel counts ${counts.join(', ') || 'nothing'}`;
+    },
+  },
+  {
+    id: 'compare-hand-over',
+    title: 'See what differs between two CSV files, and hand it over with a change record',
+    doc: 'home',
+    async run(app) {
+      await homeJob(app, /^(Compare Two Files|2つのファイルを比較)/);
+      const pick = app.page.getByRole('button', {
+        name: /^(Choose the file for Before|前のファイルを選ぶ)$/,
+      });
+      await app.chooseFile(
+        () => app.click(pick, 'choose the files'),
+        { ...csvFile('sales-2026-11.csv', SAMPLE_CSV) },
+        { ...csvFile('sales-2026-12.csv', LATER_CSV) },
+      );
+      await app.click('dialog[open] .dialog-buttons button.primary', 'compare');
+      const record = app.page.getByRole('button', { name: /^(Make Change Record…|変更票を作る…)$/ });
+      // A phone keeps what is under the first line of the result folded.
+      if (!(await record.isVisible())) await app.click('.compare-findings-toggle', 'the whole result');
+      await app.click(record, 'make change record');
+      await app.click('dialog[open] .dialog-buttons button.primary', 'make the record');
+      await app.click('dialog[open] .dialog-buttons button.primary', 'save the record');
+    },
+    async check(app, ctx) {
+      const record = await ctx.download();
+      if (!record?.startsWith('<!doctype html>')) return 'no change record was saved';
+      return record.includes('sales-2026-12.csv') ? null : 'the record does not name the second file';
     },
   },
   {

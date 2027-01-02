@@ -67,6 +67,8 @@ really is internal, rather than inventing an entry to satisfy it.
 
 ### Changed
 
+- The eight café samples tell a longer story. Change the daily goal in the sales sheet to compare a week of sales, or follow the missing umbrellas through the log and meeting notes.
+  - ja: 喫茶店の見本を8形式すべてで増補しました。売上表で日別目標を変えて1週間の売上を比べたり、営業日誌と会議メモで忘れ傘の行方を追ったりできます。
 - Workbooks opened as XLSX look the way the file says: its font and text size, gridlines and frozen rows and columns. Banded rows, the highlights, the colors by type and the sheet font do not apply to them.
   - ja: XLSXのまま開いたブックは、ファイルの設定どおりに表示するようにしました。フォントと文字の大きさ、枠線、固定した行と列は、ファイルのものを使います。しま模様の行、行と列の強調、種類の色分け、シートのフォントは効きません。
 - The filter buttons in the header row of a CSV file can be turned on and off from the toolbar. Without them, columns fitted automatically get narrower.

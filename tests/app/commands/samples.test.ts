@@ -129,6 +129,38 @@ describe('every sample', () => {
 });
 
 describe('the sales', () => {
+  it.each(LOCALES)('matches the log and recalculates the daily comparison in %s', async (lang) => {
+    setLocale(lang);
+    const { state, tab } = await open('sales');
+    const doc = workbook(tab);
+    const cells = shown(doc);
+    const log = csvRows(asCsv((await open('diary')).tab.doc));
+    expect(log).toHaveLength(15);
+    for (const [i, day] of log.slice(8).entries()) {
+      const row = cells[12 + i];
+      expect(row[0]).toBe(day[0]);
+      expect(row[1]).toMatch(/^\d{2}:\d{2}$/);
+      expect(row[2]).toBe(day[3]);
+      expect(Number(row[3].replace(/[¥$,]/g, ''))).toBe(Number(day[4]));
+    }
+    expect(cells[12].slice(0, 5)).toEqual([
+      '2026-12-20',
+      '11:30',
+      '48',
+      lang === 'ja' ? '¥38,400' : '$384.00',
+      lang === 'ja' ? '¥800' : '$8.00',
+    ]);
+    expect(cells[12][6]).toBe('96.0%');
+    state.editCell(tab, 19, 3, lang === 'ja' ? '45000' : '450');
+    expect(shown(doc)[12][6]).toBe('85.3%');
+    expect(shown(doc)[18][6]).toBe('90.7%');
+    state.editCell(tab, 19, 3, '0');
+    state.editCell(tab, 12, 2, '0');
+    const dash = lang === 'ja' ? '－' : '–';
+    expect(shown(doc)[12][4]).toBe(dash);
+    expect(shown(doc)[12][6]).toBe(dash);
+  });
+
   it('are a spreadsheet whose formulas add up, with its amounts and shares shown as such', async () => {
     setLocale('en');
     const { state, tab } = await open('sales');
@@ -180,7 +212,7 @@ describe('the tables', () => {
     const { commands, tab } = await open('regulars');
     expect(tableFormatOf(tab)).toBe('csv');
     const rows = csvRows(asCsv(tab.doc));
-    expect(rows.map((row) => row.length)).toEqual([6, 6, 6, 6, 6, 6, 6]);
+    expect(rows.map((row) => row.length)).toEqual(Array(13).fill(6));
     expect(rows[1][0], 'leading zeros').toBe('00001');
     expect(rows[3][5], 'commas').toContain(', ');
     expect(rows[5][5], 'a line break').toContain('\n');
@@ -198,7 +230,7 @@ describe('the tables', () => {
     const { tab } = await open('stock');
     expect(tableFormatOf(tab)).toBe('tsv');
     const rows = csvRows(asCsv(tab.doc));
-    expect(rows.map((row) => row.length)).toEqual([8, 8, 8, 8, 8, 8, 8]);
+    expect(rows.map((row) => row.length)).toEqual(Array(13).fill(8));
     expect(rows[1].slice(0, 7)).toEqual([
       '0103',
       'コーヒー豆（ブレンド、1kg）',

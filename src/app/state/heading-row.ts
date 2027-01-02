@@ -4,7 +4,8 @@ import { headingRowOf, type HeadingRow } from '../../core/csv/heading-row';
 import type { LosslessDocument } from '../../core/csv/lossless-document';
 import { type EditorDocument, isCsv } from '../../core/editor-document';
 import type { ShownLook } from '../../core/workbook/conditional/shown';
-import { getHeadingRowShown } from '../table-view';
+import { getHeadingButtonsShown, getHeadingRowShown } from '../table-view';
+import type { Tab } from './types';
 
 interface Known {
   /** What the document was when it was looked at. */
@@ -32,6 +33,14 @@ export function headingOf(doc: EditorDocument): HeadingRow | null {
 /** {@link headingOf}, when this browser shows such a row as a heading. */
 export const shownHeading = (doc: EditorDocument): HeadingRow | null =>
   getHeadingRowShown() ? headingOf(doc) : null;
+
+/** {@link shownHeading}, when its names have the buttons to the menus of their columns. */
+export const headingWithButtons = (doc: EditorDocument): HeadingRow | null =>
+  getHeadingButtonsShown() ? shownHeading(doc) : null;
+
+/** Whether names of columns in `tab` have the buttons to sort and filter by: those of a filter, or the heading's. */
+export const hasHeadingButtons = (tab: Tab | null): boolean =>
+  tab !== null && (tab.doc.filter !== null || headingWithButtons(tab.doc) !== null);
 
 const BOLD = { bold: true } as const;
 

@@ -20,7 +20,7 @@ import { filterSourceOf } from '../state/filter-source';
 import { t } from '../i18n';
 import type { ColumnMenuInput, FilterDialogInput, FilterDialogResult } from '../commands';
 import { compareSortValues, validateSort, type SheetSort } from '../../core/workbook/sort';
-import { aboveSubtotals, type FilterSpan, headingFilter, rowHasDataIn } from './filter-range';
+import { aboveSubtotals, type FilterSpan, grownBottom, menuFilter, rowHasDataIn } from './filter-range';
 import { readShown } from './long-read';
 import { applyWhileOpen, LARGE_OP_CELLS, showProgress, withBusyIfLarge } from './shared';
 import type { SortCommands } from './sort';
@@ -102,7 +102,7 @@ export class FilterCommands {
       return false;
     }
     let { doc } = tab;
-    const existing = doc.filter;
+    const existing = doc.filter && menuFilter(doc);
 
     // The filtered rectangle. An active filter fixes it (clear all filters
     // to choose a new range); otherwise it derives from the selection.
@@ -157,7 +157,7 @@ export class FilterCommands {
         // Built from the filter as it is now, not as it was when the panel
         // opened: the panel stays open, so an earlier Apply (or Clear All
         // Filters) may have changed it since.
-        const current = doc.filter;
+        const current = doc.filter && menuFilter(doc);
         const range = current ?? { top, left, bottom, right };
         if (col < range.left || col > range.right) {
           return false;
@@ -249,7 +249,7 @@ export class FilterCommands {
    * filter; choosing values there makes one, and ordering the rows does not.
    */
   async columnMenu(tab: Tab, col: number, anchor: ColumnMenuInput['anchor']): Promise<boolean> {
-    const filter = tab.doc.filter ?? headingFilter(tab.doc);
+    const filter = menuFilter(tab.doc);
     if (filter === null) {
       return false;
     }
@@ -281,7 +281,7 @@ export class FilterCommands {
     if (!result || !isShown()) {
       return false; // dismissed, replaced document, or the user switched away
     }
-    const current = tab.doc.filter ?? headingFilter(tab.doc);
+    const current = menuFilter(tab.doc);
     if (!current || col < current.left || col > current.right) {
       return false; // the filter was removed or changed while the menu was open
     }
@@ -318,16 +318,7 @@ export class FilterCommands {
     if (filter === null) {
       return false;
     }
-    const span = maxFilterSpan(filter.headerRow);
-    let bottom = filter.bottom;
-    while (
-      bottom + 1 < doc.rowCount &&
-      bottom + 1 - filter.top < span &&
-      rowHasDataIn(doc, bottom + 1, filter.left, filter.right)
-    ) {
-      bottom += 1;
-    }
-    bottom = aboveSubtotals(doc, { ...filter, top: filter.bottom, bottom });
+    const bottom = grownBottom(doc, filter);
     const next =
       bottom === filter.bottom
         ? filter
@@ -349,7 +340,7 @@ export class FilterCommands {
       return false;
     }
     const doc = tab.doc;
-    let filter = doc.filter;
+    let filter = doc.filter && menuFilter(doc);
     if (filter === null) {
       const range = await this.defaultRange(tab, doc, true);
       if (!range) {

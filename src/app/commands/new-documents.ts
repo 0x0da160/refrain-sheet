@@ -178,9 +178,13 @@ export class NewDocuments {
   private textTab(base: string, kind: NewTextFileKind, text: string): Tab {
     const name = `${base}${NEW_TEXT_EXTENSIONS[kind]}`;
     const sheetName = isValidSheetName(base) ? base : defaultSheetName();
-    const doc = RsfDocument.fromSourceText(name, kind, text, sheetName, getLocale());
+    return this.showText(name, kind, RsfDocument.fromSourceText(name, kind, text, sheetName, getLocale()));
+  }
+
+  /** A new tab for the `kind` document `doc`, which is in no file yet, to be saved as such a file. */
+  showText(name: string, kind: NewTextFileKind, doc: RsfDocument): Tab {
     const tab = this.state.addTab(name, doc, null);
-    tab.textFile = textFileFormat(kind, 'utf-8', new TextEncoder().encode(text));
+    tab.textFile = textFileFormat(kind, 'utf-8', new TextEncoder().encode(doc.getValue(0, 0)));
     this.state.emit('tabs');
     return tab;
   }

@@ -227,6 +227,11 @@ export class Grid {
   }
 
   /** Widen the columns whose filter heading no longer fits beside its button. */
+  /** See `AutoFitter.refitColumns`. */
+  refitColumns(tab: Tab): Promise<void> {
+    return this.core.autofit.refitColumns(tab);
+  }
+
   fitFilterHeadings(tab: Tab): void {
     this.core.autofit.fitFilterHeadings(tab);
   }

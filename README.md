@@ -132,7 +132,7 @@ Notes**, and **Help > About Refrain Sheet** shows the version you are running.
   labeling, and a layout made for phones and tablets.
 - **Light, Dark, and Hybrid themes.** Hybrid, the default for new installs,
   follows the system for the UI and keeps the spreadsheet grid light. The colors
-  around the table can be chosen too: Paper, Gray, Blue, Green, or Rose.
+  around the table can be chosen too: Paper or Gray.
 - **Samples to try things on.** The home screen and **Help > Open a Sample**
   open the papers of a made-up café in each kind of file.
 

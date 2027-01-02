@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /**
- * Insert > Rows & Columns > Add Columns from Another CSV…: columns of a file
+ * File > Import > Add Columns from Another CSV…: columns of a file
  * the user picks, looked up by a column both files have and added to the open
  * CSV file as one undoable step (`src/core/csv/column-lookup.ts`). The other
  * file is only read, and is let go of when the dialog closes. How many rows

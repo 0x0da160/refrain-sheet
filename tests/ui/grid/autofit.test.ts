@@ -270,6 +270,7 @@ function gridSetup(csv: string) {
   commands.gridActions = {
     autoFitSelectedColumns: () => grid.autoFitSelectedColumns(),
     autoFitAllColumns: (tab) => grid.autoFitAllColumns(tab),
+    refitColumns: vi.fn(async () => {}),
     fitFilterHeadings: (tab) => grid.fitFilterHeadings(tab),
     goToCell: (row, col) => grid.reveal(row, col),
     commitTyping: () => grid.commitEditor(),
@@ -340,6 +341,7 @@ describe('auto-fit is limited to grid surfaces', () => {
     commands.gridActions = {
       autoFitSelectedColumns: () => grid.autoFitSelectedColumns(),
       autoFitAllColumns: (t) => grid.autoFitAllColumns(t),
+      refitColumns: vi.fn(async () => {}),
       fitFilterHeadings: (t) => grid.fitFilterHeadings(t),
       goToCell: (row, col) => grid.reveal(row, col),
       commitTyping: () => grid.commitEditor(),
@@ -400,6 +402,7 @@ function openSetup() {
   commands.gridActions = {
     autoFitSelectedColumns: () => grid.autoFitSelectedColumns(),
     autoFitAllColumns: (tab) => grid.autoFitAllColumns(tab),
+    refitColumns: vi.fn(async () => {}),
     fitFilterHeadings: (tab) => grid.fitFilterHeadings(tab),
     goToCell: (row, col) => grid.reveal(row, col),
     commitTyping: () => grid.commitEditor(),

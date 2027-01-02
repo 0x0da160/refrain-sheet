@@ -55,12 +55,10 @@ describe('Text Wrapping & Direction', () => {
       { wrap: true },
     ]);
     await commands.run('format.textLayout');
-    expect(chooseTextLayout).toHaveBeenCalledWith({
-      long: 'shrink',
-      indent: 2,
-      rotation: 'stacked',
-      spread: 'distributed',
-    });
+    expect(chooseTextLayout).toHaveBeenCalledWith(
+      { long: 'shrink', indent: 2, rotation: 'stacked', spread: 'distributed' },
+      true, // an ellipsis can be kept too
+    );
   });
 
   it('changes what the person changed, and nothing else, as one step', async () => {

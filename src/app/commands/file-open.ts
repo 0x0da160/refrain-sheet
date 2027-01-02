@@ -23,7 +23,6 @@ import {
   kindOfName,
   sniffContentKind,
   sniffWorkbookKind,
-  tableFileBaseName,
   type OpenAsKind,
 } from '../../core/interchange/open-kind';
 import { isRsfEncryptedContainer, type RsfEncryptionSession } from '../../core/rsf/encryption';
@@ -32,7 +31,6 @@ import type { LosslessDocument } from '../../core/csv/lossless-document';
 import { memoryToOpen } from '../../core/csv/memory-use';
 import { MAX_WORKSHEETS, RsfDocument, RSF_EXTENSION, RSF_LEGACY_EXTENSION } from '../../core/rsf/document';
 import { isReadingUncertain, validateDocument } from '../../core/csv/validation';
-import { parseJsonWorkbook, type JsonImportError } from '../../core/interchange/json-import';
 import type { Tab } from '../state';
 import { defaultSheetName } from '../state/defaults';
 import { isSameEntry, readFileObject, type OpenedFile } from '../file-access';
@@ -49,6 +47,7 @@ import { getRecentFilesKept } from '../prefs/recent-files';
 import { clearRecentDriveFiles, listRecentDriveFiles } from '../recent-drive-files';
 import { getLocale, t } from '../i18n';
 import { getAutoFitOnOpen, getMaxFileSize } from '../settings';
+import { xlsxViewOf } from '../state/xlsx-view';
 import {
   XLSX_EXTENSION,
   fromFile,
@@ -62,14 +61,12 @@ import { readCsvFile } from './csv/read-file';
 import { loadRecords } from './jsonl-open';
 import { betweenSaves } from './one-save';
 import { filesToOpen } from './packed-open';
-import { csvRows, sheetNameBase } from './tab-as-sheet';
+import { addAsSheet, sheetNameBase } from './tab-as-sheet';
 import { showXlsx } from './xlsx-open';
 import { showRsfInvalid, unlockEncryptedRsf, type LoadedRsf } from './rsf-io';
 
 import type { FileIoCommands } from './file-io';
 import type { RecentFileChoice } from '../ports/ui-port';
-
-const JSON_EXTENSION = '.json';
 
 /** The kind a file opens as: the XLSX importer, or one of the kinds in {@link OpenAsKind}. */
 export type OpenChoice = 'xlsx' | OpenAsKind;
@@ -105,7 +102,7 @@ export class FileOpening {
    * `getWrapCells` and the app zoom preference.
    */
   async autoFitOnOpen(tab: Tab): Promise<void> {
-    if (!getAutoFitOnOpen() || tab.colWidths.length > 0 || !isGridSurface(tab)) {
+    if (!getAutoFitOnOpen() || tab.colWidths.length > 0 || !isGridSurface(tab) || xlsxViewOf(tab.doc)) {
       return;
     }
     await this.core.gridActions()?.autoFitAllColumns(tab);
@@ -489,103 +486,57 @@ export class FileOpening {
   }
 
   /**
-   * File > Import JSON as Table…: pick `.json` files and import each as a
-   * table (a `.json` file opened the ordinary way opens in the JSON editor).
-   */
-  async importJsonTables(files: OpenedFile[]): Promise<void> {
-    for (const file of files) {
-      if (!(await this.refuseTooLarge(file))) {
-        await this.importJsonTable(file);
-      }
-    }
-  }
-
-  /**
-   * Import a `.json` file as a table: always a new `.rsf` tab, never a
-   * matching handle, since a `.json` file is never the save target for the
-   * resulting document. Only a top-level array
-   * of flat (non-nested) objects is supported (see `parseJsonWorkbook`);
-   * row 1 holds the keys, and columns are the union of every object's keys,
-   * in first-seen order.
-   */
-  private async importJsonTable(file: OpenedFile): Promise<void> {
-    const result = await withBusyIfLarge(
-      file.size > LARGE_OPEN_BYTES,
-      this.core.ui,
-      t('loading.opening', { name: file.name }),
-      () => parseJsonWorkbook(file.bytes),
-    );
-    if (!result.ok) {
-      const reasonKey: Record<JsonImportError, string> = {
-        'invalid-json': 'dialog.jsonInvalid.invalidJson',
-        'not-an-array': 'dialog.jsonInvalid.notAnArray',
-        'empty-array': 'dialog.jsonInvalid.emptyArray',
-        'not-flat-object': 'dialog.jsonInvalid.notFlatObject',
-        'too-large': 'dialog.jsonInvalid.tooLarge',
-      };
-      await this.core.ui.showMessage(
-        t('dialog.jsonInvalid.title'),
-        t('dialog.jsonInvalid.message', { name: file.name, reason: t(reasonKey[result.error]) }),
-        'jsonTable',
-      );
-      return;
-    }
-    const base = file.name.toLowerCase().endsWith(JSON_EXTENSION)
-      ? file.name.slice(0, -JSON_EXTENSION.length)
-      : file.name;
-    const name = `${base}${RSF_EXTENSION}`;
-    const doc = RsfDocument.fromValues(
-      name,
-      ',',
-      result.rows,
-      result.columnCount,
-      defaultSheetName(),
-      getLocale(),
-    );
-    doc.markUnsaved();
-    // Opened as a spreadsheet file; what saving it means needs no explanation.
-    const tab = this.core.show(name, doc, null, { rsfSaveExplained: true });
-    this.core.ui.notify(t('notify.jsonImported', { name }), 'info');
-    await this.autoFitOnOpen(tab);
-  }
-
-  /**
-   * Sheet > Add Sheet from CSV File…: add each picked CSV file to `tab`'s
+   * File > Import > Sheets from Files…: add each picked file to `tab`'s
    * workbook as a new sheet after the active one, named after the file, also
-   * when the user goes to another tab meanwhile. The file is read with the
-   * same encoding detection as opening it; the file itself is only read,
-   * never linked to the workbook.
+   * when the user goes to another tab meanwhile: a CSV, TSV or JSON Lines file
+   * as a table, and a Markdown, JSON, YAML or text file as its text. It is read
+   * with the same encoding detection as opening it, and never linked to the
+   * workbook; how it was written stays with the sheet (`Worksheet.file`).
    */
-  async addCsvSheets(tab: Tab, files: OpenedFile[]): Promise<void> {
+  async addSheetsFromFiles(tab: Tab, files: OpenedFile[]): Promise<void> {
     const { doc } = tab;
-    if (!isWorkbook(doc)) {
-      return;
-    }
+    const { state, ui } = this.core;
     for (const file of files) {
-      if (doc.sheetCount >= MAX_WORKSHEETS) {
-        this.core.ui.notify(t('notify.sheetLimit', { max: MAX_WORKSHEETS }), 'warn');
+      if (isWorkbook(doc) && doc.sheetCount >= MAX_WORKSHEETS) {
+        ui.notify(t('notify.sheetLimit', { max: MAX_WORKSHEETS }), 'warn');
         return;
       }
       if (await this.refuseTooLarge(file)) {
         continue;
       }
-      const csv = await this.readCsv(file);
-      if (!csv) {
+      const source = await this.readForSheet(file);
+      if (!source) {
         continue;
       }
-      if (tab.doc !== doc || !this.core.state.tabs.includes(tab)) {
+      if (tab.doc !== doc || !state.tabs.includes(tab)) {
         return; // closed, or replaced by another document, while the file was read
       }
-      if (this.core.state.activeTab === tab) {
+      if (state.activeTab === tab) {
         this.core.gridActions()?.commitTyping();
       }
-      const base = tableFileBaseName(file.name).trim();
-      const name = doc.uniqueSheetName(base && isValidSheetName(base) ? base : defaultSheetName());
-      const sheet = this.core.state.addSheetFromValues(tab, name, csvRows(csv));
-      if (sheet) {
-        this.core.ui.notify(t('notify.csvSheetAdded', { name: sheet.name, file: file.name }), 'info');
+      const name = addAsSheet(state, ui, tab, { name: file.name, ...source });
+      if (name !== null) {
+        ui.notify(t('notify.fileSheetAdded', { name, file: file.name }), 'info');
       }
     }
+  }
+
+  /** What `file` holds, as the kind its name or its content says; null when it cannot be a sheet, with the reason shown. */
+  private async readForSheet(file: OpenedFile): Promise<Pick<LoadedDocument, 'doc' | 'textFile'> | null> {
+    const content = sniffContentKind(file.bytes);
+    const kind =
+      content === 'rsf' || content === 'xlsx' || /\.xlsx$/i.test(file.name)
+        ? 'rsf'
+        : (kindOfName(file.name) ?? content ?? 'text');
+    if (kind === 'rsf') {
+      this.core.ui.notify(t('notify.tabNotSheet', { name: file.name }), 'warn');
+      return null;
+    }
+    if (kind === 'csv') {
+      const doc = await this.readCsv(file);
+      return doc && { doc, textFile: null };
+    }
+    return this.loadAs(file, kind);
   }
 
   /**

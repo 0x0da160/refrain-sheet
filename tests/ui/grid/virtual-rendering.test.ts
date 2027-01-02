@@ -205,19 +205,23 @@ describe('sticky first row', () => {
     expect(grid.element.querySelectorAll('.vgrid-stickyrow').length).toBe(1);
   });
 
-  it('follows the scroll only when the first row has values', () => {
+  it('follows the scroll only when the first row is a heading, or is chosen to', () => {
     const { state, grid, tab } = setup(',,\n11,12,13\n21,22,23\n');
     const layer = grid.element.querySelector<HTMLElement>('.vgrid-sticky')!;
     // An empty first row scrolls away like any other row, when no heading is under it.
     expect(layer.hidden).toBe(true);
     expect(grid.element.querySelector('.vgrid-rows [data-row="0"][data-col="0"]')).not.toBeNull();
-    // Once it has a value, it follows the scroll.
-    state.editCell(tab, 0, 1, 'title');
+    // Nor does one with a value that names no columns.
+    state.editCell(tab, 0, 1, '5');
+    grid.refresh();
+    expect(layer.hidden).toBe(true);
+    // One that names them does.
+    ['a', 'b', 'c'].forEach((name, col) => state.editCell(tab, 0, col, name));
     grid.refresh();
     expect(layer.hidden).toBe(false);
-    expect(layer.querySelector('[data-row="0"][data-col="1"]')!.textContent).toBe('title');
+    expect(layer.querySelector('[data-row="0"][data-col="1"]')!.textContent).toContain('b');
     // Choosing Sticky First Row pins it even when empty.
-    state.editCell(tab, 0, 1, '');
+    [0, 1, 2].forEach((col) => state.editCell(tab, 0, col, ''));
     state.setStickyFirstRow(true);
     grid.refresh();
     expect(layer.hidden).toBe(false);
@@ -964,7 +968,8 @@ describe('add row / add column buttons anchored to the grid edges (#467)', () =>
     const { grid } = setup(bigCsv(5, 3));
     const addRow = grid.element.querySelector<HTMLButtonElement>('.sheet-grid-add-row')!;
     const addColumn = grid.element.querySelector<HTMLButtonElement>('.sheet-grid-add-col')!;
-    expect(addRow.textContent).toBe(t('grid.addRow'));
+    expect(addRow.textContent).toBe('');
+    expect(addRow.getAttribute('aria-label')).toBe(t('grid.addRow'));
     expect(addColumn.getAttribute('aria-label')).toBe(t('grid.addColumn'));
     expect(addRow.disabled).toBe(false);
     expect(addColumn.disabled).toBe(false);

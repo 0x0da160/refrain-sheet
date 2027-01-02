@@ -15,6 +15,7 @@ import { getLocale, t } from '../i18n';
 import { sheetFontNamed } from '../sheet-font';
 import type { FileDialogsPort, NotifyPort, PasswordRefusal } from '../ports/ui-port';
 import type { Tab } from '../state';
+import { setXlsxView } from '../state/xlsx-view';
 import type { FileIoCommands } from './file-io';
 import { rsfNameOf } from './save-as-rsf';
 import { fromFile, LARGE_OPEN_BYTES, withBusy, withBusyIfLarge } from './shared';
@@ -143,8 +144,11 @@ export async function readXlsxFile(
     await showXlsxInvalid(ui, name, read.error);
     return null;
   }
-  const { doc, losses, fileOnly, font, original } = read;
+  const { doc, losses, fileOnly, font, fontSize, original } = read;
   doc.fileFont = font === null ? undefined : (sheetFontNamed(font) ?? undefined);
+  if (original) {
+    setXlsxView(doc, { family: font, size: fontSize }); // it stays that file, and shows as it says
+  }
   if (hasPassword && !original) {
     losses.push({ kind: 'password', count: 1, sheet: null, cell: null });
   }

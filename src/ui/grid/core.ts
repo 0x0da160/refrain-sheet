@@ -151,7 +151,6 @@ export class GridCore {
    */
   readonly addRowAnchor: HTMLElement;
   readonly addRowButton: HTMLButtonElement;
-  private readonly addRowLabel = el('span');
   readonly addColAnchor: HTMLElement;
   readonly addColButton: HTMLButtonElement;
 
@@ -374,7 +373,6 @@ export class GridCore {
     this.emptyEl = el('div', { className: 'grid-empty' });
     this.addRowButton = partButton('sheet-grid-add', { className: 'sheet-grid-add-row' }, [
       createIcon(Plus, 'sheet-grid-add-icon', 14),
-      this.addRowLabel,
     ]);
     this.addRowButton.addEventListener('click', () => void this.addAndFollow('row'));
     this.addRowAnchor = el('div', { className: 'vgrid-add-row-anchor' }, [this.addRowButton]);
@@ -534,7 +532,8 @@ export class GridCore {
 
   /** The names of the buttons that add a row and a column, in the language of now. */
   nameAddButtons(): void {
-    this.addRowLabel.textContent = t('grid.addRow');
+    this.addRowButton.setAttribute('aria-label', t('grid.addRow'));
+    this.addRowButton.dataset.tooltip = t('grid.addRow');
     this.addColButton.setAttribute('aria-label', t('grid.addColumn'));
     this.addColButton.dataset.tooltip = t('grid.addColumn');
   }

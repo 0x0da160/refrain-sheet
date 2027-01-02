@@ -181,7 +181,7 @@ Two commands add columns with values in them:
   leaves the part before the first separator where it is, which edits that
   value, and puts the others into new columns next to it. Rows that a filter
   hides and values with undecodable bytes stay whole.
-- **Add Columns from Another CSV…** (Insert > Rows & Columns,
+- **Add Columns from Another CSV…** (File > Import,
   `src/core/csv/column-lookup.ts`) adds columns at the right end, looked up in
   another file by a key. Keys match only when they are the same text, leading
   zeros, case and spaces included: values of the wrong row are worse than none.
@@ -202,7 +202,7 @@ for every name before it writes the first file. When one cannot be written, the
 app stops and says which, and how many are there; those stay. Without a folder
 picker (Safari, Firefox), the files are downloaded in one ZIP file.
 
-**Join CSV Files…** (File > New) makes a new table out
+**Join CSV Files…** (File > Import) makes a new table out
 of several files, in the order of their names: the first as it is, and below it
 the rows of the others byte for byte, without their BOM and headings. A row
 without a line ending gets one when another comes after it. Files go together
@@ -388,7 +388,7 @@ goes either way. What differs from JSON Lines:
   deleted rows reads its own result again before it is written.
 - An array of anything else than objects, an object around the array, and text
   that is not valid JSON are refused, with the line where that shows. The
-  importer (**File > New > Import JSON as Table…**) still makes a new spreadsheet
+  importer (**File > Import > Import JSON as Table…**) still makes a new spreadsheet
   instead, for flat objects only.
 
 ## Opening structurally invalid CSV

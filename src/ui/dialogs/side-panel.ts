@@ -479,7 +479,7 @@ function buildSidePanelDock(panel: HTMLElement): {
   // per-position class juggling is needed here beyond re-applying it.
   const grip = el('div', {
     className: 'side-panel-resize-handle',
-    attrs: { 'aria-hidden': 'true', 'data-tooltip': t('dialog.resizeHandle') },
+    attrs: { 'aria-hidden': 'true', 'data-tooltip': t('dialog.sidePanel.resize') },
   });
 
   /** The size to apply for the current dock side, honoring maximize. */
@@ -546,6 +546,7 @@ function buildSidePanelDock(panel: HTMLElement): {
     },
     MIN_SIDE_PANEL_SIZE,
     () => sidePanelMaxExtent(effectiveSidePanelPosition()),
+    DEFAULT_SIDE_PANEL_SIZE,
     (size) => {
       // A manual resize abandons maximize — the panel is now whatever size
       // the user just dragged it to, not necessarily the maximum.

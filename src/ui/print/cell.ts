@@ -27,6 +27,7 @@ import type { MergedRange, MergeIndex } from '../../core/workbook/merged-cells';
 import { runsForText, type TextRun } from '../../core/workbook/rich-text';
 import { drawings, fillLayers, paintLayers } from '../cell/layers';
 import { fitText, layAsLooked, layOver } from '../cell/layout';
+import { SHEET_FONT_SIZE_PROPERTY } from '../../app/cell-fonts';
 import { CellMeasurer, widthOfText } from '../../app/cell-measure';
 import { el } from '../dom';
 import { cssBorder, fillerNode, paintTextLook } from '../grid/cell-paint';
@@ -77,11 +78,13 @@ export class CellPrinter {
 
   constructor(private readonly part: PrintedCells) {
     const root = typeof document === 'undefined' ? null : document.documentElement;
-    const family = root ? getComputedStyle(root).getPropertyValue('--font-sheet').trim() : '';
+    const looks = root ? getComputedStyle(root) : null;
+    const family = looks?.getPropertyValue('--font-sheet').trim();
+    const size = Number.parseFloat(looks?.getPropertyValue(SHEET_FONT_SIZE_PROPERTY) ?? '') || FONT_SIZE;
     this.measurer = part.isSheet
       ? CellMeasurer.of({
           family: family || 'sans-serif',
-          size: FONT_SIZE,
+          size,
           weight: '400',
           style: 'normal',
           spacing: 0,

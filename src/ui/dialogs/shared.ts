@@ -79,8 +79,8 @@ const RESIZE_SIDES: readonly ResizeSide[] = ['se', 'sw', 'ne', 'nw', 'n', 's', '
  * `makeResizable`, `src/ui/drag-resize.ts`). `aria-hidden` mirrors the grid's
  * pointer-only resize/fill/move handles (`.col-resize-handle` etc. in
  * `src/ui/grid/cell-builder.ts`): a mouse/touch affordance with no keyboard
- * equivalent, so it is not exposed to assistive tech. The pointer says what
- * they do, and the bottom right one has the tooltip.
+ * equivalent, so it is not exposed to assistive tech. The shape of
+ * the pointer alone says what they do, the same at each.
  */
 function resizeGrips(dialog: HTMLElement): HTMLDivElement[] {
   return RESIZE_SIDES.map((side) => {
@@ -89,7 +89,6 @@ function resizeGrips(dialog: HTMLElement): HTMLDivElement[] {
       attrs: {
         'aria-hidden': 'true',
         'data-side': side,
-        ...(side === 'se' ? { 'data-tooltip': t('dialog.resizeHandle'), 'data-tooltip-slow': '' } : {}),
       },
     });
     makeResizable(dialog, grip, side);

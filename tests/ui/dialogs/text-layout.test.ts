@@ -8,8 +8,8 @@ import { chooseTextLayout } from '../../../src/ui/dialogs/text-layout';
 
 const PLAIN: TextLayoutChoice = { long: 'sheet', indent: 0, rotation: null, spread: null };
 
-function open(current: Partial<TextLayoutChoice> = {}) {
-  const result = chooseTextLayout({ ...PLAIN, ...current });
+function open(current: Partial<TextLayoutChoice> = {}, hasEllipsis = true) {
+  const result = chooseTextLayout({ ...PLAIN, ...current }, hasEllipsis);
   const popover = document.querySelector<HTMLElement>('.text-layout-popover')!;
   const field = (name: string): HTMLInputElement | HTMLSelectElement =>
     popover.querySelector(`#text-layout-${name}`)!;

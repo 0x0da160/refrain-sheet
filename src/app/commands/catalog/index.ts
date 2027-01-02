@@ -5,6 +5,7 @@
  * without a definition. See `./types.ts` for what an entry holds.
  */
 import { APP_COMMANDS } from './app';
+import { CONVERT_COMMANDS } from './convert';
 import { CURSOR_COMMANDS } from './cursors';
 import { DATA_COMMANDS } from './data';
 import { EDIT_COMMANDS } from './edit';
@@ -23,6 +24,7 @@ import { WORKSHEET_COMMANDS } from './worksheet';
 
 const CATALOG = {
   ...FILE_COMMANDS,
+  ...CONVERT_COMMANDS,
   ...EDIT_COMMANDS,
   ...CURSOR_COMMANDS,
   ...LINE_COMMANDS,

@@ -105,6 +105,7 @@ export function styleToJson(style: CellStyle, input: string): { [key: string]: J
   if (style.horizontalAlign) out.horizontalAlign = style.horizontalAlign;
   if (style.verticalAlign) out.verticalAlign = style.verticalAlign;
   if (style.wrap !== undefined) out.wrap = style.wrap;
+  if (style.ellipsis) out.ellipsis = true;
   if (style.shrink) out.shrink = true;
   if (style.indent !== undefined) out.indent = style.indent;
   if (style.rotation !== undefined) out.rotation = style.rotation;
@@ -355,6 +356,7 @@ class Reader {
   layout(obj: JsonObject, style: CellStyle): void {
     const wrap = this.boolean(obj, 'wrap');
     if (wrap !== undefined) style.wrap = wrap;
+    if (this.boolean(obj, 'ellipsis') && wrap === false) style.ellipsis = true;
     if (this.boolean(obj, 'shrink')) style.shrink = true;
     const { indent, rotation, spread } = obj;
     if (indent !== undefined) style.indent = isIndent(indent) ? indent : this.fail();

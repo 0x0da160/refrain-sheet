@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 import { type EditorDocument, isWorkbook, workbookOf } from '../../core/editor-document';
-import { resolveGridLook as resolveLookLayers, type GridLook } from '../../core/grid-look';
+import { DEFAULT_GRID_LOOK, resolveGridLook as resolveLookLayers, type GridLook } from '../../core/grid-look';
 import { resolveSetting, type ResolvedSetting, type SettingSource } from '../../core/settings-cascade';
 import type { Worksheet } from '../../core/workbook/worksheet';
 import { getBrowserGridLook } from '../grid-look';
@@ -14,13 +14,14 @@ import {
   getWrapCells,
 } from '../settings';
 import { DEFAULT_SHEET_FONT, getBrowserSheetFont, isSheetFontId, type SheetFontId } from '../sheet-font';
+import { xlsxViewOf } from './xlsx-view';
 
 /**
  * A document's effective zoom and wrap, resolved **worksheet > file > browser**
  * (`src/core/settings-cascade.ts`). The browser level lives in `localStorage`;
  * the file and worksheet levels exist only for RSF documents (the active
  * worksheet's). When no level specifies a zoom, the one last used in this
- * browser applies.
+ * browser applies. A `.xlsx` file says its zoom itself, 100% when it does not.
  */
 export function resolveZoom(doc: EditorDocument): ResolvedSetting<number> {
   const rsf = workbookOf(doc);
@@ -33,8 +34,12 @@ export function resolveZoom(doc: EditorDocument): ResolvedSetting<number> {
       : { value: clampSheetZoom(zoom), source: 'sheet' };
   }
   const resolved = resolveSetting(
-    { browser: getBrowserZoom(), file: rsf?.fileZoom, sheet: rsf?.activeSheet.displayZoom },
-    getSheetZoom(),
+    {
+      browser: xlsxViewOf(doc) ? undefined : getBrowserZoom(),
+      file: rsf?.fileZoom,
+      sheet: rsf?.activeSheet.displayZoom,
+    },
+    xlsxViewOf(doc) ? DEFAULT_SHEET_ZOOM : getSheetZoom(),
   );
   return { value: clampSheetZoom(resolved.value), source: resolved.source };
 }
@@ -64,7 +69,8 @@ export function resolveWrap(doc: EditorDocument, sheet?: Worksheet): ResolvedSet
 
 /**
  * A document's effective spreadsheet font, resolved like zoom and wrap. A
- * stored id this release does not know is treated as "not specified".
+ * stored id this release does not know is treated as "not specified". A `.xlsx`
+ * file has the font it names, whatever this browser is set to.
  */
 export function resolveSheetFont(doc: EditorDocument | null): ResolvedSetting<SheetFontId> {
   const rsf = workbookOf(doc);
@@ -73,7 +79,7 @@ export function resolveSheetFont(doc: EditorDocument | null): ResolvedSetting<Sh
     {
       sheet: known(rsf?.activeSheet.displayFont),
       file: known(rsf?.fileFont),
-      browser: getBrowserSheetFont(),
+      browser: xlsxViewOf(doc) ? undefined : getBrowserSheetFont(),
     },
     DEFAULT_SHEET_FONT,
   );
@@ -90,7 +96,8 @@ export function displayedSheetFont(doc: EditorDocument | null): SheetFontId | nu
     const id = rsf.activeSheet.displayFont;
     return isSheetFontId(id) ? id : null;
   }
-  return resolveSheetFont(doc).value;
+  const resolved = resolveSheetFont(doc);
+  return xlsxViewOf(doc) && resolved.source === 'default' ? null : resolved.value;
 }
 
 /**
@@ -98,10 +105,15 @@ export function displayedSheetFont(doc: EditorDocument | null): SheetFontId | nu
  * selected row/column highlight), each key resolved like zoom and wrap. Only
  * RSF files carry a file and worksheet level; everything else uses this
  * browser's, else the defaults. `sheet` picks a worksheet other than the
- * active one (for printing).
+ * active one (for printing). A `.xlsx` file knows gridlines alone: nothing
+ * else is drawn over its cells.
  */
 export function resolveGridLook(doc: EditorDocument | null, sheet?: Worksheet): GridLook {
   const rsf = workbookOf(doc);
+  if (rsf && xlsxViewOf(rsf)) {
+    const gridlines = (sheet ?? rsf.activeSheet).displayLook.gridlines ?? true;
+    return { ...DEFAULT_GRID_LOOK, rowHighlight: false, gridlines };
+  }
   return resolveLookLayers({
     sheet: (sheet ?? rsf?.activeSheet)?.displayLook,
     file: rsf?.fileLook,
@@ -122,5 +134,5 @@ export function decidedBySheet(source: SettingSource): boolean {
 /** Whether the cells of `doc` have the color of their type now: this browser's choice, on a sheet of cells. */
 export function showsTypeColors(doc: EditorDocument): boolean {
   const sheet = isWorkbook(doc) ? doc.activeSheet : null;
-  return getTypeColors() && sheet?.kind === 'grid' && sheet.paper === undefined;
+  return getTypeColors() && sheet?.kind === 'grid' && sheet.paper === undefined && !xlsxViewOf(doc);
 }

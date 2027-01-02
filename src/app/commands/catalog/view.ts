@@ -11,6 +11,7 @@ import type { GridLook } from '../../../core/grid-look';
 import type { Worksheet } from '../../../core/workbook/worksheet';
 import { getBrowserGridLook, setBrowserGridLook } from '../../grid-look';
 import { resolveGridLook } from '../../state/view-layers';
+import { xlsxViewOf } from '../../state/xlsx-view';
 import { t } from '../../i18n';
 import {
   DEFAULT_SHEET_ZOOM,
@@ -22,9 +23,23 @@ import {
   setTypeColors,
 } from '../../settings';
 import { setBrowserSheetFont, type SheetFontId } from '../../sheet-font';
-import { getHeadingRowShown, type RowSpacing, setHeadingRowShown, setRowSpacing } from '../../table-view';
+import {
+  getHeadingRowShown,
+  isAlignedRight,
+  type RightAligned,
+  type RowSpacing,
+  setAlignedRight,
+  setHeadingRowShown,
+  setRowSpacing,
+} from '../../table-view';
 import { getToolbarShown, setToolbarShown } from '../../prefs/toolbar';
 import { hasTab, linesOf, sceneOf, withTab, type CommandContext, type CommandSpec } from './types';
+
+/** What a `.xlsx` file says itself about its look, or has nothing of: it shows as it is in that file. */
+const NOT_ON_XLSX: Pick<CommandSpec, 'enabled' | 'disabledReason'> = {
+  enabled: ({ tab }) => !xlsxViewOf(tab?.doc),
+  disabledReason: ({ tab }) => (xlsxViewOf(tab?.doc) ? t('menu.view.xlsxLookTooltip') : null),
+};
 
 /** A pure preference toggle: re-emit `view` so menus, checkmarks and editors refresh. */
 function preference(toggle: () => void): CommandSpec {
@@ -60,6 +75,7 @@ function zoomStep(direction: 1 | -1): CommandSpec {
  */
 function sheetFont(font: SheetFontId): CommandSpec {
   return {
+    ...NOT_ON_XLSX,
     run: (ctx) => {
       const doc = workbookOf(ctx.tab?.doc);
       if (doc) {
@@ -79,6 +95,8 @@ function sheetFont(font: SheetFontId): CommandSpec {
  */
 function gridLook(key: Exclude<keyof GridLook, 'bandLevel'>): CommandSpec {
   return {
+    // A `.xlsx` file says itself whether its lines show, and the change goes into it.
+    ...(key === 'gridlines' ? {} : NOT_ON_XLSX),
     run: (ctx) => {
       const next = !resolveGridLook(ctx.tab?.doc ?? null)[key];
       const doc = workbookOf(ctx.tab?.doc);
@@ -112,6 +130,9 @@ function plainFileLook(tooltip: string, set: () => void): CommandSpec {
     ...preference(set),
   };
 }
+
+const alignRight = (what: RightAligned): CommandSpec =>
+  plainFileLook('menu.view.headingRowTooltip', () => setAlignedRight(what, !isAlignedRight(what)));
 
 const rowSpacing = (spacing: RowSpacing): CommandSpec =>
   plainFileLook('menu.view.rowSpacingTooltip', () => setRowSpacing(spacing));
@@ -207,6 +228,9 @@ export const VIEW_COMMANDS = {
   'view.gridlines': gridLook('gridlines'),
   'view.highlightRow': gridLook('rowHighlight'),
   'view.highlightCol': gridLook('colHighlight'),
+  'view.alignNumbers': alignRight('numbers'),
+  'view.alignDates': alignRight('dates'),
+  'view.alignHeadings': alignRight('headings'),
   'view.headingRow': plainFileLook('menu.view.headingRowTooltip', () =>
     setHeadingRowShown(!getHeadingRowShown()),
   ),
@@ -237,8 +261,13 @@ export const VIEW_COMMANDS = {
       tab && state.setSheetBackground(tab, cellSheet({ ...ctx, state, tab })!.id, undefined),
   },
   'view.typeColors': {
-    enabled: (ctx) => sceneOf(ctx.tab) === 'grid',
-    disabledReason: (ctx) => (sceneOf(ctx.tab) === 'grid' ? null : t('menu.view.typeColorsTooltip')),
+    enabled: (ctx) => sceneOf(ctx.tab) === 'grid' && !xlsxViewOf(ctx.tab?.doc),
+    disabledReason: (ctx) =>
+      xlsxViewOf(ctx.tab?.doc)
+        ? t('menu.view.xlsxLookTooltip')
+        : sceneOf(ctx.tab) === 'grid'
+          ? null
+          : t('menu.view.typeColorsTooltip'),
     ...preference(() => setTypeColors(!getTypeColors())),
   },
   'view.sheetFont.bizUd': sheetFont('biz-ud'),

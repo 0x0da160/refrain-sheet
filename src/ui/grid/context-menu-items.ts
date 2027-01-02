@@ -2,6 +2,7 @@
 // What the grid's right-click menus offer: the command entries for a cell,
 // a column header and a row header, and the quick-format toolbar above
 // them. The grid opens the menu (see Grid).
+import { hasHeadingButtons } from '../../app/state/heading-row';
 import {
   ArrowDownToLine,
   BrushCleaning,
@@ -12,6 +13,7 @@ import {
   Link2,
   ListFilter,
   Table,
+  TextWrap,
   type IconNode,
 } from 'lucide';
 import type { Tab } from '../../app/state';
@@ -21,7 +23,13 @@ import { t } from '../../app/i18n';
 import { CHECKABLE_ICONS, ICON_BY_COMMAND } from '../command-icons';
 import { isCommandAvailable } from '../../app/edition';
 import { pruneItems } from '../menu-bar/prune';
-import { linkItems, cleanUpValueItems, copyAsItems, type MenuItemDef } from '../menu-bar/menus';
+import {
+  linkItems,
+  cleanUpValueItems,
+  copyAsItems,
+  longTextItems,
+  type MenuItemDef,
+} from '../menu-bar/menus';
 import type { ContextMenuEntry, ContextMenuToolbarItem } from '../context-menu';
 
 interface ContextMenuCommandDef {
@@ -62,6 +70,17 @@ const PASTE_SPECIAL: ContextMenuDef = {
     { command: 'edit.pasteValues', labelKey: 'menu.edit.pasteValues' },
     { command: 'edit.pasteFormats', labelKey: 'menu.edit.pasteFormats' },
   ],
+};
+
+/** What text too long for its cell does, for the selected cells, whole columns or whole rows. */
+const LONG_TEXT: ContextMenuDef = {
+  labelKey: 'menu.format.longText',
+  icon: TextWrap,
+  submenu: (['cut', 'ellipsis', 'wrap'] as const).map((long, index) => ({
+    command: longTextItems()[index].command!,
+    labelKey: longTextItems()[index].labelKey as string,
+    checked: (commands, tab) => commands.isLongTextActive(tab, long),
+  })),
 };
 
 /**
@@ -126,7 +145,7 @@ const CONTEXT_MENU_ITEMS: ContextMenuDef[] = [
       {
         command: 'sheet.headerFilter',
         labelKey: 'menu.sheet.headerFilter',
-        checked: (commands, tab) => commands.hasFilter(tab),
+        checked: (_, tab) => hasHeadingButtons(tab),
       },
       { command: 'sheet.filterByCell', labelKey: 'menu.sheet.filterByCell' },
       { command: 'sheet.filterExcludeCell', labelKey: 'menu.sheet.filterExcludeCell' },
@@ -138,6 +157,7 @@ const CONTEXT_MENU_ITEMS: ContextMenuDef[] = [
       { command: 'sheet.sortClear', labelKey: 'menu.sheet.sortClear' },
     ],
   },
+  LONG_TEXT,
   'separator',
   { command: 'data.comment', labelKey: 'menu.data.comment' },
   { labelKey: 'menu.insert.link', icon: Link2, submenu: fromMenuItems(linkItems()) },
@@ -196,13 +216,14 @@ const COLUMN_HEADER_ITEMS: ContextMenuDef[] = [
   { command: 'sheet.hideCols', labelKey: 'menu.hidden.hideCols' },
   { command: 'sheet.showCols', labelKey: 'menu.hidden.showCols' },
   groupMenu('col'),
+  LONG_TEXT,
   'separator',
   { command: 'sheet.sort', labelKey: 'menu.sheet.sort' },
   { command: 'sheet.filter', labelKey: 'menu.sheet.filter' },
   {
     command: 'sheet.headerFilter',
     labelKey: 'menu.sheet.headerFilter',
-    checked: (commands, tab) => commands.hasFilter(tab),
+    checked: (_, tab) => hasHeadingButtons(tab),
   },
   'separator',
   { labelKey: 'menu.data.cleanUp', icon: BrushCleaning, submenu: fromMenuItems(cleanUpValueItems()) },
@@ -219,6 +240,7 @@ const ROW_HEADER_ITEMS: ContextMenuDef[] = [
   { command: 'sheet.hideRows', labelKey: 'menu.hidden.hideRows' },
   { command: 'sheet.showRows', labelKey: 'menu.hidden.showRows' },
   groupMenu('row'),
+  LONG_TEXT,
   'separator',
   ...headerClipboard('edit.insertCopiedRows', 'menu.edit.insertCopiedRows'),
 ];

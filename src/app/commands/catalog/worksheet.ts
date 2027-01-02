@@ -15,8 +15,9 @@ import { pickToOpen } from '../shared';
 import { shownBeside } from '../worksheets';
 import { oncePerPress, type CommandContext, type CommandSpec } from './types';
 
-/** What Add Sheet from CSV File… offers in the browser's file chooser. */
-const CSV_FILE_TYPES = '.csv,.tsv,.txt,text/csv,text/tab-separated-values,text/plain';
+/** What Add Sheet from a File… offers in the browser's file chooser: the files that hold one sheet. */
+const SHEET_FILE_TYPES =
+  '.csv,.tsv,.jsonl,.ndjson,.json,.yaml,.yml,.md,.markdown,.txt,text/*,application/json,application/yaml';
 
 function onWorkbook(
   run: (ctx: CommandContext, tab: Tab) => unknown,
@@ -39,15 +40,15 @@ const notLast = (doc: RsfDocument): boolean => shownBeside(doc, 1) !== null;
 
 export const WORKSHEET_COMMANDS = {
   'worksheet.add': onWorkbook(async ({ commands, parts }, tab) => {
-    // The Add Sheet dialog can hand over to Add Sheet from CSV File….
+    // The Add Sheet dialog can hand over to Add Sheet from a File….
     if ((await parts.worksheets.addWorksheet(tab)) === 'csv') {
-      await commands.run('worksheet.addFromCsv');
+      await commands.run('worksheet.addFromFile');
     }
   }),
-  'worksheet.addFromCsv': oncePerPress(
+  'worksheet.addFromFile': oncePerPress(
     onWorkbook(async ({ dom, ui, parts }, tab) => {
-      const files = await pickToOpen(dom, ui, CSV_FILE_TYPES);
-      await parts.fileIo.opening.addCsvSheets(tab, files);
+      const files = await pickToOpen(dom, ui, SHEET_FILE_TYPES);
+      await parts.fileIo.opening.addSheetsFromFiles(tab, files);
     }),
   ),
   'worksheet.addPaper': onWorkbook(({ parts }, tab) => parts.worksheets.addPaperWorksheet(tab)),

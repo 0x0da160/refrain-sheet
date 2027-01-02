@@ -142,9 +142,9 @@ results.
   of moving down). Then two groups side by side (D-112): **Open**, with large
   buttons that say what they are for in a tooltip (Open File…, Check File…
   (`file.openAndCheck`, which opens a file with its
-  [check](checking-before-sending.md)), Compare Two Files…, Open from Google
-  Drive… in the hosted build, and Import JSON as Table… with the "?" that explains
-  it), and **New**, with every kind of File > New. Under both, a sample of each of
+  [check](checking-before-sending.md)), Compare Two Files…, and Open from Google
+  Drive… in the hosted build), and **New**, with every kind of File > New; both end
+  at one height. What is read into something else is in File > Import. Under both, a sample of each of
   those kinds, and the drop hint (`src/ui/welcome-screen.ts`).
 - **Settings > Files > List recent files** (on at first) turns the list off. While
   it is off, nothing is listed, File > Open Recent… is not available, and the files
@@ -164,7 +164,7 @@ context menu (right-click a worksheet tab), and the keyboard:
 | Action              | How                                                                                |
 | ------------------- | ---------------------------------------------------------------------------------- |
 | Switch worksheet    | Click a tab, `←` / `→`, `Home` / `End`, or `Ctrl+Alt+PageDown` / `Ctrl+Alt+PageUp` |
-| Add worksheet       | The `+` button, or Sheet > New Sheet; from a CSV file too (below)                  |
+| Add worksheet       | The `+` button, or Sheet > New Sheet; from a file, File > Import (below)           |
 | Rename worksheet    | Double-click a tab or `F2` (typed on the tab), or Sheet > Rename Sheet…            |
 | Duplicate worksheet | Sheet > Duplicate Sheet…                                                           |
 | Delete worksheet    | Sheet > Delete Sheet                                                               |
@@ -197,15 +197,16 @@ the browser's own `dblclick` never reaches the new tab: the strip treats a
 second click on the same tab or folder within 500 ms as the double-click,
 and a folder double-clicked is left open or closed as it was.
 
-**Adding sheets from CSV files.** Sheet > New Sheet > Add Sheet from CSV File… (also
-the Add Sheet dialog's From a CSV File… button) adds each chosen CSV file
-as a new worksheet after the active one, named after the file and
-de-duplicated like any new name, one undoable step per file. The file is
-read with the same encoding detection and warnings as opening it, and its
-values go in as Convert to RSF puts them; the file itself is never linked
-to the workbook or changed (`FileOpening.addCsvSheets`). The sheets also come
-when the user goes to another tab while a large file is read; only closing the
-workbook ends it.
+**Sheets from files, and back.** File > Import > Add Sheet from a File… (also in the
+menu of the `+` button and the Add Sheet dialog) adds each chosen CSV, TSV, JSON
+Lines, JSON, YAML, Markdown or text file as a new sheet after the active one, named
+after the file, one undo step each. It is read with the same encoding detection as
+opening it and never linked to the workbook. The sheet keeps how its file was written
+(`Worksheet.file`: format, encoding, BOM, line ending, delimiter, extension), and
+File > Export > Save This Sheet as a File… writes it that way again; a sheet of cells
+that came from no file is written as CSV. An `.rsf` or `.xlsx` file is a workbook, so
+it is refused with a notice. The sheets also come when the user goes to another
+tab while a large file is read; only closing the workbook ends it.
 
 **Tab colors.** Sheet > Sheet Tab Color… (also in the tab's context menu)
 gives the active worksheet's tab a color, drawn as a bar along the tab's
@@ -215,7 +216,7 @@ cell color: the same in every theme, saved in the RSF file as the
 worksheet's `tabColor`, kept by Duplicate, and one undoable change. Like
 renaming, it is allowed on a locked worksheet.
 
-**Tabs on the left.** View > Toolbar, Tabs & Status Bar > Sheet Tabs on the Left (a browser setting,
+**Tabs on the left.** View > Bars & Panels > Sheet Tabs on the Left (a browser setting,
 `getSheetTabsVertical` in `src/app/settings.ts`, not document data) sets
 `.sheet-tabs-vertical` on `#app`, which stands the strip as a column
 beside `#app-content` (`src/styles/sheet-bar.css`), 180px wide until the

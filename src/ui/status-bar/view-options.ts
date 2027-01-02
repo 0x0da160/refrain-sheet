@@ -28,7 +28,23 @@ const TOGGLES = [
   'bandedRows',
   'gridlines',
   'typeColors',
-] as const satisfies ReadonlyArray<keyof MenuChecks>;
+  'alignNumbers',
+  'alignDates',
+  'alignHeadings',
+] as const;
+
+const isOn = (name: (typeof TOGGLES)[number], checks: MenuChecks): boolean => {
+  switch (name) {
+    case 'alignNumbers':
+      return checks.alignedRight('numbers');
+    case 'alignDates':
+      return checks.alignedRight('dates');
+    case 'alignHeadings':
+      return checks.alignedRight('headings');
+    default:
+      return checks[name]();
+  }
+};
 
 const SPACINGS = Object.keys(ROW_SPACINGS) as RowSpacing[];
 
@@ -82,7 +98,7 @@ function openViewOptions(button: HTMLElement, commands: StatusBarCommands, check
       });
       const show = (): void => {
         for (const { name, box, line } of boxes) {
-          box.checked = checks[name]();
+          box.checked = isOn(name, checks);
           // A heading row stays in view by itself.
           line.hidden = name === 'stickyFirstRow' && hasHeadingRow && checks.headingRow();
         }
@@ -98,7 +114,7 @@ function openViewOptions(button: HTMLElement, commands: StatusBarCommands, check
             { className: 'form-choices' },
             boxes.map(({ line }) => line),
           ),
-          fontField(checks, run),
+          ...(commands.isEnabled('view.sheetFont.system') ? [fontField(checks, run)] : []),
         ]),
       );
     },

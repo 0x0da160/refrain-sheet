@@ -17,6 +17,7 @@ import { getLocale, t } from '../i18n';
 import { clampSheetZoom, setSheetZoom, setWrapCellsPreference } from '../settings';
 import { safeStorageSet } from '../storage';
 import { resolveWrap, resolveZoom } from './view-layers';
+import { xlsxViewOf } from './xlsx-view';
 import { rowHeightsAt } from '../../core/workbook/row-heights';
 import { colWidthsAt, deleteColWidths, insertColWidths } from './col-widths';
 import { refusesAxisMove, refusesInsertedCells } from './merged-cells';
@@ -624,6 +625,9 @@ export class StructuralOpsState {
   }
 
   setStickyFirstRow(sticky: boolean): void {
+    if (this.freezesInFile({ rows: sticky ? 1 : 0 })) {
+      return;
+    }
     this.clearActiveFreeze();
     this.state.stickyFirstRow = sticky;
     safeStorageSet(STICKY_KEY, sticky ? '1' : '0');
@@ -631,6 +635,9 @@ export class StructuralOpsState {
   }
 
   setStickyFirstColumn(sticky: boolean): void {
+    if (this.freezesInFile({ cols: sticky ? 1 : 0 })) {
+      return;
+    }
     this.clearActiveFreeze();
     this.state.stickyFirstColumn = sticky;
     safeStorageSet(STICKY_COL_KEY, sticky ? '1' : '0');
@@ -642,6 +649,20 @@ export class StructuralOpsState {
       freeze && (freeze.rows > 0 || freeze.cols > 0) ? { rows: freeze.rows, cols: freeze.cols } : null;
     tab.freeze = next;
     this.state.emit('view');
+  }
+
+  /**
+   * Whether the active tab is a `.xlsx` file, which keeps its frozen rows and
+   * columns itself: then only `change` is made to them, and this browser's
+   * choice for other files stays as it is.
+   */
+  private freezesInFile(change: Partial<FreezePanes>): boolean {
+    const tab = this.state.activeTab;
+    if (!tab || !xlsxViewOf(tab.doc)) {
+      return false;
+    }
+    this.setTabFreeze(tab, { rows: 0, cols: 0, ...tab.freeze, ...change });
+    return true;
   }
 
   /** The sticky first row/column toggles replace the active tab's freeze-at-selection. */

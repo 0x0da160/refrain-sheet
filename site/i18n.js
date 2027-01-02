@@ -351,7 +351,7 @@ export const I18N = {
       '残ります。保存するときに書き換えるのは、変更したところと、それを使う数式の結果だけです。ピボットテーブルやマクロ、グラフの影のように、このアプリで編集できないものもファイルに残ります。マクロは読み込まないので、実行されることはありません。XLSXファイルに保存できない変更があるときは、保存する前に一覧でお知らせします。その変更も残したいときは、新しいRSFファイルとして保存できます。',
     'faq.q26': 'JSONファイルを表として開けますか？',
     'faq.a26':
-      '開けます。表のまま編集して同じファイルに保存するときは、JSONファイルを開き、「書式 > JSON・YAML > 表として編集」を選びます。保存では、編集した値だけを書き換えます。元のファイルを変えずに新しいRSFスプレッドシートを作るときは、「ファイル > 新規作成 > JSONを表として読み込む…」を選びます。どちらも、1行分のデータを { } に書き、それを [ ] の中に並べたJSONファイルが対象で、キーの名前が1行目の見出しになります。読み込めない形とその直し方は、「ヘルプ > 表として読み込めるJSON」で確かめられます。',
+      '開けます。表のまま編集して同じファイルに保存するときは、JSONファイルを開き、「書式 > JSON・YAML > 表として編集」を選びます。保存では、編集した値だけを書き換えます。元のファイルを変えずに新しいRSFスプレッドシートを作るときは、「ファイル > 読み込み > JSONを表として読み込む…」を選びます。どちらも、1行分のデータを { } に書き、それを [ ] の中に並べたJSONファイルが対象で、キーの名前が1行目の見出しになります。読み込めない形とその直し方は、「ヘルプ > 表として読み込めるJSON」で確かめられます。',
     'faq.q27': 'テキストやプログラムのファイルも編集できますか？',
     'faq.a27':
       'できます。Markdown、JSON、YAML、テキストに加えて、SQL、Python、JavaScript、HTML、PowerShell、VBA、INI、ログなどのファイルを開き、同じファイルに保存できます。行番号と、言語ごとの色が付きます。文字コードと改行コードは開いたときのままで、保存で書き換えるのは直した行だけです。プログラムを実行する機能はありません。',
@@ -384,7 +384,7 @@ export const I18N = {
       'この紹介ページ（refrain-sheet.com）のみ、訪問数を把握するためにGoogle Analyticsを使う場合があります。読み込まれるのは、ページ下部の同意バナーで「同意する」を選んだ場合のみで、フッターの「Cookie設定」からいつでも選び直せます。CSVを編集するアプリ本体（app.refrain-sheet.com）はこの紹介ページとは別に配信されており、アクセス解析は含まれません。',
     'faq.q13': '英語の画面やダークテーマはありますか？',
     'faq.a13':
-      'あります。画面の言語は日本語と英語を切り替えられ、テーマはシステムの設定に合わせるほか、ライトやダークを選べます。画面の配色も、生成り、グレー、ブルー、グリーン、ローズから選べます。表示の設定を変えても、ファイルの中身は変わりません。',
+      'あります。画面の言語は日本語と英語を切り替えられ、テーマはシステムの設定に合わせるほか、ライトやダークを選べます。画面の配色も、生成りとグレーから選べます。表示の設定を変えても、ファイルの中身は変わりません。',
     'faq.q14': 'スマートフォンやタブレットでも使えますか？',
     'faq.a14':
       'ブラウザで開けば使えます。ホーム画面に追加して、アプリのように開くこともできます。スマートフォンでは、よく使う操作が画面の下に並び、セルに入力するときは、入力中の文字がキーボードのすぐ上に出ます。タッチで操作する端末では、ボタンを指で押しやすい大きさで表示し、長押しで右クリックと同じメニューが開きます。',
@@ -1029,7 +1029,7 @@ export const I18N = {
       'Yes. Saving rewrites only what you changed and the results of the formulas that use it. What the app cannot edit, such as pivot tables, macros or the shadow of a chart, stays in the file. Macros are never loaded, so they never run. Changes an XLSX file cannot hold are listed before you save; to keep those too, save everything as a new RSF file.',
     'faq.q26': 'Can it open a JSON file as a table?',
     'faq.a26':
-      'Yes. To edit it as a table and save to the same file, open the JSON file and choose Format > JSON and YAML > Edit as Table; saving rewrites only the values you edited. To make a new RSF spreadsheet and leave the file as it is, choose File > New > Import JSON as Table…. Either way the file must be a list in [ ] with the data of each row in { }, and the names of the keys become the headings in row 1. Help > JSON That Opens as a Table shows which shapes do not work and how to fix them.',
+      'Yes. To edit it as a table and save to the same file, open the JSON file and choose Format > JSON and YAML > Edit as Table; saving rewrites only the values you edited. To make a new RSF spreadsheet and leave the file as it is, choose File > Import > Import JSON as Table…. Either way the file must be a list in [ ] with the data of each row in { }, and the names of the keys become the headings in row 1. Help > JSON That Opens as a Table shows which shapes do not work and how to fix them.',
     'faq.q27': 'Can I edit text and code files?',
     'faq.a27':
       'Yes. Open Markdown, JSON, YAML and plain text, as well as SQL, Python, JavaScript, HTML, PowerShell, VBA, INI, log and other files, and save to the same file. They have line numbers and their language’s colors. The encoding and line endings stay as they were, and saving rewrites only the lines you edited. It does not run programs.',
@@ -1062,7 +1062,7 @@ export const I18N = {
       'Only this introduction page (refrain-sheet.com) may use Google Analytics, to measure visits. It loads only if you choose "Accept" in the consent banner at the bottom of the page, and you can change that choice anytime from "Cookie settings" in the footer. The app itself (app.refrain-sheet.com), where you edit CSVs, is served separately and contains no analytics.',
     'faq.q13': 'Is there an English interface or a dark theme?',
     'faq.a13':
-      'Yes. The interface switches between Japanese and English, and the theme can follow your system setting or be set to light or dark. You can also choose the colors around the table: Paper, Gray, Blue, Green or Rose. Display settings never change the contents of your files.',
+      'Yes. The interface switches between Japanese and English, and the theme can follow your system setting or be set to light or dark. You can also choose the colors around the table: Paper or Gray. Display settings never change the contents of your files.',
     'faq.q14': 'Can I use it on a phone or tablet?',
     'faq.a14':
       'Yes, in the browser. You can also add the web app to your home screen and open it like an app. On a phone, the everyday commands sit at the bottom of the screen, and what you type into a cell shows right above the keyboard. On a touch screen, buttons are sized for a finger, and pressing and holding opens the menu a right-click opens.',

@@ -23,6 +23,7 @@ export function stubMenuChecks(overrides: Partial<MenuChecks> = {}): MenuChecks 
     invisibles: () => false,
     typeColors: () => false,
     headingRow: () => true,
+    alignedRight: () => true,
     rowSpacing: () => 'regular',
     zoom: () => 100,
     toolbar: () => true,

@@ -301,7 +301,7 @@ const codeBlock = (text: string): HTMLElement =>
   el('pre', { className: 'fmt-code-block' }, [el('code', { text })]);
 
 /**
- * The table Data > Import JSON as Table… makes of `json`, under the sheet's
+ * The table File > Import > Import JSON as Table… makes of `json`, under the sheet's
  * own row and column headings. It is read by the import itself, so the help
  * cannot show anything the import does not do.
  */

@@ -18,7 +18,7 @@
  */
 
 import { MAX_IMPORTED_CELLS } from './import-limits';
-import { inputOf } from './xlsx/cell-input';
+import { inputOf, PLAIN_NUMBER } from './xlsx/cell-input';
 
 export type JsonImportError =
   | 'invalid-json'
@@ -34,8 +34,6 @@ export type JsonImportResult =
 const QUOTE = 0x22;
 const BACKSLASH = 0x5c;
 
-/** A string that is a number as anyone writes one, with no more digits than a cell shows (15). */
-const PLAIN_NUMBER = /^-?(?=(?:\d\.?){1,15}$)(?:0|[1-9]\d*)(?:\.\d+)?$/;
 /** A whole number of more digits than that. */
 const LONG_WHOLE_NUMBER = /^-?\d{16,}$/;
 

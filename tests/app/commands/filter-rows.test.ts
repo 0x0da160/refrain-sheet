@@ -445,6 +445,7 @@ describe('a new filter and its headings', () => {
     env.commands.gridActions = {
       autoFitSelectedColumns: vi.fn(),
       autoFitAllColumns: vi.fn(),
+      refitColumns: vi.fn(),
       fitFilterHeadings,
       goToCell: vi.fn(),
       commitTyping: vi.fn(),

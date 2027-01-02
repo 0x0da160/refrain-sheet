@@ -256,6 +256,7 @@ class GridWriter {
 
   private cell(row: number, col: number, input: string, style: CellStyle | null): void {
     const { ctx, sheet, out } = this;
+    if (style?.ellipsis) ctx.losses.add('ellipsis', sheet.name, row, col);
     const typed = !isFormula(input);
     if (
       typed &&

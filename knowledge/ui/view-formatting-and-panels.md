@@ -518,13 +518,29 @@ for it below the notes above a table and finds none in a table that starts with
 data. Each name has a button for the menu of its column (sorting, and the values to
 keep), which shows when it is pointed at or selected, and always while the column is
 sorted or filtered. On a touch screen the button is at the left, clear of the
-selection's grip. **View > Grid Look > Pin and Highlight Header Row** turns all of
-it off.
+selection's grip. **View > Files Opened as CSV > Pin and Highlight Header Row** turns all of
+it off. A first row that names no columns stays in view only when it is pinned by
+hand.
 
-**View > Grid Look > Row Spacing** has Narrow, Regular and Wide for the same files.
-Both are choices of this browser (`src/app/table-view.ts`). Neither is written into
-a file, printed or copied. A worksheet has formats of its own, so it looks the way
-they say, and both commands are off there and say so.
+The same submenu, and the button beside the zoom, have the rest of how such a file
+looks: whether numbers, dates, and the names over them stand at the right, each on
+its own, and **Row Spacing** (Narrow, Regular, Wide). The buttons in the heading row
+are turned on and off by **Data > Filter & Sort from Headers**, which is on the
+toolbar of a CSV file; without them the columns fitted to their values are narrower,
+and a filter set with them ends. All are choices of this browser
+(`src/app/table-view.ts`). None is written into a file, printed or copied. A
+worksheet has formats of its own, so it looks the way they say, and the commands are
+off there and say so.
+
+## The look of an `.xlsx` file
+
+A workbook open as `.xlsx` shows as its file says (design system D-119): the font and
+size of its default style, its gridlines, zoom, widths, and frozen rows and columns
+(`src/app/state/xlsx-view.ts`). Row bands, the highlights of the selected row and
+column, the colors by type, the sheet font, and the display levels of Settings do
+not apply, and their commands say so. Freeze commands change the file's own frozen
+rows and columns. Converted to a spreadsheet, the workbook takes the usual choices
+again.
 
 ## The picture behind the cells
 
@@ -633,6 +649,13 @@ A row grows for text larger than about 12 points, and what is measured
 
 ## How text sits in its cell
 
+**Format > Alignment & Merging** has three commands for text that is longer than its
+cell, which are also in the right-click menus (the toolbar has the last one, and can hold the others): it goes on over the
+blank cells beside it, ends with “…”, or wraps (design system D-120). They act on the
+selected cells, rows or columns. The ellipsis (`ellipsis` in a cell's style) is kept
+in `.rsf` files only, so it is off in an `.xlsx` file and counted as lost when one is
+written.
+
 **Format > Alignment & Merging > Text Wrapping & Direction…**
 (`src/ui/dialogs/text-layout.ts`) sets what the selected cells do with text
 that is longer than they are wide (as the sheet does it, wrap, one line, or
@@ -699,7 +722,7 @@ no tool moves when it goes. Every button is an icon alone, at every width
 a check mark instead); its tooltip, shortcut and pressed state come from the
 command's menu item, a divider separates commands from different menus, and
 an unavailable command is `aria-disabled` with its reason in the tooltip.
-View > Toolbar, Tabs & Status Bar > Show Toolbar hides it; **View > Toolbar, Tabs & Status Bar > Customize Toolbar…** (also its
+View > Bars & Panels > Show Toolbar hides it; **View > Bars & Panels > Customize Toolbar…** (also its
 trailing Customize Toolbar button) opens a dockable panel to reorder, remove and add
 commands, and Reset Toolbar restores the default set. Every change applies
 at once. The list and visibility are stored in this browser's `localStorage`
@@ -1011,7 +1034,7 @@ version is otherwise only on the home screen and in Help > About, never in the
 bar itself. Wherever it stands, pressing it opens Help >
 Release Notes (`src/ui/version-item.ts`, design system D-95).
 
-**View > Toolbar, Tabs & Status Bar > Customize Status Bar…** (also a
+**View > Bars & Panels > Customize Status Bar…** (also a
 right-click on the bar) places each information item — kind, format,
 filter, sort, rows × columns, formula count, edited cells, size, CSV
 engine, the selection's figure, and the selected cell — in the bar, in
@@ -1040,6 +1063,11 @@ instead of separate popup layouts:
   always in that order and size (design system D-53). The title is never
   cut short: it wraps to two lines at most, and a longer one shows in
   full on hover. No panel builds its own header.
+- **One way to size it.** Dragging the edge toward the sheet sizes the panel;
+  a double click on it gives the usual width again.
+- **Long lists in parts.** A check keeps at most 1,000 results, and its panel
+  draws 200 at a time with a button for the next (`src/ui/list-in-parts.ts`), so
+  a list costs no more memory than what was looked at.
 - **One form layout.** Both `openSidePanel`'s and `openDialog`'s body
   (`.form-layout`, styled in
   `design-system/app/css/components/form.css`) stack
@@ -1218,7 +1246,7 @@ instead of separate popup layouts:
   beyond what the theme/font preferences already use).
 - **Dismissal.** Only the header's × (or Escape) closes a panel. No other
   button does: transient panels have no footer Close button, and the
-  commands that show a persistent panel (View > Comments Panel) only open
+  commands that show a persistent panel (View > Bars & Panels > Comments Panel) only open
   it. The Markdown, JSON and YAML sheets' Preview is a toggle command
   instead (View > Preview, one command for all three, and on their toolbars,
   shown pressed while the panel is open). On a phone held upright, where

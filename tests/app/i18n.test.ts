@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MIT
+import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CATALOGS, getLocale, LOCALES, markedTemplate, setLocale, stripMarks, t } from '../../src/app/i18n';
 
@@ -11,6 +12,15 @@ describe('locale catalogs', () => {
     const enKeys = Object.keys(CATALOGS.en).sort();
     const jaKeys = Object.keys(CATALOGS.ja).sort();
     expect(jaKeys).toEqual(enKeys);
+  });
+
+  it('names each string once: the second of two would replace the first', () => {
+    for (const locale of LOCALES) {
+      const text = readFileSync(`src/locales/${locale}.json`, 'utf8');
+      const keys = [...text.matchAll(/^ {2}"([^"]+)":/gm)].map((match) => match[1]);
+      expect(keys.length).toBeGreaterThan(0);
+      expect(keys.filter((key, i) => keys.indexOf(key) !== i)).toEqual([]);
+    }
   });
 
   it('no catalog value is empty', () => {

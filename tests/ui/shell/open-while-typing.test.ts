@@ -77,7 +77,7 @@ const OPENINGS: ReadonlyArray<[string, (app: App, tab: Tab) => Promise<void>]> =
     async ({ fileIo }, tab) => {
       const { doc } = tab as { doc: RsfDocument };
       const count = doc.sheetCount;
-      await fileIo.opening.addCsvSheets(tab, [file('added.csv', 'a,b\n')]);
+      await fileIo.opening.addSheetsFromFiles(tab, [file('added.csv', 'a,b\n')]);
       expect(doc.sheetCount).toBe(count + 1);
       expect(doc.activeSheet.name).toBe('added');
     },

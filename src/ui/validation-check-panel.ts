@@ -8,6 +8,7 @@ import { CellListPanel, type CellListScope } from './cell/list-panel';
 import { el } from './dom';
 import { tFormatted } from './formatted-text';
 import type { Grid } from './grid';
+import { listInParts } from './list-in-parts';
 
 /** The longest cell value an entry shows before cutting it off with "…". */
 const MAX_SHOWN_VALUE = 80;
@@ -81,19 +82,17 @@ export class ValidationCheckPanel {
     const { issues, truncated } = checkValidations(doc, sheets);
     message.textContent =
       issues.length === 0 ? t('panel.checkData.allValid') : t('panel.checkData.count', { n: issues.length });
-    for (const issue of issues) {
+    listInParts(list, issues, (issue) => {
       const reason = t(`validation.problem.${issue.problem}`);
       const shown =
         issue.value.length > MAX_SHOWN_VALUE ? `${issue.value.slice(0, MAX_SHOWN_VALUE)}…` : issue.value;
       const text = issue.value === '' ? reason : t('panel.checkData.entry', { value: shown, reason });
-      list.append(
-        this.panel.entry(issue, scope, text, {
-          sheet: 'panel.checkData.jumpTo',
-          workbook: 'panel.checkData.jumpToSheet',
-          params: { reason },
-        }),
-      );
-    }
+      return this.panel.entry(issue, scope, text, {
+        sheet: 'panel.checkData.jumpTo',
+        workbook: 'panel.checkData.jumpToSheet',
+        params: { reason },
+      });
+    });
     if (truncated) {
       this.note.textContent = t('panel.checkData.truncated', { n: MAX_VALIDATION_ISSUES });
     }

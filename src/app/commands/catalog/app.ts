@@ -2,6 +2,7 @@
 /** Application commands: settings, help, and document tabs (`app.*`, `help.*`, `tab.*`). */
 import { workbookOf } from '../../../core/editor-document';
 import { getLocale, setLocale, t } from '../../i18n';
+import { xlsxViewOf } from '../../state/xlsx-view';
 import {
   getAutoFitOnOpen,
   getAutoGrowCells,
@@ -39,7 +40,8 @@ import { oncePerPress, withTab, type CommandContext, type CommandSpec } from './
  * per-device preferences and, for a workbook, its file-level display settings.
  */
 async function settings(ctx: CommandContext): Promise<void> {
-  const rsf = workbookOf(ctx.tab?.doc);
+  // A `.xlsx` file has its own look, which neither level changes.
+  const rsf = xlsxViewOf(ctx.tab?.doc) ? null : workbookOf(ctx.tab?.doc);
   // The sheet level is a grid sheet's: a text sheet's zoom and wrap are its own (view-layers.ts).
   const sheet = rsf?.activeSheet.kind === 'grid' ? rsf.activeSheet : null;
   const sheetBefore = sheet ? sheetDisplayOf(sheet) : null;
@@ -208,7 +210,7 @@ export const APP_COMMANDS = {
   'help.sampleNotice': openSample('notice'),
   'help.sampleNotes': openSample('notes'),
   'help.formula': { run: (ctx) => ctx.ui.showFormulaHelp() },
-  // Help ▸ JSON That Opens as a Table: what Data > Import JSON as Table… reads.
+  // Help ▸ JSON That Opens as a Table: what File > Import > Import JSON as Table… reads.
   'help.jsonTable': { run: (ctx) => ctx.ui.showAbout('jsonTable') },
   // Help ▸ Terms and How It Works: the background dialogs and messages point to.
   'help.terms': { run: (ctx) => ctx.ui.showAbout('terms') },

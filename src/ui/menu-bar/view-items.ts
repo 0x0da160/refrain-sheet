@@ -64,10 +64,30 @@ const rowSpacingItems = (checks: MenuChecks): MenuItemDef[] =>
     checked: () => checks.rowSpacing() === spacing,
   }));
 
-/** View > Grid Look: the heading, bands, lines, selected row/column tint, and how far apart the rows are. */
+/** View > Files Opened as CSV: the heading, what is at the right, and how far apart the rows are. */
+export const plainFileItems = (checks: MenuChecks): Array<MenuItemDef | 'separator'> => [
+  { labelKey: 'menu.view.headingRow', command: 'view.headingRow', checked: checks.headingRow },
+  'separator',
+  { labelKey: 'menu.view.alignRight', heading: true },
+  ...(
+    [
+      ['numbers', 'alignNumbers'],
+      ['dates', 'alignDates'],
+      ['headings', 'alignHeadings'],
+    ] as const
+  ).map(([what, name]) => ({
+    labelKey: `menu.view.${name}`,
+    command: `view.${name}` as const,
+    checked: () => checks.alignedRight(what),
+  })),
+  'separator',
+  { labelKey: 'menu.view.rowSpacing', heading: true },
+  ...rowSpacingItems(checks),
+];
+
+/** View > Grid Look: bands, lines, the selected row/column tint, and the picture behind the cells. */
 export function gridLookItems(checks: MenuChecks): Array<MenuItemDef | 'separator'> {
   return [
-    { labelKey: 'menu.view.headingRow', command: 'view.headingRow', checked: checks.headingRow },
     { labelKey: 'menu.view.bandedRows', command: 'view.bandedRows', checked: checks.bandedRows },
     { labelKey: 'menu.view.gridlines', command: 'view.gridlines', checked: checks.gridlines },
     { labelKey: 'menu.view.zeros', command: 'view.zeros', checked: checks.zeros },
@@ -75,15 +95,13 @@ export function gridLookItems(checks: MenuChecks): Array<MenuItemDef | 'separato
     { labelKey: 'menu.view.highlightCol', command: 'view.highlightCol', checked: checks.highlightCol },
     'separator',
     { labelKey: 'menu.view.typeColors', command: 'view.typeColors', checked: checks.typeColors },
-    { labelKey: 'menu.view.rowSpacing', heading: true },
-    ...rowSpacingItems(checks),
     'separator',
     { labelKey: 'menu.view.background', command: 'view.background' },
     { labelKey: 'menu.view.removeBackground', command: 'view.removeBackground' },
   ];
 }
 
-/** View > Toolbar, Tabs & Status Bar: whether the toolbar shows, where the sheet tabs are, and what both bars hold. */
+/** View > Bars & Panels: whether the toolbar shows, where the sheet tabs are, what both bars hold, and the comments. */
 export function barItems(checks: MenuChecks): Array<MenuItemDef | 'separator'> {
   return [
     { labelKey: 'menu.view.toolbar', command: 'view.toolbar', checked: checks.toolbar },
@@ -96,6 +114,8 @@ export function barItems(checks: MenuChecks): Array<MenuItemDef | 'separator'> {
     'separator',
     { labelKey: 'menu.view.customizeToolbar', command: 'view.customizeToolbar' },
     { labelKey: 'menu.view.customizeStatusBar', command: 'view.customizeStatusBar' },
+    'separator',
+    { labelKey: 'menu.view.commentsPanel', command: 'view.commentsPanel' },
   ];
 }
 

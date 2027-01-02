@@ -6,6 +6,7 @@ import { KEEP_SAVE_OPTIONS } from '../../../core/csv/serializer';
 import { makeChangeRecord, type ChangeRecordDeps } from '../change-record';
 import { exportChangeList } from '../csv/change-export';
 import { joinCsvFiles } from '../csv/join-files';
+import { importJsonTables } from '../json-table';
 import { splitCsvFile } from '../csv/split-file';
 import { askAfterSave, hasNothingNewToSave } from '../one-save';
 import { canEncrypt } from '../rsf-io';
@@ -54,7 +55,7 @@ export const FILE_COMMANDS = {
     once: true,
     run: async (ctx) => {
       const files = await pickToOpen(ctx.dom, ctx.ui);
-      await ctx.parts.fileIo.opening.importJsonTables(files);
+      await importJsonTables(ctx.parts.fileIo, files);
     },
   },
   // Files picked from disk, not open tabs, so it runs with none open.

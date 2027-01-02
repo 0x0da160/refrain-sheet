@@ -224,7 +224,8 @@ export type EdgeResizeAxis = 'horizontal' | 'vertical';
  * changes — would still resize sensibly.`sign` returns `1` when dragging away
  * from the anchored edge grows the panel (e.g. a left-docked panel's handle
  * on its right edge) and `-1` when dragging toward it does (e.g. a
- * right-docked panel's handle on its left edge).
+ * right-docked panel's handle on its left edge). A double click gives the
+ * size it has at first, `usualSize`.
  */
 export function makeEdgeResizable(
   handle: HTMLElement,
@@ -233,8 +234,12 @@ export function makeEdgeResizable(
   startSize: () => number,
   minSize: number,
   maxSize: () => number,
+  usualSize: number,
   onResize: (size: number) => void,
 ): void {
+  handle.addEventListener('dblclick', () =>
+    onResize(clamp(usualSize, minSize, Math.max(minSize, maxSize()))),
+  );
   let pointerId: number | null = null;
   let startCoord = 0;
   let baseSize = 0;

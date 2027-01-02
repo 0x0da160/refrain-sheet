@@ -44,8 +44,8 @@ export interface CellEditorControl {
  * for formula cells this is the underlying formula expression, while the
  * grid shows the calculated value. Values containing newlines are edited
  * here (the inline grid editor is single-line). Enter applies the value and
- * moves down; Alt+Enter inserts a newline; Escape drops what was typed and
- * shows the cell's value again.
+ * moves down; Alt+Enter inserts a newline; Escape drops what was typed,
+ * shows the cell's value again and goes back to the grid.
  *
  * The accessible function autocomplete and pointer-driven cell references are
  * provided by the shared {@link FormulaAutocomplete} / {@link FormulaFieldRef}
@@ -82,6 +82,8 @@ export class FormulaBar implements FormulaRefTarget {
     private readonly onLiveValueChange: (preview: FormulaLivePreview | null) => void = () => undefined,
     /** Selects the cell a hint tells of. */
     goTo: (place: CellPlace) => void = () => undefined,
+    /** Gives the keyboard back to the grid. */
+    private readonly leave: () => void = () => undefined,
   ) {
     this.cellHint = new CellHintButton(state, goTo);
     this.refEl = el('div', { className: 'cell-ref', attrs: { 'aria-hidden': 'true' } });
@@ -290,6 +292,7 @@ export class FormulaBar implements FormulaRefTarget {
       event.stopPropagation();
       this.textarea.value = this.cellValue();
       this.commit();
+      this.leave();
     }
   }
 

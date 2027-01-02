@@ -57,8 +57,12 @@ export interface MarkdownCopyChoice {
   format: 'formatted' | 'markdown' | 'backlog';
 }
 
-/** What becomes of text too long for its cell: as the sheet does it, the next line, cut, or smaller letters. */
-export type LongText = 'sheet' | 'wrap' | 'cut' | 'shrink';
+/**
+ * What becomes of text too long for its cell: as the sheet does it, the next
+ * line, over the blank cells beside it (`cut`), an ellipsis at the edge of the
+ * cell, or smaller letters.
+ */
+export type LongText = 'sheet' | 'wrap' | 'cut' | 'ellipsis' | 'shrink';
 
 /** How the text of the selected cells is laid out in them. */
 export interface TextLayoutChoice {
@@ -126,7 +130,11 @@ export interface FormatDialogsPort {
    * The Text Layout dialog, preselected from `current` (the top-left selected
    * cell's). Resolves with what the person changed, or null when closed.
    */
-  chooseTextLayout(current: TextLayoutChoice): Promise<Partial<TextLayoutChoice> | null>;
+  /** `hasEllipsis`: whether the file can keep that choice for long text. */
+  chooseTextLayout(
+    current: TextLayoutChoice,
+    hasEllipsis: boolean,
+  ): Promise<Partial<TextLayoutChoice> | null>;
   /** Format > Markdown > Paragraph Type…: a small list under the button, `current` marked. Null: closed. */
   chooseMarkdownBlockKind(current: MarkdownBlockKind | null): Promise<MarkdownBlockKind | null>;
   /** View > Markdown > Line Spacing…: the same small list, for how far apart the lines are. Null: closed. */

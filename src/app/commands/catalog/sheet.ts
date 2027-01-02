@@ -12,7 +12,9 @@ import { formatDateTime, t } from '../../i18n';
 import type { FormatWithoutSettings, PanelFile } from '../../ports/ui-port';
 import type { Tab } from '../../state';
 import { tableFormatOf } from '../../table-format';
+import { hasHeadingButtons, shownHeading } from '../../state/heading-row';
 import { clearPivotLinks } from '../../state/pivot-links';
+import { setHeadingButtonsShown } from '../../table-view';
 import { hasLeadingNotes, removeLeadingNotes } from '../leading-notes';
 import {
   foldAllBlocked,
@@ -278,6 +280,26 @@ async function clearVersionHistory(ctx: CommandContext, tab: Tab, doc: RsfDocume
   }
 }
 
+/**
+ * The buttons at the names of the columns. A file without formats shows them
+ * at its heading by itself, so there this browser remembers whether it does; a
+ * filter goes with them, for nothing would show that rows are left out. Where
+ * no row is the heading, the command makes or removes a filter.
+ */
+async function toggleHeadingButtons({ state, tab, commands }: CommandContext): Promise<boolean> {
+  if (!tab || !shownHeading(tab.doc)) {
+    return tab !== null && commands.toggleHeaderFilter(tab);
+  }
+  const isShown = hasHeadingButtons(tab);
+  if (isShown && tab.doc.filter !== null && !(await commands.clearAllFilters(tab))) {
+    return false;
+  }
+  setHeadingButtonsShown(!isShown);
+  state.emit('view');
+  await commands.gridActions?.refitColumns(tab);
+  return true;
+}
+
 export const SHEET_COMMANDS = {
   'sheet.convert': withTab(
     (ctx, tab) => ctx.parts.fileIo.convertCommand(tab),
@@ -372,7 +394,7 @@ export const SHEET_COMMANDS = {
   ),
   'sheet.headerFilter': {
     enabled: (ctx) => hasCellSelection(ctx) || ctx.commands.hasFilter(ctx.tab),
-    run: ({ tab, commands }) => tab && commands.toggleHeaderFilter(tab),
+    run: toggleHeadingButtons,
   },
   'sheet.filterReapply': withTab(
     (ctx, tab) => ctx.parts.filter.reapplyFilter(tab),
@@ -440,13 +462,16 @@ export const SHEET_COMMANDS = {
       (_, tab) => tableFormatOf(tab) !== 'json',
     ),
   ),
-  // A Markdown, JSON, YAML or text sheet's own text, as its own file.
-  'sheet.exportSheetText': oncePerPress(
-    takingTyping(
-      withTab(
-        (ctx, tab) => ctx.commands.exportSheetText(tab),
-        (_, tab) => sceneOf(tab) === 'text',
+  // One sheet of a workbook as its own file. The sheets of an XLSX file belong to one book.
+  'sheet.exportSheet': {
+    ...oncePerPress(
+      takingTyping(
+        withTab(
+          (ctx, tab) => ctx.commands.exportSheet(tab),
+          (_, tab) => workbookOf(tab.doc) !== null && !tab.xlsx,
+        ),
       ),
     ),
-  ),
+    disabledReason: ({ tab }) => (tab ? t(tab.xlsx ? 'exportSheet.xlsx' : 'exportSheet.oneTable') : null),
+  },
 } satisfies Record<string, CommandSpec>;

@@ -142,7 +142,7 @@ describe('an opened .xlsx file', () => {
   it('is given the sizes and view settings changed on any worksheet, and none the app made itself', async () => {
     const { state, commands, disk, tab, doc } = await open();
     const before = partsOf(disk.file.bytes);
-    expect(tab.colWidths).toEqual([120, 90]);
+    expect(tab.colWidths).toEqual([]); // as the file has them: none is fitted to its values
     state.setActiveSheet(tab, doc.sheets[1].id);
     expect(await commands.save(tab, KEEP_SAVE_OPTIONS)).toBe(true);
     expect(partsOf(disk.file.bytes)).toEqual(before);
@@ -164,27 +164,20 @@ describe('an opened .xlsx file', () => {
     expect(disk.file.bytes).toEqual(saved);
   });
 
-  // As Settings says there (`dialog.settings.levelLost.xlsx`).
-  it('is given only the gridlines of what Settings changes', async () => {
-    const chosen = {
-      zoom: 150,
-      wrap: true,
-      font: 'meiryo-ui' as const,
-      look: { bands: true, rowHighlight: false },
-    };
-    const gridlines = { ...chosen, look: { ...chosen.look, gridlines: false } };
-    const chooseSettings = vi
-      .fn<UiPort['chooseSettings']>()
-      .mockImplementationOnce(async (now) => ({ ...now, fileDisplay: chosen, sheetDisplay: chosen }))
-      .mockImplementationOnce(async (now) => ({ ...now, fileDisplay: gridlines }));
+  it('is given nothing of what Settings changes for other files, and the gridlines of the View menu', async () => {
+    const chosen = { zoom: 150, wrap: true, font: 'meiryo-ui' as const, look: { bands: true } };
+    const chooseSettings = vi.fn<UiPort['chooseSettings']>(async (now) => {
+      expect([now.fileDisplay, now.sheetDisplay]).toEqual([null, null]);
+      return { ...now, fileDisplay: chosen, sheetDisplay: chosen };
+    });
     const { commands, disk, tab, doc } = await open({ ui: stubUi({ chooseSettings }) });
     const before = partsOf(disk.file.bytes);
     await commands.run('app.settings');
-    expect([tab.zoom, doc.fileFont, doc.activeSheet.displayLook.bands]).toEqual([150, 'meiryo-ui', true]);
+    expect([tab.zoom, doc.fileFont, doc.activeSheet.displayLook.bands]).toEqual([100, undefined, undefined]);
     expect(await commands.save(tab, KEEP_SAVE_OPTIONS)).toBe(true);
     expect(partsOf(disk.file.bytes)).toEqual(before);
 
-    await commands.run('app.settings');
+    await commands.run('view.gridlines');
     expect(await commands.save(tab, KEEP_SAVE_OPTIONS)).toBe(true);
     expect(partsOf(disk.file.bytes)[SHEET]).toContain('<sheetView workbookViewId="0" showGridLines="0"/>');
   });

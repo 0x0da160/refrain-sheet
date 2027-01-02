@@ -37,3 +37,15 @@ export function autoAlign(value: FormulaValue): HorizontalAlign {
 export function autoAlignText(text: string): HorizontalAlign {
   return autoAlign(literalToValue(text));
 }
+
+/** What a typed text is as far as its side goes: a number, a date, or anything else. */
+export type AlignedKind = 'number' | 'date' | 'text';
+
+export function alignedKind(text: string): AlignedKind {
+  const value = literalToValue(text);
+  return value.type === 'number'
+    ? 'number'
+    : value.type === 'string' && parseDateText(value.value)
+      ? 'date'
+      : 'text';
+}

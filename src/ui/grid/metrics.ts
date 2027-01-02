@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: MIT
-import { isWorkbook } from '../../core/editor-document';
+import { isCsv, isWorkbook } from '../../core/editor-document';
 import { isPhoneWidth } from '../../app/phone-layout';
 import type { AppState, Tab } from '../../app/state';
-import { shownHeading } from '../../app/state/heading-row';
+import { headingOf, shownHeading } from '../../app/state/heading-row';
 import { hiddenSpansOf, unseenCols, unseenRows } from '../../app/state/hidden-lines';
 import { mergesOf } from '../../app/state/merged-cells';
+import { xlsxViewOf } from '../../app/state/xlsx-view';
 import { getRowSpacing, ROW_SPACINGS } from '../../app/table-view';
 import type { CellRange } from '../../core/clipboard';
 import { ColOffsetIndex } from '../../core/col-offset-index';
@@ -389,12 +390,16 @@ export class GridMetrics {
    * Display slots `[0, n)` that stay pinned below the column header (the
    * sticky first row, or every row above a freeze-at-selection point). With
    * nothing frozen, the first row still follows the scroll on its own (see
-   * `autoPinnedRow`). A frozen area whose rows are all hidden by the active
+   * `autoPinnedRow`), but for one of a CSV file that names no columns, and for
+   * a `.xlsx` file, which says itself what is frozen. A frozen area whose rows are all hidden by the active
    * filter pins nothing (pinning them would show rows the filter hides).
    */
   frozenRowCount(tab: Tab): number {
     const frozen = this.state.frozenPanes(tab).rows;
     const usual = this.rowsToHeading(tab);
+    if (frozen === 0 && (xlsxViewOf(tab.doc) || (isCsv(tab.doc) && !headingOf(tab.doc)))) {
+      return 0;
+    }
     if (frozen === 0 && usual === 1 && (!this.firstRowHasValues(tab) || this.firstRowIsJoined(tab))) {
       return 0; // an empty first row has nothing worth following the scroll
     }

@@ -186,7 +186,9 @@ class FormatReader extends RuleReader {
     (
       ['script', 'fontFamily', 'fontSize', 'horizontalAlign', 'verticalAlign', 'runs', 'reading'] as const
     ).forEach((key) => delete style[key]);
-    (['wrap', 'shrink', 'indent', 'rotation', 'spread'] as const).forEach((key) => delete style[key]);
+    (['wrap', 'ellipsis', 'shrink', 'indent', 'rotation', 'spread'] as const).forEach(
+      (key) => delete style[key],
+    );
     return style;
   }
 

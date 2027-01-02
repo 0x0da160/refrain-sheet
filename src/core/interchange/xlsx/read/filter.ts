@@ -102,7 +102,8 @@ export function readFilter(node: XmlNode | undefined, ctx: FilterContext): ReadF
   }
   // Criteria such as "today" hid other rows on the day the file was saved.
   const isPast = columns.some(({ conditions }) => conditions.some(({ kind }) => kind === 'date'));
-  return { filter, hides: isPast ? new Set([...result, ...others]) : result };
+  // It hides what the file hides, whatever the criteria say today: they count when it is applied again.
+  return { filter, hides: new Set([...[...result].filter((r) => hidden.has(r)), ...(isPast ? others : [])]) };
 }
 
 /**

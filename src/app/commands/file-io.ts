@@ -18,6 +18,7 @@ import { getLocale, t } from '../i18n';
 import type { ConvertReason } from '../commands';
 import { type Upload, XlsxSaving } from './xlsx-save';
 import { LARGE_OP_CELLS, showProgress, warnProtectedAndOfferUnlock, withBusy } from './shared';
+import { tableInput } from '../../core/interchange/xlsx/cell-input';
 import type { XlsxExportOptions } from '../../core/interchange/xlsx/export';
 import { FileOpening, type RecentDriveOpener } from './file-open';
 import { NewDocuments } from './new-documents';
@@ -449,9 +450,9 @@ export class FileIoCommands {
     return this.exporting.exportJson(tab);
   }
 
-  /** The active text sheet as a file of its own. See `FileExporting.exportSheetText`. */
-  exportSheetText(tab: Tab): Promise<boolean> {
-    return this.exporting.exportSheetText(tab);
+  /** The active text sheet as a file of its own. See `FileExporting.exportSheet`. */
+  exportSheet(tab: Tab): Promise<boolean> {
+    return this.exporting.exportSheet(tab);
   }
 
   /**
@@ -552,7 +553,7 @@ export class FileIoCommands {
         const row = new Array<string>(columnCount).fill('');
         const fieldCount = doc.fieldCount(r);
         for (let c = 0; c < fieldCount; c++) {
-          row[c] = doc.getValue(r, c);
+          row[c] = tableInput(doc.getValue(r, c));
         }
         rows.push(row);
       },

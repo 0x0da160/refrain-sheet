@@ -11,6 +11,7 @@ import { RSF_EXTENSION } from '../../core/rsf/document';
 import { t } from '../i18n';
 import type { FileDialogsPort, NotifyPort } from '../ports/ui-port';
 import type { AppState, Tab, XlsxLink } from '../state';
+import { setXlsxView, xlsxViewOf } from '../state/xlsx-view';
 import type { SaveResult } from './one-save';
 import { importLossReport } from './xlsx-report';
 
@@ -39,10 +40,13 @@ export async function saveAsRsf(
     ui.notify(t('notify.textFileAsRsf', { name }), 'warn');
   }
   Object.assign(tab, { xlsx: null, textFile: null, handle: null, diskStamp: null, drive: null });
+  const view = xlsxViewOf(tab.doc);
+  setXlsxView(tab.doc, null);
   state.adoptSavedName(tab, rsfNameOf(textFile ? textFileBaseName(name) : name));
   const result = await save();
   if (result === 'stopped' || result === 'downloaded') {
     Object.assign(tab, { xlsx, textFile, handle, diskStamp, drive });
+    setXlsxView(tab.doc, view);
     state.adoptSavedName(tab, name);
   } else {
     await tellNotCarried(ui, name, xlsx);

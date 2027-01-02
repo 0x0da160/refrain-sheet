@@ -50,10 +50,7 @@
       ],
       "colors": [
         "paper",
-        "gray",
-        "blue",
-        "green",
-        "rose"
+        "gray"
       ]
     },
     "brand": {
@@ -103,8 +100,8 @@
         "pass": 318
       },
       "colors": {
-        "checks": 1272,
-        "pass": 1272
+        "checks": 318,
+        "pass": 318
       },
       "brand": {
         "checks": 8,

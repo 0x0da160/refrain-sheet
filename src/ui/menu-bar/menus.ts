@@ -32,9 +32,11 @@ import {
   Grid3x3,
   Hash,
   History,
+  Import,
   Link2,
   ListChecks,
   Pin,
+  Repeat2,
   Search,
   Shapes,
   SwatchBook,
@@ -44,6 +46,7 @@ import {
   Type as TypeIcon,
   ZoomIn,
   Type,
+  FileSpreadsheet,
 } from 'lucide';
 import { closeFileShortcut } from '../../app/app-window';
 import type { CommandId } from '../../app/commands';
@@ -52,12 +55,14 @@ import { pruneItems } from './prune';
 import { getShiftPasteMode, type ShiftPasteMode } from '../../app/settings';
 import { displayShortcut, isMacPlatform } from '../../app/shortcuts';
 import type { MenuChecks, MenuDef, MenuItemDef } from './menu-model';
+import { convertItems, documentItems, exportItems, importItems } from './file-items';
 import { markdownFormatItems, markdownInsertItems, markdownViewItems } from './markdown-items';
 import { sourceFormatItems } from './source-items';
 import {
   barItems,
   freezeItems,
   gridLookItems,
+  plainFileItems,
   hiddenLineItems,
   sheetFontItems,
   zoomItems,
@@ -137,14 +142,11 @@ function fileMenu(checks: MenuChecks): MenuDef {
           { labelKey: 'menu.file.newJson', command: 'file.newJson' },
           { labelKey: 'menu.file.newYaml', command: 'file.newYaml' },
           { labelKey: 'menu.file.newText', command: 'file.newText' },
-          'separator',
-          // Not a blank file, but a new one all the same: files that are only read, as one table.
-          { labelKey: 'menu.file.joinCsv', command: 'file.joinCsv' },
-          { labelKey: 'menu.file.importJsonTable', command: 'file.importJsonTable' },
         ],
       },
       { labelKey: 'menu.file.open', command: 'file.open', shortcut: 'Ctrl+O' },
       { labelKey: 'menu.file.openRecent', command: 'file.openRecent' },
+      { labelKey: 'menu.file.import', icon: Import, submenu: importItems() },
       'separator',
       { labelKey: 'menu.file.save', command: 'file.save', shortcut: 'Ctrl+S' },
       { labelKey: 'menu.file.check', command: 'file.check' },
@@ -225,6 +227,7 @@ function viewMenu(checks: MenuChecks): MenuDef {
       { labelKey: 'menu.view.zoom', icon: ZoomIn, submenu: zoomItems(checks) },
       { labelKey: 'menu.view.sheetFont', icon: TypeIcon, submenu: sheetFontItems(checks) },
       { labelKey: 'menu.view.gridLook', icon: Grid3x3, submenu: gridLookItems(checks) },
+      { labelKey: 'menu.view.plainFile', icon: FileSpreadsheet, submenu: plainFileItems(checks) },
       { labelKey: 'menu.view.freeze', icon: Pin, submenu: freezeItems(checks) },
       { labelKey: 'menu.view.hiddenLines', icon: EyeOff, submenu: hiddenLineItems() },
       'separator',
@@ -241,7 +244,6 @@ function viewMenu(checks: MenuChecks): MenuDef {
       { labelKey: 'menu.view.preview', command: 'view.preview', checked: () => checks.preview?.() ?? false },
       'separator',
       { labelKey: 'menu.view.bars', submenu: barItems(checks) },
-      { labelKey: 'menu.view.commentsPanel', command: 'view.commentsPanel' },
       // Menu only: F11 stays the browser's own full screen, which a page
       // cannot reliably take over in every browser.
       { labelKey: 'menu.view.fullscreen', command: 'view.fullscreen', checked: checks.fullscreen },
@@ -428,14 +430,16 @@ function sheetMenu(checks: MenuChecks): MenuDef {
           { labelKey: 'menu.sheet.moveSheetLeft', command: 'worksheet.moveLeft' },
           { labelKey: 'menu.sheet.moveSheetRight', command: 'worksheet.moveRight' },
           { labelKey: 'menu.sheet.moveSheetLast', command: 'worksheet.moveLast' },
+          'separator',
+          { labelKey: 'menu.sheet.nextSheet', command: 'worksheet.next', shortcut: 'Ctrl+Alt+PageDown' },
+          { labelKey: 'menu.sheet.prevSheet', command: 'worksheet.prev', shortcut: 'Ctrl+Alt+PageUp' },
         ],
       },
       'separator',
       { labelKey: 'menu.sheet.hideSheet', command: 'worksheet.hide' },
       { labelKey: 'menu.sheet.showHiddenSheets', command: 'worksheet.showHidden' },
       'separator',
-      { labelKey: 'menu.sheet.nextSheet', command: 'worksheet.next', shortcut: 'Ctrl+Alt+PageDown' },
-      { labelKey: 'menu.sheet.prevSheet', command: 'worksheet.prev', shortcut: 'Ctrl+Alt+PageUp' },
+      { labelKey: 'menu.sheet.convertTo', icon: Repeat2, submenu: convertItems() },
       'separator',
       {
         // The label itself carries the Lock/Unlock distinction (not just the
@@ -536,13 +540,12 @@ function rowsAndColumnsItems(): Array<MenuItemDef | 'separator'> {
     { labelKey: 'menu.sheet.insertColLeft', command: 'sheet.insertColLeft' },
     { labelKey: 'menu.sheet.insertColRight', command: 'sheet.insertColRight' },
     { labelKey: 'menu.sheet.deleteCols', command: 'sheet.deleteCols' },
-    { labelKey: 'menu.data.addColumnsFromFile', command: 'data.addColumnsFromFile' },
     'separator',
     { labelKey: 'menu.sheet.autoFitCols', command: 'sheet.autoFitCols' },
   ];
 }
 
-/** Sheet > New Sheet: one entry per kind of sheet, plus sheets read from CSV files. */
+/** Sheet > New Sheet: one entry per kind of sheet; sheets read from files are in File > Import. */
 function addSheetItems(): Array<MenuItemDef | 'separator'> {
   return [
     { labelKey: 'menu.sheet.addSheet', command: 'worksheet.add', shortcut: 'Shift+F11' },
@@ -551,62 +554,6 @@ function addSheetItems(): Array<MenuItemDef | 'separator'> {
     { labelKey: 'menu.sheet.addJsonSheet', command: 'worksheet.addJson' },
     { labelKey: 'menu.sheet.addYamlSheet', command: 'worksheet.addYaml' },
     { labelKey: 'menu.sheet.addTextSheet', command: 'worksheet.addText' },
-    'separator',
-    { labelKey: 'menu.sheet.addCsvSheet', command: 'worksheet.addFromCsv' },
-  ];
-}
-
-/**
- * Writing the document out in a different format (File > Export): choosing
- * options for the current format, or converting to one of the other
- * supported file types. Distinct from File > This File > Convert to RSF Spreadsheet…,
- * which changes the *document's* underlying kind rather than writing a copy.
- */
-function exportItems(): Array<MenuItemDef | 'separator'> {
-  return [
-    { labelKey: 'menu.file.saveOptions', command: 'file.saveOptions', shortcut: 'Ctrl+Shift+S' },
-    { labelKey: 'menu.sheet.exportCsv', command: 'sheet.exportCsv' },
-    { labelKey: 'menu.sheet.exportTsv', command: 'sheet.exportTsv' },
-    { labelKey: 'menu.sheet.exportXlsx', command: 'sheet.exportXlsx' },
-    { labelKey: 'menu.sheet.exportJson', command: 'sheet.exportJson' },
-    { labelKey: 'menu.sheet.exportJsonl', command: 'sheet.exportJsonl' },
-    'separator',
-    { labelKey: 'menu.sheet.exportSheetText', command: 'sheet.exportSheetText' },
-    { labelKey: 'menu.file.splitCsv', command: 'file.splitCsv' },
-  ];
-}
-
-/**
- * This file's own actions and settings (File > This File): reopening it with
- * a different encoding or as another kind, protecting, encrypting and
- * converting it, its timezone and date language, what changed since it was
- * saved, its version history, and its print area.
- */
-function documentItems(checks: MenuChecks): Array<MenuItemDef | 'separator'> {
-  return [
-    // How the file is read and stored: its encoding and its format.
-    { labelKey: 'menu.file.reopen', command: 'file.reopen' },
-    { labelKey: 'menu.file.reopenAs', command: 'file.reopenAs' },
-    { labelKey: 'menu.sheet.convert', command: 'sheet.convert' },
-    'separator',
-    {
-      // "File" protection, worded distinctly from the worksheet-level "Lock
-      // Sheet" — the two are different scopes and were easy to conflate.
-      labelKey: () => (checks.protectedDoc() ? 'menu.file.unprotectBook' : 'menu.file.protectBook'),
-      command: 'file.toggleProtect',
-      checked: checks.protectedDoc,
-    },
-    { labelKey: 'menu.file.encrypt', command: 'file.encrypt' },
-    'separator',
-    { labelKey: 'menu.sheet.timezone', command: 'sheet.timezone' },
-    { labelKey: 'menu.sheet.displayLanguage', command: 'sheet.displayLanguage' },
-    'separator',
-    { labelKey: 'menu.file.compareSaved', command: 'file.compareSaved' },
-    { labelKey: 'menu.sheet.versionHistory', command: 'sheet.versionHistory' },
-    { labelKey: 'menu.sheet.clearVersionHistory', command: 'sheet.clearVersionHistory' },
-    'separator',
-    { labelKey: 'menu.file.setPrintArea', command: 'file.setPrintArea' },
-    { labelKey: 'menu.file.clearPrintArea', command: 'file.clearPrintArea' },
   ];
 }
 
@@ -741,6 +688,20 @@ function fontItems(checks: MenuChecks): Array<MenuItemDef | 'separator'> {
   ];
 }
 
+/** What text too long for its cell does, for the selected cells, rows or columns. */
+export const longTextItems = (checks?: MenuChecks): MenuItemDef[] =>
+  (
+    [
+      ['cut', 'textOverflow'],
+      ['ellipsis', 'textEllipsis'],
+      ['wrap', 'textWrap'],
+    ] as const
+  ).map(([long, name]) => ({
+    labelKey: `menu.format.${name}`,
+    command: `format.${name}` as const,
+    checked: checks && (() => checks.longTextActive?.(long) ?? false),
+  }));
+
 /** Format > Alignment & Merging: across, up and down, how the text is laid out, then cells shown as one. */
 function alignmentItems(checks: MenuChecks): Array<MenuItemDef | 'separator'> {
   return [
@@ -765,6 +726,8 @@ function alignmentItems(checks: MenuChecks): Array<MenuItemDef | 'separator'> {
       command: `format.align${align[0]!.toUpperCase()}${align.slice(1)}` as CommandId,
       checked: () => checks.verticalAlignActive?.(align) ?? false,
     })),
+    'separator',
+    ...longTextItems(checks),
     'separator',
     { labelKey: 'menu.format.textLayout', command: 'format.textLayout' },
     'separator',

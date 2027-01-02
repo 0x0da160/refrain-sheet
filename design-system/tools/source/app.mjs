@@ -128,9 +128,6 @@ export const surfaces = {
 export const palettes = {
   paper: null,
   gray: { paper: [0.002, 250], ink: [0.004, 256] },
-  blue: { paper: [0.008, 250], ink: [0.032, 255] },
-  green: { paper: [0.009, 150], ink: [0.019, 160] },
-  rose: { paper: [0.008, 15], ink: [0.019, 10] },
 };
 
 /* ---------------------------------------------------------------------------

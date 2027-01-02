@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /**
- * File > New > Join CSV Files…: CSV files the user
+ * File > Import > Join CSV Files…: CSV files the user
  * picks as one table in a new tab (`src/core/csv/join-files.ts`), in the order
  * of their names. The files are only read. Which rows each brings, and what keeps one from
  * being joined, is shown first; files that differ are never made to fit.

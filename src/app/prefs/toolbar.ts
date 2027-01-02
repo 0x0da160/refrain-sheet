@@ -48,8 +48,6 @@ const DEFAULT_ITEMS: Record<DocumentScene, readonly CommandId[]> = {
     'format.alignLeft',
     'format.alignCenter',
     'format.alignRight',
-    'format.textOverflow',
-    'format.textEllipsis',
     'format.textWrap',
     'format.font',
     'format.textColor',

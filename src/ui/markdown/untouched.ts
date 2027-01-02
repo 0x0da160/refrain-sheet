@@ -22,11 +22,11 @@ export function holdUntouched(element: HTMLElement): void {
   let place: string | null = null;
   const end = (event: Event): void => {
     if (event.type === 'pointermove') {
-      // The first one only says where the pointer already was.
+      // One that comes at first only says where the pointer already was, also when it is said again.
       const { clientX, clientY } = event as PointerEvent;
       const now = `${clientX},${clientY}`;
-      const isStill = place === null || place === now;
-      place = now;
+      const isStill = place === now;
+      if (element.dataset.opening !== undefined) place = now;
       if (isStill || element.dataset.opening !== undefined) return;
     }
     delete element.dataset.untouched;

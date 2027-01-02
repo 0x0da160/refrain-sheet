@@ -29,6 +29,14 @@ describe('a document that has just opened', () => {
     expect(isHeld(page)).toBe(false);
   });
 
+  it('is let go of by the first move to it after that', () => {
+    const page = document.createElement('div');
+    holdUntouched(page);
+    vi.advanceTimersByTime(500);
+    move(page, 10);
+    expect(isHeld(page)).toBe(false);
+  });
+
   it.each(['pointerdown', 'keydown', 'focusin'])('is let go of at once by %s', (type) => {
     const page = document.createElement('div');
     holdUntouched(page);

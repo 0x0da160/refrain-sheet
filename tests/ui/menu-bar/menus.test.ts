@@ -276,7 +276,6 @@ describe('menus by what they act on (design system D-54)', () => {
     ]);
     expect(commandsIn(submenuOf(view, 'menu.view.plainFile'))).toEqual([
       'view.headingRow',
-      'sheet.headerFilter',
       'view.alignNumbers',
       'view.alignDates',
       'view.alignHeadings',
@@ -289,6 +288,7 @@ describe('menus by what they act on (design system D-54)', () => {
       'view.sheetTabsVertical',
       'view.customizeToolbar',
       'view.customizeStatusBar',
+      'view.commentsPanel',
     ]);
   });
 
@@ -439,7 +439,6 @@ describe('menus by what they act on (design system D-54)', () => {
       'worksheet.addJson',
       'worksheet.addYaml',
       'worksheet.addText',
-      'worksheet.addFromFile',
     ]);
   });
 

@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AppState } from '../../../src/app/state';
 import { Commands, type UiPort } from '../../../src/app/commands';
 import { RsfDocument } from '../../../src/core/rsf/document';
+import { PLAIN_CSV_EXPORT } from '../../support/stub-ui';
 
 /** A UiPort whose every method is a spy resolving to undefined. */
 function stubUi(): UiPort {
@@ -56,11 +57,13 @@ describe('exporting a text sheet as its own file', () => {
 
   it('writes a sheet of cells that came from no file as CSV', async () => {
     const state = new AppState();
-    const commands = new Commands(state, stubUi(), document);
+    const ui = stubUi();
+    const commands = new Commands(state, ui, document);
     const book = RsfDocument.empty('book.rsf', 3, 3, 'Sheet1');
     book.setCell(0, 0, 'a');
     book.setCell(0, 1, 'b,c');
     state.addTab('book.rsf', book, null);
+    vi.mocked(ui.chooseExportCsv).mockResolvedValue({ ...PLAIN_CSV_EXPORT });
     const picker = stubSavePicker();
     await commands.run('sheet.exportSheet');
     expect(picker.name()).toBe('Sheet1.csv');

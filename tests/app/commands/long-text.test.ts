@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: MIT
 // @vitest-environment jsdom
 /** What a text too long for its cell does, set for a range, whole rows or whole columns. */
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { unpackRsfJsonText } from '../../../src/core/rsf/codec';
 import { openRsfSheet } from '../../support/command-sheet';
+import { pauseBetweenPresses } from '../../support/presses';
 import { writtenAnew } from '../../support/xlsx-files';
 
 const VALUES = [
@@ -12,6 +13,10 @@ const VALUES = [
 ];
 const style = (sheet: ReturnType<typeof openRsfSheet>, row: number, col: number) =>
   sheet.doc.activeSheet.getStyle(row, col) ?? {};
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
 
 describe('text too long for its cell', () => {
   it('is cut with an ellipsis, wrapped, or left to overflow, one at a time and undone at once', async () => {
@@ -28,6 +33,14 @@ describe('text too long for its cell', () => {
     state.undo(tab);
     state.undo(tab);
     expect(style(sheet, 1, 1).ellipsis).toBe(true);
+  });
+
+  it('is no longer wrapped when Wrap is chosen again', async () => {
+    const sheet = openRsfSheet(VALUES);
+    await sheet.commands.run('format.textWrap');
+    pauseBetweenPresses();
+    await sheet.commands.run('format.textWrap');
+    expect(style(sheet, 0, 0)).toEqual({ wrap: false });
   });
 
   it('keeps the ellipsis in the file, and says that an .xlsx file cannot', async () => {

@@ -204,6 +204,6 @@ export async function convertActive(io: FileIoCommands, tab: Tab, target: Conver
     const made = io.state.addTab(name, doc, null, false, { rsfSaveExplained: true });
     await io.opening.autoFitOnOpen(made);
   }
-  io.ui.notify(t('notify.converted', { name, from: tab.name }), 'info');
+  io.ui.notify(t('notify.convertedTo', { name, from: tab.name }), 'info');
   return true;
 }

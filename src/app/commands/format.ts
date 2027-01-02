@@ -618,9 +618,14 @@ export class FormatCommands {
     return this.isEverywhere(tab, (style) => (style?.verticalAlign ?? 'middle') === align);
   }
 
-  /** What becomes of the selection's text where it is too long for its cell, as one undo step. */
+  /**
+   * What becomes of the selection's text where it is too long for its cell, as
+   * one undo step. Wrapping what is wrapped already ends that, as the other
+   * buttons of the toolbar do.
+   */
   setLongText(tab: Tab, long: LongText): boolean {
-    return this.applyToSelection(tab, LONG_PATCH[long], 'history.setTextLayout');
+    const next = long === 'wrap' && this.isLongTextActive(tab, 'wrap') ? 'cut' : long;
+    return this.applyToSelection(tab, LONG_PATCH[next], 'history.setTextLayout');
   }
 
   /** Whether all of the selection treats long text as `long`; a cell that says nothing does as its sheet. */

@@ -4000,7 +4000,7 @@
   "notify.tabMoved": "ファイル「{name}」のタブを {total} 個中 {pos} 番目へ移動しました。",
   "notify.sheetAdded": "シート「{name}」を追加しました。",
   "notify.fileSheetAdded": "「{file}」からシート「{name}」を追加しました。元のファイルは変更していません。",
-  "notify.converted": "「{from}」を変換し、新しいタブ「{name}」に開きました。まだ保存していません。",
+  "notify.convertedTo": "「{from}」を変換し、新しいタブ「{name}」に開きました。まだ保存していません。",
   "notify.convertFirstTable": "表が {n} 件あるため、最初の表だけを変換しました。",
   "notify.sheetAsUtf8": "{encoding}で表せない文字があるため、UTF-8で書き出しました。",
   "notify.tabAddedAsSheet": "「{file}」からシート「{name}」を追加しました。ファイルは変更していません。",

@@ -650,7 +650,7 @@ A row grows for text larger than about 12 points, and what is measured
 ## How text sits in its cell
 
 **Format > Alignment & Merging** has three commands for text that is longer than its
-cell, which are also on the toolbar and the right-click menus: it goes on over the
+cell, which are also in the right-click menus (the toolbar has the last one, and can hold the others): it goes on over the
 blank cells beside it, ends with “…”, or wraps (design system D-120). They act on the
 selected cells, rows or columns. The ellipsis (`ellipsis` in a cell's style) is kept
 in `.rsf` files only, so it is off in an `.xlsx` file and counted as lost when one is

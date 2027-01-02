@@ -4000,7 +4000,7 @@
   "notify.tabMoved": "Moved the tab for \"{name}\" to position {pos} of {total}.",
   "notify.sheetAdded": "Added sheet \"{name}\".",
   "notify.fileSheetAdded": "Added sheet \"{name}\" from {file}. The file is unchanged.",
-  "notify.converted": "Converted \"{from}\" and opened it in a new tab as \"{name}\". It is not saved yet.",
+  "notify.convertedTo": "Converted \"{from}\" and opened it in a new tab as \"{name}\". It is not saved yet.",
   "notify.convertFirstTable": "There are {n} tables; only the first was converted.",
   "notify.sheetAsUtf8": "Exported as UTF-8, because {encoding} does not have every character in it.",
   "notify.tabAddedAsSheet": "Added sheet \"{name}\" from {file}. The file is unchanged.",

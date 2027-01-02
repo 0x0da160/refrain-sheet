@@ -36,8 +36,7 @@ export function setHeadingButtonsShown(shown: boolean): void {
 }
 
 /** What can stand at the right: numbers, dates, and the names of the columns with such values. */
-const RIGHT_ALIGNED = ['numbers', 'dates', 'headings'] as const;
-export type RightAligned = (typeof RIGHT_ALIGNED)[number];
+export type RightAligned = 'numbers' | 'dates' | 'headings';
 
 const rightKey = (what: RightAligned): string => `refrain-csv-html.alignRight.${what}`;
 

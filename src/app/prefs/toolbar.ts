@@ -84,7 +84,7 @@ const DEFAULT_ITEMS: Record<DocumentScene, readonly CommandId[]> = {
     'markdown.tableView',
     'view.preview',
   ],
-  data: [...SAVE_AND_UNDO, 'source.format', 'source.checkSyntax', 'source.editAsTable', 'view.preview'],
+  data: [...SAVE_AND_UNDO, 'source.format', 'source.checkSyntax', 'convert.table', 'view.preview'],
   text: [...SAVE_AND_UNDO, ...CLIPBOARD, 'search.find'],
 };
 

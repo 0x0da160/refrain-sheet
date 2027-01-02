@@ -33,18 +33,19 @@ import { MAX_WORKSHEETS, RsfDocument, RSF_EXTENSION, RSF_LEGACY_EXTENSION } from
 import { isReadingUncertain, validateDocument } from '../../core/csv/validation';
 import type { Tab } from '../state';
 import { defaultSheetName } from '../state/defaults';
-import { isSameEntry, readFileObject, type OpenedFile } from '../file-access';
+import { fileSystemAccessAvailable, isSameEntry, readFileObject, type OpenedFile } from '../file-access';
 import { isOpenInAnotherTab } from '../open-elsewhere';
 import { openFailedText } from '../open-failure';
 import {
-  clearRecentFiles,
   ensureReadPermission,
+  isPickedAgain,
   listRecentFiles,
   recordRecentFile,
   removeRecentFile,
 } from '../recent-files';
 import { getRecentFilesKept } from '../prefs/recent-files';
-import { clearRecentDriveFiles, listRecentDriveFiles } from '../recent-drive-files';
+import { listRecentDriveFiles } from '../recent-drive-files';
+import { driveFileIdOf, forgetAllRecentFiles, forgetRecentFile, recentFileChoices } from '../recent-list';
 import { getLocale, t } from '../i18n';
 import { getAutoFitOnOpen, getMaxFileSize } from '../settings';
 import { xlsxViewOf } from '../state/xlsx-view';
@@ -53,6 +54,7 @@ import {
   fromFile,
   isGridSurface,
   LARGE_OPEN_BYTES,
+  pickToOpen,
   warnProtectedAndOfferUnlock,
   withBusyIfLarge,
 } from './shared';
@@ -84,9 +86,6 @@ interface LoadedDocument {
 export interface RecentDriveOpener {
   reopen(fileId: string, name: string): Promise<void>;
 }
-
-/** Marks a Drive row's id in the recent list, apart from the ids of files on this device. */
-const DRIVE_ID_PREFIX = 'drive:';
 
 export class FileOpening {
   /** Settles once the files that are being opened are open, or could not be opened. */
@@ -129,9 +128,11 @@ export class FileOpening {
       if (unpacked.some((each) => each !== file) && this.core.state.tabs.length > tabsBefore) {
         this.core.ui.notify(t('notify.packedOpened', { name: file.name }), 'info');
       }
-      // Only a file opened through the File System Access API can be read
-      // again later, so only those join File > Open Recent (#598).
-      if (file.handle && !file.tooLarge && unpacked.length > 0) {
+      // A file opened through the File System Access API can be read again
+      // later. Without it there is only its name to list (D-121); Google Drive
+      // lists its own (#598).
+      const isListed = file.handle !== null || (!fileSystemAccessAvailable() && !file.drive);
+      if (isListed && !file.tooLarge && unpacked.length > 0) {
         await recordRecentFile(file.handle, file.name);
       }
     }
@@ -154,13 +155,12 @@ export class FileOpening {
       this.core.ui.notify(t(drive ? 'notify.recentEmptyDrive' : 'notify.recentEmpty'), 'info');
       return;
     }
-    const choice = await this.core.ui.chooseRecentFile(choices);
+    const choice = await this.core.ui.chooseRecentFile(choices, forgetRecentFile);
     if (choice === null) {
       return;
     }
     if (choice === 'clear') {
-      await clearRecentFiles();
-      clearRecentDriveFiles();
+      await forgetAllRecentFiles();
       this.core.ui.notify(t('notify.recentCleared'), 'info');
       return;
     }
@@ -173,36 +173,23 @@ export class FileOpening {
    * opened or saved. The home screen lists the first few of these.
    */
   async recentChoices(withDrive: boolean): Promise<RecentFileChoice[]> {
-    if (!getRecentFilesKept()) {
-      return [];
-    }
-    const entries = await listRecentFiles();
-    const driveEntries = withDrive ? listRecentDriveFiles() : [];
-    return [
-      ...entries.map((entry) => ({
-        id: entry.id,
-        name: entry.name,
-        openedAt: entry.openedAt,
-        where: 'device' as const,
-      })),
-      ...driveEntries.map((entry) => ({
-        id: `${DRIVE_ID_PREFIX}${entry.fileId}`,
-        name: entry.name,
-        openedAt: entry.openedAt,
-        where: 'drive' as const,
-      })),
-    ];
+    return getRecentFilesKept() ? recentFileChoices(withDrive) : [];
   }
 
   /**
    * Open one recent file by its {@link recentChoices} id, asking the browser
    * for read permission again first (a stored handle loses it when the page
    * reloads). A file that has since been moved or deleted is reported and
-   * dropped from the list.
+   * dropped from the list. One the browser keeps no way to is picked again,
+   * in the file chooser, which opens only right after the press.
    */
   async openRecentChoice(id: string, drive: RecentDriveOpener | null): Promise<void> {
-    if (id.startsWith(DRIVE_ID_PREFIX)) {
-      const fileId = id.slice(DRIVE_ID_PREFIX.length);
+    if (isPickedAgain(id)) {
+      await this.openFiles(await pickToOpen(this.core.dom, this.core.ui));
+      return;
+    }
+    const fileId = driveFileIdOf(id);
+    if (fileId !== null) {
       const driveEntry = drive ? listRecentDriveFiles().find((e) => e.fileId === fileId) : undefined;
       if (drive && driveEntry) {
         await drive.reopen(driveEntry.fileId, driveEntry.name);
@@ -210,7 +197,7 @@ export class FileOpening {
       return;
     }
     const entry = (await listRecentFiles()).find((e) => e.id === id);
-    if (!entry) {
+    if (!entry?.handle) {
       return;
     }
     if (!(await ensureReadPermission(entry.handle))) {

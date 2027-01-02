@@ -46,6 +46,8 @@ export class Workbook {
   protected readonly registry: SheetRegistry;
 
   protected revision = 0;
+  /** Its text file is to be saved in another encoding or with other line endings. */
+  isToBeRewritten = false;
   private savedRevision = 0;
 
   /**
@@ -460,10 +462,11 @@ export class Workbook {
   }
 
   get isDirty(): boolean {
-    return this.revision !== this.savedRevision;
+    return this.isToBeRewritten || this.revision !== this.savedRevision;
   }
 
   markSaved(): void {
+    this.isToBeRewritten = false;
     this.savedRevision = this.revision;
   }
 
@@ -473,8 +476,7 @@ export class Workbook {
    * CSV→RSF conversion, neither of which yet exists on disk.
    */
   markUnsaved(): void {
-    // A sentinel that no real revision equals keeps the document dirty.
-    this.savedRevision = -1;
+    this.savedRevision = -1; // No revision equals it.
   }
 
   /** RSF documents have no byte-level baseline; nothing is "edited vs original". */

@@ -55,12 +55,13 @@ does, and the app says what a conversion leaves out.
   (`src/core/interchange/text-save.ts`): the lines are matched with the
   file's, and one that is still there is copied as bytes, with its own line
   ending and any bytes that are no character. A new line ends as the line
-  above it. **File > Save with Options…** writes the file in another encoding,
-  with or without a BOM, or with one line ending, as it does for
-  [CSV](csv-preservation-guarantee.md): with another line ending or BOM the
-  rest of the file still keeps its bytes, and another encoding writes all of it
-  anew. Later saves keep what was chosen.
-  **File > This File > Compare with Saved File** shows the lines that differ
+  above it. **File > This File > Encoding & Line Endings…** (`file.writtenFormat`)
+  sets another encoding, a BOM or none, or one line ending for the next save, as it does for
+  [CSV](csv-preservation-guarantee.md), and the file counts as changed until then
+  (`Tab.saveAs`). **File > Export > Save with Options…** chooses the same and saves at once. With
+  another line ending or BOM the rest of the file still keeps its bytes, and another encoding
+  writes all of it anew. Later saves keep what was chosen.
+  **Edit > Unsaved Changes > Compare with Saved File** shows the lines that differ
   from the file as it was last opened or saved. Once the workbook no
   longer fits the file (a second worksheet, or a different kind), Save
   writes a new `.rsf` file instead and leaves the original untouched, on
@@ -668,9 +669,9 @@ a new tab that is in no file yet; the original is not changed. What is converted
 To a spreadsheet, a code that a cell would show as another number (`007`, `1e3`, 16
 digits or more) stays the text it is (`tableInput`). Saving a CSV file as a
 spreadsheet and adding it as a sheet do the same. To a format the sheet has already, and for a plain text, the
-command is off and says why. A JSON or YAML text that holds a table has the same
-commands as buttons over it (`src/ui/source/convert-bar.ts`), looked for again once
-typing has paused.
+command is off and says why. A JSON or YAML text that holds a table has **To Table…** (`convert.table`) on
+its toolbar and first in the submenu, which lists the table formats and, for a text that can be
+edited, Edit as Table; it takes no room over the text (D-121).
 
 ## Unrepresentable-character handling on export
 

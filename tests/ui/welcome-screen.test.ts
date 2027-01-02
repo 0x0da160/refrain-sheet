@@ -192,6 +192,7 @@ describe('welcome screen (initial screen)', () => {
         name: `file${i}.csv`,
         openedAt: i * 1000,
         where: 'device' as const,
+        isPickedAgain: false,
       })),
     );
     const open = vi.spyOn(commands, 'openRecentFile').mockResolvedValue(undefined);

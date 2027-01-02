@@ -149,6 +149,8 @@ export interface RecentFileChoice {
   openedAt: number;
   /** A file on this device, or one in Google Drive (listed apart). */
   where: 'device' | 'drive';
+  /** The browser lets the app read it only when it is picked again. */
+  isPickedAgain: boolean;
 }
 
 export type VersionHistoryChoice =
@@ -405,6 +407,8 @@ export interface FileDialogsPort extends ExportDialogsPort, ChangeRecordDialogsP
    */
   chooseAfterFailedSave(failed: FailedSave): Promise<AfterFailedSave>;
   chooseSaveOptions(tab: Tab, downloadNote: string | null): Promise<SaveOptions | null>;
+  /** The same choice for the next save, which is not made now. Null when cancelled. */
+  chooseWrittenFormat(tab: Tab): Promise<SaveOptions | null>;
   /**
    * The edited cells of a CSV file, each with its value before and after,
    * and what a save keeps (encoding, line endings, the other cells' bytes).
@@ -458,7 +462,10 @@ export interface FileDialogsPort extends ExportDialogsPort, ChangeRecordDialogsP
    * first). Resolves to the chosen entry's id, `'clear'` to forget the whole
    * list, or null when cancelled.
    */
-  chooseRecentFile(entries: RecentFileChoice[]): Promise<string | 'clear' | null>;
+  chooseRecentFile(
+    entries: RecentFileChoice[],
+    forget: (id: string) => Promise<void>,
+  ): Promise<string | 'clear' | null>;
   /** Explain and confirm the explicit CSV -> RSF conversion. */
   confirmConvert(reason: ConvertReason, name: string, losesPassword?: boolean): Promise<boolean>;
   /** Explain that a spreadsheet document is saved as .rsf (per-tab, once). */

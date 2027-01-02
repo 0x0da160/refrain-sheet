@@ -27,6 +27,7 @@ import { el, focusOnOpen } from './dom';
 import { isComposingKey } from './ime';
 import { playOpening } from './opening-motion';
 import { positionPopup } from './popup';
+import { closesOnly } from './press-again';
 import { textButton } from './components/button';
 import { searchField } from './components/search-field';
 
@@ -145,7 +146,7 @@ export function openColumnMenu(input: ColumnMenuInput): Promise<ColumnMenuResult
     renderValues();
 
     // ----- Dismissal -----
-    wireDismissal(root, on, finish);
+    wireDismissal(root, `[data-headerfilter="${input.col}"]`, on, finish);
 
     document.body.append(root);
     const a = input.anchor;
@@ -269,6 +270,7 @@ function valueRows(
 /** Escape, and any interaction outside the menu (press, scroll, resize, blur), dismisses it. */
 function wireDismissal(
   root: HTMLElement,
+  opener: string,
   on: (target: EventTarget, type: string, handler: (event: Event) => void, capture?: boolean) => void,
   finish: (result: ColumnMenuResult | null) => void,
 ): void {
@@ -283,6 +285,9 @@ function wireDismissal(
     const target = event.target as Node | null;
     if (!target || !root.contains(target)) {
       finish(null);
+      if (event.type !== 'scroll') {
+        closesOnly(event, opener);
+      }
     }
   };
   on(document, 'mousedown', outside, true);

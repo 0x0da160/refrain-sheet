@@ -5,6 +5,7 @@ import { ARRANGEMENTS, type Arrangement } from '../../../core/workbook/object-ar
 import type { ObjectOrder, ShapeKind } from '../objects';
 import { exportableObjects, exportObjectImage, type ObjectImageFormat } from '../object-export';
 import { formattingBlocked } from './format';
+import { inFileWithCells } from './needs-cells';
 import {
   hasCellSelection,
   hasTab,
@@ -98,10 +99,10 @@ export const INSERT_COMMANDS = {
     disabledReason: tableBlocked,
     run: ({ tab, parts }) => tab && parts.tables.edit(tab),
   },
-  'insert.names': {
+  'insert.names': inFileWithCells({
     enabled: hasTab,
     run: ({ tab, parts }) => tab && parts.names.open(tab),
-  },
+  }),
   'insert.link': {
     enabled: (ctx) => hasCellSelection(ctx) && (!ctx.tab || ctx.parts.links.canEdit(ctx.tab)),
     run: ({ tab, parts }) => tab && parts.links.edit(tab),
@@ -114,11 +115,11 @@ export const INSERT_COMMANDS = {
     ({ parts }, tab) => parts.links.remove(tab),
     ({ parts }, tab) => parts.links.hasSelected(tab),
   ),
-  'insert.objectList': {
+  'insert.objectList': inFileWithCells({
     run: (ctx) => {
       ctx.commands.panelActions?.openObjects();
     },
-  },
+  }),
   'object.bringToFront': order('front'),
   'object.bringForward': order('forward'),
   'object.sendBackward': order('backward'),

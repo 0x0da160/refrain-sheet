@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** The application state's data shapes: tabs, selections, and change events. */
+import type { SaveOptions } from '../../core/csv/serializer';
 import type { EditorDocument } from '../../core/editor-document';
 import type { History } from '../../core/workbook/history';
 import type { SavedEdits } from './saved-edits';
@@ -198,6 +199,11 @@ export interface Tab {
    * shown for a CSV tab is its baseline bytes instead (`LosslessDocument.bytes`).
    */
   fileSize: number | null;
+  /**
+   * The encoding, BOM and line endings chosen for the next save, while they
+   * differ from the file's (`file.writtenFormat`); none once it is saved.
+   */
+  saveAs?: SaveOptions | null;
   /** How the last save ended, for Details; none until the tab is saved. */
   lastSave?: LastSave | null;
   /**

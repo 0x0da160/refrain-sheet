@@ -49,8 +49,7 @@ afterAll(async () => {
 describe('YamlSheetView', () => {
   it('gives the editor the style class that lets it fill the sheet', () => {
     const { view } = setup();
-    // Above it is only the offer to turn a text that holds a table into one.
-    expect(view.element.children[1]).toBe(view.editor.field);
+    expect(view.element.children[0]).toBe(view.editor.field);
     expect([...view.editor.field.classList]).toEqual(['code-editor']);
   });
 
@@ -77,11 +76,7 @@ describe('YamlSheetView', () => {
 
   it('opens and closes the preview with the Preview command; × closes it too', async () => {
     const { view, commands } = setup();
-    expect(
-      view.element.querySelector(
-        'button:not(.source-problem-goto, .source-convert-bar button), input, select',
-      ),
-    ).toBeNull();
+    expect(view.element.querySelector('button:not(.source-problem-goto), input, select')).toBeNull();
 
     await commands.run('view.preview');
     expect(view.panelElement.hidden).toBe(true);

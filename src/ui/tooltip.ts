@@ -195,17 +195,24 @@ export function installTooltips(doc: Document = document): void {
     }
   });
   // Keyboard focus shows the tooltip too; a pointer press never keeps one up.
+  // A dialog opened with a finger gives its title the focus, which Safari
+  // takes for a keyboard's.
+  let touched = false;
   on('focusin', (event) => {
     const target = tooltipTarget(event.target);
-    if (target && target.matches(':focus-visible') && !target.matches(TEXT_FIELD)) {
+    if (target && !touched && target.matches(':focus-visible') && !target.matches(TEXT_FIELD)) {
       schedule(target);
     }
   });
   on('focusout', () => hideTooltip());
   on('pointerdown', (event) => {
+    touched = event.pointerType === 'touch';
     pressedOn = tooltipTarget(event.target);
     hideTooltip();
   });
-  on('keydown', () => hideTooltip());
+  on('keydown', () => {
+    touched = false;
+    hideTooltip();
+  });
   on('scroll', () => hideTooltip());
 }

@@ -20,6 +20,7 @@ import { CsvStepsBatchCommands } from '../csv/steps-batch';
 import { askAfterSave } from '../one-save';
 import type { PivotSheet, PivotSource } from '../pivot';
 import { textReason } from './source';
+import { inFileWithCells, onCells } from './needs-cells';
 import {
   hasCellSelection,
   hasSelection,
@@ -316,10 +317,10 @@ export const DATA_COMMANDS = {
   'data.runSteps': csvSteps((ctx, tab) => stepsCommands(ctx).open(tab)),
   // Files picked from disk, not an open tab, so it runs with none open (csv-check-sheets.md, PR 7).
   'data.runStepsOnFiles': { run: (ctx) => new CsvStepsBatchCommands(ctx.ui, ctx.dom).open() },
-  'data.runSqlQuery': withTab(showSqlQuery),
+  'data.runSqlQuery': inFileWithCells(withTab(showSqlQuery)),
   // Either file can be picked from the device, so it runs with none open.
   'data.compareDiff': { takesTyping: true, run: (ctx) => ctx.parts.compare.choose() },
-  'data.pivotTable': withTab(showPivot),
+  'data.pivotTable': onCells(withTab(showPivot)),
   // Validation and comments stay clickable on a CSV tab: running one explains
   // that it needs an RSF spreadsheet document and offers to convert.
   'data.validation': {
@@ -332,18 +333,18 @@ export const DATA_COMMANDS = {
     run: ({ tab, parts }) => tab && parts.format.toggleUnlocked(tab),
   },
   // Opens only, and reads the file without changing it, so it is there for every file; for one without a table the panel says so.
-  'data.columns': {
+  'data.columns': onCells({
     takesTyping: true,
     ...withTab((ctx) => ctx.commands.panelActions?.openColumns()),
-  },
+  }),
   // Opens only, like View > Comments Panel; on a CSV tab the panel explains
   // that rules need an RSF spreadsheet.
-  'data.checkValidation': {
+  'data.checkValidation': inFileWithCells({
     takesTyping: true,
     run: (ctx) => {
       ctx.commands.panelActions?.openValidationCheck();
     },
-  },
+  }),
   // Read-only, so it runs on a protected file too; a CSV file only, since
   // it checks the characters against the encoding the file is saved in.
   'data.checkCharacters': {

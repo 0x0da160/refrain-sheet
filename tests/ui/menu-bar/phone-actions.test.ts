@@ -177,8 +177,9 @@ describe('the bottom action bar', () => {
       startTyping: vi.fn(),
       canStartTyping: () => state.activeTab !== null,
       hasDocument: () => state.activeTab !== null,
-      openAllActions: vi.fn(),
+      allActions: new MenuBar(commands, stubMenuChecks()).allActions,
     };
+    host.allActions.bar = new ActionBar(commands, host);
     const actionBar = new ActionBar(commands, host);
     document.body.append(actionBar.element);
     const button = (id: string) =>
@@ -198,25 +199,47 @@ describe('the bottom action bar', () => {
   it('opens All Actions on the Format or Insert menu, or on every menu', () => {
     const state = new AppState();
     state.addTab('a.csv', doc('a,b\n'), null);
-    const { host, button } = barWith(state);
+    const { button } = barWith(state);
     button('format').click();
+    expect(title()).toBe(t('menu.format'));
     button('insert').click();
+    expect(title()).toBe(t('menu.insert'));
     button('all').click();
-    expect(host.openAllActions.mock.calls).toEqual([
-      [{ menu: 'menu.format' }],
-      [{ menu: 'menu.insert' }],
-      [],
-    ]);
+    expect(title()).toBe(t('allActions.title'));
+  });
+
+  it('stays under the list, where the icon it was opened from closes it again', () => {
+    const state = new AppState();
+    state.addTab('a.csv', doc('a,b\n'), null);
+    const { host, button } = barWith(state);
+    const under = (id: string) =>
+      dialog()!.querySelector<HTMLButtonElement>(`.action-bar [data-action="${id}"]`)!;
+    const open = () => ['format', 'insert', 'all'].filter((id) => under(id).ariaExpanded === 'true');
+
+    button('format').click();
+    expect(dialog()!.lastElementChild!.classList).toContain('action-bar');
+    expect(open()).toEqual(['format']);
+    under('insert').click();
+    expect(title()).toBe(t('menu.insert'));
+    expect(open()).toEqual(['insert']);
+    under('insert').click();
+    expect(dialog()).toBeNull();
+
+    // Type is for the sheet: the list makes way first.
+    button('all').click();
+    under('type').click();
+    expect(dialog()).toBeNull();
+    expect(host.startTyping).toHaveBeenCalledOnce();
   });
 
   it('leaves only All Actions to press on the home screen, where no file is open', () => {
     const state = new AppState();
-    const { actionBar, host, button } = barWith(state);
+    const { actionBar, button } = barWith(state);
     const enabled = () => ['check', 'type', 'format', 'insert', 'all'].filter((id) => !button(id).disabled);
     expect(enabled()).toEqual(['all']);
     button('format').click();
     button('insert').click();
-    expect(host.openAllActions).not.toHaveBeenCalled();
+    expect(dialog()).toBeNull();
 
     state.addTab('a.csv', doc('a,b\n'), null);
     actionBar.render();

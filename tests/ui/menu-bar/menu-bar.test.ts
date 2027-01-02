@@ -48,16 +48,18 @@ describe('menu-bar dropdown keyboard navigation', () => {
     expect(document.activeElement?.textContent).toContain(t('menu.file.open'));
     expect((document.activeElement as HTMLButtonElement).disabled).toBe(false);
 
-    // Open Recent is disabled without the File System Access API: one ArrowDown
-    // must skip it and land on the Import submenu parent, which is always
-    // clickable. The next skips Save, with no document open, to reach Export.
+    // Open Recent and the Import submenu parent are always clickable. The next
+    // one skips Save, with no document open, to reach Export.
+    document.activeElement?.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+    expect(document.activeElement?.textContent).toContain(t('menu.file.openRecent'));
     document.activeElement?.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
     expect(document.activeElement?.textContent).toContain(t('menu.file.import'));
     document.activeElement?.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
     expect(document.activeElement?.textContent).toContain(t('menu.file.export'));
     expect((document.activeElement as HTMLButtonElement).disabled).toBe(false);
 
-    // Cycling back up from Export must return to Open, skipping Save and Open Recent.
+    // Cycling back up from Export must return to Open, skipping Save.
+    document.activeElement?.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }));
     document.activeElement?.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }));
     document.activeElement?.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }));
     expect(document.activeElement?.textContent).toContain(t('menu.file.open'));

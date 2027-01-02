@@ -16,6 +16,8 @@ export function importItems(): Array<MenuItemDef | 'separator'> {
 /** The sheet in front as another format, in a new tab (Sheet > Convert). */
 export function convertItems(): Array<MenuItemDef | 'separator'> {
   return [
+    { labelKey: 'menu.convert.table', command: 'convert.table' },
+    'separator',
     { labelKey: 'menu.convert.toSheet', command: 'convert.toSheet' },
     { labelKey: 'menu.convert.toCsv', command: 'convert.toCsv' },
     { labelKey: 'menu.convert.toTsv', command: 'convert.toTsv' },
@@ -50,14 +52,15 @@ export function exportItems(): Array<MenuItemDef | 'separator'> {
 /**
  * This file's own actions and settings (File > This File): reopening it with
  * a different encoding or as another kind, protecting, encrypting and
- * converting it, its timezone and date language, what changed since it was
- * saved, its version history, and its print area.
+ * converting it, its timezone and date language, its version history, and its
+ * print area.
  */
 export function documentItems(checks: MenuChecks): Array<MenuItemDef | 'separator'> {
   return [
     // How the file is read and stored: its encoding and its format.
     { labelKey: 'menu.file.reopen', command: 'file.reopen' },
     { labelKey: 'menu.file.reopenAs', command: 'file.reopenAs' },
+    { labelKey: 'menu.file.writtenFormat', command: 'file.writtenFormat' },
     { labelKey: 'menu.sheet.convert', command: 'sheet.convert' },
     'separator',
     {
@@ -72,7 +75,6 @@ export function documentItems(checks: MenuChecks): Array<MenuItemDef | 'separato
     { labelKey: 'menu.sheet.timezone', command: 'sheet.timezone' },
     { labelKey: 'menu.sheet.displayLanguage', command: 'sheet.displayLanguage' },
     'separator',
-    { labelKey: 'menu.file.compareSaved', command: 'file.compareSaved' },
     { labelKey: 'menu.sheet.versionHistory', command: 'sheet.versionHistory' },
     { labelKey: 'menu.sheet.clearVersionHistory', command: 'sheet.clearVersionHistory' },
     'separator',

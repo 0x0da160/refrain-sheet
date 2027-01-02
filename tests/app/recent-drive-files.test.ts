@@ -181,13 +181,14 @@ describe('the Open Recent dialog', () => {
     name,
     openedAt: 0,
     where,
+    isPickedAgain: false,
   });
 
   it('puts each kind under its own heading', async () => {
-    const choice = new FileIoDialogs().chooseRecentFile([
-      row('here.csv', 'device'),
-      row('report.csv', 'drive'),
-    ]);
+    const choice = new FileIoDialogs().chooseRecentFile(
+      [row('here.csv', 'device'), row('report.csv', 'drive')],
+      async () => undefined,
+    );
     const headings = Array.from(document.querySelectorAll('.file-list-heading')).map((h) => h.textContent);
     expect(headings).toEqual(['On This Device', 'Google Drive']);
     const lists = Array.from(document.querySelectorAll<HTMLElement>('.file-list'));
@@ -197,7 +198,7 @@ describe('the Open Recent dialog', () => {
   });
 
   it('shows no heading when only one kind is listed', async () => {
-    const choice = new FileIoDialogs().chooseRecentFile([row('report.csv', 'drive')]);
+    const choice = new FileIoDialogs().chooseRecentFile([row('report.csv', 'drive')], async () => undefined);
     expect(document.querySelector('.file-list-heading')).toBeNull();
     document.querySelector<HTMLButtonElement>('.file-list-row')!.click();
     expect(await choice).toBe('drive-report.csv');

@@ -114,7 +114,7 @@ export function defaultMenus(checks: MenuChecks): MenuDef[] {
 function allMenus(checks: MenuChecks): MenuDef[] {
   return [
     fileMenu(checks),
-    editMenu(),
+    editMenu(checks),
     viewMenu(checks),
     insertMenu(),
     formatMenu(checks),
@@ -164,7 +164,7 @@ function fileMenu(checks: MenuChecks): MenuDef {
 }
 
 /** Edit: the content of the selection — undo, the clipboard, filling, finding. */
-function editMenu(): MenuDef {
+function editMenu(checks: MenuChecks): MenuDef {
   return {
     labelKey: 'menu.edit',
     items: [
@@ -189,8 +189,8 @@ function editMenu(): MenuDef {
       { labelKey: 'menu.edit.pasteSpecial', icon: ClipboardPaste, submenu: pasteSpecialItems() },
       // The CSV-only edition has no text sheets, so its Select All Cells needs no submenu.
       ...(isMinimalEdition()
-        ? [SELECT_ALL]
-        : [{ labelKey: 'menu.edit.select', icon: TextSelect, submenu: selectItems() }]),
+        ? [selectAllItem(checks)]
+        : [{ labelKey: 'menu.edit.select', icon: TextSelect, submenu: selectItems(checks) }]),
       'separator',
       {
         labelKey: 'menu.edit.fillAndMove',
@@ -613,16 +613,16 @@ function findItems(): Array<MenuItemDef | 'separator'> {
  * Ctrl+A is owned only while the grid itself has focus (never inside text
  * fields or the rest of the page: the browser keeps it there).
  */
-const SELECT_ALL: MenuItemDef = {
-  labelKey: 'menu.edit.selectAll',
+const selectAllItem = (checks: MenuChecks): MenuItemDef => ({
+  labelKey: () => (checks.textSheet?.() ? 'menu.edit.selectAllText' : 'menu.edit.selectAll'),
   command: 'edit.selectAll',
   shortcut: 'Ctrl+A',
-};
+});
 
 /** Edit > Select: all the cells, and more cursors in a text. */
-function selectItems(): Array<MenuItemDef | 'separator'> {
+function selectItems(checks: MenuChecks): Array<MenuItemDef | 'separator'> {
   return [
-    SELECT_ALL,
+    selectAllItem(checks),
     'separator',
     { labelKey: 'menu.cursors.nextSame', command: 'cursors.nextSame', shortcut: 'Ctrl+D' },
     { labelKey: 'menu.cursors.allSame', command: 'cursors.allSame', shortcut: 'Ctrl+Shift+L' },
@@ -634,7 +634,7 @@ function selectItems(): Array<MenuItemDef | 'separator'> {
 }
 
 /** Edit > Lines: the lines of a text, Markdown, JSON or YAML sheet. The editor has the keys (`src/ui/source/code-editor.ts`). */
-function lineItems(): Array<MenuItemDef | 'separator'> {
+export function lineItems(): Array<MenuItemDef | 'separator'> {
   return [
     { labelKey: 'menu.lines.moveUp', command: 'lines.moveUp', shortcut: 'Alt+Up' },
     { labelKey: 'menu.lines.moveDown', command: 'lines.moveDown', shortcut: 'Alt+Down' },
@@ -652,9 +652,11 @@ function lineItems(): Array<MenuItemDef | 'separator'> {
   ];
 }
 
-/** Discarding edits back to the original value (Edit > Discard Edits), one cell or the whole document. */
-function revertItems(): MenuItemDef[] {
+/** Edit > Unsaved Changes: seeing them beside the saved file, and taking back one cell or the whole document. */
+function revertItems(): Array<MenuItemDef | 'separator'> {
   return [
+    { labelKey: 'menu.file.compareSaved', command: 'file.compareSaved' },
+    'separator',
     { labelKey: 'menu.edit.revertCell', command: 'edit.revertCell' },
     { labelKey: 'menu.edit.revertAll', command: 'edit.revertAll' },
   ];

@@ -39,6 +39,7 @@ import { isGridSurface } from '../shared';
 import { askAfterSave } from '../one-save';
 import type { SheetOpId } from '../worksheets';
 import { cellsOrMarkdownTable } from './markdown';
+import { inFileWithCells, onCells } from './needs-cells';
 import {
   hasCellSelection,
   oncePerPress,
@@ -333,8 +334,8 @@ export const SHEET_COMMANDS = {
   },
   // Appends at the very end of the sheet, so — unlike the selection-relative
   // insert commands — no selection is required.
-  'sheet.addRow': withTab((ctx, tab) => ctx.parts.worksheets.appendAxis(tab, 'row')),
-  'sheet.addColumn': withTab((ctx, tab) => ctx.parts.worksheets.appendAxis(tab, 'col')),
+  'sheet.addRow': onCells(withTab((ctx, tab) => ctx.parts.worksheets.appendAxis(tab, 'row'))),
+  'sheet.addColumn': onCells(withTab((ctx, tab) => ctx.parts.worksheets.appendAxis(tab, 'col'))),
   'sheet.autoFitCols': {
     enabled: ({ tab }) => tab !== null && tab.selection !== null && isGridSurface(tab),
     run: (ctx) => ctx.commands.gridActions?.autoFitSelectedColumns(),
@@ -418,15 +419,17 @@ export const SHEET_COMMANDS = {
   // volatile functions read. It changes no cell input, so the document does
   // not become dirty and nothing is pushed onto the undo history. A plain CSV
   // has no formulas and therefore nothing to recalculate.
-  'sheet.recalculate': forWorkbook((ctx, _tab, doc) => {
-    doc.recalculate();
-    ctx.state.emit('doc');
-    ctx.ui.notify(t('notify.recalculated'), 'info');
-  }),
+  'sheet.recalculate': inFileWithCells(
+    forWorkbook((ctx, _tab, doc) => {
+      doc.recalculate();
+      ctx.state.emit('doc');
+      ctx.ui.notify(t('notify.recalculated'), 'info');
+    }),
+  ),
   // The timezone only affects TODAY()/NOW(), and the display language only
   // TEXT()'s ddd/dddd tokens, which only a spreadsheet document evaluates.
-  'sheet.timezone': forWorkbook(chooseTimezone),
-  'sheet.displayLanguage': forWorkbook(chooseDisplayLanguage),
+  'sheet.timezone': inFileWithCells(forWorkbook(chooseTimezone)),
+  'sheet.displayLanguage': inFileWithCells(forWorkbook(chooseDisplayLanguage)),
   'sheet.versionHistory': forVersions(versionHistory),
   'sheet.clearVersionHistory': {
     ...forVersions(clearVersionHistory, canClearVersions),
@@ -436,30 +439,38 @@ export const SHEET_COMMANDS = {
       (versionsBlocked(tab) ??
         (workbookOf(tab.doc)?.history.length ? t('menu.versionHistory.protectedTooltip') : null)),
   },
-  'sheet.exportCsv': takingTyping(
-    withTab(
-      (ctx, tab) => ctx.commands.exportCsv(tab),
-      // A CSV file is already one; a TSV or JSONL file is not.
-      (_, tab) => tableFormatOf(tab) !== 'csv',
+  'sheet.exportCsv': inFileWithCells(
+    takingTyping(
+      withTab(
+        (ctx, tab) => ctx.commands.exportCsv(tab),
+        // A CSV file is already one; a TSV or JSONL file is not.
+        (_, tab) => tableFormatOf(tab) !== 'csv',
+      ),
     ),
   ),
-  'sheet.exportTsv': takingTyping(
-    withTab(
-      (ctx, tab) => ctx.parts.fileIo.exporting.exportTsv(tab),
-      (_, tab) => tableFormatOf(tab) !== 'tsv',
+  'sheet.exportTsv': inFileWithCells(
+    takingTyping(
+      withTab(
+        (ctx, tab) => ctx.parts.fileIo.exporting.exportTsv(tab),
+        (_, tab) => tableFormatOf(tab) !== 'tsv',
+      ),
     ),
   ),
-  'sheet.exportJsonl': takingTyping(
-    withTab(
-      (ctx, tab) => ctx.parts.fileIo.exporting.exportJsonl(tab),
-      (_, tab) => tableFormatOf(tab) !== 'jsonl',
+  'sheet.exportJsonl': inFileWithCells(
+    takingTyping(
+      withTab(
+        (ctx, tab) => ctx.parts.fileIo.exporting.exportJsonl(tab),
+        (_, tab) => tableFormatOf(tab) !== 'jsonl',
+      ),
     ),
   ),
-  'sheet.exportXlsx': takingTyping(withTab((ctx, tab) => ctx.commands.exportXlsx(tab))),
-  'sheet.exportJson': takingTyping(
-    withTab(
-      (ctx, tab) => ctx.commands.exportJson(tab),
-      (_, tab) => tableFormatOf(tab) !== 'json',
+  'sheet.exportXlsx': inFileWithCells(takingTyping(withTab((ctx, tab) => ctx.commands.exportXlsx(tab)))),
+  'sheet.exportJson': inFileWithCells(
+    takingTyping(
+      withTab(
+        (ctx, tab) => ctx.commands.exportJson(tab),
+        (_, tab) => tableFormatOf(tab) !== 'json',
+      ),
     ),
   ),
   // One sheet of a workbook as its own file. The sheets of an XLSX file belong to one book.

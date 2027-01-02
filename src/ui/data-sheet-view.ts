@@ -12,7 +12,6 @@ import { setDockedPanelShown } from './dialogs/side-panel';
 import { el } from './dom';
 import { DataPathBar } from './data-path-bar';
 import { CodeEditor } from './source/code-editor';
-import { ConvertBar } from './source/convert-bar';
 import { SourceProblemBar } from './source/problem-bar';
 import { CoalescedRenderer, isLargePreviewSource } from './editor-preview-perf';
 import { DataTreeView, type DataTreeRoot, type DataTreeTarget } from './data-tree-view';
@@ -72,8 +71,6 @@ export class DataSheetView implements SourceSheetPort {
   readonly editor: CodeEditor;
   /** The syntax-check line under the editor (see `SourceProblemBar`). */
   readonly problemBar: SourceProblemBar;
-  /** The buttons over a text that holds a table (see `ConvertBar`). */
-  private readonly convertBar: ConvertBar;
   /** The preview's content: the text's structure as a tree (see `DataTreeView`). */
   private readonly tree = new DataTreeView();
   /** Where the caret is in the structure, for the status bar to show (see `DataPathBar`). */
@@ -106,7 +103,6 @@ export class DataSheetView implements SourceSheetPort {
     });
     this.editor.comments = dataFormat.kind === 'yaml' ? YAML_COMMENTS : null;
     this.problemBar = new SourceProblemBar(this.editor, dataFormat.validate, dataFormat.validKey);
-    this.convertBar = new ConvertBar(dataFormat.kind, (command) => void commands.run(command));
     this.path.onCopied = (copied) =>
       commands.notify(
         copied === null ? t('dataPath.copyFailed') : t('dataPath.copied', { path: copied }),
@@ -115,7 +111,6 @@ export class DataSheetView implements SourceSheetPort {
     this.editor.onCaretOffset = (offset) => this.followCaret(offset);
     this.tree.onReveal = (target) => this.reveal(target);
     this.element = el('div', { className: `${name}-sheet-view` }, [
-      this.convertBar.element,
       this.editor.field,
       this.problemBar.element,
     ]);
@@ -137,7 +132,6 @@ export class DataSheetView implements SourceSheetPort {
     this.editor.field.addEventListener('input', () => {
       this.previewRenderer.schedule();
       this.formatPending = true;
-      this.convertBar.schedule(() => this.editor.text);
       this.sync.scheduleCommit();
     });
     this.sync = new SourceSheetSync(state, commands, this.editor, {
@@ -150,7 +144,6 @@ export class DataSheetView implements SourceSheetPort {
         } else {
           this.editor.replaceText(text);
         }
-        this.convertBar.check(text);
         this.renderPreview();
       },
       // Any preview render still coalescing from the last few keystrokes is

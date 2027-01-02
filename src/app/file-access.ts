@@ -227,7 +227,7 @@ export async function pickFiles(
     const input = doc.createElement('input');
     input.type = 'file';
     input.multiple = true;
-    input.accept = accept ?? openableAccept();
+    input.accept = phoneAccept(accept ?? openableAccept());
     input.style.display = 'none';
     input.addEventListener('change', () => {
       const files = Array.from(input.files ?? []);
@@ -242,6 +242,18 @@ export async function pickFiles(
     doc.body.appendChild(input);
     input.click();
   });
+}
+
+/**
+ * What the file chooser of a phone or tablet is asked for. An iPhone turns the
+ * extensions into the kinds its system knows, and greys out a file with any
+ * other extension, such as `.rsf` or `.jsonl`; `application/octet-stream`
+ * stands for those, and the app says so itself when it cannot open one (D-121).
+ */
+function phoneAccept(accept: string): string {
+  const isTouch =
+    typeof globalThis.matchMedia === 'function' && globalThis.matchMedia('(any-pointer: coarse)').matches;
+  return isTouch ? `${accept},application/octet-stream` : accept;
 }
 
 /**

@@ -199,7 +199,7 @@ export const I18N = {
       '「表示 > 見えない文字を表示」で、全角スペースやタブ、行末の空白に印を付けます。改行コードが混在しているファイルでは、行ごとの改行コードも示します。',
     'text.t4h': '保存の前に、変えた行を比べる',
     'text.t4p':
-      '「ファイル > このファイル > 保存済みのファイルと比較」で、まだ保存していない変更を、保存済みの内容と並べて確かめられます。',
+      '「編集 > 未保存の変更 > 保存済みのファイルと比較」で、まだ保存していない変更を、保存済みの内容と並べて確かめられます。',
     'text.t5h': 'JSONとYAMLの誤りを、その行に示す',
     'text.t5p':
       '文法に誤りがある行に印を付け、内容と直し方を示します。階層はツリーでも見られます。JSONLと、オブジェクトを並べたJSONは、表として編集することもできます。',
@@ -578,7 +578,7 @@ export const I18N = {
       'ブラウザの中には、次のものが残ります。どれもその端末のブラウザの中だけにあり、開発者には送られません。',
     'review.data.li1': '設定（言語、テーマ、表示など）。',
     'review.data.li2':
-      '最近使ったファイルの一覧（対応するブラウザのみ）：ファイル名、日時、ファイルを開き直すための参照で、最大10件です。参照はブラウザが管理するもので、パスではありません。ファイルの中身は保存しません。',
+      '最近使ったファイルの一覧：ファイル名、日時、ファイルを開き直すための参照（対応するブラウザのみ）で、最大10件です。参照はブラウザが管理するもので、パスではありません。ファイルの中身は保存しません。',
     'review.data.li3': 'SQLクエリの実行履歴と、保存したクエリ。',
     'review.data.li5':
       '「手順として保存」でこの端末に保存した手順（最大50件）：列の見出しと、置換で検索する文字列・置換後の文字列が、そのまま入ります。',
@@ -876,7 +876,8 @@ export const I18N = {
     'text.t3p':
       'View > Show Invisible Characters marks full-width spaces, tabs and spaces at line ends. In a file with mixed line endings, each line shows its own.',
     'text.t4h': 'Compare with the saved file first',
-    'text.t4p': 'File > This File > Compare with Saved File puts your unsaved changes beside what is saved.',
+    'text.t4p':
+      'Edit > Unsaved Changes > Compare with Saved File puts your unsaved changes beside what is saved.',
     'text.t5h': 'JSON and YAML errors, on their lines',
     'text.t5p':
       'A line with a syntax error is marked, with what is wrong and how to fix it. See the structure as a tree. JSONL, and JSON that lists objects, can be edited as a table, too.',
@@ -1257,7 +1258,7 @@ export const I18N = {
       'The browser keeps the following. All of it stays in that browser on that device and is never sent to the developer.',
     'review.data.li1': 'Settings, such as language, theme and view.',
     'review.data.li2':
-      "The recently opened files list (in browsers that support it): each file's name, the time, and a reference for reopening it, up to 10 entries. The reference is managed by the browser and is not a path. File contents are not stored.",
+      "The recently opened files list: each file's name, the time, and a reference for reopening it (in browsers that support it), up to 10 entries. The reference is managed by the browser and is not a path. File contents are not stored.",
     'review.data.li3': 'SQL query history and saved queries.',
     'review.data.li5':
       'Steps saved on this device with Save as Steps (up to 50): they hold the column headings and the text to find and replace exactly as typed.',

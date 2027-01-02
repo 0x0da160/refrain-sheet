@@ -2,7 +2,7 @@
 import { isCsv } from '../../core/editor-document';
 import type { Tab } from '../../app/state';
 import type { ConvertReason } from '../../app/commands';
-import { formatShortDateTime, t } from '../../app/i18n';
+import { t } from '../../app/i18n';
 import { withNote } from '../../app/list-text';
 import type { PasswordRefusal, RecentFileChoice, XlsxExportChoice } from '../../app/ports/ui-port';
 import type { DelimiterId } from '../../core/csv/byte-csv-parser';
@@ -15,32 +15,16 @@ import { setSuppressHistoryCapWarning } from '../../app/settings';
 import { storageSharedWithOtherLocalFiles } from '../../app/storage';
 import type { NcrCellReport, UnrepresentableCell } from '../../core/csv/serializer';
 import { callout } from '../callout';
-import { el } from '../dom';
+import { clearChildren, el } from '../dom';
 import { tFormatted, tFormattedParagraph } from '../formatted-text';
 import { formCheck, formField, formGrid, formSection } from './form-layout';
-import {
-  atStart,
-  cellList,
-  confirmDialog,
-  dialogButton,
-  helpDetails,
-  openDialog,
-  submitOnEnter,
-} from './shared';
+import { atStart, cellList, dialogButton, helpDetails, openDialog, submitOnEnter } from './shared';
 import { choiceButton } from '../components/choice';
 import { KIND_ICONS } from '../kind-icons';
 import { fileLists } from './file-list';
+import { confirmClearRecent, recentFileGroups } from './recent-list';
 
 /** Asks before the list of recent files is emptied: it cannot be brought back. */
-function confirmClearRecent(): Promise<boolean> {
-  return confirmDialog({
-    title: t('dialog.clearRecent.title'),
-    message: t('dialog.clearRecent.message'),
-    confirm: t('dialog.clearRecent.ok'),
-    cancel: t('dialog.recentFiles.cancel'),
-  });
-}
-
 /**
  * File I/O and CSV/RSF conversion dialogs: encoding/delimiter reopen,
  * RSF/CSV/XLSX/JSON save and export, and the NCR/unrepresentable-character
@@ -617,30 +601,38 @@ export class FileIoDialogs {
 
   /**
    * File > Open Recent…: one button per recently opened file (newest first,
-   * with when it was last opened), plus Clear List and Cancel. File names are
-   * rendered as text, never HTML.
+   * with when it was last opened or saved) and one to take it off the list
+   * (`forget`), plus Clear List and Cancel. File names are rendered as text,
+   * never HTML.
    */
-  chooseRecentFile(entries: RecentFileChoice[]): Promise<string | 'clear' | null> {
+  chooseRecentFile(
+    entries: RecentFileChoice[],
+    forget: (id: string) => Promise<void>,
+  ): Promise<string | 'clear' | null> {
     return openDialog<string | 'clear' | null>(
       t('dialog.recentFiles.title'),
       null,
       (body, buttons, close) => {
-        // Files on this device and files in Google Drive are listed apart.
-        const groups = (['device', 'drive'] as const)
-          .map((where) => ({
-            heading: t(`dialog.recentFiles.${where}`),
-            rows: entries
-              .filter((entry) => entry.where === where)
-              .map(({ id, name, openedAt }) => ({
-                name,
-                note: formatShortDateTime(openedAt),
-                onPick: () => close(id),
-              })),
-          }))
-          .filter(({ rows }) => rows.length > 0);
+        const again = entries.some(({ isPickedAgain }) => isPickedAgain) ? 'PickAgain' : '';
+        const lists = el('div');
+        let left: readonly RecentFileChoice[] = entries;
+        const fill = (): void => {
+          clearChildren(lists);
+          lists.append(...fileLists(recentFileGroups(left, take, close)));
+        };
+        const take = async (id: string): Promise<void> => {
+          await forget(id);
+          left = left.filter((entry) => entry.id !== id);
+          if (left.length === 0) {
+            close(null);
+          } else {
+            fill();
+          }
+        };
+        fill();
         body.append(
-          el('p', { text: t('dialog.recentFiles.message') }),
-          ...fileLists(groups),
+          el('p', { text: t(`dialog.recentFiles.message${again}`) }),
+          lists,
           el('p', {
             className: 'dialog-note',
             text: t(

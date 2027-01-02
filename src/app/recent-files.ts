@@ -3,13 +3,14 @@
 /**
  * The recently opened files list (File > Open Recent…). Each entry keeps the
  * File System Access API handle the file was opened or saved through, so the
- * app can read it again later without a picker — only browsers with that API
- * (Chromium-based) ever record anything; a file opened through a plain
- * `<input type="file">` or a drop without a handle has nothing to reopen.
+ * app can read it again later without a picker. Browsers without that API
+ * (Safari, Firefox, every browser on an iPhone) give the app no way to a file
+ * it has read before: there an entry is a name and a date only, and picking it
+ * opens the file chooser (D-121).
  *
  * Privacy: the list lives only in this browser's IndexedDB for this origin —
- * a file name, the opaque handle, and when it was opened — and is never sent
- * anywhere. File contents are never stored. File > Open Recent… can clear it,
+ * a file name, the opaque handle, and when it was last opened or saved — and
+ * is never sent anywhere. File contents are never stored. File > Open Recent… can clear it,
  * and reopening still asks the browser for read permission each session.
  *
  * From a `file://` URL, every local HTML file shares this storage in
@@ -31,7 +32,8 @@ export interface RecentFileEntry {
   name: string;
   /** Epoch milliseconds of the last open or save. */
   openedAt: number;
-  handle: FileSystemFileHandle;
+  /** Null where the browser gives none: the file is picked again. */
+  handle: FileSystemFileHandle | null;
 }
 
 /** Where the list is kept; swappable so tests can run without IndexedDB. */
@@ -200,6 +202,25 @@ async function updateList(change: (entries: RecentFileEntry[]) => Promise<Recent
   }
 }
 
+/** Marks an entry without a handle by its id, so that the file chooser opens before the list is read again. */
+const PICKED_AGAIN_PREFIX = 'pick:';
+
+/** Whether the file of the entry `id` has to be picked again to be opened. */
+export function isPickedAgain(id: string): boolean {
+  return id.startsWith(PICKED_AGAIN_PREFIX);
+}
+
+/** Whether two entries are for one file; without handles a file is known by its name alone. */
+async function sameFile(
+  a: Pick<RecentFileEntry, 'handle' | 'name'>,
+  b: Pick<RecentFileEntry, 'handle' | 'name'>,
+): Promise<boolean> {
+  if (a.handle === null || b.handle === null) {
+    return a.handle === b.handle && a.name === b.name;
+  }
+  return sameEntry(a.handle, b.handle);
+}
+
 async function sameEntry(a: FileSystemFileHandle, b: FileSystemFileHandle): Promise<boolean> {
   if (a === b) {
     return true;
@@ -218,11 +239,12 @@ export async function listRecentFiles(): Promise<RecentFileEntry[]> {
 }
 
 /**
- * Puts `handle` at the top of the list (replacing an older entry for the
- * same file) and trims the list to `MAX_RECENT_FILES`.
+ * Puts the file `handle` leads to (null: only its name is known) at the top of
+ * the list, replacing an older entry for the same file, and trims the list to
+ * `MAX_RECENT_FILES`.
  */
 export async function recordRecentFile(
-  handle: FileSystemFileHandle,
+  handle: FileSystemFileHandle | null,
   name: string,
   now = Date.now(),
 ): Promise<void> {
@@ -232,11 +254,11 @@ export async function recordRecentFile(
   await updateList(async (entries) => {
     const kept: RecentFileEntry[] = [];
     for (const entry of entries) {
-      if (!(await sameEntry(entry.handle, handle))) {
+      if (!(await sameFile(entry, { handle, name }))) {
         kept.push(entry);
       }
     }
-    const id = `${now.toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+    const id = `${handle === null ? PICKED_AGAIN_PREFIX : ''}${now.toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
     kept.unshift({ id, name, openedAt: now, handle });
     return kept.slice(0, MAX_RECENT_FILES);
   });

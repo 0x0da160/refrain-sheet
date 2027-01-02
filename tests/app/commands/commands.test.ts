@@ -1234,6 +1234,50 @@ describe('opening and saving Markdown, JSON, YAML, and text files', () => {
     expect(commands.isEnabled('file.saveOptions')).toBe(false);
   });
 
+  it('Encoding & Line Endings sets the format for the next save, and writes nothing itself (D-121)', async () => {
+    const ui = stubUi();
+    const { state, commands } = setup(ui);
+    for (const [name, text] of [
+      ['app.txt', '設定\r\nb\n'],
+      ['a.csv', '設定,1\r\nb,2\r\n'],
+    ]) {
+      const disk = diskHandle(name, utf8(text));
+      await commands.openFiles([disk.opened()]);
+      const tab = state.activeTab!;
+      state.setReadOnly(tab, false);
+      vi.mocked(ui.chooseWrittenFormat).mockResolvedValueOnce({
+        ...KEEP,
+        encoding: 'shift_jis',
+        lineEnding: 'lf',
+      });
+      pauseBetweenPresses();
+      await commands.run('file.writtenFormat');
+      expect(disk.writes()).toBe(0);
+      expect(tab.doc.isDirty).toBe(true);
+
+      // What the file has already is nothing to save, so choosing it again takes the choice back.
+      vi.mocked(ui.chooseWrittenFormat).mockResolvedValueOnce({ ...KEEP, encoding: 'utf-8' });
+      pauseBetweenPresses();
+      await commands.run('file.writtenFormat');
+      expect(tab.doc.isDirty).toBe(false);
+
+      vi.mocked(ui.chooseWrittenFormat).mockResolvedValueOnce({
+        ...KEEP,
+        encoding: 'shift_jis',
+        lineEnding: 'lf',
+      });
+      pauseBetweenPresses();
+      await commands.run('file.writtenFormat');
+      // Work goes on, and the plain Save writes it that way.
+      state.editCell(tab, 0, 0, name === 'a.csv' ? '設定2' : '設定2\nb\n');
+      pauseBetweenPresses();
+      await commands.run('file.save');
+      expect(decodeBytes(disk.bytes(), 'shift_jis')).toBe(name === 'a.csv' ? '設定2,1\nb,2\n' : '設定2\nb\n');
+      expect(tab.doc.isDirty).toBe(false);
+      expect(tab.saveAs).toBeNull();
+    }
+  });
+
   it('File > New Markdown / JSON / YAML opens an empty editor that saves as UTF-8 text', async () => {
     const { state, commands } = setup();
     await commands.run('file.newJson');

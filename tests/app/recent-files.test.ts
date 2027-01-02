@@ -128,16 +128,39 @@ describe('File > Open Recent', () => {
     await commands.run('file.closeTab');
     expect(state.tabs).toHaveLength(0);
     await commands.run('file.openRecent');
-    expect(chooseRecentFile).toHaveBeenCalledWith([expect.objectContaining({ name: 'data.csv' })]);
+    expect(chooseRecentFile).toHaveBeenCalledWith(
+      [expect.objectContaining({ name: 'data.csv' })],
+      expect.any(Function),
+    );
     expect(state.activeTab?.name).toBe('data.csv');
     expect(state.activeTab?.handle).toBe(handle);
     expect(state.activeTab?.doc.getValue(1, 1)).toBe('2');
   });
 
-  it('does not record a file opened without a handle', async () => {
+  it('lists a file by its name where the browser gives no handle, and has it picked again (D-121)', async () => {
+    const chooseRecentFile = vi.fn(async (entries: Array<{ id: string }>) => entries[0].id);
+    const commands = new Commands(new AppState(), stubUi({ chooseRecentFile }), document);
+    const bytes = new TextEncoder().encode('x\n');
+    const open = (name: string) => commands.openFiles([{ name, bytes, handle: null, size: bytes.length }]);
+    for (const name of ['book.csv', 'x.csv', 'book.csv']) await open(name);
+    expect((await listRecentFiles()).map(({ name, handle }) => [name, handle])).toEqual([
+      ['book.csv', null],
+      ['x.csv', null],
+    ]);
+
+    const click = vi.spyOn(HTMLInputElement.prototype, 'click').mockImplementation(() => undefined);
+    void commands.run('file.openRecent');
+    await vi.waitFor(() => expect(click).toHaveBeenCalledTimes(1));
+    expect(chooseRecentFile.mock.calls[0][0][0]).toMatchObject({ name: 'book.csv', isPickedAgain: true });
+    click.mockRestore();
+  });
+
+  it('does not record a file without a handle where the browser has them', async () => {
+    vi.stubGlobal('showOpenFilePicker', vi.fn());
     const commands = new Commands(new AppState(), stubUi(), document);
     const bytes = new TextEncoder().encode('x\n');
     await commands.openFiles([{ name: 'x.csv', bytes, handle: null, size: bytes.length }]);
+    vi.unstubAllGlobals();
     expect(await listRecentFiles()).toEqual([]);
   });
 

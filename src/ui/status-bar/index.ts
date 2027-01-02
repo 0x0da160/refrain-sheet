@@ -278,7 +278,7 @@ export class StatusBar {
       placed,
     );
     if (textFile) {
-      this.place('format', textFormatItem(textFile, this.commands), placed);
+      this.place('format', textFormatItem(tab, textFile, this.commands), placed);
     }
     if (tab.fileSize !== null) {
       this.place('size', el('span', { text: formatFileSize(tab.fileSize) }), placed);
@@ -368,7 +368,7 @@ export class StatusBar {
     const placed: Placed[] = [];
     const format = tableFormatOf(tab) ?? 'csv';
     this.place('kind', el('span', { className: 'doc-kind', text: t(`status.doc.${format}`) }), placed);
-    this.place('format', csvFormatItem(doc, isJsonFormat(format), this.commands), placed);
+    this.place('format', csvFormatItem(tab, doc, isJsonFormat(format), this.commands), placed);
     this.place('size', el('span', { text: formatFileSize(doc.bytes.length) }), placed);
     if (doc.hasEdits) {
       this.place('edits', editsItem(doc, this.commands), placed);
@@ -560,6 +560,7 @@ export class StatusBar {
         placement: { kind: 'below', rect: button.getBoundingClientRect(), anchor: button },
         label: t('status.details'),
         className: 'status-details-popover',
+        opener: '.status-more',
         build: (root, close) => {
           const isGrid = !isWorkbook(tab.doc) || tab.doc.activeSheet.kind === 'grid';
           const caret = isGrid ? null : (this.editorCaret?.() ?? null);

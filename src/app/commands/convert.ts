@@ -15,6 +15,7 @@ import {
   jsonInputs,
   jsonRows,
   jsonToYaml,
+  looksTabular,
   markdownTables,
   usedRows,
   yamlToJson,
@@ -61,6 +62,36 @@ export function convertBlocked(tab: Tab, target: ConvertTarget): string | null {
   }
   // A table of JSON records is not JSON text, which it can be turned into.
   return from === target && !(target === 'json' && isCsv(tab.doc)) ? t('convert.already') : null;
+}
+
+/** A YAML text longer than this is not read a second time only to offer a table. */
+const LONG_YAML = 200_000;
+
+/** The text last looked at, and whether a table can show it: menus and the toolbar ask at every change. */
+let lastLook = { text: '', holds: false };
+
+/**
+ * Whether the JSON or YAML text in front of `tab` is an array of objects,
+ * which a table can show; null when it is neither.
+ */
+export function holdsTable(tab: Tab): boolean | null {
+  const kind = formatOf(tab);
+  if (!isWorkbook(tab.doc) || (kind !== 'json' && kind !== 'yaml')) {
+    return null;
+  }
+  const text = tab.doc.activeSheet.getValue(0, 0);
+  if (text !== lastLook.text) {
+    lastLook = { text, holds: kind === 'json' ? looksTabular(text) : yamlHoldsTable(text) };
+  }
+  return lastLook.holds;
+}
+
+function yamlHoldsTable(text: string): boolean {
+  if (!/^\s*(?:-\s|\[)/m.test(text.slice(0, 2000)) || text.length > LONG_YAML) {
+    return false;
+  }
+  const json = yamlToJson(text);
+  return json !== null && looksTabular(json);
 }
 
 /** What is converted: records as JSON text, or the rows of a table with its headings first. */

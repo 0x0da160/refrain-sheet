@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MIT
 /**
- * File > Save with Options…: the encoding, BOM and line endings a
- * CSV or text file is saved with, and what that changes.
+ * The encoding, BOM and line endings a CSV or text file is saved with, and
+ * what that changes: chosen for a save made now (File > Export > Save with
+ * Options…), or for the next one (File > This File > Encoding & Line Endings…).
  */
 import type { Tab } from '../../app/state';
 import { t } from '../../app/i18n';
@@ -42,13 +43,31 @@ function editedCellsDetails(doc: LosslessDocument): HTMLElement[] {
 }
 
 /** Asks how to write a CSV or text file, or gives null when cancelled. `downloadNote` says that it will be downloaded. */
-export function chooseSaveOptions(tab: Tab, downloadNote: string | null): Promise<SaveOptions | null> {
+export const chooseSaveOptions = (tab: Tab, downloadNote: string | null): Promise<SaveOptions | null> =>
+  chooseFormat(tab, {
+    title: t('dialog.saveOptions.title'),
+    note: downloadNote,
+    ok: t('dialog.saveOptions.save'),
+  });
+
+/** Asks how the next save writes the file, which goes on unsaved until then. */
+export const chooseWrittenFormat = (tab: Tab): Promise<SaveOptions | null> =>
+  chooseFormat(tab, {
+    title: t('dialog.writtenFormat.title'),
+    note: t('dialog.writtenFormat.note'),
+    ok: t('dialog.writtenFormat.apply'),
+  });
+
+function chooseFormat(
+  tab: Tab,
+  words: { title: string; note: string | null; ok: string },
+): Promise<SaveOptions | null> {
   const doc = isCsv(tab.doc) ? tab.doc : null;
   const file = doc ? { encoding: doc.encoding, bom: doc.bomLength > 0 } : tab.textFile;
   if (!file) {
     return Promise.resolve(null);
   }
-  return openDialog<SaveOptions | null>(t('dialog.saveOptions.title'), null, (body, buttons, close) => {
+  return openDialog<SaveOptions | null>(words.title, null, (body, buttons, close) => {
     const makeSelect = (
       labelText: string,
       options: Array<{ value: string; label: string }>,
@@ -105,6 +124,10 @@ export function chooseSaveOptions(tab: Tab, downloadNote: string | null): Promis
       undecodableWarning.hidden = reencodeWarning.hidden || !tab.textFile?.undecodable;
       effect?.update(chosen());
     };
+    const now = tab.saveAs ?? KEEP_SAVE_OPTIONS;
+    encoding.select.value = now.encoding;
+    bom.select.value = now.bom;
+    lineEnding.select.value = now.lineEnding;
     for (const field of [encoding, bom, lineEnding]) {
       field.select.addEventListener('change', updateState);
     }
@@ -116,8 +139,8 @@ export function chooseSaveOptions(tab: Tab, downloadNote: string | null): Promis
     if (doc && effect) {
       body.append(formSection(t('csvChanges.effectTitle'), [effect.element, ...editedCellsDetails(doc)]));
     }
-    if (downloadNote) {
-      body.append(callout('info', downloadNote));
+    if (words.note) {
+      body.append(callout('info', words.note));
     }
     if (doc) {
       body.append(helpDetails(tFormatted('dialog.saveOptions.injectionWarning')));
@@ -125,7 +148,7 @@ export function chooseSaveOptions(tab: Tab, downloadNote: string | null): Promis
 
     buttons.append(
       dialogButton(t('dialog.saveOptions.cancel'), false, false, () => close(null)),
-      dialogButton(t('dialog.saveOptions.save'), true, true, () => close(chosen())),
+      dialogButton(words.ok, true, true, () => close(chosen())),
     );
   });
 }

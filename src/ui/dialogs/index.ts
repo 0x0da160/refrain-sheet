@@ -628,8 +628,11 @@ export class Dialogs {
     return chooseSparklines(input, onApply);
   }
 
-  chooseRecentFile(entries: RecentFileChoice[]): Promise<string | 'clear' | null> {
-    return this.fileIo.chooseRecentFile(entries);
+  chooseRecentFile(
+    entries: RecentFileChoice[],
+    forget: (id: string) => Promise<void>,
+  ): Promise<string | 'clear' | null> {
+    return this.fileIo.chooseRecentFile(entries, forget);
   }
 
   /** Choose which worksheet a multi-worksheet workbook exports to CSV. */

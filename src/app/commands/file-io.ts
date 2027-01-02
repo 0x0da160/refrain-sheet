@@ -31,6 +31,7 @@ import { saveAsRsf } from './save-as-rsf';
 import { typingPaused, watchTyping } from './typing-pause';
 import { needsFile, saveTarget, writeTabFile } from './save-file';
 import type { WriteTarget } from './write-file';
+import { chooseSaveAs, formatWritten } from './written-format';
 import type { SavedContent } from './save-result';
 
 type ToPng = NonNullable<XlsxExportOptions['toPng']>;
@@ -105,6 +106,18 @@ export class FileIoCommands {
     return this.opening.reopen(tab);
   }
 
+  /** File > This File > Encoding & Line Endings…: what the next save writes, chosen without saving now. */
+  async chooseWrittenFormat(tab: Tab): Promise<void> {
+    if (!hasSaveOptions(tab)) {
+      return;
+    }
+    const chosen = await this.ui.chooseWrittenFormat(tab);
+    if (chosen) {
+      chooseSaveAs(tab, chosen);
+      this.state.emit('doc');
+    }
+  }
+
   /** File > Save with Options…: for the files that have options to choose (`hasSaveOptions`). */
   async saveWithOptions(tab: Tab): Promise<void> {
     if (!hasSaveOptions(tab)) {
@@ -134,7 +147,8 @@ export class FileIoCommands {
     return oneSave(tab, kind, async () => (await this.saveNow(tab, options, onSaved)) === 'saved');
   }
 
-  private async saveNow(tab: Tab, options: SaveOptions, onSaved?: OnTableSaved): Promise<SaveResult> {
+  private async saveNow(tab: Tab, asked: SaveOptions, onSaved?: OnTableSaved): Promise<SaveResult> {
+    const options = asked === KEEP_SAVE_OPTIONS ? (tab.saveAs ?? asked) : asked;
     if (tab.xlsx) {
       return this.xlsx.save(tab, tab.xlsx);
     }
@@ -190,18 +204,25 @@ export class FileIoCommands {
     options: SaveOptions,
   ): (encoded: EncodedTable) => Required<Pick<SavedContent, 'prepare' | 'goOn' | 'goOnEdited'>> {
     const done = [...tab.history.entries];
+    const { saveAs } = tab;
     return ({ written, reread }) => {
       let afterSave: TableAfterSave;
       return {
         prepare: async () => {
           afterSave = await reread();
         },
-        goOn: (isRewritten) =>
-          this.state.tableSaved(tab, afterSave(null), isRewritten ? editsToSave(written, options) : null),
+        goOn: (isRewritten) => {
+          formatWritten(tab, saveAs);
+          this.state.tableSaved(tab, afterSave(null), isRewritten ? editsToSave(written, options) : null);
+        },
         goOnEdited: () => {
           // Rows or columns inserted into a new table make another document, which nothing leads to from the file.
           const next = tab.doc === doc ? afterSave(doc) : null;
-          return next?.goesOn ? () => this.state.tableSaved(tab, next, null, done) : null;
+          const goesOn = (to: NonNullable<typeof next>): void => {
+            formatWritten(tab, saveAs);
+            this.state.tableSaved(tab, to, null, done);
+          };
+          return next?.goesOn ? () => goesOn(next) : null;
         },
       };
     };
@@ -248,12 +269,15 @@ export class FileIoCommands {
 
   /** Makes the text file `written` what the tab is compared with. */
   private goesOnWithText(tab: Tab, written: () => TextFileFormat): Pick<SavedContent, 'goOn' | 'goOnEdited'> {
+    const { saveAs } = tab;
     const goOnEdited = (): void => {
       tab.textFile = written();
+      formatWritten(tab, saveAs);
       this.state.emit('doc');
     };
     const goOn = (): void => {
       tab.textFile = written();
+      formatWritten(tab, saveAs);
       this.state.markTabSaved(tab);
     };
     return { goOn, goOnEdited: () => goOnEdited };
@@ -378,6 +402,7 @@ export class FileIoCommands {
    * file cannot hold, or a text file cannot hold the worksheets there are now.
    */
   async encodeForUpload(tab: Tab, onSaved?: OnTableSaved): Promise<Upload | 'rsf' | null> {
+    const options = tab.saveAs ?? KEEP_SAVE_OPTIONS;
     if (tab.xlsx) {
       return this.xlsx.encodeForUpload(tab, tab.xlsx);
     }
@@ -386,7 +411,7 @@ export class FileIoCommands {
       if (text === null) {
         return 'rsf';
       }
-      const { encoding, unrepresentable, encode, written } = saveTextFile(text, tab.textFile);
+      const { encoding, unrepresentable, encode, written } = saveTextFile(text, tab.textFile, options);
       if (unrepresentable.length > 0 && !(await this.confirmTextLoss(encoding, unrepresentable))) {
         return null;
       }
@@ -398,8 +423,8 @@ export class FileIoCommands {
       const goOn = (): void => this.state.markTabSaved(tab);
       return bytes === null ? null : { bytes, mimeType: 'application/octet-stream', goOn };
     }
-    const goesOnWith = this.goesOnWithTable(tab, tab.doc, KEEP_SAVE_OPTIONS);
-    const encoded = await encodeTable(this.ui, tab, tab.doc, KEEP_SAVE_OPTIONS);
+    const goesOnWith = this.goesOnWithTable(tab, tab.doc, options);
+    const encoded = await encodeTable(this.ui, tab, tab.doc, options);
     return (
       encoded && {
         bytes: encoded.bytes,

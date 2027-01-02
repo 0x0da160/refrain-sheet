@@ -100,7 +100,12 @@ function replaceSelected(doc: Document, field: HTMLElement, text: string): void 
 export async function textFieldClipboard(doc: Document, action: 'cut' | 'copy' | 'paste'): Promise<boolean> {
   const field = focusedTextField(doc) ?? rememberedEditor();
   if (!field) {
-    return false;
+    // A protected formatted text has no field to type in, but it can be selected.
+    const onPage = action === 'copy' ? (doc.getSelection()?.toString() ?? '') : '';
+    if (onPage !== '') {
+      await navigator.clipboard.writeText(onPage);
+    }
+    return onPage !== '';
   }
   field.focus();
   if (action === 'paste') {

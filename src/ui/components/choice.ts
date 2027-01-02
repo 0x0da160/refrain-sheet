@@ -40,6 +40,13 @@ export function choiceButton(
   return button;
 }
 
+/** The same line for a list that only tells. */
+export function choiceLine(options: ChoiceContent & { className?: string }): HTMLElement {
+  return el('div', { className: options.className ? `choice ${options.className}` : 'choice' }, [
+    ...content(options),
+  ]);
+}
+
 /** One of several, `radio` keeping which one is on. */
 export function choiceRadio(
   radio: HTMLInputElement,

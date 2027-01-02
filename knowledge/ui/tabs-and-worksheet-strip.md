@@ -86,8 +86,10 @@ results.
   last 10 files opened or saved through the File System Access API, newest
   first, and opens the one picked after the browser grants read permission
   again; a file that has been moved or deleted is dropped from the list.
-  Browsers without that API (Safari, Firefox) cannot reopen a file, so the
-  command is disabled there. In the hosted build with Google Drive, the
+  Browsers without that API (Safari, Firefox) cannot reopen a file by themselves:
+  there the list keeps the name and the time, and picking a file opens the
+  file chooser for it (`isPickedAgain`). Each row says when the file was last
+  opened or saved, and its trash button takes the file out of the list after asking. In the hosted build with Google Drive, the
   dialog also lists the Drive files last opened or saved, under their own
   heading (**On This Device** / **Google Drive**; no headings when only one
   kind is listed), and opens one again with no Picker; the command is then
@@ -148,8 +150,9 @@ results.
   those kinds, and the drop hint (`src/ui/welcome-screen.ts`).
 - **Settings > Files > List recent files** (on at first) turns the list off. While
   it is off, nothing is listed, File > Open Recent… is not available, and the files
-  opened are not recorded; the list so far is kept. Clear List asks first, because
-  it cannot be undone (`src/app/prefs/recent-files.ts`).
+  opened are not recorded; the list so far is kept. The list itself is under the
+  setting, with the same trash button on each row and Clear List
+  (`src/ui/dialogs/recent-list.ts`). Both ask first, because neither can be undone (`src/app/prefs/recent-files.ts`).
 - **Closing a file closes its side panels** (D-118). A panel belongs to the file in
   front when it opens. One that shows whichever file is in front (Comments, Find,
   Check File, Column List) passes to the file in front when its own is closed

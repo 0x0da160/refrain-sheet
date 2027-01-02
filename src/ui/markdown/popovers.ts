@@ -33,6 +33,7 @@ import {
   type MarkdownTableView,
   type MarkdownTextWidth,
 } from '../../core/markdown/theme';
+import type { TableChoice } from '../../app/ports/format-port';
 import type { MarkdownCopyChoice } from '../../app/ports/ui-port';
 import type { CommandId } from '../../app/commands';
 import {
@@ -208,6 +209,29 @@ export function chooseMarkdownLineSpacing(current: MarkdownLineSpacing): Promise
       label: t(`menu.markdown.lineSpacing.${spacing}`),
     })),
     current,
+  );
+}
+
+/** Sheet > Convert > To Table…: what to open the records of a JSON or YAML text as. */
+export function chooseTableFormat(canEditHere: boolean): Promise<TableChoice | null> {
+  return chooseFromGroups<TableChoice>(
+    t('convert.table.title'),
+    'table-format-popover',
+    [
+      ...(canEditHere
+        ? [{ choices: [{ value: 'here' as const, label: t('menu.source.editAsTable'), action: true }] }]
+        : []),
+      {
+        heading: t('convert.table.newTab'),
+        choices: [
+          { value: 'sheet', label: t('convert.table.sheet'), action: true },
+          { value: 'csv', label: 'CSV', action: true },
+          { value: 'tsv', label: 'TSV', action: true },
+          { value: 'jsonl', label: 'JSON Lines', action: true },
+        ],
+      },
+    ],
+    null,
   );
 }
 

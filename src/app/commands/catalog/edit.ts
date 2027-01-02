@@ -96,9 +96,10 @@ export const EDIT_COMMANDS = {
     enabled: (ctx) => hasCellSelection(ctx) && copiedKind(ctx) === 'col',
     run: ({ tab, commands }) => tab && commands.insertCopiedAxis(tab, 'cols'),
   },
-  'edit.selectAll': withTab(
-    (ctx, tab) => ctx.commands.selectAllCells(tab),
-    (_, tab) => sceneOf(tab) !== 'text',
+  'edit.selectAll': withTab((ctx, tab) =>
+    sceneOf(tab) === 'text'
+      ? ctx.commands.clipboardActions?.selectText?.()
+      : ctx.commands.selectAllCells(tab),
   ),
   'edit.revertCell': {
     enabled: ({ tab }) =>

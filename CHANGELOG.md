@@ -52,6 +52,8 @@ really is internal, rather than inventing an entry to satisfy it.
 
 ## [Unreleased]
 
+## [0.17.1] - 2027-01-02
+
 ### Added
 
 - Turn a table into JSON and back. A JSON or YAML text that holds a table now has buttons above it, such as **To Table** and **To CSV**, and **Sheet > Convert to Another Format** turns the sheet in front into a spreadsheet, CSV, TSV, JSON, JSON Lines, YAML or Markdown. The result opens in a new tab; the original is not changed.

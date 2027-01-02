@@ -52,10 +52,12 @@ function* boundedTokens(text: string): Generator<CST.Token, void> {
   yield* parser.end();
 }
 
-/** Parse every document in `text`. */
-export function readYaml(text: string): YamlRead {
+/** Parse every document in `text`. `options` are the parser's. */
+export function readYaml(text: string, options: { intAsBigInt?: boolean } = {}): YamlRead {
   try {
-    const documents = Array.from(new Composer({ uniqueKeys: false }).compose(boundedTokens(text)));
+    const documents = Array.from(
+      new Composer({ ...options, uniqueKeys: false }).compose(boundedTokens(text)),
+    );
     const errors = documents.flatMap((doc) =>
       doc.errors.map(({ code, message, pos }) => ({ code, message, offset: pos[0] })),
     );

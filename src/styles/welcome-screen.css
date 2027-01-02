@@ -109,18 +109,11 @@
   grid-template-columns: repeat(auto-fill, minmax(7.5rem, 1fr));
 }
 
-/* Open: the buttons share the height of the New tiles beside them. */
-.welcome-open-group .welcome-group-items {
+/* Open and New stand side by side: whichever is shorter shares out the height of
+   the other, so both start and end on one line. */
+:is(.welcome-open-group, .welcome-new-group) .welcome-group-items {
   flex: 1;
   grid-auto-rows: 1fr;
-}
-
-/* A button and the "?" that explains it. */
-.welcome-open-row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  gap: var(--space-1);
 }
 
 /* Try a sample: under both groups, a card for each file format, four in a row. */
@@ -163,7 +156,7 @@
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .welcome-open-group .welcome-group-items {
+  :is(.welcome-open-group, .welcome-new-group) .welcome-group-items {
     grid-auto-rows: auto;
   }
 

@@ -8,7 +8,7 @@ import { t } from '../../app/i18n';
 import { LARGE_OP_CELLS } from '../../app/commands';
 import { columnLabel } from '../../core/formula';
 import type { Tab } from '../../app/state';
-import { shownHeading } from '../../app/state/heading-row';
+import { headingWithButtons } from '../../app/state/heading-row';
 import { mergesOf } from '../../app/state/merged-cells';
 import { shownValue } from '../../app/state/shown-look';
 import {
@@ -93,7 +93,7 @@ export function measureAutoFitColumns({
     };
     // The row whose cells have a button to the menu of their column, of an active filter or without one.
     const { filter } = doc;
-    const headings = filter ? (filter.headerRow ? filter.top : null) : (shownHeading(doc)?.row ?? null);
+    const headings = filter ? (filter.headerRow ? filter.top : null) : (headingWithButtons(doc)?.row ?? null);
     const headingChrome = filterHeadingChrome(canvas, measurer, zoom);
     // Text in cells merged over several columns says nothing about the width of one.
     const merges = mergesOf(tab);

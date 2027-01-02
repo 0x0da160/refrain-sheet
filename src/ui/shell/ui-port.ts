@@ -205,7 +205,7 @@ export function createUiPort({
       dialogs.chooseBorders(current, currentLineStyle, currentWidth, onApply),
     chooseNumberFormat: (current, sample, dates) => dialogs.chooseNumberFormat(current, sample, dates),
     chooseFont: (current) => dialogs.chooseFont(current),
-    chooseTextLayout: (current) => chooseTextLayout(current),
+    chooseTextLayout: (current, hasEllipsis) => chooseTextLayout(current, hasEllipsis),
     chooseMarkdownBlockKind: (current) => chooseMarkdownBlockKind(current),
     chooseMarkdownLineSpacing: (current) => chooseMarkdownLineSpacing(current),
     chooseMarkdownTextWidth: (current) => chooseMarkdownTextWidth(current),

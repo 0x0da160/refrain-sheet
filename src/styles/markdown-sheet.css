@@ -90,6 +90,19 @@
   visibility: visible;
 }
 
+/* A document that has just appeared takes nothing of the press that opened it (src/ui/markdown/untouched.ts). */
+.markdown-visual[data-opening] {
+  pointer-events: none;
+}
+
+.markdown-visual[data-untouched] .markdown-visual-row > .markdown-block-tools {
+  display: none;
+}
+
+.markdown-sheet-view .markdown-visual[data-untouched] .markdown-visual-row .markdown-block-grip {
+  visibility: hidden;
+}
+
 /* While the text of one block is being typed in, the pointer resting on the
    next block shows only its grip: its buttons would cover that text. */
 .markdown-visual:not(.read-only):focus-within

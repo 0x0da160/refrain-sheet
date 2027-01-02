@@ -108,6 +108,57 @@ describe('the heading row of a CSV file', () => {
     expect(headingRows(grid)).toEqual([0]);
   });
 
+  it('loses its buttons by themselves, which ends a filter', async () => {
+    const { state, commands, grid, tab } = setup(csv(ORDERS));
+    state.setSelection(tab, { row: 1, col: 1 });
+    await commands.run('sheet.filterByCell');
+    expect(tab.doc.filter).not.toBeNull();
+    await commands.run('sheet.headerFilter');
+    grid.refresh();
+    expect(tab.doc.filter).toBeNull();
+    expect(headingRows(grid)).toEqual([0]);
+    expect(buttonOf(grid, 0, 1)).toBeNull();
+    await commands.run('sheet.headerFilter');
+    grid.refresh();
+    expect(buttonOf(grid, 0, 1)).not.toBeNull();
+  });
+
+  it('stands with its numbers and dates, or not, as is chosen for each', async () => {
+    const { commands, grid } = setup(csv(ORDERS));
+    const aligned = () => [0, 1].map((row) => [1, 2].map((col) => textAlign(grid, row, col)));
+    const after = async (command: 'view.alignHeadings' | 'view.alignDates' | 'view.alignNumbers') => {
+      await commands.run(command);
+      grid.refresh();
+      return aligned();
+    };
+    expect(await after('view.alignHeadings')).toEqual([
+      ['left', 'left'],
+      ['right', 'right'],
+    ]);
+    expect(await after('view.alignHeadings')).toEqual([
+      ['right', 'right'],
+      ['right', 'right'],
+    ]);
+    expect(await after('view.alignDates')).toEqual([
+      ['right', 'left'],
+      ['right', 'left'],
+    ]);
+    expect(await after('view.alignNumbers')).toEqual([
+      ['left', 'left'],
+      ['left', 'left'],
+    ]);
+  });
+
+  it('stays in view on its own, which a first row of values does not', async () => {
+    const { grid } = setup(csv(ORDERS));
+    expect(grid.element.querySelectorAll('.vgrid-stickyrow')).toHaveLength(1);
+    const values = setup(csv('A-1,120\nA-2,80\nA-3,95\n'));
+    expect(values.grid.element.querySelectorAll('.vgrid-stickyrow')).toHaveLength(0);
+    values.state.setTabFreeze(values.tab, { rows: 1, cols: 0 });
+    values.grid.refresh();
+    expect(values.grid.element.querySelectorAll('.vgrid-stickyrow')).toHaveLength(1);
+  });
+
   it('puts nothing in the file', async () => {
     const { commands, tab } = setup(csv(ORDERS));
     await commands.run('view.headingRow');

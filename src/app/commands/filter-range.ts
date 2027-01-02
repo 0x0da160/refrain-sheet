@@ -42,12 +42,36 @@ export function rowHasDataIn(doc: EditorDocument, row: number, left: number, rig
   return false;
 }
 
+/** The last row of `filter` with the rows of data right below it taken in, but for their subtotals. */
+export function grownBottom(doc: EditorDocument, filter: SheetFilter): number {
+  const { top, left, right } = filter;
+  const end = Math.min(doc.rowCount, top + maxFilterSpan(filter.headerRow)) - 1;
+  let { bottom } = filter;
+  while (bottom < end && rowHasDataIn(doc, bottom + 1, left, right)) {
+    bottom += 1;
+  }
+  return aboveSubtotals(doc, { top: filter.bottom, left, bottom, right });
+}
+
+/**
+ * The filter the menus of the columns work with: the one of the sheet, or else
+ * {@link headingFilter}. Some programs write a filter of an `.xlsx` file as its
+ * heading alone, which is to filter the rows below it.
+ */
+export function menuFilter(doc: EditorDocument): SheetFilter | null {
+  const { filter } = doc;
+  if (!filter?.headerRow || filter.bottom > filter.top) {
+    return filter ?? headingFilter(doc);
+  }
+  return { ...filter, bottom: grownBottom(doc, filter) };
+}
+
 /**
  * A filter of the whole table under its heading that hides nothing yet, which
  * the menu of a column works with while there is none. Null for a worksheet,
  * and for a file without a heading.
  */
-export function headingFilter(doc: EditorDocument): SheetFilter | null {
+function headingFilter(doc: EditorDocument): SheetFilter | null {
   const heading = shownHeading(doc);
   if (!heading) {
     return null;

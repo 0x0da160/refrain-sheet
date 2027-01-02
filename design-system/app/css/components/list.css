@@ -16,6 +16,11 @@
   list-style: none;
 }
 
+/* The button for the next part of a long list. */
+.result-more {
+  padding: var(--space-2) var(--inset-inline);
+}
+
 .result-row {
   display: flex;
   flex-direction: column;

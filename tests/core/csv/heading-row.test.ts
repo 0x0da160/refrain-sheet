@@ -67,14 +67,14 @@ describe('the row that names the columns', () => {
     expect(rowOf(['code', 'name'], ['A-1', 'apple'], ['code', 'name'], ['A-2', 'pear'])).toBe(0);
   });
 
-  it('puts each name where most values of its column sit', () => {
+  it('says what most values of each column are', () => {
     const rows = [
       ['apple', '120', '2026-11-01', 'TRUE', ''],
       ['pear', '-', '', 'FALSE', ''],
       ['7up', '80', '2026-11-02', '1', ''],
     ];
-    expect(findHeadingRow([['name', 'price', 'on', 'sold', 'note'], ...rows])?.aligns).toEqual([
-      ...['left', 'right', 'right', 'left', 'left'],
+    expect(findHeadingRow([['name', 'price', 'on', 'sold', 'note'], ...rows])?.kinds).toEqual([
+      ...['text', 'number', 'date', 'text', 'text'],
     ]);
   });
 });
@@ -84,12 +84,12 @@ describe('the heading of a file', () => {
     const file = doc('1,2\n3,4\n', { encoding: 'utf-8', delimiter: ',' });
     expect(headingRowOf(file)).toBeNull();
     (file as { jsonl: unknown }).jsonl = {};
-    expect(headingRowOf(file)).toEqual({ row: 0, aligns: ['right', 'right'] });
+    expect(headingRowOf(file)).toEqual({ row: 0, kinds: ['number', 'number'] });
   });
 
   it('is found in the rows the file begins with', () => {
     const rows = Array.from({ length: 1000 }, (_, i) => `A-${i},${i}`);
-    expect(headingRowOf(doc(`code,n\n${rows.join('\n')}\n`))).toEqual({ row: 0, aligns: ['left', 'right'] });
+    expect(headingRowOf(doc(`code,n\n${rows.join('\n')}\n`))).toEqual({ row: 0, kinds: ['text', 'number'] });
     expect(headingRowOf(doc(`${rows.join('\n')}\n`))).toBeNull();
   });
 });

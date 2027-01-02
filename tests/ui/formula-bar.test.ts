@@ -70,7 +70,8 @@ function setupGridAndBar(a1: string) {
   Object.defineProperty(grid.element, 'clientHeight', { value: 400, configurable: true });
   Object.defineProperty(grid.element, 'clientWidth', { value: 800, configurable: true });
   document.body.append(grid.element);
-  const bar = new FormulaBar(state, commands, () => undefined);
+  const leave = vi.fn();
+  const bar = new FormulaBar(state, commands, () => undefined, undefined, undefined, undefined, leave);
   document.body.append(bar.element);
   grid.onEditorTextChange((text) => bar.showEditorText(text));
   grid.onCommitOutside(() => bar.commitTyped());
@@ -88,7 +89,7 @@ function setupGridAndBar(a1: string) {
   grid.refresh();
   bar.refresh(true);
   const barText = bar.element.querySelector('textarea')!;
-  return { state, commands, grid, bar, tab, barText };
+  return { state, commands, grid, bar, tab, barText, leave };
 }
 
 function typeInCell(input: HTMLTextAreaElement, value: string): void {
@@ -154,6 +155,13 @@ describe("Escape in the formula bar's own field", () => {
     barText.dispatchEvent(key('Escape'));
     expect(tab.doc.getValue(0, 0)).toBe('8');
     expect(barText.value).toBe('8');
+  });
+
+  it('goes back to the grid, also when nothing is typed', () => {
+    const { barText, leave } = setupGridAndBar('42');
+    barText.focus();
+    barText.dispatchEvent(key('Escape'));
+    expect(leave).toHaveBeenCalledOnce();
   });
 });
 

@@ -795,7 +795,7 @@ export const STATES = [
   {
     id: 'csv-add-columns',
     group: 'dialogs',
-    title: 'Insert > Rows & Columns > Add Columns from Another CSV…, with rows that are not found',
+    title: 'File > Import > Add Columns from Another CSV…, with rows that are not found',
     doc: 'csv',
     act: async (app) => {
       await editCsvColumn(app, 2);
@@ -967,6 +967,7 @@ export const STATES = [
   // Submenus.
   ...[
     ['submenu-file-new', 'File > New', 'menu.file', 'menu.file.newFile'],
+    ['submenu-file-import', 'File > Import', 'menu.file', 'menu.file.import'],
     ['submenu-file-export', 'File > Export', 'menu.file', 'menu.file.export'],
     ['submenu-file-document', 'File > This file', 'menu.file', 'menu.file.document'],
     ['submenu-edit-copy-as', 'Edit > Copy as', 'menu.edit', 'menu.edit.copyAs'],
@@ -981,12 +982,13 @@ export const STATES = [
       'menu.view.hiddenLines',
     ],
     ['submenu-view-grid-look', 'View > Grid look', 'menu.view', 'menu.view.gridLook'],
-    ['submenu-view-bars', 'View > Toolbar and status bar', 'menu.view', 'menu.view.bars'],
+    ['submenu-view-bars', 'View > Bars and panels', 'menu.view', 'menu.view.bars'],
     ['submenu-insert-rows-columns', 'Insert > Rows and columns', 'menu.insert', 'menu.sheet.rowsAndColumns'],
     ['submenu-insert-shape', 'Insert > Shape', 'menu.insert', 'menu.insert.shape'],
     ['submenu-format-colors', 'Format > Colour and borders', 'menu.format', 'menu.format.colorAndBorders'],
     ['submenu-format-numbers', 'Format > Numbers', 'menu.format', 'menu.format.numbers'],
     ['submenu-sheet-new', 'Sheet > New sheet', 'menu.sheet', 'menu.sheet.newSheet'],
+    ['submenu-sheet-convert', 'Sheet > Convert to another format', 'menu.sheet', 'menu.sheet.convertTo'],
     ['submenu-sheet-move', 'Sheet > Move sheet', 'menu.sheet', 'menu.sheet.moveSheet'],
     ['submenu-help-samples', 'Help > Open a sample', 'menu.help', 'menu.help.samples'],
   ].map(([id, title, ...keys]) => ({ id, group: 'submenus', title, doc: 'rsf', act: submenu(...keys) })),

@@ -30,6 +30,7 @@ import {
 } from '../../core/workbook/merged-cells';
 import type { RsfDocument } from '../../core/rsf/document';
 import { remapRuns, runsEqual, runsForText, type TextRun } from '../../core/workbook/rich-text';
+import { xlsxViewOf } from '../state/xlsx-view';
 import type { AppState, Tab } from '../state';
 import { announceSplit, isOneCell, mergesOf } from '../state/merged-cells';
 import { t } from '../i18n';
@@ -91,6 +92,7 @@ const CLEAR_PATCH: CellStylePatch = {
   script: null,
   borderDiagonal: null,
   wrap: null,
+  ellipsis: false,
   shrink: false,
   indent: null,
   rotation: null,
@@ -100,15 +102,16 @@ const CLEAR_PATCH: CellStylePatch = {
 
 /** What makes text too long for its cell do as a person chose. */
 const LONG_PATCH: Readonly<Record<LongText, CellStylePatch>> = {
-  sheet: { wrap: null, shrink: false },
-  wrap: { wrap: true, shrink: false },
-  cut: { wrap: false, shrink: false },
+  sheet: { wrap: null, ellipsis: false, shrink: false },
+  wrap: { wrap: true, ellipsis: false, shrink: false },
+  cut: { wrap: false, ellipsis: false, shrink: false },
+  ellipsis: { wrap: false, ellipsis: true, shrink: false },
   // On a sheet that wraps, text would go on in the next line rather than shrink.
-  shrink: { wrap: false, shrink: true },
+  shrink: { wrap: false, ellipsis: false, shrink: true },
 };
 
-const longTextOf = ({ wrap, shrink }: CellStyle): LongText =>
-  wrap ? 'wrap' : shrink ? 'shrink' : wrap === false ? 'cut' : 'sheet';
+const longTextOf = ({ wrap, ellipsis, shrink }: CellStyle): LongText =>
+  wrap ? 'wrap' : shrink ? 'shrink' : ellipsis ? 'ellipsis' : wrap === false ? 'cut' : 'sheet';
 
 /** The patch that gives a cell looking like `style` what a person changed of its text's layout. */
 function textLayoutPatch(style: CellStyle | null, changed: Partial<TextLayoutChoice>): CellStylePatch {
@@ -332,7 +335,11 @@ export class FormatCommands {
     const style = doc.getStyle(range.top, range.left) ?? {};
     const { indent = 0, rotation = null, spread = null } = style;
     return applyWhileOpen<Partial<TextLayoutChoice>>(
-      () => this.ui.chooseTextLayout({ long: longTextOf(style), indent, rotation, spread }),
+      () =>
+        this.ui.chooseTextLayout(
+          { long: longTextOf(style), indent, rotation, spread },
+          xlsxViewOf(doc) === null,
+        ),
       (changed) => {
         const target = this.isStillActive(tab, doc) ? this.state.selectedRange(tab) : null;
         return (
@@ -609,6 +616,20 @@ export class FormatCommands {
   /** Whether every visible selected cell sits at `align` up and down (no alignment of its own: the middle). */
   isVerticalAlignActive(tab: Tab, align: VerticalAlign): boolean {
     return this.isEverywhere(tab, (style) => (style?.verticalAlign ?? 'middle') === align);
+  }
+
+  /** What becomes of the selection's text where it is too long for its cell, as one undo step. */
+  setLongText(tab: Tab, long: LongText): boolean {
+    return this.applyToSelection(tab, LONG_PATCH[long], 'history.setTextLayout');
+  }
+
+  /** Whether all of the selection treats long text as `long`; a cell that says nothing does as its sheet. */
+  isLongTextActive(tab: Tab, long: LongText): boolean {
+    const usual = this.state.wrapCells ? 'wrap' : 'cut';
+    return this.isEverywhere(tab, (style) => {
+      const own = longTextOf(style ?? {});
+      return (own === 'sheet' ? usual : own) === long;
+    });
   }
 
   /**

@@ -92,18 +92,12 @@ describe('welcome screen (initial screen)', () => {
     const titles = [...welcome.element.querySelectorAll('.welcome-group-title')].map((h) => h.textContent);
     expect(titles).toEqual([t('welcome.openTitle'), t('welcome.newTitle'), t('welcome.trySample')]);
     const open = welcome.element.querySelector('.welcome-open-group')!;
-    // No Google Drive in this build; the check, comparing and the JSON-table import are there.
+    // No Google Drive in this build; the check and comparing are there; what reads files into a table is in File > Import.
     expect(
       [...open.querySelectorAll('.welcome-group-items button')].map(
         (b) => b.getAttribute('aria-label') ?? b.textContent,
       ),
-    ).toEqual([
-      t('welcome.open'),
-      t('menu.file.check'),
-      t('menu.data.compareDiff'),
-      t('welcome.importJsonTable'),
-      t('menu.help.jsonTable'),
-    ]);
+    ).toEqual([t('welcome.open'), t('menu.file.check'), t('menu.data.compareDiff')]);
     const kinds = welcome.element.querySelectorAll('.welcome-new-group button');
     expect(kinds).toHaveLength(8);
   });
@@ -115,7 +109,6 @@ describe('welcome screen (initial screen)', () => {
       t('welcome.open.note'),
       t('welcome.check.note'),
       t('welcome.compare.note'),
-      t('welcome.importJsonTable.note'),
     ]);
     expect(welcome.element.querySelector('.welcome-open .choice-note')).toBeNull();
   });
@@ -144,13 +137,6 @@ describe('welcome screen (initial screen)', () => {
     expect(welcome.element.querySelector('.welcome-open-group')!.textContent).toContain(
       t('welcome.openDrive'),
     );
-  });
-
-  it('explains Import JSON as Table behind the "?" beside it', () => {
-    const { ui, state, welcome } = setup();
-    welcome.element.querySelector<HTMLButtonElement>('.welcome-open-row .welcome-help')!.click();
-    expect(ui.showAbout).toHaveBeenCalledWith('jsonTable');
-    expect(state.tabs).toHaveLength(0);
   });
 
   it('has only the version, the Getting Started guide and Settings under the logotype', async () => {

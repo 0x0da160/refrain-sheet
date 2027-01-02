@@ -248,6 +248,13 @@ it('takes the text as shown when Save is pressed while it is being converted', a
 
 it('is taken by every command that writes, checks or prints the file', () => {
   expect(COMMAND_IDS.filter((id) => commandSpec(id).takesTyping).sort()).toEqual([
+    'convert.toCsv',
+    'convert.toJson',
+    'convert.toJsonl',
+    'convert.toMarkdown',
+    'convert.toSheet',
+    'convert.toTsv',
+    'convert.toYaml',
     'data.checkCharacters',
     'data.checkImport',
     'data.checkValidation',
@@ -267,7 +274,7 @@ it('is taken by every command that writes, checks or prints the file', () => {
     'sheet.exportCsv',
     'sheet.exportJson',
     'sheet.exportJsonl',
-    'sheet.exportSheetText',
+    'sheet.exportSheet',
     'sheet.exportTsv',
     'sheet.exportXlsx',
   ]);

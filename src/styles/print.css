@@ -120,7 +120,7 @@
 .print-table {
   table-layout: fixed;
   border-collapse: collapse;
-  font-size: 12px;
+  font-size: var(--sheet-font-size, 12px);
   line-height: 1.35;
 }
 

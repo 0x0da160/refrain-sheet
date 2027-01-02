@@ -91,6 +91,7 @@ worksheet, are the same. Anything else is `bad-shape`.
 | `kind`               | string           | `grid` (default), `markdown`, `json`, `yaml`, or `text`.                                 |
 | `locked`             | boolean          | Protected against editing. Left out when `false`.                                        |
 | `tabColor`           | string           | The tab's color, `#rrggbb` (written lowercase). Left out when none; else `bad-shape`.    |
+| `file`               | object           | How the sheet is saved as a file of its own (below). Left out when it came from no file. |
 | `background`         | string           | Grid only: the picture behind the cells, an id in `images`. Left out when none.          |
 | `folder`             | string           | The id of the folder (in `folders`) the worksheet is in. Left out at the top level.      |
 | `rows`               | integer          | Grid only: row count, 1–2,000,000.                                                       |
@@ -119,6 +120,23 @@ worksheet, are the same. Anything else is `bad-shape`.
 | `hidden`             | `true`           | The worksheet is left out of the sheet strip (below). Left out when it is shown.         |
 | `pivotTable`         | object           | Grid only: the pivot table this sheet was made by (below). Left out when none.           |
 | `pivot`              | object           | Grid only: the same, as the first release wrote it (below). Read, no longer written.     |
+
+### File of its own
+
+A sheet taken from a CSV, TSV, JSON Lines, JSON, YAML, Markdown or text file
+keeps how that file was written, and **Save This Sheet as a File** writes such
+a file again.
+
+| Key          | Type    | Meaning                                                                    |
+| ------------ | ------- | -------------------------------------------------------------------------- |
+| `format`     | string  | `csv`, `tsv`, `jsonl`, `json`, `yaml`, `markdown` or `text`.               |
+| `encoding`   | string  | `utf-8`, `shift_jis`, `euc-jp`, `utf-16le` or `utf-16be`.                  |
+| `bom`        | boolean | Whether a UTF-8 file starts with a BOM.                                    |
+| `lineEnding` | string  | `lf`, `crlf` or `cr`.                                                      |
+| `delimiter`  | string  | `,`, `;` or a tab. Left out when the format says it.                       |
+| `extension`  | string  | The file's extension without its dot, when the format has several (`yml`). |
+
+Anything else is `bad-shape`. A reader that does not know `file` ignores it.
 
 ### Grid paper
 
@@ -531,6 +549,7 @@ A style object has these keys:
 | `horizontalAlign`                                        | string  | `left`, `center` or `right`; absent follows the value                         |
 | `verticalAlign`                                          | string  | `top` or `bottom`; absent is the middle                                       |
 | `wrap`                                                   | boolean | Whether long text goes on in the next line; absent does as the sheet says     |
+| `ellipsis`                                               | boolean | Long text ends with an ellipsis in its cell; only with `wrap` `false`         |
 | `shrink`                                                 | boolean | Long text is drawn smaller, until it fits                                     |
 | `indent`                                                 | number  | Steps the text stands away from its side, 1–250                               |
 | `rotation`                                               | number  | Degrees the text is turned, counterclockwise (−90 to 90, not 0), or `stacked` |

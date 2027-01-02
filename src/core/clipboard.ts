@@ -158,10 +158,18 @@ export function rangeToMarkdownTable(
   if (rowList.length === 0) {
     return '';
   }
+  return markdownTable(
+    readTableRows(doc, range, rowList, (text) => text),
+    header,
+  );
+}
+
+/** `rows`, all of one length, as a Markdown table; its first row is the headings with `header`. */
+export function markdownTable(rows: readonly string[][], header = true): string {
   const escapeCell = (text: string): string => text.replace(/\r\n|\r|\n/g, ' ').replace(/\|/g, '\\|');
   const toLine = (cells: string[]): string => `| ${cells.join(' | ')} |`;
-  const width = range.right - range.left + 1;
-  const body = readTableRows(doc, range, rowList, escapeCell).map(toLine);
+  const width = rows[0]?.length ?? 0;
+  const body = rows.map((row) => toLine(row.map(escapeCell)));
   const separator = toLine(new Array(width).fill('---') as string[]);
   if (!header) {
     return ['|' + ' |'.repeat(width), separator, ...body].join('\n');

@@ -8,7 +8,8 @@
  * beyond what is declared here, and reaches shared grid state through
  * `this.core`.
  */
-import { autoAlignText } from '../../core/auto-align';
+import { headingWithButtons } from '../../app/state/heading-row';
+import { fieldAlign, headingAlign } from '../../app/table-view';
 import { isCsv, isWorkbook } from '../../core/editor-document';
 import {
   ArrowDownWideNarrow,
@@ -470,7 +471,7 @@ export class CellBuilder {
     if (isCsv(doc)) {
       // A heading sits where most of the values below it do.
       const { heading } = this.core;
-      const align = heading?.row === row ? (heading.aligns[col] ?? 'left') : autoAlignText(value);
+      const align = heading?.row === row ? headingAlign(heading.kinds[col]) : fieldAlign(value);
       paintAlign(cell, align);
       placeButton(align);
       paintCsvCell(cell, tab, doc, row, col);
@@ -643,7 +644,7 @@ export class CellBuilder {
   /** Whether a cell opens the menu of its column: a heading of the active filter, or without one, of the table. */
   hasColumnMenu(tab: Tab, row: number, col: number): boolean {
     return tab.doc.filter === null
-      ? row === this.core.heading?.row && tab.doc.getValue(row, col) !== ''
+      ? row === headingWithButtons(tab.doc)?.row && tab.doc.getValue(row, col) !== ''
       : this.isHeaderFilterCell(tab, row, col);
   }
 

@@ -485,7 +485,7 @@ describe('SheetBar tab colors', () => {
       t('menu.sheet.renameSheet'),
       t('menu.sheet.tabColor'),
       t('menu.sheet.duplicateSheet'),
-      t('menu.sheet.exportSheetText'),
+      t('menu.sheet.exportSheet'),
       t('menu.sheet.deleteSheet'),
       t('menu.sheet.folders'),
       t('menu.sheet.hideSheet'),
@@ -499,7 +499,7 @@ describe('SheetBar tab colors', () => {
     const kinds = Array.from(document.querySelectorAll('.context-menu.submenu .label')).map(
       (el) => el.textContent,
     );
-    expect(kinds).toContain(t('menu.sheet.addCsvSheet'));
+    expect(kinds).toContain(t('menu.sheet.addSheetFromFile'));
     expect(kinds).toContain(t('menu.sheet.addMarkdownSheet'));
   });
 

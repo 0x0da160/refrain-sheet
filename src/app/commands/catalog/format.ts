@@ -4,6 +4,7 @@ import { t } from '../../i18n';
 import { mergeBlocked, mergeCells, unmergeBlocked, unmergeCells } from '../merged-cells';
 import { promptRowHeight } from '../row-height';
 import type { AppState, Tab } from '../../state';
+import { xlsxViewOf } from '../../state/xlsx-view';
 import { cellsOrMarkdown, markdownMark } from './markdown';
 import { hasCellSelection, hasSelection, sceneOf, type CommandContext, type CommandSpec } from './types';
 
@@ -63,6 +64,17 @@ function onCells(
 const mark = (kind: 'strong' | 'em', cells: CommandSpec): CommandSpec =>
   cellsOrMarkdown(cells, markdownMark(kind));
 
+/** An ellipsis at the edge of the cell, which a `.xlsx` file has nowhere to keep. */
+const cellEllipsis = workbookFormatting(({ tab, parts }) => tab && parts.format.setLongText(tab, 'ellipsis'));
+const textEllipsis: CommandSpec = {
+  ...cellEllipsis,
+  enabled: (ctx) => !xlsxViewOf(ctx.tab?.doc) && (cellEllipsis.enabled?.(ctx) ?? true),
+  disabledReason: (ctx) =>
+    xlsxViewOf(ctx.tab?.doc)
+      ? t('menu.format.textEllipsisTooltip')
+      : (cellEllipsis.disabledReason?.(ctx) ?? null),
+};
+
 export const FORMAT_COMMANDS = {
   'format.bold': mark(
     'strong',
@@ -82,6 +94,9 @@ export const FORMAT_COMMANDS = {
   ),
   'format.subscript': workbookFormatting(({ tab, parts }) => tab && parts.format.toggleScript(tab, 'sub')),
   'format.textLayout': workbookFormatting(({ tab, parts }) => tab && parts.format.promptTextLayout(tab)),
+  'format.textOverflow': workbookFormatting(({ tab, parts }) => tab && parts.format.setLongText(tab, 'cut')),
+  'format.textEllipsis': textEllipsis,
+  'format.textWrap': workbookFormatting(({ tab, parts }) => tab && parts.format.setLongText(tab, 'wrap')),
   'format.alignLeft': workbookFormatting(
     ({ tab, commands }) => tab && commands.setHorizontalAlign(tab, 'left'),
   ),
@@ -91,12 +106,12 @@ export const FORMAT_COMMANDS = {
   'format.alignRight': workbookFormatting(
     ({ tab, commands }) => tab && commands.setHorizontalAlign(tab, 'right'),
   ),
-  'format.alignTop': workbookFormatting(({ tab, commands }) => tab && commands.setVerticalAlign(tab, 'top')),
+  'format.alignTop': workbookFormatting(({ tab, parts }) => tab && parts.format.setVerticalAlign(tab, 'top')),
   'format.alignMiddle': workbookFormatting(
-    ({ tab, commands }) => tab && commands.setVerticalAlign(tab, 'middle'),
+    ({ tab, parts }) => tab && parts.format.setVerticalAlign(tab, 'middle'),
   ),
   'format.alignBottom': workbookFormatting(
-    ({ tab, commands }) => tab && commands.setVerticalAlign(tab, 'bottom'),
+    ({ tab, parts }) => tab && parts.format.setVerticalAlign(tab, 'bottom'),
   ),
   'format.rowHeight': workbookFormatting(({ tab, state, ui }) => tab && promptRowHeight(state, ui, tab)),
   'format.mergeCells': onCells(mergeBlocked, ({ tab, state, ui }) => tab && mergeCells(state, ui, tab)),

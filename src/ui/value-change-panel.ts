@@ -29,6 +29,7 @@ import {
 } from './dialogs/side-panel';
 import { clearChildren, el } from './dom';
 import type { Grid } from './grid';
+import { listInParts } from './list-in-parts';
 
 /** The choice of every column. */
 const ALL = '';
@@ -238,7 +239,7 @@ export class ValueChangePanel {
         : count === 0
           ? t('panel.valueChanges.none')
           : t('panel.valueChanges.count', { n: number(count) });
-    this.list.replaceChildren(...changes.cells(kinds, col).map((cell) => this.entry(doc, cell)));
+    listInParts(this.list, changes.cells(kinds, col), (cell) => this.entry(doc, cell));
     this.truncatedNote.hidden = count <= MAX_VALUE_CHANGE_CELLS;
     this.truncatedNote.textContent = t('panel.checkChars.truncated', { n: number(MAX_VALUE_CHANGE_CELLS) });
     this.staleBox.hidden = !isStale;

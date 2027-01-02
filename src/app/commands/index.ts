@@ -33,6 +33,7 @@ import { addSheetFromTab } from './tab-as-sheet';
 import { DriveIoCommands } from './drive-io';
 import { isSignedIn as driveIsSignedIn } from '../drive/auth';
 import { FilterCommands } from './filter';
+import type { LongText } from '../ports/format-port';
 import type { GridActionsPort } from '../ports/grid-actions-port';
 import { FormatCommands, type CopiedFormats, type TextLook } from './format';
 import { LinkCommands } from './links';
@@ -440,9 +441,9 @@ export class Commands {
     return this.parts.fileIo.exportJson(tab);
   }
 
-  /** The active Markdown, JSON, YAML or text sheet as a file of its own. See `FileExporting.exportSheetText`. */
-  async exportSheetText(tab: Tab): Promise<boolean> {
-    return this.parts.fileIo.exportSheetText(tab);
+  /** The active Markdown, JSON, YAML or text sheet as a file of its own. See `FileExporting.exportSheet`. */
+  async exportSheet(tab: Tab): Promise<boolean> {
+    return this.parts.fileIo.exportSheet(tab);
   }
 
   async closeTab(tab: Tab): Promise<void> {
@@ -597,10 +598,7 @@ export class Commands {
     return this.parts.filter.clearAllFilters(tab);
   }
 
-  /**
-   * Data > Filter & Sort from Headers: add or remove the
-   * header row's filter buttons. See `FilterCommands.toggleHeaderFilter`.
-   */
+  /** Add or remove the header row's filter buttons. See `FilterCommands.toggleHeaderFilter`. */
   async toggleHeaderFilter(tab: Tab): Promise<boolean> {
     return this.parts.filter.toggleHeaderFilter(tab);
   }
@@ -754,17 +752,17 @@ export class Commands {
     return this.parts.format.promptNumberFormat(tab);
   }
 
-  /** Open the Font dialog and apply the choice. See `FormatCommands.promptFont`. */
+  /** See `FormatCommands.promptFont`. */
   async promptFont(tab: Tab): Promise<boolean> {
     return this.parts.format.promptFont(tab);
   }
 
-  /** Remove every style property from the selection. See `FormatCommands.clearFormatting`. */
+  /** See `FormatCommands.clearFormatting`. */
   clearFormatting(tab: Tab): boolean {
     return this.parts.format.clearFormatting(tab);
   }
 
-  /** Align the selection's text. See `FormatCommands.setHorizontalAlign`. */
+  /** See `FormatCommands.setHorizontalAlign`. */
   setHorizontalAlign(tab: Tab, align: HorizontalAlign): boolean {
     return this.parts.format.setHorizontalAlign(tab, align);
   }
@@ -774,9 +772,9 @@ export class Commands {
     return this.parts.format.isAlignActive(tab, align);
   }
 
-  /** Put the selection's text at the top, middle or bottom. See `FormatCommands.setVerticalAlign`. */
-  setVerticalAlign(tab: Tab, align: VerticalAlign): boolean {
-    return this.parts.format.setVerticalAlign(tab, align);
+  /** Whether the whole selection treats text too long for its cell as `long`. See `FormatCommands.isLongTextActive`. */
+  isLongTextActive(tab: Tab, long: LongText): boolean {
+    return this.parts.format.isLongTextActive(tab, long);
   }
 
   /** Whether the whole selection sits at `align` up and down. See `FormatCommands.isVerticalAlignActive`. */

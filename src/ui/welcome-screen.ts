@@ -1,23 +1,13 @@
 // SPDX-License-Identifier: MIT
 import { isCommandAvailable, isMinimalEdition } from '../app/edition';
-import {
-  BookOpen,
-  CircleHelp,
-  Cloud,
-  FolderOpen,
-  GitCompare,
-  Settings,
-  ShieldCheck,
-  TableProperties,
-  type IconNode,
-} from 'lucide';
+import { BookOpen, Cloud, FolderOpen, GitCompare, Settings, ShieldCheck, type IconNode } from 'lucide';
 import type { CommandId, Commands } from '../app/commands';
 import type { RecentFileChoice } from '../app/ports/ui-port';
 import { formatShortDateTime, t } from '../app/i18n';
 import { APP_VERSION_DISPLAY } from '../app/version';
 import { createAppLogotype } from './app-icon';
 import { el, clearChildren } from './dom';
-import { barButton, iconButton, linkButton, oneAtATime } from './components/button';
+import { barButton, linkButton, oneAtATime } from './components/button';
 import { choiceButton } from './components/choice';
 import { fileIcon, KIND_ICONS } from './kind-icons';
 import { tooltipAttrs } from './tooltip';
@@ -33,8 +23,8 @@ const RECENT_WAIT_MS = 300;
  * document tab is closed, so the application never sits on an empty tab strip
  * or a blank grid. The recent files first, for someone coming back to one
  * (design system D-67); then two groups of entry points side by side (D-112) —
- * Open (a file, one to check, two to compare, Google Drive, a JSON table with
- * the "?" that explains it) and New (every kind File > New makes) — with a
+ * Open (a file, one to check, two to compare, Google Drive) and New (every
+ * kind File > New makes), whose buttons end at one height — with a
  * sample of each of those kinds under them, and the drag & drop hint. What the
  * Open buttons are for is in their tooltips. Under the logotype are the version,
  * the Getting Started guide and Settings, and no text that says what the app
@@ -181,25 +171,6 @@ export class WelcomeScreen {
     }
     if (drive) {
       items.push(this.openButton('drive.open', 'welcome.openDrive', 'welcome.openDrive.note', Cloud));
-    }
-    if (isCommandAvailable('file.importJsonTable')) {
-      // The "?" says which JSON it reads, before a file is chosen.
-      items.push(
-        el('div', { className: 'welcome-open-row' }, [
-          this.openButton(
-            'file.importJsonTable',
-            'welcome.importJsonTable',
-            'welcome.importJsonTable.note',
-            TableProperties,
-          ),
-          iconButton({
-            label: t('menu.help.jsonTable'),
-            icon: CircleHelp,
-            className: 'welcome-help',
-            onClick: () => void this.commands.run('help.jsonTable'),
-          }),
-        ]),
-      );
     }
     return this.group('welcome-open-heading', 'welcome.openTitle', 'welcome-open-group', items);
   }

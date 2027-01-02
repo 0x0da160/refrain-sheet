@@ -4,6 +4,7 @@ title: Import, export, and conversion
 description: What formats import (CSV, JSON Lines, JSON array-of-flat-objects, XLSX) and export (CSV, TSV, JSON, JSON Lines, XLSX), what each conversion keeps and how the user is told what it does not, and unrepresentable-character handling on export.
 sources:
   - resource: ../../CHANGELOG.md
+  - resource: ../../src/core/interchange/convert.ts
   - resource: ../../src/core/interchange/csv-export.ts
   - resource: ../../src/core/interchange/json-import.ts
   - resource: ../../src/core/interchange/json-export.ts
@@ -97,7 +98,7 @@ does, and the app says what a conversion leaves out.
   (the app's icon) opens nothing. The offline `file://` build cannot be
   installed and has none of this (`npm run check:dist` asserts it).
 - **JSON as a table** (`src/core/interchange/json-import.ts`):
-  **File > New > Import JSON as Table…** accepts a `.json`
+  **File > Import > Import JSON as Table…** accepts a `.json`
   file containing a top-level array of flat (non-nested) objects — the keys
   in row 1, then one array element per row, columns as the union of every
   object's keys in first-seen order. JSON export reads its field names from
@@ -113,8 +114,7 @@ does, and the app says what a conversion leaves out.
   document shaped that way is rejected with a typed error (`invalid-json`,
   `not-an-array`, `empty-array`, `not-flat-object`) rather than being
   silently flattened or dropped. **Help > JSON That Opens as a Table** (also
-  behind the `?` beside the home screen's button, and in the message about a
-  refused file) shows a sample, the table the importer makes of it, and the
+  in the message about a refused file) shows a sample, the table the importer makes of it, and the
   refused shapes with how to change them.
 - **XLSX** (`src/core/interchange/xlsx/import.ts`): an arbitrary, untrusted
   `.xlsx` (a ZIP archive of OOXML parts) becomes a workbook with everything
@@ -124,6 +124,11 @@ does, and the app says what a conversion leaves out.
 
 JSON import follows the **"import → new tab"** pattern: the source file is
 read into a **new** `.rsf` spreadsheet tab and never mutated itself.
+
+**File > Import** holds every command that reads files into something: JSON as a
+table, CSV files joined into one, files as sheets of this workbook
+([tabs-and-worksheet-strip.md](../ui/tabs-and-worksheet-strip.md)), and columns
+looked up in another CSV file.
 
 ### XLSX import
 
@@ -647,6 +652,25 @@ The export flow never mutates the source document and never marks it saved.
 Import and export share the meaning of a cell (`xlsx/cell-input.ts`), so a
 workbook written and read back is the same workbook apart from what the list
 names (`tests/core/interchange/xlsx/round-trip.test.ts`).
+
+## Converting what is in front
+
+**Sheet > Convert to Another Format** (`src/app/commands/convert.ts`) opens the sheet
+in front as a spreadsheet, CSV, TSV, JSON, JSON Lines, YAML or a Markdown table, in
+a new tab that is in no file yet; the original is not changed. What is converted:
+
+- a table or a sheet of cells: the values it shows, without the empty rows and
+  columns at its end;
+- a JSON or YAML text, or a table of JSON records: its records, each number as it is
+  written;
+- a Markdown text: its first table, with a notice when it has more.
+
+To a spreadsheet, a code that a cell would show as another number (`007`, `1e3`, 16
+digits or more) stays the text it is (`tableInput`). Saving a CSV file as a
+spreadsheet and adding it as a sheet do the same. To a format the sheet has already, and for a plain text, the
+command is off and says why. A JSON or YAML text that holds a table has the same
+commands as buttons over it (`src/ui/source/convert-bar.ts`), looked for again once
+typing has paused.
 
 ## Unrepresentable-character handling on export
 

@@ -125,8 +125,8 @@ their keys in `localStorage` are removed at start-up.
   to the selection, the primary button and the brand.
 - **The person picks the colours** (D-116). Settings > General > Colors sets
   `data-colors` on the root (`src/app/theme.ts`, and `src/boot.ts` before the
-  first paint): Paper, the tokens as they are, or Gray, Blue, Green or Rose.
-  `design-system/tools/palettes.mjs` derives those four from the `paper` and
+  first paint): Paper, the tokens as they are, or Gray.
+  `design-system/tools/palettes.mjs` derives the gray from the `paper` and
   `ink` steps: the same lightness, another hue. They reach only the roles that
   use those steps; the accent, the status colours and the cells stay.
   `scripts/check/contrast.mjs` checks every theme in every colour.

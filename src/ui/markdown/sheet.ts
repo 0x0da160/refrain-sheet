@@ -27,6 +27,7 @@ import { renderMarkdownDocument } from './render';
 import { TableLayout } from './table-layout';
 import { openTableWindow } from './table-window';
 import { applyMarkdownThemeStyle, setMarkdownMeasure } from './theme-style';
+import { holdUntouched } from './untouched';
 import { MarkdownVisualEditor } from './visual';
 import { WidthHandles } from './width-handles';
 import { buildPreviewPanel, SourceSheetSync } from '../source/sheet';
@@ -334,6 +335,16 @@ export class MarkdownSheetView implements MarkdownEditorPort, SourceFindView {
     return this.sync.active;
   }
 
+  /**
+   * Put the keyboard in the editor when the sheet appears, not because someone
+   * is to type: a formatted document with text is there to be read first.
+   */
+  offerKeyboard(): void {
+    if (this.mode !== 'visual' || this.editor.text.trim() === '') {
+      this.focusEditor();
+    }
+  }
+
   /** Put the keyboard in the editor shown now (the text, or the formatted document). */
   focusEditor(): void {
     if (this.mode === 'visual') {
@@ -378,6 +389,7 @@ export class MarkdownSheetView implements MarkdownEditorPort, SourceFindView {
     }
     if (fresh) {
       this.visual.find.forgetPlace();
+      holdUntouched(this.visual.element);
     }
   }
 

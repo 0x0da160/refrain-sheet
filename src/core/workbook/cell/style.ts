@@ -72,6 +72,8 @@ export interface CellStyle {
   verticalAlign?: VerticalAlign;
   /** Text too long for its cell goes on in the next line (or never does); absent does as the sheet says. */
   wrap?: boolean;
+  /** Text too long for its cell ends with an ellipsis in it, also beside a blank cell; only with `wrap: false`. */
+  ellipsis?: boolean;
   /** Text too long for its cell is drawn smaller. */
   shrink?: boolean;
   /** How many steps the text stands away from its side. */
@@ -345,7 +347,16 @@ export type VerticalAlign = 'top' | 'middle' | 'bottom';
 export const VERTICAL_ALIGNS: readonly VerticalAlign[] = ['top', 'middle', 'bottom'];
 
 /** The properties that are on or absent; `false` is the same as absent. */
-const FLAG_KEYS = ['bold', 'italic', 'underline', 'doubleUnderline', 'strike', 'shrink', 'unlocked'] as const;
+const FLAG_KEYS = [
+  'bold',
+  'italic',
+  'underline',
+  'doubleUnderline',
+  'strike',
+  'ellipsis',
+  'shrink',
+  'unlocked',
+] as const;
 
 /** The properties that are one plain value or absent. */
 const VALUE_KEYS = [
@@ -450,6 +461,7 @@ export interface CellStylePatch {
   verticalAlign?: VerticalAlign | null;
   /** `null` does as the sheet says. */
   wrap?: boolean | null;
+  ellipsis?: boolean;
   shrink?: boolean;
   indent?: number | null;
   rotation?: TextRotation | null;
@@ -589,6 +601,9 @@ export function applyCellStylePatch(style: CellStyle | null, patch: CellStylePat
   }
   applyDiagonal(next, patch.borderDiagonal);
   applyLayout(next, patch);
+  if (next.wrap !== false) {
+    delete next.ellipsis; // it is one of the ways to keep text on one line
+  }
   if (patch.runs !== undefined) {
     if (patch.runs === null || patch.runs.length === 0) {
       delete next.runs;

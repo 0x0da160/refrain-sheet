@@ -50,7 +50,7 @@ carries formulas, styles, a filter, or a sort, none is ever evaluated as a
 formula, and all four are excluded from CSV export (CSV has no analog for a
 whole-sheet document). Each can instead be saved as a file of its own:
 **File > Export > Export This Sheet as a File…** (also on the sheet tab's
-right-click menu; `sheet.exportSheetText`) writes the source as UTF-8 to
+right-click menu; `sheet.exportSheet`) writes the source as UTF-8 to
 `<sheet name>.md`, `.json`, `.yaml` or `.txt`, dropping the extension the
 sheet name already has. How the file stores each kind (as its lines of
 text) is covered by

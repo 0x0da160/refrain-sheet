@@ -21,6 +21,7 @@ function gridSetup(ui: UiPort) {
   commands.gridActions = {
     autoFitSelectedColumns: () => grid.autoFitSelectedColumns(),
     autoFitAllColumns: (tab) => grid.autoFitAllColumns(tab),
+    refitColumns: vi.fn(async () => {}),
     fitFilterHeadings: (tab) => grid.fitFilterHeadings(tab),
     goToCell: (row, col) => grid.reveal(row, col),
     commitTyping: () => grid.commitEditor(),

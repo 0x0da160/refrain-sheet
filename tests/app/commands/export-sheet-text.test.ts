@@ -48,16 +48,22 @@ describe('exporting a text sheet as its own file', () => {
     const commands = new Commands(state, stubUi(), document);
     state.addTab('book.rsf', RsfDocument.fromSourceText('book.rsf', kind, text, sheetName), null);
     const picker = stubSavePicker();
-    expect(commands.isEnabled('sheet.exportSheetText')).toBe(true);
-    await commands.run('sheet.exportSheetText');
+    expect(commands.isEnabled('sheet.exportSheet')).toBe(true);
+    await commands.run('sheet.exportSheet');
     expect(picker.name()).toBe(fileName);
     expect(picker.text()).toBe(text);
   });
 
-  it('is off on a sheet of cells', () => {
+  it('writes a sheet of cells that came from no file as CSV', async () => {
     const state = new AppState();
     const commands = new Commands(state, stubUi(), document);
-    state.addTab('book.rsf', RsfDocument.empty('book.rsf', 3, 3, 'Sheet1'), null);
-    expect(commands.isEnabled('sheet.exportSheetText')).toBe(false);
+    const book = RsfDocument.empty('book.rsf', 3, 3, 'Sheet1');
+    book.setCell(0, 0, 'a');
+    book.setCell(0, 1, 'b,c');
+    state.addTab('book.rsf', book, null);
+    const picker = stubSavePicker();
+    await commands.run('sheet.exportSheet');
+    expect(picker.name()).toBe('Sheet1.csv');
+    expect(picker.text()).toMatch(/^a,"b,c"/);
   });
 });

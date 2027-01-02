@@ -31,6 +31,7 @@ export function setMinimalEditionForTests(on: boolean): void {
 
 /** Whole command groups the minimal edition leaves out. */
 const LEFT_OUT_GROUPS = [
+  'convert.',
   'cursors.',
   'data.',
   'drive.',
@@ -98,7 +99,7 @@ const LEFT_OUT = new Set<CommandId>([
   'sheet.exportJsonl',
   'sheet.exportXlsx',
   'sheet.exportJson',
-  'sheet.exportSheetText',
+  'sheet.exportSheet',
   'view.commentsPanel',
   'view.invisibles',
   'view.preview',

@@ -5,6 +5,7 @@ import { AppState } from '../../../src/app/state';
 import { Commands, type UiPort } from '../../../src/app/commands';
 import { t, type LocaleId } from '../../../src/app/i18n';
 import type { OpenedFile } from '../../../src/app/file-access';
+import { importJsonTables } from '../../../src/app/commands/json-table';
 import type { FileIoCommands } from '../../../src/app/commands/file-io';
 import { setSuppressHistoryCapWarning } from '../../../src/app/settings';
 import { installOpenFilesChannel, uninstallOpenFilesChannel } from '../../../src/app/open-elsewhere';
@@ -354,6 +355,7 @@ describe('saving', () => {
       commands.gridActions = {
         autoFitSelectedColumns: vi.fn(),
         autoFitAllColumns: vi.fn(),
+        refitColumns: vi.fn(async () => {}),
         fitFilterHeadings: vi.fn(),
         goToCell,
         commitTyping: vi.fn(),
@@ -1402,9 +1404,7 @@ describe('opening and saving Markdown, JSON, YAML, and text files', () => {
   it('imports a .json array of objects as a table from File > Import JSON as Table', async () => {
     const { state, commands } = setup();
     const { parts } = commands as unknown as { parts: { fileIo: FileIoCommands } };
-    await parts.fileIo.opening.importJsonTables([
-      opened('rows.json', utf8('[{"a":1,"b":"x"},{"a":2,"b":"y"}]')),
-    ]);
+    await importJsonTables(parts.fileIo, [opened('rows.json', utf8('[{"a":1,"b":"x"},{"a":2,"b":"y"}]'))]);
     const tab = state.activeTab!;
     expect(tab.name).toBe('rows.rsf');
     expect(tab.textFile).toBeNull();
@@ -1417,7 +1417,7 @@ describe('opening and saving Markdown, JSON, YAML, and text files', () => {
     const ui = stubUi();
     const { state, commands } = setup(ui);
     const { parts } = commands as unknown as { parts: { fileIo: FileIoCommands } };
-    await parts.fileIo.opening.importJsonTables([opened('one.json', utf8('{"a":1}'))]);
+    await importJsonTables(parts.fileIo, [opened('one.json', utf8('{"a":1}'))]);
     expect(state.tabs).toHaveLength(0);
     expect(ui.showMessage).toHaveBeenCalledWith(
       t('dialog.jsonInvalid.title'),
@@ -1586,7 +1586,7 @@ describe('adding sheets from CSV files', () => {
     await commands.run('file.new');
     const tab = state.activeTab!;
     const { parts } = commands as unknown as { parts: { fileIo: FileIoCommands } };
-    await parts.fileIo.opening.addCsvSheets(tab, [
+    await parts.fileIo.opening.addSheetsFromFiles(tab, [
       opened('顧客.csv', enc('名前,市\n山田,東京\n', 'shift_jis')),
       opened('Sheet1.csv', utf8('a,b\n')),
     ]);
@@ -1595,7 +1595,7 @@ describe('adding sheets from CSV files', () => {
     expect(doc.sheetByName('顧客')!.getValue(1, 1)).toBe('東京');
     expect(doc.activeSheet.name).toBe('Sheet1 (2)');
     expect(ui.notify).toHaveBeenCalledWith(
-      t('notify.csvSheetAdded', { name: '顧客', file: '顧客.csv' }),
+      t('notify.fileSheetAdded', { name: '顧客', file: '顧客.csv' }),
       'info',
     );
     state.undo(tab);
@@ -1616,7 +1616,7 @@ describe('adding sheets from CSV files', () => {
     } finally {
       delete (globalThis as { showOpenFilePicker?: unknown }).showOpenFilePicker;
     }
-    expect(run).toHaveBeenCalledWith('worksheet.addFromCsv');
+    expect(run).toHaveBeenCalledWith('worksheet.addFromFile');
     expect(picker).toHaveBeenCalled();
     expect((state.activeTab!.doc as RsfDocument).sheetCount).toBe(1);
   });

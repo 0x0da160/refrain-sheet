@@ -33,10 +33,10 @@ export const DEFAULT_THEME: ThemeChoice = 'hybrid';
 const STORAGE_KEY = 'refrain-csv-html.theme';
 
 /** The colours of the app's own surfaces, in any theme (design system D-116). `paper` is the tokens as they are. */
-export type ColorsChoice = 'paper' | 'gray' | 'blue' | 'green' | 'rose';
+export type ColorsChoice = 'paper' | 'gray';
 
 /** All of them, in menu order; the first is the default. */
-export const COLORS: readonly ColorsChoice[] = ['paper', 'gray', 'blue', 'green', 'rose'];
+export const COLORS: readonly ColorsChoice[] = ['paper', 'gray'];
 
 const COLORS_KEY = 'refrain-csv-html.colors';
 

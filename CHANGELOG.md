@@ -52,6 +52,52 @@ really is internal, rather than inventing an entry to satisfy it.
 
 ## [Unreleased]
 
+### Added
+
+- Turn a table into JSON and back. A JSON or YAML text that holds a table now has buttons above it, such as **To Table** and **To CSV**, and **Sheet > Convert to Another Format** turns the sheet in front into a spreadsheet, CSV, TSV, JSON, JSON Lines, YAML or Markdown. The result opens in a new tab; the original is not changed.
+  - ja: 表とJSONを相互に変換できるようにしました。表にできるJSONやYAMLを開くと、上に **「表に変換」**・**「CSVに変換」** などのボタンが出ます。**「シート > 別の形式に変換」** では、前にあるシートをスプレッドシート、CSV、TSV、JSON、JSON Lines、YAML、Markdownに変換できます。結果は新しいタブで開き、元の内容は変わりません。
+- RSF spreadsheets take in sheets of other formats. **File > Import > Add Sheet from a File…** adds CSV, TSV, JSON Lines, JSON, YAML, Markdown and text files as sheets, several at a time. Each sheet keeps the settings of its file, such as the encoding and the delimiter, and **File > Export > Save This Sheet as a File…** writes it as that format again. XLSX files are not included, because they are workbooks.
+  - ja: RSFスプレッドシートに、ほかの形式のシートを取り込めるようにしました。**「ファイル > 読み込み > ファイルからシートを追加…」** から、CSV・TSV・JSON Lines・JSON・YAML・Markdown・テキストのファイルを、まとめてシートとして追加できます。シートごとに文字コードや区切り文字などの設定を保ち、**「ファイル > 書き出し > このシートを単独のファイルに保存…」** で、元の形式のファイルに保存できます。XLSXはブックなので対象外です。
+- Choose what text too long for its cell does, cell by cell: overflow into the blank cells beside it, end with “…”, or wrap. It works on a range, whole rows and whole columns, from **Format > Alignment & Merging**, the right-click menu and the toolbar. “…” can be kept in RSF spreadsheets only.
+  - ja: セルに入りきらない文字を、はみ出す、省略する、折り返すのどれにするか、セルごとに選べるようにしました。範囲・行・列をまとめて変えることもできます。**「書式 > 配置・結合」**、右クリックのメニュー、ツールバーから使えます。省略の設定を保存できるのは、RSFスプレッドシートだけです。
+- On files opened as CSV, the right alignment of numbers, of dates, and of the headers can each be turned off, in **View > Files Opened as CSV** or from the button beside the zoom.
+  - ja: CSVのまま開いたファイルで、数値、日付、見出しの右寄せを、それぞれ切り替えられるようにしました。**「表示 > CSVのまま開いたファイル」** か、倍率の横のボタンから選べます。
+
+### Changed
+
+- Workbooks opened as XLSX look the way the file says: its font and text size, gridlines and frozen rows and columns. Banded rows, the highlights, the colors by type and the sheet font do not apply to them.
+  - ja: XLSXのまま開いたブックは、ファイルの設定どおりに表示するようにしました。フォントと文字の大きさ、枠線、固定した行と列は、ファイルのものを使います。しま模様の行、行と列の強調、種類の色分け、シートのフォントは効きません。
+- The filter buttons in the header row of a CSV file can be turned on and off from the toolbar. Without them, columns fitted automatically get narrower.
+  - ja: CSVの見出しのフィルターボタンを、ツールバーから切り替えられるようにしました。消すと、自動で合わせた列の幅も狭くなります。
+- The first row of a CSV file stays in view on its own only when it looks like a header. It can still be frozen by hand.
+  - ja: CSVの1行目は、見出しらしいときだけ、自動で固定するようにしました。手動での固定は、今までどおりできます。
+- **File > Import** holds everything that reads files into a table. **Import JSON as Table…** moved there from the home screen, and the Open and New areas there are equally tall.
+  - ja: ファイルを取り込む操作を **「ファイル > 読み込み」** にまとめました。ホーム画面の「JSONを表として読み込む…」も、ここに移しました。ホーム画面の「開く」と「新規作成」は、高さを揃えました。
+- Long lists of results, such as the values other software would change, show 200 entries at a time, which uses less memory.
+  - ja: 「ほかのソフトで変わる値」などの長い一覧は、200件ずつ表示するようにしました。使うメモリが減ります。
+- Double-click the edge of a panel to give it back its usual width.
+  - ja: パネルの境界をダブルクリックすると、元の幅に戻るようにしました。
+- **Comments Panel** is now in **View > Bars & Panels**, and the button that adds rows below the table is only a **+**.
+  - ja: コメントパネルの表示は **「表示 > バーとパネル」** に移しました。表の下の行を追加するボタンは、**「+」** だけにしました。
+
+### Removed
+
+- The Blue, Green and Rose colors. A browser that used one shows the standard colors.
+  - ja: 配色のブルー・グリーン・ローズを削除しました。使っていた場合は、標準の配色になります。
+
+### Fixed
+
+- A code in a CSV file, such as 007, 1e3 or a number of 16 digits or more, stays as it is when the file becomes a spreadsheet or a sheet of one. It used to turn into another number.
+  - ja: CSVをスプレッドシートにしたり、シートとして追加したりしたときに、007、1e3、16桁以上の番号などのコードが別の数値に変わる問題を修正しました。元の表記のまま残ります。
+- Some XLSX workbooks listed no values in the header filter.
+  - ja: 一部のXLSXブックで、見出しのフィルターに値が表示されない（0件になる）問題を修正しました。
+- Opening the Markdown sample put the first block into editing and showed its tooltip, without anything being pressed.
+  - ja: 見本のMarkdownを開くと、何も押していないのに、最初の要素が編集状態になりツールチップが出る問題を修正しました。
+- Esc now leaves the formula bar.
+  - ja: 数式バーでEscを押しても、フォーカスが外れない問題を修正しました。
+- Only the bottom-right corner of a dialog lit up and had a tooltip. All edges and corners now look the same.
+  - ja: ダイアログの右下の角だけが強調され、ツールチップが出る問題を修正しました。
+
 ## [0.17.0] - 2027-01-02
 
 ### Added

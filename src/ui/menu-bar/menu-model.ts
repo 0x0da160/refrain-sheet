@@ -11,7 +11,8 @@ import type { CommandId } from '../../app/commands';
 import type { TextLook } from '../../app/commands/format';
 import type { MarkdownBlockKind } from '../../core/markdown/block-kinds';
 import type { SheetFontId } from '../../app/sheet-font';
-import type { RowSpacing } from '../../app/table-view';
+import type { LongText } from '../../app/ports/format-port';
+import type { RightAligned, RowSpacing } from '../../app/table-view';
 
 export interface MenuItemDef {
   /**
@@ -71,6 +72,8 @@ export interface MenuChecks {
   sheetTabsVertical: () => boolean;
   /** Whether the row that names the columns of a CSV looks like a heading (View > Grid Look). */
   headingRow: () => boolean;
+  /** Whether numbers, dates or column names stand at the right in a file without formats. */
+  alignedRight: (what: RightAligned) => boolean;
   /** How far apart the rows of a CSV are (View > Grid Look). */
   rowSpacing: () => RowSpacing;
   /** Whether every other grid row is tinted (View > Banded Rows). */
@@ -94,6 +97,8 @@ export interface MenuChecks {
   /** Whether the whole current selection sits at `align`. */
   alignActive: (align: 'left' | 'center' | 'right') => boolean;
   /** Whether the whole current selection sits at `align` up and down. */
+  /** Whether text too long for its cell does this in the whole selection. */
+  longTextActive?: (choice: LongText) => boolean;
   verticalAlignActive?: (align: 'top' | 'middle' | 'bottom') => boolean;
   /**
    * The active Markdown sheet's view and caret (View > Markdown's and Format

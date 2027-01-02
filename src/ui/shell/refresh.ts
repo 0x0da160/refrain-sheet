@@ -5,9 +5,11 @@ import { getLocale, onLocaleChange } from '../../app/i18n';
 import { applyGridLook } from '../../app/grid-look';
 import { getSheetTabsVertical } from '../../app/settings';
 import { sceneOfDocument, showsSheetTabs } from '../../app/scene';
+import { applyFileFont } from '../../app/cell-fonts';
 import { applySheetFont } from '../../app/sheet-font';
 import type { AppState } from '../../app/state';
 import { resolveGridLook, resolveSheetFont } from '../../app/state/view-layers';
+import { xlsxViewOf } from '../../app/state/xlsx-view';
 import { closeColumnMenu } from '../column-menu';
 import { closeAllContextMenus } from '../context-menu';
 import type { Surfaces } from './surfaces';
@@ -60,6 +62,7 @@ export function subscribeSurfaces(
       // so they follow the active document and worksheet. Pure CSS: setting
       // them again is a no-op.
       applySheetFont(resolveSheetFont(state.activeTab?.doc ?? null).value);
+      applyFileFont(xlsxViewOf(state.activeTab?.doc));
       applyGridLook(resolveGridLook(state.activeTab?.doc ?? null));
       // Any change of document, worksheet, or content invalidates the state a
       // context menu was built against (its enabled items, its anchor cell),

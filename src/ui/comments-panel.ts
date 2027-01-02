@@ -7,6 +7,7 @@ import type { RsfDocument } from '../core/rsf/document';
 import { CellListPanel, type CellListScope } from './cell/list-panel';
 import type { Grid } from './grid';
 import { setTooltip } from './tooltip';
+import { listInParts } from './list-in-parts';
 
 /**
  * Cell comments list, with a scope toggle between the active worksheet and
@@ -78,13 +79,11 @@ export class CommentsPanel {
       return;
     }
     message.hidden = true;
-    for (const entry of entries) {
-      list.append(
-        this.panel.entry(entry, scope, entry.text, {
-          sheet: 'panel.comments.jumpTo',
-          workbook: 'panel.comments.jumpToSheet',
-        }),
-      );
-    }
+    listInParts(list, entries, (entry) =>
+      this.panel.entry(entry, scope, entry.text, {
+        sheet: 'panel.comments.jumpTo',
+        workbook: 'panel.comments.jumpToSheet',
+      }),
+    );
   }
 }

@@ -9,7 +9,8 @@ import type { Commands } from '../../app/commands';
 import type { GridActionsPort } from '../../app/ports/grid-actions-port';
 import type { SourceSheetPort } from '../../app/ports/source-port';
 import { getInvisiblesShown, getSheetTabsVertical, getSheetZoom, getTypeColors } from '../../app/settings';
-import { getHeadingRowShown, getRowSpacing } from '../../app/table-view';
+import { getHeadingRowShown, getRowSpacing, isAlignedRight } from '../../app/table-view';
+import { hasHeadingButtons } from '../../app/state/heading-row';
 import type { AppState, Tab } from '../../app/state';
 import { isCoarsePointer } from '../../app/phone-layout';
 import { displayedSheetFont, resolveGridLook } from '../../app/state/view-layers';
@@ -283,7 +284,7 @@ function claimKeyboardForNewSource(
   const appeared = sheet !== (shownSources.get(state) ?? null);
   if (view && appeared && document.activeElement === document.body && !isCoarsePointer()) {
     if (view instanceof MarkdownSheetView) {
-      view.focusEditor();
+      view.offerKeyboard();
     } else {
       view.editor.focus();
     }
@@ -310,7 +311,7 @@ function focusSheet(
     }
   } else if (pointerType === 'mouse' || pointerType === '') {
     if (view instanceof MarkdownSheetView) {
-      view.focusEditor();
+      view.offerKeyboard();
     } else {
       view.editor.focus();
     }
@@ -489,6 +490,7 @@ function wireCommandActions(
     autoFitSelectedColumns: () => grid.autoFitSelectedColumns(),
     autoFitAllColumns: (tab) => grid.autoFitAllColumns(tab),
     fitFilterHeadings: (tab) => grid.fitFilterHeadings(tab),
+    refitColumns: (tab) => grid.refitColumns(tab),
     goToCell: (row, col) => {
       grid.reveal(row, col);
       // The list of edited cells, opened from the file's details, leaves the keyboard on the page.
@@ -583,6 +585,7 @@ function menuChecks(state: AppState, commands: Commands, markdown: MarkdownSheet
     highlightCol: () => resolveGridLook(state.activeTab?.doc ?? null).colHighlight,
     typeColors: () => getTypeColors(),
     headingRow: () => getHeadingRowShown(),
+    alignedRight: (what) => isAlignedRight(what),
     rowSpacing: () => getRowSpacing(),
     fullscreen: () => commands.isFullscreen(),
     formatActive: (key) => {
@@ -597,9 +600,13 @@ function menuChecks(state: AppState, commands: Commands, markdown: MarkdownSheet
       const tab = state.activeTab;
       return tab !== null && commands.isVerticalAlignActive(tab, align);
     },
+    longTextActive: (choice) => {
+      const tab = state.activeTab;
+      return tab !== null && commands.isLongTextActive(tab, choice);
+    },
     driveAvailable: () => commands.driveAvailable(),
     protectedDoc: () => state.activeTab?.readOnly ?? false,
-    headerFilter: () => commands.hasFilter(state.activeTab),
+    headerFilter: () => hasHeadingButtons(state.activeTab),
     sheetLocked: () => {
       const doc = state.activeTab?.doc;
       return doc !== undefined && isWorkbook(doc) && doc.activeSheet.locked;
@@ -635,6 +642,7 @@ function createFormulaBar(state: AppState, commands: Commands, grid: Grid): Form
         grid.reveal(row, col);
       }
     },
+    () => grid.focusGridSilently(),
   );
   grid.addKeyboardEditField(formulaBar.element);
   grid.onEditorTextChange((text) => formulaBar.showEditorText(text));

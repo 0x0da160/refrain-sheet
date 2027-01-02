@@ -10,6 +10,7 @@ import { type LineGroups, NO_GROUPS } from './line-groups';
 import type { MergedRange } from './merged-cells';
 import type { SheetLinks } from './sheet/links';
 import type { SheetTables } from './sheet/tables';
+import type { SheetFileForm } from './sheet/file-form';
 import type { SheetObject } from './sheet/objects';
 import { shiftRangesForDelete, shiftRangesForInsert } from './sheet/ranges';
 import type { PrintArea } from '../print-layout';
@@ -182,6 +183,8 @@ export class Worksheet {
   /** The color of its tab in the worksheet strip, lowercase `#rrggbb`. Persisted as `tabColor`. */
   tabColor: string | undefined = undefined;
 
+  /** The kind of file it is saved as on its own. Persisted as `file`. */
+  file: SheetFileForm | undefined = undefined;
   /** The id of the picture behind the cells, laid side by side; only of a grid. Persisted as `background`. */
   background: string | undefined = undefined;
 
@@ -762,6 +765,7 @@ export class Worksheet {
     copy.displayLook = { ...this.displayLook };
     copy.locked = this.locked;
     copy.tabColor = this.tabColor;
+    copy.file = this.file;
     copy.background = this.background;
     copy.folderId = this.folderId;
     copy.paper = this.paper;

@@ -39,6 +39,7 @@ import { sparklinesFromJson, sparklinesToJson } from './sparklines';
 import { firstValidationsFromJson, validationRulesFromJson, validationsToJson } from './validations';
 import { checkChartSources } from './sheet-charts';
 import { objectsFromJson, objectsToJson } from './sheet-objects';
+import { sheetFileFormOf, type SheetFileForm } from '../workbook/sheet/file-form';
 import type { SheetObject } from '../workbook/sheet/objects';
 import { isPaperSquare } from '../workbook/grid-paper';
 import {
@@ -117,6 +118,8 @@ export interface RsfSheetExtras extends RsfSheetPlacement {
   conditionalFormats?: CellConditionalFormat[];
   /** Shapes over the grid, bottom to top. */
   objects?: SheetObject[];
+  /** The kind of file it is saved as on its own (`file-form.ts`). */
+  file?: SheetFileForm;
   /** The id of the picture behind the cells. */
   background?: string;
   /** A grid-paper sheet's square side (px at 100% zoom). */
@@ -158,6 +161,9 @@ type Json = string | number | boolean | null | Json[] | { [key: string]: Json };
 /** A worksheet's extra keys, for its JSON object. */
 export function sheetExtrasToJson(sheet: RsfSheetExtras): { [key: string]: Json } {
   const out: { [key: string]: Json } = { ...placementToJson(sheet), ...backgroundToJson(sheet) };
+  if (sheet.file) {
+    out.file = { ...sheet.file };
+  }
   if (sheet.validations && sheet.validations.length > 0) {
     Object.assign(out, validationsToJson(sheet.validations));
   }
@@ -211,6 +217,10 @@ function blocksToJson({ mergedCells, links, tables, pivotBlocks }: RsfSheetExtra
   };
 }
 
+/** The settings of the file a sheet came from. */
+const fileFromJson = (value: unknown, fail: Fail): Pick<RsfSheetExtras, 'file'> =>
+  value === undefined ? {} : { file: sheetFileFormOf(value) ?? fail() };
+
 /**
  * Reads a worksheet's extra keys. `sheet` is the worksheet as read so far;
  * its kind and size bound the validation ranges.
@@ -223,6 +233,7 @@ export function sheetExtrasFromJson(
   const out: RsfSheetExtras = {
     ...placementFromJson(value, fail),
     ...backgroundFromJson(value.background, sheet.kind, fail),
+    ...fileFromJson(value.file, fail),
   };
   const validations = gridList(value.validationRules, sheet, fail, validationRulesFromJson);
   const first = gridList(value.validations, sheet, fail, firstValidationsFromJson);

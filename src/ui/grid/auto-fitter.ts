@@ -9,7 +9,7 @@
  */
 import { widthOfText } from '../../app/cell-measure';
 import type { Tab } from '../../app/state';
-import { headingLook, shownHeading } from '../../app/state/heading-row';
+import { headingLook, headingWithButtons } from '../../app/state/heading-row';
 import { shownLook, shownValue } from '../../app/state/shown-look';
 import { isWorkbook } from '../../core/editor-document';
 import { t } from '../../app/i18n';
@@ -19,6 +19,9 @@ import { filterHeadingChrome, measureAutoFitColumns } from './autofit-measure';
 import type { GridCore } from './core';
 
 export class AutoFitter {
+  /** The widths the last fit gave the columns of a tab: one a person changed since is no longer among them. */
+  private readonly fitted = new WeakMap<Tab, Map<number, number>>();
+
   constructor(private readonly core: GridCore) {}
 
   /**
@@ -86,7 +89,7 @@ export class AutoFitter {
    * content — so auto-fit cannot modify CSV bytes and is not an undoable
    * document operation.
    */
-  async autoFitColumns(tab: Tab, cols: number[]): Promise<void> {
+  async autoFitColumns(tab: Tab, cols: number[], isQuiet = false): Promise<void> {
     if (cols.length === 0) {
       return;
     }
@@ -111,11 +114,14 @@ export class AutoFitter {
     // Apply every fitted width, then re-lay-out once. Measurements were taken
     // under the zoomed font, so normalize back to 100%-zoom storage units.
     let changed = false;
+    const fitted = this.fitted.get(tab) ?? new Map<number, number>();
+    this.fitted.set(tab, fitted);
     for (const [col, plan] of result.plans) {
       const w = Math.max(
         MIN_COL_WIDTH,
         Math.min(MAX_COL_WIDTH, Math.round(plan.width / this.core.metrics.zoomOf(tab))),
       );
+      fitted.set(col, w);
       if (tab.colWidths[col] !== w) {
         tab.colWidths[col] = w;
         changed = true;
@@ -124,7 +130,7 @@ export class AutoFitter {
     if (changed) {
       this.relayout(tab);
     }
-    const sampledPlans = [...result.plans.entries()].filter(([, plan]) => plan.sampled);
+    const sampledPlans = isQuiet ? [] : [...result.plans.entries()].filter(([, plan]) => plan.sampled);
     if (sampledPlans.length === 1 && cols.length === 1) {
       const [col, plan] = sampledPlans[0];
       this.core.commands.notify(
@@ -134,6 +140,13 @@ export class AutoFitter {
     } else if (sampledPlans.length > 0) {
       this.core.commands.notify(t('grid.autoFitSampledMulti', { n: sampledPlans.length }), 'info');
     }
+  }
+
+  /** Fit the columns again that are still as wide as the last fit made them, after their headings got other room. */
+  async refitColumns(tab: Tab): Promise<void> {
+    const widths = this.fitted.get(tab) ?? new Map<number, number>();
+    const cols = [...widths].filter(([col, width]) => tab.colWidths[col] === width).map(([col]) => col);
+    await this.autoFitColumns(tab, cols, true);
   }
 
   /**
@@ -146,7 +159,7 @@ export class AutoFitter {
    */
   fitFilterHeadings(tab: Tab): void {
     const { filter, sort } = tab.doc;
-    const top = filter ? (filter.headerRow ? filter.top : null) : (shownHeading(tab.doc)?.row ?? null);
+    const top = filter ? (filter.headerRow ? filter.top : null) : (headingWithButtons(tab.doc)?.row ?? null);
     if (top === null || this.core.state.activeTab !== tab) {
       return;
     }

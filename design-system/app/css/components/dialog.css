@@ -223,15 +223,6 @@ dialog[data-maximized] > .dialog-resize-handle {
   display: none;
 }
 
-/* Under the pointer the corner itself is drawn heavier, round as the dialog is. */
-@media (hover: hover) {
-  .dialog-resize-handle[data-side='se']:hover {
-    border: solid var(--accent);
-    border-width: 0 2px 2px 0;
-    border-end-end-radius: var(--radius-xl);
-  }
-}
-
 /* A larger hit area for touch without changing what is drawn. */
 @media (pointer: coarse) {
   .dialog-resize-handle[data-side='se']::before {

@@ -48,7 +48,7 @@
   position: relative;
   background: var(--canvas-bg);
   font-family: var(--font-sheet);
-  font-size: calc(12px * var(--sheet-zoom, 1));
+  font-size: calc(var(--sheet-font-size) * var(--sheet-zoom, 1));
   box-shadow:
     0 0 0 1px var(--canvas-grid-strong),
     var(--shadow-xs);
@@ -148,20 +148,16 @@
   pointer-events: auto;
 }
 
-/* As tall as the row it adds, with its + under the row numbers and its name
-   where the first column starts. */
+/* As tall as the row it adds, with its + under the row numbers. */
 .sheet-grid-add-row {
   position: sticky;
   left: 0;
   z-index: 6;
   box-sizing: border-box;
-  gap: var(--space-2);
   min-height: calc(var(--grid-row-height) + 4px);
   border-top: none;
   border-radius: 0 0 var(--radius-md) var(--radius-md);
   padding-inline: var(--space-3);
-  font-size: var(--text-caption);
-  white-space: nowrap;
 }
 
 .sheet-grid-add-col {
@@ -200,6 +196,9 @@
      tab's zoom; scales only spreadsheet-specific rules below — never the
      application chrome, and never the browser's own page zoom. */
   --sheet-zoom: 1;
+  /* The size of text that has none of its own. A `.xlsx` file gives its own
+     (`applyFileFont` in src/app/cell-fonts.ts). */
+  --sheet-font-size: 12px;
   /* Default (single-line) row height. The grid overrides this inline on the
      grid container with the exact zoom-scaled pixel value so CSS line boxes
      and JS-computed element heights can never drift apart. */
@@ -665,6 +664,7 @@
   --line-right: var(--canvas-grid-strong);
   --line-bottom: var(--canvas-grid-strong);
   color: var(--canvas-header-text);
+  font-size: calc(12px * var(--sheet-zoom, 1));
   font-weight: var(--weight-regular);
   text-align: center;
   user-select: none;

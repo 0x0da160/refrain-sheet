@@ -13,6 +13,8 @@ export interface GridActionsPort {
   autoFitAllColumns: (tab: Tab) => Promise<void>;
   /** Widen the columns whose heading no longer fits beside its new filter button (never narrows). */
   fitFilterHeadings: (tab: Tab) => void;
+  /** Fit the columns again that a fit made as wide as they are, when their headings take other room. */
+  refitColumns: (tab: Tab) => Promise<void>;
   /** Select a cell and scroll it into view ("Go to Cell…"). */
   goToCell: (row: number, col: number) => void;
   /**

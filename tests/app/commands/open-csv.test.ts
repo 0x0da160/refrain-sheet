@@ -232,7 +232,10 @@ describe('a CSV file that is added to a workbook as a sheet', () => {
     await app.commands.run('file.new');
     const tab = app.state.activeTab!;
     const doc = tab.doc as RsfDocument;
-    const adding = app.opening.addCsvSheets(tab, [file('first.csv', LARGE), file('second.csv', 'a,b\n')]);
+    const adding = app.opening.addSheetsFromFiles(tab, [
+      file('first.csv', LARGE),
+      file('second.csv', 'a,b\n'),
+    ]);
     leave(app);
     await adding;
     return { ...app, tab, sheets: () => doc.sheets.map((sheet) => sheet.name) };
@@ -263,7 +266,7 @@ describe('a CSV file that is added to a workbook as a sheet', () => {
     vi.spyOn(LosslessDocument, 'fromTable').mockImplementationOnce(() => {
       throw new RangeError('Array buffer allocation failed');
     });
-    await opening.addCsvSheets(tab, [file('big.csv', LARGE), file('good.csv', 'a,b\n')]);
+    await opening.addSheetsFromFiles(tab, [file('big.csv', LARGE), file('good.csv', 'a,b\n')]);
     expect((tab.doc as RsfDocument).sheets.map((sheet) => sheet.name)).toEqual(['Sheet1', 'good']);
     expect(ui.notify).toHaveBeenCalledWith(noMemory(LARGE), 'error');
   });

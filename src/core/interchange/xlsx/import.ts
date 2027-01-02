@@ -59,6 +59,8 @@ export type XlsxImportResult =
       fileOnly: XlsxLoss<XlsxFileOnlyKind>[];
       /** The family of the file's default font, or null when it names none. */
       font: string | null;
+      /** The size of that font, in points. */
+      fontSize: number;
       /** Where the objects of each worksheet are in its drawing. */
       places: ObjectPlaces[];
     }
@@ -179,6 +181,7 @@ async function readWorkbook(
     losses: losses.list(),
     fileOnly: fileOnly(pack, book, styles),
     font: context.styles.defaultFont.family,
+    fontSize: context.styles.defaultFont.size,
     places: sheets.map(({ places }) => places),
   };
 }

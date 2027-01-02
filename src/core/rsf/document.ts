@@ -2,6 +2,7 @@
 import type { DelimiterId } from '../csv/byte-csv-parser';
 import type { LosslessDocument } from '../csv/lossless-document';
 import { exactText, isValidSheetName, sheetNameKey } from '../formula';
+import { tableInput } from '../interchange/xlsx/cell-input';
 import { APP_NAME, APP_VERSION } from '../app-identity';
 import { isEmptyGridLook, type GridLookLayer } from '../grid-look';
 import {
@@ -193,7 +194,7 @@ export class RsfDocument extends Workbook {
       const row = new Array<string>(columnCount).fill('');
       const fieldCount = doc.fieldCount(r);
       for (let c = 0; c < fieldCount; c++) {
-        row[c] = doc.getValue(r, c);
+        row[c] = tableInput(doc.getValue(r, c));
       }
       rows.push(row);
     }

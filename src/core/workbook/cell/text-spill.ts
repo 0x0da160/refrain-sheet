@@ -49,6 +49,12 @@ function reach(row: SpillRow, col: number, step: 1 | -1, room: number): number {
   return last;
 }
 
+/** Whether long text in a cell with `style` does something else than cover the blank cells beside it. */
+const staysInCell = (style: CellStyle | null, wraps: boolean): boolean =>
+  Boolean(style?.spread || style?.shrink || style?.ellipsis) ||
+  style?.rotation !== undefined ||
+  wrapsText(style, wraps);
+
 /** The cells the text of `col` covers, or null when that is its own alone. */
 function spillAt(row: SpillRow, col: number): Spill | null {
   if (row.blank(col)) {
@@ -60,7 +66,7 @@ function spillAt(row: SpillRow, col: number): Spill | null {
     while (row.blank(to + 1) && row.look(to + 1)?.spread === 'across') to += 1;
     return to > col ? { col, from: col, to, align: 'center' } : null;
   }
-  if (style?.spread || style?.shrink || style?.rotation !== undefined || wrapsText(style, row.wraps)) {
+  if (staysInCell(style, row.wraps)) {
     return null;
   }
   const before = row.blank(col - 1);

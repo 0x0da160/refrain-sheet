@@ -30,6 +30,7 @@ import { clearChildren, el } from './dom';
 import type { Grid } from './grid';
 import { textButton } from './components/button';
 import { resultRow } from './components/result-row';
+import { listInParts } from './list-in-parts';
 
 /** The most characters an entry shows for one kind before cutting off with "…". */
 const MAX_SHOWN_CHARS = 10;
@@ -320,10 +321,7 @@ export class CharCheckPanel {
         : count === 0
           ? t('panel.checkChars.none')
           : t('panel.checkChars.count', { n: count });
-    clearChildren(this.list);
-    for (const cell of cells) {
-      this.list.append(this.entry(cell));
-    }
+    listInParts(this.list, cells, (cell) => this.entry(cell));
     this.truncatedNote.hidden = !truncated;
     this.truncatedNote.textContent = truncated
       ? t('panel.checkChars.truncated', { n: MAX_CHAR_ISSUE_CELLS })

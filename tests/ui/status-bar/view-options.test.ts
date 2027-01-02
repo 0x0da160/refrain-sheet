@@ -19,6 +19,10 @@ afterEach(() => setLocale(locale));
 /** The commands a CSV file has, and those a worksheet has. */
 const CSV: readonly CommandId[] = [
   'view.headingRow',
+  'view.alignNumbers',
+  'view.alignDates',
+  'view.alignHeadings',
+  'view.sheetFont.system',
   'view.stickyFirstRow',
   'view.stickyFirstColumn',
   'view.wrap',
@@ -81,9 +85,16 @@ describe('the table view options', () => {
   it('lists what a file without formats can use, by the names of the View menu', () => {
     const { popover } = opened(CSV);
     expect(shownNames(popover)).toEqual(
-      ['headingRow', 'stickyFirstColumn', 'wrap', 'bandedRows', 'gridlines'].map((name) =>
-        t(`menu.view.${name}`),
-      ),
+      [
+        'headingRow',
+        'stickyFirstColumn',
+        'wrap',
+        'bandedRows',
+        'gridlines',
+        'alignNumbers',
+        'alignDates',
+        'alignHeadings',
+      ].map((name) => t(`menu.view.${name}`)),
     );
     expect(popover.querySelectorAll('input[type="radio"]')).toHaveLength(3);
   });

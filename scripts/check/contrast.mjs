@@ -308,7 +308,7 @@ const PAIRS = [
 ];
 
 /** The colours a person can choose besides paper (D-116): `data-colors` on the document root. */
-const COLORS = ['gray', 'blue', 'green', 'rose'];
+const COLORS = ['gray'];
 
 /** What `color` sets in each theme, after the theme's own blocks. */
 const colorBlocks = (color) => {

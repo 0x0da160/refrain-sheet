@@ -1,12 +1,11 @@
 // SPDX-License-Identifier: MIT
 /**
- * Which row of a file without formats names its columns, and where the values
- * under each name sit. It is for showing only: the grid draws that row as a
+ * Which row of a file without formats names its columns, and what the values
+ * under each name are. It is for showing only: the grid draws that row as a
  * heading, and nothing that reads or saves the file asks here.
  */
-import { autoAlignText } from '../auto-align';
+import { alignedKind, type AlignedKind } from '../auto-align';
 import { countNoteRows, startsWithData } from '../compare/columns';
-import type { HorizontalAlign } from '../workbook/cell/style';
 import type { LosslessDocument } from './lossless-document';
 
 /** How many rows, and how many columns, are looked at. */
@@ -16,8 +15,8 @@ const COLUMNS_SEEN = 500;
 export interface HeadingRow {
   /** The row that has the names. */
   row: number;
-  /** For each column, where most of its values sit, and so its name. */
-  aligns: readonly HorizontalAlign[];
+  /** For each column, what most of its values are. */
+  kinds: readonly AlignedKind[];
 }
 
 /**
@@ -34,11 +33,13 @@ function repeatsItself(rows: ReadonlyArray<readonly string[]>): boolean {
   });
 }
 
-/** Where most of the filled cells of a column sit: numbers and dates at the right, any other text at the left. */
-function usualAlign(rows: ReadonlyArray<readonly string[]>, col: number): HorizontalAlign {
+/** What most of the filled cells of a column are: numbers, dates, or any other text. */
+function usualKind(rows: ReadonlyArray<readonly string[]>, col: number): AlignedKind {
   const filled = rows.map((row) => row[col] ?? '').filter((value) => value !== '');
-  const atRight = filled.filter((value) => autoAlignText(value) === 'right').length;
-  return atRight * 2 > filled.length ? 'right' : 'left';
+  const kinds = filled.map(alignedKind);
+  const count = (kind: AlignedKind): number => kinds.filter((each) => each === kind).length;
+  const [numbers, dates] = [count('number'), count('date')];
+  return (numbers + dates) * 2 <= filled.length ? 'text' : numbers >= dates ? 'number' : 'date';
 }
 
 /** The row of `rows` that names the columns, below any notes above the table; null when none reads like one. */
@@ -54,7 +55,7 @@ export function findHeadingRow(rows: ReadonlyArray<readonly string[]>): HeadingR
     return null;
   }
   const below = table.slice(1);
-  return { row: notes, aligns: names.map((_, col) => usualAlign(below, col)) };
+  return { row: notes, kinds: names.map((_, col) => usualKind(below, col)) };
 }
 
 /** {@link findHeadingRow} in the rows a file begins with. The fields of a JSON file always name its columns. */
@@ -66,5 +67,5 @@ export function headingRowOf(doc: LosslessDocument): HeadingRow | null {
   if (doc.jsonl === null || rows.length === 0) {
     return found;
   }
-  return { row: 0, aligns: rows[0].map((_, col) => usualAlign(rows.slice(1), col)) };
+  return { row: 0, kinds: rows[0].map((_, col) => usualKind(rows.slice(1), col)) };
 }

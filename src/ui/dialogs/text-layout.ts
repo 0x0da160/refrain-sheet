@@ -15,7 +15,7 @@ import { el } from '../dom';
 import { formField, formGrid } from './form-layout';
 import { submitOnEnter } from './shared';
 
-const LONG_TEXTS: readonly LongText[] = ['sheet', 'wrap', 'cut', 'shrink'];
+const LONG_TEXTS: readonly LongText[] = ['sheet', 'cut', 'ellipsis', 'wrap', 'shrink'];
 
 /** The turns the list offers by name; any other is typed in degrees. */
 const TURNS: Readonly<Record<string, TextRotation | null>> = {
@@ -57,7 +57,10 @@ const numberIn = (input: HTMLInputElement): number =>
  * filled in from the first of them. Apply resolves with what was changed
  * alone, so what differs between the cells and was not touched stays.
  */
-export function chooseTextLayout(current: TextLayoutChoice): Promise<Partial<TextLayoutChoice> | null> {
+export function chooseTextLayout(
+  current: TextLayoutChoice,
+  hasEllipsis: boolean,
+): Promise<Partial<TextLayoutChoice> | null> {
   return openFormPopover<Partial<TextLayoutChoice>>({
     placement: popoverPlacement(),
     title: t('dialog.textLayout.title'),
@@ -65,7 +68,10 @@ export function chooseTextLayout(current: TextLayoutChoice): Promise<Partial<Tex
     build: (body, buttons, apply) => {
       const long = selectOf(
         'text-layout-long',
-        LONG_TEXTS.map((value) => [value, t(`dialog.textLayout.long.${value}`)]),
+        LONG_TEXTS.filter((value) => hasEllipsis || value !== 'ellipsis').map((value) => [
+          value,
+          t(`dialog.textLayout.long.${value}`),
+        ]),
         current.long,
       );
       long.dataset.autofocus = 'true';

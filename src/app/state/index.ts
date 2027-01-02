@@ -15,6 +15,7 @@ import { safeStorageGet } from '../storage';
 import { STICKY_COL_KEY, STICKY_KEY } from './defaults';
 import { CsvStructureState } from './csv-structure';
 import { StructuralOpsState } from './structural-ops';
+import { stickyPanes, stickyShown } from './sticky-lines';
 import { resolveWrap, resolveZoom } from './view-layers';
 import { EditingState } from './editing';
 import type { FormulaRefTarget, Selection, SelectionKind, StateEventType, Tab } from './types';
@@ -525,12 +526,12 @@ export class AppState {
 
   /** Whether the active tab currently shows a sticky first row from the preference (menu check). */
   get stickyFirstRowShown(): boolean {
-    return this.stickyFirstRow && !this.activeTab?.freeze;
+    return stickyShown(this, 'rows');
   }
 
   /** Whether the active tab currently shows a sticky first column from the preference (menu check). */
   get stickyFirstColumnShown(): boolean {
-    return this.stickyFirstColumn && !this.activeTab?.freeze;
+    return stickyShown(this, 'cols');
   }
 
   /**
@@ -540,10 +541,7 @@ export class AppState {
    * column preferences. Clamped to the document's size.
    */
   frozenPanes(tab: Tab): FreezePanes {
-    const freeze = tab.freeze ?? {
-      rows: this.stickyFirstRow ? 1 : 0,
-      cols: this.stickyFirstColumn ? 1 : 0,
-    };
+    const freeze = tab.freeze ?? stickyPanes(this, tab);
     return {
       rows: Math.max(0, Math.min(freeze.rows, tab.doc.rowCount)),
       cols: Math.max(0, Math.min(freeze.cols, tab.doc.columnCount)),

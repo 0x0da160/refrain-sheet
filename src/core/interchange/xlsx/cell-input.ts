@@ -64,6 +64,18 @@ export function inputOf(value: FormulaValue): string {
   }
 }
 
+/** A string that is a number as anyone writes one, with no more digits than a cell shows (15). */
+export const PLAIN_NUMBER = /^-?(?=(?:\d\.?){1,15}$)(?:0|[1-9]\d*)(?:\.\d+)?$/;
+
+/**
+ * The input of a cell for a value of a table in a file. A code that a cell
+ * would show as another number (`007`, `1e3`, a whole number of 16 digits)
+ * stays the text it is. Anything else is entered as it is written.
+ */
+export function tableInput(text: string): string {
+  return parseNumericText(text) === null || PLAIN_NUMBER.test(text.trim()) ? text : quotedText(text);
+}
+
 const LITERAL_START = /^=\s*(?:"|TRUE\b|FALSE\b|#)/i;
 
 /** The value of a formula that is only a text, boolean or error literal, or null for any other input. */

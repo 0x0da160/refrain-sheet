@@ -102,6 +102,7 @@ describe('menus by what they act on (design system D-54)', () => {
       '▸ menu.file.newFile',
       'file.open',
       'file.openRecent',
+      '▸ menu.file.import',
       'file.save',
       'file.check',
       '▸ menu.file.export',
@@ -120,8 +121,12 @@ describe('menus by what they act on (design system D-54)', () => {
       'file.newJson',
       'file.newYaml',
       'file.newText',
-      'file.joinCsv',
+    ]);
+    expect(commandsIn(submenuOf(menu('menu.file').items, 'menu.file.import'))).toEqual([
       'file.importJsonTable',
+      'file.joinCsv',
+      'worksheet.addFromFile',
+      'data.addColumnsFromFile',
     ]);
     expect(commandsIn(submenuOf(menu('menu.file').items, 'menu.file.export'))).toEqual([
       'file.saveOptions',
@@ -130,7 +135,7 @@ describe('menus by what they act on (design system D-54)', () => {
       'sheet.exportXlsx',
       'sheet.exportJson',
       'sheet.exportJsonl',
-      'sheet.exportSheetText',
+      'sheet.exportSheet',
       'file.splitCsv',
     ]);
   });
@@ -229,6 +234,7 @@ describe('menus by what they act on (design system D-54)', () => {
       '▸ menu.view.zoom',
       '▸ menu.view.sheetFont',
       '▸ menu.view.gridLook',
+      '▸ menu.view.plainFile',
       '▸ menu.view.freeze',
       '▸ menu.view.hiddenLines',
       'view.wrap',
@@ -236,7 +242,6 @@ describe('menus by what they act on (design system D-54)', () => {
       '▸ menu.markdown',
       'view.preview',
       '▸ menu.view.bars',
-      'view.commentsPanel',
       'view.fullscreen',
     ]);
     const view = menu('menu.view').items;
@@ -260,18 +265,24 @@ describe('menus by what they act on (design system D-54)', () => {
       'sheet.openGroups',
     ]);
     expect(commandsIn(submenuOf(view, 'menu.view.gridLook'))).toEqual([
-      'view.headingRow',
       'view.bandedRows',
       'view.gridlines',
       'view.zeros',
       'view.highlightRow',
       'view.highlightCol',
       'view.typeColors',
+      'view.background',
+      'view.removeBackground',
+    ]);
+    expect(commandsIn(submenuOf(view, 'menu.view.plainFile'))).toEqual([
+      'view.headingRow',
+      'sheet.headerFilter',
+      'view.alignNumbers',
+      'view.alignDates',
+      'view.alignHeadings',
       'view.rowSpacing.narrow',
       'view.rowSpacing.regular',
       'view.rowSpacing.wide',
-      'view.background',
-      'view.removeBackground',
     ]);
     expect(commandsIn(submenuOf(view, 'menu.view.bars'))).toEqual([
       'view.toolbar',
@@ -312,7 +323,6 @@ describe('menus by what they act on (design system D-54)', () => {
       'sheet.insertColLeft',
       'sheet.insertColRight',
       'sheet.deleteCols',
-      'data.addColumnsFromFile',
       'sheet.autoFitCols',
     ]);
   });
@@ -347,6 +357,9 @@ describe('menus by what they act on (design system D-54)', () => {
       'format.alignTop',
       'format.alignMiddle',
       'format.alignBottom',
+      'format.textOverflow',
+      'format.textEllipsis',
+      'format.textWrap',
       'format.textLayout',
       'format.mergeCells',
       'format.unmergeCells',
@@ -416,8 +429,7 @@ describe('menus by what they act on (design system D-54)', () => {
       '▸ menu.sheet.moveSheet',
       'worksheet.hide',
       'worksheet.showHidden',
-      'worksheet.next',
-      'worksheet.prev',
+      '▸ menu.sheet.convertTo',
       'worksheet.toggleLock',
     ]);
     expect(commandsIn(submenuOf(menu('menu.sheet').items, 'menu.sheet.newSheet'))).toEqual([
@@ -427,7 +439,7 @@ describe('menus by what they act on (design system D-54)', () => {
       'worksheet.addJson',
       'worksheet.addYaml',
       'worksheet.addText',
-      'worksheet.addFromCsv',
+      'worksheet.addFromFile',
     ]);
   });
 

@@ -36,6 +36,7 @@ import { clearChildren, el } from './dom';
 import type { Grid } from './grid';
 import { oneAtATime, textButton } from './components/button';
 import { resultRow } from './components/result-row';
+import { listInParts } from './list-in-parts';
 
 /** The longest part of a value an entry shows before cutting off with "…". */
 const MAX_SHOWN_VALUE = 40;
@@ -457,10 +458,7 @@ export class ImportCheckPanel {
       .sort((a, b) => a.cell.row - b.cell.row || a.cell.col - b.cell.col)
       .slice(0, MAX_IMPORT_CHECK_CELLS);
     const total = failures.reduce((n, failure) => n + failure.count, 0);
-    clearChildren(this.list);
-    for (const { failure, cell } of entries) {
-      this.list.append(this.entry(failure, cell, sheet));
-    }
+    listInParts(this.list, entries, ({ failure, cell }) => this.entry(failure, cell, sheet));
     this.truncatedNote.hidden = total <= entries.length;
     this.truncatedNote.textContent =
       total > entries.length ? t('panel.checkImport.truncated', { n: entries.length }) : '';

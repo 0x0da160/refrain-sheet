@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: MIT
 /**
  * The explicit, confirmed lossy exports of a document: CSV and TSV (with encoding,
- * delimiter, quoting, line-ending and BOM choices), XLSX, JSON and JSONL; and the
- * text of one Markdown, JSON, YAML or text sheet as a file of its own. The
+ * delimiter, quoting, line-ending and BOM choices), XLSX, JSON and JSONL; and one
+ * sheet of a workbook as a file of its own. The
  * source document is never modified.
  */
+import type { DelimiterId } from '../../core/csv/byte-csv-parser';
+import { encodeText, findUnrepresentableChars, isUtf16 } from '../../core/csv/encoding';
 import { initCsvEngine } from '../../core/csv/engine';
 import type { LosslessDocument } from '../../core/csv/lossless-document';
 import { isCsv, isWorkbook } from '../../core/editor-document';
@@ -12,8 +14,10 @@ import type { RsfDocument } from '../../core/rsf/document';
 import type { Worksheet } from '../../core/workbook/worksheet';
 import {
   buildCsvExportBytes,
+  DEFAULT_CSV_EXPORT_OPTIONS,
   newCsvExportScan,
   scanCsvExportRow,
+  type CsvExportOptions,
   type CsvExportScan,
 } from '../../core/interchange/csv-export';
 import { forEachIndexSliced, type SliceOptions } from '../../core/scheduler';
@@ -21,6 +25,9 @@ import { KEEP_SAVE_OPTIONS, type NcrCellReport } from '../../core/csv/serializer
 import { buildXlsxExport, exportWorkbook, type XlsxExport } from '../../core/interchange/xlsx/export';
 import { buildJsonExport } from '../../core/interchange/json-export';
 import { buildJsonlExport, jsonlToJson, jsonToJsonl } from '../../core/interchange/jsonl-export';
+import { usedRows } from '../../core/interchange/convert';
+import { textFileBaseName, type TextFileKind } from '../../core/interchange/text-file';
+import { extensionOf, type SheetFileForm } from '../../core/workbook/sheet/file-form';
 import { tableFileBaseName, workbookFileBaseName } from '../../core/interchange/open-kind';
 import type { Tab } from '../state';
 import { currentTable } from '../state/after-save';
@@ -35,13 +42,10 @@ import { exportLossReport } from './xlsx-report';
 
 import type { FileIoCommands } from './file-io';
 
-/** A text sheet's file extension and save-picker kind, by sheet kind. */
-const TEXT_SHEET_FILES: Partial<Record<string, { ext: string; kind: SavePickerKind }>> = {
-  markdown: { ext: 'md', kind: 'markdown' },
-  json: { ext: 'json', kind: 'json' },
-  yaml: { ext: 'yaml', kind: 'yaml' },
-  text: { ext: 'txt', kind: 'text' },
-};
+const SHEET_EXPORTED = ['notify.exportedSheetText', 'notify.exportedSheetTextDownload'] as const;
+
+/** A sheet's name as that of a file, without the extension it may have been given. */
+const baseOf = (name: string): string => textFileBaseName(tableFileBaseName(name));
 
 /** A CSV tab as a file of one worksheet; null when `slices` ended it early. */
 async function exportTable(
@@ -81,6 +85,8 @@ interface TableNow {
 interface ExportTable {
   /** The exported file's name, without its extension. */
   base: string;
+  /** Whether the empty rows and columns after its content are left out. */
+  isTrimmed?: boolean;
   /** The table as the tab holds it when asked, after a save too. Null once it is gone from there. */
   now: () => TableNow | null;
 }
@@ -91,6 +97,18 @@ const tableNow = (
 ): TableNow => ({ rowCount, columnCount, getValue });
 
 const isLarge = ({ rowCount, columnCount }: TableNow): boolean => rowCount * columnCount > LARGE_OP_CELLS;
+
+/** The values of one worksheet, as shown. */
+function sheetTable(tab: Tab, doc: RsfDocument, sheet: Worksheet): ExportTable {
+  const base = workbookFileBaseName(tab.name);
+  return {
+    base: doc.sheetCount > 1 ? `${base}-${sheet.name}` : base,
+    now: () => {
+      const isThere = tab.doc === doc && doc.sheetById(sheet.id) !== null;
+      return isThere ? tableNow(sheet, (row, col) => doc.getSheetDisplayValue(sheet.id, row, col)) : null;
+    },
+  };
+}
 
 export class FileExporting {
   constructor(private readonly core: FileIoCommands) {}
@@ -123,11 +141,21 @@ export class FileExporting {
       format === 'tsv'
         ? await this.core.ui.chooseExportTsv(tab.name)
         : await this.core.ui.chooseExportCsv(tab.name, delimiter);
+    return !!options && this.writeSeparated(tab, table, format, { ...options, documentDelimiter: delimiter });
+  }
+
+  /** Write `table` as a CSV or TSV file, asking first when its characters do not all fit the encoding. */
+  private async writeSeparated(
+    tab: Tab,
+    table: ExportTable,
+    format: 'csv' | 'tsv',
+    options: CsvExportOptions & { documentDelimiter: DelimiterId; extension?: string },
+  ): Promise<boolean> {
     const chosen = table.now();
-    if (!options || !chosen) {
+    if (!chosen) {
       return false;
     }
-    const name = `${table.base}.${format}`;
+    const name = `${table.base}.${options.extension ?? format}`;
     const label = t('loading.exporting', { name });
     const large = isLarge(chosen);
     const scanValues = (allowNcr: boolean): Promise<CsvExportScan | null> =>
@@ -154,9 +182,9 @@ export class FileExporting {
       }
       ncrReports = scan.ncrReplacements;
     }
-    const rows = scan.rows;
+    const rows = table.isTrimmed ? usedRows(scan.rows) : scan.rows;
     const bytes = await withBusyIfLarge(large, this.core.ui, label, () =>
-      buildCsvExportBytes(rows, delimiter, options),
+      buildCsvExportBytes(rows, options.documentDelimiter, options),
     );
     if (!(await this.saveExport(name, bytes, format, ['notify.exportedCsv', 'notify.exportedCsvDownload']))) {
       return false;
@@ -275,13 +303,7 @@ export class FileExporting {
       build = () =>
         from === format ? file.bytes : from === 'json' ? jsonToJsonl(file.bytes) : jsonlToJson(file.bytes);
     } else {
-      const rows = await this.readRows(
-        tab,
-        table,
-        label,
-        (): string[][] => [],
-        (all, _row, values) => all.push(values),
-      );
+      const rows = await this.readAllRows(tab, table, label);
       if (!rows) {
         return false;
       }
@@ -330,28 +352,83 @@ export class FileExporting {
     );
   }
 
+  private readAllRows(tab: Tab, table: ExportTable, label: string): Promise<string[][] | null> {
+    return this.readRows(
+      tab,
+      table,
+      label,
+      (): string[][] => [],
+      (all, _row, values) => all.push(values),
+    );
+  }
+
+  /** The values of the table in front as shown, for Sheet > Convert; null when it is not one, or is gone. */
+  async readActiveTable(tab: Tab): Promise<string[][] | null> {
+    const { doc } = tab;
+    const table = isWorkbook(doc) ? sheetTable(tab, doc, doc.activeSheet) : await this.chooseTable(tab);
+    return table && this.readAllRows(tab, table, t('loading.exporting', { name: tab.name }));
+  }
+
   /**
-   * The active Markdown, JSON, YAML or text sheet's text as a file of its
-   * own (`<sheet name>.md` / `.json` / `.yaml` / `.txt`), UTF-8 without a
-   * BOM, exactly as the sheet holds it. Nothing is lost, so there is no
-   * confirmation; the picker opens straight from the menu click.
+   * The active sheet as a file of its own, named after it, whatever the other
+   * sheets of the workbook are: in the format it was taken from
+   * (`Worksheet.file`), with the same encoding, line endings and delimiter.
+   * A text sheet made here is UTF-8 without a BOM, exactly as the sheet holds
+   * it; a sheet of cells made here asks how to write its CSV file. The
+   * workbook is not changed, and stays the file that is open.
    */
-  async exportSheetText(tab: Tab): Promise<boolean> {
-    if (!isWorkbook(tab.doc)) {
+  async exportSheet(tab: Tab): Promise<boolean> {
+    const { doc } = tab;
+    if (!isWorkbook(doc)) {
       return false;
     }
-    const sheet = tab.doc.activeSheet;
-    const file = TEXT_SHEET_FILES[sheet.kind];
-    if (!file) {
-      return false;
+    const sheet = doc.activeSheet;
+    const form = sheet.file;
+    if (sheet.kind !== 'grid') {
+      return this.exportTextSheet(sheet, form?.format === sheet.kind ? form : undefined);
     }
-    const base = sheet.name.replace(/\.(md|markdown|json|ya?ml|txt)$/i, '');
-    const name = `${base}.${file.ext}`;
-    const bytes = new TextEncoder().encode(sheet.getValue(0, 0));
-    return this.saveExport(name, bytes, file.kind, [
-      'notify.exportedSheetText',
-      'notify.exportedSheetTextDownload',
-    ]);
+    const table: ExportTable = { ...sheetTable(tab, doc, sheet), base: baseOf(sheet.name), isTrimmed: true };
+    if (form?.format === 'json' || form?.format === 'jsonl') {
+      const name = `${table.base}.${extensionOf(form)}`;
+      const rows = await this.readAllRows(tab, table, t('loading.exporting', { name }));
+      if (!rows) {
+        return false;
+      }
+      const used = usedRows(rows);
+      const bytes = form.format === 'json' ? buildJsonExport(used) : buildJsonlExport(used).bytes;
+      return this.saveExport(name, bytes, form.format, SHEET_EXPORTED);
+    }
+    const documentDelimiter = form?.format === 'tsv' ? '\t' : ',';
+    if (form?.format === 'csv' || form?.format === 'tsv') {
+      return this.writeSeparated(tab, table, form.format, {
+        ...DEFAULT_CSV_EXPORT_OPTIONS,
+        encoding: form.encoding,
+        bom: form.bom,
+        lineEnding: form.lineEnding,
+        delimiter: form.delimiter ?? 'keep',
+        documentDelimiter,
+        extension: extensionOf(form),
+      });
+    }
+    const options = await this.core.ui.chooseExportCsv(sheet.name, documentDelimiter);
+    return !!options && this.writeSeparated(tab, table, 'csv', { ...options, documentDelimiter });
+  }
+
+  private exportTextSheet(sheet: Worksheet, form: SheetFileForm | undefined): Promise<boolean> {
+    const kind = sheet.kind as TextFileKind;
+    const held = sheet.getValue(0, 0);
+    const eol = form && { lf: '\n', crlf: '\r\n', cr: '\r' }[form.lineEnding];
+    const text = eol === undefined ? held : held.replace(/\r\n|\r|\n/g, eol);
+    const encoding = form?.encoding ?? 'utf-8';
+    const bom = isUtf16(encoding) || (form?.bom === true && encoding === 'utf-8') ? '\ufeff' : '';
+    // What the file's own encoding has no character for is written as UTF-8 rather than lost.
+    const isHeld = encoding === 'utf-8' || findUnrepresentableChars(text, encoding).length === 0;
+    const bytes = encodeText(bom + text, isHeld ? encoding : 'utf-8');
+    if (!isHeld) {
+      this.core.ui.notify(t('notify.sheetAsUtf8', { encoding: t(`encoding.${encoding}`) }), 'warn');
+    }
+    const extension = extensionOf(form ?? { format: kind, encoding: 'utf-8', bom: false, lineEnding: 'lf' });
+    return this.saveExport(`${baseOf(sheet.name)}.${extension}`, bytes, kind, SHEET_EXPORTED);
   }
 
   /**
@@ -376,14 +453,7 @@ export class FileExporting {
     if (!sheet) {
       return null;
     }
-    const base = workbookFileBaseName(tab.name);
-    return {
-      base: doc.sheetCount > 1 ? `${base}-${sheet.name}` : base,
-      now: () => {
-        const isThere = tab.doc === doc && doc.sheetById(sheet.id) !== null;
-        return isThere ? tableNow(sheet, (row, col) => doc.getSheetDisplayValue(sheet.id, row, col)) : null;
-      },
-    };
+    return sheetTable(tab, doc, sheet);
   }
 
   /**

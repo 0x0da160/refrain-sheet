@@ -341,6 +341,10 @@ describe('dialog/popover drag-to-move and drag-to-resize', () => {
       grip.dispatchEvent(pointerEvent('pointerup', { clientX: -1000, clientY: 400 }));
       expect(panel.style.width).toBe('840px'); // innerWidth (1000) - the 160px margin
 
+      // A double click on the edge gives the panel its usual width again.
+      grip.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+      expect(panel.style.width).toBe('380px');
+
       panel.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
       await promise;
     });

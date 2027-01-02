@@ -144,12 +144,12 @@ describe('menus by what they act on (design system D-54)', () => {
     expect(commandsIn(submenuOf(menu('menu.file').items, 'menu.file.document'))).toEqual([
       'file.reopen',
       'file.reopenAs',
+      'file.writtenFormat',
       'sheet.convert',
       'file.toggleProtect',
       'file.encrypt',
       'sheet.timezone',
       'sheet.displayLanguage',
-      'file.compareSaved',
       'sheet.versionHistory',
       'sheet.clearVersionHistory',
       'file.setPrintArea',
@@ -226,7 +226,11 @@ describe('menus by what they act on (design system D-54)', () => {
       'search.goToCell',
       'search.goToLine',
     ]);
-    expect(commandsIn(submenuOf(edit, 'menu.edit.revert'))).toEqual(['edit.revertCell', 'edit.revertAll']);
+    expect(commandsIn(submenuOf(edit, 'menu.edit.revert'))).toEqual([
+      'file.compareSaved',
+      'edit.revertCell',
+      'edit.revertAll',
+    ]);
   });
 
   it('View holds how the document looks now, and one Preview for Markdown, JSON and YAML', () => {

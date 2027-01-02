@@ -372,7 +372,7 @@ describe('StatusBar items, zoom, full screen and protection', () => {
     expect(chip.dataset.tooltip).toContain(t('status.format.change'));
     expect(chip.dataset.tooltip).not.toContain('Delimiter');
     chip.click();
-    expect(run).toHaveBeenCalledExactlyOnceWith('file.saveOptions');
+    expect(run).toHaveBeenCalledExactlyOnceWith('file.writtenFormat');
     run.mockClear();
     expect(documentGroup.querySelector('.warn')?.textContent).toBe(t('status.undecodable'));
     expect(statusBar.element.querySelector('.status-unsaved')).toBeNull();
@@ -394,14 +394,14 @@ describe('StatusBar items, zoom, full screen and protection', () => {
     expect(run).toHaveBeenLastCalledWith('file.compareSaved');
   });
 
-  it('opens Save with Options from the CSV format chip', async () => {
+  it('opens Encoding & Line Endings from the CSV format chip', async () => {
     const { commands, statusBar } = withCommands();
     const run = vi.spyOn(commands, 'run');
     const chip = statusBar.element.querySelector<HTMLButtonElement>('button.status-format')!;
     expect(chip.classList.contains('status-chip')).toBe(true);
     expect(chip.dataset.tooltip).toContain('Delimiter: Comma');
     chip.click();
-    expect(run).toHaveBeenCalledWith('file.saveOptions');
+    expect(run).toHaveBeenCalledWith('file.writtenFormat');
 
     // So do the lines under Details, where a narrow window has them; the delimiter is not chosen there.
     const lines = (): HTMLButtonElement[] => {

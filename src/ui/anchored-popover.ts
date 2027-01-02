@@ -11,7 +11,8 @@
  * shortcut or Search Actions finds none, and {@link popoverPlacement} opens the
  * same popover under the active cell instead (design system D-53).
  *
- * Closes on Escape, a pointer press outside it, a scroll outside it (unless it
+ * Closes on Escape, a pointer press outside it (one on the button that opened it
+ * does no more than that), a scroll outside it (unless it
  * {@link openAnchoredPopover stays}), or a window resize. Window blur does not close it, so the browser's own color
  * chooser can be used from inside it.
  */
@@ -20,6 +21,7 @@ import { isComposingKey } from './ime';
 import { easeHeightChanges } from './height-motion';
 import { playOpening } from './opening-motion';
 import { keepInViewport, positionPopup, type PopupPlacement } from './popup';
+import { closesOnly } from './press-again';
 
 /** How long a recorded invoker stays valid for the command it started. */
 const INVOKER_TTL_MS = 1000;
@@ -99,6 +101,8 @@ export function openAnchoredPopover(options: {
   placement: PopupPlacement;
   label: string;
   className?: string;
+  /** How to find the button that opened it when that is drawn again meanwhile (see `press-again.ts`). */
+  opener?: string;
   /** A small window (the default), or a plain list of choices, like a menu. */
   surface?: 'card' | 'list';
   /** Where to put it: inside a modal dialog it must join the dialog's layer. Default: the page body. */
@@ -153,6 +157,10 @@ export function openAnchoredPopover(options: {
       const target = event.target as Node | null;
       if (!target || !root.contains(target)) {
         close();
+        if (event.type === 'pointerdown') {
+          const { placement, opener } = options;
+          closesOnly(event, opener, placement.kind === 'below' ? placement.anchor : undefined);
+        }
       }
     };
     on(document, 'pointerdown', outside);

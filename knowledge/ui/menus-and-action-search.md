@@ -49,6 +49,16 @@ list and the right-click menus all do this through `allUnavailable`
 (`src/ui/menu-availability.ts`); `tests/ui/menu-availability.test.ts`
 holds it.
 
+A button that opens a popover, a menu or a panel closes it when it is pressed
+again (`src/ui/press-again.ts`): the press that closes it by being outside must
+not open it once more.
+
+**What has nothing to act on is off.** A text sheet has no cells, so the
+commands for rows, columns, gridlines, names, pivot tables, SQL and Recalculate
+are off in a file that holds only text, and say why
+(`src/app/commands/catalog/needs-cells.ts`, D-121). Sheet folders are off in an
+XLSX file, which has no place for them.
+
 ## Right-click menus
 
 Each right-click menu starts with what is done to the thing under the
@@ -70,6 +80,13 @@ pointer (`src/ui/grid/context-menu-items.ts`, `src/ui/tab-bar.ts`):
 - **A file tab** gets Save and Save with Options (with their shortcuts)
   first, then moving the tab, then Close File. Right-clicking a tab makes
   it the active one, so Save saves the file the menu was opened on.
+- **A text, JSON, YAML or Markdown sheet** gets the clipboard and Select All,
+  then Find and Select All Matches, then what its kind offers (bold,
+  italic, code and links in Markdown; Toggle Comment and Format Document
+  elsewhere), then the line tools and Clean Up Values as submenus
+  (`src/ui/shell/text-sheets.ts`, D-121). Only what can run now is listed
+  after the clipboard. Shift+right-click, and a finger held down, leave the
+  browser its own menu, which has its spelling suggestions.
 
 Right-clicking a header outside the selection selects that column or row
 first, as a cell does; inside the selection the selection stays. The
@@ -144,6 +161,7 @@ a `listbox` in `document.body`, so the arrow keys move a highlight
   the recent actions, then every menu under its own name; a submenu is a
   page of its own with Back. The search there uses the same index, order
   and 20-result limit, and a greyed result shows its reason the same way.
+  The list ends above the action bar, and the same button closes it again.
   Help > Search Actions… and Alt+/ open that list with the keyboard in the
   search. Format and Insert on the action bar open the list at that menu.
   See [mobile-and-touch.md](mobile-and-touch.md).

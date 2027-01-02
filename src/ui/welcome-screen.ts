@@ -3,12 +3,13 @@ import { isCommandAvailable, isMinimalEdition } from '../app/edition';
 import { BookOpen, Cloud, FolderOpen, GitCompare, Settings, ShieldCheck, type IconNode } from 'lucide';
 import type { CommandId, Commands } from '../app/commands';
 import type { RecentFileChoice } from '../app/ports/ui-port';
-import { formatShortDateTime, t } from '../app/i18n';
+import { t } from '../app/i18n';
 import { APP_VERSION_DISPLAY } from '../app/version';
 import { createAppLogotype } from './app-icon';
 import { el, clearChildren } from './dom';
 import { barButton, linkButton, oneAtATime } from './components/button';
 import { choiceButton } from './components/choice';
+import { lastUsed } from './dialogs/recent-list';
 import { fileIcon, KIND_ICONS } from './kind-icons';
 import { tooltipAttrs } from './tooltip';
 import { VERSION_COMMAND, versionItem } from './version-item';
@@ -284,7 +285,7 @@ export class WelcomeScreen {
     entries = entries.slice().sort((a, b) => b.openedAt - a.openedAt);
     const list = el('ul', { className: 'choice-list welcome-recent-list' });
     for (const entry of entries.slice(0, RECENT_SHOWN)) {
-      const when = formatShortDateTime(entry.openedAt);
+      const when = lastUsed(entry.openedAt);
       const button = choiceButton({
         name: entry.name,
         note: entry.where === 'drive' ? `${t('dialog.recentFiles.drive')} · ${when}` : when,

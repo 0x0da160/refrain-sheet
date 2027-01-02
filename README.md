@@ -117,8 +117,8 @@ Notes**, and **Help > About Refrain Sheet** shows the version you are running.
 - **Many lines at once.** Several cursors, rectangular selection, and commands
   that move, duplicate, sort, number, and indent lines or remove repeated ones.
 - **Checks.** Invisible characters and mixed line endings can be shown, JSON and
-  YAML syntax errors are marked on their lines, and **File > This File > Compare
-  with Saved File** shows what you changed since the last save.
+  YAML syntax errors are marked on their lines, and **Edit > Unsaved Changes >
+  Compare with Saved File** shows what you changed since the last save.
 - **Markdown as it looks.** Edit, find, and replace in the formatted view, with
   display themes and a line spacing and text width of your own.
 - **JSON as a table.** A `.jsonl` or `.ndjson` file opens with one row for each

@@ -525,6 +525,7 @@ function buildSidePanelDock(panel: HTMLElement): {
     const rect = placementButton.getBoundingClientRect();
     placementButton.setAttribute('aria-expanded', 'true');
     ContextMenu.open(entries, rect.left, rect.bottom, {
+      opener: placementButton,
       onClose: () => placementButton.setAttribute('aria-expanded', 'false'),
     });
   });

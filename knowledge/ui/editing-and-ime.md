@@ -85,6 +85,9 @@ Nothing about protection is a modal dialog any more:
   that needs the file converted to RSF, Reopen as) asks the same way through
   `NotifyPort.requestEditing`; the next Enter makes it. A newer refusal
   replaces an older one.
+- **A text, JSON, YAML or Markdown sheet** asks as soon as typing, a paste or a
+  cut begins (`src/ui/shell/text-sheets.ts`), and Enter or Start Editing puts
+  in the character that was typed. Moving, selecting and copying do not ask.
 - **Restoring a version and Clear Version History** cannot be chosen while the
   file is protected, since neither can be undone
   (see [version-history-and-snapshots.md](../domains/version-history-and-snapshots.md)).
@@ -208,7 +211,7 @@ text editing F4 does nothing (File > New has no shortcut).
   content ("Formula: =C2*D2", "Comment: …", one line each when a cell has
   both), and in Formula Help's second section, "Formula cells in the sheet",
   which also covers an error's bold red code. No legend stays on screen.
-- Right-click a cell for **Revert Cell to Original**; **Edit > Discard Edits >
+- Right-click a cell for **Revert Cell to Original**; **Edit > Unsaved Changes >
   Discard All Edits** discards every edit in the document as one undoable step.
 - The active cell's row is highlighted while a single cell is selected;
   a multi-cell range shows no row highlight, since the range fill already

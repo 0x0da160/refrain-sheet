@@ -33,6 +33,7 @@ import {
   setRowSpacing,
 } from '../../table-view';
 import { getToolbarShown, setToolbarShown } from '../../prefs/toolbar';
+import { inFileWithCells, onCells } from './needs-cells';
 import { hasTab, linesOf, sceneOf, withTab, type CommandContext, type CommandSpec } from './types';
 
 /** What a `.xlsx` file says itself about its look, or has nothing of: it shows as it is in that file. */
@@ -171,8 +172,10 @@ export const VIEW_COMMANDS = {
         : t(sceneOf(ctx.tab) === 'text' ? 'menu.markdown.textViewTooltip' : 'invisibles.onlyTextTooltip'),
     ...preference(() => setInvisiblesShown(!getInvisiblesShown())),
   },
-  'view.stickyFirstRow': { run: ({ state }) => state.setStickyFirstRow(!state.stickyFirstRowShown) },
-  'view.stickyFirstColumn': { run: ({ state }) => state.setStickyFirstColumn(!state.stickyFirstColumnShown) },
+  'view.stickyFirstRow': onCells({ run: ({ state }) => state.setStickyFirstRow(!state.stickyFirstRowShown) }),
+  'view.stickyFirstColumn': onCells({
+    run: ({ state }) => state.setStickyFirstColumn(!state.stickyFirstColumnShown),
+  }),
   // Freezing at A1 would freeze nothing; once frozen, the toggle always clears.
   'view.freezeAtSelection': withTab(
     ({ state }, tab) => {
@@ -187,13 +190,13 @@ export const VIEW_COMMANDS = {
       tab.freeze !== null ||
       (tab.selection !== null && (state.sortSlot(tab, tab.selection.row) > 0 || tab.selection.col > 0)),
   ),
-  'view.commentsPanel': {
+  'view.commentsPanel': inFileWithCells({
     run: (ctx) => {
       // Opens only: a side panel closes from its header × alone, never from
       // a menu command run a second time.
       ctx.commands.panelActions?.openComments();
     },
-  },
+  }),
   // False where the page may not go full screen (e.g. an iframe without
   // permission, or iPhone Safari).
   'view.fullscreen': { enabled: (ctx) => ctx.dom.fullscreenEnabled === true, run: toggleFullscreen },
@@ -224,10 +227,10 @@ export const VIEW_COMMANDS = {
   },
   'view.customizeStatusBar': { run: (ctx) => ctx.commands.panelActions?.customizeStatusBar() },
   'view.sheetTabsVertical': preference(() => setSheetTabsVertical(!getSheetTabsVertical())),
-  'view.bandedRows': gridLook('bands'),
-  'view.gridlines': gridLook('gridlines'),
-  'view.highlightRow': gridLook('rowHighlight'),
-  'view.highlightCol': gridLook('colHighlight'),
+  'view.bandedRows': onCells(gridLook('bands')),
+  'view.gridlines': onCells(gridLook('gridlines')),
+  'view.highlightRow': onCells(gridLook('rowHighlight')),
+  'view.highlightCol': onCells(gridLook('colHighlight')),
   'view.alignNumbers': alignRight('numbers'),
   'view.alignDates': alignRight('dates'),
   'view.alignHeadings': alignRight('headings'),

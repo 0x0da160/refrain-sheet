@@ -52,6 +52,37 @@ really is internal, rather than inventing an entry to satisfy it.
 
 ## [Unreleased]
 
+### Added
+
+- Set the encoding, BOM and line endings of a CSV or text file with **Apply** and go on working: **File > This File > Encoding & Line Endings…**, or the format in the status bar. The file is written that way at the next save. **Save with Options…** stays under **File > Export**.
+  - ja: CSVやテキストファイルの文字コード・BOM・改行コードを、**「適用」** で決めて、保存せずに作業を続けられるようにしました。**「ファイル > このファイル > 文字コードと改行コード…」** か、ステータスバーの形式の表示から開けます。次に保存したときに、その形式で書き込みます。**「オプションを指定して保存…」** は **「ファイル > 書き出し」** に残しています。
+- Right-clicking a text, JSON, YAML or Markdown sheet opens a menu with cut, copy, paste, find and what applies to that text. Shift+right-click opens the browser's own menu.
+  - ja: テキスト・JSON・YAML・Markdownのシートを右クリックすると、切り取り・コピー・貼り付け・検索と、その文章で使える操作のメニューが開くようにしました。Shiftを押しながら右クリックすると、ブラウザのメニューが開きます。
+- **Settings > Files** lists the recent files. There and in **Open Recent…**, one file can be taken out of the list, after a question.
+  - ja: **「設定 > ファイル」** でも、最近使ったファイルの一覧を確認できるようにしました。ここでも **「最近使ったファイル…」** でも、確認のうえで1件ずつ一覧から消せます。
+
+### Changed
+
+- Turning JSON or YAML into a table is one button on its toolbar, **To Table…**, instead of a line above the text.
+  - ja: JSONやYAMLを表に変換する操作は、本文の上の行をやめて、ツールバーの **「表に変換…」** にまとめました。
+- Typing in a protected text, JSON, YAML or Markdown file asks whether to start editing, as a cell does.
+  - ja: 保護されているテキスト・JSON・YAML・Markdownのファイルで文字を打つと、セルと同じように、編集を始めるかどうかを確かめるようにしました。
+- Commands that do nothing in a text file, such as **Recalculate** and **Gridlines**, are off there and say why. Sheet folders are off in an XLSX workbook, which cannot hold them.
+  - ja: **「再計算」** や **「目盛り線」** など、テキストファイルでは効かない操作を、理由を示して選べないようにしました。XLSXには保存できないシートフォルダも、XLSXのブックでは選べません。
+- **Compare with Saved File** is in **Edit > Unsaved Changes**, with the commands that take edits back.
+  - ja: **「保存済みのファイルと比較」** を、編集を元に戻す操作と同じ **「編集 > 未保存の変更」** に移しました。
+- The recent files say that the date is when each was last opened or saved.
+  - ja: 最近使ったファイルの日時が、最後に開くか保存したときのものだとわかるようにしました。
+
+### Fixed
+
+- On an iPhone or iPad, RSF files can be chosen in the file chooser, and files opened from the device are in the recent files. The browser there cannot open them again by itself, so picking one opens the file chooser.
+  - ja: iPhoneとiPadで、RSFファイルをファイルの選択画面で選べるようにし、端末から開いたファイルも最近使ったファイルに表示するようにしました。ブラウザの制限で自動では開き直せないため、一覧で選ぶとファイルの選択画面が開きます。
+- A button that opens a popover, a menu or a panel closes it when pressed again. On a phone, All Actions no longer covers the bar at the bottom.
+  - ja: ポップアップ・メニュー・パネルを開くボタンをもう一度押すと、閉じるようにしました。スマートフォンの **「すべての操作」** の一覧が、下のバーを覆うこともなくなりました。
+- On an iPhone, opening a dialog no longer shows a tooltip that nobody asked for, and the file tabs of the installed app are no longer blurred by the system.
+  - ja: iPhoneでダイアログを開いたときに、不要なツールチップが出ないようにしました。ホーム画面に追加したアプリで、上部のファイルタブがぼやけて見える問題にも対応しました。
+
 ## [0.17.1] - 2027-01-02
 
 ### Added

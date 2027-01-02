@@ -984,7 +984,8 @@ groups (design system D-55), left to right:
 - **The file:** its format, **Check** (File > Check File…), warnings,
   the filter and sort. A CSV
   file's encoding, delimiter and line endings are one chip ("UTF-8 · Comma
-  · CRLF") that opens File > Save with Options…, and so are a text file's
+  · CRLF") that opens File > This File > Encoding & Line Endings…, whose Apply sets
+  them for the next save and lets the work go on, and so are a text file's
   encoding and line endings ("UTF-8 · LF"). Where the bar has no room for
   the chip, the same lines under Details open it. How a text is indented is
   a chip too ("Spaces: 4"), which opens Edit > Lines > Indentation….

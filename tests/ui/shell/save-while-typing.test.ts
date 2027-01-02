@@ -248,6 +248,7 @@ it('takes the text as shown when Save is pressed while it is being converted', a
 
 it('is taken by every command that writes, checks or prints the file', () => {
   expect(COMMAND_IDS.filter((id) => commandSpec(id).takesTyping).sort()).toEqual([
+    'convert.table',
     'convert.toCsv',
     'convert.toJson',
     'convert.toJsonl',

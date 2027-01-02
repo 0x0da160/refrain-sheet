@@ -88,6 +88,7 @@ function openViewOptions(button: HTMLElement, commands: StatusBarCommands, check
     placement: { kind: 'below', rect: rectOf(button) },
     label: t('viewOptions.title'),
     className: 'view-options',
+    opener: '.status-view-options',
     staysOnScroll: true,
     build: (root) => {
       const hasHeadingRow = commands.isEnabled('view.headingRow');

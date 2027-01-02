@@ -46,6 +46,9 @@ export type BordersDialogResult =
  * selection's font family and size in points, each null to go back to the
  * sheet's own.
  */
+/** What the records of a JSON or YAML text open as. */
+export type TableChoice = 'here' | 'sheet' | 'csv' | 'tsv' | 'jsonl';
+
 export interface FontDialogResult {
   fontFamily: string | null;
   fontSize: number | null;
@@ -161,4 +164,10 @@ export interface FormatDialogsPort {
    * cell, `place`, in a small list where what cannot be done is greyed. Null: closed.
    */
   chooseMarkdownTableEdit(place: MarkdownTablePlace): Promise<MarkdownTableEdit | null>;
+  /**
+   * Sheet > Convert > To Table…: as what to open the records of a JSON or YAML
+   * text, in a small list; `here` (offered when `canEditHere`) edits them as a
+   * table in the same file. Null: closed.
+   */
+  chooseTableFormat(canEditHere: boolean): Promise<TableChoice | null>;
 }

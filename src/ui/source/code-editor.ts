@@ -627,6 +627,20 @@ export class CodeEditor implements SourceSurface {
 
   // ----- Cut, Copy and Paste from the toolbar and the menus -----
 
+  selectAll(): void {
+    this.focus();
+    this.view.dispatch({ selection: { anchor: 0, head: this.view.state.doc.length } });
+  }
+
+  /** Puts the caret at a point on the screen, as a right-click does, unless what is selected is there. */
+  placeCaret(x: number, y: number): void {
+    const at = this.view.posAtCoords({ x, y });
+    const { ranges } = this.view.state.selection;
+    if (at !== null && !ranges.some(({ from, to, empty }) => !empty && from <= at && at <= to)) {
+      this.view.dispatch({ selection: { anchor: at } });
+    }
+  }
+
   /** What is selected at each cursor, one line break between two. */
   get selectedText(): string {
     const { state } = this.view;

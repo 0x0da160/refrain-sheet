@@ -61,6 +61,28 @@ body {
     env(safe-area-inset-left, 0px);
 }
 
+/* iOS 26 and later blur and darken the top of an installed app, where the file
+   tabs are, unless something fixed there has a plain color. This bar has the
+   tabs' color, which it does not paint itself (D-121). */
+.top-edge {
+  display: none;
+}
+
+@supports (-webkit-touch-callout: none) {
+  @media (display-mode: standalone) {
+    .top-edge {
+      position: fixed;
+      inset: 0 0 auto;
+      z-index: var(--z-modal);
+      display: block;
+      height: 12px;
+      background-color: var(--bg-shell);
+      background-clip: text;
+      pointer-events: none;
+    }
+  }
+}
+
 /* While an on-screen keyboard is open, the app fits the visible area rather
    than the full viewport, so the top of the app stays on screen when iOS
    Safari pushes the page up. `installKeyboardViewportFix` (src/ui/popup.ts)

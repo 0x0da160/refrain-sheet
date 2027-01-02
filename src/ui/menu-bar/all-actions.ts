@@ -9,6 +9,10 @@
  * its parent, which a finger could not choose from. Running an action
  * closes the list first.
  *
+ * The bottom action bar stays in reach under the list: a modal dialog covers
+ * the page's own, so it has one of its own in the same place ({@link AllActions.bar}).
+ * The icon the list was opened from closes it again (D-121).
+ *
  * A native modal `<dialog>`: it keeps the keyboard inside and turns Escape
  * into Back, and into closing on the first page.
  */
@@ -24,6 +28,7 @@ import { menuItemsUnavailable } from '../menu-availability';
 import { playOpening } from '../opening-motion';
 import { matchedLabel } from '../search-text';
 import { actionEntries, entryLabel, entryPlace, searchActions, type ActionEntry } from './action-index';
+import type { ActionBar } from './action-bar';
 import { offeredItems } from './menu-items';
 import type { MenuDef, MenuItemDef } from './menu-model';
 import { barButton, iconButton, partButton } from '../components/button';
@@ -64,6 +69,9 @@ export class AllActions {
   private searchRow: HTMLElement | null = null;
   private input: HTMLInputElement | null = null;
   private pages: Page[] = [];
+  private from: string | null = null;
+  /** The action bar shown under the list. */
+  bar: ActionBar | null = null;
   private restoreFocus: HTMLElement | null = null;
 
   constructor(
@@ -78,7 +86,13 @@ export class AllActions {
     return this.dialog !== null;
   }
 
+  /** The menu it was opened on (`all` for the first page), or null when it is closed. */
+  get openedOn(): string | null {
+    return this.dialog ? this.from : null;
+  }
+
   open(options: AllActionsOpenOptions = {}): void {
+    this.from = options.menu ?? 'all';
     if (!this.dialog) {
       this.restoreFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
       this.build();
@@ -89,6 +103,7 @@ export class AllActions {
       ? [first, { title: labelOf(menu.labelKey), items: menu.items, menu: menu.labelKey }]
       : [first];
     if (this.input) this.input.value = '';
+    this.bar?.render();
     this.render('none');
     if (options.search && this.input) {
       this.input.focus();
@@ -141,6 +156,7 @@ export class AllActions {
         el('div', { className: 'all-actions-header' }, [this.back, this.title, close]),
         this.searchRow,
         this.body,
+        ...(this.bar ? [this.bar.element] : []),
       ],
     );
     // Escape goes back a page, and closes the list only from the first one.

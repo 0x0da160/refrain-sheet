@@ -98,6 +98,8 @@ export class Commands {
     /** Write the selection to the system clipboard as a text table (Markdown or Backlog notation). */
     copyAsTable: (format: TableCopyFormat) => Promise<void>;
     paste: () => Promise<void>;
+    /** Select the whole text of a Markdown, JSON, YAML or text sheet. */
+    selectText?: () => void;
     /** Paste only the copied cells' calculated values (no formulas, no formatting). */
     pasteValues: () => Promise<void>;
     /** Paste only the copied cells' formatting (values untouched). */

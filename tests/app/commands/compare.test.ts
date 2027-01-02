@@ -169,7 +169,7 @@ describe('Data > Compare Two Files…', () => {
   });
 });
 
-describe('File > This File > Compare with Saved File', () => {
+describe('Edit > Unsaved Changes > Compare with Saved File', () => {
   it('sets an edited text file beside what was last saved, and needs a change', async () => {
     const { state, commands, names } = setup();
     await commands.openDroppedFiles([dropped('notes.md', 'one\r\ntwo\nthree\n')], [null]);

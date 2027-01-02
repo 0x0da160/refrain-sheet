@@ -6,6 +6,7 @@
  */
 import { t } from '../../app/i18n';
 import { withNote } from '../../app/list-text';
+import type { Tab } from '../../app/state';
 import type { LosslessDocument } from '../../core/csv/lossless-document';
 import type { TextFileFormat } from '../../core/interchange/text-file';
 import type { CaretPosition } from '../../core/text-editing';
@@ -50,22 +51,44 @@ export interface WrittenFormat {
   encoding: LosslessDocument['encoding'];
   bom: boolean;
   lineEnding: string;
+  /** Of a CSV file. */
+  delimiter?: LosslessDocument['delimiter'];
+}
+
+/** The format the next save writes `file` in: its own, but for what was chosen since (`Tab.saveAs`). */
+export function formatToWrite(file: WrittenFormat, { saveAs }: Tab): WrittenFormat {
+  if (!saveAs) {
+    return file;
+  }
+  return {
+    ...file,
+    encoding: saveAs.encoding === 'keep' ? file.encoding : saveAs.encoding,
+    bom: saveAs.bom === 'keep' ? file.bom : saveAs.bom === 'add',
+    lineEnding: saveAs.lineEnding === 'keep' ? file.lineEnding : saveAs.lineEnding.toUpperCase(),
+  };
+}
+
+/** How a CSV file is written. `full`: also whether its last line has an ending. */
+export function csvFormat(doc: LosslessDocument, full: boolean): WrittenFormat {
+  const { encoding, bomLength, delimiter } = doc;
+  return { encoding, bom: bomLength > 0, delimiter, lineEnding: lineEndingLabel(doc, full) };
 }
 
 /** The format in full, as names and values: encoding and BOM, a CSV file's delimiter, line endings. */
-export function csvFormatRows(file: LosslessDocument | WrittenFormat): Array<readonly [string, string]> {
-  const csv = 'bytes' in file ? file : null;
+export function csvFormatRows(file: WrittenFormat): Array<readonly [string, string]> {
   const encoding = t(`encoding.${file.encoding}`);
-  const bom = 'bytes' in file ? file.bomLength > 0 : file.bom;
   return [
     [
       t('status.encoding'),
       file.encoding === 'utf-8'
-        ? t('status.detail.encodingValue', { encoding, bom: t(bom ? 'status.bom.yes' : 'status.bom.no') })
+        ? t('status.detail.encodingValue', {
+            encoding,
+            bom: t(file.bom ? 'status.bom.yes' : 'status.bom.no'),
+          })
         : encoding,
     ],
-    ...(csv ? [[t('status.delimiter'), t(delimiterKey(csv.delimiter))] as const] : []),
-    [t('status.lineEndings'), 'bytes' in file ? lineEndingLabel(file, true) : file.lineEnding],
+    ...(file.delimiter ? [[t('status.delimiter'), t(delimiterKey(file.delimiter))] as const] : []),
+    [t('status.lineEndings'), file.lineEnding],
   ];
 }
 

@@ -429,6 +429,7 @@ export class StructuralOpsState {
     tab.drive = null;
     tab.fileSize = null;
     tab.lastSave = null;
+    tab.saveAs = null;
     tab.isUnconfirmed = false;
     tab.history.clear();
     tab.rsfSaveExplained = false;

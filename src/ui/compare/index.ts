@@ -346,6 +346,10 @@ export class CompareView {
       },
       openSettings: () => {
         if (!this.session) return;
+        if (this.settings.isOpen) {
+          this.settings.close();
+          return;
+        }
         this.settings.render(this.session, getComparePreferences(), this.narrow);
         this.settings.open();
       },

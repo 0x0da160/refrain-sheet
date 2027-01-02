@@ -38,7 +38,7 @@ import { Grid } from '../grid';
 import { JsonSheetView } from '../json-sheet';
 import { MarkdownSheetView } from '../markdown/sheet';
 import { MenuBar } from '../menu-bar';
-import { ActionBar } from '../menu-bar/action-bar';
+import { ActionBar, type ActionBarHost } from '../menu-bar/action-bar';
 import { NotesBanner } from '../banners/notes';
 import { RoutineBanner } from '../banners/routine';
 import { ProtectionBanner } from '../banners/protection';
@@ -60,6 +60,7 @@ import { rememberTextEditors, textFieldClipboard } from '../text-field-clipboard
 import { setDocumentColorSource } from '../color-picker';
 import { documentColorsOf } from '../document-colors';
 import { createCheckLinks } from './check-links';
+import { asksToUnlock, selectAllText, wireTextSheets, type TextSheetSurface } from './text-sheets';
 import { t } from '../../app/i18n';
 
 export interface Surfaces {
@@ -130,7 +131,7 @@ export function createSurfaces(
     (range) => grid.setCopySource(range),
   );
   const takeTyped = (): void => commitTyping(grid, sourceSheetViews, [formulaBar, sheetBar]);
-  wireCommandActions(state, commands, grid, clipboard, toasts, {
+  wireCommandActions(state, commands, grid, clipboard, toasts, () => sourceSheetViews, {
     commitTyping: takeTyped,
     finishTyping: () => {
       const isTaken = grid.finishEditing(true) && formulaBar.finishTyped();
@@ -145,6 +146,7 @@ export function createSurfaces(
   const sourceSheetViews = [markdownSheetView, jsonSheetView, yamlSheetView, textSheetView];
   const sourceElements = sourceSheetViews.map((view) => view.element);
   rememberTextEditors(document, sourceElements);
+  wireTextSheets(state, commands, sourceSheetViews);
   const panels = createCellListPanels(state, grid);
   const checkLinks = createCheckLinks({ state, commands, dialogs, toasts, grid, ...panels });
   const checkPanel = new CheckPanel(state, checkLinks);
@@ -372,21 +374,26 @@ function createActionBar(
   sourceSheetViews: ReadonlyArray<MarkdownSheetView | JsonSheetView | YamlSheetView | TextSheetView>,
   menuBar: MenuBar,
 ): ActionBar {
-  return new ActionBar(commands, {
+  const { allActions } = menuBar;
+  const host: ActionBarHost = {
     canStartTyping: () => state.activeTab !== null,
     hasDocument: () => state.activeTab !== null,
     startTyping: () => {
       const tab = state.activeTab;
       const view = sourceSheetViews.find((v) => v.active);
-      if (view instanceof MarkdownSheetView) view.focusEditor();
-      else if (view) view.editor.focus();
-      else if (tab) {
+      const focus = (): void =>
+        view instanceof MarkdownSheetView ? view.focusEditor() : view?.editor.focus();
+      if (view) {
+        if (!asksToUnlock(state, focus)) focus();
+      } else if (tab) {
         const at = tab.selection ?? { row: 0, col: 0 };
         grid.openEditor(tab, at.row, at.col, null);
       }
     },
-    openAllActions: (options) => menuBar.allActions.open(options),
-  });
+    allActions,
+  };
+  allActions.bar = new ActionBar(commands, host);
+  return new ActionBar(commands, host);
 }
 
 /**
@@ -458,6 +465,7 @@ function wireCommandActions(
   grid: Grid,
   clipboard: ClipboardController,
   toasts: Toasts,
+  textSheets: () => readonly TextSheetSurface[],
   typing: Pick<GridActionsPort, 'commitTyping' | 'finishTyping'>,
 ): void {
   // On a Markdown, JSON, YAML or text sheet, Cut/Copy/Paste act on its text
@@ -467,6 +475,10 @@ function wireCommandActions(
     return isWorkbook(doc) && doc.activeSheet.kind !== 'grid';
   };
   const inTextSheet = async (action: 'cut' | 'copy' | 'paste'): Promise<void> => {
+    const view = textSheets().find(({ active }) => active);
+    if (action !== 'copy' && view && asksToUnlock(state, () => view.editor.focus())) {
+      return;
+    }
     try {
       if (!(await textFieldClipboard(document, action))) {
         toasts.notify(t('notify.textSheetClipboardNoFocus'), 'info');
@@ -481,6 +493,10 @@ function wireCommandActions(
     copyScreenshot: () => clipboard.copyScreenshotAsPng(),
     copyAsTable: (format) => clipboard.copyTextTable(format),
     paste: () => (onTextSheet() ? inTextSheet('paste') : clipboard.pasteViaApi()),
+    selectText: () => {
+      const view = textSheets().find(({ active }) => active);
+      if (view) selectAllText(view);
+    },
     pasteValues: () => clipboard.pasteValuesViaApi(),
     pasteFormats: () => clipboard.pasteFormatsViaApi(),
     getCopied: () => clipboard.getCopied(),

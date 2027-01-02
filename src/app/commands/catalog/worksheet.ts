@@ -13,6 +13,7 @@ import { t } from '../../i18n';
 import { hideActiveSheet, hideSheetBlocked, showHiddenSheets } from '../hidden';
 import { pickToOpen } from '../shared';
 import { shownBeside } from '../worksheets';
+import { inFileOfSheets } from './needs-cells';
 import { oncePerPress, type CommandContext, type CommandSpec } from './types';
 
 /** What Add Sheet from a File… offers in the browser's file chooser: the files that hold one sheet. */
@@ -38,6 +39,15 @@ const anotherShown = (doc: RsfDocument): boolean => doc.staysShown([doc.activeSh
 const notFirst = (doc: RsfDocument): boolean => shownBeside(doc, -1) !== null;
 const notLast = (doc: RsfDocument): boolean => shownBeside(doc, 1) !== null;
 
+/** An XLSX file has no folders for its sheets, and a file of text alone keeps none (D-121). */
+function withFolders(spec: CommandSpec): CommandSpec {
+  return inFileOfSheets({
+    enabled: (ctx) => !ctx.tab?.xlsx && (spec.enabled?.(ctx) ?? true),
+    disabledReason: ({ tab }) => (tab?.xlsx ? t('menu.sheet.foldersXlsxTooltip') : null),
+    run: spec.run,
+  });
+}
+
 export const WORKSHEET_COMMANDS = {
   'worksheet.add': onWorkbook(async ({ commands, parts }, tab) => {
     // The Add Sheet dialog can hand over to Add Sheet from a File….
@@ -56,13 +66,15 @@ export const WORKSHEET_COMMANDS = {
   'worksheet.addJson': onWorkbook(({ parts }, tab) => parts.worksheets.addJsonWorksheet(tab)),
   'worksheet.addYaml': onWorkbook(({ parts }, tab) => parts.worksheets.addYamlWorksheet(tab)),
   'worksheet.addText': onWorkbook(({ parts }, tab) => parts.worksheets.addTextWorksheet(tab)),
-  'worksheet.rename': onWorkbook(({ parts }, tab) => parts.worksheets.renameWorksheet(tab)),
-  'worksheet.tabColor': onWorkbook(({ parts }, tab) => parts.worksheets.chooseTabColor(tab)),
-  'worksheet.createFolder': onWorkbook(({ parts }, tab) => parts.folders.createFolder(tab)),
-  'worksheet.newFolder': onWorkbook(({ parts }, tab) => parts.folders.newFolder(tab)),
-  'worksheet.moveToFolder': onWorkbook(
-    ({ parts }, tab) => parts.folders.moveSheetToFolder(tab),
-    (doc) => doc.folders.length > 0,
+  'worksheet.rename': inFileOfSheets(onWorkbook(({ parts }, tab) => parts.worksheets.renameWorksheet(tab))),
+  'worksheet.tabColor': inFileOfSheets(onWorkbook(({ parts }, tab) => parts.worksheets.chooseTabColor(tab))),
+  'worksheet.createFolder': withFolders(onWorkbook(({ parts }, tab) => parts.folders.createFolder(tab))),
+  'worksheet.newFolder': withFolders(onWorkbook(({ parts }, tab) => parts.folders.newFolder(tab))),
+  'worksheet.moveToFolder': withFolders(
+    onWorkbook(
+      ({ parts }, tab) => parts.folders.moveSheetToFolder(tab),
+      (doc) => doc.folders.length > 0,
+    ),
   ),
   'worksheet.duplicate': onWorkbook(({ parts }, tab) => parts.worksheets.duplicateWorksheet(tab)),
   // A workbook always keeps at least one worksheet.
@@ -102,10 +114,12 @@ export const WORKSHEET_COMMANDS = {
     ),
     disabledReason: ({ tab }) => (workbookOf(tab?.doc) ? t('menu.sheet.showHiddenSheetsTooltip') : null),
   },
-  'worksheet.toggleLock': onWorkbook(({ state }, tab) => {
-    const doc = workbookOf(tab.doc);
-    if (doc) {
-      state.setSheetLocked(tab, doc.activeSheetId, !doc.activeSheet.locked);
-    }
-  }),
+  'worksheet.toggleLock': inFileOfSheets(
+    onWorkbook(({ state }, tab) => {
+      const doc = workbookOf(tab.doc);
+      if (doc) {
+        state.setSheetLocked(tab, doc.activeSheetId, !doc.activeSheet.locked);
+      }
+    }),
+  ),
 } satisfies Record<string, CommandSpec>;

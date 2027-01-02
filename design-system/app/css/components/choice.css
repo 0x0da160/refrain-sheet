@@ -224,6 +224,29 @@
   white-space: nowrap;
 }
 
+/* A file that can be taken off its list: the button for it ends the line. */
+.file-list-item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.file-list-item > .choice {
+  flex: 1;
+  min-width: 0;
+}
+
+.file-list-item > .icon-button {
+  flex: none;
+}
+
+/* On a phone the button leaves the name too little of the line: the date goes under it. */
+@media (max-width: 43.75em) {
+  .file-list-item > .choice-line > .choice-text {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 @media (forced-colors: active) {
   .choice,
   .segments {

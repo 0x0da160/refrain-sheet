@@ -1473,7 +1473,7 @@ export const STATES = [
     doc: 'rsf',
     act: async (app) => {
       await openXlsxFile(app);
-      await app.command('worksheet.newFolder');
+      await app.command('worksheet.addMarkdown');
       await app.press('Enter');
       await app.press('Control+s');
       await app.page.waitForSelector('.loss-report-table');

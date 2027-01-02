@@ -416,7 +416,7 @@ describe('toolbar: what each scene starts with', () => {
     expect(defaultToolbarItems('data').slice(3)).toEqual([
       'source.format',
       'source.checkSyntax',
-      'source.editAsTable',
+      'convert.table',
       'view.preview',
     ]);
   });

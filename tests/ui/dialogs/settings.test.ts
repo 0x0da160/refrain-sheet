@@ -6,8 +6,14 @@
  * and this sheet, each picker saying which value is used now and where it
  * comes from.
  */
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { setLocale, t } from '../../../src/app/i18n';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { formatShortDateTime, setLocale, t } from '../../../src/app/i18n';
+import {
+  listRecentFiles,
+  MemoryRecentFilesStore,
+  recordRecentFile,
+  setRecentFilesStore,
+} from '../../../src/app/recent-files';
 import type { LocalSettings } from '../../../src/app/settings';
 import { Dialogs } from '../../../src/ui/dialogs';
 import { shimDialogElement } from '../../support/dialog-shim';
@@ -83,6 +89,32 @@ describe('Settings in categories', () => {
     expect(pages.map((page) => page.hidden)).toEqual([false, true, true, true]);
     expect(dialog().querySelector('#settings-language')!.closest('[role="tabpanel"]')).toBe(pages[0]);
     expect(dialog().querySelector('#settings-maxsize')!.closest('[role="tabpanel"]')).toBe(pages[3]);
+  });
+
+  it('lists the recent files, and takes one off after asking (D-121)', async () => {
+    setRecentFilesStore(new MemoryRecentFilesStore());
+    await recordRecentFile(null, 'old.csv', 1);
+    await recordRecentFile(null, 'new.rsf', 2);
+    void new Dialogs().chooseSettings(settings());
+    const list = () =>
+      [...dialog().querySelectorAll('.recent-files-setting .file-list-item')].map((row) => row.textContent);
+    await vi.waitFor(() => expect(list()).toHaveLength(2));
+    expect(list()[0]).toContain('new.rsf');
+    expect(list()[0]).toContain(t('recentFiles.usedAt', { when: formatShortDateTime(2) }));
+
+    const answer = async (confirm: boolean): Promise<void> => {
+      dialog().querySelector<HTMLButtonElement>('[aria-label*="new.rsf"]')!.click();
+      const question = [...document.querySelectorAll('dialog')].pop()!;
+      expect(question.textContent).toContain(t('dialog.forgetRecent.title', { name: 'new.rsf' }));
+      const wanted = t(confirm ? 'dialog.forgetRecent.ok' : 'dialog.recentFiles.cancel');
+      [...question.querySelectorAll('button')].find((button) => button.textContent === wanted)!.click();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    };
+    await answer(false);
+    expect(list()).toHaveLength(2);
+    await answer(true);
+    await vi.waitFor(() => expect(list()).toHaveLength(1));
+    expect((await listRecentFiles()).map(({ name }) => name)).toEqual(['old.csv']);
   });
 
   it('moves between categories by click and by arrow keys', () => {

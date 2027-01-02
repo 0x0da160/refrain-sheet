@@ -227,15 +227,18 @@ export class SheetBar {
     const add = iconButton({ label: t('sheets.add'), icon: Plus, small: true, className: 'sheet-add' });
     add.disabled = !this.commands.isEnabled('worksheet.add');
     add.addEventListener('click', () => void this.commands.run('worksheet.add'));
-    const folder = iconButton({
-      label: t('sheets.newFolder'),
-      icon: FolderPlus,
-      small: true,
-      className: 'sheet-add sheet-add-folder',
-    });
-    folder.disabled = !this.commands.isEnabled('worksheet.createFolder');
-    folder.addEventListener('click', () => void this.commands.run('worksheet.createFolder'));
-    this.strip.append(el('div', { className: 'sheet-add-buttons', attrs: { role: 'none' } }, [add, folder]));
+    const buttons = el('div', { className: 'sheet-add-buttons', attrs: { role: 'none' } }, [add]);
+    if (this.commands.isEnabled('worksheet.createFolder')) {
+      const folder = iconButton({
+        label: t('sheets.newFolder'),
+        icon: FolderPlus,
+        small: true,
+        className: 'sheet-add sheet-add-folder',
+      });
+      folder.addEventListener('click', () => void this.commands.run('worksheet.createFolder'));
+      buttons.append(folder);
+    }
+    this.strip.append(buttons);
     this.resizer.setAttribute('aria-label', t('sheets.resize'));
     this.resizer.dataset.tooltip = t('sheets.resize');
     this.scrollActiveIntoView();
@@ -761,7 +764,11 @@ export class SheetBar {
         onSelect: () => void this.commands.run(item.command).then(() => this.focusActive()),
       };
     };
-    const entries = SHEET_MENU_ITEMS.map(toEntry);
+    // An XLSX file has no folders to put a sheet in.
+    const items = this.state.activeTab?.xlsx
+      ? SHEET_MENU_ITEMS.filter((item) => item === 'separator' || item.labelKey !== 'menu.sheet.folders')
+      : SHEET_MENU_ITEMS;
+    const entries = items.map(toEntry);
     this.contextMenu = ContextMenu.open(entries, x, y, { onClose: () => (this.contextMenu = null) });
   }
 

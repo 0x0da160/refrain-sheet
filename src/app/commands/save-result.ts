@@ -11,6 +11,7 @@
 import type { NcrCellReport } from '../../core/csv/serializer';
 import { isWorkbook } from '../../core/editor-document';
 import { t } from '../i18n';
+import { fileSystemAccessAvailable } from '../file-access';
 import type { FileDialogsPort, NotifyPort } from '../ports/ui-port';
 import { recordRecentFile } from '../recent-files';
 import type { AppState, CatalogText, Tab } from '../state';
@@ -77,6 +78,10 @@ export async function settleSave(
   const isPicked = to.mode === 'overwrite' && to.handle !== tab.handle;
   if (to.mode === 'overwrite') {
     await followFile(state, tab, to);
+  }
+  if (to.mode === 'download' && !isInstead && !fileSystemAccessAvailable()) {
+    // The browser says nothing about the file it put on the device, but its name can be listed.
+    await recordRecentFile(null, to.name);
   }
   if (to.mode === 'drive') {
     // The tab has one file. One on this device that it was opened from is left as it is from here on.

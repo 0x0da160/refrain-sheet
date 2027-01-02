@@ -6,7 +6,7 @@ import { Commands, type UiPort } from '../../../src/app/commands';
 import { setMinimalEditionForTests } from '../../../src/app/edition';
 import type { OpenedFile } from '../../../src/app/file-access';
 import { setLocale, t } from '../../../src/app/i18n';
-import { listRecentFiles } from '../../../src/app/recent-files';
+import { listRecentFiles, MemoryRecentFilesStore, setRecentFilesStore } from '../../../src/app/recent-files';
 import { MIN_MAX_FILE_SIZE, setMaxFileSize } from '../../../src/app/settings';
 import { AppState } from '../../../src/app/state';
 import { initCsvEngine } from '../../../src/core/csv/engine';
@@ -20,6 +20,7 @@ beforeAll(async () => {
 
 beforeEach(() => {
   globalThis.localStorage.clear();
+  setRecentFilesStore(new MemoryRecentFilesStore());
   setLocale('en');
 });
 

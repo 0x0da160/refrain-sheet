@@ -18,9 +18,10 @@ import type { Indentation } from '../../core/source/indentation';
 import type { CaretPosition } from '../../core/text-editing';
 import { el } from '../dom';
 import {
+  csvFormat,
   csvFormatRows,
+  formatToWrite,
   formatFileSize,
-  lineEndingLabel,
   textLineEndingLabel,
   type WrittenFormat,
 } from './format';
@@ -29,7 +30,7 @@ import {
   indentationAction,
   indentationText,
   reviewEditsAction,
-  saveOptionsAction,
+  writtenFormatAction,
   type DetailAction,
   type StatusBarCommands,
 } from './items';
@@ -102,11 +103,11 @@ function kindText(tab: Tab): string {
   return t(`status.doc.${tab.textFile?.kind ?? tableFormatOf(tab) ?? (tab.xlsx ? 'xlsx' : 'rsf')}`);
 }
 
-/** The format in full. What File > Save with Options… offers, all but a CSV file's delimiter, opens it. */
-function writtenRows(file: LosslessDocument | WrittenFormat): DetailRow[] {
+/** The format in full. What can be chosen for the next save, all but a CSV file's delimiter, opens that choice. */
+function writtenRows(format: WrittenFormat): DetailRow[] {
   const fixed = t('status.delimiter');
-  return csvFormatRows(file).map(([name, value]) =>
-    name === fixed ? [name, value] : [name, value, saveOptionsAction()],
+  return csvFormatRows(format).map(([name, value]) =>
+    name === fixed ? [name, value] : [name, value, writtenFormatAction()],
   );
 }
 
@@ -114,17 +115,21 @@ function writtenRows(file: LosslessDocument | WrittenFormat): DetailRow[] {
 function formatRows(tab: Tab): DetailRow[] {
   if (tab.textFile) {
     // Opened from a text file: Save writes back in this encoding and these line endings.
-    const { encoding, bom } = tab.textFile;
-    return writtenRows({ encoding, bom, lineEnding: textLineEndingLabel(tab.textFile) });
+    return writtenRows(
+      formatToWrite({ ...tab.textFile, lineEnding: textLineEndingLabel(tab.textFile) }, tab),
+    );
   }
   if (!isCsv(tab.doc)) {
     return [];
   }
+  const format = csvFormat(tab.doc, true);
   if (isJsonFormat(tableFormatOf(tab))) {
-    const { encoding, bomLength } = tab.doc;
-    return csvFormatRows({ encoding, bom: bomLength > 0, lineEnding: lineEndingLabel(tab.doc, true) });
+    return csvFormatRows({ ...format, delimiter: undefined });
   }
-  return [...writtenRows(tab.doc), [t('status.detail.engine'), tab.doc.engineName.toUpperCase()] as const];
+  return [
+    ...writtenRows(formatToWrite(format, tab)),
+    [t('status.detail.engine'), tab.doc.engineName.toUpperCase()] as const,
+  ];
 }
 
 function indentationRows(indentation: Indentation | null): DetailRow[] {

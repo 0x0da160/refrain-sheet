@@ -110,6 +110,8 @@ export class LosslessDocument {
   filter: SheetFilter | null = null;
   /** What this was read from is in no file, so there is something to save without any edit ({@link markUnsaved}). */
   isInNoFile = false;
+  /** It is to be saved in another encoding or with other line endings, which is something to save without any edit. */
+  isToBeRewritten = false;
   /** How the columns differ from the file's, or null while they are the same. */
   columns: FileColumns | null = null;
   /** Bumped on every value change, so views can cache per revision. */
@@ -223,6 +225,7 @@ export class LosslessDocument {
     copy.rows = this.rows.copy();
     copy.file = this.file;
     copy.isInNoFile = this.isInNoFile;
+    copy.isToBeRewritten = this.isToBeRewritten;
     copy.problems = copy.findProblems();
     copy.replaced = this.replaced;
     copy.bytesHoldFrom = this.bytesHoldFrom;
@@ -245,6 +248,7 @@ export class LosslessDocument {
     next.columns = columnsAfter(this.columns, this.fieldCount(this.leadingNoteRows), change, heading);
     next.file = this.file ?? { bytes: this.sourceBytes, lineEndings, hasFinalNewline, notes };
     next.isInNoFile = this.isInNoFile;
+    next.isToBeRewritten = this.isToBeRewritten;
     next.noteRecords = notes;
     next.rows = this.rows.copy();
     next.problems = next.findProblems();
@@ -279,6 +283,7 @@ export class LosslessDocument {
     next.columns = this.columns;
     next.file = this.file ?? { bytes: this.sourceBytes, lineEndings, hasFinalNewline, notes };
     next.isInNoFile = this.isInNoFile;
+    next.isToBeRewritten = this.isToBeRewritten;
     next.noteRecords = first < notes ? notes + count : notes;
     next.rows = this.rows.withAdded(first, count);
     next.problems = next.findProblems();
@@ -667,9 +672,9 @@ export class LosslessDocument {
     this.isInNoFile = true;
   }
 
-  /** Whether there is something to save: edits, or a table that is in no file. */
+  /** Whether there is something to save: edits, another format, or a table that is in no file. */
   get isDirty(): boolean {
-    return this.isInNoFile || this.hasEdits;
+    return this.isInNoFile || this.isToBeRewritten || this.hasEdits;
   }
 
   /** Whether a save would write other bytes than the file has. */

@@ -30,6 +30,7 @@ import { t } from '../app/i18n';
 import { isCoarsePointer } from '../app/phone-layout';
 import { displayShortcut, isMacPlatform } from '../app/shortcuts';
 import { el } from './dom';
+import { closesOnly, type Opener } from './press-again';
 import { createIcon } from './icon';
 import { allUnavailable } from './menu-availability';
 import { playOpening } from './opening-motion';
@@ -90,6 +91,8 @@ export interface ContextMenuToolbarItem {
 export interface ContextMenuOptions {
   /** Called after the menu closes, for whatever reason. */
   onClose?: () => void;
+  /** The button that opened it, which a second press closes (see `press-again.ts`). */
+  opener?: Opener;
   /**
    * An optional row of icon buttons rendered above the item list (and above a
    * separator, when the list is non-empty). Never shown on a submenu — only
@@ -149,6 +152,7 @@ export class ContextMenu {
         return;
       }
       this.close();
+      closesOnly(event, options.opener);
     };
     const onResize = (): void => this.reposition();
     // Scrolling moves the anchor out from under the menu: closing is the only

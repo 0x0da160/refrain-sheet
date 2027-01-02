@@ -49,8 +49,7 @@ afterAll(async () => {
 describe('JsonSheetView', () => {
   it('gives the editor the style class that lets it fill the sheet', () => {
     const { view } = setup();
-    // Above it is only the offer to turn a text that holds a table into one.
-    expect(view.element.children[1]).toBe(view.editor.field);
+    expect(view.element.children[0]).toBe(view.editor.field);
     expect([...view.editor.field.classList]).toEqual(['code-editor']);
   });
 
@@ -62,11 +61,7 @@ describe('JsonSheetView', () => {
   it('has no tool row of its own: its tools are commands on the toolbar', () => {
     const { view } = setup();
     // Only the line under the editor has buttons (Go to Error and Copy path), and the offer above it.
-    expect(
-      view.element.querySelector(
-        'button:not(.source-problem-goto, .source-convert-bar button), input, select',
-      ),
-    ).toBeNull();
+    expect(view.element.querySelector('button:not(.source-problem-goto), input, select')).toBeNull();
   });
 
   it('opens and closes the preview with the Preview command, and tells the toolbar when × closes it', async () => {

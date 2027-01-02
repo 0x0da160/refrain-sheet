@@ -179,13 +179,16 @@ export async function checkCodeEditor(page) {
   expect(seen.drawn > 10 && seen.drawn < 500, `${seen.drawn} lines are on the page`);
   expect(seen.sameFont && seen.keysColored, "the text does not have the app's font and colours");
 
-  // An opened file starts protected: nothing typed gets in until editing is started.
+  // An opened file starts protected: typing asks first, and what was typed gets in once editing is started.
   await page.keyboard.type('x');
   seen = await page.evaluate(look);
   expect(seen.start.startsWith('select 1\n'), 'a protected text took what was typed');
-  await page.click('.start-editing');
+  await page.click('.protection-banner button.primary');
+  seen = await page.evaluate(look);
+  expect(seen.start.startsWith('xselect 1\n'), 'what was typed was lost when editing started');
   await text.click({ position: { x: 60, y: 14 } });
   await page.keyboard.press('Control+Home');
+  await page.keyboard.press('Delete');
   await page.keyboard.type('with ');
   await page.keyboard.press('Shift+End');
   await page.click('.app-toolbar-button[data-command="edit.cut"]');

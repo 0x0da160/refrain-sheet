@@ -8,6 +8,7 @@
 import { Check, FileDiff, ShieldCheck, TriangleAlert } from 'lucide';
 import type { CommandId } from '../../app/commands';
 import { t } from '../../app/i18n';
+import type { Tab } from '../../app/state';
 import type { EncodingId } from '../../core/csv/encoding';
 import { addedColumnCount } from '../../core/csv/file-columns';
 import type { LosslessDocument } from '../../core/csv/lossless-document';
@@ -16,9 +17,10 @@ import type { Indentation } from '../../core/source/indentation';
 import { el } from '../dom';
 import { createIcon } from '../icon';
 import {
+  csvFormat,
   csvFormatRows,
+  formatToWrite,
   delimiterKey,
-  lineEndingLabel,
   textLineEndingLabel,
   type WrittenFormat,
 } from './format';
@@ -62,19 +64,15 @@ function encodingLabel(encoding: EncodingId, bom: boolean): string {
   return `${t(`encoding.${encoding}`)}${mark}`;
 }
 
-/** Choosing the encoding and line endings a file is saved with. */
-export function saveOptionsAction(): DetailAction {
-  return { command: 'file.saveOptions', hint: t('status.format.change') };
+/** Choosing the encoding and line endings the next save writes. */
+export function writtenFormatAction(): DetailAction {
+  return { command: 'file.writtenFormat', hint: t('status.format.change') };
 }
 
-/** The format of a file as a chip that opens File > Save with Options…, where it is chosen for saving. */
-function formatChip(
-  text: string,
-  file: LosslessDocument | WrittenFormat,
-  commands: StatusBarCommands | null,
-): HTMLElement {
-  const { command, hint } = saveOptionsAction();
-  const rows = csvFormatRows(file).map(([name, value]) => `${name}: ${value}`);
+/** The format of a file as a chip that opens the choice of another one for the next save. */
+function formatChip(text: string, format: WrittenFormat, commands: StatusBarCommands | null): HTMLElement {
+  const { command, hint } = writtenFormatAction();
+  const rows = csvFormatRows(format).map(([name, value]) => `${name}: ${value}`);
   return commandItem(text, 'status-format', { command, hint: [...rows, hint].join('\n') }, commands);
 }
 
@@ -83,28 +81,32 @@ function formatChip(
  * file (`json`) has no choice of format, and no delimiter.
  */
 export function csvFormatItem(
+  tab: Tab,
   doc: LosslessDocument,
   json: boolean,
   commands: StatusBarCommands | null,
 ): HTMLElement {
-  const encoding = encodingLabel(doc.encoding, doc.bomLength > 0);
-  const lineEndings = lineEndingLabel(doc, false);
+  const { encoding, bom, lineEnding } = formatToWrite(csvFormat(doc, false), tab);
+  const words = { encoding: encodingLabel(encoding, bom), lineEndings: lineEnding };
   if (json) {
-    return el('span', {
-      className: 'status-format',
-      text: t('status.formatText', { encoding, lineEndings }),
-    });
+    return el('span', { className: 'status-format', text: t('status.formatText', words) });
   }
-  const text = t('status.format', { encoding, delimiter: t(delimiterKey(doc.delimiter)), lineEndings });
-  return formatChip(text, doc, commands);
+  const text = t('status.format', { ...words, delimiter: t(delimiterKey(doc.delimiter)) });
+  return formatChip(text, formatToWrite(csvFormat(doc, true), tab), commands);
 }
 
 /** The format of a text file as one chip, such as "UTF-8 · LF"; plain text where Save no longer writes that file. */
-export function textFormatItem(file: TextFileFormat, commands: StatusBarCommands | null): HTMLElement {
-  const { encoding, bom } = file;
-  const lineEnding = textLineEndingLabel(file);
-  const text = t('status.formatText', { encoding: encodingLabel(encoding, bom), lineEndings: lineEnding });
-  return formatChip(text, { encoding, bom, lineEnding }, commands);
+export function textFormatItem(
+  tab: Tab,
+  file: TextFileFormat,
+  commands: StatusBarCommands | null,
+): HTMLElement {
+  const format = formatToWrite({ ...file, lineEnding: textLineEndingLabel(file) }, tab);
+  const text = t('status.formatText', {
+    encoding: encodingLabel(format.encoding, format.bom),
+    lineEndings: format.lineEnding,
+  });
+  return formatChip(text, format, commands);
 }
 
 /** Changing how a text is indented. */

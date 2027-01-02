@@ -11,6 +11,7 @@ import type { Tab } from '../../app/state';
 import { closeColumnMenu } from '../column-menu';
 import { closeAllContextMenus } from '../context-menu';
 import type { Dialogs } from '../dialogs';
+import { chooseWrittenFormat } from '../dialogs/save-options';
 import { showDefinedNames } from '../dialogs/defined-names';
 import { chooseFilesToCompare } from '../dialogs/compare-files';
 import { choosePackedFiles } from '../dialogs/file-list';
@@ -27,6 +28,7 @@ import {
   chooseMarkdownBlockKind,
   chooseMarkdownCopy,
   chooseMarkdownLineSpacing,
+  chooseTableFormat,
   chooseMarkdownLink,
   chooseMarkdownTableEdit,
   chooseMarkdownTableView,
@@ -97,6 +99,17 @@ const csvTableDialogs = (dialogs: Dialogs): CsvTableDialogsPort => ({
   confirmFileJoin: (input) => dialogs.confirmFileJoin(input),
 });
 
+/** The short lists that open beside a Markdown text. */
+const markdownChoices = {
+  chooseMarkdownBlockKind,
+  chooseMarkdownLineSpacing,
+  chooseMarkdownTextWidth,
+  chooseMarkdownTableView,
+  chooseMarkdownCopy,
+  chooseMarkdownLink,
+  chooseMarkdownTableEdit,
+};
+
 export function createUiPort({
   dialogs,
   toasts,
@@ -118,6 +131,7 @@ export function createUiPort({
     confirmChangedOnDrive: (name) => dialogs.confirmChangedOnDrive(name),
     chooseAfterFailedSave: (failed) => askAfterFailedSave(dialogs, toasts, failed),
     chooseSaveOptions: (tab, note) => dialogs.chooseSaveOptions(tab, note),
+    chooseWrittenFormat,
     reviewCsvChanges: (tab, exportList) =>
       dialogs.reviewCsvChanges(tab, exportList, importCheckPanel().statusFor(tab)),
     askChangeRecord: (subject) => dialogs.askChangeRecord(subject),
@@ -132,7 +146,7 @@ export function createUiPort({
     confirmJsonlTypeChange: (cells) => dialogs.confirmJsonlTypeChange(cells),
     chooseReopen: (tab) => dialogs.chooseReopen(tab),
     chooseFileType: (name, purpose) => dialogs.chooseFileType(name, purpose),
-    chooseRecentFile: (entries) => dialogs.chooseRecentFile(entries),
+    chooseRecentFile: (entries, forget) => dialogs.chooseRecentFile(entries, forget),
     choosePackedFiles,
     confirmConvert: (reason, name, losesPassword) => dialogs.confirmConvert(reason, name, losesPassword),
     explainRsfSave: (name) => dialogs.explainRsfSave(name),
@@ -206,13 +220,8 @@ export function createUiPort({
     chooseNumberFormat: (current, sample, dates) => dialogs.chooseNumberFormat(current, sample, dates),
     chooseFont: (current) => dialogs.chooseFont(current),
     chooseTextLayout: (current, hasEllipsis) => chooseTextLayout(current, hasEllipsis),
-    chooseMarkdownBlockKind: (current) => chooseMarkdownBlockKind(current),
-    chooseMarkdownLineSpacing: (current) => chooseMarkdownLineSpacing(current),
-    chooseMarkdownTextWidth: (current) => chooseMarkdownTextWidth(current),
-    chooseMarkdownTableView: (current, canEnlarge) => chooseMarkdownTableView(current, canEnlarge),
-    chooseMarkdownCopy: (picked) => chooseMarkdownCopy(picked),
-    chooseMarkdownLink: (current) => chooseMarkdownLink(current),
-    chooseMarkdownTableEdit: (place) => chooseMarkdownTableEdit(place),
+    ...markdownChoices,
+    chooseTableFormat,
     setBusy: (...busy) => showBusy(loadingOverlay, grid, ...busy),
   };
 }

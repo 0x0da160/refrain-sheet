@@ -18,6 +18,7 @@ import { formCheck, formField } from './form-layout';
 import { displaySettings } from './settings-display';
 import { endGeneralPreview, generalSettings } from './settings-general';
 import { settingsPages } from './settings-pages';
+import { recentFilesSetting } from './recent-list';
 import { dialogButton, helpDetails, openDialog, submitOnEnter } from './shared';
 import { timeZoneDetails } from './timezone-choices';
 
@@ -120,6 +121,7 @@ export class AppSettingsDialogs {
                 el('div', { className: 'form-stack' }, [
                   formCheck(recent, t('dialog.settings.recentFiles')),
                   helpDetails(t('dialog.settings.recentFilesNote')),
+                  recentFilesSetting(),
                 ]),
               ),
               item(maxSizeField(input, minMiB, maxMiB)),

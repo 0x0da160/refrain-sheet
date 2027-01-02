@@ -10,7 +10,6 @@ import { importJsonTables } from '../json-table';
 import { splitCsvFile } from '../csv/split-file';
 import { askAfterSave, hasNothingNewToSave } from '../one-save';
 import { canEncrypt } from '../rsf-io';
-import { fileSystemAccessAvailable } from '../../file-access';
 import { printAreaToText } from '../../../core/workbook/print-area';
 import { t } from '../../i18n';
 import { hasSaveOptions, isJsonFormat, tableFormatOf } from '../../table-format';
@@ -69,9 +68,8 @@ export const FILE_COMMANDS = {
     disabledReason: ({ tab }) => (tab ? t('splitFile.csvOnly') : null),
   }),
   'file.openRecent': {
-    // Only the File System Access API gives the app a local file it can
-    // reopen; Google Drive (hosted build) lists its files there too.
-    enabled: (ctx) => getRecentFilesKept() && (fileSystemAccessAvailable() || driveAvailable(ctx)),
+    // Google Drive (hosted build) lists its files there too.
+    enabled: () => getRecentFilesKept(),
     disabledReason: () => (getRecentFilesKept() ? null : t('file.openRecent.off')),
     run: (ctx) => ctx.parts.fileIo.openRecent(driveAvailable(ctx) ? ctx.parts.drive : null),
   },
@@ -103,6 +101,10 @@ export const FILE_COMMANDS = {
     once: ({ tab }) => !tab || hasNothingNewToSave(tab),
     takesTyping: true,
   },
+  'file.writtenFormat': withTab(
+    (ctx, tab) => ctx.parts.fileIo.chooseWrittenFormat(tab),
+    (_, tab) => hasSaveOptions(tab),
+  ),
   'file.saveOptions': takingTyping(
     withTab(
       (ctx, tab) => ctx.parts.fileIo.saveWithOptions(tab),

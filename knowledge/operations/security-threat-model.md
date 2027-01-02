@@ -310,9 +310,10 @@ it was last opened or saved, and the File System Access API handle — an
 opaque, browser-managed reference, not a path. File contents are never
 stored, nothing in it is ever sent anywhere, and the list is capped at 10
 entries. A stored handle grants nothing by itself: reopening asks the
-browser for read permission again in each session. Only browsers with the
-File System Access API record anything; the dialog's Clear List button
-empties it. In the hosted build with Google Drive, the same dialog also
+browser for read permission again in each session. A browser without that API
+records the name and the time only, and its user picks the file again. The
+dialog and Settings > Files take out one file or the whole list, each after
+asking. In the hosted build with Google Drive, the same dialog also
 lists the last 10 Drive files opened or saved (`src/app/recent-drive-files.ts`):
 per file only its name, its Drive file id, and when it was opened, in
 `localStorage`. The id grants nothing by itself: reopening needs the user's

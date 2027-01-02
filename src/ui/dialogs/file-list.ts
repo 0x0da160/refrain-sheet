@@ -6,7 +6,9 @@
  */
 import { t } from '../../app/i18n';
 import type { PackedFileChoice, PackedFilePurpose } from '../../app/ports/packed-files-port';
-import { choiceButton } from '../components/choice';
+import { Trash2 } from 'lucide';
+import { iconButton } from '../components/button';
+import { choiceButton, choiceLine } from '../components/choice';
 import { el } from '../dom';
 import { tFormattedParagraph } from '../formatted-text';
 import { fileIcon } from '../kind-icons';
@@ -16,10 +18,13 @@ import { atStart, dialogButton, openDialog } from './shared';
 interface FileRow {
   name: string;
   note: string;
-  onPick: () => void;
+  /** Absent in a list that only tells. */
+  onPick?: () => void;
+  /** A button at the end that takes the file off the list. */
+  remove?: { label: string; run: () => Promise<void> };
 }
 
-interface FileGroup {
+export interface FileGroup {
   heading: string;
   rows: readonly FileRow[];
 }
@@ -30,18 +35,19 @@ export function fileLists(groups: readonly FileGroup[]): HTMLElement[] {
     const list = el(
       'ul',
       { className: 'choice-list file-list' },
-      rows.map(({ name, note, onPick }, row) =>
-        el('li', {}, [
-          choiceButton({
-            name,
-            note,
-            icon: fileIcon(name),
-            className: 'choice-line file-list-row',
-            attrs: group === 0 && row === 0 ? { 'data-autofocus': 'true' } : {},
-            onClick: onPick,
-          }),
-        ]),
-      ),
+      rows.map(({ name, note, onPick, remove }, row) => {
+        const line = { name, note, icon: fileIcon(name), className: 'choice-line file-list-row' };
+        const attrs: Record<string, string> = group === 0 && row === 0 ? { 'data-autofocus': 'true' } : {};
+        const item = el('li', {}, [
+          onPick ? choiceButton({ ...line, attrs, onClick: onPick }) : choiceLine(line),
+        ]);
+        if (remove) {
+          const { label, run } = remove;
+          item.className = 'file-list-item';
+          item.append(iconButton({ label, icon: Trash2, small: true, onClick: () => void run() }));
+        }
+        return item;
+      }),
     );
     if (groups.length === 1) {
       return [list];

@@ -34,7 +34,10 @@ afterEach(() => vi.unstubAllGlobals());
 
 /** The app with these files of the device open, the last of them in front. */
 async function withLocalFiles(files: Record<string, string>, overrides: Partial<UiPort> = {}) {
-  const ui = stubUi({ chooseRecentFile: async (entries) => entries[0].id, ...overrides });
+  const ui = stubUi({
+    chooseRecentFile: async (entries) => entries.find(({ where }) => where === 'drive')?.id ?? null,
+    ...overrides,
+  });
   const state = new AppState();
   const commands = new Commands(state, ui, document);
   for (const [name, text] of Object.entries(files)) {

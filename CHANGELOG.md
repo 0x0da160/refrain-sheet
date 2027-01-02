@@ -52,6 +52,8 @@ really is internal, rather than inventing an entry to satisfy it.
 
 ## [Unreleased]
 
+## [0.17.2] - 2027-01-02
+
 ### Added
 
 - Set the encoding, BOM and line endings of a CSV or text file with **Apply** and go on working: **File > This File > Encoding & Line Endings…**, or the format in the status bar. The file is written that way at the next save. **Save with Options…** stays under **File > Export**.

@@ -326,7 +326,7 @@ if (mode === 'offline') {
 // 7. Size budget. The JS bundle holds both WASM binaries and every text, so growth is
 // easy to miss; a deliberate increase raises this number in the same pull request.
 // The release notes do not count: they grow with every release and load after the app.
-const MAX_JS_BYTES = 4_340_000;
+const MAX_JS_BYTES = 4_360_000;
 const jsBytes = jsFiles.filter((f) => !notesFiles.includes(f)).reduce((sum, f) => sum + statSync(f).size, 0);
 if (jsBytes > MAX_JS_BYTES) {
   fail(

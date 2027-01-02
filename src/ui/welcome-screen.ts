@@ -145,17 +145,19 @@ export class WelcomeScreen {
   /** Under the logotype: the version, the Getting Started guide and Settings; the CSV-only edition has its name there. */
   private about(): HTMLElement {
     return el('div', { className: 'welcome-about' }, [
-      versionItem('welcome-version', [el('span', { text: APP_VERSION_DISPLAY })], () => {
-        void this.commands.run(VERSION_COMMAND);
-      }),
-      isCommandAvailable('help.gettingStarted')
-        ? barButton({
-            label: t('menu.help.gettingStarted'),
-            icon: BookOpen,
-            className: 'welcome-guide',
-            onClick: () => void this.commands.run('help.gettingStarted'),
-          })
-        : el('span', { text: t('app.minimalEdition') }),
+      el('div', {}, [
+        versionItem('welcome-version', [el('span', { text: APP_VERSION_DISPLAY })], () => {
+          void this.commands.run(VERSION_COMMAND);
+        }),
+        isCommandAvailable('help.gettingStarted')
+          ? barButton({
+              label: t('menu.help.gettingStarted'),
+              icon: BookOpen,
+              className: 'welcome-guide',
+              onClick: () => void this.commands.run('help.gettingStarted'),
+            })
+          : el('span', { text: t('app.minimalEdition') }),
+      ]),
       barButton({
         label: t('dialog.settings.title'),
         icon: Settings,

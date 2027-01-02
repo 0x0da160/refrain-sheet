@@ -24,10 +24,10 @@
 }
 
 /* The home screen (src/styles/welcome-screen.css) stands in the middle of the
-   window, 25.5rem high within a few pixels, or at the top of a low window. What
+   window, 36rem high within a few pixels, or at the top of a low window. What
    is left to the exact place (recent files push it up) the mark moves. */
 .launch-mark {
-  --launch-top: max(calc(var(--bar-h) + var(--space-10)), calc(50vh - 12.6rem));
+  --launch-top: max(calc(var(--bar-h) + var(--space-10)), calc(50vh - 18rem));
 
   position: relative;
   margin-top: var(--launch-top);
@@ -36,7 +36,7 @@
 
 @supports (height: 1dvh) {
   .launch-mark {
-    --launch-top: max(calc(var(--bar-h) + var(--space-10)), calc(50dvh - 12.6rem));
+    --launch-top: max(calc(var(--bar-h) + var(--space-10)), calc(50dvh - 18rem));
   }
 }
 

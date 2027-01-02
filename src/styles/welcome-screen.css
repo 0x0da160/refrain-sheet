@@ -44,7 +44,7 @@
   flex-direction: column;
   gap: var(--space-8);
   width: 100%;
-  max-width: 52rem;
+  max-width: 56rem;
   margin: auto 0;
 }
 
@@ -64,18 +64,25 @@
   display: block;
 }
 
-/* Under the logotype: the version, the Getting Started guide and Settings. */
-.welcome-about {
+/* Under the logotype: the version with the Getting Started guide beside it, and
+   Settings, which goes below them where there is no room. */
+.welcome-about,
+.welcome-about > div {
   display: flex;
   align-items: center;
+  justify-content: center;
   gap: var(--space-2);
+}
+
+.welcome-about {
+  flex-wrap: wrap;
   color: var(--fg-muted);
   font-size: var(--text-caption);
 }
 
 .welcome-groups {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  grid-template-columns: minmax(0, 3fr) minmax(0, 5fr);
   gap: var(--space-8);
 }
 
@@ -154,6 +161,10 @@
 
   .welcome-groups {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .welcome-open-group .welcome-group-items {
+    grid-auto-rows: auto;
   }
 
   :is(.welcome-new-group, .welcome-samples-group) .welcome-group-items {

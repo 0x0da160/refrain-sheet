@@ -325,6 +325,16 @@ const COMMAND_IDS: readonly CommandId[] = [
   'tab.moveLast',
   'help.releaseNotes',
   'help.about',
+  'worksheet.addPaper',
+  'view.background',
+  'help.sampleStock',
+  'help.sampleDiary',
+  'help.sampleBooks',
+  'help.sampleRecipe',
+  'help.sampleNotice',
+  'markdown.themeEditor',
+  'markdown.exportTheme',
+  'markdown.importTheme',
 ];
 
 function inertUi(): UiPort {
@@ -344,8 +354,7 @@ async function build(situation: Situation): Promise<Commands> {
     await commands.run('file.new');
     const tab = state.activeTab!;
     if (situation === 'rsfMarkdown') state.addMarkdownSheet(tab, 'Notes');
-    // A file that has one (the app makes none).
-    if (situation === 'rsfPaper') state.addSheet(tab, 'Paper')!.paper = 20;
+    if (situation === 'rsfPaper') state.addPaperSheet(tab, 'Paper');
     if (situation === 'rsfShapePicked') {
       await commands.run('insert.rectangle');
       const doc = tab.doc as RsfDocument;

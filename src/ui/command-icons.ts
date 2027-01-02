@@ -355,6 +355,7 @@ export const ICON_BY_COMMAND: Partial<Record<CommandId, IconNode>> = {
   'markdown.textWidth': MoveHorizontal,
   'markdown.tableView': Expand,
   'markdown.copyAs': ClipboardCopy,
+  'markdown.themeEditor': Palette,
   'source.format': ListIndentIncrease,
   'source.checkSyntax': FileCheck,
   'source.editAsTable': Table2,

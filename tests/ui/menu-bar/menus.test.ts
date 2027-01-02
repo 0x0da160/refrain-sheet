@@ -270,6 +270,7 @@ describe('menus by what they act on (design system D-54)', () => {
       'view.rowSpacing.narrow',
       'view.rowSpacing.regular',
       'view.rowSpacing.wide',
+      'view.background',
       'view.removeBackground',
     ]);
     expect(commandsIn(submenuOf(view, 'menu.view.bars'))).toEqual([
@@ -421,6 +422,7 @@ describe('menus by what they act on (design system D-54)', () => {
     ]);
     expect(commandsIn(submenuOf(menu('menu.sheet').items, 'menu.sheet.newSheet'))).toEqual([
       'worksheet.add',
+      'worksheet.addPaper',
       'worksheet.addMarkdown',
       'worksheet.addJson',
       'worksheet.addYaml',
@@ -447,7 +449,12 @@ describe('menus by what they act on (design system D-54)', () => {
     expect(commandsIn(submenuOf(menu('menu.help').items, 'menu.help.samples'))).toEqual([
       'help.sampleSales',
       'help.sampleRegulars',
+      'help.sampleStock',
+      'help.sampleDiary',
       'help.sampleNotes',
+      'help.sampleBooks',
+      'help.sampleRecipe',
+      'help.sampleNotice',
     ]);
   });
 

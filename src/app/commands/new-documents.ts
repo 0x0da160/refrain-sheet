@@ -193,12 +193,14 @@ export class NewDocuments {
 /** The sales sample as a workbook as big as File > New's, so there is room to add to it. */
 function salesWorkbook(name: string): RsfDocument {
   const rows = sampleRows('sales');
-  const used = rows.length;
+  const monthly = rows.findIndex((row) => row.length === 1 && row[0] === '');
+  const dailyGoal = rows.length - 1;
   while (rows.length < NEW_DOC_ROWS) {
     rows.push([]);
   }
   const doc = RsfDocument.fromValues(name, ',', rows, NEW_DOC_COLS, t('sample.sales.sheet'), getLocale());
-  styleSales(doc, used);
+  styleSales(doc, monthly);
+  styleDailySales(doc, monthly + 1, dailyGoal);
   return doc;
 }
 
@@ -230,6 +232,37 @@ function styleSales(doc: RsfDocument, used: number): void {
     }
   }
   sheet.setStyle(used - 1, SALES_LOOKS.indexOf('count') + 1, number('percent', 1));
+}
+
+/** The daily extract follows a blank line. Its last row holds the editable goal. */
+function styleDailySales(doc: RsfDocument, header: number, goal: number): void {
+  const decimals = Number(t('sample.sales.decimals'));
+  const money: CellStyle = {
+    horizontalAlign: 'right',
+    numberFormat: { kind: 'currency', decimals, thousands: true, currencySymbol: t('sample.sales.symbol') },
+  };
+  const date = (dateFormat: string): CellStyle => ({
+    horizontalAlign: 'right',
+    numberFormat: { kind: 'number', decimals: 0, thousands: false, dateFormat },
+  });
+  const styles: CellStyle[] = [
+    date('yyyy-mm-dd'),
+    date('hh:mm'),
+    { horizontalAlign: 'right' },
+    money,
+    money,
+    money,
+    { horizontalAlign: 'right', numberFormat: { kind: 'percent', decimals: 1, thousands: false } },
+    {},
+  ];
+  for (const [col, style] of styles.entries()) {
+    doc.activeSheet.setStyle(header, col, { bold: true, horizontalAlign: style.horizontalAlign });
+    for (let row = header + 1; row < goal; row++) {
+      doc.activeSheet.setStyle(row, col, style);
+    }
+  }
+  doc.activeSheet.setStyle(goal, 0, { bold: true });
+  doc.activeSheet.setStyle(goal, 3, { ...money, bold: true, underline: true });
 }
 
 /** The JSON Lines sample as a table. */
